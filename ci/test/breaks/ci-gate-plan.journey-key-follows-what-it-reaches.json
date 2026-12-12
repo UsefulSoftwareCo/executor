@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "If a journey's slice takes every statement of a module instead of the ones it names, editing one journey's helper changes every journey's key, and its neighbours are admitted again for nothing they reach."
-}

@@ -1,0 +1,24 @@
+diff --git a/apps/hosted/server/src/implementation/tool-call-log.ts b/apps/hosted/server/src/implementation/tool-call-log.ts
+index cb7c31de12..48e22362bc 100644
+--- a/apps/hosted/server/src/implementation/tool-call-log.ts
++++ b/apps/hosted/server/src/implementation/tool-call-log.ts
+@@ -112,16 +112,16 @@ const reportedToolCallLogWith =
+         duration: timeout,
+         orElse: () => Effect.fail(new ToolCallLogTimedOut()),
+       }),
+-      Effect.withSpan(`product.tool_call_log.${what}`, {
+-        attributes: { "executor.tool_call_log.rows": rows },
+-      }),
+       Effect.catchCause((cause) => {
+         if (Cause.hasInterrupts(cause) && Option.isNone(Cause.findErrorOption(cause)))
+           return Effect.interrupt;
+         const error = Cause.findErrorOption(cause);
+         const partial = Option.isSome(error) ? recover(error.value) : undefined;
+         return reportToolCallLogLoss(what, lossOf(cause), partial?.rows ?? rows, cause).pipe(
+           Effect.as(partial?.value),
+         );
+       }),
++      Effect.withSpan(`product.tool_call_log.${what}`, {
++        attributes: { "executor.tool_call_log.rows": rows },
++      }),
+     );

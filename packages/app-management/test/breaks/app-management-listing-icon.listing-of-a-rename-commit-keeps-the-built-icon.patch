@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/listing-icon.ts b/packages/sdk/src/implementation/listing-icon.ts
+index 4abfbcfe3c..db474be5b8 100644
+--- a/packages/sdk/src/implementation/listing-icon.ts
++++ b/packages/sdk/src/implementation/listing-icon.ts
+@@ -93,7 +93,7 @@ export const listingIcon = (
+       const icon = publicationIcon(deployed.requirements.icons);
+       if (icon === undefined) continue;
+       const built = yield* findVersionSource(blobs, deployed.id);
+-      if (Option.isSome(built) && sameIconInputs(files, built.value)) return icon;
++      if (Option.isSome(built)) return icon;
+     }
+     return undefined;
+   }).pipe(Effect.withSpan("sdk.publications.icon"));

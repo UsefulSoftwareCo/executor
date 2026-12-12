@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "If a run's seed comes from the unit alone, every run of the unit replays one order, and ten runs prove one order ten times."
-}

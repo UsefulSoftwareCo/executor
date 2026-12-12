@@ -100,7 +100,10 @@ export type Declared<S extends Record<string, Spec<unknown>>> = {
 export const declare = <const S extends Record<string, Spec<unknown>>>(spec: S): Declared<S> => {
   const declared: Record<string, Config.Config<unknown>> = {};
   for (const [name, entry] of Object.entries(spec)) {
-    declarations.push({ name, ...entry.declaration });
+    const declaration = { name, ...entry.declaration };
+    const at = declarations.findIndex((each) => each.name === name);
+    if (at === -1) declarations.push(declaration);
+    else declarations[at] = declaration;
     if (entry.check !== undefined) checks.set(name, entry.check);
     declared[name] = entry.config(name);
   }

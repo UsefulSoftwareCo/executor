@@ -1,5 +1,3 @@
-import { Schema } from "effect";
-
 const MiB = 1024 * 1024;
 
 export interface FileLimits {
@@ -15,33 +13,21 @@ export const defaultFileLimits: FileLimits = {
 export interface HostLimits {
   readonly wakesPerHour: number;
   readonly wakeSpacingMs: number;
-  readonly loadedApps: number;
   readonly startsAtOnce: number;
   readonly firstResponseMs: number;
   readonly firstResponseCeilingMs: number;
   readonly databaseBytes: number;
   readonly recordsBytes: number;
-  readonly idleGapMs: number;
-  readonly idleHoldMs: number;
 }
 
 export const defaultHostLimits: HostLimits = {
   wakesPerHour: 600,
   wakeSpacingMs: 60_000,
-  loadedApps: 200,
   startsAtOnce: 8,
   firstResponseMs: 60_000,
   firstResponseCeilingMs: 10 * 60_000,
   databaseBytes: 8 * 1024 ** 3,
   recordsBytes: 500 * MiB,
-  idleGapMs: 5 * 60_000,
-  idleHoldMs: 5 * 60_000,
-};
-
-export const cloudHostLimits: HostLimits = {
-  ...defaultHostLimits,
-  idleGapMs: 2_000,
-  idleHoldMs: 30_000,
 };
 
 export interface MemberListLimits {
@@ -51,16 +37,6 @@ export interface MemberListLimits {
   readonly bytesPerDeployment: number;
   readonly membersPerDeployment: number;
 }
-
-export const MemberListLimitsJson = Schema.fromJsonString(
-  Schema.Struct({
-    toolsPerList: Schema.Int,
-    bytesPerList: Schema.Int,
-    listsPerDeployment: Schema.Int,
-    bytesPerDeployment: Schema.Int,
-    membersPerDeployment: Schema.Int,
-  }),
-);
 
 export const defaultMemberListLimits: MemberListLimits = {
   toolsPerList: 10_000,
@@ -72,12 +48,10 @@ export const defaultMemberListLimits: MemberListLimits = {
 
 export interface CallLimits {
   readonly cpuMs: number;
-  readonly subRequests: number;
 }
 
 export const defaultCallLimits: CallLimits = {
   cpuMs: 30_000,
-  subRequests: 1_000,
 };
 
 export interface DeployLimits {
@@ -133,4 +107,12 @@ export const appLoadLimit = {
   ms: 30_000,
   reason:
     "How long a deploy waits for the app host to read a build's code and vendor set, load it and describe it. A build whose load outlives it is refused by name, and the app host's process is restarted, so the next deploy does not wait on what is stuck.",
+} as const;
+
+export const accountHookLimits = {
+  hookMs: 30_000,
+  resultReserveMs: 2_000,
+  shortestHookMs: 1_000,
+  reason:
+    "An account hook runs for at most hookMs. An unlink's claim lasts hookMs from its first start, after which the event store unlinks the account anyway, so the app host gives the hook only what is left of the claim less resultReserveMs to record its result, and runs no hook with less than shortestHookMs.",
 } as const;

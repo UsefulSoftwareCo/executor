@@ -1,4 +1,5 @@
 import { retireMethod } from "@executor-js/app-data/worker-bundle";
+import { skillReplyLimits } from "../contracts/workerd-host.ts";
 import type { SourceFile } from "../contracts/version.ts";
 import { asciiJson } from "./ascii-json.ts";
 import { outboundGroupHeader } from "./app-network.ts";
@@ -93,17 +94,38 @@ class Invocation extends RpcTarget {
     // the runner's own time and never overlaps the app's.
     // A call the host names a group for runs in \`outboundGroup\`, so each request it sends names it.
     const { [${JSON.stringify(outboundGroupHeader)}]: group, ...forwarded } = headers;
-    this.#dispatch = () => {
+    this.#dispatch = (skillChunk) => {
       const clock = bridge.clock;
       const started = clock?.();
       const send = () => bridge.fetch(new Request("https://app.internal/dispatch", {
         method: "POST", headers: { ...forwarded, "content-type": "application/json" }, body, signal: this.#controller.signal
       }), { ELICITATION: delivery, WORKFLOW: execution, WORKFLOW_CONTROLS: management, CACHE: this.#cache?.cache, USER_BLOBS: this.#blobs });
-      return (typeof group === "string" ? outboundGroup.run(group, send) : send()).then(response => response.json()).then(value => ({ ok: true, value: dispatched(clock, started, value) }), error => ({ ok: false, error })).finally(() => this.#release());
+      return (typeof group === "string" ? outboundGroup.run(group, send) : send()).then(async response => {
+        const reply = await response.json();
+        if (skillChunk == null || !reply.ok) return reply;
+        const skills = Array.isArray(reply.value) ? reply.value : reply.value.skills;
+        const size = ${skillReplyLimits.chunkChars};
+        const files = skills.flatMap(skill => skill.files);
+        if (files.reduce((total, file) => total + file.content.length, 0) <= size) return reply;
+        // Pass raw file text through both RPC hops. Only lengths travel with the catalog.
+        let pending = "";
+        for (const file of files) {
+          pending += file.content;
+          file.content = file.content.length;
+          while (pending.length >= size) {
+            const last = pending.charCodeAt(size - 1);
+            const end = last >= 0xd800 && last <= 0xdbff ? size - 1 : size;
+            await skillChunk(pending.slice(0, end));
+            pending = pending.slice(end);
+          }
+        }
+        if (pending.length) await skillChunk(pending);
+        return reply;
+      }).then(value => ({ ok: true, value: dispatched(clock, started, value) }), error => ({ ok: false, error })).finally(() => this.#release());
     };
   }
   #release() { for (const stub of this.#stubs) stub?.[Symbol.dispose](); this.#stubs = []; }
-  async result() { this.#result ??= this.#dispatch(); const result = await this.#result; if (!result.ok) throw result.error; return result.value; }
+  async result(skillChunk) { this.#result ??= this.#dispatch(skillChunk); const result = await this.#result; if (!result.ok) throw result.error; return result.value; }
   async drain() { await this.#result; await this.#cache?.drain(); this.#cacheCallback?.[Symbol.dispose](); this.#cacheCallback = null; collect(); }
   async cancel() { this.#controller.abort(); await this.#cache?.cancel(); await this.drain(); }
   [Symbol.dispose]() { this.#controller.abort(); if (this.#result === undefined) this.#release(); }

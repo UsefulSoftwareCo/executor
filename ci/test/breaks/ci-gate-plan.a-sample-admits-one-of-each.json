@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "A sample that tells harness-check units by their key misses the journeys harness check, whose units carry their own batch keys, so the sample leaves that path untested."
-}

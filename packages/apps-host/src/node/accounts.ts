@@ -421,10 +421,9 @@ export const makeBroker = (options: {
   readonly executor: Executor;
   readonly accountsUrl: (app: string) => Effect.Effect<string, StorageError>;
   readonly members: Membership;
-  readonly departedCredentialMs?: number | undefined;
 }) => {
   const members = options.members === onePersonHost ? undefined : options.members;
-  const departedCredential = `${options.departedCredentialMs ?? departedCredentialMs} milliseconds`;
+  const departedCredential = `${departedCredentialMs} milliseconds`;
   const { sql, executor } = options;
 
   const appOwner = (app: string) =>

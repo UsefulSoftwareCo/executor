@@ -23,6 +23,7 @@ GET /api/organizations/:organization/mcp-agents  200 application/json[].id: stri
 GET /api/organizations/:organization/mcp-agents  200 application/json[].lastActiveAt: string | null
 GET /api/organizations/:organization/mcp-agents  200 application/json[].mode?: "model" | "native" | "browser" | "automatic"
 GET /api/organizations/:organization/mcp-agents  200 application/json[].name: string | null
+GET /api/organizations/:organization/mcp-agents  200 application/json[].toolMode?: "optimized" | "per-app" | "all-tools" | "legacy"
 GET /api/organizations/:organization/mcp-agents  200 application/json[]: closed object
 GET /api/organizations/:organization/mcp-agents  api middleware executor/RequestRejection
 GET /api/organizations/:organization/mcp-agents  api middleware hosted/RequireBrowserSession
@@ -70,6 +71,7 @@ GET /api/organizations/:organization/mcp-connections  200 application/json[].pol
 GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].tools|3: closed object
 GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[]: closed object
 GET /api/organizations/:organization/mcp-connections  200 application/json[].policy: closed object
+GET /api/organizations/:organization/mcp-connections  200 application/json[].toolMode?: "optimized" | "per-app" | "all-tools" | "legacy"
 GET /api/organizations/:organization/mcp-connections  200 application/json[].updatedAt: string
 GET /api/organizations/:organization/mcp-connections  200 application/json[].url: string
 GET /api/organizations/:organization/mcp-connections  200 application/json[]: closed object
@@ -129,6 +131,7 @@ POST /api/organizations/:organization/mcp-connections  200 application/json.poli
 POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].tools|3: closed object
 POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[]: closed object
 POST /api/organizations/:organization/mcp-connections  200 application/json.policy: closed object
+POST /api/organizations/:organization/mcp-connections  200 application/json.toolMode?: "optimized" | "per-app" | "all-tools" | "legacy"
 POST /api/organizations/:organization/mcp-connections  200 application/json.updatedAt: string
 POST /api/organizations/:organization/mcp-connections  200 application/json.url: string
 POST /api/organizations/:organization/mcp-connections  200 application/json: closed object
@@ -168,6 +171,7 @@ POST /api/organizations/:organization/mcp-connections  body application/json.app
 POST /api/organizations/:organization/mcp-connections  body application/json.apps[]: closed object
 POST /api/organizations/:organization/mcp-connections  body application/json.id: string (pattern "^[A-Za-z0-9_-]{1,64}$")
 POST /api/organizations/:organization/mcp-connections  body application/json.name: string (pattern "\\S", minLength 1, maxLength 80)
+POST /api/organizations/:organization/mcp-connections  body application/json.toolMode?: "optimized" | "per-app" | "all-tools" | "legacy"
 POST /api/organizations/:organization/mcp-connections  body application/json: closed object
 POST /api/organizations/:organization/mcp-connections  endpoint mcpConnections.create
 POST /api/organizations/:organization/mcp-connections  error 400: ConnectionAccessInvalid | RequestInvalid
@@ -227,6 +231,7 @@ PUT /api/organizations/:organization/mcp-connections/:connection  200 applicatio
 PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].tools|3: closed object
 PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[]: closed object
 PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy: closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.toolMode?: "optimized" | "per-app" | "all-tools" | "legacy"
 PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.updatedAt: string
 PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.url: string
 PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json: closed object
@@ -265,6 +270,7 @@ PUT /api/organizations/:organization/mcp-connections/:connection  body applicati
 PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].tools|3: closed object
 PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[]: closed object
 PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.name: string (pattern "\\S", minLength 1, maxLength 80)
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.toolMode?: "optimized" | "per-app" | "all-tools" | "legacy"
 PUT /api/organizations/:organization/mcp-connections/:connection  body application/json: closed object
 PUT /api/organizations/:organization/mcp-connections/:connection  endpoint mcpConnections.update
 PUT /api/organizations/:organization/mcp-connections/:connection  error 400: ConnectionAccessInvalid | RequestInvalid

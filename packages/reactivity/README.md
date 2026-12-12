@@ -49,64 +49,11 @@ current data; this is not replay from a previous revision.
   external writers do not become reactive automatically.
 
 `SubscriptionDescriptor` contains a query name, JSON arguments, namespace and an
-opaque caller reference. It is the serialization boundary for restoring a query,
-including on a Durable Object after hibernation. It contains no executable
-closure, credential, or saved authorization decision. The host must resolve the
-query name, parse its arguments, and recheck authorization for each evaluation.
-The local stream implementation itself is not hibernation-safe storage.
-
-## Cloudflare Durable Objects
-
-`@executor-js/reactivity/cloudflare` exports `makeDurableCoordinator`. It accepts
-an Effect SQL client and narrow alarm/WebSocket ports from the Durable Object.
-Use the Effect Durable Object SQLite driver with `storage: ctx.storage` so it
-can transact. One object owns one database and namespace.
-
-```ts
-const coordinator =
-  yield *
-  makeDurableCoordinator({
-    namespace: databaseId,
-    sql,
-    host: {
-      getWebSockets: () => ctx.getWebSockets(),
-      setAlarm: (at) => ctx.storage.setAlarm(at),
-      deleteAlarm: () => ctx.storage.deleteAlarm(),
-    },
-    resolve: (descriptor) => registry.evaluateAndAuthorize(descriptor),
-  });
-
-// Instrumented writes name their affected tables. Nesting collects them into
-// the outer transaction and publishes just one durable revision.
-yield * coordinator.mutate([], coordinator.mutate(["messages"], insertMessage));
-```
-
-The host authenticates a new connection, accepts the hibernating WebSocket, and
-calls `subscribe(socket, descriptor)` with the server-selected caller. There is
-one query per socket. `resolve` parses query arguments and rechecks caller access
-on every evaluation, returning its JSON value and actual table dependencies.
-`ReactiveStore.evaluate` captures those dependencies for instrumented reads.
-Descriptors plus dependency keys must fit Cloudflare's socket attachment limit
-(2 KiB); large query arguments require a durable subscription record instead.
-
-The coordinator saves subscription descriptors, dependencies and last-delivered
-revisions in socket attachments. Data writes and table revisions commit in the
-same SQLite transaction. It arms a persistent alarm _before_ committing. A
-shared gate prevents the alarm handler from clearing that recovery while a
-commit is pending. Delivery errors leave the alarm armed and do not turn a
-successful database write into a failed command.
-
-Call `recover` after construction and in the object's alarm handler. Recovery
-reads durable table revisions and sends full current snapshots. It does not
-replay transient events. Cursor persistence follows sending, so a crash may
-repeat a snapshot but cannot mark an unsent snapshot as delivered. Reconnecting
-still gets a fresh initial snapshot. A failed authorization ends the subscription.
-
-This is a runtime adapter, not a hosted Executor service. It does not distribute
-external Postgres/D1 commits or replicate data between objects. The actual
-workerd test checks commit/rollback, unrelated-table filtering, loss of in-memory
-state with a hibernating socket, recovery after post-commit delivery failure, and
-authorization revocation. A Cloudflare account deployment has not been tested.
+opaque caller reference. It is the serialization boundary for restoring a query.
+It contains no executable closure, credential, or saved authorization decision.
+The host must resolve the query name, parse its arguments, and recheck
+authorization for each evaluation. The local stream implementation itself is
+not hibernation-safe storage.
 
 Native Effects retain read tracking through their Context. A Promise/runtime
 boundary must explicitly capture and provide the invocation's Context when host

@@ -51,6 +51,7 @@ const projects: ReadonlyArray<Project> = [
   { path: "apps/hosted/cloud/web" },
   { path: "apps/hosted/self-host/web" },
   { path: "apps/hosted/web" },
+  { path: "apps/marketing/test" },
   { path: "apps/local/web" },
   { path: "apps/marketing" },
   { path: "scripts/releases" },

@@ -5,7 +5,7 @@ Every intentional difference between `ashutoshpw/executor` (`v2`) and upstream
 entry when upstream ships the same behaviour, and send generic fixes upstream with
 `Public-PR:` so they leave the fork. `bun run upstream:report` shows the current gap.
 
-Last reviewed: 2026-12-09, sync of upstream export `f660117e6` (betas 80–83).
+Last reviewed: 2026-12-12, sync of upstream export `39fbe4c1b` (betas 84–89).
 
 ## Sync policy
 
@@ -17,22 +17,22 @@ Last reviewed: 2026-12-09, sync of upstream export `f660117e6` (betas 80–83).
 
 ## Repository and release configuration (fail closed)
 
-| Area                          | Fork behaviour                                                                                                                                                                                                          | Where                                                                                                                  |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Release destinations          | `ci release` commands and the publisher refuse any destination targeting UsefulSoftwareCo repos, packages, taps, images or `executor.sh`; product builds (`ci products`) still run                                      | `ci/src/implementation/destination.ts`, `ci/src/commands/release.ts`, `ci/src/implementation/publish.ts`               |
-| Release settings              | `EXECUTOR_RELEASE_REPOSITORY`, `EXECUTOR_NPM_PACKAGE`, `EXECUTOR_HOMEBREW_TAP`, `EXECUTOR_CONTAINER_IMAGE`, `EXECUTOR_PUBLIC_SITE_URL` default to the fork and refuse upstream targets                                  | `scripts/releases/config.ts`                                                                                           |
-| npm queries                   | Published-release lookup uses the configured fork package, none by default                                                                                                                                              | `scripts/releases/published.ts`, `npm-launcher.mjs`                                                                    |
-| apps package                  | Never published or compared with npm; hosts serve the checkout's framework. Version carries a `-fork.N` suffix (`0.0.1-beta.151-fork.1`)                                                                                | `scripts/releases/apps-published.ts`, `packages/apps/package.json`                                                     |
-| Host protocols                | Fork protocol records 15 and 16 (blob handles, service-account grant)                                                                                                                                                   | `packages/apps/protocols/` (generated; use `bun run apps:protocols`)                                                   |
-| Release notes                 | Fork release-note checks and audience rules                                                                                                                                                                             | `scripts/releases/release-notes.ts`                                                                                    |
-| Secrets                       | `with:*` scripts read `.env.fork-*.op` files; `dns:deploy` uses `with:cloud`                                                                                                                                            | `package.json`                                                                                                         |
-| Cloud infra                   | Alchemy stacks require the fork deployment scope and opt-in variables; GitHub ruleset and release environments only for `ashutoshpw/executor` on `v2`; fork OAuth callback origin `EXECUTOR_FORK_OAUTH_CALLBACK_ORIGIN` | `apps/hosted/cloud/alchemy.*.ts`, `src/infrastructure/deploy-settings.ts`, `src/implementation/test-stage-commands.ts` |
-| Workspace check               | `v2` default branch, task worktrees under `~/.worktrees/ashutoshpw/executor`                                                                                                                                            | `scripts/workspace-check.sh`                                                                                           |
-| Checks the export cannot pass | `exported-words`, `public-export`, `release-environments`, `release-images` report not applicable; check-docs treats export-stripped paths as present and skips `.agents/tasks` records                                 | `scripts/fork-public-export.ts`, `scripts/check.ts`, `scripts/check-docs.ts`                                           |
-| Cloud Worker sizes            | `api`, `app-pages`, `dashboard`, `mcp-server` recorded with the fork features' growth (+90–124 KB each)                                                                                                                 | `apps/hosted/cloud/worker-sizes.json`                                                                                  |
-| Marketing                     | `about-executor`, `google-workspace` and `pricing` are fork notices (no hosted service or Google OAuth client)                                                                                                          | `apps/marketing/src/pages/`                                                                                            |
-| Feature map                   | Fork features claimed in `fork-*` modules, every behaviour blocked until its journey is ported; fork plumbing in `fork-unclaimed.ts`                                                                                    | `journeys/src/features/*/fork-*.ts`, `journeys/src/journeys/blocked-fork.ts`, `journeys/src/fork-unclaimed.ts`         |
-| Docs                          | Fork notes in `AGENTS.md`, `DEVELOPMENT.md`, `RELEASING.md`, `README.md`, self-host and release READMEs; install docs build from source with `bun run ci products build`; changelog links point at fork releases        | those files, `apps/docs/release-commands.ts`, the app-authoring `deploy.md` skill                                      |
+| Area                          | Fork behaviour                                                                                                                                                                                                          | Where                                                                                                                    |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Release destinations          | `ci release` commands and the publisher refuse any destination targeting UsefulSoftwareCo repos, packages, taps, images or `executor.sh`; product builds (`ci products`) still run                                      | `ci/src/implementation/destination.ts`, `ci/src/commands/release.ts`, `ci/src/implementation/publish.ts`                 |
+| Release settings              | `EXECUTOR_RELEASE_REPOSITORY`, `EXECUTOR_NPM_PACKAGE`, `EXECUTOR_HOMEBREW_TAP`, `EXECUTOR_CONTAINER_IMAGE`, `EXECUTOR_PUBLIC_SITE_URL` default to the fork and refuse upstream targets                                  | `scripts/releases/config.ts`                                                                                             |
+| npm queries                   | Published-release lookup uses the configured fork package, none by default                                                                                                                                              | `scripts/releases/published.ts`, `npm-launcher.mjs`                                                                      |
+| apps package                  | Never published or compared with npm; hosts serve the checkout's framework. Version carries a `-fork.N` suffix (`0.0.1-beta.153-fork.1`)                                                                                | `scripts/releases/apps-published.ts`, `packages/apps/package.json`                                                       |
+| Host protocols                | Fork protocol records 15 and 16 (blob handles, service-account grant)                                                                                                                                                   | `packages/apps/protocols/` (generated; use `bun run apps:protocols`)                                                     |
+| Release notes                 | Fork release-note checks and audience rules                                                                                                                                                                             | `scripts/releases/release-notes.ts`                                                                                      |
+| Secrets                       | `with:*` scripts read `.env.fork-*.op` files; `dns:deploy` uses `with:cloud`                                                                                                                                            | `package.json`                                                                                                           |
+| Cloud infra                   | Alchemy stacks require the fork deployment scope and opt-in variables; GitHub ruleset and release environments only for `ashutoshpw/executor` on `v2`; fork OAuth callback origin `EXECUTOR_FORK_OAUTH_CALLBACK_ORIGIN` | `apps/hosted/cloud/alchemy.*.ts`, `src/infrastructure/deploy-settings.ts`, `src/implementation/test-stage-unreadable.ts` |
+| Workspace check               | `v2` default branch, task worktrees under `~/.worktrees/ashutoshpw/executor`                                                                                                                                            | `scripts/workspace-check.sh`                                                                                             |
+| Checks the export cannot pass | `exported-words`, `public-export`, `release-environments`, `release-images` report not applicable; check-docs treats export-stripped paths as present and skips `.agents/tasks` records                                 | `scripts/fork-public-export.ts`, `scripts/check.ts`, `scripts/check-docs.ts`                                             |
+| Cloud Worker sizes            | `api`, `app-pages`, `dashboard`, `mcp-server`, their `*-apps` twins and `authoring` recorded with the fork features' growth (+56–124 KB each)                                                                           | `apps/hosted/cloud/worker-sizes.json`                                                                                    |
+| Marketing                     | `about-executor`, `google-workspace` and `pricing` are fork notices (no hosted service or Google OAuth client)                                                                                                          | `apps/marketing/src/pages/`                                                                                              |
+| Feature map                   | Fork features claimed in `fork-*` modules, every behaviour blocked until its journey is ported; fork plumbing in `fork-unclaimed.ts`                                                                                    | `journeys/src/features/*/fork-*.ts`, `journeys/src/journeys/blocked-fork.ts`, `journeys/src/fork-unclaimed.ts`           |
+| Docs                          | Fork notes in `AGENTS.md`, `DEVELOPMENT.md`, `RELEASING.md`, `README.md`, self-host and release READMEs; install docs build from source with `bun run ci products build`; changelog links point at fork releases        | those files, `apps/docs/release-commands.ts`, the app-authoring `deploy.md` skill                                        |
 
 ## Product features only in the fork
 
@@ -74,9 +74,22 @@ from the names recorded in the ledger; no shipped step is renumbered.
   `oauth_token_indexes` runs as ID 20 after them. Upstream-origin databases
   (row 10 `group_account_connections`) run upstream 11/13 if missing, then the fork's
   steps at IDs 21–27. Unknown ledgers stop with `UnsupportedHostedMigrationLedger`.
+  Fork step 29 `account_access_defaults` gives `hosted_account_access.kind` the default
+  `'personal'` and drops NOT NULL on `hosted_connection_access.destination`, so upstream's
+  inserts (betas 84–89 omit both columns) work. It is the relaxation half of upstream's
+  `15_drop_personal_accounts_backup`; the fork never runs upstream's drops (14, 16) because its
+  compatibility triggers (steps 26–27) and older servers still use those columns. An
+  upstream-origin ledger that already ran 14–16 is accepted and skips 26, 27 and 29; one holding
+  both 26/27 and 14–16 is refused. A rollback below 29 needs planners that accept row 29.
 - **Local** (`apps/local/server/src/implementation/storage.ts`): fork `3_file_handles`,
   upstream's tool-call table as `4_tool_calls`; an upstream-first store (ID 3 = tool calls)
   gets file handles at ID 4.
+
+## Packages the fork keeps after upstream removed them
+
+- `packages/app-registry` (upstream deleted it on 2026-12-10, after moving listings to atproto):
+  self-host's own catalog (`makeRegistryStorage`, `Publishers`) still stores listings there.
+  Drop it once the own catalog moves to `packages/app-atproto`.
 
 ## Coverage to port into upstream's test system
 
@@ -142,3 +155,6 @@ The retired `e2e/` scenarios covered these fork behaviours; port them as journey
   on the Files page (the page never settles afterwards), expired-file and TTY CLI cases (harness), own catalog's upstream
   layering (no registry stand-in for self-host's upstream, so own-listings-only cannot be proven;
   map names Local where only self-host layers).
+- Hosted conformance snapshots (`apps/hosted/server/test/hosted/__snapshots__/*/hosted-api-conformance.txt`)
+  were merged as JSON at the 2026-12-12 sync without a `bun run test:hosted` run, which needs
+  Docker; refresh them with `bun run test:hosted <path> -u` where Docker is available.

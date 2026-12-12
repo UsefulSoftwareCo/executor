@@ -23,14 +23,15 @@ stdout:
     "access": {
       "kind": "all"
     },
-    "mode": "model"
+    "mode": "model",
+    "toolMode": "legacy"
   }
 exit 0
 
 $ executor apps framework
 stdout:
   {
-    "version": "0.0.1-beta.151"
+    "version": "0.0.1-beta.153"
   }
 exit 0
 

@@ -99,8 +99,8 @@ executor skills --app "$APP_SLUG" --name shared-guide --file references/deep/not
 
 ## Limits
 
-- **Names and metadata:** skill names must match their directory name, use lowercase Unicode letters and digits separated by single hyphens, and be at most 64 characters. `description` is capped at 1,024 characters and optional `compatibility` at 500 characters. Duplicate names among authored skills fail the app's skill read.
-- **Remote loader limits and caching:** `githubSkills` and `wellKnownSkills` refuse HTTP redirects and enforce 1,000 files, 2 MB per response, and 20 MB total. With `cache: ctx.cache`, direct reads recheck a remote publication after `freshFor` (5 minutes by default; checks timing out after 5 seconds fail the read), while broad MCP and extension listings can reuse a retained catalog.
+- **Names and metadata:** skill names must match their directory name, use lowercase Unicode letters and digits separated by single hyphens, and be at most 64 characters. `description` is capped at 1,024 characters and optional `compatibility` at 500 characters. Duplicate names among authored skills fail the app's skill read. The parser keeps string entries from `metadata` and joins an `allowed-tools` list with spaces. Nested metadata stays in the original `SKILL.md`.
+- **Remote loader limits and caching:** `githubSkills` accepts up to 5,000 files, 2 MB per file, 20 MB of retained text and 40 MB of downloaded data. It skips binary and oversized files and omits skills with invalid or unreadable documents. Use [`onOmission`](/docs/build/skills) to see the affected paths. `wellKnownSkills` allows 1,000 files, 2 MB per response and 20 MB total. Both loaders refuse redirects. With `cache: ctx.cache`, direct reads recheck a remote publication after `freshFor` (5 minutes by default; checks timing out after 5 seconds fail the read), while broad MCP and extension listings can reuse a retained catalog.
 - **Packaged size:** packaged `skills/` files bundle into the app Worker and count toward the 16 MiB app source limit.
 - **Listing omissions:** `skills({})` skips apps requiring an unlinked account and reports other load errors in `unavailableApps`. The MCP Skills extension listing omits apps without a deployed version, apps with duplicate visible slugs, apps requiring an unlinked account, failed loaders, and loaders that exceed the 5-second listing window.
 - **Skill reader security:** listing or reading a skill can evaluate the app's code and run its dynamic skill loader with linked accounts. The skill reader returns UTF-8 files as text, including script files, and does not execute the returned file. Skill text and `allowed-tools` metadata grant no permissions. Tool calls still use the connection's authorization and selected approval mode. If you pass `cache: ctx.cache` to the built-in GitHub loader for a private repository, it stores the catalog in the linked GitHub account's cache scope.
@@ -110,6 +110,6 @@ executor skills --app "$APP_SLUG" --name shared-guide --file references/deep/not
 - [The built-in Executor app](/docs/apps/executor-app)
 - [Add an MCP client](/docs/mcp-clients)
 - [App source and Git](/docs/apps/source-and-git)
-- [Author an app](/docs/author-an-app)
+- [Build an app](/docs/build)
 - [The MCP endpoint](/docs/mcp)
 - [Command line](/docs/run/cli)

@@ -142,11 +142,57 @@ export class OpenapiResponseError extends Schema.TaggedError<OpenapiResponseErro
   ApiErrorResponse.fields,
 ) {}
 
+/**
+ * A titled enum option as protocol 1 was released with it: its value and its title. Effect 4.2's
+ * MCP schema also lets an option carry extension metadata; protocol 1 does not.
+ */
+const ReleasedEnumOption = Schema.Struct({ const: Schema.String, title: Schema.String });
+
+/** An MCP elicitation form field as protocol 1 was released with it. */
+const ReleasedFormField = Schema.Union([
+  Schema.Union([
+    McpSchema.LegacyTitledEnum,
+    Schema.Union([
+      McpSchema.UntitledSingleSelectEnum,
+      Schema.Struct({
+        type: Schema.Literal("string"),
+        title: McpSchema.optional(Schema.String),
+        description: McpSchema.optional(Schema.String),
+        oneOf: Schema.Array(ReleasedEnumOption),
+        default: McpSchema.optional(Schema.String),
+      }),
+    ]),
+    Schema.Union([
+      McpSchema.UntitledMultiSelectEnum,
+      Schema.Struct({
+        type: Schema.Literal("array"),
+        title: McpSchema.optional(Schema.String),
+        description: McpSchema.optional(Schema.String),
+        minItems: McpSchema.optional(Schema.Int),
+        maxItems: McpSchema.optional(Schema.Int),
+        items: Schema.Struct({ anyOf: Schema.Array(ReleasedEnumOption) }),
+        default: McpSchema.optional(Schema.Array(Schema.String)),
+      }),
+    ]),
+  ]),
+  McpSchema.ElicitationString,
+  McpSchema.ElicitationNumber,
+  McpSchema.ElicitationBoolean,
+]);
+
+/** An MCP elicitation form's requested schema as protocol 1 was released with it. */
+const ReleasedRequestedSchema = Schema.Struct({
+  $schema: McpSchema.optional(Schema.String),
+  type: Schema.Literal("object"),
+  properties: Schema.Record(Schema.String, ReleasedFormField),
+  required: McpSchema.optional(Schema.Array(Schema.String)),
+});
+
 /** Plain-data form request derived from the pinned MCP protocol schema. */
 export const FormElicitation = Schema.Struct({
   ...McpSchema.ElicitRequestFormParams.fields,
   mode: Schema.Literal("form"),
-  requestedSchema: Schema.toEncoded(McpSchema.ElicitRequestFormParams.fields.requestedSchema),
+  requestedSchema: Schema.toEncoded(ReleasedRequestedSchema),
   _meta: Schema.optional(JsonObject),
 });
 export type FormElicitation = typeof FormElicitation.Type;

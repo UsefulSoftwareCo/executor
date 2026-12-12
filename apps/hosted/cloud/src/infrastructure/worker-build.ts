@@ -56,6 +56,19 @@ const uploadBudgets: Record<WorkerName, number> = {
   "app-pages-apps": 2_700_000,
 };
 
+export const budgetedWorkers = Object.keys(uploadBudgets) as ReadonlyArray<WorkerName>;
+
+export const unmeasuredBudgetedWorkers: Partial<Record<WorkerName, string>> = {
+  "apps-control":
+    "Bundled by alchemy deploy directly; its bindings trigger npm vendor-set publishing during stack evaluation.",
+  "apps-host":
+    "Bundled by alchemy deploy directly; its platform assets trigger npm vendor-set publishing during stack evaluation.",
+  "apps-builder":
+    "Bundled by alchemy deploy directly; its platform assets trigger npm vendor-set publishing during stack evaluation.",
+  "apps-capabilities":
+    "Bundled by alchemy deploy directly; its platform assets trigger npm vendor-set publishing during stack evaluation.",
+};
+
 type OutputBundle = Record<
   string,
   | {
@@ -173,20 +186,6 @@ const sentryArtifacts = (worker: WorkerName) => ({
     ),
 });
 
-export const localTestModules: ReadonlyArray<readonly [passThrough: string, hook: string]> = [
-  ["mcp-interaction-faults.ts", "mcp-interaction-faults-local.ts"],
-];
-
-const localTestHooks = () => {
-  const directory = new URL(".", import.meta.url);
-  return Object.fromEntries(
-    localTestModules.map(([passThrough, hook]) => [
-      fileURLToPath(new URL(passThrough, directory)),
-      fileURLToPath(new URL(hook, directory)),
-    ]),
-  );
-};
-
 export const appsPlatformSwaps: Partial<
   Record<WorkerName, ReadonlyArray<readonly [original: string, variant: string]>>
 > = {
@@ -247,24 +246,14 @@ const appsPlatformAliases = (worker: WorkerName) => {
 
 export const workerBuild = (
   worker: WorkerName,
-  options: { readonly localTestHooks?: boolean; readonly appsPlatform?: boolean } = {},
+  options: { readonly appsPlatform?: boolean } = {},
 ): NonNullable<WorkerProps["build"]> => {
   const appsPlatform = options.appsPlatform === true || twinWorkers.has(worker);
   return worker === "compiler"
     ? { output: { plugins: [uploadedModules(worker, appsPlatform)] } }
     : {
-        ...(options.localTestHooks === true ||
-        (appsPlatform && appsPlatformSwaps[worker] !== undefined)
-          ? {
-              input: {
-                resolve: {
-                  alias: {
-                    ...(options.localTestHooks === true ? localTestHooks() : {}),
-                    ...(appsPlatform ? appsPlatformAliases(worker) : {}),
-                  },
-                },
-              },
-            }
+        ...(appsPlatform && appsPlatformSwaps[worker] !== undefined
+          ? { input: { resolve: { alias: appsPlatformAliases(worker) } } }
           : {}),
         output: {
           entryFileNames: `${worker}-[name].js`,

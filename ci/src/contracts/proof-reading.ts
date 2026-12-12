@@ -124,7 +124,6 @@ export type CheckpointProof = {
 export type JourneyProof = {
   readonly journey: string;
   readonly head: JourneyOutcome["status"] | undefined;
-  readonly base: JourneyOutcome["status"] | undefined;
   readonly checkpoints: ReadonlyArray<CheckpointProof>;
   readonly passed: boolean;
   readonly failed: boolean;
@@ -170,11 +169,11 @@ export type ProofReading = {
   readonly exitCode: number;
 };
 
-const outcomesOn = (report: GateReport, side: "after" | "before") =>
+const outcomesOf = (report: GateReport) =>
   new Map(
-    (report.journeys ?? [])
-      .filter((run) => run.side === side)
-      .flatMap((run) => run.outcomes.map((outcome) => [outcome.journey, outcome] as const)),
+    (report.journeys ?? []).flatMap((run) =>
+      run.outcomes.map((outcome) => [outcome.journey, outcome] as const),
+    ),
   );
 
 export const journeyOfItem = (item: string, journeys: ReadonlyArray<string>) =>
@@ -194,12 +193,10 @@ export const readProof = (input: {
   readonly tests: TestEvidence;
 }): ProofReading => {
   const { manifest, report, diff } = input;
-  const head = outcomesOn(report, "after");
-  const base = outcomesOn(report, "before");
+  const head = outcomesOf(report);
   const known = [
     ...new Set([
       ...head.keys(),
-      ...base.keys(),
       ...(manifest.plan?.planned ?? []).map((planned) => planned.journey),
     ]),
   ];
@@ -226,7 +223,6 @@ export const readProof = (input: {
     return {
       journey,
       head: headStatus,
-      base: base.get(journey)?.status,
       checkpoints,
       failed,
       passed:
@@ -297,11 +293,6 @@ export const readProof = (input: {
         `${items.length} evidence item${items.length === 1 ? "" : "s"} ${status}${first.detail === undefined ? "" : `, e.g. ${first.id}: ${clip(first.detail, 120)}`}`,
       );
   }
-  const baseMissing = [...base.values()].filter((outcome) => outcome.status !== "passed");
-  if (baseMissing.length > 0)
-    leftOut.push(
-      `${baseMissing.length} journey${baseMissing.length === 1 ? "" : "s"} failed or did not run on the base, so ${baseMissing.length === 1 ? "its" : "their"} before is missing`,
-    );
   if (!input.diffComplete)
     leftOut.push(
       "the full contract diff could not be read, so the claims come from the manifest's bounded copy",
@@ -354,7 +345,7 @@ const checkpointWord = (checkpoint: CheckpointProof) =>
 const journeyDetail = (journey: JourneyProof) => {
   const pairs = journey.checkpoints.filter((checkpoint) => checkpoint.type === "screenshot-pair");
   const others = journey.checkpoints.filter((checkpoint) => checkpoint.type !== "screenshot-pair");
-  return `journey ${journey.journey}: head ${journey.head ?? "not run"}, base ${journey.base ?? "not run"}${
+  return `journey ${journey.journey}: head ${journey.head ?? "not run"}${
     pairs.length === 0
       ? ""
       : `; ${pairs

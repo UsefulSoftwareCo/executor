@@ -5,7 +5,6 @@ import * as Planetscale from "alchemy/Planetscale";
 import { Random, RuntimeContext } from "alchemy";
 import { AlchemyContext } from "alchemy/AlchemyContext";
 import type { InputProps } from "alchemy/Input";
-import { adopt } from "alchemy/AdoptPolicy";
 import { retain } from "alchemy/RemovalPolicy";
 import { PgClient } from "@effect/sql-pg";
 import {
@@ -62,8 +61,6 @@ const migrationUrl = (origin: Planetscale.PostgresOrigin) => {
   return Redacted.make(url.toString());
 };
 
-const fixtureStage = /^test-(?:e2e|perf)-/;
-
 const preparedPreviewDatabase = (stage: TestStage) =>
   Effect.gen(function* () {
     const preview = yield* previewDatabase(stage);
@@ -87,64 +84,6 @@ const preparedPreviewDatabase = (stage: TestStage) =>
           },
           timeout: "5 minutes",
         });
-    if (!globalThis.__ALCHEMY_RUNTIME__) {
-      const fixtureOutput = yield* Config.String("TEST_STAGE_ACCOUNTS_OUTPUT").pipe(Config.option);
-      const fixtureControl = yield* Config.Redacted("TEST_STAGE_FIXTURE_CONTROL").pipe(
-        Config.option,
-      );
-      if (Option.isSome(fixtureControl)) {
-        if (!fixtureStage.test(stage.name))
-          return yield* Effect.die(
-            new Error("Fixture control requires a dedicated test-e2e- or test-perf- stage"),
-          );
-        yield* Command.Exec("ScenarioFixtures", {
-          command: "node scripts/configure-test-fixtures.ts",
-          env: {
-            ALCHEMY_STAGE: stage.name,
-            BETTER_AUTH_URL: stage.origin,
-            BETTER_AUTH_SECRET: (yield* Random("AuthSecret")).text,
-            TEST_STAGE_FIXTURE_CONTROL: fixtureControl.value,
-            TEST_STAGE_DATABASE_BRANCH: preview.branchName,
-            TEST_STAGE_DATABASE_USERNAME: preview.username,
-            TEST_STAGE_DATABASE_NAME: preview.databaseName,
-            DATABASE_URL: Output.all(preview.migrationUrl, migrations.hash).pipe(
-              Output.map(([url]) => url),
-            ),
-          },
-          memo: false,
-          timeout: "1 minute",
-        });
-      }
-      if (Option.isSome(fixtureOutput)) {
-        const fixtureOrganization = yield* Config.String("TEST_STAGE_APP_ORGANIZATION").pipe(
-          Config.option,
-        );
-        if (!stage.name.startsWith("test-e2e-"))
-          return yield* Effect.die(
-            new Error("Account fixtures require a dedicated test-e2e- stage"),
-          );
-        yield* Command.Exec("TestAccounts", {
-          command: "node scripts/test-accounts.ts",
-          env: {
-            ALCHEMY_STAGE: stage.name,
-            BETTER_AUTH_URL: stage.origin,
-            BETTER_AUTH_SECRET: (yield* Random("AuthSecret")).text,
-            TEST_STAGE_ACCOUNTS_OUTPUT: fixtureOutput.value,
-            TEST_STAGE_DATABASE_BRANCH: preview.branchName,
-            TEST_STAGE_DATABASE_USERNAME: preview.username,
-            TEST_STAGE_DATABASE_NAME: preview.databaseName,
-            ...(Option.isSome(fixtureOrganization)
-              ? { TEST_STAGE_APP_ORGANIZATION: fixtureOrganization.value }
-              : {}),
-            DATABASE_URL: Output.all(preview.migrationUrl, migrations.hash).pipe(
-              Output.map(([url]) => url),
-            ),
-          },
-          memo: false,
-          timeout: "2 minutes",
-        });
-      }
-    }
     const migrated = <A>(value: Output.Output<A, never>) =>
       Output.all(value, migrations.hash).pipe(Output.map(([resolved]) => resolved));
     return runtimeDatabase(
@@ -184,7 +123,6 @@ const productionDatabase = Effect.gen(function* () {
     name: Config.String("PLANETSCALE_DATABASE_NAME"),
     clusterSize: Config.String("PLANETSCALE_CLUSTER_SIZE"),
     region: Config.String("PLANETSCALE_REGION"),
-    adopt: Config.Boolean("PLANETSCALE_ADOPT_DATABASE").pipe(Config.withDefault(false)),
     connectionLimit: Config.Number("CLOUD_DATABASE_CONNECTION_LIMIT").pipe(Config.option),
   });
   const connectionLimit = yield* Schema.decodeUnknownEffect(
@@ -194,7 +132,7 @@ const productionDatabase = Effect.gen(function* () {
     name: settings.name,
     clusterSize: settings.clusterSize,
     region: { slug: settings.region },
-  }).pipe(adopt(settings.adopt), retain());
+  }).pipe(retain());
   const role = yield* Planetscale.PostgresRole("RuntimeRole", {
     database,
     inheritedRoles: ["pg_read_all_data", "pg_write_all_data"],

@@ -6,7 +6,6 @@
       "name": "apps",
       "dependencies": {
         "@cfworker/json-schema": "4.1.1",
-        "@effect/sql-sqlite-do": "4.1.6",
         "@scalar/helpers": "0.14.0",
         "@scalar/openapi-upgrader": "0.3.1",
         "graphql": "16.11.0",
@@ -20,6 +19,7 @@
         "@effect/atom-react": "4.1.6",
         "@effect/sql-sqlite-node": "4.1.6",
         "@effect/vitest": "4.1.6",
+        "@sqlite.org/sqlite-wasm": "3.55.0-build1",
         "@types/node": "26.6.1",
         "@types/react": "19.2.7",
         "@types/react-dom": "19.2.3",
@@ -61,8 +61,6 @@
     "@effect/ai-openai": ["@effect/ai-openai@4.1.6", "", { "peerDependencies": { "effect": "^4.1.6" } }, "sha512-KpkHNXqwayQRjPD7G6QeUyg+VallG2vp1fdX0tIS+NosKetqWOHAtQDKAis653qh/sno3hL17vjTu4RBshQLiw=="],
 
     "@effect/atom-react": ["@effect/atom-react@4.1.6", "", { "peerDependencies": { "effect": "^4.1.6", "react": ">=19.0.0 <20.0.0", "scheduler": ">=0.25.0 <0.29.0" } }, "sha512-Df4DXCrI6T7im/iObhLtZAvVCvXmXApjh/Xj+iVeRlIshUdzDrAgPpJgpa0m8Ti7sf5vO2cj2LDcxdQCx/wl9A=="],
-
-    "@effect/sql-sqlite-do": ["@effect/sql-sqlite-do@4.1.6", "", { "peerDependencies": { "effect": "^4.1.6" } }, "sha512-nJ6UgXsKXb4ytcCzoSjei9nistYfVvKt+VmtBD/am8HCpDaZCUmEWFIKCl8f0jgDbJJgGr2KfSNdwXHbhnHPtA=="],
 
     "@effect/sql-sqlite-node": ["@effect/sql-sqlite-node@4.1.6", "", { "peerDependencies": { "effect": "^4.1.6" } }, "sha512-HS64cfwY5x5A+xMuePZiEkadCBGw6BYZkEfblU1JOnOBndxRrPdcmaEDGk1MHd5i0d7GqhxrPsbdTTZON08Y2Q=="],
 
@@ -177,6 +175,8 @@
     "@scalar/openapi-upgrader": ["@scalar/openapi-upgrader@0.3.1", "", { "dependencies": { "@scalar/helpers": "0.14.0", "@scalar/openapi-types": "0.9.7" } }, "sha512-sH+B0ALle3L+Ma6sn9kZGH7flt76vwUyblzDJxBhblsj+Y7mb1VGytugUYI3gGM8i9tG0bBPhQg1KtTkzPsA5w=="],
 
     "@scarf/scarf": ["@scarf/scarf@1.4.0", "", { "hasInstallScript": true }, "sha512-xxeapPiUXdZAE3che6f3xogoJPeZgig6omHEy1rIY5WVsB3H2BHNnZH+gHG6x91SCWyQCzWGsuL2Hh3ClO5/qQ=="],
+
+    "@sqlite.org/sqlite-wasm": ["@sqlite.org/sqlite-wasm@3.55.0-build1", "", {}, "sha512-2ajHNbyUy2uYQRSRJzHOV/AofeV2Cf0EuXg/3oCvlvJa7QXurx2BEn5YiDsCpnUcilXbtc178Tf5um1ZpYZ5BA=="],
 
     "@swagger-api/apidom-ast": ["@swagger-api/apidom-ast@1.11.6", "", { "dependencies": { "@babel/runtime-corejs3": "^7.26.10", "@swagger-api/apidom-error": "1.11.6", "@types/ramda": "~0.30.0", "ramda": "~0.30.0", "ramda-adjunct": "^5.0.0", "unraw": "^3.0.0" } }, "sha512-HzudlOOzs17o2lDnDfcOFT5STKq4ckOYAK6jOaN5udDRA9luDm0axRuc3sHlImHDaOHFN+Yf+rp0zUpT+2Dsiw=="],
 

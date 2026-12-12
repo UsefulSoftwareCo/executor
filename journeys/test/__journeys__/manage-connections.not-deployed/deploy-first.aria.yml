@@ -32,6 +32,9 @@
   - text: Name
   - textbox "Name":
     - /placeholder: Draft
+  - text: Tools
+  - combobox "Tools": Legacy
+  - paragraph: Hides app tools behind generic search, call, and execute tools.
   - img
   - searchbox "Search apps"
   - region "Apps":

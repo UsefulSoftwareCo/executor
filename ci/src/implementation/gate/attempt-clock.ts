@@ -64,9 +64,6 @@ export const attemptClock = async (
   });
 };
 
-export const clockEndsAtMs = (clock: AttemptClock | undefined, endsByMs: number) =>
-  clock === undefined ? undefined : Date.parse(clock.startedAt) + endsByMs;
-
 export const clockWords = (clock: AttemptClock) =>
   clock.from === "push"
     ? `the push at ${clock.startedAt}`

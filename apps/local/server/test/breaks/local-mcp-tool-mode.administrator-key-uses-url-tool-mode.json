@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the administrative key ignores the URL's tool_mode, every local key request uses optimized whatever URL the client was given."
+}

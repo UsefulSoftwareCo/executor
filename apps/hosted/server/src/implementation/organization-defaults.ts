@@ -1,6 +1,6 @@
 import { organizationAppCreation, personalAccountCreation } from "./resource-lifecycle.ts";
 import type { HostedApiDocument } from "../contracts/api.ts";
-import { managedAccountKey } from "./api-keys.ts";
+import { managedAccountKey } from "./api-key-tokens.ts";
 import { managedKeyEligible } from "./managed-key-eligibility.ts";
 import { sourceFilesEqual } from "@executor-js/sdk/core";
 import { AccountId, AppId, StorageError, StorageHost, type Executor } from "@executor-js/sdk/core";

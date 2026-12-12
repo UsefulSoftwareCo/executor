@@ -1,35 +1,32 @@
 /**
- * The runtime wrapper: turns an app's `app` Layer into what the
- * host loads (contract `AppObject` and `AppEntrypoint`).
+ * The runtime wrapper: turns an app's `app` Layer into what the host loads, a
+ * stateless `WorkerEntrypoint` (contract `AppEntrypoint`).
  *
- * Inside the object, which the host runs as a facet with its own SQLite:
+ * Every method is one invocation. It builds the app's Layer afresh with Effect's
+ * own services beneath it: `SqlClient` over the database the host lends this
+ * invocation (`AppInvocation`, pull-based transactions), `HttpRouter`, a
+ * single-process cluster (`SingleRunner`'s parts, state in SQL) with
+ * `ClusterWorkflowEngine.layer`, `KeyValueStore` in a table, `FileSystem`,
+ * `Config`, `Tracer` and `Logger` over the host's capabilities, and Effect's
+ * fetch `HttpClient`. When the invocation ends it reports (`CallReport`) and
+ * closes everything: nothing in memory carries over.
  *
- * - The app's Layer is built once into a context, with Effect's own services
- *   beneath it: `SqlClient` over the object's SQLite, `HttpRouter`, a single
- *   process cluster (`SingleRunner`'s parts, runner state in SQL) with
- *   `ClusterWorkflowEngine.layer`, `KeyValueStore` in a table, `FileSystem`,
- *   `Config`, `Tracer` and `Logger` over the host's capabilities, and Effect's
- *   fetch `HttpClient`.
- * - `fetch` goes into the app's `HttpRouter`, streaming both ways.
- * - Background work: the app tells the host when it next wants `wake()`
- *   (facets cannot set alarms). That time is the earliest unprocessed cluster
- *   message with a `deliver_at`, and at most 30 s away while a workflow body
- *   runs, so an abort mid-run is picked up. Every `DurableClock.sleep` is
- *   stored (`InMemoryThreshold` 0) because an in-memory timer dies with the
- *   object.
- * - The host, not the app, decides when to let the app go: it asks `status()`
- *   after each call and aborts the facet when nothing is in flight. Nothing
- *   here survives that abort, and nothing needs to: a new copy re-reads the
- *   database, and re-acquires the runner's own shard locks without waiting.
+ * - Only `wake()` runs a runner: it owns the shards, runs what is due, waits for
+ *   what it started to finish or suspend, and stops. Every other invocation is a
+ *   cluster client: work it starts (a workflow, a resume, a job run) is stored,
+ *   and its report says `wake()` is due now. The host runs one `wake()` at a time,
+ *   so no two runners ever run the same work.
+ * - A `ClusterCron` is scheduled at runner start only when no run of it is
+ *   stored, so the start-up of each `wake()` never adds a second chain of runs.
+ * - Every `DurableClock.sleep` is stored (`InMemoryThreshold` 0): an in-memory
+ *   timer dies with the invocation.
  *
- * The bundle's default entrypoint answers `describe()` without a database: it
- * builds the app's Layer against stand-in services that record what the app
- * registers (scheduled jobs, workflows) and refuse any I/O.
+ * `describe()` runs without a database: it builds the app's Layer against
+ * stand-in services that record what the app registers (scheduled jobs,
+ * workflows) and refuse any I/O.
  */
 import { forget } from "./internal/secrets.ts";
-import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
-import * as SqliteClient from "@effect/sql-sqlite-do/SqliteClient";
-import * as SqliteMigrator from "@effect/sql-sqlite-do/SqliteMigrator";
+import { RpcTarget, WorkerEntrypoint } from "cloudflare:workers";
 import {
   Cause,
   ConfigProvider,
@@ -42,6 +39,7 @@ import {
   Exit,
   Layer,
   Option,
+  Schema,
   Scope,
   Tracer,
 } from "effect";
@@ -51,6 +49,7 @@ import * as Defects from "./internal/defects.ts";
 import * as PublicRoutes from "./internal/public-routes.ts";
 import {
   ClusterCron,
+  ClusterError,
   ClusterWorkflowEngine,
   Entity,
   MessageStorage,
@@ -59,11 +58,13 @@ import {
   RunnerStorage,
   Sharding,
   ShardingConfig,
+  Snowflake,
   SqlMessageStorage,
   SqlRunnerStorage,
 } from "effect/cluster";
 import { FetchHttpClient, HttpEffect, HttpRouter } from "effect/http";
 import { KeyValueStore } from "effect/persistence";
+import * as Reactivity from "effect/reactivity/Reactivity";
 import { Migrator, SqlClient } from "effect/sql";
 import { DurableClock, WorkflowEngine } from "effect/workflow";
 import * as Access from "./Access.ts";
@@ -83,8 +84,8 @@ import {
   type AppDescription,
   type AppEntrypoint,
   type AppEnv,
-  type AppObject,
-  type AppStatus,
+  type AppInvocation,
+  type CallReport,
   type CheckResult,
   type ParkedRuns,
   CONTRACT_VERSION,
@@ -93,13 +94,12 @@ import {
   type EmittedEvent,
   type McpDescription,
   type MigrateResult,
-  type QueryRequest,
-  type QueryResult,
   type Result,
   type RunControlResult,
   type RunRef,
   type ScheduledJobDescription,
-  type Settled,
+  type SqlTxnCommand,
+  type SqlTxnOutcome,
   CALL_HEADER,
   IDENTITY_HEADER,
   START_FAILURE_HEADER,
@@ -109,19 +109,15 @@ import {
 } from "./contract.ts";
 import * as Files from "./internal/files.ts";
 import { Host, HostInvocation } from "./internal/host.ts";
-import { readOnlyQuery } from "./internal/query.ts";
 import { makeRecorder } from "./internal/records.ts";
 import { RunMember } from "./internal/member.ts";
 import * as Retention from "./internal/retention.ts";
 import * as Retries from "./internal/retries.ts";
+import * as RpcSqlite from "./internal/rpc-sqlite-client.ts";
 import { makeTelemetry } from "./internal/telemetry.ts";
 
-/** A statement that writes: `INSERT`, `UPDATE`, `DELETE`, `REPLACE`, or one of those after `WITH`. */
 const hostCall = <A, E, R>(invocation: string | undefined, effect: Effect.Effect<A, E, R>) =>
   invocation === undefined ? effect : Effect.provideService(effect, HostInvocation, invocation);
-
-const authorWrite =
-  /^\s*(insert|update|delete|replace|with\b[\s\S]*\b(insert|update|delete|replace))\b/iu;
 
 /**
  * An app's `app` export: any Layer. A Layer's output is contravariant and its
@@ -177,33 +173,31 @@ export interface AppBuild {
 
 /** Tunables; the defaults are the measured ones. */
 export interface RuntimeOptions {
-  /** While a workflow body runs, be woken at least this often. */
-  readonly resumeBoundMs?: number | undefined;
-  /** `SingleRunner`'s runner storage. Default `"sql"`. For experiments. */
+  /**
+   * How long `wake()` runs due work before it stops taking more and lets what is running end.
+   * What is left is due again at once, for the next `wake()`.
+   */
+  readonly wakeBudgetMs?: number | undefined;
+  /** `wake()`'s runner storage. Default `"sql"`. For experiments. */
   readonly runnerStorage?: "sql" | "memory" | undefined;
   /** How long ended runs are kept; the defaults are in `internal/retention.ts`. For experiments. */
   readonly retention?: Partial<Retention.Periods> | undefined;
-  /** Count a job without a stored next run as in flight. Default true. For experiments. */
-  readonly jobGuard?: boolean | undefined;
 }
 
 const MIGRATIONS_TABLE = "apps_migrations";
+const ENTITY_TYPES = "apps_entity_types";
 /** Fixed for good: every stored cluster message carries the shard it was hashed to. */
 const SHARDS_PER_GROUP = 1;
 /** How long `cleanup()` keeps pruning before it answers. */
 const CLEANUP_MS = 5_000;
-
-/** A write to the job tables this recent may be about to be acted on. */
-const START_FAILURE_KEY = "apps-start-failure";
-const SET_WAKE_RETRY_MS = 1_000;
-
-/**
- * `AppStatus.isolate`: made once per isolate, on first use (a Worker may not make random values
- * while its module loads), and kept in this module's own variable for the isolate's life.
- */
-// oxlint-disable-next-line executor/no-module-level-mutable-state -- it names the isolate, so it must outlive every request the isolate handles
-let isolate: string | undefined;
-const isolateId = (): string => (isolate ??= crypto.randomUUID());
+/** How long an invocation waits, after its own work, for catalog refreshes it left running. */
+const BACKGROUND_MS = 10_000;
+/** How long closing an invocation's services may take before it is left to the platform. */
+const CLOSE_MS = 2_000;
+/** How long `wake()` waits for running work to end once it stops taking more (Effect's entity termination is 15 s). */
+const WAKE_STOP_MS = 20_000;
+/** How often `wake()` looks for due work and for whether what runs has settled. */
+const WAKE_POLL_MS = 50;
 
 /**
  * An error's message with every cause's under it: Effect's `Migrator` reports "Failed to execute
@@ -226,19 +220,13 @@ const causeChain = (error: unknown): string => {
   }
   return messages.join(": ");
 };
-const QUIET_MS = 100;
-const OPEN_CALL_RECHECK_MS = 1_000;
-const WAKE_SETTLE_MS = 2_000;
-const WAKE_DRAIN_MS = 10_000;
 
 interface Resident {
   readonly context: Context.Context<never>;
-  readonly scope: Scope.Closeable;
   readonly handler: (request: Request, context?: Context.Context<never>) => Promise<Response>;
-  readonly builtAt: number;
 }
 
-/** Thrown inside the object when the app's Layer could not be built; carries the failure. */
+/** Thrown inside an invocation when the app's Layer could not be built; carries the failure. */
 class StartFailed extends Error {
   constructor(readonly failure: StartFailure) {
     super(failure.message);
@@ -405,15 +393,20 @@ const readJsonRpc = async (response: Response): Promise<JsonRpcReply | null> => 
 
 const refuse = (what: string) => () => Effect.die(new Error(`describe() runs without ${what}`));
 
-/** A Durable Object SQL handle that refuses every statement. */
-const noDatabase = {
-  exec: () => {
-    throw new Error("describe() runs without a database");
-  },
-  get databaseSize() {
-    return 0;
-  },
-} as unknown as SqlStorage;
+/** The feeder a transaction's commands are pulled through, across Workers RPC. */
+class Feeder extends RpcTarget {
+  readonly #pull: (previous: SqlTxnOutcome | null) => Promise<SqlTxnCommand>;
+  constructor(pull: (previous: SqlTxnOutcome | null) => Promise<SqlTxnCommand>) {
+    super();
+    this.#pull = pull;
+  }
+  next(previous: SqlTxnOutcome | null): Promise<SqlTxnCommand> {
+    return this.#pull(previous);
+  }
+}
+
+const makeFeeder = (pull: (previous: SqlTxnOutcome | null) => Promise<SqlTxnCommand>) =>
+  new Feeder(pull);
 
 /** A registering entity's scheduled job, when it is a `ClusterCron`. */
 const jobOf = (entity: {
@@ -494,7 +487,7 @@ const describeApp = async (appLayer: AppLayer, build: AppBuild): Promise<AppDesc
   const platform = Layer.mergeAll(
     sharding,
     engine,
-    SqliteClient.layer({ db: noDatabase }),
+    RpcSqlite.layer({ db: RpcSqlite.noDatabase, makeFeeder }),
     PublicRoutes.routerLayer(registered),
     FetchHttpClient.layer,
     KeyValueStore.layerMemory,
@@ -607,27 +600,11 @@ const describeApp = async (appLayer: AppLayer, build: AppBuild): Promise<AppDesc
   }
 };
 
-/** The Durable Object class the host runs as a facet (the entry's `App` export). */
-export type AppClass = new (
-  ctx: DurableObjectState,
-  env: AppEnv,
-) => DurableObject<AppEnv> & AppObject;
 /** The bundle's default export. */
 export type EntrypointClass = new (
   ctx: ExecutionContext,
   env: AppEnv,
 ) => WorkerEntrypoint<AppEnv> & AppEntrypoint;
-
-/**
- * The bundle's default export: `describe()`, with no object and no database.
- * The build step calls this in the bundle's entry (see `entrySource`).
- */
-export const makeEntrypoint = (appLayer: AppLayer, build: AppBuild): EntrypointClass =>
-  class Entrypoint extends WorkerEntrypoint<AppEnv> implements AppEntrypoint {
-    describe(): Promise<AppDescription> {
-      return describeApp(appLayer, build);
-    }
-  };
 
 // external: workerd hands an app a compressed request's body still compressed, so it counts against the compressed content-length the client declared.
 // external: FixedLengthStream errors its readable side when the body runs past or stops short of its length, so the pipe's error is the readable side's error, which the app reads.
@@ -639,1176 +616,1116 @@ const asDeclared = (request: Request): Request => {
   return new Request(request, { body: exact.readable, duplex: "half" } as RequestInit);
 };
 
+/** Tables the runtime keeps for itself: a write to them changes nothing a page shows. */
+const RUNTIME_TABLES =
+  /\b(?:cluster_[a-z_]+|effect_sql_migrations|apps_migrations|apps_runs|apps_entity_types|apps_retry_delays)\b/iu;
+const SCHEMA_CHANGE = /^\s*(?:create|alter|drop)\b/iu;
+/** The runtime's own upkeep of the outbox (an emit is an `INSERT`, and does show). */
+const OUTBOX_UPKEEP = new RegExp(`^\\s*(?:update|delete)\\b[\\s\\S]*\\b${Events.OUTBOX}\\b`, "iu");
+const showsOnPages = (sql: string) =>
+  !SCHEMA_CHANGE.test(sql) && !RUNTIME_TABLES.test(sql) && !OUTBOX_UPKEEP.test(sql);
+
+/** `promise`, or `undefined` once `ms` have passed. */
+const within = <A>(ms: number, promise: Promise<A>): Promise<A | undefined> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    promise,
+    new Promise<undefined>((resolve) => {
+      timer = setTimeout(() => resolve(undefined), ms);
+    }),
+  ]).finally(() => clearTimeout(timer));
+};
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+const closeWithin = (scope: Scope.Closeable, ms: number, exit: Exit.Exit<unknown, unknown>) =>
+  within(
+    ms,
+    Effect.runPromise(Scope.close(scope, exit)).then(
+      () => true,
+      () => true,
+    ),
+  ).then((closed) => {
+    if (closed === undefined)
+      console.warn(`apps: the invocation's services did not close in ${ms} ms`);
+  });
+
+const cell = (
+  results: ReadonlyArray<{ readonly rows: ReadonlyArray<ReadonlyArray<unknown>> }>,
+  i: number,
+) => {
+  const value = results[i]?.rows[0]?.[0];
+  return value === null || value === undefined ? null : Number(value);
+};
+
 /**
- * Wrap the app's Layer as the Durable Object class the host loads (the entry's
- * `App` export). The build step calls this in the bundle's entry; authors never do.
+ * A cluster client's `Runners`: a message for the runner is only stored (Sharding stores it before
+ * it notifies), and the host hears that `wake()` has work, so it need not wait for the report.
  */
-export const makeApp = (
-  appLayer: AppLayer,
-  build: AppBuild,
-  options: RuntimeOptions = {},
-): AppClass => {
-  const resumeBoundMs = options.resumeBoundMs ?? 30_000;
-  const runnerStorage = options.runnerStorage ?? "sql";
-  const retention: Retention.Periods = { ...Retention.defaultPeriods, ...options.retention };
-  const jobGuard = options.jobGuard ?? true;
+const clientRunners = (queued: () => void) =>
+  Layer.effect(
+    Runners.Runners,
+    Runners.make({
+      codecFor: Schema.toCodecJson as never,
+      send: ({ message }) =>
+        Effect.fail(
+          new ClusterError.EntityNotAssignedToRunner({ address: message.envelope.address }),
+        ),
+      notify: () => Effect.sync(queued),
+      ping: () => Effect.void,
+      onRunnerUnavailable: () => Effect.void,
+    }),
+  ).pipe(Layer.provide(Snowflake.layerGenerator));
 
-  class App extends DurableObject<AppEnv> implements AppObject {
-    #resident: Resident | undefined;
-    #building: Promise<Resident> | undefined;
-    /** Calls open now, a streaming response counting until its body ends. */
-    #active = 0;
-    #openCalls = 0;
+/**
+ * - `runner`: `wake()`, which owns the shards and runs stored work.
+ * - `client`: every other call that starts the app; work it sends is stored for `wake()`.
+ * - `none`: calls that never start the app (`migrate`, `cleanup`, `eventsTaken`).
+ */
+type Mode = "runner" | "client" | "none";
 
-    /** Workflow bodies executing in memory now. */
-    #running = 0;
-    #lastWrite = 0;
-    /**
-     * Why the last start failed, until a start succeeds. Kept in storage: the host lets a copy
-     * that could not start go, and the next copy must still say why.
-     */
-    get #failure(): StartFailure | undefined {
-      return this.ctx.storage.kv.get<StartFailure>(START_FAILURE_KEY);
+interface Settings_ {
+  readonly appLayer: AppLayer;
+  readonly build: AppBuild;
+  readonly wakeBudgetMs: number;
+  readonly runnerStorage: "sql" | "memory";
+  readonly retention: Retention.Periods;
+}
+
+/**
+ * One call into the app: its database client, its start of the app's Layer, what it recorded,
+ * and its report. Nothing here outlives the call.
+ */
+class Invocation {
+  readonly telemetry = makeTelemetry();
+  readonly recorder = makeRecorder();
+  /** The database client, open for the whole call (the report reads through it). */
+  readonly #base = Scope.makeUnsafe();
+  /** The app's Layer, closed before the report so nothing it runs writes after it. */
+  readonly #app = Scope.makeUnsafe();
+  #sqlite: Promise<RpcSqlite.RpcSqlite> | undefined;
+  #resident: Promise<Resident> | undefined;
+  #retries: Retries.Retries | undefined;
+  #pagesChanged = false;
+  #failure: StartFailure | null = null;
+  /** The settings the start read, to tell a missing setting from an invalid one. */
+  #settingsSeen: Readonly<Record<string, string>> | undefined;
+  /** Entity types of the app's ClusterCron jobs. */
+  readonly #crons = new Set<string>();
+  /** Every entity type the running code registered (workflows, their clocks, jobs). */
+  readonly #types = new Set<string>();
+  #startedWorkflows: Array<string> = [];
+  /** The runner has started and stored its entity types; later registrations are stored one by one. */
+  #started = false;
+  /** Entity requests (workflow bodies, job runs) and job scheduling running in this runner now. */
+  #active = 0;
+  #queued: "idle" | "sending" | "again" = "idle";
+  #ended = false;
+  #startSteps: { settingsMs?: number; layerMs?: number; tablesMs?: number } = {};
+
+  /** Aborted when the host stops the call (`db.stopped()`): the request, the app's fibers and `wake()`'s loop give up. */
+  readonly #stop = new AbortController();
+
+  constructor(
+    readonly env: AppEnv,
+    readonly db: AppInvocation,
+    readonly mode: Mode,
+    readonly settings: Settings_,
+    readonly release: () => void = () => {},
+  ) {
+    db.stopped().then(
+      (stopped) => {
+        if (stopped && !this.#ended) this.#stop.abort(new Error("The app host stopped this call"));
+      },
+      () => {},
+    );
+  }
+
+  #client(): Promise<RpcSqlite.RpcSqlite> {
+    this.#sqlite ??= Effect.runPromise(
+      RpcSqlite.make({
+        db: this.db,
+        makeFeeder,
+        onStatement: (sql, result) => {
+          if (result.rowsWritten > 0 && showsOnPages(sql)) this.#pagesChanged = true;
+        },
+      }).pipe(Scope.provide(this.#base), Effect.provide(Reactivity.layer)),
+    );
+    return this.#sqlite;
+  }
+
+  /** Run an effect that needs only the database. */
+  async sql<A, E>(effect: Effect.Effect<A, E, SqlClient.SqlClient>): Promise<A> {
+    const { client } = await this.#client();
+    return Effect.runPromise(Effect.provideService(effect, SqlClient.SqlClient, client));
+  }
+
+  async #batch(
+    statements: ReadonlyArray<{ readonly sql: string; readonly params?: ReadonlyArray<unknown> }>,
+  ) {
+    const { batch } = await this.#client();
+    return Effect.runPromise(batch(statements as never));
+  }
+
+  /** Tell the host, once at a time, that work for `wake()` was stored. */
+  #workQueued() {
+    if (this.#ended) return;
+    if (this.#queued !== "idle") {
+      this.#queued = "again";
+      return;
     }
-    set #failure(value: StartFailure | undefined) {
-      if (value === undefined) this.ctx.storage.kv.delete(START_FAILURE_KEY);
-      else this.ctx.storage.kv.put(START_FAILURE_KEY, value);
-    }
-    /** The settings the last start read, to tell a missing setting from an invalid one. */
-    #settingsSeen: Readonly<Record<string, string>> | undefined;
-    /** Entity types of the app's ClusterCron jobs, from the resident runner. */
-    readonly #crons = new Set<string>();
-    /** The scheduled jobs and workflows that registered at this copy's start, with its real settings. */
-    #startedJobs: Array<ScheduledJobDescription> = [];
-    #startedWorkflows: Array<string> = [];
-    /** What started, for the host's next `settle()` or `wake()`; sent once per start. */
-    #startedDescription: AppDescription | undefined;
-    /** Every entity type the running code registered (workflows, their clocks, jobs). */
-    readonly #types = new Set<string>();
-    #lastWake: number | null = null;
-    #startSteps: {
-      settingsMs?: number;
-      layerMs?: number;
-      tablesMs?: number;
-      describeMs?: number;
-    } = {};
-    #wasBusy = false;
-    #kick: ReturnType<typeof setTimeout> | undefined;
-    readonly #telemetry = makeTelemetry();
-    readonly #recorder = makeRecorder();
+    this.#queued = "sending";
+    const send = (): void => {
+      void this.db
+        .workQueued()
+        .catch(() => {})
+        .finally(() => {
+          if (this.#queued === "again" && !this.#ended) {
+            this.#queued = "sending";
+            send();
+          } else this.#queued = "idle";
+        });
+    };
+    send();
+  }
 
-    constructor(ctx: DurableObjectState, env: AppEnv) {
-      super(ctx, env);
-      Events.emittingBuild.current = env.EXECUTOR_APP_BUILD ?? null;
-    }
-
-    #pagesKick: ReturnType<typeof setTimeout> | undefined;
-    #pagesOwed = false;
-    #paging: Promise<void> | undefined;
-    #reporting: Promise<void> | undefined;
-
-    /** Soon (debounced, after the statement's transaction): tell the host the app's data changed. */
-    #pagesChanged() {
-      if (this.#pagesKick !== undefined) return;
-      this.#pagesKick = setTimeout(() => {
-        this.#pagesKick = undefined;
-        if (this.#active > 0) {
-          this.#pagesOwed = true;
-          return;
+  /** Effect's `Sharding`, wrapped: see {@link #layer}. */
+  #wrapSharding(upstream: Sharding.Sharding["Service"], client: SqlClient.SqlClient) {
+    const runner = this.mode === "runner";
+    const retries = this.#retries;
+    return Sharding.Sharding.of({
+      ...upstream,
+      registerEntity: (entity, handlers, options) => {
+        if (
+          Option.isSome(Context.getOption(entity.protocol.annotations, ClusterCron.CronSchedule))
+        ) {
+          this.#crons.add(entity.type);
         }
-        const pages = this.env.EXECUTOR?.pages;
-        if (pages === undefined) return;
-        this.#paging = pages
-          .changed()
-          .catch(() => {})
-          .finally(() => {
-            this.#paging = undefined;
-          });
-        this.ctx.waitUntil(this.#paging);
-      }, 25);
-    }
-
-    /**
-     * Send a change notice still waiting out its debounce now, before the app reports its
-     * status: the host may stop the app as soon as it reads that it is idle.
-     */
-    async #flushPages() {
-      if (this.#pagesKick === undefined) return;
-      clearTimeout(this.#pagesKick);
-      this.#pagesKick = undefined;
-      await this.env.EXECUTOR?.pages?.changed().catch(() => {});
-    }
-
-    /** The object's SQL handle, noting every write to the cluster's tables and to the app's own. */
-    #sql(): SqlStorage {
-      const sql = this.ctx.storage.sql;
-      return new Proxy(sql, {
-        get: (target, property) => {
-          if (property === "exec") {
-            return (query: string, ...bindings: Array<unknown>) => {
-              const cursor = target.exec(query, ...bindings);
-              if (/cluster_/iu.test(query) && /^\s*(insert|update|delete|replace)/iu.test(query)) {
-                this.#lastWrite = Date.now();
-                this.#schedule();
-              } else if (
-                authorWrite.test(query) &&
-                !/effect_sql_migrations|apps_runs/iu.test(query)
-              ) {
-                this.#pagesChanged();
-              }
-              return cursor;
-            };
-          }
-          const value = Reflect.get(target, property, target);
-          return typeof value === "function" ? value.bind(target) : value;
-        },
-      });
-    }
-
-    /** The client takes `storage.sql` when given `storage` (it needs `storage` for transactions). */
-    #sqlLayer() {
-      const sql = this.#sql();
-      const storage = new Proxy(this.ctx.storage, {
-        get: (target, property) => {
-          if (property === "sql") return sql;
-          const value = Reflect.get(target, property, target);
-          return typeof value === "function" ? value.bind(target) : value;
-        },
-      });
-      return SqliteClient.layer({ db: sql, storage });
-    }
-
-    /**
-     * The one place the wrapper reads Effect's own tables: the next wake comes from
-     * `cluster_messages`. Check the columns it reads, so a change in a later Effect
-     * fails loudly at start instead of silently losing wakes. An app that registered no
-     * entity code has no wake to lose, so it reads no table.
-     */
-    #checkClusterTables() {
-      if (this.#types.size === 0 && this.#crons.size === 0 && this.#startedWorkflows.length === 0)
-        return;
-      const columns = new Set(
-        [
-          ...this.ctx.storage.sql.exec<{ name: string }>(
-            "SELECT name FROM pragma_table_info('cluster_messages')",
+        const fresh = !this.#types.has(entity.type);
+        this.#types.add(entity.type);
+        if (!runner) return upstream.registerEntity(entity, handlers, options);
+        // external: ClusterWorkflowEngine registers some entities lazily, after the runner starts.
+        const stored =
+          fresh && this.#started ? Effect.orDie(this.#storeType(client, entity.type)) : Effect.void;
+        const own = options?.defectRetryPolicy !== undefined || retries === undefined;
+        const built = Effect.flatMap(handlers, (made) =>
+          Effect.map(Effect.service(Entity.CurrentAddress), (address) =>
+            this.#counted(
+              own
+                ? (made as Record<string, unknown>)
+                : retries.observe(entity.type, address.entityId, made as Record<string, unknown>),
+            ),
           ),
-        ].map((row) => row.name),
+        ) as unknown as typeof handlers;
+        return Effect.andThen(
+          stored,
+          upstream.registerEntity(
+            entity,
+            built,
+            own ? options : { ...options, defectRetryPolicy: retries.restartPolicy(entity.type) },
+          ),
+        );
+      },
+      registerSingleton: (name, run, options) =>
+        upstream.registerSingleton(
+          name,
+          runner && name.startsWith("ClusterCron/") ? this.#cronStart(client, name, run) : run,
+          options,
+        ),
+    });
+  }
+
+  /**
+   * A `ClusterCron`'s start-up singleton, run only while no run of the job is stored. Effect's
+   * singleton schedules a run at every runner start (for the slot after now, or a `start` for a
+   * chained job), and every `wake()` starts a runner: unguarded, each would add a run beside the
+   * stored chain. A run stored and not yet processed (due, running or waiting out a retry) is the
+   * chain; a job with none (its first start, or a chain cut by a cancel) is scheduled.
+   */
+  #cronStart<E, R>(client: SqlClient.SqlClient, name: string, run: Effect.Effect<void, E, R>) {
+    return Effect.suspend(() => {
+      this.#active += 1;
+      return client<{
+        n: number;
+      }>`SELECT count(*) AS n FROM cluster_messages WHERE entity_type = ${name} AND processed = 0`.pipe(
+        Effect.map((rows) => Number(rows[0]?.n ?? 0)),
+        Effect.catch(() => Effect.succeed(0)),
+        Effect.flatMap((stored) => (stored > 0 ? Effect.void : run)),
+        Effect.ensuring(
+          Effect.sync(() => {
+            this.#active -= 1;
+          }),
+        ),
       );
-      const missing = ["processed", "deliver_at"].filter((name) => !columns.has(name));
-      if (missing.length > 0) {
-        throw new Error(
-          `apps: cluster_messages has no ${missing.join(", ")} column. This Effect version stores cluster messages differently from the ${build.effectVersion} the runtime was built against; wakes would be lost.`,
-        );
-      }
-    }
+    });
+  }
 
-    #one(query: string, ...bindings: Array<unknown>): number | null {
-      try {
-        const value = this.ctx.storage.sql.exec<{ v: number | null }>(query, ...bindings).one().v;
-        return value === null ? null : Number(value);
-      } catch {
-        return null;
-      }
+  /** An entity's handlers, each request counted while it runs, so `wake()` waits for it. */
+  #counted(built: Record<string, unknown>): Record<string, unknown> {
+    const counted: Record<string, unknown> = {};
+    for (const [tag, handler] of Object.entries(built)) {
+      counted[tag] =
+        typeof handler !== "function"
+          ? handler
+          : (...args: Array<unknown>) => {
+              const result: unknown = handler(...args);
+              if (!Effect.isEffect(result)) return result;
+              return Effect.suspend(() => {
+                this.#active += 1;
+                return Effect.ensuring(
+                  result,
+                  Effect.sync(() => {
+                    this.#active -= 1;
+                  }),
+                );
+              });
+            };
     }
+    return counted;
+  }
 
-    /** Registered jobs with no unprocessed message: their next run is not stored yet. */
-    #unscheduledJobs(): number {
-      let missing = 0;
-      for (const type of this.#crons) {
-        const stored = this.#one(
-          "SELECT count(*) AS v FROM cluster_messages WHERE entity_type = ? AND processed = 0",
-          type,
-        );
-        if (stored === null || stored === 0) missing += 1;
-      }
-      return missing;
-    }
+  #storeType(client: SqlClient.SqlClient, type: string) {
+    return Effect.asVoid(
+      Effect.andThen(
+        client.unsafe(`CREATE TABLE IF NOT EXISTS ${ENTITY_TYPES} (entity_type TEXT PRIMARY KEY)`)
+          .raw,
+        client`INSERT OR IGNORE INTO ${client(ENTITY_TYPES)} (entity_type) VALUES (${type})`,
+      ),
+    );
+  }
 
+  #layer(client: SqlClient.SqlClient) {
+    const env = this.env;
+    const capabilities = env.EXECUTOR;
+    const runner = this.mode === "runner";
+    const retries = this.#retries;
+    const host = Layer.succeed(Host, {
+      capabilities,
+      appId: env.EXECUTOR_APP_ID,
+      appUrl: env.EXECUTOR_APP_URL,
+    });
+    const sql = Layer.succeed(SqlClient.SqlClient, client);
     /**
-     * The entity types this version's code registers, kept in the app's database so that
-     * even a copy that has not started its runner can tell parked work from due work. Replaced
-     * at every start; a start that would record the same types writes nothing, so a restart of
-     * an app with no cluster work does not dirty its storage.
+     * Effect's `SqlMessageStorage`, with `unprocessedMessages` filtered (see `Retries.holds`): a
+     * fresh runner delivers every unprocessed message at once, so a request waiting out a
+     * recorded retry delay, and its entity's other requests, are held back and their claim
+     * released with `resetAddress`. Relies on `unprocessedMessages` claiming only what it
+     * returns, and on Sharding reading new work only through it. If Effect read messages another
+     * way, held requests would run early (more attempts than Effect left running would make);
+     * if a claim stopped being released by `resetAddress`, a held request would wait for the
+     * ten-minute storage poll. `apps-next-failing` and the kill-during-retries test catch both.
      */
-    #storeTypes() {
-      const sql = this.ctx.storage.sql;
-      const stored = this.#storedTypes();
-      if (
-        stored !== undefined &&
-        stored.size === this.#types.size &&
-        [...this.#types].every((type) => stored.has(type))
+    const messageStorage =
+      retries === undefined
+        ? SqlMessageStorage.layer
+        : Layer.effect(
+            MessageStorage.MessageStorage,
+            Effect.map(Effect.service(MessageStorage.MessageStorage), (upstream) =>
+              MessageStorage.MessageStorage.of({
+                ...upstream,
+                unprocessedMessages: (shardIds, options) =>
+                  Effect.flatMap(upstream.unprocessedMessages(shardIds, options), (messages) =>
+                    Effect.gen(function* () {
+                      const requests = messages.flatMap((message) =>
+                        message._tag !== "IncomingRequest"
+                          ? []
+                          : [
+                              {
+                                message,
+                                type: message.envelope.address.entityType,
+                                id: message.envelope.address.entityId,
+                                request: String(message.envelope.requestId),
+                              },
+                            ],
+                      );
+                      const holds = yield* Effect.orDie(retries.holds(requests, Date.now()));
+                      const held = new Map<unknown, "here" | "later" | undefined>(
+                        requests.map((request, i) => [request.message, holds[i]]),
+                      );
+                      if (holds.every((hold) => hold === undefined)) return messages;
+                      yield* Effect.forEach(
+                        requests.filter((_, i) => holds[i] === "later"),
+                        ({ message }) => upstream.resetAddress(message.envelope.address),
+                        { discard: true },
+                      );
+                      return messages.filter((message) => held.get(message) === undefined);
+                    }),
+                  ),
+              }),
+            ),
+          ).pipe(Layer.provide(SqlMessageStorage.layer));
+    const cluster = Sharding.layer
+      .pipe(
+        Layer.provideMerge(runner ? Runners.layerNoop : clientRunners(() => this.#workQueued())),
+        Layer.provideMerge(messageStorage),
+        Layer.provide([
+          runner && this.settings.runnerStorage === "sql"
+            ? Layer.orDie(SqlRunnerStorage.layer)
+            : RunnerStorage.layerMemory,
+          RunnerHealth.layerNoop,
+        ]),
+        Layer.provide(
+          ShardingConfig.layerFromEnv({
+            entityMessagePollInterval: Duration.minutes(10),
+            // external: each stored cluster message carries its shard id, so shardsPerGroup cannot change once an app has data.
+            shardsPerGroup: SHARDS_PER_GROUP,
+            // external: a Sharding with no runner address owns no shards, runs no singleton and stores every message for the runner.
+            ...(runner ? {} : { runnerAddress: Option.none() }),
+          }),
+        ),
       )
-        return;
-      if (stored === undefined && this.#types.size === 0) return;
-      sql.exec("CREATE TABLE IF NOT EXISTS apps_entity_types (entity_type TEXT PRIMARY KEY)");
-      sql.exec("DELETE FROM apps_entity_types");
-      for (const type of this.#types)
-        sql.exec("INSERT OR IGNORE INTO apps_entity_types (entity_type) VALUES (?)", type);
-    }
+      .pipe(
+        Layer.provide([sql, Digest.layerWebCrypto]),
+        Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord({}))),
+      );
+    const engine = Layer.effect(
+      WorkflowEngine.WorkflowEngine,
+      Effect.map(Effect.service(WorkflowEngine.WorkflowEngine), (upstream) =>
+        WorkflowEngine.WorkflowEngine.of({
+          ...upstream,
+          register: (workflow, execute) =>
+            Effect.andThen(
+              Effect.sync(() => {
+                if (!this.#startedWorkflows.includes(workflow._tag))
+                  this.#startedWorkflows.push(workflow._tag);
+              }),
+              upstream.register(workflow, execute),
+            ),
+        }),
+      ),
+    ).pipe(Layer.provide(sql));
+    /**
+     * Effect's `Sharding`, with `registerEntity` wrapped: it records each registered entity type
+     * (parking) and scheduled job, and in the runner counts each request while it runs, observes
+     * its outcome for the retry record (`Retries.observe`, keyed by the handler's `requestId`),
+     * and passes a `defectRetryPolicy` that continues Effect's restart backoff from that record
+     * (`Retries.restartPolicy`, only where the entity sets none). `registerSingleton` guards each
+     * `ClusterCron`'s start-up. Relies on handlers receiving `(payload, { requestId })` and on the
+     * restart step running after the handler's own exit. If either changed, a failing job would
+     * restart its backoff at every wake again; `apps-next-failing` measures it.
+     */
+    const sharding = Layer.effect(
+      Sharding.Sharding,
+      Effect.map(Effect.service(Sharding.Sharding), (upstream) =>
+        this.#wrapSharding(upstream, client),
+      ),
+    );
+    const wrappedSharding = sharding.pipe(Layer.provide(cluster));
+    const workflowEngine = engine.pipe(
+      Layer.provide(ClusterWorkflowEngine.layer),
+      Layer.provide(wrappedSharding),
+      Layer.provide(cluster),
+    );
+    const clusterServices = Layer.mergeAll(
+      wrappedSharding,
+      workflowEngine,
+      Layer.effect(MessageStorage.MessageStorage, Effect.service(MessageStorage.MessageStorage)),
+    ).pipe(Layer.provide(cluster));
+    const background = Layer.mergeAll(
+      this.recorder.layer.pipe(Layer.provide(Layer.mergeAll(clusterServices, sql))),
+      Layer.effect(
+        MessageStorage.MessageStorage,
+        Effect.service(MessageStorage.MessageStorage),
+      ).pipe(Layer.provide(cluster)),
+    );
 
-    /** The entity types a previous start recorded, or `undefined` when the table is not there. */
-    #storedTypes(): Set<string> | undefined {
+    const readSettings =
+      capabilities === undefined
+        ? Effect.succeed({ values: {}, url: null as string | null })
+        : Effect.flatMap(
+            Effect.promise(() => {
+              const asked = Date.now();
+              return capabilities.settings.read().finally(() => {
+                this.#startSteps.settingsMs = Date.now() - asked;
+              });
+            }),
+            (result) =>
+              result.ok
+                ? Effect.succeed({ values: result.value.values, url: result.value.url })
+                : Effect.die(new Error(result.error.message)),
+          );
+    const settingsOnFirstLookup = Layer.unwrap(
+      Effect.map(
+        Effect.cached(
+          Effect.tap(readSettings, ({ values }) =>
+            Effect.sync(() => {
+              this.#settingsSeen = values;
+            }),
+          ),
+        ),
+        (loaded) =>
+          ConfigProvider.layer(
+            ConfigProvider.make((path) =>
+              Effect.flatMap(loaded, ({ values, url }) =>
+                Settings.configProvider(values, url).load(path),
+              ),
+            ),
+          ),
+      ),
+    );
+
+    const platform = Layer.mergeAll(
+      background,
+      sql,
+      PublicRoutes.routerLayer([]),
+      FetchHttpClient.layer,
+      KeyValueStore.layerSql({ table: "apps_key_value" }).pipe(Layer.provide(sql)),
+      Files.layer(capabilities?.files),
+      host,
+      this.telemetry.layer,
+      settingsOnFirstLookup,
+      ErrorReporter.layer([Defects.reporter], { mergeWithExisting: true }),
+      Layer.succeed(DurableClock.InMemoryThreshold, Duration.zero),
+    );
+    return this.settings.appLayer.pipe(Layer.provideMerge(platform));
+  }
+
+  /** Start the app: build its Layer once for this call. Throws {@link StartFailed}. */
+  start(): Promise<Resident> {
+    this.#resident ??= this.#start();
+    return this.#resident;
+  }
+
+  async #start(): Promise<Resident> {
+    const started = Date.now();
+    const { client } = await this.#client();
+    const runner = this.mode === "runner";
+    if (runner) {
+      this.#retries = Retries.make(client);
+      await this.sql(this.#retries.ensureTable);
+    }
+    const missingAtStart = new Set<string>();
+    const exit = await Effect.runPromiseExit(
+      Layer.buildWithScope(
+        this.#layer(client) as Layer.Layer<unknown, unknown, never>,
+        this.#app,
+      ).pipe(Effect.provideService(Settings.CurrentMissing, missingAtStart)),
+    );
+    const built = Date.now();
+    this.#startSteps.layerMs = built - started;
+    if (Exit.isFailure(exit)) {
+      const failure = classify(exit.cause, this.#settingsSeen, [...missingAtStart]);
+      this.#failure = failure;
+      this.telemetry.note(`apps: the app could not start (${failure.reason})`, {
+        settings: failure.settings.join(","),
+      });
+      throw new StartFailed(failure);
+    }
+    const context = exit.value as Context.Context<HttpRouter.HttpRouter>;
+    const router = Context.get(context, HttpRouter.HttpRouter);
+    const handler = HttpEffect.toWebHandlerWith(context)(
+      Effect.interruptible(router.asHttpEffect()) as never,
+    ) as (request: Request, context?: Context.Context<never>) => Promise<Response>;
+    if (runner) {
       try {
-        return new Set(
-          this.ctx.storage.sql
-            .exec<{ entity_type: string }>("SELECT entity_type FROM apps_entity_types")
-            .toArray()
-            .map((row) => row.entity_type),
-        );
-      } catch {
-        return undefined;
+        await this.#checkClusterTables();
+        await this.#storeTypes();
+        this.#started = true;
+      } catch (error) {
+        const failure = classify(Cause.die(error), this.#settingsSeen, []);
+        this.#failure = failure;
+        this.telemetry.note(`apps: the app could not start (${failure.reason})`, { settings: "" });
+        throw new StartFailed(failure);
       }
+      this.#startSteps.tablesMs = Date.now() - built;
+      this.telemetry.note("apps: runner started", {
+        ms: Date.now() - started,
+        ...this.#startSteps,
+      });
     }
+    return { context: context as Context.Context<never>, handler };
+  }
 
-    #storeType(type: string) {
-      const sql = this.ctx.storage.sql;
-      sql.exec("CREATE TABLE IF NOT EXISTS apps_entity_types (entity_type TEXT PRIMARY KEY)");
-      sql.exec("INSERT OR IGNORE INTO apps_entity_types (entity_type) VALUES (?)", type);
+  /** Run an effect in the started app. */
+  async run<A, E, R>(effect: Effect.Effect<A, E, R>): Promise<A> {
+    const resident = await this.start();
+    return Effect.runPromiseWith(resident.context)(effect as Effect.Effect<A, E, never>, {
+      signal: this.#stop.signal,
+    });
+  }
+
+  /**
+   * The one place the wrapper reads Effect's own tables: the next wake comes from
+   * `cluster_messages`. Check the columns it reads, so a change in a later Effect
+   * fails loudly at start instead of silently losing wakes. An app that registered no
+   * entity code has no wake to lose, so it reads no table.
+   */
+  async #checkClusterTables() {
+    if (this.#types.size === 0 && this.#crons.size === 0 && this.#startedWorkflows.length === 0)
+      return;
+    const rows = await this.sql(
+      Effect.flatMap(
+        Effect.service(SqlClient.SqlClient),
+        (sql) => sql<{ name: string }>`SELECT name FROM pragma_table_info('cluster_messages')`,
+      ),
+    );
+    const columns = new Set(rows.map((row) => row.name));
+    const missing = ["processed", "deliver_at"].filter((name) => !columns.has(name));
+    if (missing.length > 0) {
+      throw new Error(
+        `apps: cluster_messages has no ${missing.join(", ")} column. This Effect version stores cluster messages differently from the ${this.settings.build.effectVersion} the runtime was built against; wakes would be lost.`,
+      );
     }
+  }
 
-    /**
-     * Messages for code this version does not register (after a rollback, or once a workflow or
-     * job is deleted) are parked: Effect leaves them unprocessed, and they count neither as due
-     * work nor as the next wake. A later version that registers the code again picks them up.
-     */
-    #parkedWhere(): string | undefined {
-      if (
-        this.#one(
-          "SELECT count(*) AS v FROM sqlite_master WHERE type = 'table' AND name = 'apps_entity_types'",
-        ) !== 1
-      ) {
-        return undefined;
-      }
-      const unknown = "SELECT entity_type FROM apps_entity_types";
-      // external: the workflow engine registers its clock entity whatever the code has, and a clock shares its execution's id.
-      return `(cluster_messages.entity_type NOT IN (${unknown}) OR (cluster_messages.entity_type LIKE 'Workflow/-/%' AND cluster_messages.entity_id IN (
+  /**
+   * The entity types this version's code registers, kept in the app's database so that every
+   * invocation (a client starts no runner) can tell parked work from due work. Replaced at every
+   * runner start; a start that would record the same types writes nothing.
+   */
+  async #storeTypes() {
+    const stored = await this.#storedTypes();
+    if (
+      stored !== undefined &&
+      stored.size === this.#types.size &&
+      [...this.#types].every((type) => stored.has(type))
+    )
+      return;
+    if (stored === undefined && this.#types.size === 0) return;
+    await this.#batch([
+      { sql: `CREATE TABLE IF NOT EXISTS ${ENTITY_TYPES} (entity_type TEXT PRIMARY KEY)` },
+      { sql: `DELETE FROM ${ENTITY_TYPES}` },
+      ...[...this.#types].map((type) => ({
+        sql: `INSERT OR IGNORE INTO ${ENTITY_TYPES} (entity_type) VALUES (?)`,
+        params: [type],
+      })),
+    ]);
+  }
+
+  /** The entity types a previous start recorded, or `undefined` when the table is not there. */
+  async #storedTypes(): Promise<Set<string> | undefined> {
+    const rows = await this.sql(
+      Effect.flatMap(
+        Effect.service(SqlClient.SqlClient),
+        (sql) => sql<{ entity_type: string }>`SELECT entity_type FROM ${sql(ENTITY_TYPES)}`,
+      ).pipe(Effect.option),
+    );
+    return Option.isNone(rows) ? undefined : new Set(rows.value.map((row) => row.entity_type));
+  }
+
+  /** Which of the runtime's tables exist. */
+  async #tables(): Promise<Set<string>> {
+    const rows = await this.sql(
+      Effect.flatMap(
+        Effect.service(SqlClient.SqlClient),
+        (sql) =>
+          sql<{
+            name: string;
+          }>`SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('cluster_messages', ${ENTITY_TYPES}, 'apps_retry_delays', ${Events.OUTBOX})`,
+      ),
+    );
+    return new Set(rows.map((row) => row.name));
+  }
+
+  /**
+   * Conditions on `cluster_messages` for messages of code this version has (`known`), and not
+   * waiting out a failure (`notRetrying`, one `?` for now). Messages for code this version does
+   * not register (after a rollback, or once a workflow or job is deleted) are parked: Effect
+   * leaves them unprocessed, and they count neither as due work nor as the next wake. A later
+   * version that registers the code again picks them up.
+   */
+  #conditions(tables: Set<string>) {
+    const unknown = `SELECT entity_type FROM ${ENTITY_TYPES}`;
+    // external: the workflow engine registers its clock entity whatever the code has, and a clock shares its execution's id.
+    const parked = tables.has(ENTITY_TYPES)
+      ? `(cluster_messages.entity_type NOT IN (${unknown}) OR (cluster_messages.entity_type LIKE 'Workflow/-/%' AND cluster_messages.entity_id IN (
         SELECT w.entity_id FROM cluster_messages w
-        WHERE w.entity_type LIKE 'Workflow/%' AND w.entity_type NOT LIKE 'Workflow/-/%' AND w.entity_type NOT IN (${unknown}))))`;
-    }
+        WHERE w.entity_type LIKE 'Workflow/%' AND w.entity_type NOT LIKE 'Workflow/-/%' AND w.entity_type NOT IN (${unknown}))))`
+      : undefined;
+    const retrying = tables.has("apps_retry_delays");
+    return {
+      parked,
+      known: parked === undefined ? "" : `AND NOT ${parked}`,
+      notRetrying: retrying ? `AND NOT ${Retries.retryingWhere}` : "",
+      retrying,
+    };
+  }
 
-    #known(): string {
-      const parked = this.#parkedWhere();
-      return parked === undefined ? "" : `AND NOT ${parked}`;
-    }
+  /** Unprocessed messages already due, for code this version has: being run now, or about to be. */
+  async #overdue(): Promise<number> {
+    const tables = await this.#tables();
+    if (!tables.has("cluster_messages")) return 0;
+    const where = this.#conditions(tables);
+    const now = Date.now();
+    const results = await this.#batch([
+      {
+        sql: `SELECT count(*) AS v FROM cluster_messages WHERE processed = 0 AND (deliver_at IS NULL OR deliver_at <= ?) ${where.known} ${where.notRetrying}`,
+        params: where.retrying ? [now, now] : [now],
+      },
+    ]);
+    return cell(results, 0) ?? 0;
+  }
 
-    /** The earliest unprocessed message with a delivery time, for code this version has. */
-    #due(): number | null {
-      const now = Date.now();
-      Retries.ensureTable(this.ctx.storage.sql);
-      const due = this.#one(
-        `SELECT min(deliver_at) AS v FROM cluster_messages WHERE processed = 0 AND deliver_at IS NOT NULL ${this.#known()} AND NOT ${Retries.retryingWhere}`,
-        now,
-      );
-      const retry = this.#retrying() > 0 ? Retries.nextRetry(this.ctx.storage.sql, now) : null;
-      return due === null ? retry : retry === null ? due : Math.min(due, retry);
-    }
-
-    /**
-     * Stored requests with no delivery time and no reply yet: a run in progress, or one a copy that
-     * was stopped left to resume. Not counted while they wait out a retry delay.
-     */
-    #pending(): number {
-      Retries.ensureTable(this.ctx.storage.sql);
-      return (
-        this.#one(
-          `SELECT count(*) AS v FROM cluster_messages WHERE processed = 0 AND deliver_at IS NULL ${this.#known()} AND NOT ${Retries.retryingWhere}`,
-          Date.now(),
-        ) ?? 0
-      );
-    }
-
-    /** Unprocessed messages whose run failed and that Effect will retry after a delay. */
-    #retrying(): number {
-      Retries.ensureTable(this.ctx.storage.sql);
-      return (
-        this.#one(
-          `SELECT count(*) AS v FROM cluster_messages WHERE processed = 0 ${this.#known()} AND ${Retries.retryingWhere}`,
-          Date.now(),
-        ) ?? 0
-      );
-    }
-
-    /** Unprocessed messages already due, for code this version has: being run now, or about to be. */
-    #overdue(): number {
-      return (
-        this.#one(
-          `SELECT count(*) AS v FROM cluster_messages WHERE processed = 0 AND deliver_at IS NOT NULL AND deliver_at <= ? ${this.#known()} AND NOT ${Retries.retryingWhere}`,
-          Date.now(),
-          Date.now(),
-        ) ?? 0
-      );
-    }
-
-    /** Unprocessed runs for code this version does not register, by workflow or scheduled job. */
-    #parked(): Array<ParkedRuns> {
-      const parked = this.#parkedWhere();
-      if (parked === undefined) return [];
-      const rows = this.ctx.storage.sql
-        .exec<{ entity_type: string; entity_id: string; tag: string }>(
-          `WITH parked AS (SELECT entity_type, entity_id, tag FROM cluster_messages WHERE processed = 0 AND ${parked})
+  /** When `wake()` is next due, and the runs parked for code this version does not have. */
+  async #status(tables: Set<string>): Promise<{ next: number | null; parked: Array<ParkedRuns> }> {
+    if (!tables.has("cluster_messages"))
+      return { next: this.#crons.size > 0 ? Date.now() : null, parked: [] };
+    const where = this.#conditions(tables);
+    const now = Date.now();
+    const retryParams = where.retrying ? [now] : [];
+    const statements = [
+      {
+        sql: `SELECT min(deliver_at) AS v FROM cluster_messages WHERE processed = 0 AND deliver_at IS NOT NULL ${where.known} ${where.notRetrying}`,
+        params: retryParams,
+      },
+      {
+        sql: `SELECT count(*) AS v FROM cluster_messages WHERE processed = 0 AND deliver_at IS NULL ${where.known} ${where.notRetrying}`,
+        params: retryParams,
+      },
+      ...(where.retrying ? [{ sql: Retries.nextRetryQuery, params: [now] }] : []),
+      {
+        sql: `SELECT count(DISTINCT entity_type) AS v FROM cluster_messages WHERE processed = 0 AND entity_type IN (SELECT value FROM json_each(?))`,
+        params: [JSON.stringify([...this.#crons])],
+      },
+      ...(where.parked === undefined
+        ? []
+        : [
+            {
+              sql: `WITH parked AS (SELECT entity_type, entity_id, tag FROM cluster_messages WHERE processed = 0 AND ${where.parked})
           SELECT entity_type, entity_id, tag FROM parked WHERE entity_type NOT LIKE 'Workflow/-/%'
           UNION ALL
           SELECT DISTINCT w.entity_type, p.entity_id, p.tag FROM parked p JOIN cluster_messages w
             ON w.entity_id = p.entity_id AND w.entity_type LIKE 'Workflow/%' AND w.entity_type NOT LIKE 'Workflow/-/%'
           WHERE p.entity_type LIKE 'Workflow/-/%'`,
-        )
-        .toArray();
-      const runs = new Map<string, Set<string> | number>();
-      for (const row of rows) {
-        if (row.entity_type.startsWith("ClusterCron/")) {
-          const count = runs.get(row.entity_type);
-          runs.set(
-            row.entity_type,
-            (typeof count === "number" ? count : 0) + (row.tag === "run" ? 1 : 0),
-          );
-        } else {
-          const ids = runs.get(row.entity_type);
-          const set = ids instanceof Set ? ids : new Set<string>();
-          set.add(row.entity_id);
-          runs.set(row.entity_type, set);
-        }
-      }
-      return [...runs]
-        .sort(([a], [b]) => (a < b ? -1 : 1))
-        .map(([type, value]) => ({
-          kind: type.startsWith("ClusterCron/")
-            ? "scheduled-job"
-            : type.startsWith("Workflow/")
-              ? "workflow"
-              : "entity",
-          name: type.replace(/^(ClusterCron|Workflow)\//u, ""),
-          runs: typeof value === "number" ? value : value.size,
-        }));
-    }
-
-    #layer() {
-      const env = this.env;
-      const capabilities = env.EXECUTOR;
-      const host = Layer.succeed(Host, {
-        capabilities,
-        appId: env.EXECUTOR_APP_ID,
-        appUrl: env.EXECUTOR_APP_URL,
-      });
-      const sql = this.#sqlLayer();
-      const sqlStorage = this.ctx.storage.sql;
-      /**
-       * Effect's `SqlMessageStorage`, with `unprocessedMessages` filtered (see `Retries.hold`): a
-       * fresh runner delivers every unprocessed message at once, so a request waiting out a
-       * recorded retry delay, and its entity's other requests, are held back and their claim
-       * released with `resetAddress`. Relies on `unprocessedMessages` claiming only what it
-       * returns, and on Sharding reading new work only through it. If Effect read messages another
-       * way, held requests would run early (more attempts than Effect left running would make);
-       * if a claim stopped being released by `resetAddress`, a held request would wait for the
-       * ten-minute storage poll. `apps-next-failing` and the kill-during-retries test catch both.
-       */
-      const heldStorage = Layer.effect(
-        MessageStorage.MessageStorage,
-        Effect.map(Effect.service(MessageStorage.MessageStorage), (upstream) =>
-          MessageStorage.MessageStorage.of({
-            ...upstream,
-            unprocessedMessages: (shardIds, options) =>
-              Effect.flatMap(upstream.unprocessedMessages(shardIds, options), (messages) => {
-                const now = Date.now();
-                Retries.ensureTable(sqlStorage);
-                const hold = (message: (typeof messages)[number]) =>
-                  message._tag !== "IncomingRequest"
-                    ? undefined
-                    : Retries.hold(
-                        sqlStorage,
-                        message.envelope.address.entityType,
-                        message.envelope.address.entityId,
-                        String(message.envelope.requestId),
-                        now,
-                      );
-                const held = messages.filter((message) => hold(message) !== undefined);
-                if (held.length === 0) return Effect.succeed(messages);
-                return Effect.as(
-                  Effect.forEach(
-                    held.filter((message) => hold(message) === "later"),
-                    (message) => upstream.resetAddress(message.envelope.address),
-                    { discard: true },
-                  ),
-                  messages.filter((message) => !held.includes(message)),
-                );
-              }),
-          }),
-        ),
-      ).pipe(Layer.provide(SqlMessageStorage.layer));
-      const cluster = Sharding.layer
-        .pipe(
-          Layer.provideMerge(Runners.layerNoop),
-          Layer.provideMerge(heldStorage),
-          Layer.provide([
-            runnerStorage === "memory"
-              ? RunnerStorage.layerMemory
-              : Layer.orDie(SqlRunnerStorage.layer),
-            RunnerHealth.layerNoop,
-          ]),
-          Layer.provide(
-            ShardingConfig.layerFromEnv({
-              entityMessagePollInterval: Duration.minutes(10),
-              // external: each stored cluster message carries its shard id, so shardsPerGroup cannot change once an app has data.
-              shardsPerGroup: SHARDS_PER_GROUP,
-            }),
-          ),
-        )
-        .pipe(
-          Layer.provide([sql, Digest.layerWebCrypto]),
-          Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord({}))),
-        );
-      const engine = Layer.effect(
-        WorkflowEngine.WorkflowEngine,
-        Effect.map(Effect.service(WorkflowEngine.WorkflowEngine), (upstream) =>
-          WorkflowEngine.WorkflowEngine.of({
-            ...upstream,
-            register: (workflow, execute) =>
-              Effect.andThen(
-                Effect.sync(() => {
-                  if (!this.#startedWorkflows.includes(workflow._tag))
-                    this.#startedWorkflows.push(workflow._tag);
-                }),
-                upstream.register(workflow, (payload, executionId) =>
-                  Effect.suspend(() => {
-                    this.#running += 1;
-                    return execute(payload, executionId);
-                  }).pipe(
-                    Effect.ensuring(
-                      Effect.sync(() => {
-                        this.#running -= 1;
-                        this.#schedule();
-                      }),
-                    ),
-                  ),
-                ),
-              ),
-          }),
-        ),
-      ).pipe(Layer.provide(sql));
-      const crons = this.#crons;
-      const types = this.#types;
-      /**
-       * Effect's `Sharding`, with `registerEntity` wrapped: it records each registered entity type
-       * (parking), counts scheduled jobs, observes each request's outcome for the retry record
-       * (`Retries.observe`, keyed by the handler's `requestId`), and passes a `defectRetryPolicy`
-       * that continues Effect's restart backoff from that record (`Retries.restartPolicy`, only
-       * where the entity sets none). Relies on handlers receiving `(payload, { requestId })` and on
-       * the restart step running after the handler's own exit. If either changed, a failing job
-       * would restart its backoff at every wake again; `apps-next-failing` measures it.
-       */
-      const sharding = Layer.effect(
-        Sharding.Sharding,
-        Effect.map(Effect.service(Sharding.Sharding), (upstream) =>
-          Sharding.Sharding.of({
-            ...upstream,
-            registerEntity: (entity, handlers, options) => {
-              if (
-                Option.isSome(
-                  Context.getOption(entity.protocol.annotations, ClusterCron.CronSchedule),
-                )
-              ) {
-                crons.add(entity.type);
-                const job = jobOf(entity);
-                if (job !== undefined && !this.#startedJobs.some((seen) => seen.name === job.name))
-                  this.#startedJobs.push(job);
-              }
-              if (!types.has(entity.type)) {
-                types.add(entity.type);
-                // external: ClusterWorkflowEngine registers some entities lazily, after the runner starts.
-                this.#storeType(entity.type);
-              }
-              const sql = this.ctx.storage.sql;
-              if (options?.defectRetryPolicy !== undefined)
-                return upstream.registerEntity(entity, handlers, options);
-              Retries.ensureTable(sql);
-              const observed = Effect.flatMap(handlers, (built) =>
-                Effect.map(Effect.service(Entity.CurrentAddress), (address) =>
-                  Retries.observe(
-                    sql,
-                    entity.type,
-                    address.entityId,
-                    built as Record<string, unknown>,
-                  ),
-                ),
-              ) as unknown as typeof handlers;
-              return upstream.registerEntity(entity, observed, {
-                ...options,
-                defectRetryPolicy: Retries.restartPolicy(sql, entity.type),
-              });
             },
-          }),
-        ),
-      );
-      const wrappedSharding = sharding.pipe(Layer.provide(cluster));
-      const workflowEngine = engine.pipe(
-        Layer.provide(ClusterWorkflowEngine.layer),
-        Layer.provide(wrappedSharding),
-        Layer.provide(cluster),
-      );
-      const clusterServices = Layer.mergeAll(
-        wrappedSharding,
-        workflowEngine,
-        Layer.effect(MessageStorage.MessageStorage, Effect.service(MessageStorage.MessageStorage)),
-      ).pipe(Layer.provide(cluster));
-      const background = Layer.mergeAll(
-        this.#recorder.layer.pipe(Layer.provide(Layer.mergeAll(clusterServices, sql))),
-        Layer.effect(
-          MessageStorage.MessageStorage,
-          Effect.service(MessageStorage.MessageStorage),
-        ).pipe(Layer.provide(cluster)),
-      );
-
-      const readSettings =
-        capabilities === undefined
-          ? Effect.succeed({ values: {}, url: null as string | null })
-          : Effect.flatMap(
-              Effect.promise(() => {
-                const asked = Date.now();
-                return capabilities.settings.read().finally(() => {
-                  this.#startSteps.settingsMs = Date.now() - asked;
-                });
-              }),
-              (result) =>
-                result.ok
-                  ? Effect.succeed({ values: result.value.values, url: result.value.url })
-                  : Effect.die(new Error(result.error.message)),
-            );
-      const settingsOnFirstLookup = Layer.unwrap(
-        Effect.map(
-          Effect.cached(
-            Effect.tap(readSettings, ({ values }) =>
-              Effect.sync(() => {
-                this.#settingsSeen = values;
-              }),
-            ),
-          ),
-          (loaded) =>
-            ConfigProvider.layer(
-              ConfigProvider.make((path) =>
-                Effect.flatMap(loaded, ({ values, url }) =>
-                  Settings.configProvider(values, url).load(path),
-                ),
-              ),
-            ),
-        ),
-      );
-
-      const platform = Layer.mergeAll(
-        background,
-        sql,
-        PublicRoutes.routerLayer([]),
-        FetchHttpClient.layer,
-        KeyValueStore.layerSql({ table: "apps_key_value" }).pipe(Layer.provide(sql)),
-        Files.layer(capabilities?.files),
-        host,
-        this.#telemetry.layer,
-        settingsOnFirstLookup,
-        ErrorReporter.layer([Defects.reporter], { mergeWithExisting: true }),
-        Layer.succeed(DurableClock.InMemoryThreshold, Duration.zero),
-      );
-      return appLayer.pipe(Layer.provideMerge(platform));
-    }
-
-    #runtime(): Promise<Resident> {
-      if (this.#resident !== undefined) return Promise.resolve(this.#resident);
-      this.#building ??= (async () => {
-        const started = Date.now();
-        this.#startSteps = {};
-        this.#settingsSeen = undefined;
-        this.#crons.clear();
-        this.#types.clear();
-        const scope = Scope.makeUnsafe();
-        this.#startedJobs = [];
-        this.#startedWorkflows = [];
-        const missingAtStart = new Set<string>();
-        const exit = await Effect.runPromiseExit(
-          Layer.buildWithScope(this.#layer() as Layer.Layer<unknown, unknown, never>, scope).pipe(
-            Effect.provideService(Settings.CurrentMissing, missingAtStart),
-          ),
-        );
-        const built = Date.now();
-        this.#startSteps.layerMs = built - started;
-        if (Exit.isFailure(exit)) {
-          await Effect.runPromise(Scope.close(scope, exit));
-          const failure = classify(exit.cause, this.#settingsSeen, [...missingAtStart]);
-          this.#failure = failure;
-          this.#telemetry.note(`apps: the app could not start (${failure.reason})`, {
-            settings: failure.settings.join(","),
-          });
-          throw new StartFailed(failure);
-        }
-        this.#failure = undefined;
-        const context = exit.value as Context.Context<HttpRouter.HttpRouter>;
-        const router = Context.get(context, HttpRouter.HttpRouter);
-        const handler = HttpEffect.toWebHandlerWith(context)(
-          Effect.interruptible(router.asHttpEffect()) as never,
-        ) as (request: Request, context?: Context.Context<never>) => Promise<Response>;
-        try {
-          this.#checkClusterTables();
-          this.#storeTypes();
-        } catch (error) {
-          await Effect.runPromise(
-            Scope.close(scope, Exit.die(error)).pipe(Effect.timeout("2 seconds"), Effect.ignore),
-          );
-          const failure = classify(Cause.die(error), this.#settingsSeen, []);
-          this.#failure = failure;
-          this.#telemetry.note(`apps: the app could not start (${failure.reason})`, {
-            settings: "",
-          });
-          throw new StartFailed(failure);
-        }
-        const stored = Date.now();
-        this.#startSteps.tablesMs = stored - built;
-        const discovered = await discoverMcp(handler, build.mcpPath ?? "/mcp").then(
-          (found) => ({ mcp: found, reason: null }),
-          (error: unknown) => ({
-            mcp: "unknown" as const,
-            reason: error instanceof Error ? error.message : String(error),
-          }),
-        );
-        this.#startedDescription = {
-          contractVersion: CONTRACT_VERSION,
-          appsVersion: build.appsVersion,
-          effectVersion: build.effectVersion,
-          accounts: [...Accounts.declarations],
-          settings: [...Settings.declarations],
-          publicPaths: [...Access.declarations.public],
-          http: { firstResponseMs: Http.declarations.firstResponseMs },
-          hooks: Accounts.hookCounts(),
-          events: Events.described(),
-          mcp: discovered.mcp,
-          scheduledJobs: [...this.#startedJobs],
-          workflows: [...this.#startedWorkflows],
-          unknownReason: discovered.reason,
-          startFailure: null,
-        };
-        const resident = {
-          context: context as Context.Context<never>,
-          scope,
-          handler,
-          builtAt: Date.now(),
-        };
-        this.#resident = resident;
-        this.#startSteps.describeMs = resident.builtAt - stored;
-        this.#telemetry.note("apps: runner started", {
-          ms: resident.builtAt - started,
-          ...this.#startSteps,
-        });
-        return resident;
-      })().finally(() => {
-        this.#building = undefined;
-      });
-      return this.#building;
-    }
-
-    async #run<A, E, R>(effect: Effect.Effect<A, E, R>): Promise<A> {
-      const resident = await this.#runtime();
-      return Effect.runPromiseWith(resident.context)(effect as Effect.Effect<A, E, never>);
-    }
-
-    async #enter<A>(f: () => Promise<A>): Promise<A> {
-      this.#active += 1;
-      try {
-        return await f();
-      } finally {
-        this.#active -= 1;
-        this.#schedule();
+          ]),
+    ];
+    const results = await this.#batch(statements);
+    const due = cell(results, 0);
+    const pending = cell(results, 1) ?? 0;
+    const retry = where.retrying ? cell(results, 2) : null;
+    // external: a ClusterCron is scheduled only by a runner's start, so a job this call registered with no run stored (a chain a cancel cut) needs `wake()` now.
+    const scheduled = cell(results, where.retrying ? 3 : 2) ?? 0;
+    const unscheduled = scheduled < this.#crons.size ? now : null;
+    const next = [due, retry, pending > 0 ? now : null, unscheduled].reduce<number | null>(
+      (earliest, at) => (at === null ? earliest : earliest === null ? at : Math.min(earliest, at)),
+      null,
+    );
+    const rows = where.parked === undefined ? [] : (results[results.length - 1]?.rows ?? []);
+    const runs = new Map<string, Set<string> | number>();
+    for (const [entityType, entityId, tag] of rows as ReadonlyArray<ReadonlyArray<unknown>>) {
+      const type = String(entityType);
+      if (type.startsWith("ClusterCron/")) {
+        const count = runs.get(type);
+        runs.set(type, (typeof count === "number" ? count : 0) + (tag === "run" ? 1 : 0));
+      } else {
+        const ids = runs.get(type);
+        const set = ids instanceof Set ? ids : new Set<string>();
+        set.add(String(entityId));
+        runs.set(type, set);
       }
     }
+    const parked = [...runs]
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([type, value]): ParkedRuns => ({
+        kind: type.startsWith("ClusterCron/")
+          ? "scheduled-job"
+          : type.startsWith("Workflow/")
+            ? "workflow"
+            : "entity",
+        name: type.replace(/^(ClusterCron|Workflow)\//u, ""),
+        runs: typeof value === "number" ? value : value.size,
+      }));
+    return { next, parked };
+  }
 
-    #status(): AppStatus {
-      const failure = this.#failure;
-      if (failure !== undefined && this.#resident === undefined) {
-        return {
-          inFlight: false,
-          openCalls: this.#openCalls,
-          reasons: [failure.reason === "start-failed" ? "failed" : "needs-setup"],
-          next: null,
-          askAgainAt: this.#openCalls > 0 ? Date.now() + OPEN_CALL_RECHECK_MS : null,
-          failure,
-          parked: this.#parked(),
-          databaseBytes: this.#databaseBytes(),
-          isolate: isolateId(),
-          build: this.env.EXECUTOR_APP_BUILD ?? null,
-        };
-      }
-      const now = Date.now();
-      const reasons: Array<string> = [];
-      // external: across RPC the app cannot always tell when a streamed body it returned has been read to the end, so the host counts open calls.
-      if (this.#building !== undefined) reasons.push("building");
-      const resident = this.#resident;
-      const pending = this.#pending();
-      if (resident !== undefined) {
-        if (this.#running > 0) reasons.push("workflow");
-        if (pending > 0) reasons.push("pending");
-        if (this.#overdue() > 0) reasons.push("due");
-        if (this.#retrying() > 0) reasons.push("retrying");
-        // external: until a ClusterCron's next run is stored, its schedule exists only in memory and an abort loses it.
-        if (jobGuard && this.#unscheduledJobs() > 0) reasons.push("scheduling");
-        if (now - this.#lastWrite < QUIET_MS) reasons.push("writing");
-        // external: a catalog refreshed after its listing answered runs in no request, so only this count keeps the host from stopping the app under it.
-        if (CatalogStore.backgroundRefreshes() > 0) reasons.push("refreshing");
-      }
-      const due = this.#due();
-      const resume = resident === undefined && pending > 0 ? now : null;
-      const bound = this.#running > 0 || pending > 0 ? now + resumeBoundMs : null;
-      const next = [due, resume, bound].reduce<number | null>(
-        (earliest, at) =>
-          at === null ? earliest : earliest === null ? at : Math.min(earliest, at),
-        null,
-      );
-      const busy = reasons.filter((reason) => reason !== "retrying");
-      const long = busy.some(
-        (reason) => reason === "workflow" || reason === "pending" || reason === "due",
-      );
-      return {
-        inFlight: busy.length > 0,
-        openCalls: this.#openCalls,
-        reasons: [...new Set(reasons)],
-        next,
-        askAgainAt:
-          busy.length === 0
-            ? this.#openCalls > 0
-              ? now + OPEN_CALL_RECHECK_MS
-              : null
-            : long
-              ? now + resumeBoundMs
-              : now + QUIET_MS,
-        failure: null,
-        parked: this.#parked(),
-        databaseBytes: this.#databaseBytes(),
-        isolate: isolateId(),
-        build: this.env.EXECUTOR_APP_BUILD ?? null,
-      };
-    }
+  /**
+   * The outbox's events the host has not taken, after deleting those it had not taken within the
+   * store's event retention of their write (a row from before `written_at` existed starts counting
+   * now), and adding the outbox's later columns to a table made before them.
+   */
+  async #events(tables: Set<string>): Promise<{
+    events: Array<EmittedEvent>;
+    dropped: { count: number; oldestAt: number } | undefined;
+  }> {
+    if (!tables.has(Events.OUTBOX)) return { events: [], dropped: undefined };
+    const columns = await this.sql(
+      Effect.flatMap(Effect.service(SqlClient.SqlClient), (sql) =>
+        sql.unsafe<{ name: string }>(`PRAGMA table_info(${Events.OUTBOX})`),
+      ),
+    );
+    const added = Events.LATER_COLUMNS.filter(
+      (column) => !columns.some((existing) => column.startsWith(`${existing.name} `)),
+    );
+    const now = Date.now();
+    const before = now - EVENT_RETENTION_MS;
+    const results = await this.#batch([
+      ...added.map((column) => ({ sql: `ALTER TABLE ${Events.OUTBOX} ADD COLUMN ${column}` })),
+      { sql: `UPDATE ${Events.OUTBOX} SET written_at = ? WHERE written_at IS NULL`, params: [now] },
+      {
+        sql: `SELECT count(*) AS count, min(written_at) AS oldest FROM ${Events.OUTBOX} WHERE written_at < ?`,
+        params: [before],
+      },
+      { sql: `DELETE FROM ${Events.OUTBOX} WHERE written_at < ?`, params: [before] },
+      {
+        sql: `SELECT seq, name, event_id, occurred_at, data, member, build FROM ${Events.OUTBOX} ORDER BY seq LIMIT ?`,
+        params: [EVENTS_PER_ANSWER],
+      },
+    ]);
+    const expired = results[added.length + 1]?.rows[0];
+    const count = Number(expired?.[0] ?? 0);
+    const oldest = expired?.[1];
+    const events = (results[results.length - 1]?.rows ?? []).map(
+      ([seq, name, id, occurredAt, data, member, build]): EmittedEvent => ({
+        seq: Number(seq),
+        build: build === null || build === undefined ? null : String(build),
+        name: String(name),
+        id: String(id),
+        occurredAt: Number(occurredAt),
+        data: JSON.parse(String(data)) as unknown,
+        member: member === null || member === undefined ? null : String(member),
+      }),
+    );
+    return {
+      events,
+      dropped:
+        count === 0 || oldest === null || oldest === undefined
+          ? undefined
+          : { count, oldestAt: Number(oldest) },
+    };
+  }
 
-    /**
-     * Soon (debounced): tell the host when the next wake is due, and send telemetry. Never while
-     * a call is in the app: the last call's leaving schedules it.
-     */
-    #schedule() {
-      if (this.#active > 0) return;
-      // external: workerd may drop the pending timers of a call that has ended, so a catalog refresh a listing left running is waited on past the call that left it.
-      if (CatalogStore.backgroundRefreshes() > 0)
-        this.ctx.waitUntil(Effect.runPromise(CatalogStore.backgroundSettled));
-      if (this.#pagesOwed) {
-        this.#pagesOwed = false;
-        this.#pagesChanged();
-      }
-      if (this.#kick !== undefined) return;
-      this.#kick = setTimeout(() => {
-        this.#kick = undefined;
-        if (this.#active > 0) return;
-        this.#reporting = this.#report().finally(() => {
-          this.#reporting = undefined;
-        });
-        this.ctx.waitUntil(this.#reporting);
-      }, 25);
-    }
+  async eventsTaken(through: number) {
+    const tables = await this.#tables();
+    if (tables.has(Events.OUTBOX))
+      await this.#batch([
+        { sql: `DELETE FROM ${Events.OUTBOX} WHERE seq <= ?`, params: [through] },
+      ]);
+  }
 
-    /** The answer to `settle()` and `wake()`, with what started if the host has not had it. */
-    #settled(): Settled {
-      const description = this.#startedDescription;
-      this.#startedDescription = undefined;
-      const eventsDropped = this.#dropExpiredEvents();
-      const events = this.#pendingEvents();
-      return {
-        status: this.#answered(this.#status()),
-        batch: this.#drain(),
-        ...(description === undefined ? {} : { description }),
-        ...(events.length === 0 ? {} : { events }),
-        ...(eventsDropped === undefined ? {} : { eventsDropped }),
-      };
-    }
+  /** Everything recorded in this call. */
+  #drain(): TelemetryBatch | null {
+    const telemetry = this.telemetry.take();
+    const records = this.recorder.take();
+    if (telemetry === undefined && records === undefined) return null;
+    return {
+      spans: telemetry?.spans ?? [],
+      logs: telemetry?.logs ?? [],
+      runs: records?.runs ?? [],
+      steps: records?.steps ?? [],
+      dropped: (telemetry?.dropped ?? 0) + (records?.dropped ?? 0),
+    };
+  }
 
-    /** The outbox's later columns, added in place to a table made before them. */
-    #outboxColumns(): void {
-      const columns = this.ctx.storage.sql
-        .exec<{ name: string }>(`PRAGMA table_info(${Events.OUTBOX})`)
-        .toArray();
-      for (const column of Events.LATER_COLUMNS)
-        if (!columns.some((existing) => column.startsWith(`${existing.name} `)))
-          this.ctx.storage.sql.exec(`ALTER TABLE ${Events.OUTBOX} ADD COLUMN ${column}`);
-    }
-
-    /**
-     * Delete the events the host has not taken within the store's event retention of their write,
-     * and say how many and when the oldest was written. A row from before `written_at` existed
-     * starts counting now.
-     */
-    #dropExpiredEvents(): { count: number; oldestAt: number } | undefined {
-      if (!this.#outboxExists()) return undefined;
-      this.#outboxColumns();
-      const now = Date.now();
-      this.ctx.storage.sql.exec(
-        `UPDATE ${Events.OUTBOX} SET written_at = ? WHERE written_at IS NULL`,
-        now,
-      );
-      const before = now - EVENT_RETENTION_MS;
-      const expired = this.ctx.storage.sql
-        .exec<{ count: number; oldest: number | null }>(
-          `SELECT count(*) AS count, min(written_at) AS oldest FROM ${Events.OUTBOX} WHERE written_at < ?`,
-          before,
-        )
-        .one();
-      if (expired.count === 0 || expired.oldest === null) return undefined;
-      this.ctx.storage.sql.exec(`DELETE FROM ${Events.OUTBOX} WHERE written_at < ?`, before);
-      return { count: expired.count, oldestAt: expired.oldest };
-    }
-
-    #outboxExists(): boolean {
-      return (
-        this.ctx.storage.sql
-          .exec<{ n: number }>(
-            "SELECT count(*) AS n FROM sqlite_master WHERE type = 'table' AND name = ?",
-            Events.OUTBOX,
-          )
-          .one().n > 0
-      );
-    }
-
-    #pendingEvents(): Array<EmittedEvent> {
-      if (!this.#outboxExists()) return [];
-      this.#outboxColumns();
-      return this.ctx.storage.sql
-        .exec<{
-          seq: number;
-          name: string;
-          event_id: string;
-          occurred_at: number;
-          data: string;
-          member: string | null;
-          build: string | null;
-        }>(
-          `SELECT seq, name, event_id, occurred_at, data, member, build FROM ${Events.OUTBOX} ORDER BY seq LIMIT ?`,
-          EVENTS_PER_ANSWER,
-        )
-        .toArray()
-        .map((row) => ({
-          seq: row.seq,
-          build: row.build,
-          name: row.name,
-          id: row.event_id,
-          occurredAt: row.occurred_at,
-          data: JSON.parse(row.data) as unknown,
-          member: row.member,
-        }));
-    }
-
-    async eventsTaken(through: number): Promise<void> {
-      if (this.#outboxExists())
-        this.ctx.storage.sql.exec(`DELETE FROM ${Events.OUTBOX} WHERE seq <= ?`, through);
-    }
-
-    #databaseBytes(): number | null {
-      try {
-        return this.ctx.storage.sql.databaseSize;
-      } catch {
-        return null;
-      }
-    }
-
-    /**
-     * The status the host is about to read in an answer (`wake()`, `settle()`): it learns from
-     * that whether the app is idle and when it next wants waking, so a report after it has
-     * nothing new to say and no `setWake` (and no extra alarm) follows.
-     */
-    #answered(status: AppStatus): AppStatus {
-      this.#wasBusy = status.inFlight;
-      this.#lastWake = status.next;
-      return status;
-    }
-
-    async #report() {
-      const { inFlight, next } = this.#status();
-      const wasBusy = this.#wasBusy;
-      // external: the host settles a settled app from its alarm, and an alarm that calls into the app while a call computes resets the host's object, so the app says it settled only once no call is in it.
-      const held = wasBusy && !inFlight && this.#active > 0;
-      const settled = wasBusy && !inFlight && !held;
-      this.#wasBusy = held ? true : inFlight;
-      const at = settled ? Date.now() : next;
-      if (settled || at !== this.#lastWake) {
-        try {
-          await this.env.EXECUTOR?.clock.setWake(at);
-          this.#lastWake = at;
-        } catch (cause) {
-          // external: a wake the host never heard of is lost for good, so keep it untold and tell it again shortly.
-          this.#wasBusy = wasBusy;
-          console.error("apps: could not tell the host when to wake the app", cause);
-          this.#telemetry.note("apps: setWake failed", { at: at ?? "never", error: String(cause) });
-          setTimeout(() => this.#schedule(), SET_WAKE_RETRY_MS);
-        }
-      }
-      try {
-        await this.#telemetry.flush(this.env.EXECUTOR?.telemetry);
-      } catch (cause) {
+  /**
+   * `wake()`'s work: read stored work until nothing due is left and what runs has ended or
+   * suspended, or the budget is spent; then settle cancelled runs and prune ended ones.
+   */
+  async drain() {
+    const poll = Effect.flatMap(
+      Effect.service(Sharding.Sharding),
+      (sharding) => sharding.pollStorage,
+    );
+    const stopAt = Date.now() + this.settings.wakeBudgetMs;
+    await this.run(poll);
+    // external: a storage read loads only messages already due when it runs, so read again until nothing due is left.
+    while (Date.now() < stopAt && !this.#stop.signal.aborted) {
+      await sleep(WAKE_POLL_MS);
+      await this.telemetry.relieve(this.env.EXECUTOR?.telemetry).catch((cause: unknown) => {
         console.error("apps: telemetry export failed", cause);
-      }
+      });
+      const overdue = await this.#overdue();
+      if (overdue === 0 && this.#active === 0) break;
+      if (overdue > 0) await this.run(poll);
     }
+    if (Date.now() >= stopAt)
+      this.telemetry.note("apps: wake stopped at its budget", {
+        budgetMs: this.settings.wakeBudgetMs,
+        running: this.#active,
+      });
+    await this.run(this.recorder.reconcile);
+    await this.run(
+      Retention.prune(this.settings.retention).pipe(
+        Effect.tap(({ scheduled, workflows, removed }) =>
+          scheduled + workflows === 0
+            ? Effect.void
+            : Effect.sync(() => {
+                this.recorder.stateCleared(removed);
+                this.telemetry.note("apps: pruned ended runs", { scheduled, workflows });
+              }),
+        ),
+        Effect.catchCause((cause) =>
+          Effect.sync(() =>
+            this.telemetry.note("apps: pruning failed", { cause: Cause.pretty(cause) }),
+          ),
+        ),
+      ),
+    );
+  }
 
-    override async fetch(request: Request): Promise<Response> {
-      this.#active += 1;
-      this.#openCalls += 1;
+  /** `migrate()`: the app's `migrations/`, each in its own transaction. */
+  async migrate(): Promise<MigrateResult> {
+    const migrations = this.settings.build.migrations;
+    const applied = await this.sql(
+      Migrator.make({})({
+        loader: Migrator.fromRecord(migrations),
+        table: MIGRATIONS_TABLE,
+      }).pipe(Effect.mapError((error) => new Error(causeChain(error)))),
+    );
+    const known = new Set(
+      Object.keys(migrations).map((key) => Number.parseInt(key.split("_")[0] ?? "", 10)),
+    );
+    const rows = await this.sql(
+      Effect.flatMap(
+        Effect.service(SqlClient.SqlClient),
+        (sql) =>
+          sql<{
+            migration_id: number;
+            name: string;
+          }>`SELECT migration_id, name FROM ${sql(MIGRATIONS_TABLE)} ORDER BY migration_id`,
+      ),
+    );
+    const unknown = rows
+      .filter((row) => !known.has(Number(row.migration_id)))
+      .map((row) => [Number(row.migration_id), row.name] as const);
+    return { applied: applied.map(([id, name]) => [id, name] as const), unknown };
+  }
 
-      let response: Response;
-      const slot: Defects.DefectSlot = { first: undefined };
-      try {
-        const resident = await this.#runtime();
-        await Promise.all([this.#reporting, this.#paging]);
-        const missingHere = new Set<string>();
-        const deadline = firstResponseBy(request);
-        const cut = deadline === undefined ? undefined : new AbortController();
-        const timer =
-          cut === undefined || deadline === undefined
-            ? undefined
-            : setTimeout(
-                () => {
-                  this.#telemetry.note(
-                    "apps: a request was cut off at its first-response deadline",
-                    {
-                      url: request.url,
-                    },
-                  );
-                  cut.abort(
-                    new Error("The host answered the caller at its first-response deadline"),
-                  );
-                },
-                Math.max(0, deadline - Date.now()),
-              );
-        const checked = asDeclared(request);
-        const answered = await resident
-          .handler(
-            cut === undefined
-              ? checked
-              : new Request(checked, { signal: AbortSignal.any([checked.signal, cut.signal]) }),
-            Context.make(Defects.CurrentDefectSlot, slot).pipe(
-              Context.add(Settings.CurrentMissing, missingHere),
-            ) as Context.Context<never>,
-          )
-          .finally(() => clearTimeout(timer));
-        const missing = [...missingHere];
-        response = Defects.withDefect(
-          slot.first?.name === "ConfigError" && missing.length > 0
-            ? failureResponse(
-                forCaller(request, {
-                  reason: "missing-setting",
-                  message: slot.first.message,
-                  settings: missing,
-                  at: Date.now(),
-                }),
-              )
-            : answered,
-          slot,
-        );
-      } catch (cause) {
-        this.#leave();
-        if (cause instanceof StartFailed) return failureResponse(forCaller(request, cause.failure));
-        throw cause;
-      }
-      response = await Defects.withRedactedFailure(
-        request,
-        response,
-        firstResponseBy(request),
+  /** `cleanup()`: retention alone, starting none of the app's code. */
+  async cleanup() {
+    const { client } = await this.#client();
+    const storage = SqlMessageStorage.layer.pipe(
+      Layer.provide([
+        Digest.layerWebCrypto,
+        ShardingConfig.layer({ shardsPerGroup: SHARDS_PER_GROUP }),
+      ]),
+      Layer.provideMerge(Layer.succeed(SqlClient.SqlClient, client)),
+    );
+    const until = Date.now() + CLEANUP_MS;
+    const retention = this.settings.retention;
+    const pruned = await Effect.runPromise(
+      Effect.gen(function* () {
+        let scheduled = 0;
+        let workflows = 0;
+        while (Date.now() < until) {
+          const step = yield* Retention.prune(retention);
+          scheduled += step.scheduled;
+          workflows += step.workflows;
+          if (step.scheduled + step.workflows === 0) break;
+        }
+        return { scheduled, workflows };
+      }).pipe(
+        Effect.provide(storage),
+        Effect.catchCause((cause) =>
+          Effect.sync(() => {
+            this.telemetry.note("apps: cleanup failed", { cause: Cause.pretty(cause) });
+            return { scheduled: 0, workflows: 0 };
+          }),
+        ),
+      ),
+    );
+    this.telemetry.note("apps: cleanup", pruned);
+  }
+
+  /** One HTTP request into the started app. */
+  async handle(request: Request): Promise<Response> {
+    const slot: Defects.DefectSlot = { first: undefined };
+    let response: Response;
+    try {
+      const resident = await this.start();
+      const missingHere = new Set<string>();
+      const deadline = firstResponseBy(request);
+      const cut = deadline === undefined ? undefined : new AbortController();
+      const timer =
+        cut === undefined || deadline === undefined
+          ? undefined
+          : setTimeout(
+              () => {
+                this.telemetry.note("apps: a request was cut off at its first-response deadline", {
+                  url: request.url,
+                });
+                cut.abort(new Error("The host answered the caller at its first-response deadline"));
+              },
+              Math.max(0, deadline - Date.now()),
+            );
+      const checked = asDeclared(request);
+      const answered = await resident
+        .handler(
+          new Request(checked, {
+            signal: AbortSignal.any(
+              cut === undefined
+                ? [checked.signal, this.#stop.signal]
+                : [checked.signal, this.#stop.signal, cut.signal],
+            ),
+          }),
+          Context.make(Defects.CurrentDefectSlot, slot).pipe(
+            Context.add(Settings.CurrentMissing, missingHere),
+          ) as Context.Context<never>,
+        )
+        .finally(() => clearTimeout(timer));
+      const missing = [...missingHere];
+      response = Defects.withDefect(
+        slot.first?.name === "ConfigError" && missing.length > 0
+          ? failureResponse(
+              forCaller(request, {
+                reason: "missing-setting",
+                message: slot.first.message,
+                settings: missing,
+                at: Date.now(),
+              }),
+            )
+          : answered,
         slot,
       );
-      if (response.body === null) {
-        this.#leave();
-        return response;
+    } catch (cause) {
+      if (cause instanceof StartFailed) return failureResponse(forCaller(request, cause.failure));
+      throw cause;
+    }
+    return Defects.withRedactedFailure(request, response, firstResponseBy(request), slot);
+  }
+
+  /**
+   * End the call: wait (bounded) for catalog refreshes it left running, close the app, report
+   * what is stored and recorded, close the database client, and let go of `db`.
+   */
+  async finish(): Promise<void> {
+    if (this.#ended) return;
+    // external: a catalog refreshed after its listing answered runs in a detached fiber, so the call waits for it before it closes what that fiber uses.
+    if (CatalogStore.backgroundRefreshes() > 0)
+      await within(BACKGROUND_MS, Effect.runPromise(CatalogStore.backgroundSettled));
+    await closeWithin(this.#app, this.mode === "runner" ? WAKE_STOP_MS : CLOSE_MS, Exit.void);
+    let report: CallReport;
+    try {
+      const tables = await this.#tables();
+      const { next, parked } = await this.#status(tables);
+      const { events, dropped } = await this.#events(tables);
+      report = {
+        nextWakeAt: next,
+        pagesChanged: this.#pagesChanged,
+        status: { failure: this.#failure, parked, build: this.env.EXECUTOR_APP_BUILD ?? null },
+        batch: this.#drain(),
+        ...(events.length === 0 ? {} : { events }),
+        ...(dropped === undefined ? {} : { eventsDropped: dropped }),
+      };
+    } catch (cause) {
+      // external: a report the host never gets loses the app's next wake, so one that could not read the database asks to be woken soon to read it again.
+      console.error("apps: could not read the app's database for the report", cause);
+      this.telemetry.note("apps: the report could not read the database", {
+        error: String(cause),
+      });
+      report = {
+        nextWakeAt: Date.now() + 30_000,
+        pagesChanged: this.#pagesChanged,
+        status: { failure: this.#failure, parked: [], build: this.env.EXECUTOR_APP_BUILD ?? null },
+        batch: this.#drain(),
+      };
+    }
+    this.#ended = true;
+    await this.db.report(report).catch((cause: unknown) => {
+      console.error("apps: could not report to the host", cause);
+    });
+    await closeWithin(this.#base, CLOSE_MS, Exit.void);
+    this.release();
+  }
+}
+
+/**
+ * The bundle's default export, the stateless `WorkerEntrypoint` the host loads. The build step
+ * calls this in the bundle's entry (see `entrySource`); authors never do.
+ */
+export const makeEntrypoint = (
+  appLayer: AppLayer,
+  build: AppBuild,
+  options: RuntimeOptions = {},
+): EntrypointClass => {
+  const settings: Settings_ = {
+    appLayer,
+    build,
+    wakeBudgetMs: options.wakeBudgetMs ?? 25_000,
+    runnerStorage: options.runnerStorage ?? "sql",
+    retention: { ...Retention.defaultPeriods, ...options.retention },
+  };
+
+  return class Entrypoint extends WorkerEntrypoint<AppEnv> implements AppEntrypoint {
+    constructor(ctx: ExecutionContext, env: AppEnv) {
+      super(ctx, env);
+      Events.emittingBuild.current = env.EXECUTOR_APP_BUILD ?? null;
+    }
+
+    /** One invocation that ends before the method returns. */
+    async #call<A>(db: AppInvocation, mode: Mode, f: (call: Invocation) => Promise<A>): Promise<A> {
+      const call = new Invocation(this.env, db, mode, settings);
+      try {
+        return await f(call);
+      } finally {
+        await call.finish();
       }
-      // external: pipeTo settles once the body has been sent or the client went away, even when the reader stops at a known length.
-      const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
-      response.body.pipeTo(writable).then(
-        () => this.#leave(),
-        () => this.#leave(),
-      );
-      return new Response(readable, response);
     }
 
-    #leave() {
-      this.#active -= 1;
-      this.#openCalls -= 1;
-      this.#schedule();
+    describe(): Promise<AppDescription> {
+      return describeApp(appLayer, build);
     }
 
-    /** The build this copy was loaded with; nothing else runs, so the host may ask before migrating. */
     async build(): Promise<string | null> {
       return this.env.EXECUTOR_APP_BUILD ?? null;
     }
 
-    async status(): Promise<AppStatus> {
-      await this.#flushPages();
-      return this.#status();
-    }
-
-    /** Everything recorded since the host last asked, drained. */
-    #drain(): TelemetryBatch | null {
-      const telemetry = this.#telemetry.take();
-      const records = this.#recorder.take();
-      if (telemetry === undefined && records === undefined) return null;
-      return {
-        spans: telemetry?.spans ?? [],
-        logs: telemetry?.logs ?? [],
-        runs: records?.runs ?? [],
-        steps: records?.steps ?? [],
-        dropped: (telemetry?.dropped ?? 0) + (records?.dropped ?? 0),
-      };
-    }
-
-    async settle(): Promise<Settled> {
-      await this.#reconcile();
-      await this.#flushPages();
-      return this.#settled();
-    }
-
-    async cleanup(): Promise<Settled> {
-      const storage = SqlMessageStorage.layer.pipe(
-        Layer.provide([
-          Digest.layerWebCrypto,
-          ShardingConfig.layer({ shardsPerGroup: SHARDS_PER_GROUP }),
-        ]),
-        Layer.provideMerge(this.#sqlLayer()),
-      );
-      const until = Date.now() + CLEANUP_MS;
-      const pruned = await Effect.runPromise(
-        Effect.gen(function* () {
-          let scheduled = 0;
-          let workflows = 0;
-          while (Date.now() < until) {
-            const step = yield* Retention.prune(retention);
-            scheduled += step.scheduled;
-            workflows += step.workflows;
-            if (step.scheduled + step.workflows === 0) break;
-          }
-          return { scheduled, workflows };
-        }).pipe(
-          Effect.provide(storage),
-          Effect.catchCause((cause) =>
-            Effect.sync(() => {
-              this.#telemetry.note("apps: cleanup failed", { cause: Cause.pretty(cause) });
-              return { scheduled: 0, workflows: 0 };
-            }),
-          ),
+    /**
+     * The request's invocation outlives the method: it holds a `dup()` of `db` until the body has
+     * been sent (or the client went away) and the report is out.
+     */
+    async serve(request: Request, db: AppInvocation): Promise<Response> {
+      const held = db.dup();
+      const call = new Invocation(this.env, held, "client", settings, () => held[Symbol.dispose]());
+      let response: Response;
+      try {
+        response = await call.handle(request);
+      } catch (cause) {
+        this.ctx.waitUntil(call.finish());
+        throw cause;
+      }
+      if (response.body === null) {
+        this.ctx.waitUntil(call.finish());
+        return response;
+      }
+      // external: pipeTo settles once the body has been sent or the client went away, even when the reader stops at a known length.
+      const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+      this.ctx.waitUntil(
+        response.body.pipeTo(writable).then(
+          () => call.finish(),
+          () => call.finish(),
         ),
       );
-      this.#telemetry.note("apps: cleanup", pruned);
-      return this.#settled();
+      return new Response(readable, response);
     }
 
-    /** Runs whose cancel was sent take their final status from the result Effect stored. Only on a live runner. */
-    async #reconcile() {
-      const resident = this.#resident;
-      if (resident === undefined) return;
-      await Effect.runPromiseWith(resident.context)(this.#recorder.reconcile);
-    }
-
-    /**
-     * Drop the resident runner, so the next call builds one inside itself. The runner's
-     * background fibers (the storage read loop) belong to the call that built them; once that
-     * call has ended, workerd may discard their pending timers and leave them suspended, and a
-     * later `pollStorage` then waits on a loop that never runs. Bounded: a runner stuck that
-     * way may not finish closing, and is dropped regardless.
-     */
-    async #restart() {
-      const resident = this.#resident;
-      if (resident === undefined || this.#building !== undefined) return;
-      this.#resident = undefined;
-      const closed = Effect.runPromise(Scope.close(resident.scope, Exit.void)).then(
-        () => true,
-        () => true,
-      );
-      const timedOut = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 2_000));
-      if (!(await Promise.race([closed, timedOut])))
-        console.warn("apps: the previous runner did not close in 2 s");
-    }
-
-    async wake(): Promise<Settled> {
-      // external: restarting the runner under in-flight work interrupts it, and starts a second chain of a default-mode ClusterCron.
-      if (this.#active === 0 && this.#running === 0 && this.#overdue() === 0) await this.#restart();
-      try {
-        await this.#enter(async () => {
-          const poll = Effect.flatMap(
-            Effect.service(Sharding.Sharding),
-            (sharding) => sharding.pollStorage,
-          );
-          await this.#run(poll);
-          // external: a storage read loads only messages already due when it runs, so read again until nothing due is left.
-          const until = Date.now() + WAKE_DRAIN_MS;
-          while (this.#overdue() > 0 && Date.now() < until) {
-            await new Promise((resolve) => setTimeout(resolve, 20));
-            await this.#run(poll);
-          }
-          await this.#run(
-            Retention.prune(retention).pipe(
-              Effect.tap(({ scheduled, workflows, removed }) =>
-                scheduled + workflows === 0
-                  ? Effect.void
-                  : Effect.sync(() => {
-                      this.#recorder.stateCleared(removed);
-                      this.#telemetry.note("apps: pruned ended runs", { scheduled, workflows });
-                    }),
-              ),
-              Effect.catchCause((cause) =>
-                Effect.sync(() =>
-                  this.#telemetry.note("apps: pruning failed", { cause: Cause.pretty(cause) }),
-                ),
-              ),
-            ),
-          );
-        });
-      } catch (cause) {
-        if (!(cause instanceof StartFailed)) throw cause;
-      }
-      const settleBy = Date.now() + WAKE_SETTLE_MS;
-      while (Date.now() < settleBy) {
-        const { inFlight, reasons } = this.#status();
-        if (!inFlight || reasons.includes("workflow") || reasons.includes("pending")) break;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      }
-      this.ctx.waitUntil(this.#report());
-      await this.#reconcile();
-      await this.#flushPages();
-      return this.#settled();
-    }
-
-    async migrate(): Promise<MigrateResult> {
-      return this.#enter(async () => {
-        const run = SqliteMigrator.run({
-          loader: Migrator.fromRecord(build.migrations),
-          table: MIGRATIONS_TABLE,
-        }).pipe(Effect.provide(this.#sqlLayer()));
-        const applied = await Effect.runPromise(
-          run.pipe(Effect.mapError((error) => new Error(causeChain(error)))),
-        );
-        const known = new Set(
-          Object.keys(build.migrations).map((key) => Number.parseInt(key.split("_")[0] ?? "", 10)),
-        );
-        const unknown = [
-          ...this.ctx.storage.sql.exec<{ migration_id: number; name: string }>(
-            `SELECT migration_id, name FROM ${MIGRATIONS_TABLE} ORDER BY migration_id`,
-          ),
-        ]
-          .filter((row) => !known.has(row.migration_id))
-          .map((row) => [row.migration_id, row.name] as const);
-        return { applied: applied.map(([id, name]) => [id, name] as const), unknown };
+    async wake(db: AppInvocation): Promise<void> {
+      await this.#call(db, "runner", async (call) => {
+        try {
+          await call.start();
+        } catch (cause) {
+          if (cause instanceof StartFailed) return;
+          throw cause;
+        }
+        await call.drain();
       });
     }
 
-    cancelRun(run: RunRef): Promise<Result<RunControlResult>> {
-      return this.#enter(() => this.#run(this.#recorder.cancel(run)));
+    cleanup(db: AppInvocation): Promise<void> {
+      return this.#call(db, "none", (call) => call.cleanup());
     }
 
-    rerunRun(run: RunRef): Promise<Result<RunControlResult>> {
-      return this.#enter(() => this.#run(this.#recorder.rerun(run)));
+    eventsTaken(through: number, db: AppInvocation): Promise<void> {
+      return this.#call(db, "none", (call) => call.eventsTaken(through));
     }
 
-    runJob(job: { readonly name: string }): Promise<Result<RunControlResult>> {
-      return this.#enter(() => this.#run(this.#recorder.runJob(job.name)));
+    migrate(db: AppInvocation): Promise<MigrateResult> {
+      return this.#call(db, "none", (call) => call.migrate());
     }
 
-    query(request: QueryRequest): Promise<Result<QueryResult>> {
-      return this.#enter(async () => readOnlyQuery(this.ctx.storage, request));
+    cancelRun(run: RunRef, db: AppInvocation): Promise<Result<RunControlResult>> {
+      return this.#call(db, "client", (call) => call.run(call.recorder.cancel(run)));
     }
 
-    async accountEvent(event: AccountEvent): Promise<AccountEventResult> {
+    rerunRun(run: RunRef, db: AppInvocation): Promise<Result<RunControlResult>> {
+      return this.#call(db, "client", (call) => call.run(call.recorder.rerun(run)));
+    }
+
+    runJob(job: { readonly name: string }, db: AppInvocation): Promise<Result<RunControlResult>> {
+      return this.#call(db, "client", (call) => call.run(call.recorder.runJob(job.name)));
+    }
+
+    accountEvent(event: AccountEvent, db: AppInvocation): Promise<AccountEventResult> {
       const traced = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
         hostCall(
           event.invocation,
@@ -1820,16 +1737,16 @@ export const makeApp = (
                 }),
               ),
         );
-      return this.#enter(async () => {
+      return this.#call(db, "client", async (call) => {
         const profile =
           event.kind === "linked"
-            ? await this.#run(traced(Accounts.runCheck(event.account)))
+            ? await call.run(traced(Accounts.runCheck(event.account)))
             : undefined;
         const externalId =
           profile?.status === "ok"
             ? (profile.info["externalId"] ?? null)
             : event.account.externalId;
-        const exit = await this.#run(
+        const exit = await call.run(
           Effect.exit(
             traced(
               Accounts.runHooks(event, externalId).pipe(
@@ -1842,7 +1759,7 @@ export const makeApp = (
             ),
           ),
         );
-        const answer = Exit.isSuccess(exit)
+        const answer: AccountEventResult = Exit.isSuccess(exit)
           ? { ok: true as const, profile }
           : {
               ok: false as const,
@@ -1854,36 +1771,42 @@ export const makeApp = (
       });
     }
 
-    async checkAccount(account: AccountRef, call?: HostCall): Promise<Result<AccountProfile>> {
-      return this.#enter(async () => ({
-        ok: true as const,
-        value: await this.#run(hostCall(call?.invocation, Accounts.runCheck(account))),
-      }));
-    }
-
-    async checkCredential(
+    checkAccount(
       account: AccountRef,
-      credential: AccountCredential,
+      db: AppInvocation,
       call?: HostCall,
     ): Promise<Result<AccountProfile>> {
-      return this.#enter(async () => ({
+      return this.#call(db, "client", async (invocation) => ({
         ok: true as const,
-        value: await this.#run(hostCall(call?.invocation, Accounts.runCheck(account, credential))),
+        value: await invocation.run(hostCall(call?.invocation, Accounts.runCheck(account))),
       }));
     }
 
-    async check(
+    checkCredential(
+      account: AccountRef,
+      credential: AccountCredential,
+      db: AppInvocation,
+      call?: HostCall,
+    ): Promise<Result<AccountProfile>> {
+      return this.#call(db, "client", async (invocation) => ({
+        ok: true as const,
+        value: await invocation.run(
+          hostCall(call?.invocation, Accounts.runCheck(account, credential)),
+        ),
+      }));
+    }
+
+    check(
       input: { readonly setting: string },
+      db: AppInvocation,
       call?: HostCall,
     ): Promise<Result<CheckResult>> {
-      return this.#enter(async () => ({
+      return this.#call(db, "client", async (invocation) => ({
         ok: true as const,
-        value: await this.#run(hostCall(call?.invocation, Settings.runCheck(input.setting))),
+        value: await invocation.run(hostCall(call?.invocation, Settings.runCheck(input.setting))),
       }));
     }
-  }
-
-  return App;
+  };
 };
 
 export { entrySource, type EntryOptions } from "./entry.ts";

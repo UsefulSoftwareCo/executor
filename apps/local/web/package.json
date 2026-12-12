@@ -14,7 +14,7 @@
     "build": "vp build"
   },
   "dependencies": {
-    "@effect/atom-react": "4.1.4",
+    "@effect/atom-react": "4.2.1",
     "@executor-js/catalog": "workspace:*",
     "@executor-js/dashboard-start": "workspace:*",
     "@executor-js/devtools": "workspace:*",
@@ -29,7 +29,7 @@
     "@hugeicons/react": "1.1.10",
     "@tanstack/react-router": "1.170.41",
     "@tanstack/react-start": "1.168.60",
-    "effect": "4.1.4",
+    "effect": "4.2.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "scheduler": "0.28.0"
@@ -38,7 +38,6 @@
     "@tailwindcss/vite": "4.3.3",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.1.1",
     "tailwindcss": "4.3.3",
     "vite": "npm:@voidzero-dev/vite-plus-core@0.3.3",
     "vite-plus": "0.3.3"

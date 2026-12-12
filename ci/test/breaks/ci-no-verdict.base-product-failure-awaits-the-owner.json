@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "A proof that drops the base side's start failure reads as compared when nothing was, so the owner is never asked to review a pull request whose base was never run."
-}

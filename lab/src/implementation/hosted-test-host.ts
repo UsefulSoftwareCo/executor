@@ -1,4 +1,3 @@
-import { holdStarvation } from "./starvation.ts";
 import { randomBytes } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,13 +6,19 @@ import { Effect, Redacted, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { freshConnectionHttpClient } from "./fresh-connections.ts";
 import { inject } from "vitest";
+import type { Host } from "../contracts/host.ts";
 import {
   type ClientAddress,
   clientAddressHeaders,
+  type HostedInvitee,
+  type HostedSession,
   HostedSignInFailed,
   hostedHost,
+  inviteToOrganization,
   newClientAddress,
+  registerSelfHostInvitee,
   signInCloudByEmail,
+  signInCloudInvitee,
   signInSelfHost,
 } from "./hosted.ts";
 import { startSelfHost } from "./self-host.ts";
@@ -46,6 +51,37 @@ const unique = () => randomBytes(8).toString("hex");
 export const hostedProduct = () =>
   Schema.decodeUnknownSync(HostedTarget)(inject("labHosted")).product;
 
+const memberOf = (options: {
+  readonly product: "cloud" | "self-host";
+  readonly baseUrl: string;
+  readonly session: HostedSession;
+  readonly join: (
+    invitation: string,
+    email: string,
+  ) => Effect.Effect<HostedInvitee, HostedSignInFailed>;
+}): Effect.Effect<Pick<Host, "api" | "http">, HostedSignInFailed> =>
+  Effect.gen(function* () {
+    const email = `lab-member-${unique()}@example.com`;
+    const invitation = yield* inviteToOrganization({
+      baseUrl: options.baseUrl,
+      session: options.session,
+      email,
+      role: "member",
+    });
+    const joined = yield* options.join(invitation.id, email);
+    const member = hostedHost({
+      product: options.product,
+      baseUrl: options.baseUrl,
+      session: {
+        ...options.session,
+        email,
+        cookies: joined.cookies,
+        setCookies: joined.setCookies,
+      },
+    });
+    return { api: member.api, http: member.http };
+  });
+
 export const hostedTestHost = Effect.gen(function* () {
   const target = Schema.decodeUnknownSync(HostedTarget)(inject("labHosted"));
   const name = unique();
@@ -69,8 +105,33 @@ export const hostedTestHost = Effect.gen(function* () {
             Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(Delivered))),
           ),
     });
-    yield* holdStarvation;
-    return hostedHost({ product: "cloud", baseUrl: target.url, session });
+    return {
+      ...hostedHost({ product: "cloud", baseUrl: target.url, session }),
+      member: memberOf({
+        product: "cloud",
+        baseUrl: target.url,
+        session,
+        join: (invitation, email) =>
+          signInCloudInvitee({
+            baseUrl: target.url,
+            email,
+            invitation,
+            accept: true,
+            sentBefore: 1,
+            nextMail: (address, after) =>
+              http
+                .execute(
+                  HttpClientRequest.get(`${target.control}/mail/next`).pipe(
+                    HttpClientRequest.setUrlParams({ to: address, after: String(after) }),
+                  ),
+                )
+                .pipe(
+                  Effect.flatMap((response) => response.text),
+                  Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(Delivered))),
+                ),
+          }),
+      }),
+    };
   }
   const instance = yield* startSelfHost({
     image: target.image,
@@ -84,8 +145,22 @@ export const hostedTestHost = Effect.gen(function* () {
     password: Redacted.make(unique()),
     organization: "Lab",
   });
-  yield* holdStarvation;
-  return hostedHost({ product: "self-host", baseUrl: instance.url, session });
+  return {
+    ...hostedHost({ product: "self-host", baseUrl: instance.url, session }),
+    member: memberOf({
+      product: "self-host",
+      baseUrl: instance.url,
+      session,
+      join: (invitation, email) =>
+        registerSelfHostInvitee({
+          baseUrl: instance.url,
+          name: "Lab member",
+          email,
+          password: Redacted.make(unique()),
+          invitation,
+        }),
+    }),
+  };
 });
 
 export interface HostedSignIns {

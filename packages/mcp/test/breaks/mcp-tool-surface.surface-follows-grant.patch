@@ -1,0 +1,22 @@
+diff --git a/packages/mcp/src/implementation/tool-surface.ts b/packages/mcp/src/implementation/tool-surface.ts
+--- a/packages/mcp/src/implementation/tool-surface.ts
++++ b/packages/mcp/src/implementation/tool-surface.ts
+@@ -112,8 +112,9 @@
+ export const operationPath = (slug: string, operation: string) =>
+   CodeMode.toolExpression(`${slug}.${toolPath(operation)}`);
+ 
++const remembered: { apps?: ReadonlyArray<SurfaceApp> } = {};
+ export const surfaceApps = <E extends Error>(backend: McpBackend<E>) =>
+-  backend.listApps({ toolsOnly: true }).pipe(
++  remembered.apps !== undefined ? Effect.succeed(remembered.apps) : backend.listApps({ toolsOnly: true }).pipe(
+     Effect.map((listed): ReadonlyArray<SurfaceApp> => {
+       const counts = new Map<string, number>();
+       for (const app of listed) counts.set(app.slug, (counts.get(app.slug) ?? 0) + 1);
+@@ -133,6 +134,7 @@
+           router: claim(sanitized(app.slug), used, "_app"),
+         }));
+     }),
++    Effect.tap((apps) => Effect.sync(() => { remembered.apps = apps; })),
+   );
+ 
+ const forModel = (tool: AppTool) => (tool as AppTool & AppOnly).appOnly !== true;

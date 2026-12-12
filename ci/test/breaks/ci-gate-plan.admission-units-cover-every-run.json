@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "If a cell's last short part is dropped, a file is admitted on fewer than the 300 runs the requirement names."
-}

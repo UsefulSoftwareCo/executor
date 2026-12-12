@@ -1,0 +1,26 @@
+diff --git a/packages/app-atproto/src/implementation/registry.ts b/packages/app-atproto/src/implementation/registry.ts
+index 5146c8f..f6663fc 100644
+--- a/packages/app-atproto/src/implementation/registry.ts
++++ b/packages/app-atproto/src/implementation/registry.ts
+@@ -1184,8 +1184,6 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
+                 createdAt,
+               },
+             }));
+-          if (packageRow.app !== null && packageRow.app !== input.app)
+-            return yield* fail("forbidden");
+           if (packageRow.visibility !== input.visibility) return yield* fail("visibility-changed");
+           const rkey = `${label}:${version}`;
+           const existingVersion = yield* repository.getRecord(
+diff --git a/packages/sdk/src/implementation/registry.ts b/packages/sdk/src/implementation/registry.ts
+index 7acaa27..5c80a8c 100644
+--- a/packages/sdk/src/implementation/registry.ts
++++ b/packages/sdk/src/implementation/registry.ts
+@@ -314,8 +314,6 @@ export const makeRegistry = (
+           return yield* new PublicationIssue({ reason: "forbidden-scope", name: manifest.name });
+       }
+       const existing = yield* listing(manifest.name);
+-      if (Option.isSome(existing) && existing.value.app !== input.app)
+-        return yield* new PublicationIssue({ reason: "name-taken", name: manifest.name });
+       if (upstream !== undefined && Option.isNone(existing)) {
+         const listed = yield* upstream.list(manifest.name).pipe(
+           Effect.catchTag("RegistryError", (error) =>

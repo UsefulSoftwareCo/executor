@@ -1,5 +1,5 @@
 import { InMemoryFileSystem, createApp, installDependencies } from "@cloudflare/worker-bundler";
-import { takesBuiltInBuild } from "../contracts/page-route.ts";
+import { takesBuiltInBuild, takesPreview } from "../contracts/page-route.ts";
 import type { BuiltInPage, PageVendorSet } from "./page-built-in.ts";
 import type { BuildOutcome } from "../contracts/host-api.ts";
 import { defaultInstallLimits } from "../contracts/limits.ts";
@@ -7,11 +7,14 @@ import { codeTooLarge } from "./code-size.ts";
 import { CompiledFileTooLarge, compiledFileSize } from "./compiled-file-size.ts";
 import type { Plugin } from "esbuild";
 import satisfies from "semver/functions/satisfies.js";
+import { admitsEffect, servesAppsPin } from "./framework-pins.ts";
 import maxSatisfying from "semver/ranges/max-satisfying.js";
 import validRange from "semver/ranges/valid.js";
+import { CONTRACT_VERSION } from "../../../apps-next/src/contract.ts";
 import { entrySource } from "../../../apps-next/src/entry.ts";
 import { servedSourceFile } from "../../../apps-next/src/internal/source-rule.ts";
 import { VENDORED, buildVendor, externalsFor, vendorKeyFor, vendoredPackage } from "./vendor.ts";
+import type { BuiltPreview } from "./preview-build.ts";
 
 export const ENTRY = "__executor_app.ts";
 
@@ -662,11 +665,7 @@ export const buildApp = async (
   const appsDependencies = record(appsManifest?.dependencies) ?? {};
   const askedApps = dependencies.apps;
   const hostApps = appsManifest?.version;
-  if (
-    typeof askedApps === "string" &&
-    typeof hostApps === "string" &&
-    !satisfies(hostApps, askedApps)
-  )
+  if (!servesAppsPin(appsManifest, askedApps))
     return failed(
       `The app asks for apps ${askedApps}, and this host runs apps ${hostApps}. Set "apps": "${hostApps}" in package.json dependencies.`,
     );
@@ -859,7 +858,7 @@ export const buildApp = async (
     if (typeof effectVersion !== "string")
       return failed('The app\'s "effect" dependency did not install.');
     const supported = record(appsManifest?.peerDependencies)?.effect;
-    if (typeof supported === "string" && !satisfies(effectVersion, supported))
+    if (!admitsEffect(appsManifest, effectVersion))
       return failed(
         `The app installs effect ${effectVersion}, but apps ${String(appsManifest?.version)} works with effect ${supported}. Set "effect" in package.json dependencies to a version in that range${locked.kind === "read" && locked.versions.effect === effectVersion ? `, and update ${locked.file}, which pins effect ${effectVersion}` : ""}.`,
       );
@@ -1069,18 +1068,51 @@ export const buildApp = async (
         `page built in ${page.buildMs} ms: ${page.files.length} files; ${held(fileSystem)}; ${memory()}`,
       );
     }
+    let preview: BuiltPreview | undefined;
+    let previewWarning: string | undefined;
+    if (takesPage && takesPreview(files)) {
+      step("preview build began");
+      if (pageVendor === undefined)
+        previewWarning =
+          "The preview (preview.ts) was not built: this Executor ships no page vendor set to build it with.";
+      else
+        try {
+          const { buildPreview } = await import("./preview-build.ts");
+          preview = await buildPreview(fileSystem, files, {
+            vendor: pageVendor,
+            readChunk:
+              options.readPageChunk ??
+              ((path) =>
+                Promise.reject(
+                  new Error(
+                    `${path}: this host gives the preview build no way to read its page vendor set`,
+                  ),
+                )),
+          });
+          step(
+            `preview built in ${preview.buildMs} ms: ${preview.files.length} files; ${memory()}`,
+          );
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          step(`preview build failed: ${message}`);
+          previewWarning = `The preview (preview.ts) was not built, so the app's listing shows none: ${message}`;
+        }
+    }
     return {
       ok: true,
       value: {
         mainModule: built.mainModule,
         modules,
         vendor: key,
+        contractVersion: CONTRACT_VERSION,
         installMs,
         bundleMs: bundledMs,
         vendorMs,
         vendorCached: cached,
         elapsedMs: Date.now() - started,
         ...(page === undefined ? {} : { page }),
+        ...(preview === undefined ? {} : { preview }),
+        ...(previewWarning === undefined ? {} : { warnings: [previewWarning] }),
       },
     };
   } catch (error) {

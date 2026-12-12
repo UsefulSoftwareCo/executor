@@ -3,7 +3,8 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Console, Effect, FileSystem, Option, Path, Schedule, Schema, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { matchesGlob } from "node:path";
-import { currentDestination, shipsInImage, shipsLocally } from "../../ci/src/index.ts";
+import { currentDestination } from "../../ci/src/implementation/destination.ts";
+import { shipsInImage, shipsLocally } from "../../ci/src/implementation/shipped.ts";
 import { compareReleaseVersions, release, ReleaseVersion } from "./config.ts";
 import {
   cloudNoteDays,

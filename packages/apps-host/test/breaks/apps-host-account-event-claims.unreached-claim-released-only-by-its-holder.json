@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a release cleared whatever claim the event held, a late release from a delivery taken over since would clear the claim of the delivery now running the hook."
+}

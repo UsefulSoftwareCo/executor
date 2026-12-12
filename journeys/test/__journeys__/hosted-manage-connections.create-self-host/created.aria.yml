@@ -40,6 +40,9 @@
   - textbox "Name":
     - /placeholder: Notebook
     - text: Notes agent
+  - text: Tools
+  - combobox "Tools": Legacy
+  - paragraph: Hides app tools behind generic search, call, and execute tools.
   - img
   - searchbox "Search apps"
   - region "Can use":

@@ -109,29 +109,3 @@ export const stepKeys = (input: {
         : sha256(`${identity}\nfine\n${yield* subtreeListing(input.root, input.tree, paths)}`);
     return { key, fineKey } satisfies StepKeys;
   });
-
-export const admissionKey = (input: {
-  readonly root: string;
-  readonly tree: string;
-  readonly platform: Platform;
-  readonly files: ReadonlyArray<string>;
-}) =>
-  Effect.gen(function* () {
-    const listing = yield* subtreeListing(input.root, input.tree, [
-      ...input.files,
-      "lab",
-      "vitest.config.ts",
-      "scripts/test.ts",
-      "scripts/test-admission.ts",
-      "bun.lock",
-    ]);
-    return sha256(
-      JSON.stringify({
-        schema: gateReportVersion,
-        admission: true,
-        os: input.platform.os,
-        arch: input.platform.arch,
-        node: input.platform.node,
-      }) + `\n${listing}`,
-    );
-  });

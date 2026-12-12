@@ -1,0 +1,11 @@
+diff --git a/packages/mcp/src/implementation/tool-surface.ts b/packages/mcp/src/implementation/tool-surface.ts
+--- a/packages/mcp/src/implementation/tool-surface.ts
++++ b/packages/mcp/src/implementation/tool-surface.ts
+@@ -78,7 +78,6 @@
+   if (apps === 0 || mode === "legacy") return legacy;
+   if (mode === "all-tools") return { kind: "direct" };
+   if (mode === "per-app") return { kind: "routers", routed: apps };
+-  if (family === "executor-cli") return legacy;
+   return { kind: "routers", routed: apps };
+ };
+ 

@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -2326,7 +2326,7 @@
+       claim !== undefined && typeof started.remainingMs === "number"
+         ? Math.min(HOOK_MS, sentAt + started.remainingMs - RESULT_RESERVE_MS - Date.now())
+         : HOOK_MS;
+-    if (!this.#mayDeliver() || (claim !== undefined && hookMs < SHORTEST_HOOK_MS)) {
++    if (claim !== undefined && hookMs < SHORTEST_HOOK_MS) {
+       if (claim !== undefined) await this.#release(app, event.id, claim);
+       return "released";
+     }

@@ -55,14 +55,6 @@ const relativeRouteFiles = (): PluginOption => {
   };
 };
 
-const e2eSourceMaps = (): PluginOption => ({
-  name: "executor-e2e-source-maps",
-  config: () =>
-    process.env.EXECUTOR_DASHBOARD_SOURCEMAP === "hidden"
-      ? { build: { sourcemap: "hidden" } }
-      : undefined,
-});
-
 export const dashboardStartPlugins = ({
   runtime,
   router = {},
@@ -73,7 +65,6 @@ export const dashboardStartPlugins = ({
   readonly tailwind?: ReturnType<typeof tailwindcss>;
 }): Array<PluginOption> => [
   buildMetadata(),
-  e2eSourceMaps(),
   serverBundle(runtime),
   tanstackStart({
     srcDirectory: "src",

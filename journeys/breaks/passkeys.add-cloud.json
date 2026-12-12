@@ -1,4 +1,4 @@
 {
   "fails": "added",
-  "why": "Add passkey saves the passkey under the wrong name."
+  "why": "Add passkey saves the passkey with its label as the user name, so password managers fill that label into Email."
 }

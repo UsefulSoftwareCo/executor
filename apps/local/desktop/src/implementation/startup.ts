@@ -16,8 +16,3 @@ const statusUrl = (title: string, detail: string) =>
 </html>`)}`;
 
 export const startupUrl = statusUrl("Starting Executor", "Your apps will open here.");
-
-export const movingUrl = statusUrl(
-  "Moving your Executor data…",
-  "Executor now shares its data with the CLI. This happens once and can take a minute.",
-);

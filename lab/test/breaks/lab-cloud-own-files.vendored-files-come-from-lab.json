@@ -1,4 +1,4 @@
 {
   "fails": "assertion",
-  "why": "Taking the archive from the checkout being started fails on any base without lab's vendored files, so Cloud never starts there and the base side compares nothing."
+  "why": "Taking the archive from the checkout being started fails on any product checkout without lab's vendored files, such as an older commit, so Cloud never starts there."
 }

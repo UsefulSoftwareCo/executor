@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With the configured CPU limit dropped from the app's code, an app on Executor Cloud can run a call on the CPU for as long as Cloudflare allows instead of stopping at the host's limit."
+}

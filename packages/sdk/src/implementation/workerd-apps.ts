@@ -17,11 +17,9 @@ import { WebSocket as NodeWebSocket } from "ws";
 import { newWebSocketRpcSession, type RpcStub } from "capnweb";
 import {
   Cause,
-  Config,
   ConfigProvider,
   Effect,
   Exit,
-  FileSystem,
   Layer,
   Option,
   Path,
@@ -64,41 +62,12 @@ import {
 } from "./workerd-client.ts";
 import { workerdHostModules } from "./workerd-bundle.ts";
 import { appWorkerIdleSeconds, appWorkerLimit } from "./app-worker-residency.ts";
-import { EngineFaults } from "../contracts/engine-faults.ts";
 
 const frameworkPath = "/framework";
 
-const supervisorFaults = Effect.gen(function* () {
-  const environment = yield* Config.option(Config.String("EXECUTOR_ENVIRONMENT"));
-  if (Option.getOrUndefined(environment) !== "e2e") return null;
-  const delay = (name: string) =>
-    Config.option(
-      Config.schema(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 25_000 })), name),
-    ).pipe(Effect.map(Option.getOrUndefined));
-  const faults = {
-    resetDelayMs: yield* delay("EXECUTOR_TEST_SUPERVISOR_RESET_DELAY_MS"),
-    resetHoldMs: yield* delay("EXECUTOR_TEST_SUPERVISOR_RESET_HOLD_MS"),
-    replyDelayMs: yield* delay("EXECUTOR_TEST_SUPERVISOR_REPLY_DELAY_MS"),
-  };
-  return Object.values(faults).some((value) => value !== undefined) ? faults : null;
-});
-const engineFaults = Effect.gen(function* () {
-  const environment = yield* Config.option(Config.String("EXECUTOR_ENVIRONMENT"));
-  if (Option.getOrUndefined(environment) !== "e2e") return null;
-  const configured = yield* Config.option(Config.String("EXECUTOR_TEST_WORKFLOW_ENGINE_FAULTS"));
-  return Option.isNone(configured)
-    ? null
-    : yield* Schema.decodeUnknownEffect(Schema.fromJsonString(EngineFaults))(configured.value).pipe(
-        Effect.orDie,
-      );
-});
 import { runtimeHops, type SocketRecord } from "./runtime-hop.ts";
 import { repeatingAtConnect, repeatUnopened, type Opening } from "./runtime-connect.ts";
 
-export class WorkerdMigrationRequired extends Schema.TaggedError<WorkerdMigrationRequired>()(
-  "WorkerdMigrationRequired",
-  { directory: Schema.String },
-) {}
 const PUBLIC_EGRESS_SERVICE = "internet:public";
 const PUBLIC_EGRESS_BINDING = "PUBLIC_FETCH";
 class PublicEgress extends AlchemyPlugin.Service<PublicEgress>()(
@@ -164,7 +133,6 @@ export const workerdApps = (options: {
 
   readonly userContent?: BlobStorage;
   readonly executor: Effect.Effect<Executor>;
-  readonly legacyDataDirectories?: readonly string[];
   readonly allowPrivateAppFetch?: boolean;
   readonly selfOrigin?: { readonly origin: string; readonly address: string };
   readonly npmRegistry?: string;
@@ -184,17 +152,12 @@ export const workerdApps = (options: {
     readonly declarations: DurableDeclarations;
     readonly readRegistry: RegistryRead;
   },
-  RuntimeBuildFailed | WorkerdMigrationRequired | WorkflowFailure,
+  RuntimeBuildFailed | WorkflowFailure,
   Scope.Scope
 > =>
   Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem,
-      path = yield* Path.Path,
+    const path = yield* Path.Path,
       http = yield* HttpClient.HttpClient;
-    for (const directory of options.legacyDataDirectories ?? []) {
-      if ((yield* fs.exists(directory)) && (yield* fs.readDirectory(directory)).length > 0)
-        return yield* new WorkerdMigrationRequired({ directory });
-    }
     const hostHandler = yield* workerdHostHandler(options);
     const framework =
       options.framework ??
@@ -322,8 +285,6 @@ export const workerdApps = (options: {
             "APP_WORKER_IDLE_SECONDS",
             Option.getOrNull(yield* appWorkerIdleSeconds),
           ),
-          JsonBinding.local("WORKFLOW_ENGINE_FAULTS", yield* engineFaults),
-          JsonBinding.local("SUPERVISOR_FAULTS", yield* supervisorFaults),
           publicEgressBinding,
           JsonBinding.local("SELF_ORIGIN", options.selfOrigin?.origin ?? ""),
           JsonBinding.local("NPM_REGISTRY", options.npmRegistry ?? ""),
@@ -521,10 +482,6 @@ export const workerdApps = (options: {
     Effect.catchCause((cause) => {
       const error = Cause.squash(cause);
       if (Cause.hasInterrupts(cause)) return Effect.interrupt;
-      return Effect.fail(
-        Schema.is(WorkerdMigrationRequired)(error) || Schema.is(RuntimeBuildFailed)(error)
-          ? error
-          : engineFailure(),
-      );
+      return Effect.fail(Schema.is(RuntimeBuildFailed)(error) ? error : engineFailure());
     }),
   );

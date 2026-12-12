@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/registry.ts b/packages/sdk/src/implementation/registry.ts
+index 7acaa27..ea20c2b 100644
+--- a/packages/sdk/src/implementation/registry.ts
++++ b/packages/sdk/src/implementation/registry.ts
+@@ -327,7 +327,7 @@ export const makeRegistry = (
+         if (listed.length > 0)
+           return yield* new PublicationIssue({ reason: "name-taken", name: manifest.name });
+       }
+-      const skills = sourceListingSkills(input.files);
++      const skills = sourceListingSkills(input.files.filter((file) => !file.path.endsWith("/notes.md")));
+       if (Result.isFailure(skills))
+         return yield* new PublicationIssue({
+           reason: "skill-listing-limit",

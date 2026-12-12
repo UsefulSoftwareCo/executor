@@ -75,8 +75,10 @@ const passkeysQuery = BrowserAtoms.atom(
   ),
 ).pipe(revalidated, settles);
 export const passkeysAtom = acknowledgedQuery(passkeysQuery);
-export const addPasskeyAtom = BrowserAtoms.fn((name: string, get) =>
-  authRequest((options) => cloudAuthClient.passkey.addPasskey({ name }, options)).pipe(
+// external: better-auth sends addPasskey's `name` as the WebAuthn user name, which password managers
+// save as the passkey's username and fill into Email. Without it the user name is the account email.
+export const addPasskeyAtom = BrowserAtoms.fn((_: void, get) =>
+  authRequest((options) => cloudAuthClient.passkey.addPasskey({}, options)).pipe(
     (work) => observeBrowserUsage("auth", "add_passkey", work),
     Effect.tap(() => Effect.sync(() => invalidate(get, passkeysAtom))),
     Effect.withSpan("ui.auth.addPasskey"),

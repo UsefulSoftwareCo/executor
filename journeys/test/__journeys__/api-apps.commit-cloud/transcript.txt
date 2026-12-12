@@ -2,14 +2,14 @@
   authorization: Bearer <this organization's token>
 ← 200
   {
-    "version": "0.0.1-beta.151"
+    "version": "0.0.1-beta.153"
   }
 
 → GET /api/organizations/<organization>/framework/release
   authorization: Bearer <this organization's token>
 ← 200
   {
-    "version": "0.0.1-beta.151"
+    "version": "0.0.1-beta.153"
   }
 
 → POST /api/organizations/<organization>/apps
@@ -23,7 +23,7 @@
       },
       {
         "path": "package.json",
-        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.151\"\n  }\n}\n"
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.153\"\n  }\n}\n"
       }
     ]
   }
@@ -60,14 +60,22 @@
       },
       {
         "path": "package.json",
-        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.151\"\n  }\n}\n"
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.153\"\n  }\n}\n"
       }
     ],
     "namespace": "<team-slug>.executor.community",
     "gitPath": "/git/<organization>/greeter.git",
     "gitUrl": "http://<loopback>/git/<organization>/greeter.git",
     "canEdit": true,
-    "publication": null
+    "publication": {
+      "status": "blocked",
+      "issue": {
+        "_tag": "PublicationIssue",
+        "reason": "unscoped-name",
+        "name": "greeter"
+      },
+      "suggestedName": "@<team-slug>.executor.community/greeter"
+    }
   }
 
 → POST /api/organizations/<organization>/apps/<id:1>/deploy
@@ -133,14 +141,22 @@
       },
       {
         "path": "package.json",
-        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.151\"\n  }\n}\n"
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.153\"\n  }\n}\n"
       }
     ],
     "namespace": "<team-slug>.executor.community",
     "gitPath": "/git/<organization>/greeter.git",
     "gitUrl": "http://<loopback>/git/<organization>/greeter.git",
     "canEdit": true,
-    "publication": null
+    "publication": {
+      "status": "blocked",
+      "issue": {
+        "_tag": "PublicationIssue",
+        "reason": "unscoped-name",
+        "name": "greeter"
+      },
+      "suggestedName": "@<team-slug>.executor.community/greeter"
+    }
   }
 
 → POST /api/organizations/<organization>/apps/<id:1>/commits
@@ -155,7 +171,7 @@
       },
       {
         "path": "package.json",
-        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.151\"\n  }\n}\n"
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.153\"\n  }\n}\n"
       }
     ]
   }
@@ -228,7 +244,7 @@
       },
       {
         "path": "package.json",
-        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.151\"\n  }\n}\n"
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.153\"\n  }\n}\n"
       }
     ]
   }

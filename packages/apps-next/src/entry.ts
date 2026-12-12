@@ -5,8 +5,8 @@
  * Node and from inside workerd.
  *
  * The app's module is read for its `app` export alone (`appFrom`). The entry
- * exports what the contract names: `App` (the Durable Object class) and a
- * default `WorkerEntrypoint` (`describe()`).
+ * exports what the contract names: a default, stateless `WorkerEntrypoint`
+ * (`AppEntrypoint`).
  */
 export interface EntryOptions {
   /** File names in the app's `migrations/` folder (`0001_name.sql` or `.ts`); others are ignored. */
@@ -19,7 +19,7 @@ export interface EntryOptions {
   readonly appModule?: string | undefined;
   /** Where `apps/runtime` resolves from. Default `apps/runtime`. */
   readonly runtimeModule?: string | undefined;
-  /** Runtime options passed to `makeApp`, as JSON. */
+  /** Runtime options passed to `makeEntrypoint`, as JSON. */
   readonly runtimeOptions?: Readonly<Record<string, unknown>> | undefined;
 }
 
@@ -39,12 +39,11 @@ export const entrySource = (options: EntryOptions): string => {
   const build = `{ migrations: { ${entries.join(", ")} }, appsVersion: ${JSON.stringify(options.appsVersion)}, effectVersion: ${JSON.stringify(options.effectVersion)} }`;
   return [
     `import * as appModule from ${JSON.stringify(options.appModule ?? "./index.ts")}`,
-    `import { appFrom, makeApp, makeEntrypoint, sqlMigration } from ${JSON.stringify(options.runtimeModule ?? "apps/runtime")}`,
+    `import { appFrom, makeEntrypoint, sqlMigration } from ${JSON.stringify(options.runtimeModule ?? "apps/runtime")}`,
     ...imports,
     `const app = appFrom(appModule)`,
     `const build = ${build}`,
-    `export const App = makeApp(app, build${options.runtimeOptions === undefined ? "" : `, ${JSON.stringify(options.runtimeOptions)}`})`,
-    `export default makeEntrypoint(app, build)`,
+    `export default makeEntrypoint(app, build${options.runtimeOptions === undefined ? "" : `, ${JSON.stringify(options.runtimeOptions)}`})`,
     "",
   ].join("\n");
 };

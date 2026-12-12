@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "A planner that prices every start at a fixed figure ignores the starts it measured, so a cell whose starts are slower than the figure plans runs that are cut at the unit's deadline."
-}

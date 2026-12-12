@@ -97,58 +97,96 @@ export type FileLink = typeof FileLink.Type;
 
 export const fileContentTypeHeader = "x-executor-content-type";
 
-const fileTransferGroup = <I extends HttpApiMiddleware.AnyId, S, T extends Schema.Struct.Fields>(
-  prefix: "/api" | "/api/organizations/:organization",
-  tenantFields: T,
-  access: Context.Key<I, S>,
-) => {
-  const tenant = Schema.Struct(tenantFields);
-  const file = Schema.Struct({ ...tenantFields, handle: Schema.NonEmptyString });
-  const errors = [FileNotFound, FileExpired, FilesUnavailable];
+const downloadErrors = [
+  TransferNotFound,
+  TransferExpired,
+  TransferRangeInvalid,
+  TransferUnavailable,
+];
+const uploadErrors = [
+  TransferTooLarge,
+  TransferLengthRequired,
+  TransferIntegrity,
+  TransferUnreadable,
+  TransferUnavailable,
+];
+const linkErrors = [FileNotFound, FileExpired, FilesUnavailable];
+const describe = {
+  download:
+    "Download a file's bytes. Supports single byte ranges, so an interrupted download resumes. The answer's ETag is quoted sha256-<hex>, naming the exact bytes.",
+  upload: `Store the request body as a new file. Name its type in ${fileContentTypeHeader} or Content-Type. Answers 201 with the file's handle; identical bytes already stored answer with that file's handle. Answers 413 above the host's limit and 411 when this host needs a Content-Length.`,
+  downloadUrl:
+    "Mint a short-lived URL that downloads this file with an ordinary GET and no other credential. The URL is a bearer secret.",
+  uploadUrl:
+    "Mint a short-lived URL that accepts one or more uploads with an ordinary PUT and no other credential. The URL is a bearer secret.",
+};
+
+const rootFileTransfer = <I extends HttpApiMiddleware.AnyId, S>(access: Context.Key<I, S>) => {
+  const tenant = Schema.Struct({});
+  const file = Schema.Struct({ handle: Schema.NonEmptyString });
   return HttpApi.make("file-transfer").add(
     HttpApiGroup.make("files")
       .add(
         HttpApiEndpoint.get("download", "/files/:handle", {
           params: file,
-          error: [TransferNotFound, TransferExpired, TransferRangeInvalid, TransferUnavailable],
-        }).annotate(
-          OpenApi.Description,
-          "Download a file's bytes. Supports single byte ranges, so an interrupted download resumes. The answer's ETag is quoted sha256-<hex>, naming the exact bytes.",
-        ),
+          error: downloadErrors,
+        }).annotate(OpenApi.Description, describe.download),
         HttpApiEndpoint.put("upload", "/files", {
           params: tenant,
           success: FileUploaded,
-          error: [
-            TransferTooLarge,
-            TransferLengthRequired,
-            TransferIntegrity,
-            TransferUnreadable,
-            TransferUnavailable,
-          ],
-        }).annotate(
-          OpenApi.Description,
-          `Store the request body as a new file. Name its type in ${fileContentTypeHeader} or Content-Type. Answers 201 with the file's handle; identical bytes already stored answer with that file's handle. Answers 413 above the host's limit and 411 when this host needs a Content-Length.`,
-        ),
+          error: uploadErrors,
+        }).annotate(OpenApi.Description, describe.upload),
         HttpApiEndpoint.post("downloadUrl", "/files/:handle/download-url", {
           params: file,
           payload: FileDownloadLinkRequest,
           success: FileLink,
-          error: errors,
-        }).annotate(
-          OpenApi.Description,
-          "Mint a short-lived URL that downloads this file with an ordinary GET and no other credential. The URL is a bearer secret.",
-        ),
+          error: linkErrors,
+        }).annotate(OpenApi.Description, describe.downloadUrl),
         HttpApiEndpoint.post("uploadUrl", "/files/upload-url", {
           params: tenant,
           payload: FileUploadLinkRequest,
           success: FileLink,
-          error: errors,
-        }).annotate(
-          OpenApi.Description,
-          "Mint a short-lived URL that accepts one or more uploads with an ordinary PUT and no other credential. The URL is a bearer secret.",
-        ),
+          error: linkErrors,
+        }).annotate(OpenApi.Description, describe.uploadUrl),
       )
-      .prefix(prefix)
+      .prefix("/api")
+      .middleware(access),
+  );
+};
+
+const organizationFields = { organization: Schema.NonEmptyString };
+
+const organizationFileTransfer = <I extends HttpApiMiddleware.AnyId, S>(
+  access: Context.Key<I, S>,
+) => {
+  const tenant = Schema.Struct(organizationFields);
+  const file = Schema.Struct({ ...organizationFields, handle: Schema.NonEmptyString });
+  return HttpApi.make("file-transfer").add(
+    HttpApiGroup.make("files")
+      .add(
+        HttpApiEndpoint.get("download", "/files/:handle", {
+          params: file,
+          error: downloadErrors,
+        }).annotate(OpenApi.Description, describe.download),
+        HttpApiEndpoint.put("upload", "/files", {
+          params: tenant,
+          success: FileUploaded,
+          error: uploadErrors,
+        }).annotate(OpenApi.Description, describe.upload),
+        HttpApiEndpoint.post("downloadUrl", "/files/:handle/download-url", {
+          params: file,
+          payload: FileDownloadLinkRequest,
+          success: FileLink,
+          error: linkErrors,
+        }).annotate(OpenApi.Description, describe.downloadUrl),
+        HttpApiEndpoint.post("uploadUrl", "/files/upload-url", {
+          params: tenant,
+          payload: FileUploadLinkRequest,
+          success: FileLink,
+          error: linkErrors,
+        }).annotate(OpenApi.Description, describe.uploadUrl),
+      )
+      .prefix("/api/organizations/:organization")
       .middleware(access),
   );
 };
@@ -157,9 +195,9 @@ export type FileTransferApi<
   I extends HttpApiMiddleware.AnyId,
   S,
   T extends Schema.Struct.Fields,
-> = ReturnType<typeof fileTransferGroup<I, S, T>>;
-
-const organizationFields = { organization: Schema.NonEmptyString };
+> = T extends typeof organizationFields
+  ? ReturnType<typeof organizationFileTransfer<I, S>>
+  : ReturnType<typeof rootFileTransfer<I, S>>;
 
 export type AnyFileTransferApi<I extends HttpApiMiddleware.AnyId, S> =
   | FileTransferApi<I, S, {}>
@@ -177,7 +215,5 @@ export function fileTransferApi<I extends HttpApiMiddleware.AnyId, S>(
   prefix: "/api" | "/api/organizations/:organization",
   access: Context.Key<I, S>,
 ) {
-  return prefix === "/api"
-    ? fileTransferGroup(prefix, {}, access)
-    : fileTransferGroup(prefix, organizationFields, access);
+  return prefix === "/api" ? rootFileTransfer(access) : organizationFileTransfer(access);
 }

@@ -1,7 +1,12 @@
 import { Context, Effect, Schema } from "effect";
 import { ApiError } from "@executor-js/utils/api-error";
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
-import { StorageError, AppWorkflowsActive, AccountWorkflowsActive } from "@executor-js/sdk/core";
+import {
+  StorageError,
+  AppWorkflowsActive,
+  AccountWorkflowsActive,
+  type OwnerId,
+} from "@executor-js/sdk/core";
 import { AuthenticationUnavailable, BrowserSessionOnly, Forbidden } from "./auth.ts";
 import {
   OrganizationForbidden,
@@ -31,6 +36,7 @@ export const OrganizationRemovalStepName = Schema.Literals([
   "resweep-owner-store",
   "cancel-billing",
   "release-icon",
+  "purge-packages",
   "finish",
 ]);
 export type OrganizationRemovalStepName = typeof OrganizationRemovalStepName.Type;
@@ -94,6 +100,10 @@ export class OrganizationRemovals extends Context.Service<
 export const OrganizationBilling = Context.Reference<{
   readonly cancel: (organization: OrganizationId) => Effect.Effect<void, unknown>;
 }>("hosted/OrganizationBilling", { defaultValue: () => ({ cancel: () => Effect.void }) });
+
+export const OrganizationPackages = Context.Reference<{
+  readonly remove: (owner: OwnerId) => Effect.Effect<void, unknown>;
+}>("hosted/OrganizationPackages", { defaultValue: () => ({ remove: () => Effect.void }) });
 
 export const HostedOrganizationRemoval = HttpApiGroup.make("organizationRemoval")
   .add(

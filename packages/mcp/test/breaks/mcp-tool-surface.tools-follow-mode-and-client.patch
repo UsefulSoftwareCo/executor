@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/tool-surface.ts b/packages/mcp/src/implementation/tool-surface.ts
+--- a/packages/mcp/src/implementation/tool-surface.ts
++++ b/packages/mcp/src/implementation/tool-surface.ts
+@@ -80,7 +80,7 @@
+   if (mode === "all-tools") return { kind: "direct" };
+   if (mode === "per-app") return { kind: "routers", routed: apps };
+   if (family === "executor-cli") return legacy;
+-  return { kind: "routers", routed: apps };
++  return { kind: "routers", routed: Math.min(apps, 8) };
+ };
+ 
+ export const exposes = (layout: Layout, resolved: Resolved) =>

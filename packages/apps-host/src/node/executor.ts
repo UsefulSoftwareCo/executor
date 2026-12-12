@@ -38,6 +38,12 @@ import {
   setupHelp,
   setupHelpProblems,
   type MarkdownReader,
+  PublicListingIconsHost,
+  RegistryError,
+  listingIconBuilds,
+  sameListingCode,
+  type ListingPreviewFile,
+  type SourceCommit,
 } from "@executor-js/sdk/core";
 import type { AppDescription, CallerIdentity } from "../../../apps-next/src/contract.ts";
 import {
@@ -287,19 +293,8 @@ interface AppsHostServing {
   readonly identity: (owner: string) => CallerIdentity;
   readonly markdown: MarkdownReader;
   readonly accounts?: AppsHostAccountsOptions | undefined;
-  readonly failActivationWrite?: number | undefined;
-  readonly failActivationWriteForMs?: number | undefined;
-  readonly recordPauseForTestMs?: number | undefined;
-  readonly resendPauseForTestMs?: number | undefined;
-  readonly failLookupsForTest?: boolean | undefined;
-  readonly restartSweepDelayForTest?: Duration.Duration | undefined;
-  readonly buildIdForTest?: string | undefined;
   readonly memberListLimits?: MemberListLimits | undefined;
   readonly memberRefreshEveryMs?: number | undefined;
-  readonly memberStorePauseForTest?: Duration.Duration | undefined;
-  readonly memberPointerPauseForTest?: Duration.Duration | undefined;
-  readonly memberRefreshPauseForTest?: Duration.Duration | undefined;
-  readonly skipFormatClaimRefusalForTest?: boolean | undefined;
   readonly pages?: AppsHostPages | undefined;
   readonly refreshEveryMs?: number | undefined;
   readonly hostLimits?: HostLimits | undefined;
@@ -320,9 +315,6 @@ export interface AppsHostAccountsOptions {
   readonly connectionToken: ConnectionToken;
   readonly links: PagesLinks;
   readonly hookRetryAfterMs?: ReadonlyArray<number> | undefined;
-  readonly holdFirstEventsDueForTestMs?: number | undefined;
-  readonly departedCredentialForTestMs?: number | undefined;
-  readonly recheckAfterForTestMs?: number | undefined;
   readonly overdue?: { readonly everyMs: number; readonly afterMs: number } | undefined;
   readonly members: Membership;
   readonly mayUse: MayUseApp;
@@ -351,7 +343,6 @@ const accountParts = (
     overdueAfterMs: accounts.overdue?.afterMs,
     members: accounts.members,
     mayUse: accounts.mayUse,
-    departedCredentialMs: accounts.departedCredentialForTestMs,
   });
   const accountLink = makeAccountLink({
     sql: options.sql,
@@ -366,27 +357,8 @@ const accountParts = (
     options: accounts,
     broker,
     settings,
-    events: holdFirstDue(events, accounts.holdFirstEventsDueForTestMs),
+    events,
     accountLink,
-  };
-};
-
-const holdFirstDue = <
-  Events extends { readonly due: (app: string) => Effect.Effect<unknown, unknown> },
->(
-  events: Events,
-  holdMs: number | undefined,
-): Events => {
-  if (holdMs === undefined) return events;
-  let held = false;
-  return {
-    ...events,
-    due: (app: string) =>
-      Effect.suspend(() => {
-        if (held) return events.due(app);
-        held = true;
-        return Effect.andThen(Effect.sleep(Duration.millis(holdMs)), events.due(app));
-      }),
   };
 };
 
@@ -520,8 +492,6 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
                   output: output.slice(-4000),
                 },
               );
-              if (options.restartSweepDelayForTest !== undefined)
-                yield* Effect.sleep(options.restartSweepDelayForTest);
               const running = yield* Ref.get(started);
               if (running === undefined) return;
               const active = yield* readActive("all").pipe(
@@ -569,12 +539,6 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
       toolSearch: options.toolSearch,
       appUrl: options.appUrl,
       identity: options.identity,
-      failActivationWrite: options.failActivationWrite,
-      failActivationWriteForMs: options.failActivationWriteForMs,
-      recordPauseForTestMs: options.recordPauseForTestMs,
-      resendPauseForTestMs: options.resendPauseForTestMs,
-      failLookupsForTest: options.failLookupsForTest,
-      buildIdForTest: options.buildIdForTest,
       checkDescription: (description) =>
         Effect.gen(function* () {
           const problems =
@@ -612,9 +576,6 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
       accountsUrl: options.accounts?.accountsUrl,
       memberListLimits: options.memberListLimits,
       memberRefreshEveryMs: options.memberRefreshEveryMs,
-      memberStorePauseForTest: options.memberStorePauseForTest,
-      memberPointerPauseForTest: options.memberPointerPauseForTest,
-      memberRefreshPauseForTest: options.memberRefreshPauseForTest,
     });
     if (perProcess) {
       const waiting = yield* readPending("all").pipe(
@@ -730,14 +691,9 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
       claimFormat(app.id, format).pipe(
         Effect.provideService(SqlClient.SqlClient, options.sql),
         Effect.catchTag("FormatTaken", (taken) =>
-          options.skipFormatClaimRefusalForTest === true
-            ? Effect.void
-            : Effect.fail(
-                refusal(
-                  app,
-                  taken.format === "apps-host" ? formatChange.toOld : formatChange.toNew,
-                ),
-              ),
+          Effect.fail(
+            refusal(app, taken.format === "apps-host" ? formatChange.toOld : formatChange.toNew),
+          ),
         ),
         Effect.catchIf(
           (error) => !Schema.is(VersionBuildFailed)(error),
@@ -942,8 +898,65 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
                     : Effect.void,
             )
             .pipe(Effect.catchTag("Unversioned", () => unversionedDeploy(input)));
+    const previewOf = (build: string) =>
+      Effect.gen(function* () {
+        const stored = yield* (yield* host).preview(build);
+        if (Option.isNone(stored)) return undefined;
+        return stored.value.files.map((file): ListingPreviewFile => ({
+          path: file.path,
+          bytes: Uint8Array.from(atob(file.base64), (char) => char.charCodeAt(0)),
+        }));
+      });
+    const resolvePreview = (input: {
+      readonly owner: OwnerId;
+      readonly app: AppId;
+      readonly commit: typeof SourceCommit.Type;
+      readonly files: SourceFiles;
+    }) =>
+      Effect.gen(function* () {
+        const exact = yield* options.sql<{ readonly build: string }>`select build
+          from apps_host_deployments
+          where app = ${input.app} and owner = ${input.owner} and source_commit = ${input.commit}
+            and status in ('active', 'superseded')
+          order by created_at desc limit 1`;
+        const built = exact[0];
+        if (built !== undefined) return yield* previewOf(built.build);
+        const recent = yield* options.sql<{
+          readonly build: string;
+          readonly source_commit: string;
+        }>`select build, source_commit from apps_host_deployments
+          where app = ${input.app} and owner = ${input.owner} and source_commit is not null
+            and status in ('active', 'superseded')
+          order by created_at desc limit ${listingIconBuilds}`;
+        for (const row of recent) {
+          const files = yield* executor.apps
+            .revision({
+              owner: input.owner,
+              app: input.app,
+              commit: row.source_commit as typeof SourceCommit.Type,
+            })
+            .pipe(Effect.option);
+          if (Option.isNone(files) || !sameListingCode(input.files, files.value)) continue;
+          const found = yield* previewOf(row.build);
+          if (found !== undefined) return found;
+        }
+        return undefined;
+      }).pipe(
+        Effect.mapError(() => new RegistryError({ reason: "storage" })),
+        Effect.withSpan("apps-host.listing-preview"),
+      );
     const wrapped: WithAppsHost = {
       ...executor,
+      [PublicListingIconsHost]: { ...executor[PublicListingIconsHost], resolvePreview },
+      publications: {
+        ...executor.publications,
+        publish: (input) =>
+          executor.publications.publishChecked(input, () => Effect.void, { resolvePreview }),
+        publishChecked: (input, beforeWrite, publishOptions) =>
+          executor.publications.publishChecked(input, beforeWrite, {
+            resolvePreview: publishOptions?.resolvePreview ?? resolvePreview,
+          }),
+      },
       [AppsHostPlane]: plane,
       [AppsHostAddress]: addressOf,
       [AppsHostAppList]: executor.apps.list,
@@ -996,7 +1009,6 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
                 host,
                 access,
                 background: accounts.options.doorbell.background,
-                recheckAfterMs: accounts.options.recheckAfterForTestMs,
               }),
           }),
       apps: {

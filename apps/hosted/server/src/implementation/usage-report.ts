@@ -3,7 +3,7 @@ import { HttpApiBuilder } from "effect/http-api";
 import { HostedApi } from "../contracts/api.ts";
 import { CurrentUserId } from "../contracts/auth.ts";
 import { HostedExecutor } from "../contracts/executor.ts";
-import { McpAuthentication } from "../contracts/mcp.ts";
+import { McpOAuthServer } from "../contracts/mcp.ts";
 import { CurrentOrganization, OrganizationForbidden } from "../contracts/organization.ts";
 import {
   UsageStore,
@@ -30,7 +30,7 @@ const withEmptyDays = (
 
 export const hostedUsageHandlers = HttpApiBuilder.group(HostedApi, "usage", (handlers) =>
   Effect.gen(function* () {
-    const mcp = yield* Effect.serviceOption(McpAuthentication);
+    const mcp = yield* Effect.serviceOption(McpOAuthServer);
     return handlers.handle("get", ({ query }) =>
       Effect.gen(function* () {
         const range = query.range ?? "7d";

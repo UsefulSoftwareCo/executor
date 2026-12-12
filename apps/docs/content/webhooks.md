@@ -179,5 +179,5 @@ To test delivery on Local:
 
 - [Workflows](/docs/workflows)
 - [Schedules](/docs/schedules)
-- [Author an app](/docs/author-an-app)
+- [Build an app](/docs/build)
 - [Self-host Executor](/docs/run/self-host)

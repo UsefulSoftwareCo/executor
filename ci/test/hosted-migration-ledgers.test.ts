@@ -103,6 +103,7 @@ const nameOf = (layout: Layout) => {
     [...chains[layout].first, ...chains[layout].later].map((row) => [row.id, row.name]),
   );
   known.set(28, "usage_records");
+  known.set(29, "account_access_defaults");
   return (id: number) => known.get(id) ?? `unknown ${id}`;
 };
 
@@ -110,10 +111,10 @@ const finishedLedger = (layout: Layout, applied: number) => {
   const ids = new Set(ledgerAt(layout, applied).map((row) => row.id));
   const planned =
     layout === "fork"
-      ? [10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 28]
+      ? [10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 28, 29]
       : layout === "origin"
-        ? [16, 18, 19, 20, 28]
-        : [11, 13, 21, 22, 23, 24, 25, 26, 27, 28];
+        ? [16, 18, 19, 20, 28, 29]
+        : [11, 13, 21, 22, 23, 24, 25, 26, 27, 28, 29];
   for (const id of planned) ids.add(id);
   const name = nameOf(layout);
   return [...ids].toSorted((a, b) => a - b).map((id) => `${id}_${name(id)}`);
@@ -375,6 +376,7 @@ tests(declarations, {
           const rows = [
             ...ledgerAt(layout, chains[layout].later.length),
             step(28, "usage_records"),
+            step(29, "account_access_defaults"),
           ];
           const directory = yield* copyOfTemplate(setup);
           yield* onDatabase(directory, leftBehind(rows));

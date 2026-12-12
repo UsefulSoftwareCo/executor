@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "If failed admission records ignore the tested commit, a failure caused by a product bug latches across later commits and permanently blocks the PR even after the bug is fixed."
-}

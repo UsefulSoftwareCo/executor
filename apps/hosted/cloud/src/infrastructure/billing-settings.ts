@@ -86,7 +86,7 @@ const billingEndpoint = Effect.gen(function* () {
   }
   const stage = yield* testStage;
   if (Option.isSome(stage)) {
-    const host = yield* testStageEmulatorHost;
+    const host = testStageEmulatorHost;
     const { slug } = stage.value;
     const instance = yield* Random("BillingInstance", { bytes: 12 });
     const secret = yield* Random("BillingSecret");
@@ -148,7 +148,7 @@ export const billingBindings = Effect.gen(function* () {
   }
   const test = yield* testStage.pipe(Effect.orDie);
   if (Option.isSome(test)) {
-    const host = yield* testStageEmulatorHost;
+    const host = testStageEmulatorHost;
     const { slug } = test.value;
     const instance = yield* Random("BillingInstance", { bytes: 12 });
     const secret = yield* Random("BillingSecret");

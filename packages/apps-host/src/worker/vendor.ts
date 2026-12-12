@@ -2,7 +2,7 @@ import * as esbuild from "esbuild-wasm/lib/browser.js";
 import esbuildWasm from "esbuild-wasm/esbuild.wasm";
 import type { InMemoryFileSystem } from "@cloudflare/worker-bundler";
 
-export const VENDORED = ["effect", "@effect/sql-sqlite-do"] as const;
+export const VENDORED = ["effect"] as const;
 
 export const vendoredPackage = (
   specifier: string,
@@ -21,8 +21,6 @@ export const externalsFor = (roots: ReadonlyArray<string>): esbuild.Plugin => ({
     build.onResolve({ filter: importOf(roots) }, (args) => ({ path: args.path, external: true }));
   },
 });
-
-export const vendoredExternals: esbuild.Plugin = externalsFor(VENDORED);
 
 const record = (value: unknown): Record<string, unknown> | undefined =>
   typeof value === "object" && value !== null && !Array.isArray(value)

@@ -1,1 +1,0 @@
-CREATE TABLE uploads (name TEXT PRIMARY KEY, size INTEGER NOT NULL);

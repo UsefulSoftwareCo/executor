@@ -7,11 +7,11 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@effect/platform-node": "4.1.4",
-    "@effect/vitest": "4.1.4",
+    "@effect/platform-node": "4.2.1",
+    "@effect/vitest": "4.2.1",
     "@executor-js/hosted-server": "workspace:*",
     "@executor-js/lab": "workspace:*",
-    "effect": "4.1.4",
+    "effect": "4.2.1",
     "playwright": "1.63.0"
   }
 }

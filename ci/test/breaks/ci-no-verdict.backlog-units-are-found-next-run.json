@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "When the backlog's units never reach the known store, every run schedules the previous run's backlog again and spends its slots re-confirming what it already earned."
-}

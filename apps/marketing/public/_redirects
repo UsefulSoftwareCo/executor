@@ -1,6 +1,9 @@
-/apps/:scope/:name /apps/detail/index.html 200
-/apps/:scope/:name/ /apps/detail/index.html 200
-/docs/build/author-an-app /docs/author-an-app 308
-/docs/build/author-an-app.md /docs/author-an-app.md 308
-/docs/build/author-an-app.mdx /docs/author-an-app.mdx 308
-/demo/* /experiments/demo/:splat 301
+/explore/:scope/:name /explore/detail/index.html 200
+/explore/:scope/:name/ /explore/detail/index.html 200
+/apps /explore 308
+/apps/ /explore 308
+/apps/:scope/:name /explore/:scope/:name 308
+/apps/:scope/:name/ /explore/:scope/:name 308
+/docs/build/author-an-app /docs/build 308
+/docs/build/author-an-app.md /docs/build.md 308
+/docs/build/author-an-app.mdx /docs/build.mdx 308

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the hook were always given the full hook time, an unlink with a few seconds of its claim left would run past it, and its result would arrive after the reaper had unlinked the account and failed the event."
+}

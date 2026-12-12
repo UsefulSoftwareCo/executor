@@ -1,4 +1,4 @@
 {
   "fails": "assertion",
-  "why": "If the proof computes its own verdict from its evidence, a run the gate failed on pending admission is shown as inconclusive on the status, the comment and the stored page, which is not what blocks the merge."
+  "why": "If the proof computes its own verdict from its evidence, a run the gate failed while every evidence item passed is shown as passed on the status, the comment and the stored page, which is not what blocks the merge."
 }

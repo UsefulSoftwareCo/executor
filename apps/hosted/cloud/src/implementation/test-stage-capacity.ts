@@ -42,9 +42,7 @@ export type AccountUsage = Readonly<Record<Quota, Count>>;
 export const accountUsage = Effect.gen(function* () {
   const account = yield* Config.NonEmptyString("CLOUDFLARE_ACCOUNT_ID");
   const token = yield* Config.Redacted("CLOUDFLARE_API_TOKEN");
-  const api = yield* Config.String("TEST_STAGE_CLOUDFLARE_API").pipe(
-    Config.withDefault("https://api.cloudflare.com"),
-  );
+  const api = "https://api.cloudflare.com";
   const http = (yield* HttpClient.HttpClient).pipe(HttpClient.filterStatusOk);
   const get = <S extends typeof Namespaces | typeof Scripts>(path: string, schema: S) =>
     http

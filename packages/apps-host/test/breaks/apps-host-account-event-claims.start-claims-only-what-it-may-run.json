@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an unlink could be taken over with any of its claim left, a delivery would start a hook with too little time to run it and record the result before the reaper unlinks the account anyway."
+}

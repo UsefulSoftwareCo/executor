@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "Taking a stage as shared when the base commit's Dockerfile differs from the head's leaves out the images that stage builds from, so the base side's build finds a base image missing and its journeys do not run."
-}

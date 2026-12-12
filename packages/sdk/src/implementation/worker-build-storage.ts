@@ -8,11 +8,9 @@ import { publicFileAsset, readPublicManifest } from "./public-files.ts";
 import { Effect, Option, Schedule, Schema } from "effect";
 import {
   type FrameworkIdentity,
-  InlinedWorkerBuild,
   type LoadedWorkerBuild,
   RetainedFramework,
   RetainedWorkerBuild,
-  type StoredWorkerBuild,
   type WorkerBundle,
   type WorkerFramework,
 } from "../contracts/worker-build.ts";
@@ -25,7 +23,6 @@ export const key = (value: string) => Schema.decodeUnknownEffect(BlobKey)(value)
 export const frameworkKey = ({ version, sha256 }: FrameworkIdentity) =>
   key(`frameworks/${version}-${sha256}.json`);
 export const buildKey = (build: BuildId) => key(`${build}/worker.json`);
-export const inlinedBuildKey = (build: BuildId) => key(`${build}.json`);
 
 export const encodeJson = <S extends Schema.Codec<unknown, unknown>>(schema: S, value: S["Type"]) =>
   Schema.encodeEffect(Schema.fromJsonString(schema))(value).pipe(
@@ -130,12 +127,9 @@ export const loadStoredWorkerBuild = (build: BuildId) =>
   Effect.gen(function* () {
     const blobs = yield* BlobStore;
     const found = yield* blobs.get(yield* buildKey(build));
-    if (Option.isSome(found)) return yield* decodeJson(RetainedWorkerBuild, found.value);
-    const inlined = yield* blobs.get(yield* inlinedBuildKey(build));
-    if (Option.isNone(inlined)) return yield* new RuntimeBuildUnavailable();
-    return yield* decodeJson(InlinedWorkerBuild, inlined.value);
+    if (Option.isNone(found)) return yield* new RuntimeBuildUnavailable();
+    return yield* decodeJson(RetainedWorkerBuild, found.value);
   }).pipe(
-    Effect.map((stored): StoredWorkerBuild => stored),
     Effect.tap((stored) => Effect.annotateCurrentSpan("executor.build.format", stored.format)),
     Effect.mapError(() => new RuntimeBuildUnavailable()),
     Effect.withSpan("runtime.build.record"),
@@ -157,21 +151,15 @@ export const loadWorkerFramework = (identity: FrameworkIdentity) =>
   );
 
 export const linkWorkerBuild = <E, R>(
-  stored: StoredWorkerBuild,
+  stored: Pick<RetainedWorkerBuild, "mainModule" | "modules" | "framework" | "protocol">,
   framework: (identity: FrameworkIdentity) => Effect.Effect<RetainedFramework, E, R>,
 ): Effect.Effect<LoadedWorkerBuild, E, R> =>
-  stored.format === 1
-    ? Effect.succeed({
-        mainModule: stored.mainModule,
-        modules: stored.modules,
-        protocol: stored.protocol,
-      })
-    : framework(stored.framework).pipe(
-        Effect.map((linked) => ({
-          ...assembleWorkerBundle(stored, linked),
-          protocol: stored.protocol,
-        })),
-      );
+  framework(stored.framework).pipe(
+    Effect.map((linked) => ({
+      ...assembleWorkerBundle(stored, linked),
+      protocol: stored.protocol,
+    })),
+  );
 
 export const loadWorkerBuild = (build: BuildId) =>
   loadStoredWorkerBuild(build).pipe(

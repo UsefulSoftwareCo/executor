@@ -21,6 +21,10 @@ const appAccountLinks = Effect.gen(function* () {
   yield* sql`create unique index local_app_account_links_user
     on local_app_account_links (app, subject, requirement, account) where subject is not null`;
   yield* sql`create index local_app_account_links_account on local_app_account_links (account)`;
+  const [legacy] = yield* sql<{ readonly profiles: boolean }>`select
+    to_regclass('executor_installations') is not null
+      and to_regclass('executor_profile_app_copies') is not null as profiles`;
+  if (legacy?.profiles !== true) return;
   yield* sql`insert into local_app_account_links (app, requirement, subject, account, created_at)
     select selected.app, selected.requirement, 'local', selected.account, min(selected.created_at)
       from (

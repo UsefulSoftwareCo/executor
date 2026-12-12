@@ -41,12 +41,10 @@ export const evidenceFiles = {
   result: "result.json",
 } as const;
 
-export const sides = ["after", "before"] as const;
-export type Side = (typeof sides)[number];
+export const evidenceSubdirectory = "after";
 
 export const JourneyResult = Schema.Struct({
   journey: Schema.String,
-  side: Schema.Literals(sides),
   commit: Schema.String,
   status: Schema.Literals(["passed", "failed"]),
   detail: Schema.optionalKey(Schema.String),
@@ -90,7 +88,6 @@ export class BrowserEgressDenied extends Schema.TaggedError<BrowserEgressDenied>
 export interface Stamp {
   readonly commit: string;
   readonly dirty: boolean;
-  readonly side: Side;
   readonly journey: string;
 }
 

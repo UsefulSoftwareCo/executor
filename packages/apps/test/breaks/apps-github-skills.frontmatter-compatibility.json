@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Reading nested metadata without normalization rejects the skill document and leaves it unavailable."
+}

@@ -172,7 +172,6 @@ export const AuthCredentialKind = Schema.Literals([
   "session",
   "oauth_access_token",
   "api_key",
-  "v1_forward",
   "app_session",
   "none",
 ]);

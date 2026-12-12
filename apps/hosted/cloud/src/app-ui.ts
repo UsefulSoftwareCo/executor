@@ -41,7 +41,6 @@ import {
 import { frontsBuildAppsPlatform } from "./infrastructure/apps-platform-setting.ts";
 import { workerBuild } from "./infrastructure/worker-build.ts";
 import { servedRequest } from "./infrastructure/served-request.ts";
-import { identityBindings } from "./infrastructure/release.ts";
 import { workerCode } from "./infrastructure/deploy-bundles.ts";
 import {
   namedOrganizationRequests,
@@ -172,7 +171,6 @@ export const appPagesProps = (worker: "app-pages" | "app-pages-apps") =>
         }),
         ...(yield* telemetryBindings(id)),
         ...(yield* sentryBindings(id)).env,
-        ...(yield* identityBindings(id)),
       },
       compatibility: {
         date: "2026-09-08",

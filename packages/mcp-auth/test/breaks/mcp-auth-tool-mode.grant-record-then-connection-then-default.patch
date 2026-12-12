@@ -1,0 +1,15 @@
+diff --git a/packages/mcp-auth/src/contracts/grant.ts b/packages/mcp-auth/src/contracts/grant.ts
+--- a/packages/mcp-auth/src/contracts/grant.ts
++++ b/packages/mcp-auth/src/contracts/grant.ts
+@@ -133,10 +133,7 @@
+   chosen: ToolMode | undefined,
+   connection: { readonly toolMode?: ToolMode | null | undefined } | undefined,
+ ): ToolMode | undefined =>
+-  chosen === undefined ||
+-  (connection !== undefined && chosen === (connection.toolMode ?? defaultToolMode))
+-    ? undefined
+-    : chosen;
++  chosen;
+ 
+ export const requestedMcpAddress = (url: URL): McpAddress | undefined => {
+   const modes = url.searchParams.getAll("elicitation_mode");

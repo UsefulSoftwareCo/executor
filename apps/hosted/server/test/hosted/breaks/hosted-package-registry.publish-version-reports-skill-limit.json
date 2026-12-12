@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Signed publishing reports an invalid manifest instead of identifying the oversized skill file."
+}

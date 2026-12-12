@@ -1,7 +1,8 @@
 /**
  * `Tracer` and `Logger` that batch to the host's `telemetry` capability.
  * Spans are recorded by Effect's own native tracer and copied out when they end.
- * The runtime flushes after each entry point and when it closes.
+ * What is buffered goes to the host in the invocation's report; a long invocation (`wake()`) also
+ * sends it to the host itself once a buffer is half full or has dropped some.
  */
 import { Cause, Context, Exit, Fiber, Layer, Logger, Option, Tracer } from "effect";
 import { markToolError } from "./defects.ts";
@@ -60,7 +61,11 @@ export interface TelemetryBuffer {
   readonly take: () => TelemetryBatch | undefined;
   /** A log line from the runtime itself (the runner started or closed). */
   readonly note: (message: string, annotations?: Record<string, unknown>) => void;
-  readonly flush: (sink: HostTelemetry | undefined) => Promise<void>;
+  /**
+   * Send what is buffered to the host once a buffer is half full or anything has been dropped;
+   * until then it waits for the invocation's report.
+   */
+  readonly relieve: (sink: HostTelemetry | undefined) => Promise<void>;
 }
 
 /** At most this many spans, and this many log lines, wait for the host; past it the oldest are dropped and counted: the end of a burst is what usually explains a failure. */
@@ -165,8 +170,9 @@ export const makeTelemetry = (options: { readonly maxBuffered?: number } = {}): 
       Logger.layer([logger, Logger.consolePretty()]),
     ),
     take,
-    flush: async (sink) => {
+    relieve: async (sink) => {
       if (sink === undefined) return;
+      if (spans.length < max / 2 && logs.length < max / 2 && dropped === 0) return;
       const batch = take();
       if (batch === undefined) return;
       try {

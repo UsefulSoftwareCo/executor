@@ -50,7 +50,6 @@ export interface SandboxedPageBuildOptions {
   readonly memoryBytes?: number | undefined;
   readonly processes?: number | undefined;
   readonly downloadBun?: boolean | undefined;
-  readonly sweepSelfTestForTest?: "refuse" | undefined;
   readonly buildsAsDeployer?: boolean | undefined;
 }
 
@@ -363,24 +362,16 @@ export const sandboxedPageBuilder = (
                 sweepEnv,
               );
               const reply = sweepReply(tested);
-              if (
-                options.sweepSelfTestForTest === undefined &&
-                Option.isSome(reply) &&
-                reply.value.ok === true
-              )
-                return undefined;
-              const reason =
-                options.sweepSelfTestForTest === "refuse"
-                  ? "the sandbox check's self-test was refused for a test"
-                  : Option.match(reply, {
-                      onNone: () =>
-                        Option.match(tested, {
-                          onNone: () => "the sandbox check's self-test did not answer",
-                          onSome: ({ output }) =>
-                            `the sandbox check's self-test failed: ${outputTail(output)}`,
-                        }),
-                      onSome: ({ reason }) => reason ?? "the sandbox check's self-test failed",
-                    });
+              if (Option.isSome(reply) && reply.value.ok === true) return undefined;
+              const reason = Option.match(reply, {
+                onNone: () =>
+                  Option.match(tested, {
+                    onNone: () => "the sandbox check's self-test did not answer",
+                    onSome: ({ output }) =>
+                      `the sandbox check's self-test failed: ${outputTail(output)}`,
+                  }),
+                onSome: ({ reason }) => reason ?? "the sandbox check's self-test failed",
+              });
               yield* Effect.logWarning(
                 "Processes that leave a page build's process group are not stopped on this Mac",
                 { reason },

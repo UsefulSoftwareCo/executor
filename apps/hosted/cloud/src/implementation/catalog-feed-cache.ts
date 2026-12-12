@@ -47,9 +47,11 @@ export const cachedFeedClient = Effect.fn(function* (
       const fresh = yield* response;
       if (cache === undefined || fresh.status !== 200) return fresh;
       const body = yield* fresh.text;
+      const lastModified = fresh.headers["last-modified"];
       const headers = {
         "content-type": fresh.headers["content-type"] ?? "application/json",
         "cache-control": `public, max-age=${retentionSeconds}`,
+        ...(lastModified === undefined ? {} : { "last-modified": lastModified }),
       };
       yield* FiberSet.run(
         yield* writes,

@@ -1,15 +1,25 @@
 - dialog "Publish Greeter":
   - heading "Publish Greeter" [level=2]
-  - paragraph: Anyone can find it in Add app and make their own copy.
-  - paragraph: For now, apps can only be published under executor.community. Claiming your own domain is coming soon.
+  - paragraph: Anyone can find it on Explore and make their own copy.
   - paragraph: Your app’s listing
-  - paragraph: "@<team-slug>.executor.community/greeter"
+  - code: "@<team-slug>.executor.community/greeter"
+  - region "Explore preview":
+    - paragraph: Greeter
+    - paragraph: "@<team-slug>.executor.community · v0.1.0"
+    - paragraph: No description yet
+  - list "What the listing includes":
+    - listitem: "Icon missing: Declare one on defineApp"
+    - listitem: "Description missing: Not set"
+    - listitem: "README missing: Add README.md"
+    - listitem: "Screenshots missing: None yet"
+  - paragraph: Want to fill in what’s missing or polish how this looks on Explore? Ask your agent.
+  - button "Copy listing prompt for your agent": Copy prompt
   - paragraph: Your latest saved app files will be public.
   - paragraph: Connected accounts and app data stay private.
   - status:
     - paragraph: Your app is published
     - paragraph: People can find it in Add app and make their own copy.
   - link "View public listing":
-    - /url: /apps/<team-slug>.executor.community/greeter
+    - /url: /explore/<team-slug>.executor.community/greeter
   - button "Done"
   - button "Close"

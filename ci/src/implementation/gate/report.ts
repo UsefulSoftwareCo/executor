@@ -1,6 +1,5 @@
 import type { GateReport, GateVerdict, StepResult, Timeline } from "../../contracts/gate.ts";
 import { clockStartOf } from "./attempt-clock.ts";
-import { admissionProgressOf } from "./plan-render.ts";
 import {
   clipText,
   manifestBounds,
@@ -13,20 +12,9 @@ export const stepPassed = (step: StepResult) =>
 
 export const blocks = (step: StepResult) => step.blocking !== false;
 
-export const verdictOf = (
-  report: Pick<GateReport, "steps" | "tests" | "admissions">,
-): GateVerdict => {
+export const verdictOf = (report: Pick<GateReport, "steps" | "tests">): GateVerdict => {
   if (!report.steps.filter(blocks).every(stepPassed)) return "fail";
   if (report.tests !== undefined && (report.tests.failed > 0 || report.tests.breaches.length > 0))
-    return "fail";
-  if (
-    (report.admissions ?? []).some(
-      (admission) =>
-        admission.state !== "reused" &&
-        admission.state !== "admitted" &&
-        admission.state !== "awaits-owner",
-    )
-  )
     return "fail";
   return "pass";
 };
@@ -67,26 +55,6 @@ export const failureGuidance = (report: GateReport) => {
     lines.push(`  replay: ${failure.replay}`);
   }
   for (const breach of report.tests?.breaches ?? []) lines.push(`✗ ${breach}`);
-  const pendingJourneys = new Map<string, Array<string>>();
-  for (const admission of report.admissions ?? [])
-    if (admission.state === "pending" && admission.journey !== undefined)
-      pendingJourneys.set(admission.file, [
-        ...(pendingJourneys.get(admission.file) ?? []),
-        admission.journey,
-      ]);
-    else if (admission.state !== "reused" && admission.state !== "admitted")
-      lines.push(
-        `✗ admission of ${admission.kind} ${admission.state === "unfinishable" ? "cannot finish" : admission.state} for ${admission.journey === undefined ? admission.file : `journey ${admission.journey} of ${admission.file}`}${admission.detail === undefined ? "" : `: ${admission.detail}`}`,
-        `  reproduce: ${admission.reproduce}`,
-      );
-  for (const [file, journeys] of pendingJourneys)
-    lines.push(
-      `✗ admission of journeys pending for ${journeys.length} journey${journeys.length === 1 ? "" : "s"} of ${file}, each admitted on its own: ${journeys.join(", ")}`,
-    );
-  if ((report.admissions ?? []).some((admission) => admission.state === "pending"))
-    lines.push(
-      'Admission continues on the next push or with "re-run all jobs". Re-running only the gate job judges this run\'s results again and schedules no admission.',
-    );
   return lines;
 };
 
@@ -109,15 +77,9 @@ export const renderText = (report: GateReport) => {
     lines.push(
       `  tests: ${report.tests.passed} passed, ${report.tests.failed} failed, seed ${report.tests.seed} (replay all: ${report.tests.replay})`,
     );
-  const progress = admissionProgressOf(report.admissions ?? []);
-  if (progress.length > 0) lines.push(`  admission progress: ${progress}`);
-  for (const admission of report.admissions ?? [])
-    lines.push(
-      `  admission of ${admission.kind} ${admission.file}: ${admission.state}, ${admission.passes === undefined ? "" : `${admission.passes.earned} of ${admission.passes.required} passes earned, `}${admission.done} of ${admission.units} units finished, ${admission.ranHere} here`,
-    );
   for (const run of report.journeys ?? [])
     lines.push(
-      `  journeys on ${run.side === "after" ? "head" : "base"} ${short(run.commit)} machine ${run.shard}: ${run.outcomes.filter((outcome) => outcome.status === "passed").length}/${run.outcomes.length} passed${run.seed === undefined ? "" : `, seed ${run.seed}`}`,
+      `  journeys on ${short(run.commit)} machine ${run.shard}: ${run.outcomes.filter((outcome) => outcome.status === "passed").length}/${run.outcomes.length} passed${run.seed === undefined ? "" : `, seed ${run.seed}`}`,
     );
   const guidance = failureGuidance(report);
   if (guidance.length > 0) lines.push("", "What to do next:", ...guidance);
@@ -155,7 +117,7 @@ export const renderMarkdown = (report: GateReport) => {
   for (const run of report.journeys ?? [])
     lines.push(
       "",
-      `Journeys on ${run.side === "after" ? "head" : "base"} \`${short(run.commit)}\` (machine ${run.shard}): ${run.outcomes.filter((outcome) => outcome.status === "passed").length} of ${run.outcomes.length} passed · build ${seconds(run.buildMs)}, run ${seconds(run.runMs)} · ${run.isolation}`,
+      `Journeys on \`${short(run.commit)}\` (machine ${run.shard}): ${run.outcomes.filter((outcome) => outcome.status === "passed").length} of ${run.outcomes.length} passed · build ${seconds(run.buildMs)}, run ${seconds(run.runMs)} · ${run.isolation}`,
     );
   const guidance = failureGuidance(report);
   if (guidance.length > 0) lines.push("", "```", ...guidance, "```");
@@ -203,16 +165,8 @@ const fitSummary = (lines: ReadonlyArray<string>) => {
 
 export const manifestGateOf = (report: GateReport): ManifestGate => {
   const failing = report.steps.filter((step) => !stepPassed(step));
-  const admissions = report.admissions ?? [];
-  const byState = new Map<string, number>();
-  for (const admission of admissions)
-    byState.set(admission.state, (byState.get(admission.state) ?? 0) + 1);
-  const open = admissions
-    .filter((admission) => admission.state !== "reused" && admission.state !== "admitted")
-    .toSorted(
-      (left, right) => Number(left.state === "pending") - Number(right.state === "pending"),
-    );
-  const sides = [...new Set((report.journeys ?? []).map((run) => run.side))];
+  const runs = report.journeys ?? [];
+  const outcomes = runs.flatMap((run) => run.outcomes);
   return {
     verdict: report.verdict,
     totalMs: report.totalMs,
@@ -250,59 +204,21 @@ export const manifestGateOf = (report: GateReport): ManifestGate => {
             breaches: report.tests.breaches.length,
           },
         }),
-    admissions: {
-      byState: [...byState].map(([state, count]) => ({ state, count })),
-      open: open.slice(0, manifestBounds.listed).map((admission) => ({
-        kind: admission.kind,
-        file: clipText(admission.file, 200),
-        ...(admission.journey === undefined ? {} : { journey: clipText(admission.journey, 200) }),
-        state: admission.state,
-        done: admission.done,
-        units: admission.units,
-        failedRuns: admission.failedRuns,
-        reproduce: clipText(admission.reproduce),
-        ...(admission.detail === undefined ? {} : { detail: clipText(admission.detail) }),
-      })),
-      openCount: open.length,
-    },
-    journeys: sides.map((side) => {
-      const runs = (report.journeys ?? []).filter((run) => run.side === side);
-      const outcomes = runs.flatMap((run) => run.outcomes);
-      return {
-        side,
-        commit: runs[0]?.commit ?? "",
-        machines: runs.length,
-        passed: outcomes.filter((outcome) => outcome.status === "passed").length,
-        total: outcomes.length,
-        slowestRunMs: Math.max(0, ...runs.map((run) => run.runMs)),
-        ...(side === "before" && runs.some((run) => run.productFailed !== undefined)
-          ? {
-              notStarted: runs
-                .filter((run) => run.productFailed !== undefined)
-                .slice(0, manifestBounds.listed)
-                .map((run) => ({
-                  machine: run.shard,
-                  error: baseFailureCause(run.productFailed!),
-                })),
-            }
-          : {}),
-        ...(side === "before" && runs.some((run) => (run.productDied ?? []).length > 0)
-          ? {
-              productDied: runs
-                .filter((run) => (run.productDied ?? []).length > 0)
-                .slice(0, manifestBounds.listed)
-                .map((run) => ({
-                  machine: run.shard,
-                  cause: clipText(run.productDied![0]!.cause, 240),
-                })),
-            }
-          : {}),
-      };
-    }),
+    admissions: { byState: [], open: [], openCount: 0 },
+    journeys:
+      runs.length === 0
+        ? []
+        : [
+            {
+              side: "after",
+              commit: runs[0]!.commit,
+              machines: runs.length,
+              passed: outcomes.filter((outcome) => outcome.status === "passed").length,
+              total: outcomes.length,
+              slowestRunMs: Math.max(0, ...runs.map((run) => run.runMs)),
+            },
+          ],
     proofCode: proofCodeSummaryOf(report.proofCode),
-    ...(report.counts === undefined
-      ? {}
-      : { counts: { ...report.counts, because: clipText(report.counts.because) } }),
   };
 };
 
@@ -368,23 +284,4 @@ export const inputsNoteOf = (timeline: Timeline) => {
       ? `failed${failed === undefined ? "" : ` at its step "${failed.name}"`}`
       : `ended ${job.conclusion}`;
   return `the ${inputsJobName} job ${stage}, so what it prepares for later runs may not be saved and the next runs fetch it again; this says nothing about the commit and does not change the verdict`;
-};
-
-const ranMarker = " journeys ran (";
-const logSaysMarker = "; its log says ";
-
-const builtMarker = " did not build: ";
-
-export const baseFailureCause = (productFailed: string) => {
-  const built = productFailed.indexOf(builtMarker);
-  if (built !== -1) return clipText(productFailed.slice(built + builtMarker.length), 240);
-  const at = productFailed.indexOf(ranMarker);
-  const inner =
-    at === -1 || !productFailed.endsWith(")")
-      ? productFailed
-      : productFailed.slice(at + ranMarker.length, -1);
-  const said = inner.lastIndexOf(logSaysMarker);
-  if (said === -1) return clipText(inner, 240);
-  const name = inner.slice(0, inner.indexOf(":") === -1 ? inner.length : inner.indexOf(":"));
-  return clipText(`${name}, and its log says ${inner.slice(said + logSaysMarker.length)}`, 240);
 };

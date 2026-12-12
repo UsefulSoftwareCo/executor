@@ -453,34 +453,17 @@ export const renderPendingComment = (input: {
 const blockingFailures = (gate: ManifestGate) =>
   gate.steps.filter((step) => step.blocking && step.outcome !== "passed").length;
 
-const failedAdmissions = (gate: ManifestGate) =>
-  gate.admissions.byState
-    .filter((entry) => entry.state === "failed" || entry.state === "unfinishable")
-    .reduce((total, entry) => total + entry.count, 0);
-
 const gateStatus = (manifest: ProofManifest, gate: ManifestGate) => {
   const review = needsOwnerReview(manifest)
     ? `; needs its owner's review: ${ownerReviewTopics(manifest).join(", ")}`
     : "";
-  const causes = [
-    ...(blockingFailures(gate) > 0
-      ? [`${blockingFailures(gate)} step${blockingFailures(gate) === 1 ? "" : "s"} failed`]
-      : []),
-    ...(failedAdmissions(gate) > 0
-      ? [`${failedAdmissions(gate)} admission${failedAdmissions(gate) === 1 ? "" : "s"} failed`]
-      : []),
-    ...(gate.admissions.openCount - failedAdmissions(gate) > 0
-      ? [
-          `${gate.admissions.openCount - failedAdmissions(gate)} admission${gate.admissions.openCount - failedAdmissions(gate) === 1 ? "" : "s"} still to earn`,
-        ]
-      : []),
-  ];
+  const failed = blockingFailures(gate);
   return {
     state: gate.verdict === "pass" ? ("success" as const) : ("failure" as const),
     description:
       gate.verdict === "pass"
         ? `Passed: ${manifest.counts.passed} of ${manifest.counts.planned} proven, ${gate.stepCount} steps passed${manifest.counts.evidenceMissing > 0 ? `, ${manifest.counts.evidenceMissing} without evidence` : ""}${review}`
-        : `Failed: ${causes.length === 0 ? "see the run" : causes.join(", ")}${review}`,
+        : `Failed: ${failed === 0 ? "see the run" : `${failed} step${failed === 1 ? "" : "s"} failed`}${review}`,
   };
 };
 
@@ -516,27 +499,10 @@ const renderGateSection = (gate: ManifestGate) => {
         `Tests: ${gate.tests.passed} passed, ${gate.tests.failed} failed in ${gate.tests.files} files · seed \`${gate.tests.seed}\` · replay all: \`${gate.tests.replay}\``,
       ),
     );
-  if (gate.admissions.byState.length > 0)
-    lines.push(
-      "",
-      `Admission: ${gate.admissions.byState.map((entry) => `${entry.count} ${entry.state}`).join(", ")}`,
-      ...bounded(
-        gate.admissions.open,
-        (admission) =>
-          `- ${admission.kind} \`${escapeCell(clip(admission.journey ?? admission.file, 160))}\`: **${admission.state}** · ${admission.done} of ${admission.units} units finished${admission.failedRuns > 0 ? ` · ${admission.failedRuns} failed runs` : ""}`,
-        () => "",
-      ).filter((line) => line !== ""),
-      ...(gate.admissions.openCount >
-      Math.min(gate.admissions.open.length, proofCommentBounds.listed)
-        ? [
-            `- and ${gate.admissions.openCount - Math.min(gate.admissions.open.length, proofCommentBounds.listed)} more; the job summary lists every one`,
-          ]
-        : []),
-    );
   for (const side of gate.journeys)
     lines.push(
       "",
-      `Journeys on ${side.side === "after" ? "head" : "base"} \`${short(side.commit)}\`: ${side.passed} of ${side.total} passed on ${side.machines} machine${side.machines === 1 ? "" : "s"}, slowest run ${gateSeconds(side.slowestRunMs)}`,
+      `Journeys on \`${short(side.commit)}\`: ${side.passed} of ${side.total} passed on ${side.machines} machine${side.machines === 1 ? "" : "s"}, slowest run ${gateSeconds(side.slowestRunMs)}`,
     );
   const guidance = [
     ...gate.steps.flatMap((step) => [

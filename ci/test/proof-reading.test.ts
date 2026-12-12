@@ -81,10 +81,7 @@ const outcome = (journey: string, status: JourneyOutcome["status"]): JourneyOutc
   checkpoints: ["opened"],
 });
 
-const reportOf = (
-  headOutcomes: ReadonlyArray<JourneyOutcome>,
-  baseOutcomes: ReadonlyArray<JourneyOutcome>,
-): GateReport => ({
+const reportOf = (headOutcomes: ReadonlyArray<JourneyOutcome>): GateReport => ({
   schema: "executor-gate/v1",
   commits: { head, base, tested: head },
   tree: base,
@@ -101,20 +98,7 @@ const reportOf = (
       isolation: "namespace",
       buildMs: 1,
       runMs: 1,
-      overlays: [],
       outcomes: [...headOutcomes],
-      replay: "bun run journeys",
-    },
-    {
-      side: "before",
-      shard: 0,
-      commit: base,
-      files: [],
-      isolation: "namespace",
-      buildMs: 1,
-      runMs: 1,
-      overlays: [],
-      outcomes: [...baseOutcomes],
       replay: "bun run journeys",
     },
   ],
@@ -247,7 +231,7 @@ tests(declarations, {
         ]);
         const reading = readProof({
           manifest: manifestOf(evidence, [], diff),
-          report: reportOf(headOutcomes, []),
+          report: reportOf(headOutcomes),
           diff,
           diffComplete: true,
           viewer,
@@ -292,7 +276,7 @@ tests(declarations, {
           : notListed;
         const reading = readProof({
           manifest: manifestOf([], [], diff),
-          report: reportOf([], []),
+          report: reportOf([]),
           diff,
           diffComplete: true,
           viewer,
@@ -332,10 +316,7 @@ tests(declarations, {
             names,
             diff,
           ),
-          report: reportOf(
-            names.map((name) => outcome(name, "passed")),
-            [],
-          ),
+          report: reportOf(names.map((name) => outcome(name, "passed"))),
           diff,
           diffComplete: true,
           viewer,

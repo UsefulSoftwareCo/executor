@@ -18,7 +18,6 @@ export interface AccountCapabilitiesOptions {
   readonly overdueAfterMs?: number | undefined;
   readonly members: Membership;
   readonly mayUse: MayUseApp;
-  readonly departedCredentialMs?: number | undefined;
 }
 
 export const accountCapabilityParts = (options: AccountCapabilitiesOptions) => {
@@ -27,7 +26,6 @@ export const accountCapabilityParts = (options: AccountCapabilitiesOptions) => {
     executor: options.executor,
     accountsUrl: options.accountsUrl,
     members: options.members,
-    departedCredentialMs: options.departedCredentialMs,
   });
   const settings = makeSettings({
     sql: options.sql,

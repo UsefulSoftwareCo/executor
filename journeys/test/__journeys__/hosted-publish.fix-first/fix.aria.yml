@@ -1,7 +1,6 @@
 - dialog "Publish Greeter":
   - heading "Publish Greeter" [level=2]
-  - paragraph: Anyone can find it in Add app and make their own copy.
-  - paragraph: For now, apps can only be published under executor.community. Claiming your own domain is coming soon.
+  - paragraph: Anyone can find it on Explore and make their own copy.
   - alert:
     - paragraph: This app can’t be published yet
     - paragraph: Add a package name

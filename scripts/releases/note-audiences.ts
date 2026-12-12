@@ -26,6 +26,12 @@ export const noteAudiences: ReadonlyArray<{
   { hash: "1c270e1f24b795c5", audience: ["local"] },
   { hash: "db729314eefb75fc", audience: ["local"] },
   { hash: "b6ff742ea584fd0d", audience: ["local"] },
+  { hash: "89a35f2a70527dac", audience: ["cloud"] },
+  { hash: "6a9e7c2904aaa556", audience: ["cloud"] },
+  { hash: "f7dad349d850ace2", audience: ["local", "self-host"] },
+  { hash: "4c96fbbb397827dc", audience: ["cloud", "local"] },
+  { hash: "3eb2d4dd79bdd25f", audience: ["cloud"] },
+  { hash: "7cf9d79158421d01", audience: ["cloud"] },
 ];
 
 export const noteAudience = (text: string): ReadonlyArray<NoteProduct> | undefined => {

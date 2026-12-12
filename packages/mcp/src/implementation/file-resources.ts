@@ -115,8 +115,8 @@ const withFileLinks = (backend: McpBackend<Error>) =>
 
 export const toolkitWithFileLinks =
   (backend: McpBackend<Error>): typeof McpServer.toolkit =>
-  (toolkit) =>
-    Layer.effectDiscard(McpServer.registerToolkit(toolkit)).pipe(
+  (toolkit, options) =>
+    Layer.effectDiscard(McpServer.registerToolkit(toolkit, options)).pipe(
       Layer.provide(withFileLinks(backend)),
       Layer.provide(taskContextLayer),
       Layer.provide(McpServer.McpServer.layer),

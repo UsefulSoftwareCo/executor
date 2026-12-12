@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/listing-icon.ts b/packages/sdk/src/implementation/listing-icon.ts
+index 1bcb3d3a51..ece671dfaa 100644
+--- a/packages/sdk/src/implementation/listing-icon.ts
++++ b/packages/sdk/src/implementation/listing-icon.ts
+@@ -43,7 +43,7 @@ const manifestWithoutListingWords = (content: string) => {
+ const codeWithoutListingWords = (files: SourceFiles): ReadonlyMap<string, string> =>
+   new Map(
+     splitSource(files)
+-      .code.filter((file) => file.path !== "README.md")
++      .code.filter((file) => !file.path.endsWith("README.md"))
+       .map((file) => [
+         file.path,
+         file.path === "package.json"

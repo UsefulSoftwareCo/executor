@@ -19,6 +19,8 @@
  */
 import { Cause, Duration, Effect, Exit, Option, Schedule } from "effect";
 import { Entity } from "effect/cluster";
+import type { SqlClient } from "effect/sql";
+import type { SqlError } from "effect/sql/SqlError";
 
 const TABLE = "apps_retry_delays";
 
@@ -32,86 +34,7 @@ const LIVE = `EXISTS (SELECT 1 FROM cluster_messages m WHERE m.request_id = CAST
 export const delayAfter = (attempts: number): number =>
   Math.min(500 * 1.5 ** Math.max(0, attempts - 1), 10_000);
 
-export const ensureTable = (sql: SqlStorage) =>
-  sql.exec(
-    `CREATE TABLE IF NOT EXISTS ${TABLE} (entity_type TEXT NOT NULL, entity_id TEXT NOT NULL, request_id TEXT NOT NULL, attempts INTEGER NOT NULL, retry_at INTEGER NOT NULL, PRIMARY KEY (entity_type, entity_id, request_id))`,
-  );
-
-/**
- * Requests that failed in this copy: Effect restarts their entity and runs them again from
- * memory, so a storage read must not deliver them too. A new copy starts with none, and its read
- * is what delivers them again.
- */
-const failedHere = new WeakMap<SqlStorage, Set<string>>();
-/** The retry time of the failure this copy recorded last, by entity address: its next restart's. */
-const lastRetryAt = new WeakMap<SqlStorage, Map<string, number>>();
-const addressKey = (type: string, id: string) => `${type}\u0000${id}`;
-const requestKey = (type: string, id: string, request: string) =>
-  `${type}\u0000${id}\u0000${request}`;
-
-const recordFailure = (sql: SqlStorage, type: string, id: string, request: string, now: number) => {
-  const here = failedHere.get(sql) ?? new Set<string>();
-  here.add(requestKey(type, id, request));
-  failedHere.set(sql, here);
-  const previous = sql
-    .exec<{ attempts: number }>(
-      `SELECT attempts FROM ${TABLE} WHERE entity_type = ? AND entity_id = ? AND request_id = ?`,
-      type,
-      id,
-      request,
-    )
-    .toArray()[0]?.attempts;
-  const attempts = (previous ?? 0) + 1;
-  const retryAt = now + delayAfter(attempts);
-  const last = lastRetryAt.get(sql) ?? new Map<string, number>();
-  last.set(addressKey(type, id), retryAt);
-  lastRetryAt.set(sql, last);
-  sql.exec(
-    `INSERT OR REPLACE INTO ${TABLE} (entity_type, entity_id, request_id, attempts, retry_at) VALUES (?, ?, ?, ?, ?)`,
-    type,
-    id,
-    request,
-    attempts,
-    retryAt,
-  );
-};
-
-const clear = (sql: SqlStorage, type: string, id: string, request: string) => {
-  failedHere.get(sql)?.delete(requestKey(type, id, request));
-  sql.exec(
-    `DELETE FROM ${TABLE} WHERE entity_type = ? AND entity_id = ? AND request_id = ?`,
-    type,
-    id,
-    request,
-  );
-};
-
-/**
- * Why a stored request must not be delivered now, if it must not:
- * - `here`: it failed in this copy, which runs it again itself;
- * - `later`: it failed and its delay has not run out, or it waits behind its entity's failed
- *   request. A later read must see it again, so its claim is released.
- */
-export const hold = (
-  sql: SqlStorage,
-  type: string,
-  id: string,
-  request: string,
-  now: number,
-): "here" | "later" | undefined => {
-  if (failedHere.get(sql)?.has(requestKey(type, id, request)) === true) return "here";
-  const failed = sql
-    .exec<{ request_id: string; retry_at: number }>(
-      `SELECT r.request_id, r.retry_at FROM ${TABLE} r WHERE r.entity_type = ? AND r.entity_id = ? AND ${LIVE}`,
-      type,
-      id,
-    )
-    .toArray();
-  if (failed.length === 0) return undefined;
-  const own = failed.find((row) => row.request_id === request);
-  if (own === undefined) return "later";
-  return Number(own.retry_at) > now ? "later" : undefined;
-};
+export const CREATE_TABLE = `CREATE TABLE IF NOT EXISTS ${TABLE} (entity_type TEXT NOT NULL, entity_id TEXT NOT NULL, request_id TEXT NOT NULL, attempts INTEGER NOT NULL, retry_at INTEGER NOT NULL, PRIMARY KEY (entity_type, entity_id, request_id))`;
 
 /**
  * The SQL condition, on `cluster_messages`, for a message that is not due because of a failure:
@@ -119,72 +42,148 @@ export const hold = (
  */
 export const retryingWhere = `EXISTS (SELECT 1 FROM ${TABLE} r WHERE r.entity_type = cluster_messages.entity_type AND r.entity_id = cluster_messages.entity_id AND ${LIVE} AND (r.retry_at > ? OR r.request_id <> CAST(cluster_messages.request_id AS TEXT)))`;
 
-/** The earliest pending retry, in epoch milliseconds. */
-export const nextRetry = (sql: SqlStorage, now: number): number | null => {
-  const at = sql
-    .exec<{ at: number | null }>(
-      `SELECT min(r.retry_at) AS at FROM ${TABLE} r WHERE r.retry_at > ? AND ${LIVE}`,
-      now,
-    )
-    .one().at;
-  return at === null ? null : Number(at);
-};
+/** The earliest pending retry after `?` (now), in epoch milliseconds, as one SQL query. */
+export const nextRetryQuery = `SELECT min(r.retry_at) AS at FROM ${TABLE} r WHERE r.retry_at > ? AND ${LIVE}`;
 
-/**
- * Wrap an entity's handlers so each request's outcome is recorded: a defect counts an attempt,
- * anything but an interruption clears the record.
- */
-export const observe = (
-  sql: SqlStorage,
-  entityType: string,
-  entityId: string,
-  handlers: Record<string, unknown>,
-): Record<string, unknown> => {
-  const wrapped: Record<string, unknown> = {};
-  for (const [tag, handler] of Object.entries(handlers)) {
-    wrapped[tag] =
-      typeof handler !== "function"
-        ? handler
-        : (
-            payload: unknown,
-            metadata: { readonly requestId: unknown },
-            ...rest: Array<unknown>
-          ) => {
-            const result: unknown = handler(payload, metadata, ...rest);
-            if (!Effect.isEffect(result)) return result;
-            const request = String(metadata.requestId);
-            return Effect.onExit(result, (exit) =>
-              Effect.sync(() => {
-                if (Exit.isFailure(exit) && Cause.hasDies(exit.cause)) {
-                  recordFailure(sql, entityType, entityId, request, Date.now());
-                } else if (Exit.isSuccess(exit) || !Cause.hasInterruptsOnly(exit.cause)) {
-                  clear(sql, entityType, entityId, request);
-                }
-              }),
-            );
-          };
-  }
-  return wrapped;
-};
+const addressKey = (type: string, id: string) => `${type}\u0000${id}`;
+const requestKey = (type: string, id: string, request: string) =>
+  `${type}\u0000${id}\u0000${request}`;
 
-/**
- * Effect's entity restart policy, continued from the record instead of from the start: the delay
- * before restarting an entity after a defect is what is left of the delay this copy just recorded
- * for that entity's address (whose attempt count carries over from earlier copies), so a new copy
- * does not retry sooner than one left running would, and two addresses of one type keep their own
- * backoff. With none (a handler that failed to build), it is Effect's own delay for that attempt.
- * Only for an entity that sets no restart policy of its own.
- */
-export const restartPolicy = (sql: SqlStorage, type: string) =>
-  Schedule.forever.pipe(
-    Schedule.modifyDelay(({ attempt }) =>
-      Effect.map(Effect.serviceOption(Entity.CurrentAddress), (address) => {
-        const at = Option.isSome(address)
-          ? lastRetryAt.get(sql)?.get(addressKey(type, address.value.entityId))
-          : undefined;
-        return Duration.millis(
-          at === undefined ? delayAfter(attempt) : Math.max(0, at - Date.now()),
+/** The record, for one runner (one `wake()`), over that invocation's database. */
+export interface Retries {
+  readonly ensureTable: Effect.Effect<void, SqlError>;
+  /**
+   * Why each stored request must not be delivered now, if it must not, in order:
+   * - `here`: it failed in this runner, which runs it again itself;
+   * - `later`: it failed and its delay has not run out, or it waits behind its entity's failed
+   *   request. A later read must see it again, so its claim is released.
+   * One read of the record, however many requests.
+   */
+  readonly holds: (
+    requests: ReadonlyArray<{
+      readonly type: string;
+      readonly id: string;
+      readonly request: string;
+    }>,
+    now: number,
+  ) => Effect.Effect<Array<"here" | "later" | undefined>, SqlError>;
+  /**
+   * Wrap an entity's handlers so each request's outcome is recorded: a defect counts an attempt,
+   * anything but an interruption clears the record.
+   */
+  readonly observe: (
+    entityType: string,
+    entityId: string,
+    handlers: Record<string, unknown>,
+  ) => Record<string, unknown>;
+  /**
+   * Effect's entity restart policy, continued from the record instead of from the start: the
+   * delay before restarting an entity after a defect is what is left of the delay this runner
+   * just recorded for that entity's address (whose attempt count carries over from earlier
+   * runners), so a new runner does not retry sooner than one left running would, and two
+   * addresses of one type keep their own backoff. With none (a handler that failed to build), it
+   * is Effect's own delay for that attempt. Only for an entity that sets no restart policy of its
+   * own.
+   */
+  readonly restartPolicy: (type: string) => Schedule.Schedule<unknown, unknown>;
+}
+
+export const make = (sql: SqlClient.SqlClient): Retries => {
+  /**
+   * Requests that failed in this runner: Effect restarts their entity and runs them again from
+   * memory, so a storage read must not deliver them too. A new runner starts with none, and its
+   * read is what delivers them again.
+   */
+  const failedHere = new Set<string>();
+  /** The retry time of the failure this runner recorded last, by entity address: its next restart's. */
+  const lastRetryAt = new Map<string, number>();
+
+  const recordFailure = (type: string, id: string, request: string, now: number) =>
+    Effect.gen(function* () {
+      failedHere.add(requestKey(type, id, request));
+      const [row] = yield* sql<{
+        attempts: number;
+      }>`INSERT INTO ${sql(TABLE)} (entity_type, entity_id, request_id, attempts, retry_at) VALUES (${type}, ${id}, ${request}, 1, ${now})
+        ON CONFLICT (entity_type, entity_id, request_id) DO UPDATE SET attempts = attempts + 1
+        RETURNING attempts`;
+      const retryAt = now + delayAfter(Number(row?.attempts ?? 1));
+      lastRetryAt.set(addressKey(type, id), retryAt);
+      yield* sql`UPDATE ${sql(TABLE)} SET retry_at = ${retryAt} WHERE entity_type = ${type} AND entity_id = ${id} AND request_id = ${request}`;
+    }).pipe(sql.withTransaction);
+
+  const clear = (type: string, id: string, request: string) =>
+    Effect.suspend(() => {
+      failedHere.delete(requestKey(type, id, request));
+      return sql`DELETE FROM ${sql(TABLE)} WHERE entity_type = ${type} AND entity_id = ${id} AND request_id = ${request}`;
+    });
+
+  return {
+    ensureTable: Effect.asVoid(sql.unsafe(CREATE_TABLE).raw),
+    holds: (requests, now) =>
+      Effect.gen(function* () {
+        if (requests.length === 0) return [];
+        const failed = yield* sql.unsafe<{
+          entity_type: string;
+          entity_id: string;
+          request_id: string;
+          retry_at: number;
+        }>(
+          `SELECT r.entity_type, r.entity_id, r.request_id, r.retry_at FROM ${TABLE} r WHERE ${LIVE}`,
         );
+        const byAddress = new Map<string, Array<{ request: string; retryAt: number }>>();
+        for (const row of failed) {
+          const key = addressKey(row.entity_type, row.entity_id);
+          const list = byAddress.get(key) ?? [];
+          list.push({ request: row.request_id, retryAt: Number(row.retry_at) });
+          byAddress.set(key, list);
+        }
+        return requests.map(({ type, id, request }) => {
+          if (failedHere.has(requestKey(type, id, request))) return "here" as const;
+          const records = byAddress.get(addressKey(type, id));
+          if (records === undefined) return undefined;
+          const own = records.find((record) => record.request === request);
+          if (own === undefined) return "later" as const;
+          return own.retryAt > now ? ("later" as const) : undefined;
+        });
       }),
-    ),
-  );
+    observe: (entityType, entityId, handlers) => {
+      const wrapped: Record<string, unknown> = {};
+      for (const [tag, handler] of Object.entries(handlers)) {
+        wrapped[tag] =
+          typeof handler !== "function"
+            ? handler
+            : (
+                payload: unknown,
+                metadata: { readonly requestId: unknown },
+                ...rest: Array<unknown>
+              ) => {
+                const result: unknown = handler(payload, metadata, ...rest);
+                if (!Effect.isEffect(result)) return result;
+                const request = String(metadata.requestId);
+                return Effect.onExit(result, (exit) =>
+                  (Exit.isFailure(exit) && Cause.hasDies(exit.cause)
+                    ? recordFailure(entityType, entityId, request, Date.now())
+                    : Exit.isSuccess(exit) || !Cause.hasInterruptsOnly(exit.cause)
+                      ? clear(entityType, entityId, request)
+                      : Effect.void
+                  ).pipe(Effect.orDie),
+                );
+              };
+      }
+      return wrapped;
+    },
+    restartPolicy: (type) =>
+      Schedule.forever.pipe(
+        Schedule.modifyDelay(({ attempt }) =>
+          Effect.map(Effect.serviceOption(Entity.CurrentAddress), (address) => {
+            const at = Option.isSome(address)
+              ? lastRetryAt.get(addressKey(type, address.value.entityId))
+              : undefined;
+            return Duration.millis(
+              at === undefined ? delayAfter(attempt) : Math.max(0, at - Date.now()),
+            );
+          }),
+        ),
+      ),
+  };
+};

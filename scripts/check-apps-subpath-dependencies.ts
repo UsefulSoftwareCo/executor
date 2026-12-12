@@ -9,7 +9,7 @@ const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as
     readonly subpathDependencies?: Readonly<Record<string, ReadonlyArray<string>>>;
   };
 };
-const core = new Set(["effect", "@effect/sql-sqlite-do"]);
+const core = new Set(["effect"]);
 const dependencies = Object.keys(manifest.dependencies ?? {});
 const bySubpath = manifest.executor?.subpathDependencies ?? {};
 const listed = new Map(

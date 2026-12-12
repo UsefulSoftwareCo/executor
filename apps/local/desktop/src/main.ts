@@ -7,7 +7,6 @@ import { startProcessMetrics } from "@executor-js/telemetry/process";
 import {
   Cause,
   Config,
-  DateTime,
   Deferred,
   Duration,
   Effect,
@@ -35,15 +34,9 @@ import {
   desktopUpdateScript,
 } from "../../web/src/contracts/desktop-update.ts";
 import { makeOpenBrowserAction } from "./implementation/browser.ts";
-import { movingUrl, startupUrl } from "./implementation/startup.ts";
+import { startupUrl } from "./implementation/startup.ts";
 import { makeConnection, type Connection } from "./implementation/connection.ts";
-import {
-  holdsData,
-  migrateDesktopData,
-  type MoveNotice,
-  noticeShown,
-  pendingNotice,
-} from "./implementation/migration.ts";
+import { holdsData } from "./implementation/data-directory.ts";
 import { developmentRuntime, packagedRuntime } from "./implementation/runtime.ts";
 import {
   isRecoveryLink,
@@ -52,7 +45,7 @@ import {
   recoveryUrl,
 } from "./implementation/recovery.ts";
 import { makeResetAction } from "./implementation/reset.ts";
-import { legacyPort, makePortAction, portSource } from "./implementation/settings.ts";
+import { makePortAction, portSource } from "./implementation/settings.ts";
 import { makeExportDiagnosticsAction } from "./implementation/diagnostics.ts";
 import { makeQuitRecord } from "./implementation/quitting.ts";
 import { announceRotation, makeRotateKeyAction, rotateKey } from "./implementation/rotation.ts";
@@ -164,7 +157,7 @@ type View =
     }
   | { readonly kind: "recovery"; readonly recovery: DesktopRecovery };
 
-const dataDirectories = Effect.gen(function* () {
+const dataDirectory = Effect.gen(function* () {
   const path = yield* Path.Path;
   const chosen = yield* Config.String("EXECUTOR_DESKTOP_DATA_DIR").pipe(Config.option);
   const shared = Option.isSome(chosen)
@@ -174,19 +167,7 @@ const dataDirectories = Effect.gen(function* () {
       : yield* Config.String("EXECUTOR_DATA_DIR").pipe(
           Config.withDefault(path.join(root, ".local/dev/local")),
         );
-  const legacy = yield* Config.String("EXECUTOR_DESKTOP_LEGACY_DATA_DIR").pipe(Config.option);
-  return {
-    directory: path.resolve(shared),
-    legacy: Option.isSome(legacy)
-      ? Option.some(path.resolve(legacy.value))
-      : Option.isSome(chosen)
-        ? Option.none<string>()
-        : Option.some(
-            app.isPackaged
-              ? path.join(app.getPath("userData"), "data")
-              : path.join(root, ".local/dev/desktop"),
-          ),
-  };
+  return path.resolve(shared);
 });
 
 const desktop = Effect.gen(function* () {
@@ -203,7 +184,7 @@ const desktop = Effect.gen(function* () {
   const quit = yield* Deferred.make<void, DesktopFailed>();
   const path = yield* Path.Path;
   const services = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
-  const { directory, legacy } = yield* dataDirectories;
+  const directory = yield* dataDirectory;
   const diagnostics = path.join(directory, "diagnostics");
   const backups = path.join(path.dirname(directory), "backups");
   const stop = (reason: string) => {
@@ -244,9 +225,7 @@ const desktop = Effect.gen(function* () {
   const atLogin = launchedAtLogin();
   const profile = app.getPath("userData");
   const preferences = yield* readPreferences(profile);
-  const localData =
-    (yield* holdsData(directory)) || (Option.isSome(legacy) && (yield* holdsData(legacy.value)));
-  let localRunning = preferences.local || localData;
+  let localRunning = preferences.local || (yield* holdsData(directory));
   const hostedFirst = preferences.lastUsed !== null && preferences.lastUsed !== "local";
   let early: BrowserWindow | undefined = localRunning ? newWindow(browserSession) : undefined;
   const painted = new WeakSet<BrowserWindow>();
@@ -268,41 +247,8 @@ const desktop = Effect.gen(function* () {
     earlyPage = page;
   };
   showEarly(startupUrl);
-  let movingSince = Option.none<DateTime.Utc>();
-  const migration = yield* Option.match(legacy, {
-    onNone: () => Effect.succeed({ kind: "none" as const }),
-    onSome: (legacyDirectory) =>
-      Effect.flatMap(legacyPort(legacyDirectory), (port) =>
-        migrateDesktopData({
-          platform: process.platform,
-          legacyDirectory,
-          sharedDirectory: directory,
-          backups,
-          legacyPort: port,
-          onMoving: Effect.gen(function* () {
-            movingSince = Option.some(yield* DateTime.now);
-            yield* Effect.logInfo("Moving the desktop's data");
-            showEarly(movingUrl);
-            if (opening !== undefined && !opening.isDestroyed()) opening.show();
-          }),
-        }),
-      ),
-  }).pipe(
-    Effect.provide(Logger.layer([Logger.withConsoleError(Logger.formatJson)])),
-    Effect.result,
-  );
-  const moved = yield* Option.match(movingSince, {
-    onNone: () => Effect.succeed({}),
-    onSome: (since) =>
-      Effect.map(DateTime.now, (now) => ({
-        startedAt: DateTime.formatIso(since),
-        seconds: Duration.toSeconds(DateTime.distance(since, now)),
-      })),
-  });
-  const log = Result.isSuccess(migration)
-    ? Option.some(yield* rotatingJsonLogger(diagnostics, "executor-desktop"))
-    : Option.none();
-  if (Option.isSome(log)) quitting.useLog(path.join(diagnostics, "executor-desktop.jsonl"));
+  const log = yield* rotatingJsonLogger(diagnostics, "executor-desktop");
+  quitting.useLog(path.join(diagnostics, "executor-desktop.jsonl"));
   const closing = (name: string) =>
     Effect.addFinalizer(() => Effect.sync(() => quitting.closing(name)));
   yield* closing("its log and quit listeners");
@@ -375,22 +321,10 @@ const desktop = Effect.gen(function* () {
       isInstallLink(url) ? installLinks.open(url) : installedApps.openLink(url);
     yield* closing("its installed apps");
     yield* Effect.logInfo("Starting Executor desktop").pipe(Effect.annotateLogs({ directory }));
-    if (Result.isFailure(migration))
-      yield* Effect.logError("Executor could not move the desktop's data", migration.failure).pipe(
-        Effect.annotateLogs(moved),
-      );
-    else if (migration.success.kind !== "none")
-      yield* Effect.logInfo("Moved the desktop's data").pipe(
-        Effect.annotateLogs({ ...migration.success, ...moved }),
-      );
     const afterStop = yield* Ref.make(Option.none<() => void>());
     const after = (step: () => void) => {
       Effect.runSync(Ref.set(afterStop, Option.some(step)));
       stop("restart");
-    };
-    const relaunch = () => {
-      app.relaunch();
-      app.exit(0);
     };
     const failed = (stage: (typeof DesktopFailed.Type)["stage"]) => {
       quitting.began(`failed at ${stage}`);
@@ -445,7 +379,7 @@ const desktop = Effect.gen(function* () {
                   onNone: () => "its load failed",
                   onSome: ({ code, errno }) => `${code} (${errno})`,
                 });
-            while (view.kind === "ready" && connection !== undefined) {
+            while (view.kind === "ready") {
               dashboardFailures += 1;
               yield* Effect.logWarning("Desktop window could not load the dashboard").pipe(
                 Effect.annotateLogs({ failure, attempt: dashboardFailures }),
@@ -504,60 +438,7 @@ const desktop = Effect.gen(function* () {
             if (window === undefined || window.isDestroyed()) {
               if (accounts.isActive("local") || early !== undefined) createWindow(undefined);
             } else showView();
-            announceReplaced();
           });
-
-        let replacedNotice =
-          Option.isSome(legacy) && Result.isSuccess(migration)
-            ? yield* pendingNotice(legacy.value).pipe(
-                Effect.catch((error) =>
-                  Effect.as(
-                    Effect.logWarning(
-                      "Could not read whether the moved data notice was shown",
-                      error,
-                    ),
-                    Option.none<MoveNotice>(),
-                  ),
-                ),
-              )
-            : Option.none<MoveNotice>();
-        const announceReplaced = () => {
-          if (Option.isNone(replacedNotice)) return;
-          const { archived, detail } = replacedNotice.value;
-          replacedNotice = Option.none();
-          run(
-            Effect.gen(function* () {
-              yield* Effect.logInfo("Showing the moved data notice").pipe(
-                Effect.annotateLogs({ archived }),
-              );
-              const box: Electron.MessageBoxOptions = {
-                type: "info",
-                title: "Executor now shares its data with the CLI",
-                message: "Executor moved its data to the folder the Executor CLI uses.",
-                detail,
-                buttons: ["Show in folder", "OK"],
-                defaultId: 1,
-                cancelId: 1,
-              };
-              const parent = activeWindow();
-              const answer = yield* Effect.promise(() =>
-                parent === undefined || parent.isDestroyed()
-                  ? dialog.showMessageBox(box)
-                  : dialog.showMessageBox(parent, box),
-              );
-              if (Option.isSome(legacy))
-                yield* noticeShown(process.platform, legacy.value).pipe(
-                  Effect.catch((error) =>
-                    Effect.logWarning(
-                      "Could not record that the moved data notice was shown",
-                      error,
-                    ),
-                  ),
-                );
-              if (answer.response === 0) shell.showItemInFolder(archived);
-            }),
-          );
-        };
 
         const runtime = app.isPackaged
           ? yield* packagedRuntime({
@@ -566,71 +447,63 @@ const desktop = Effect.gen(function* () {
             })
           : yield* developmentRuntime(root);
         yield* closing("its server runtime");
-        const connection: Connection | undefined = Result.isFailure(migration)
-          ? undefined
-          : yield* makeConnection({
-              directory,
-              runtime,
-              onStarting: Effect.sync(() => {
-                installedApps.serverGone();
-                view = { kind: "starting" };
-                showView();
-              }),
-              onStopped: Effect.sync(() => {
-                installedApps.serverGone();
-                view = { kind: "recovery", recovery: { stage: "stopped" } };
-                showView();
-              }),
-              onReady: ({ origin: ready, pairing }) =>
-                Effect.gen(function* () {
-                  const signedIn = yield* installedApps.serverReady(
-                    ready,
-                    connection === undefined
-                      ? Effect.fail(new DesktopFailed({ stage: "pairing" }))
-                      : connection.pairWindow,
-                  );
-                  view = {
-                    kind: "ready",
-                    origin: ready,
-                    pairing: signedIn ? undefined : pairing,
-                    signedIn,
-                  };
-                  everReady = true;
-                  dashboardFailures = 0;
-                  showView();
-                  yield* Effect.logInfo("Executor desktop ready").pipe(
-                    Effect.annotateLogs({ origin: ready }),
-                  );
-                  announceReplaced();
-                }),
-              onReturn: (url) =>
-                Effect.gen(function* () {
-                  const callback = new URL(Redacted.value(url));
-                  const current = window;
-                  if (
-                    callback.origin !== origin() ||
-                    callback.pathname !== OAuthCallbackPath ||
-                    current === undefined ||
-                    current.isDestroyed()
-                  )
-                    return;
-                  loads += 1;
-                  requested = callback.href;
-                  yield* Effect.tryPromise({
-                    try: () =>
-                      current.loadURL(callback.href, {
-                        extraHeaders: `${desktopReturnHeader}: 1\r\n`,
-                      }),
-                    catch: () => new DesktopFailed({ stage: "oauth" }),
-                  }).pipe(
-                    Effect.catch(() =>
-                      Effect.logWarning("Desktop window could not load an OAuth return"),
-                    ),
-                  );
-                  accounts.showLocal();
-                }),
-              onRecovery: showRecovery,
-            });
+        const connection: Connection = yield* makeConnection({
+          directory,
+          runtime,
+          onStarting: Effect.sync(() => {
+            installedApps.serverGone();
+            view = { kind: "starting" };
+            showView();
+          }),
+          onStopped: Effect.sync(() => {
+            installedApps.serverGone();
+            view = { kind: "recovery", recovery: { stage: "stopped" } };
+            showView();
+          }),
+          onReady: ({ origin: ready, pairing }) =>
+            Effect.gen(function* () {
+              const signedIn = yield* installedApps.serverReady(ready, connection.pairWindow);
+              view = {
+                kind: "ready",
+                origin: ready,
+                pairing: signedIn ? undefined : pairing,
+                signedIn,
+              };
+              everReady = true;
+              dashboardFailures = 0;
+              showView();
+              yield* Effect.logInfo("Executor desktop ready").pipe(
+                Effect.annotateLogs({ origin: ready }),
+              );
+            }),
+          onReturn: (url) =>
+            Effect.gen(function* () {
+              const callback = new URL(Redacted.value(url));
+              const current = window;
+              if (
+                callback.origin !== origin() ||
+                callback.pathname !== OAuthCallbackPath ||
+                current === undefined ||
+                current.isDestroyed()
+              )
+                return;
+              loads += 1;
+              requested = callback.href;
+              yield* Effect.tryPromise({
+                try: () =>
+                  current.loadURL(callback.href, {
+                    extraHeaders: `${desktopReturnHeader}: 1\r\n`,
+                  }),
+                catch: () => new DesktopFailed({ stage: "oauth" }),
+              }).pipe(
+                Effect.catch(() =>
+                  Effect.logWarning("Desktop window could not load an OAuth return"),
+                ),
+              );
+              accounts.showLocal();
+            }),
+          onRecovery: showRecovery,
+        });
         yield* closing("its background server connection");
 
         const openExternal = (value: string) => {
@@ -643,7 +516,7 @@ const desktop = Effect.gen(function* () {
             url.searchParams.get("redirect_uri") === `${current}${OAuthCallbackPath}`;
           run(
             Effect.gen(function* () {
-              if (returns && state !== null && connection !== undefined) {
+              if (returns && state !== null) {
                 const expected = yield* connection.expectReturn(state).pipe(Effect.result);
                 if (Result.isFailure(expected)) {
                   yield* Effect.logWarning("The background Executor did not expect the sign-in");
@@ -669,17 +542,14 @@ const desktop = Effect.gen(function* () {
           );
         };
 
-        const reset =
-          connection !== undefined && Option.isSome(log)
-            ? yield* makeResetAction({
-                connection,
-                directory,
-                backups,
-                appVersion: app.getVersion(),
-                whileMoving: log.value.whileMoving,
-                window: activeWindow,
-              })
-            : undefined;
+        const reset = yield* makeResetAction({
+          connection,
+          directory,
+          backups,
+          appVersion: app.getVersion(),
+          whileMoving: log.whileMoving,
+          window: activeWindow,
+        });
 
         const recover = (current: BrowserWindow, url: string) => {
           const action = recoveryAction(url);
@@ -693,11 +563,11 @@ const desktop = Effect.gen(function* () {
           switch (action.value) {
             case "start":
             case "restart":
-              return connection === undefined ? after(relaunch) : run(connection.start);
+              return run(connection.start);
             case "logs":
               return showLogs();
             case "reset":
-              return reset === undefined ? undefined : run(reset);
+              return run(reset);
             case "quit":
               return stop("recovery page");
           }
@@ -854,46 +724,43 @@ const desktop = Effect.gen(function* () {
           origin,
           portSource: portSource(directory, environmentPort).pipe(Effect.provideContext(services)),
         });
-        const dataActions =
-          connection === undefined
-            ? []
-            : yield* Effect.gen(function* () {
-                const changePort = yield* makePortAction({
-                  directory,
-                  platform: process.platform,
-                  environment: environmentPort,
-                  current: () => {
-                    const current = origin();
-                    return current === undefined ? undefined : Number(new URL(current).port);
-                  },
-                  parent: activeWindow,
-                  restart: () => run(connection.whileStopped(Effect.void).pipe(Effect.ignore)),
-                });
-                const rotate = connection
-                  .whileStopped(
-                    Effect.flatMap(runtime.program, ({ command, env }) =>
-                      rotateKey({ command, env, directory }),
-                    ),
-                  )
-                  .pipe(
-                    Effect.catch((error) =>
-                      Effect.succeed({
-                        rotated: false,
-                        message:
-                          Schema.is(ServiceFailed)(error) && error.reason === "directory-in-use"
-                            ? `${error.message} The API key was not changed.`
-                            : "Executor's background server did not stop. The API key was not changed.",
-                      }),
-                    ),
-                    Effect.flatMap(announceRotation),
-                  );
-                const rotateKeyAction = yield* makeRotateKeyAction(() => run(rotate));
-                return [
-                  { type: "separator" as const },
-                  { label: "Server port…", click: () => run(changePort) },
-                  { label: "Rotate local API key…", click: () => run(rotateKeyAction) },
-                ];
-              });
+        const dataActions = yield* Effect.gen(function* () {
+          const changePort = yield* makePortAction({
+            directory,
+            platform: process.platform,
+            environment: environmentPort,
+            current: () => {
+              const current = origin();
+              return current === undefined ? undefined : Number(new URL(current).port);
+            },
+            parent: activeWindow,
+            restart: () => run(connection.whileStopped(Effect.void).pipe(Effect.ignore)),
+          });
+          const rotate = connection
+            .whileStopped(
+              Effect.flatMap(runtime.program, ({ command, env }) =>
+                rotateKey({ command, env, directory }),
+              ),
+            )
+            .pipe(
+              Effect.catch((error) =>
+                Effect.succeed({
+                  rotated: false,
+                  message:
+                    Schema.is(ServiceFailed)(error) && error.reason === "directory-in-use"
+                      ? `${error.message} The API key was not changed.`
+                      : "Executor's background server did not stop. The API key was not changed.",
+                }),
+              ),
+              Effect.flatMap(announceRotation),
+            );
+          const rotateKeyAction = yield* makeRotateKeyAction(() => run(rotate));
+          return [
+            { type: "separator" as const },
+            { label: "Server port…", click: () => run(changePort) },
+            { label: "Rotate local API key…", click: () => run(rotateKeyAction) },
+          ];
+        });
         menu = (current) =>
           applicationMenu({
             file: localRunning
@@ -913,7 +780,7 @@ const desktop = Effect.gen(function* () {
             help: [
               { label: "Show diagnostics folder", click: () => void shell.openPath(diagnostics) },
               { label: "Export diagnostics…", click: () => run(exportDiagnostics) },
-              ...(reset === undefined || !localRunning
+              ...(!localRunning
                 ? []
                 : [
                     { type: "separator" as const },
@@ -925,19 +792,10 @@ const desktop = Effect.gen(function* () {
           if (menu !== undefined) installedApps.setBaseMenu(menu(update));
         };
         rebuildMenu();
-        if (Result.isFailure(migration)) {
-          view = {
-            kind: "recovery",
-            recovery: { stage: "migration", detail: migration.failure.message },
-          };
-          localRunning = true;
-          rebuildMenu();
-        }
         startLocal = () => {
           localRunning = true;
           rebuildMenu();
-          if (connection !== undefined) run(connection.start);
-          else after(relaunch);
+          run(connection.start);
         };
         yield* accounts.launch({ hidden: atLogin });
         openLink = handleLink;
@@ -948,7 +806,7 @@ const desktop = Effect.gen(function* () {
           early = undefined;
           if (!unused.isDestroyed()) unused.destroy();
         }
-        if (localRunning && connection !== undefined) yield* connection.start;
+        if (localRunning) yield* connection.start;
         return yield* Effect.never;
       }),
       Deferred.await(quit),
@@ -966,12 +824,7 @@ const desktop = Effect.gen(function* () {
           )
         : Effect.void,
     ),
-    Effect.provide(
-      Logger.layer([
-        Logger.withConsoleError(Logger.formatJson),
-        ...Option.toArray(log).map(({ logger }) => logger),
-      ]),
-    ),
+    Effect.provide(Logger.layer([Logger.withConsoleError(Logger.formatJson), log.logger])),
   );
 });
 

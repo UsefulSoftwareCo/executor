@@ -1,4 +1,4 @@
 {
   "fails": "assertion",
-  "why": "A verdict timed from the push on a re-run reads as late by the whole time between the push and the re-run, so every admission re-run reports a late verdict, and the later ones report hours."
+  "why": "A verdict timed from the push on a re-run reads as late by the whole time between the push and the re-run, so every re-run reports a late verdict, and the later ones report hours."
 }

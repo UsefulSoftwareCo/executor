@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Excluding Git POST responses lets the loader read 40 MB of file bodies in addition to the Git tree."
+}

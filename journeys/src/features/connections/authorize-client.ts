@@ -12,7 +12,7 @@ export const feature: Feature = {
       [
         "Add Executor in an MCP client that signs in only on the issuer's own origin",
         "Connect to Executor",
-        "Organization, Access, Approvals",
+        "Organization, Access, Approvals, Tools",
         "Connect",
       ],
       [
@@ -26,7 +26,12 @@ export const feature: Feature = {
     ),
     reach(
       "local-web",
-      ["Add Executor in an MCP client", "Connect to Executor", "Access, Approvals", "Connect"],
+      [
+        "Add Executor in an MCP client",
+        "Connect to Executor",
+        "Access, Approvals, Tools",
+        "Connect",
+      ],
       [
         route("/mcp/authorize"),
         http("*", "/mcp"),
@@ -39,7 +44,7 @@ export const feature: Feature = {
       [
         "Add Executor in an MCP client",
         "Connect to Executor",
-        "Organization, Access, Approvals",
+        "Organization, Access, Approvals, Tools",
         "Connect",
       ],
       [

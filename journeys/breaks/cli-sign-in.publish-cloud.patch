@@ -1,9 +1,9 @@
 diff --git a/packages/sdk/src/implementation/registry.ts b/packages/sdk/src/implementation/registry.ts
-index b3de71efb5..307feb88c7 100644
 --- a/packages/sdk/src/implementation/registry.ts
 +++ b/packages/sdk/src/implementation/registry.ts
-@@ -323,7 +323,7 @@ export const makeRegistry = (
-       ) => publish(input, beforeWrite),
+@@ -387,7 +387,7 @@ export const makeRegistry = (
+         options?: { readonly resolvePreview?: PublicListingIcons["resolvePreview"] },
+       ) => publish(input, beforeWrite, options),
        owned: (input) => storage.owned(input.owner),
        unpublish: (input) =>
 -        storage.unpublish(input.owner, input.package).pipe(Effect.as({ name: input.package })),

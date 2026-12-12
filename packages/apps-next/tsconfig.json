@@ -19,6 +19,7 @@
       "apps/graphql": ["./src/graphql/index.ts"],
       "apps/skills": ["./src/skills/index.ts"],
       "apps/desktop": ["./src/desktop/index.ts"],
+      "apps/preview": ["./src/preview/index.ts"],
       "apps/theme.css": ["./src/theme.css"],
       "apps/*": ["./src/*.ts"]
     },

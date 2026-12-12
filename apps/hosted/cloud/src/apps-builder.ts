@@ -9,7 +9,7 @@ import {
 } from "@executor-js/apps-host/contracts/page-vendor";
 import {
   buildRouteWith,
-  type Environment,
+  type BuildEnvironment,
   type PreparedVendorSets,
 } from "@executor-js/apps-host/worker/entry";
 
@@ -18,7 +18,7 @@ type PageVendorSet = NonNullable<
 >;
 import { keptVendorSets } from "./apps-vendor-sets-kept.ts";
 
-interface BuilderEnvironment extends Omit<Environment, "APPS_PACKAGE" | "CONTROL"> {
+interface BuilderEnvironment extends Omit<BuildEnvironment, "APPS_PACKAGE" | "CONTROL"> {
   readonly ASSETS: Fetcher;
   readonly STORE: R2BucketLike;
 }
@@ -72,7 +72,7 @@ export default {
         CONTROL: vendorReads(
           env.STORE,
           env.ASSETS as unknown as AssetsLike,
-        ) as unknown as Environment["CONTROL"],
+        ) as unknown as BuildEnvironment["CONTROL"],
       },
     );
   },

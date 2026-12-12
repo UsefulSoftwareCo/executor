@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Reading neg backwards drops the yanked label, so the yanked version is still chosen."
+}

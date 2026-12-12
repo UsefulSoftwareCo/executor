@@ -2,8 +2,8 @@ import { EventScope, RunTarget, ToolScope, type AppPermission } from "@executor-
 import { ApiError } from "@executor-js/utils/api-error";
 import { AppId } from "@executor-js/sdk/core";
 import { Schema } from "effect";
-import { ConnectionId, GrantPolicy } from "./grant.ts";
-export { ConnectionId } from "./grant.ts";
+import { ConnectionId, GrantPolicy, ToolMode } from "./grant.ts";
+export { ConnectionId, ToolMode, defaultToolMode } from "./grant.ts";
 
 export const ConnectionName = Schema.String.check(
   Schema.isMinLength(1),
@@ -29,6 +29,7 @@ export const Connection = Schema.Struct({
   id: ConnectionId,
   name: ConnectionName,
   policy: ConnectionPolicy,
+  toolMode: Schema.optionalKey(ToolMode),
   createdAt: Schema.String,
   updatedAt: Schema.String,
 });
@@ -40,6 +41,7 @@ export const ConnectionInput = Schema.Struct({
   apps: Schema.Array(ConnectionApp).check(
     Schema.makeFilter(uniqueApps, { message: "Each app can appear once in a connection" }),
   ),
+  toolMode: Schema.optionalKey(ToolMode),
 });
 export type ConnectionInput = typeof ConnectionInput.Type;
 export const ConnectionView = Schema.Struct({ ...Connection.fields, url: Schema.String });

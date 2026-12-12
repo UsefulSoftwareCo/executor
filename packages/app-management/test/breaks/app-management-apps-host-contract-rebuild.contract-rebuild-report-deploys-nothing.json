@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If report mode goes on to rebuild, a report deploys every stale app before the step is reviewed into the applied range."
+}

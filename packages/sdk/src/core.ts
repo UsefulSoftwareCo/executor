@@ -40,6 +40,7 @@ export {
   type ResolvedAppRuntime,
 } from "./implementation/runtime.ts";
 export { readVersionSource } from "./implementation/version-source.ts";
+export { sameIconInputs as sameListingCode } from "./implementation/listing-icon.ts";
 export { executorDatabase } from "./implementation/storage-migrations.ts";
 export { StorageMigrationFailed } from "./implementation/storage-migration-error.ts";
 export { makeExecutorStorage, type ExecutorDatabase } from "./implementation/storage.ts";
@@ -47,14 +48,6 @@ export { makeExecutorStorage, type ExecutorDatabase } from "./implementation/sto
 export { aesGcmCredentials } from "./implementation/credentials.ts";
 export { identifyProvider } from "./implementation/provider.ts";
 export { remoteRegistry } from "./implementation/remote-registry.ts";
-export {
-  packageNameFromRevision,
-  publicationForRevision,
-  publicationsForRevision,
-  readinessForRevision,
-  registryForRevision,
-  scopedNameFor,
-} from "./implementation/wire-revision.ts";
 export { webhookCallback } from "./implementation/webhook-http.ts";
 
 export * from "./contracts/workflows.ts";
@@ -68,14 +61,6 @@ export {
 } from "./contracts/workflow-runtime.ts";
 export { decodeWorkflowFailure, workflowFailureMessage } from "./contracts/workflow-errors.ts";
 export { nativeEngineFailure } from "./implementation/native-engine-failure.ts";
-export {
-  EngineFaults,
-  engineFaultError,
-  engineFaultFor,
-  engineLateFor,
-  type EngineFaultList,
-  type EngineFault,
-} from "./contracts/engine-faults.ts";
 
 export { AppRepositoryRecovery } from "./implementation/initial-source.ts";
 export { asciiJson } from "./implementation/ascii-json.ts";

@@ -33,25 +33,6 @@ export const insideNamespace = (command: string, args: ReadonlyArray<string>) =>
       };
 };
 
-export const watchedInsideNamespace = (input: {
-  readonly suite: string;
-  readonly results: string;
-  readonly containers: boolean;
-  readonly command: string;
-  readonly args: ReadonlyArray<string>;
-}) =>
-  insideNamespace(process.execPath, [
-    "scripts/no-network.ts",
-    ...(input.containers ? ["--containers"] : []),
-    "--suite",
-    input.suite,
-    "--results",
-    input.results,
-    "--",
-    input.command,
-    ...input.args,
-  ]);
-
 const NetworkJson = Schema.fromJsonString(NetworkRecord);
 
 export const networkFile = "network.json";

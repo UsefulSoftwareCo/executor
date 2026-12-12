@@ -1,0 +1,22 @@
+{
+  "name": "@executor-js/app-atproto",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./contracts": "./src/contracts/index.ts",
+    "./http": "./src/http.ts",
+    "./sql": "./src/implementation/sql-repository.ts",
+    "./lexicons/*": "./lexicons/sh/executor/package/*"
+  },
+  "dependencies": {
+    "@executor-js/sdk": "workspace:*",
+    "@executor-js/utils": "workspace:*",
+    "effect": "4.2.1"
+  },
+  "devDependencies": {
+    "@executor-js/lab": "workspace:*",
+    "@executor-js/test-policy": "workspace:*"
+  }
+}

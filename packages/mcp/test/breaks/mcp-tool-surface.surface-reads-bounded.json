@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If every hook of one request lists the caller's apps itself, a tools/list reads the app list three times instead of once, raising the backend reads that saturated Cloud Postgres on December 10."
+}

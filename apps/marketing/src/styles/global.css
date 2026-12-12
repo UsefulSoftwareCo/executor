@@ -95,6 +95,15 @@
   }
 }
 
+@keyframes preview-sheen {
+  from {
+    background-position: 115% 0;
+  }
+  to {
+    background-position: -115% 0;
+  }
+}
+
 @keyframes rise {
   from {
     opacity: 0;

@@ -11,7 +11,6 @@ import { linkedAccountIds } from "@executor-js/ui/contracts/app-accounts";
 export const catalogAtom = browserOnly(
   DashboardClient.query("dashboard", "catalog", {}).pipe(settles),
 );
-export const importCustomAppAtom = DashboardClient.mutation("dashboard", "importCustomApp");
 export const deleteAppAtom = Atom.family((app: AppId) =>
   DashboardClient.runtime.fn((_: void, get) =>
     Effect.flatMap(DashboardClient, (client) =>

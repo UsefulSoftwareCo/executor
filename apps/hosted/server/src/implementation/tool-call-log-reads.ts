@@ -20,6 +20,13 @@ import {
 } from "../contracts/tool-call-log.ts";
 import { currentOwner } from "./access.ts";
 import { policyDatabase, visibleApps } from "./resource-policy.ts";
+import {
+  type CallMatch,
+  type CallScope,
+  callMatching,
+  callScope,
+  callStatus,
+} from "./tool-call-log-matching.ts";
 import { toolCallRetentionDays } from "./tool-call-log.ts";
 
 const rangeMillis: Record<ToolCallRange, number> = {
@@ -214,21 +221,22 @@ const listCalls = (query: ToolCallQuery) =>
       query.cursor === undefined ? undefined : Option.getOrUndefined(readCursor(query.cursor));
     if (query.cursor !== undefined && cursor === undefined)
       return yield* new RequestInvalid({ part: "query" });
-    const status = sql`(case when c.status = 'awaiting-approval'
-      and c.approval_expires_at <= ${nowText}::timestamptz then 'expired' else c.status end)`;
+    const status = callStatus(sql, nowText);
     const since = new Date(now - rangeMillis[query.range ?? "7d"]).toISOString();
     const kept = new Date(now - retentionMillis).toISOString();
     const pattern = reference === null && search !== "" ? containing(search) : null;
-    const scope: Statement.Fragment = sql`c.organization_id = ${access.organization}
-      and (${access.own}::text is null or c.user_id = ${access.own})
-      and c.started_at >= ${kept}::timestamptz`;
+    const scope: CallScope = {
+      organization: access.organization,
+      onlyUser: access.own,
+      keptSince: kept,
+    };
     const shown = sql`(a.owner_id = ${access.user})`;
     const named =
       pattern === null || !access.member
         ? null
         : yield* bounded(
             sql`select distinct c.app_id as id from hosted_tool_calls c
-              where ${scope} and c.started_at >= ${since}::timestamptz
+              where ${callScope(sql, scope)} and c.started_at >= ${since}::timestamptz
                 and c.app_name ilike ${pattern}`.pipe(
               Effect.flatMap(
                 Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ id: AppId }))),
@@ -238,35 +246,29 @@ const listCalls = (query: ToolCallQuery) =>
             Effect.flatMap((rows) => usableApps(rows.map((row) => row.id))),
             Effect.map((apps) => JSON.stringify(apps.map((app) => app.id))),
           );
-    const appNamed: Statement.Fragment =
-      named === null
-        ? sql`c.app_name ilike ${pattern}`
-        : sql`(c.app_name ilike ${pattern}
-            and c.app_id in (select jsonb_array_elements_text(${named}::jsonb)))`;
-    const matching: Statement.Fragment =
+    const match: CallMatch =
       reference !== null
-        ? sql`${scope} and c.id = ${reference}`
-        : sql`${scope}
-          and c.started_at >= ${since}::timestamptz
-          and (${query.member ?? null}::text is null or c.user_id = ${query.member ?? null})
-          and (${query.app ?? null}::text is null or c.app_id = ${query.app ?? null})
-          and (${query.tool ?? null}::text is null or c.tool = ${query.tool ?? null})
-          and (${query.status ?? null}::text is null or ${status} = ${query.status ?? null})
-          and (${query.source ?? null}::text is null or c.source = ${query.source ?? null})
-          and (${query.agent ?? null}::text is null or c.source_id = ${query.agent ?? null})
-          and (${query.connection ?? null}::text is null
-            or c.connection_id = ${query.connection ?? null})
-          and (${query.session ?? null}::text is null or c.session_id = ${query.session ?? null})
-          and (${query.run ?? null}::text is null or c.run_id = ${query.run ?? null})
-          and (${pattern}::text is null
-            or c.tool ilike ${pattern} or ${appNamed}
-            or c.user_name ilike ${pattern} or c.source_name ilike ${pattern}
-            or exists (select 1 from hosted_tool_call_accounts a
-              where a.call_id = c.id and ${shown} and a.account_name ilike ${pattern}))`;
-    const after: Statement.Fragment =
-      cursor === undefined
-        ? sql`true`
-        : sql`(c.started_at, c.id) < (${cursor.startedAt}::timestamptz, ${cursor.id})`;
+        ? { reference }
+        : {
+            filters: {
+              since,
+              member: query.member,
+              app: query.app,
+              tool: query.tool,
+              status: query.status,
+              source: query.source,
+              agent: query.agent,
+              connection: query.connection,
+              session: query.session,
+              run: query.run,
+            },
+            search:
+              pattern === null
+                ? undefined
+                : { ilikePattern: pattern, viewer: access.user, nameableAppsJson: named },
+          };
+    const matching = callMatching(sql, { scope, now: nowText, match });
+    const listed = callMatching(sql, { scope, now: nowText, match, after: cursor });
     const read = Effect.gen(function* () {
       const rows = yield* sql`select c.id,
           (extract(epoch from c.started_at) * 1000)::float8 as started_ms,
@@ -300,7 +302,7 @@ const listCalls = (query: ToolCallQuery) =>
         left join member um on um."organizationId" = c.organization_id and um."userId" = c.user_id
         left join "user" d on d.id = c.decided_by
         left join member dm on dm."organizationId" = c.organization_id and dm."userId" = c.decided_by
-        where ${matching} and ${after}
+        where ${listed}
         order by c.started_at desc, c.id desc
         limit ${limit + 1}`;
       const decoded = yield* Schema.decodeUnknownEffect(Schema.Array(CallRow))(rows);
@@ -309,11 +311,9 @@ const listCalls = (query: ToolCallQuery) =>
       const runs =
         runIds.length === 0
           ? []
-          : yield* sql`select run_id as id, count(*)::int as calls from hosted_tool_calls
-              where organization_id = ${access.organization} and ${sql.in("run_id", runIds)}
-                and (${access.own}::text is null or user_id = ${access.own})
-                and started_at >= ${kept}::timestamptz
-              group by run_id`.pipe(
+          : yield* sql`select c.run_id as id, count(*)::int as calls from hosted_tool_calls c
+              where ${callScope(sql, scope)} and ${sql.in("c.run_id", runIds)}
+              group by c.run_id`.pipe(
               Effect.flatMap(
                 Schema.decodeUnknownEffect(
                   Schema.Array(Schema.Struct({ id: Schema.String, calls: Schema.Number })),

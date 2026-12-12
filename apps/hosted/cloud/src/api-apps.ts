@@ -1,4 +1,3 @@
-import { removalStallBindings } from "./infrastructure/organization-removal-stalls.ts";
 import { billingBindings } from "./infrastructure/billing-settings.ts";
 import * as Cloudflare from "alchemy/Cloudflare";
 import { cloudSite } from "./infrastructure/site.ts";
@@ -7,6 +6,7 @@ import { AlchemyContext } from "alchemy/AlchemyContext";
 import { Config, Effect, Path } from "effect";
 import { selfBinding } from "./infrastructure/background-jobs.ts";
 import { cloudObservability, telemetryBindings } from "./infrastructure/telemetry.ts";
+import { ApiApps } from "./infrastructure/api-worker.ts";
 import { workerFirstRoutes } from "./contracts/worker-first-routes.ts";
 import { postHogBindings } from "./infrastructure/posthog.ts";
 import { workerBuild } from "./infrastructure/worker-build.ts";
@@ -14,17 +14,13 @@ import { workerCode } from "./infrastructure/deploy-bundles.ts";
 import { identityBindings } from "./infrastructure/release.ts";
 import { coloBindings } from "./infrastructure/colo.ts";
 import { sentryBindings } from "./infrastructure/sentry.ts";
-import {
-  authRateLimitSwitchBindings,
-  cloudOrigin,
-  removalRevocationBudgetBindings,
-} from "./infrastructure/stage.ts";
+import { authRateLimitSwitchBindings, cloudOrigin } from "./infrastructure/stage.ts";
 import { clientMetadataBinding } from "./infrastructure/client-metadata.ts";
 import { cloudDevelopment } from "./contracts/development.ts";
 import { appCatalogBinding } from "./infrastructure/app-catalog.ts";
 import { apiRuntime } from "./main-apps.ts";
 
-export class ApiApps extends Cloudflare.Worker<ApiApps, {}>()("ApiApps") {}
+export { ApiApps };
 
 export default ApiApps.make(
   Effect.gen(function* () {
@@ -49,10 +45,8 @@ export default ApiApps.make(
         [selfBinding]: Cloudflare.Workers.Self,
         ...sentry.env,
         ...(yield* billingBindings),
-        ...(yield* removalStallBindings),
         ...(yield* coloBindings),
         ...(yield* authRateLimitSwitchBindings),
-        ...(yield* removalRevocationBudgetBindings),
         ...(origin === undefined ? {} : yield* clientMetadataBinding.pipe(Effect.orDie)),
         ...(origin === undefined ? {} : yield* appCatalogBinding),
       },

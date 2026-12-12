@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "Progress counted only in finished cells reads 0 for a journey that earned most of its passes in every cell, so a reader cannot tell an admission that is nearly done from one that has not started."
-}

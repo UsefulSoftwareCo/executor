@@ -79,7 +79,7 @@ const twinAnswer = (response: Response) =>
           }),
         ),
       )
-    : Effect.succeed(HttpServerResponse.fromWeb(response));
+    : Effect.succeed(HttpServerResponse.fromWeb(response, { raw: true }));
 
 const forwardTo = (twin: unknown) =>
   Effect.gen(function* () {

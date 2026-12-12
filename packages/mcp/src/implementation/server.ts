@@ -8,6 +8,7 @@ import {
   Match,
   Option,
   Schema,
+  Semaphore,
   Stream,
   Tracer,
   type Scope,
@@ -15,6 +16,7 @@ import {
 import { McpProtocol, McpServer } from "effect/ai";
 import { HttpBody, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { ElicitationMode } from "../contracts/elicitation.ts";
+import { defaultToolMode } from "../contracts/tool-mode.ts";
 import {
   McpToolkit,
   NativeMcpToolkit,
@@ -23,7 +25,11 @@ import {
 } from "../contracts/tools.ts";
 import type { BrowserExecutionResult } from "../contracts/browser-tools.ts";
 import type { BrowserApprovals, BrowserDelivery } from "../contracts/browser.ts";
-import type { McpExecutionResult } from "../contracts/execute.ts";
+import {
+  ExecutionRejected,
+  type CallInput,
+  type McpExecutionResult,
+} from "../contracts/execute.ts";
 import { makeExecutions } from "./executions.ts";
 import { executeNative } from "./native-elicitation.ts";
 import { callTools, describeCatalog, executeProgram, searchCatalog } from "./execute.ts";
@@ -34,34 +40,61 @@ import { withOperationSpan } from "./telemetry.ts";
 import { fileResource, toolkitWithFileLinks } from "./file-resources.ts";
 import { makeNativeApps } from "./native-apps.ts";
 import { type CatalogListing, CurrentCatalogListing, makeNativeCatalog } from "./native-catalog.ts";
+import {
+  CurrentSurfaceRequest,
+  describeIndexed,
+  surfaceInstructions,
+  surfaceSource,
+  type SurfaceDispatch,
+} from "./surface-tools.ts";
+import { operationPath, surfaceApps, surfaceLimits } from "./tool-surface.ts";
+
+interface RequestEntry {
+  readonly method: string;
+  readonly params?: Readonly<Record<string, unknown>> | undefined;
+}
 
 const registersNative = (
   body: string,
-  message: Option.Option<{
-    readonly method: string;
-    readonly params?: Readonly<Record<string, unknown>> | undefined;
-  }>,
+  entries: ReadonlyArray<RequestEntry> | undefined,
   known: { readonly tool: (name: string) => boolean; readonly page: (uri: string) => boolean },
 ) => {
-  if (Option.isNone(message))
+  if (entries === undefined)
     return /"method"\s*:\s*"(?:tools\/list|tools\/call|resources\/read)"/u.test(body);
-  const { method, params } = message.value;
-  if (method === "tools/list") return true;
-  if (method === "tools/call")
-    return (
-      typeof params?.name !== "string" || (params.name.includes(".") && !known.tool(params.name))
-    );
-  if (method === "resources/read")
-    return typeof params?.uri !== "string" || !known.page(params.uri);
-  return false;
+  return entries.some(({ method, params }) => {
+    if (method === "tools/list") return true;
+    if (method === "tools/call")
+      return (
+        typeof params?.["name"] !== "string" ||
+        (params["name"].includes(".") && !known.tool(params["name"]))
+      );
+    if (method === "resources/read")
+      return typeof params?.["uri"] !== "string" || !known.page(params["uri"]);
+    return false;
+  });
 };
-const RequestMessage = Schema.fromJsonString(
-  Schema.Struct({
-    method: Schema.String,
-    params: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
-  }),
-);
-const decodeRequestMessage = Schema.decodeUnknownOption(RequestMessage);
+
+const JsonRpcEntry = Schema.Struct({
+  method: Schema.String,
+  params: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
+});
+const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
+const decodeEntry = Schema.decodeUnknownOption(JsonRpcEntry);
+
+const parseRequestBody = (body: string) => {
+  const decoded = decodeJson(body);
+  if (Option.isNone(decoded)) return undefined;
+  const raw = decoded.value;
+  if (Array.isArray(raw)) {
+    const entries = raw.flatMap((item) => {
+      const parsed = decodeEntry(item);
+      return Option.isSome(parsed) ? [parsed.value] : [];
+    });
+    return { batch: true as const, entries };
+  }
+  const parsed = decodeEntry(raw);
+  return Option.isNone(parsed) ? undefined : { batch: false as const, entries: [parsed.value] };
+};
 
 const observeExecution =
   (name: "mcp.execute" | "mcp.call" | "mcp.resume") =>
@@ -170,6 +203,7 @@ const withLink = (
 
 export const makeMcp = (options: McpOptions) =>
   Effect.gen(function* () {
+    const toolModeOf = options.toolMode ?? Effect.succeed(defaultToolMode);
     const executions = yield* makeExecutions(
       options.limits,
       options.beforeExecute,
@@ -240,6 +274,70 @@ export const makeMcp = (options: McpOptions) =>
             }),
             observeExecution("mcp.call"),
           );
+        const callNative = (input: typeof CallInput.Type) =>
+          caller.pipe(
+            Effect.flatMap(({ id }) =>
+              executeNative(executions, id, options.backend, callTools(input), "client"),
+            ),
+            observeExecution("mcp.call"),
+          );
+        const callPlain = (input: typeof CallInput.Type) =>
+          caller.pipe(
+            Effect.flatMap(({ id }) =>
+              executions.execute(
+                id,
+                options.backend,
+                callTools(input),
+                "result",
+                approval,
+                "path" in input.calls ? "call" : "calls",
+              ),
+            ),
+            observeExecution("mcp.call"),
+          );
+        const callLinked = (delivery: BrowserDelivery) => (input: typeof CallInput.Type) =>
+          caller.pipe(
+            Effect.flatMap(({ id, sessionId }) =>
+              executions
+                .execute(
+                  id,
+                  options.backend,
+                  callTools(input),
+                  "result",
+                  approval,
+                  "path" in input.calls ? "call" : "calls",
+                )
+                .pipe(Effect.flatMap((result) => withLink(result, sessionId, delivery))),
+            ),
+            observeExecution("mcp.call"),
+          );
+        const call =
+          mode === "native"
+            ? callNative
+            : mode === "browser" && delivery !== undefined
+              ? callLinked(delivery)
+              : callPlain;
+        const dispatch: SurfaceDispatch = (resolved, input) => {
+          if (resolved.kind === "direct")
+            return call({
+              calls: { path: operationPath(resolved.app.slug, resolved.tool), input },
+            });
+          const operation = input["operation"];
+          if (operation === undefined || operation === null)
+            return search({ namespace: resolved.app.slug });
+          if (typeof operation !== "string" || operation === "")
+            return Effect.fail(
+              new ExecutionRejected({
+                message: "operation must be one of the app's tool names, or omitted to list tools.",
+              }),
+            );
+          return call({
+            calls: {
+              path: operationPath(resolved.app.slug, operation),
+              input: input["input"] ?? {},
+            },
+          });
+        };
         const native = options.backend.nativeApps;
         const nativeRegistration: {
           current: Effect.Effect<void>;
@@ -266,9 +364,10 @@ export const makeMcp = (options: McpOptions) =>
                   catalogPreparation.current = catalog.prepare;
                 }),
               );
+        const indexed = { search: describeIndexed, call: describeIndexed };
         const toolkit =
           mode === "native"
-            ? fileLinked(NativeMcpToolkit).pipe(
+            ? fileLinked(NativeMcpToolkit, { describe: indexed }).pipe(
                 Layer.provide(
                   NativeMcpToolkit.toLayer({
                     execute: ({ code }) =>
@@ -278,19 +377,7 @@ export const makeMcp = (options: McpOptions) =>
                         ),
                         observeExecution("mcp.execute"),
                       ),
-                    call: (input) =>
-                      caller.pipe(
-                        Effect.flatMap(({ id }) =>
-                          executeNative(
-                            executions,
-                            id,
-                            options.backend,
-                            callTools(input),
-                            "client",
-                          ),
-                        ),
-                        observeExecution("mcp.call"),
-                      ),
+                    call: callNative,
                     search,
                     describe,
                     skills: skill,
@@ -298,7 +385,7 @@ export const makeMcp = (options: McpOptions) =>
                 ),
               )
             : mode === "browser" && delivery !== undefined
-              ? fileLinked(BrowserMcpToolkit).pipe(
+              ? fileLinked(BrowserMcpToolkit, { describe: indexed }).pipe(
                   Layer.provide(
                     BrowserMcpToolkit.toLayer({
                       execute: ({ code }) =>
@@ -318,24 +405,7 @@ export const makeMcp = (options: McpOptions) =>
                           ),
                           observeExecution("mcp.execute"),
                         ),
-                      call: (input) =>
-                        caller.pipe(
-                          Effect.flatMap(({ id, sessionId }) =>
-                            executions
-                              .execute(
-                                id,
-                                options.backend,
-                                callTools(input),
-                                "result",
-                                approval,
-                                "path" in input.calls ? "call" : "calls",
-                              )
-                              .pipe(
-                                Effect.flatMap((result) => withLink(result, sessionId, delivery)),
-                              ),
-                          ),
-                          observeExecution("mcp.call"),
-                        ),
+                      call: callLinked(delivery),
                       search,
                       describe,
                       resume: ({ requestId }) =>
@@ -367,7 +437,7 @@ export const makeMcp = (options: McpOptions) =>
                     }),
                   ),
                 )
-              : fileLinked(McpToolkit).pipe(
+              : fileLinked(McpToolkit, { describe: indexed }).pipe(
                   Layer.provide(
                     McpToolkit.toLayer({
                       execute: ({ code }) =>
@@ -383,20 +453,7 @@ export const makeMcp = (options: McpOptions) =>
                           ),
                           observeExecution("mcp.execute"),
                         ),
-                      call: (input) =>
-                        caller.pipe(
-                          Effect.flatMap(({ id }) =>
-                            executions.execute(
-                              id,
-                              options.backend,
-                              callTools(input),
-                              "result",
-                              approval,
-                              "path" in input.calls ? "call" : "calls",
-                            ),
-                          ),
-                          observeExecution("mcp.call"),
-                        ),
+                      call: callPlain,
                       search,
                       describe,
                       resume: (input) =>
@@ -410,6 +467,7 @@ export const makeMcp = (options: McpOptions) =>
                 );
         const answer = yield* Layer.mergeAll(
           toolkit,
+          surfaceSource(options.backend, dispatch),
           McpServer.events(eventsHandler(options.backend)),
           McpServer.skillCatalog(skillCatalog(options.backend)),
           fileResource(options.backend),
@@ -420,10 +478,13 @@ export const makeMcp = (options: McpOptions) =>
               name: "Executor",
               version: "0.1.0",
               instructions: options.instructions,
+              requestInstructions: surfaceInstructions(options.backend),
               path: "/mcp",
               protocols: served,
               sessions: options.sessions?.(mode),
-              maxSessions: options.maxSessions,
+              ...(options.maxSessions === undefined
+                ? { maxSessions: "unbounded" as const }
+                : { maxSessions: options.maxSessions, sessionOverflow: "refuse" as const }),
               ...(mode === "browser" && options.maxSessions !== undefined
                 ? {
                     heldSession: (session: string) => {
@@ -438,20 +499,31 @@ export const makeMcp = (options: McpOptions) =>
           Effect.provideService(Layer.CurrentMemoMap, yield* Layer.makeMemoMap),
           Effect.orDie,
         );
-        if (native === undefined) return answer;
         return Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
           Effect.gen(function* () {
-            if (request.method !== "POST") return yield* answer;
+            const reads = yield* Semaphore.make(surfaceLimits.detailConcurrency);
+            const read = reads.withPermits(1);
+            const surfaced = Effect.provideService(answer, CurrentSurfaceRequest, {
+              toolMode: yield* toolModeOf,
+              apps: yield* Effect.cached(read(surfaceApps(options.backend))),
+              read,
+            });
+            if (request.method !== "POST") return yield* surfaced;
             const body = yield* Effect.orElseSucceed(request.text, () => "");
-            const message = decodeRequestMessage(body);
-            if (registersNative(body, message, nativeRegistration.known))
+            const parsed = parseRequestBody(body);
+            if (
+              native !== undefined &&
+              registersNative(body, parsed?.entries, nativeRegistration.known)
+            )
               yield* nativeRegistration.current;
-            if (Option.isNone(message)) return yield* answer;
-            const { method, params } = message.value;
-            const listing = yield* catalogPreparation.current(method, params ?? {});
+            const single = parsed?.batch === false ? parsed.entries[0] : undefined;
+            const listing =
+              single === undefined
+                ? undefined
+                : yield* catalogPreparation.current(single.method, single.params ?? {});
             return yield* listing === undefined
-              ? answer
-              : Effect.provideService(answer, CurrentCatalogListing, listing);
+              ? surfaced
+              : Effect.provideService(surfaced, CurrentCatalogListing, listing);
           }),
         );
       }).pipe(
@@ -475,7 +547,9 @@ export const makeMcp = (options: McpOptions) =>
     const http = Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) => {
       const url = new URL(request.url, "http://mcp.internal");
       const partition = options.partition;
-      return options.mode.pipe(
+      return toolModeOf.pipe(
+        Effect.flatMap((mode) => Effect.annotateCurrentSpan("executor.mcp.tool_mode", mode)),
+        Effect.andThen(options.mode),
         Effect.flatMap((mode) =>
           partition === undefined
             ? Match.value(mode).pipe(

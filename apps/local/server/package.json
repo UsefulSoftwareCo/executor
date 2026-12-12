@@ -6,7 +6,6 @@
   },
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
     "./app-management": "./src/contracts/app-management.ts",
     "./contracts": "./src/contracts/dashboard.ts",
     "./account-connections": "./src/contracts/account-connections.ts",
@@ -22,7 +21,7 @@
     "start": "bun run ../../../packages/apps/scripts/build.mjs && node src/main.ts"
   },
   "dependencies": {
-    "@effect/platform-node": "4.1.4",
+    "@effect/platform-node": "4.2.1",
     "@effect/sql-pglite": "4.1.4",
     "@electric-sql/pglite": "0.5.8",
     "@executor-js/app-management": "workspace:*",
@@ -40,15 +39,13 @@
     "@napi-rs/keyring": "2.1.0",
     "apps": "workspace:*",
     "better-auth": "1.7.20",
-    "effect": "4.1.4",
+    "effect": "4.2.1",
     "fumadb-effect": "workspace:*",
     "proper-lockfile": "4.1.2"
   },
   "devDependencies": {
     "@executor-js/lab": "workspace:*",
-    "@modelcontextprotocol/sdk": "1.32.1",
     "@types/proper-lockfile": "4.1.4",
-    "graphql": "16.11.0",
     "vite": "npm:@voidzero-dev/vite-plus-core@0.3.3"
   }
 }

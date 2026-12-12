@@ -166,12 +166,7 @@ export function AccountsSetupPage() {
           </SetupCard>
         </section>
         <SetupActions>
-          <SetupNext
-            done={done}
-            required={sequence.required}
-            hint="Connect an account to continue"
-            label={`Continue with ${count} account${count === 1 ? "" : "s"}`}
-          >
+          <SetupNext done={done} label={`Continue with ${count} account${count === 1 ? "" : "s"}`}>
             {(content) => (
               <SetupLink
                 to={sequence.after("accounts", handoff)}

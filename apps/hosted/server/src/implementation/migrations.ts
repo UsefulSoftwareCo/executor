@@ -195,6 +195,24 @@ const usageRecordsStep: PlannedMigration = {
   effect: migrateUsageRecords,
 };
 
+const accountAccessDefaultsId = 29;
+const accountAccessDefaultsName = "account_access_defaults";
+const accountAccessDefaultsStep: PlannedMigration = {
+  id: accountAccessDefaultsId,
+  name: accountAccessDefaultsName,
+  effect: Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`alter table hosted_account_access alter column kind set default 'personal'`;
+    yield* sql`alter table hosted_connection_access alter column destination drop not null`;
+  }),
+};
+
+const upstreamDropNames = new Map([
+  [14, "drop_account_groups"],
+  [15, "drop_personal_accounts_backup"],
+  [16, "drop_dead_account_and_connection_cols"],
+]);
+
 const upstreamLedgerForkSteps: ReadonlyArray<PlannedMigration> = [
   ...hostedForkPrefixMigrations.map((step) => ({ ...step, id: step.id + 11 })),
   {
@@ -218,32 +236,49 @@ const makeUpstreamLedgerPlan = (
     [11, "tool_call_log"],
     [12, "personal_accounts"],
     [13, "oauth_token_indexes"],
+    ...upstreamDropNames,
   ]);
   for (const [id, name] of upstreamNames)
     if (byId.has(id) && byId.get(id) !== name) return undefined;
-  if (rows.some((row) => row.migration_id >= 14 && row.migration_id <= 20)) return undefined;
+  if (rows.some((row) => row.migration_id >= 17 && row.migration_id <= 20)) return undefined;
   if (byId.has(12) && !byId.has(11)) return undefined;
   if (byId.has(13) && !byId.has(11)) return undefined;
+  if ((byId.has(14) || byId.has(15) || byId.has(16)) && !byId.has(13)) return undefined;
+  if (byId.has(15) && !byId.has(14)) return undefined;
+  if (byId.has(16) && !byId.has(15)) return undefined;
+  const upstreamDropped = byId.has(14) || byId.has(15) || byId.has(16);
+  const compatibilityRecorded = byId.has(26) || byId.has(27);
+  if (upstreamDropped && compatibilityRecorded) return undefined;
+  const forkSteps = upstreamDropped
+    ? upstreamLedgerForkSteps.filter((step) => step.id < 26)
+    : upstreamLedgerForkSteps;
 
   const forkRows = rows.filter((row) => row.migration_id > 20);
   if (forkRows.length > 0 && !byId.has(13)) return undefined;
   const usageRecords = byId.get(usageRecordsId);
   if (usageRecords !== undefined) {
     if (usageRecords !== usageRecordsName) return undefined;
-    if (upstreamLedgerForkSteps.some((step) => !byId.has(step.id))) return undefined;
+    if (forkSteps.some((step) => !byId.has(step.id))) return undefined;
   }
-  for (const row of forkRows.filter((candidate) => candidate.migration_id !== usageRecordsId)) {
-    const index = upstreamLedgerForkSteps.findIndex((step) => step.id === row.migration_id);
-    if (index === -1 || upstreamLedgerForkSteps[index]!.name !== row.name) return undefined;
-    if (upstreamLedgerForkSteps.slice(0, index).some((step) => !byId.has(step.id)))
-      return undefined;
+  const accountAccessDefaults = byId.get(accountAccessDefaultsId);
+  if (accountAccessDefaults !== undefined && accountAccessDefaults !== accountAccessDefaultsName)
+    return undefined;
+  for (const row of forkRows.filter(
+    (candidate) =>
+      candidate.migration_id !== usageRecordsId &&
+      candidate.migration_id !== accountAccessDefaultsId,
+  )) {
+    const index = forkSteps.findIndex((step) => step.id === row.migration_id);
+    if (index === -1 || forkSteps[index]!.name !== row.name) return undefined;
+    if (forkSteps.slice(0, index).some((step) => !byId.has(step.id))) return undefined;
   }
 
   const steps: Array<PlannedMigration> = [];
   if (!byId.has(11)) steps.push({ id: 11, name: "tool_call_log", effect: migrateToolCallLog });
   if (!byId.has(13)) steps.push({ id: 13, ...oauthTokenIndexesMigration });
-  steps.push(...upstreamLedgerForkSteps.filter((step) => !byId.has(step.id)));
+  steps.push(...forkSteps.filter((step) => !byId.has(step.id)));
   if (usageRecords === undefined) steps.push(usageRecordsStep);
+  if (accountAccessDefaults === undefined && !byId.has(15)) steps.push(accountAccessDefaultsStep);
   return { prefix: hostedBaseMigrations, steps };
 };
 
@@ -259,7 +294,20 @@ const makeHostedMigrationPlan = (
   }
   const usageRecords = rows.find((row) => row.migration_id === usageRecordsId);
   if (usageRecords !== undefined && usageRecords.name !== usageRecordsName) return undefined;
-  if (rows.some((row) => row.migration_id > 20 && row.migration_id !== usageRecordsId))
+  const accountAccessDefaults = rows.find((row) => row.migration_id === accountAccessDefaultsId);
+  if (
+    accountAccessDefaults !== undefined &&
+    accountAccessDefaults.name !== accountAccessDefaultsName
+  )
+    return undefined;
+  if (
+    rows.some(
+      (row) =>
+        row.migration_id > 20 &&
+        row.migration_id !== usageRecordsId &&
+        row.migration_id !== accountAccessDefaultsId,
+    )
+  )
     return undefined;
 
   const suffix = rows.filter((row) => row.migration_id >= 15 && row.migration_id <= 20);
@@ -319,6 +367,7 @@ const makeHostedMigrationPlan = (
       });
     if (oauthTokenIndexes === undefined) steps.push({ id: 20, ...oauthTokenIndexesMigration });
     if (usageRecords === undefined) steps.push(usageRecordsStep);
+    if (accountAccessDefaults === undefined) steps.push(accountAccessDefaultsStep);
     return { prefix: hostedForkPrefix, steps };
   }
 
@@ -351,7 +400,8 @@ const makeHostedMigrationPlan = (
         id: forkIds.get(migration.name)!,
         ...migration,
       }))
-      .concat(usageRecords === undefined ? [usageRecordsStep] : []),
+      .concat(usageRecords === undefined ? [usageRecordsStep] : [])
+      .concat(accountAccessDefaults === undefined ? [accountAccessDefaultsStep] : []),
   };
 };
 

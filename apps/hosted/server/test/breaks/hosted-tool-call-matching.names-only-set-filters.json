@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an unset session filter is written back as a null-guarded predicate, every request's SQL holds an is null guard and a bound null."
+}

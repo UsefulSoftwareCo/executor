@@ -1,4 +1,3 @@
-import { starvedContainerArguments } from "./starvation.ts";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { archivesVariable } from "../../../apps/hosted/self-host/scripts/workerd-pin.ts";
@@ -413,7 +412,6 @@ export const startBeside = (network: string, spec: BesideSpec) =>
         "--volume",
         `${fileURLToPath(new URL(spec.script, import.meta.url))}:/stand-in/server.mts:ro`,
         ...spec.mounts.flatMap(([host, inside]) => ["--volume", `${host}:${inside}:ro`]),
-        ...starvedContainerArguments(),
         selfHostDefaults.besideImage,
         "node",
         "/stand-in/server.mts",
@@ -635,7 +633,6 @@ export const startSelfHost = <E = never, R = never>(options: {
         `${volume}:/app/data`,
         "--stop-timeout",
         String(scaled(selfHostDefaults.stopWithinSeconds)),
-        ...starvedContainerArguments(),
         ...Object.entries(environment).flatMap(([key, value]) => ["--env", `${key}=${value}`]),
         options.image ?? selfHostDefaults.image,
       ]),

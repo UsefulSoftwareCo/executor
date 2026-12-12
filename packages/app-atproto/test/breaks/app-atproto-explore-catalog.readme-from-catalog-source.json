@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Matching any path ending in readme.md serves a nested docs/README.md as the template's README instead of an empty one."
+}

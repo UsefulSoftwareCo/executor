@@ -7,7 +7,8 @@
     "./site-origin": "./src/content/site-origin.ts",
     "./site-visitor": "./src/content/site-visitor.ts",
     "./error-reporting": "./src/error-reporting.ts",
-    "./script-assets": "./src/script-assets.ts"
+    "./script-assets": "./src/script-assets.ts",
+    "./explore-listing": "./src/contracts/explore-listing.ts"
   },
   "scripts": {
     "build": "astro build",
@@ -17,7 +18,7 @@
   },
   "dependencies": {
     "@astrojs/react": "6.0.6",
-    "@effect/atom-react": "4.1.4",
+    "@effect/atom-react": "4.2.1",
     "@executor-js/sdk": "workspace:*",
     "@executor-js/telemetry": "workspace:*",
     "@executor-js/ui": "workspace:*",
@@ -26,16 +27,17 @@
     "astro": "7.3.3",
     "clsx": "2.1.1",
     "cookie": "2.0.1",
-    "effect": "4.1.4",
+    "effect": "4.2.1",
     "motion": "12.43.0",
     "posthog-js": "1.434.7",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "react-tweet": "3.3.1",
     "tailwind-merge": "3.7.0",
     "tailwindcss": "4.3.3"
   },
   "devDependencies": {
+    "@executor-js/lab": "workspace:*",
+    "@executor-js/test-policy": "workspace:*",
     "@sentry/vite-plugin": "5.4.0",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",

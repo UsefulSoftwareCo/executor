@@ -74,7 +74,6 @@ const RunState = Schema.Struct({
   judged: Schema.Boolean,
   proof: Schema.Literals(["stored", "store", "forge", "none"]),
   headDeaths: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 2 })),
-  baseDeaths: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
 });
 type RunState = typeof RunState.Type;
 
@@ -87,15 +86,14 @@ const gateReportOf = (state: RunState, index: number): GateReport => {
     running: [],
     cause: `Cloud's ${worker} died during this run (exit code null, signal SIGABRT) at 2026-11-27T05:00:30.000Z; no journey was running`,
   });
-  const side = (name: "after" | "before", deaths: number): JourneySideRun => ({
-    side: name,
+  const side = (deaths: number): JourneySideRun => ({
+    side: "after",
     shard: 0,
     commit,
     files: [],
     isolation: "loopback-only namespace",
     buildMs: 1,
     runMs: 1,
-    overlays: [],
     outcomes: [],
     replay: "bun run journeys",
     ...(deaths === 0
@@ -122,7 +120,7 @@ const gateReportOf = (state: RunState, index: number): GateReport => {
     startedAt: "2026-11-27T05:00:00.000Z",
     totalMs: 1,
     steps: [],
-    journeys: [side("after", state.headDeaths), side("before", state.baseDeaths)],
+    journeys: [side(state.headDeaths)],
     proofCode: { touched: false, paths: [] },
     timeline: {
       runCreatedAt: "2026-11-27T05:00:00.000Z",
@@ -202,7 +200,7 @@ tests(declarations, {
         expect(byCause["the store refused or failed"] ?? 0).toBe(notStored("store"));
         expect(byCause["the forge could not return the evidence"] ?? 0).toBe(notStored("forge"));
         expect(counts["Cloud worker died"]!.runs).toBe(
-          runs.filter((state) => state.headDeaths + state.baseDeaths > 0).length,
+          runs.filter((state) => state.headDeaths > 0).length,
         );
         const onHead = runs.filter((state) => state.headDeaths > 0).length;
         expect(
@@ -273,7 +271,6 @@ tests(declarations, {
                       judged: true,
                       proof: "stored",
                       headDeaths: 0,
-                      baseDeaths: 0,
                     },
                     1,
                   ),

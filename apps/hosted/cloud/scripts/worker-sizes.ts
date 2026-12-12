@@ -1,7 +1,7 @@
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Config, Console, Effect, FileSystem, Option, Path, Schema } from "effect";
-import { localTestModules } from "../src/infrastructure/worker-build.ts";
+import { budgetedWorkers, unmeasuredBudgetedWorkers } from "../src/infrastructure/worker-build.ts";
 import {
   packageOf,
   workerUploadDirectory,
@@ -133,8 +133,15 @@ const growthOf = (upload: WorkerUpload, recorded: RecordedSize): Growth => {
   };
 };
 
-const report = (productionBuild: Build, previewBuild: Build | undefined, record: SizeRecord) => {
+const report = (
+  productionBuild: Build,
+  previewBuild: Build | undefined,
+  compared: SizeRecord | undefined,
+  unbuilt: ReadonlyArray<string>,
+  staleExcuses: ReadonlyArray<string>,
+) => {
   const uploads = productionBuild.uploads;
+  const record = compared ?? {};
   const failures = [...(previewBuild?.failures ?? []), ...productionBuild.failures];
   const grown = [...uploads.values()].flatMap((upload) => {
     const recorded = record[upload.worker];
@@ -142,19 +149,35 @@ const report = (productionBuild: Build, previewBuild: Build | undefined, record:
     const growth = growthOf(upload, recorded);
     return growth.added > growthLimit ? [growth] : [];
   });
-  const unrecorded = [...uploads.keys()].filter((worker) => record[worker] === undefined);
+  const unrecorded =
+    compared === undefined
+      ? []
+      : [...uploads.keys()].filter((worker) => record[worker] === undefined);
   const gone = Object.keys(record).filter((worker) => !uploads.has(worker));
   const measured: Array<Measured> = [...uploads.values()].map((upload) => {
-    const previewBytes = previewBuild?.uploads.get(upload.worker)?.bytes ?? 0;
-    const largest = Math.max(upload.bytes, previewBytes);
+    const previewUpload = previewBuild?.uploads.get(upload.worker);
+    const stages = [
+      { stage: productionBuild.stage, bytes: upload.bytes, budget: upload.budget },
+      ...(previewUpload === undefined || previewBuild === undefined
+        ? []
+        : [
+            { stage: previewBuild.stage, bytes: previewUpload.bytes, budget: previewUpload.budget },
+          ]),
+    ];
+    const tightest = stages.reduce((worst, current) =>
+      (current.budget - current.bytes) / current.budget <
+      (worst.budget - worst.bytes) / worst.budget
+        ? current
+        : worst,
+    );
+    const tightestRatio = (tightest.budget - tightest.bytes) / tightest.budget;
     return {
       worker: upload.worker,
-      budget: upload.budget,
-      bytes: largest,
-      stages: [
-        ...(upload.bytes === largest ? [productionBuild.stage] : []),
-        ...(previewBuild !== undefined && previewBytes === largest ? [previewBuild.stage] : []),
-      ],
+      budget: tightest.budget,
+      bytes: tightest.bytes,
+      stages: stages
+        .filter((entry) => (entry.budget - entry.bytes) / entry.budget === tightestRatio)
+        .map((entry) => entry.stage),
     };
   });
   const over = measured.filter((worker) => worker.bytes > worker.budget);
@@ -165,9 +188,13 @@ const report = (productionBuild: Build, previewBuild: Build | undefined, record:
   const lines = [
     "## Worker upload sizes",
     "",
-    "Built as `alchemy deploy` builds them, against the budgets in " +
-      "`apps/hosted/cloud/src/infrastructure/worker-build.ts` and the sizes recorded in " +
-      `\`${recordPath}\`. Headroom is for the larger build.`,
+    compared === undefined
+      ? "Built as `alchemy deploy` builds them with the apps platform off, against the budgets in " +
+        "`apps/hosted/cloud/src/infrastructure/worker-build.ts`. The sizes recorded in " +
+        `\`${recordPath}\` are for production's bundles with the apps platform on, so they are not compared.`
+      : "Built as `alchemy deploy` builds them, against the budgets in " +
+        "`apps/hosted/cloud/src/infrastructure/worker-build.ts` and the sizes recorded in " +
+        `\`${recordPath}\`. Headroom is for the tighter build.`,
     "",
     previewBuild === undefined
       ? `| Worker | \`${productionBuild.stage}\` | Change from recorded | Budget | Headroom |`
@@ -186,7 +213,7 @@ const report = (productionBuild: Build, previewBuild: Build | undefined, record:
         (previewBuild === undefined
           ? ""
           : `${previewUpload === undefined ? "n/a" : bytes(previewUpload.bytes)} | `) +
-        `${recorded === undefined || upload === undefined ? "not recorded" : signed(upload.bytes - recorded.bytes)}${growth} | ` +
+        `${compared === undefined ? "n/a" : recorded === undefined || upload === undefined ? "not recorded" : signed(upload.bytes - recorded.bytes)}${growth} | ` +
         `${bytes(worker.budget)} | ${signed(left)} (${percent(left / worker.budget)})${flag} |`,
     );
   }
@@ -209,6 +236,16 @@ const report = (productionBuild: Build, previewBuild: Build | undefined, record:
     }),
     "",
   );
+  if (unbuilt.length > 0)
+    lines.push(
+      "### Budgeted Workers this check did not build",
+      "",
+      "Every Worker with an upload budget in `worker-build.ts` must be built here from " +
+        "`deployableStack` (`src/infrastructure/deployable.ts`), or nothing holds it to that budget:",
+      "",
+      ...unbuilt.map((worker) => `- ${worker}`),
+      "",
+    );
   if (grown.length > 0 || unrecorded.length > 0)
     lines.push(
       `### Growth past ${bytes(growthLimit)} bytes`,
@@ -256,7 +293,17 @@ const report = (productionBuild: Build, previewBuild: Build | undefined, record:
     );
   if (failures.length > 0)
     lines.push("### Build failures", "", ...failures.map((failure) => `- ${failure}`), "");
-  return { markdown: lines.join("\n"), over, low, grown, unrecorded, gone, failures };
+  return {
+    markdown: lines.join("\n"),
+    over,
+    low,
+    grown,
+    unrecorded,
+    gone,
+    failures,
+    unbuilt,
+    staleExcuses,
+  };
 };
 
 const flag = (name: string) => {
@@ -264,46 +311,37 @@ const flag = (name: string) => {
   return index === -1 ? undefined : process.argv[index + 1];
 };
 
-const inspected = (
-  stage: string,
-  uploads: ReadonlyMap<string, WorkerUpload>,
-  failures: ReadonlyArray<string>,
-): Build => ({
-  stage,
-  uploads,
-  failures: [
-    ...failures,
-    ...[...uploads.values()].flatMap((upload) =>
-      Object.keys(upload.sources)
-        .filter((source) =>
-          localTestModules.some(([, hook]) => source.endsWith(`/infrastructure/${hook}`)),
-        )
-        .map(
-          (source) =>
-            `${stage} ${upload.worker}: uploads the local test hook ${source}, ` +
-            "which only an `alchemy dev` build may bundle",
-        ),
-    ),
-  ],
-});
+const coverageOf = (uploads: ReadonlyMap<string, WorkerUpload>, skip: boolean) => {
+  if (skip) return { unbuilt: [] as Array<string>, staleExcuses: [] as Array<string> };
+  const excused = new Set<string>(Object.keys(unmeasuredBudgetedWorkers));
+  return {
+    unbuilt: budgetedWorkers.filter((worker) => !uploads.has(worker) && !excused.has(worker)),
+    staleExcuses: [...excused].filter((worker) => uploads.has(worker)),
+  };
+};
 
-const build = (previewNumber: string | undefined) =>
+const build = (previewNumber: string | undefined, appsOff: boolean) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const directory = yield* path.fromFileUrl(workerUploadDirectory);
-    const { buildWorkers, preview, production } = yield* Effect.promise(
+    const { buildWorkers, preview, production, productionWithAppsOff } = yield* Effect.promise(
       () => import("./worker-builds.ts"),
     );
     const measure = (target: Target) =>
       Effect.gen(function* () {
         yield* fs.remove(directory, { recursive: true, force: true });
         const failures = yield* buildWorkers(target);
-        return inspected(target.stage, yield* readUploads(directory), failures);
+        return { stage: target.stage, uploads: yield* readUploads(directory), failures };
       });
     const previewBuild =
       previewNumber === undefined ? undefined : yield* measure(preview(Number(previewNumber)));
-    return { preview: previewBuild, production: yield* measure(production) };
+    const productionBuild = yield* measure(appsOff ? productionWithAppsOff : production);
+    return {
+      preview: previewBuild,
+      production: productionBuild,
+      ...coverageOf(productionBuild.uploads, appsOff),
+    };
   });
 
 const recording = () => {
@@ -356,7 +394,17 @@ const program = Effect.gen(function* () {
     return yield* new WorkerSizesFailed({
       message: "--preview builds a stage, and --uploads reads uploads already built; give one",
     });
+  const appsOff = process.argv.includes("--apps-off");
+  if (appsOff && (given !== undefined || previewNumber !== undefined))
+    return yield* new WorkerSizesFailed({
+      message:
+        "--apps-off builds production with the apps platform off; it takes neither --preview nor --uploads",
+    });
   const asked = recording();
+  if (appsOff && asked !== undefined)
+    return yield* new WorkerSizesFailed({
+      message: `--apps-off builds bundles production does not deploy, so their sizes cannot be recorded; run ${recordCommand} without it`,
+    });
   if (
     asked !== undefined &&
     (asked.worker === undefined ||
@@ -369,19 +417,57 @@ const program = Effect.gen(function* () {
     });
   const built =
     given === undefined
-      ? yield* build(previewNumber)
-      : { preview: undefined, production: inspected(given, yield* readUploads(given), []) };
+      ? yield* build(previewNumber, appsOff)
+      : yield* Effect.gen(function* () {
+          const uploads = yield* readUploads(given);
+          return {
+            preview: undefined,
+            production: { stage: given, uploads, failures: [] },
+            ...coverageOf(uploads, asked === undefined),
+          };
+        });
   if (built.production.uploads.size === 0 && built.production.failures.length === 0)
     return yield* new WorkerSizesFailed({
       message: `No Worker uploads in ${given ?? "the build's output"}`,
     });
-  if (asked?.worker !== undefined && asked.why !== undefined)
+  if (asked?.worker !== undefined && asked.why !== undefined) {
+    const overBudget = [...built.production.uploads.values()].filter(
+      (upload) => upload.bytes > upload.budget,
+    );
+    if (
+      built.production.failures.length > 0 ||
+      overBudget.length > 0 ||
+      built.unbuilt.length > 0 ||
+      built.staleExcuses.length > 0
+    ) {
+      const reasons = [
+        ...(built.production.failures.length > 0
+          ? [`Worker builds failed: ${built.production.failures.join("; ")}`]
+          : []),
+        ...(overBudget.length > 0
+          ? [`Over budget: ${overBudget.map((upload) => upload.worker).join(", ")}`]
+          : []),
+        ...built.unbuilt.map(
+          (worker) =>
+            `${worker} has an upload budget in src/infrastructure/worker-build.ts, but is missing from these uploads`,
+        ),
+        ...built.staleExcuses.map(
+          (worker) =>
+            `${worker} is present in these uploads; remove it from unmeasuredBudgetedWorkers in src/infrastructure/worker-build.ts`,
+        ),
+      ];
+      return yield* new WorkerSizesFailed({
+        message: `Refusing to update ${recordPath} from invalid or incomplete uploads: ${reasons.join(". ")}`,
+      });
+    }
     yield* writeRecord(built.production.uploads, yield* readRecord, asked.worker, asked.why);
-  const record = yield* readRecord;
-  const { markdown, over, low, grown, unrecorded, gone, failures } = report(
+  }
+  const { markdown, over, low, grown, unrecorded, gone, failures, unbuilt, staleExcuses } = report(
     built.production,
     built.preview,
-    record,
+    appsOff ? undefined : yield* readRecord,
+    built.unbuilt,
+    built.staleExcuses,
   );
   yield* Console.log(markdown);
   const summary = yield* Config.String("GITHUB_STEP_SUMMARY").pipe(Config.option);
@@ -411,6 +497,14 @@ const program = Effect.gen(function* () {
     ...gone.map(
       (worker) =>
         `${recordPath} records ${worker}, which this check no longer builds; record any Worker again to drop it`,
+    ),
+    ...unbuilt.map(
+      (worker) =>
+        `${worker} has an upload budget in src/infrastructure/worker-build.ts, but this check did not build it from deployableStack, so nothing holds it to that budget or to ${recordPath}`,
+    ),
+    ...staleExcuses.map(
+      (worker) =>
+        `${worker} is now built by deployableStack; remove it from unmeasuredBudgetedWorkers in src/infrastructure/worker-build.ts`,
     ),
   ];
   if (problems.length > 0) return yield* new WorkerSizesFailed({ message: problems.join(". ") });

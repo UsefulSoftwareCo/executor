@@ -17,9 +17,10 @@ import {
   type DeployRecord,
   type DeployRequest,
 } from "../contracts/deploy.ts";
-import { alchemyDeploy, workerScripts } from "./alchemy.ts";
+import { alchemyDeploy, analyticsDeploy, workerScripts } from "./alchemy.ts";
 import {
   buildBundles,
+  ensureCleanTree,
   hashDirectory,
   readManifest,
   repositoryRoot,
@@ -144,6 +145,21 @@ const deployOnce = (request: DeployRequest) =>
     }
 
     const root = yield* path.fromFileUrl(repositoryRoot);
+    const recordFailure = (error: DeployFailed) =>
+      Effect.gen(function* () {
+        const failed = yield* record({ outcome: "failed", failure: error.message });
+        yield* reportOutcome(failed, null, request.recordFile);
+        return yield* error;
+      });
+    const deployAnalytics = analyticsDeploy(request.stage).pipe(
+      Effect.mapError(
+        (error) =>
+          new DeployFailed({
+            phase: "deploy",
+            message: `the PostHog stack's deploy failed before the Workers deployed (${error.message})`,
+          }),
+      ),
+    );
     const { directory, source } = yield* phases
       .timed("bundles")(
         Effect.gen(function* () {
@@ -186,6 +202,8 @@ const deployOnce = (request: DeployRequest) =>
             );
             config.EXECUTOR_CLOUD_RELEASE_NOTES_FILE = notesFile;
           }
+          yield* ensureCleanTree;
+          yield* deployAnalytics;
           yield* buildBundles(
             { stage: request.stage, out: directory },
             { config, site: {} },
@@ -194,15 +212,7 @@ const deployOnce = (request: DeployRequest) =>
           return { directory, source: "built-at-deploy" as BundleSource };
         }),
       )
-      .pipe(
-        Effect.catchTag("DeployFailed", (error) =>
-          Effect.gen(function* () {
-            const failed = yield* record({ outcome: "failed", failure: error.message });
-            yield* reportOutcome(failed, null, request.recordFile);
-            return yield* error;
-          }),
-        ),
-      );
+      .pipe(Effect.catchTag("DeployFailed", recordFailure));
     const manifest = yield* readManifest(directory);
     if (manifest.tree !== tree || manifest.stage !== request.stage)
       return yield* new DeployRefused({
@@ -218,6 +228,8 @@ const deployOnce = (request: DeployRequest) =>
         message: `The site in ${directory} hashes to ${siteHash}, not the ${manifest.site.hash} its manifest records; the bundles lost or changed files on the way here.`,
       });
     yield* restoreGenerated(directory);
+    if (source === "prebuilt")
+      yield* deployAnalytics.pipe(Effect.catchTag("DeployFailed", recordFailure));
 
     const workers: Record<string, DeployedWorker> = {};
     const kept: Record<string, string> = {};

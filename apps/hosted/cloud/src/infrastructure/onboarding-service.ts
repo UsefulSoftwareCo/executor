@@ -59,18 +59,6 @@ export const cloudOnboarding = Effect.gen(function* () {
           Effect.provide(RuntimeContext.phantom),
           Effect.mapError(() => new OnboardingUnavailable()),
         ),
-      setup: (userId, organization) =>
-        service.pipe(
-          Effect.flatMap((onboarding) => onboarding.setup(userId, organization)),
-          Effect.provide(RuntimeContext.phantom),
-          Effect.mapError(() => new OnboardingUnavailable()),
-        ),
-      gate: (userId, organization, progress) =>
-        service.pipe(
-          Effect.flatMap((onboarding) => onboarding.gate(userId, organization, progress)),
-          Effect.provide(RuntimeContext.phantom),
-          Effect.mapError(() => new OnboardingUnavailable()),
-        ),
     }),
   );
 });

@@ -50,6 +50,23 @@
   - heading "Billing" [level=2]
   - text: Manage your plan and payment details.
   - link "Open billing" [disabled]
+  - heading "Publishing identity" [level=2]
+  - text: Signed package versions are published under this permanent DID. Verify a domain you control to publish them as @your-domain/name. Publisher DID
+  - textbox "Publisher DID": did:web:<loopback>:publishers:<id:1>
+  - button "Copy publisher did": Copy
+  - text: Package scopes
+  - list "Package scopes":
+    - listitem: "@<team-slug>.executor.community"
+  - text: Custom domain
+  - textbox "Custom domain" [disabled]:
+    - /placeholder: example.com or apps.example.com
+  - paragraph: Serve this DID as plain text at https://<your-domain>/.well-known/atproto-did, then verify. If that address already serves another DID, such as a Bluesky handle, use a subdomain like apps.example.com.
+  - text: File contents (text/plain)
+  - textbox "File contents (text/plain)": did:web:<loopback>:publishers:<id:1>
+  - button "Copy file contents (text/plain)": Copy
+  - paragraph: Ask an organization admin to verify a domain.
+  - paragraph: "Let your coding agent set this up: the prompt has this DID and the steps to serve it at https://<your-domain>/.well-known/atproto-did, claim the domain and publish signed versions with the Executor CLI."
+  - button "Copy prompt for your agent"
   - region "Organization members":
     - heading "Members 2" [level=2]
     - textbox "Search by name or email…"

@@ -77,36 +77,24 @@ export function SetupActions({ children }: { readonly children: ReactNode }) {
 export function SetupNext({
   done,
   label,
-  required = false,
-  hint,
   children,
 }: {
   readonly done: boolean;
   readonly label: string;
-  readonly required?: boolean;
-  readonly hint: string;
   readonly children: (content: ReactNode) => ReactElement;
 }) {
-  const content = (
-    <span className="grid">
-      <ForwardLabel shown={!done}>{required ? hint : "Skip for now"}</ForwardLabel>
-      <ForwardLabel shown={done}>{label}</ForwardLabel>
-    </span>
-  );
-  const forward = "ml-auto transition-[color,background-color,box-shadow,opacity] max-sm:flex-1";
-  if (!required)
-    return (
-      <Button variant={done ? "default" : "secondary"} className={forward} asChild>
-        {children(content)}
-      </Button>
-    );
-  return done ? (
-    <Button className={forward} asChild>
-      {children(content)}
-    </Button>
-  ) : (
-    <Button className={forward} disabled>
-      {content}
+  return (
+    <Button
+      variant={done ? "default" : "secondary"}
+      className="ml-auto transition-[color,background-color,box-shadow,opacity] max-sm:flex-1"
+      asChild
+    >
+      {children(
+        <span className="grid">
+          <ForwardLabel shown={!done}>Skip for now</ForwardLabel>
+          <ForwardLabel shown={done}>{label}</ForwardLabel>
+        </span>,
+      )}
     </Button>
   );
 }

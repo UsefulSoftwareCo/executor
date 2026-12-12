@@ -2,7 +2,7 @@
   authorization: Bearer <this organization's token>
 ← 200
   {
-    "version": "0.0.1-beta.151"
+    "version": "0.0.1-beta.153"
   }
 
 → POST /api/organizations/<organization>/apps/deploy
@@ -16,7 +16,7 @@
       },
       {
         "path": "package.json",
-        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.151\"\n  }\n}\n"
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.153\"\n  }\n}\n"
       },
       {
         "path": "skills/greeting/SKILL.md",
@@ -134,5 +134,77 @@
     "name": "farewell",
     "file": "SKILL.md",
     "message": "The app has no skill “farewell” with the file “SKILL.md”."
+  }
+
+→ POST /api/organizations/<organization>/apps/deploy
+  authorization: Bearer <this organization's token>
+  {
+    "name": "Atlas",
+    "files": [
+      {
+        "path": "index.ts",
+        "content": "import { defineApp, dynamicSkills } from \"apps\";\n\nexport default defineApp({}, {\n  dynamicSkills: dynamicSkills({\n    list: () => [{\n      name: \"atlas\",\n      description: \"An illustrated guide\",\n      files: [\n        { path: \"SKILL.md\", content: \"See [the appendix](appendix.md).\" },\n        ...Array.from({ length: 10 }, (_, i) => ({\n          path: \"chapter-\" + i + \".md\",\n          content: \"Chapter — \" + i + '\"\"\\r\\n'.repeat(475_000),\n        })),\n        { path: \"appendix.md\", content: \"The last page 📖\" },\n      ],\n    }],\n  }),\n});\n"
+      },
+      {
+        "path": "package.json",
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.153\"\n  }\n}\n"
+      }
+    ]
+  }
+← 200
+(repository is shown as <unsettled>: the server fills it in some time after the request that made or changed the app returns)
+  {
+    "id": "<id:5>",
+    "slug": "atlas",
+    "code": "<id:6>",
+    "repository": "<unsettled>",
+    "owner": "organization:<organization>",
+    "name": "Atlas",
+    "activeVersion": "<id:7>",
+    "activeDeployment": "<id:7>",
+    "copiedFrom": null,
+    "requirements": {
+      "capabilities": {
+        "skills": true,
+        "toolIndex": true,
+        "skillSources": true,
+        "scheduledTools": true,
+        "sharedDefinitions": true
+      },
+      "accounts": {}
+    },
+    "createdAt": "<time>"
+  }
+
+→ GET /api/organizations/<organization>/apps/<id:5>/skills/atlas?file=appendix.md
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "name": "atlas",
+    "description": "An illustrated guide",
+    "revision": "<id:8>",
+    "app": {
+      "id": "<id:5>",
+      "name": "Atlas",
+      "slug": "atlas"
+    },
+    "version": "<id:7>",
+    "deployment": "<id:7>",
+    "file": "appendix.md",
+    "content": "The last page 📖",
+    "files": [
+      "appendix.md",
+      "chapter-0.md",
+      "chapter-1.md",
+      "chapter-2.md",
+      "chapter-3.md",
+      "chapter-4.md",
+      "chapter-5.md",
+      "chapter-6.md",
+      "chapter-7.md",
+      "chapter-8.md",
+      "chapter-9.md",
+      "SKILL.md"
+    ]
   }
 

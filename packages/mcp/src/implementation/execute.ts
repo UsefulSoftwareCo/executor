@@ -180,7 +180,7 @@ const renderedDefinition = (schema: Tool.JsonSchema) => {
 };
 
 const reserved = ["__proto__", "prototype", "constructor"];
-function toolPath(name: string): string {
+export function toolPath(name: string): string {
   return name
     .split(".")
     .map((segment) => {

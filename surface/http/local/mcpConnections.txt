@@ -38,6 +38,7 @@ GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].tools|3
 GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].tools|3: closed object
 GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[]: closed object
 GET /dashboard/api/mcp/connections  200 application/json[].policy: closed object
+GET /dashboard/api/mcp/connections  200 application/json[].toolMode?: "optimized" | "per-app" | "all-tools" | "legacy"
 GET /dashboard/api/mcp/connections  200 application/json[].updatedAt: string
 GET /dashboard/api/mcp/connections  200 application/json[].url: string
 GET /dashboard/api/mcp/connections  200 application/json[]: closed object
@@ -84,6 +85,7 @@ POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].tools|3.
 POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].tools|3: closed object
 POST /dashboard/api/mcp/connections  200 application/json.policy.apps[]: closed object
 POST /dashboard/api/mcp/connections  200 application/json.policy: closed object
+POST /dashboard/api/mcp/connections  200 application/json.toolMode?: "optimized" | "per-app" | "all-tools" | "legacy"
 POST /dashboard/api/mcp/connections  200 application/json.updatedAt: string
 POST /dashboard/api/mcp/connections  200 application/json.url: string
 POST /dashboard/api/mcp/connections  200 application/json: closed object
@@ -122,6 +124,7 @@ POST /dashboard/api/mcp/connections  body application/json.apps[].tools|3: close
 POST /dashboard/api/mcp/connections  body application/json.apps[]: closed object
 POST /dashboard/api/mcp/connections  body application/json.id: string (pattern "^[A-Za-z0-9_-]{1,64}$")
 POST /dashboard/api/mcp/connections  body application/json.name: string (pattern "\\S", minLength 1, maxLength 80)
+POST /dashboard/api/mcp/connections  body application/json.toolMode?: "optimized" | "per-app" | "all-tools" | "legacy"
 POST /dashboard/api/mcp/connections  body application/json: closed object
 POST /dashboard/api/mcp/connections  endpoint mcpConnections.create
 POST /dashboard/api/mcp/connections  error 400: ConnectionAccessInvalid | RequestInvalid
@@ -178,6 +181,7 @@ PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps
 PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].tools|3: closed object
 PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[]: closed object
 PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy: closed object
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.toolMode?: "optimized" | "per-app" | "all-tools" | "legacy"
 PUT /dashboard/api/mcp/connections/:connection  200 application/json.updatedAt: string
 PUT /dashboard/api/mcp/connections/:connection  200 application/json.url: string
 PUT /dashboard/api/mcp/connections/:connection  200 application/json: closed object
@@ -215,6 +219,7 @@ PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].too
 PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].tools|3: closed object
 PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[]: closed object
 PUT /dashboard/api/mcp/connections/:connection  body application/json.name: string (pattern "\\S", minLength 1, maxLength 80)
+PUT /dashboard/api/mcp/connections/:connection  body application/json.toolMode?: "optimized" | "per-app" | "all-tools" | "legacy"
 PUT /dashboard/api/mcp/connections/:connection  body application/json: closed object
 PUT /dashboard/api/mcp/connections/:connection  endpoint mcpConnections.update
 PUT /dashboard/api/mcp/connections/:connection  error 400: ConnectionAccessInvalid | RequestInvalid

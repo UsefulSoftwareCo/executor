@@ -21,12 +21,6 @@ POST /api/onboarding/create  200 application/json|1.organizations[].logo: string
 POST /api/onboarding/create  200 application/json|1.organizations[].name: string
 POST /api/onboarding/create  200 application/json|1.organizations[].slug: string (minLength 1)
 POST /api/onboarding/create  200 application/json|1.organizations[]: closed object
-POST /api/onboarding/create  200 application/json|1.setup?.enrolled: boolean
-POST /api/onboarding/create  200 application/json|1.setup?.order: "accounts_first" | "assistant_first"
-POST /api/onboarding/create  200 application/json|1.setup?.skip.enrolled: boolean
-POST /api/onboarding/create  200 application/json|1.setup?.skip.variant: "skippable" | "required"
-POST /api/onboarding/create  200 application/json|1.setup?.skip: closed object
-POST /api/onboarding/create  200 application/json|1.setup?: closed object
 POST /api/onboarding/create  200 application/json|1.status: "ready"
 POST /api/onboarding/create  200 application/json|1: closed object
 POST /api/onboarding/create  200 application/json|2.invitation: string
@@ -38,7 +32,6 @@ POST /api/onboarding/create  body application/json.logo: string | null | closed 
 POST /api/onboarding/create  body application/json.logo|3.bytes: string (maxLength 2796204)
 POST /api/onboarding/create  body application/json.logo|3: closed object
 POST /api/onboarding/create  body application/json.name: string (pattern "\\S", minLength 1, maxLength 120)
-POST /api/onboarding/create  body application/json.next?: "setup"
 POST /api/onboarding/create  body application/json: closed object
 POST /api/onboarding/create  endpoint onboarding.create
 POST /api/onboarding/create  error 400: RequestInvalid | TeamDetailsInvalid

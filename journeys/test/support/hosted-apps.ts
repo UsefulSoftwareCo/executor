@@ -22,6 +22,12 @@ const signedIn = (person: HostedPerson) =>
     return { api, organization, version: release.version };
   });
 
+export const publisherDid = (person: HostedPerson) =>
+  Effect.gen(function* () {
+    const { api, organization } = yield* signedIn(person);
+    return (yield* api.appManagement.publisher({ params: { organization } })).did;
+  });
+
 const asFiles = (files: Readonly<Record<string, string>>) => {
   const [first, ...rest] = Object.entries(files).map(([path, content]) => ({ path, content }));
   if (first === undefined) throw new Error("an app's source needs at least one file");
@@ -146,14 +152,6 @@ export const agentRuns = (person: HostedPerson, code: string) =>
       return yield* session.callTool("execute", { code });
     }),
   ).pipe(Effect.orDie);
-
-export const removeEveryApp = (person: HostedPerson) =>
-  Effect.gen(function* () {
-    const { api, organization } = yield* signedIn(person);
-    const apps = yield* api.appManagement.list({ params: { organization } });
-    for (const app of apps) yield* api.apps.remove({ params: { organization, app: app.id } });
-    return apps.length;
-  }).pipe(Effect.orDie);
 
 export const appNames = (person: HostedPerson) =>
   Effect.gen(function* () {

@@ -80,7 +80,7 @@ export function Passkeys() {
             loading={adding.waiting}
             onClick={async () => {
               setError(undefined);
-              const result = await add("Passkey");
+              const result = await add();
               if (Exit.isFailure(result))
                 setError("Passkey was not added. Try again on a device that supports passkeys.");
             }}

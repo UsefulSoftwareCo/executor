@@ -1,14 +1,19 @@
 import * as Cloudflare from "alchemy/Cloudflare";
 import { Effect, Option, Schema } from "effect";
-import { HttpServerRequest, HttpServerResponse } from "effect/http";
+import { FetchHttpClient, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { requestTiming } from "@executor-js/telemetry/http";
 import { iconProblem } from "./implementation/app-card-icon.ts";
 import {
   ListingUnavailable,
   listingDisplay,
   listingRoute,
+  profileRoute,
+  publisherCard,
+  publisherRevision,
   readListing,
   readListingIcon,
+  readPublisher,
+  type RegistryReader,
   type ServiceBinding,
 } from "./implementation/public-listing.ts";
 import { Api } from "./infrastructure/api-worker.ts";
@@ -17,7 +22,6 @@ import { cloudApiOrigin } from "./infrastructure/stage.ts";
 import { cloudObservability } from "./infrastructure/telemetry.ts";
 import { workerBuild } from "./infrastructure/worker-build.ts";
 import { workerCode } from "./infrastructure/deploy-bundles.ts";
-import { identityBindings } from "./infrastructure/release.ts";
 
 const Environment = Schema.Struct({ EXECUTOR_API_ORIGIN: Schema.String });
 const Binding = Schema.declare(
@@ -28,7 +32,8 @@ const Binding = Schema.declare(
     typeof value.fetch === "function",
 );
 
-const cardDesignRevision = 1;
+const cardDesignRevision = 2;
+const publisherCardDesignRevision = 2;
 
 class CardUnavailable extends Schema.TaggedError<CardUnavailable>()("CardUnavailable", {}) {}
 
@@ -54,6 +59,64 @@ const digest = (text: string) =>
 const unavailable = (status: number, text: string) =>
   HttpServerResponse.text(text, { status, headers: { "cache-control": "no-store" } });
 
+const registryReader = Effect.gen(function* () {
+  const environment = yield* Cloudflare.WorkerEnvironment;
+  const { EXECUTOR_API_ORIGIN: origin } = yield* Schema.decodeUnknownEffect(Environment)(
+    environment,
+  ).pipe(Effect.orDie);
+  const api = yield* Schema.decodeUnknownEffect(Binding)(environment[Api.LogicalId]).pipe(
+    Effect.orDie,
+  );
+  return { api, origin } satisfies RegistryReader;
+});
+
+const drawCard = (draw: () => Promise<Uint8Array>) =>
+  Effect.tryPromise({ try: draw, catch: () => new CardUnavailable() }).pipe(
+    Effect.withSpan("site.app_card.render"),
+  );
+
+const cachedCard = <E, R>(key: string, draw: Effect.Effect<Uint8Array, E, R>) =>
+  Effect.gen(function* () {
+    const cache = yield* cacheStep("open", () => caches.open("executor-app-cards-v1"));
+    const hit = Option.isNone(cache)
+      ? Option.none()
+      : Option.flatMap(
+          yield* cacheStep("read", () => cache.value.match(key)),
+          Option.fromNullishOr,
+        );
+    yield* Effect.annotateCurrentSpan(
+      "executor.app_card.cache",
+      Option.isSome(hit) ? "hit" : "miss",
+    );
+    const cached = Option.isNone(hit)
+      ? Option.none()
+      : yield* cacheStep("read", () => hit.value.arrayBuffer());
+    if (Option.isSome(cached)) return new Uint8Array(cached.value);
+    const drawn = yield* draw;
+    if (Option.isSome(cache))
+      yield* cacheStep("write", () =>
+        cache.value.put(
+          key,
+          new Response(new Uint8Array(drawn), {
+            headers: {
+              "content-type": "image/png",
+              "cache-control": "public, max-age=31536000",
+            },
+          }),
+        ),
+      );
+    return drawn;
+  });
+
+const pngResponse = (png: Uint8Array, versioned: boolean) =>
+  HttpServerResponse.uint8Array(png, {
+    contentType: "image/png",
+    headers: {
+      "cache-control": versioned ? "public, max-age=86400" : "public, max-age=300",
+      "x-content-type-options": "nosniff",
+    },
+  });
+
 export default AppCards.make(
   Effect.gen(function* () {
     if (globalThis.__ALCHEMY_RUNTIME__) return { main: import.meta.url };
@@ -63,7 +126,6 @@ export default AppCards.make(
       ...(yield* cloudObservability),
       compatibility: { date: "2026-09-08", flags: ["nodejs_compat", "no_brotli_content_encoding"] },
       env: {
-        ...(yield* identityBindings("AppCards")),
         EXECUTOR_API_ORIGIN: yield* cloudApiOrigin.pipe(Effect.orDie),
       },
     };
@@ -74,84 +136,76 @@ export default AppCards.make(
       fetch: Effect.gen(function* () {
         const request = yield* HttpServerRequest.HttpServerRequest;
         const url = new URL(request.originalUrl);
-        const route = listingRoute(url.pathname);
-        if (
-          (request.method !== "GET" && request.method !== "HEAD") ||
-          Option.isNone(route) ||
-          !route.value.card
-        )
-          return unavailable(404, "Not found.");
-        const environment = yield* Cloudflare.WorkerEnvironment;
-        const { EXECUTOR_API_ORIGIN: origin } = yield* Schema.decodeUnknownEffect(Environment)(
-          environment,
-        ).pipe(Effect.orDie);
-        const api = yield* Schema.decodeUnknownEffect(Binding)(environment[Api.LogicalId]).pipe(
-          Effect.orDie,
-        );
-        const reader = { api, origin };
-        const found = yield* readListing(reader, route.value.name);
-        if (Option.isNone(found)) return unavailable(404, "No app is published under this name.");
-        const publication = found.value;
-        const icon = yield* readListingIcon(reader, publication);
-        const card = {
-          ...listingDisplay(publication),
-          description: publication.description,
-          icon: Option.getOrUndefined(icon),
-        };
-        const key = `https://app-cards.internal/${cardDesignRevision}/${encodeURIComponent(publication.name)}/${publication.commit}/${yield* digest(card.icon ?? "")}`;
-        const cache = yield* cacheStep("open", () => caches.open("executor-app-cards-v1"));
-        const hit = Option.isNone(cache)
-          ? Option.none()
-          : Option.flatMap(
-              yield* cacheStep("read", () => cache.value.match(key)),
-              Option.fromNullishOr,
-            );
-        yield* Effect.annotateCurrentSpan(
-          "executor.app_card.cache",
-          Option.isSome(hit) ? "hit" : "miss",
-        );
-        const cached = Option.isNone(hit)
-          ? Option.none()
-          : yield* cacheStep("read", () => hit.value.arrayBuffer());
-        const png = Option.isSome(cached)
-          ? new Uint8Array(cached.value)
-          : yield* Effect.gen(function* () {
-              const problem = iconProblem(card.icon);
+        const listing = listingRoute(url.pathname);
+        const profile = profileRoute(url.pathname);
+        const read = request.method === "GET" || request.method === "HEAD";
+        if (read && Option.isSome(listing) && listing.value.card) {
+          const reader = yield* registryReader;
+          const found = yield* readListing(reader, listing.value.name);
+          if (Option.isNone(found)) return unavailable(404, "No app is published under this name.");
+          const published = found.value;
+          const icon = yield* readListingIcon(reader, published).pipe(
+            Effect.provide(FetchHttpClient.layer),
+          );
+          const card = {
+            ...listingDisplay(published),
+            description: published.description,
+            icon: Option.getOrUndefined(icon),
+          };
+          const problem = iconProblem(card.icon);
+          const png = yield* cachedCard(
+            `https://app-cards.internal/${cardDesignRevision}/${encodeURIComponent(published.name)}/${published.cid}/${yield* digest(card.icon ?? "")}`,
+            Effect.gen(function* () {
               if (problem !== undefined)
                 yield* Effect.logWarning("App card draws its initial in place of the icon", {
                   problem,
                 });
-              const drawn = yield* Effect.tryPromise({
-                try: () =>
-                  import("./implementation/app-card.ts").then(({ renderAppCard }) =>
-                    renderAppCard(card),
-                  ),
-                catch: () => new CardUnavailable(),
-              }).pipe(Effect.withSpan("site.app_card.render"));
-              if (Option.isSome(cache))
-                yield* cacheStep("write", () =>
-                  cache.value.put(
-                    key,
-                    new Response(new Uint8Array(drawn), {
-                      headers: {
-                        "content-type": "image/png",
-                        "cache-control": "public, max-age=31536000",
-                      },
-                    }),
-                  ),
-                );
-              return drawn;
-            });
-        return HttpServerResponse.uint8Array(png, {
-          contentType: "image/png",
-          headers: {
-            "cache-control":
-              url.searchParams.get("v") === publication.commit
-                ? "public, max-age=86400"
-                : "public, max-age=300",
-            "x-content-type-options": "nosniff",
-          },
-        });
+              return yield* drawCard(() =>
+                import("./implementation/app-card.ts").then(({ renderAppCard }) =>
+                  renderAppCard(card),
+                ),
+              );
+            }),
+          );
+          return pngResponse(png, url.searchParams.get("v") === published.cid);
+        }
+        if (read && Option.isSome(profile) && profile.value.card) {
+          const reader = yield* registryReader;
+          const handle = profile.value.handle;
+          const listings = yield* readPublisher(reader, handle);
+          if (listings.length === 0)
+            return unavailable(404, "No apps are published under this handle.");
+          const summary = publisherCard(handle, listings);
+          const apps = yield* Effect.forEach(
+            summary.apps,
+            ({ listing: app, title }) =>
+              readListingIcon(reader, app).pipe(
+                Effect.provide(FetchHttpClient.layer),
+                Effect.catchTag("ListingUnavailable", (error) =>
+                  Effect.logWarning(
+                    "Publisher card draws an app's initial: its icon is unavailable",
+                    {
+                      status: error.status,
+                    },
+                  ).pipe(Effect.as(Option.none<string>())),
+                ),
+                Effect.map((icon) => ({ title, icon: Option.getOrUndefined(icon) })),
+              ),
+            { concurrency: 4 },
+          );
+          const card = { handle: summary.handle, kind: summary.kind, count: summary.count, apps };
+          const revision = publisherRevision(listings);
+          const png = yield* cachedCard(
+            `https://app-cards.internal/publisher/${publisherCardDesignRevision}/${encodeURIComponent(handle)}/${revision}/${yield* digest(apps.map((app) => app.icon ?? "").join("\n"))}`,
+            drawCard(() =>
+              import("./implementation/app-card.ts").then(({ renderPublisherCard }) =>
+                renderPublisherCard(card),
+              ),
+            ),
+          );
+          return pngResponse(png, url.searchParams.get("v") === revision);
+        }
+        return unavailable(404, "Not found.");
       }).pipe(
         Effect.catchTags({
           ListingUnavailable: (error: ListingUnavailable) =>

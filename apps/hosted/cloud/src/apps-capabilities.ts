@@ -19,12 +19,10 @@ interface CapabilitiesEnvironment {
   readonly ASSETS: AssetsLike;
   readonly APPS_ACCOUNTS?: AccountsAnswerer;
   readonly APPS_HOST_AUTH?: string;
-  readonly VENDOR_ASSETS_HIDDEN_FOR_TEST?: string;
-  readonly PURGE_REFUSED_FOR_TEST?: string;
 }
 
 const accountPath =
-  /^\/apps\/[^/]+\/(accounts\/(token|owners|list|rejected)|settings\/read|events\/(due|start|result)|app-events\/record)$/u;
+  /^\/apps\/[^/]+\/(accounts\/(token|owners|list|rejected)|settings\/read|events\/(due|start|release|result)|app-events\/record)$/u;
 
 const handlers = new WeakMap<object, (request: Request) => Promise<Response>>();
 
@@ -33,13 +31,8 @@ const handlerFor = (env: CapabilitiesEnvironment) => {
   if (known !== undefined) return known;
   const stores = {
     builds: r2BuildStore(env.STORE),
-    vendor: keptVendorSets(
-      env.STORE,
-      env.VENDOR_ASSETS_HIDDEN_FOR_TEST === "true" ? undefined : env.ASSETS,
-    ),
-    files: r2FileStore(env.FILES, defaultFileLimits, {
-      purgeRefusedForTest: env.PURGE_REFUSED_FOR_TEST === "true",
-    }),
+    vendor: keptVendorSets(env.STORE, env.ASSETS),
+    files: r2FileStore(env.FILES, defaultFileLimits),
   };
   const handler = HttpEffect.toWebHandler(
     controlHandler(stores, withoutAccountsRoute).pipe(

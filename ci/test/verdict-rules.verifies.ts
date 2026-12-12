@@ -36,7 +36,7 @@ export default {
     },
     "one-entry-per-cause": {
       title:
-        "a failure prints one entry per cause, a machine whose journeys did not run as one, at most twenty, and one line for every pending admission; a pass prints the same few lines however much ran",
+        "a failure prints one entry per cause, a machine whose journeys did not run as one, and at most twenty; a pass prints the same few lines however much ran",
       invariant: "verdict-one-entry-per-cause",
     },
     "no-fail-without-a-cause": {

@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import { journey } from "../src/implementation/harness.ts";
 import { addCloud, promptCloud, refusedCloud } from "../src/journeys/passkeys.ts";
 import { openSignedIn } from "./support/hosted.ts";
-import { signUpInBrowser, virtualAuthenticator } from "./support/people.ts";
+import { savedPasskeyUserNames, signUpInBrowser, virtualAuthenticator } from "./support/people.ts";
 
 journey(promptCloud, ({ web, hosted }) =>
   Effect.gen(function* () {
@@ -38,7 +38,7 @@ journey(refusedCloud, ({ web, hosted }) =>
 
 journey(addCloud, ({ web, hosted }) =>
   Effect.gen(function* () {
-    yield* virtualAuthenticator(web, true);
+    const device = yield* virtualAuthenticator(web, true);
     yield* openSignedIn(web, hosted, "/account/security");
     yield* web.act("add a passkey", async (page) => {
       await page.getByRole("button", { name: "Add passkey" }).click();
@@ -50,5 +50,6 @@ journey(addCloud, ({ web, hosted }) =>
     });
     const added = yield* web.checkpoint("added");
     expect(added).toContain('button "Remove Passkey"');
+    expect(yield* savedPasskeyUserNames(web, device)).toEqual([hosted.email]);
   }),
 );

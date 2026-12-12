@@ -24,5 +24,3 @@ export const revalidated = <A extends Atom.Atom<AsyncResult.AsyncResult<unknown,
     revalidateOnFocus: "always",
     focusSignal: pageFocus,
   });
-
-export const refreshedOnFocus = Atom.makeRefreshOnSignal(pageFocus);

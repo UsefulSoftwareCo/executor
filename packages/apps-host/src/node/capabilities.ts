@@ -31,6 +31,7 @@ const OwnersCall = Schema.Struct({ name: Schema.String });
 const ListCall = Schema.Struct({ name: Schema.String, owner: Owner });
 const RejectedCall = Schema.Struct({ account: Ref, token: Schema.String });
 const EventStart = Schema.Struct({ id: Schema.String });
+const EventRelease = Schema.Struct({ id: Schema.String, claim: Schema.String });
 const Profile = Schema.Union([
   Schema.Struct({
     status: Schema.Literal("ok"),
@@ -52,6 +53,7 @@ const Profile = Schema.Union([
 ]);
 const EventResult = Schema.Struct({
   id: Schema.String,
+  claim: Schema.String,
   result: Schema.Union([
     Schema.Struct({ ok: Schema.Literal(true), profile: Schema.optionalKey(Profile) }),
     Schema.Struct({
@@ -63,7 +65,7 @@ const EventResult = Schema.Struct({
 });
 
 const route =
-  /^\/apps\/([^/]+)\/(accounts\/(token|owners|list|rejected)|settings\/read|events\/(due|start|result)|app-events\/(record))$/u;
+  /^\/apps\/([^/]+)\/(accounts\/(token|owners|list|rejected)|settings\/read|events\/(due|start|release|result)|app-events\/(record))$/u;
 
 const notRecorded = (message: string) =>
   HttpServerResponse.jsonUnsafe({ ok: false, error: { reason: "Unavailable", message } });
@@ -123,9 +125,13 @@ export const capabilityRoute = (options: {
             const call = yield* Schema.decodeUnknownEffect(EventStart)(body);
             return yield* options.events.start(app, call.id);
           }
+          if (match[4] === "release") {
+            const call = yield* Schema.decodeUnknownEffect(EventRelease)(body);
+            return yield* options.events.release(app, call.id, call.claim);
+          }
           if (match[4] === "result") {
             const call = yield* Schema.decodeUnknownEffect(EventResult)(body);
-            return yield* options.events.result(app, call.id, call.result);
+            return yield* options.events.result(app, call.id, call.result, call.claim);
           }
           return yield* options.settings.read(app);
       }
@@ -162,6 +168,7 @@ export const withoutAccountsRoute = Effect.gen(function* () {
   if (match[3] !== undefined) return HttpServerResponse.jsonUnsafe(notHere);
   if (match[4] === "due") return HttpServerResponse.jsonUnsafe({ events: [], next: null });
   if (match[4] === "start") return HttpServerResponse.jsonUnsafe({ deliver: false });
+  if (match[4] === "release") return HttpServerResponse.jsonUnsafe({ released: false });
   if (match[4] === "result") return HttpServerResponse.jsonUnsafe({ next: null });
   return HttpServerResponse.jsonUnsafe({
     ok: true,

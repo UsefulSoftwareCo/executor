@@ -1,4 +1,3 @@
-import { defaultKeyHasher } from "@better-auth/api-key";
 import {
   AccountId,
   AppId,
@@ -11,7 +10,7 @@ import { Effect, Option, Redacted, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { CurrentUserId } from "../contracts/auth.ts";
 import { OrganizationId } from "../contracts/organization.ts";
-import { managedAccountKey } from "./api-keys.ts";
+import { hashApiKey, managedAccountKey } from "./api-key-tokens.ts";
 import { managedKeyEligible } from "./managed-key-eligibility.ts";
 
 const Recorded = Schema.Struct({
@@ -63,7 +62,7 @@ export const renewManagedExecutorKey =
       const instance = yield* executor;
       const verified = yield* requireVerifiedEmail;
       const hash = yield* Effect.tryPromise({
-        try: () => defaultKeyHasher(token),
+        try: () => hashApiKey(token),
         catch: () => new StorageError(),
       });
       return yield* instance[StorageHost]

@@ -9,6 +9,7 @@ import { Option } from "effect";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { DeleteOrganization } from "../components/delete-organization.tsx";
 import { SsoSettings } from "../components/sso-settings.tsx";
+import { PublishingIdentitySettings } from "../components/publishing-identity-settings.tsx";
 import { BillingSettings } from "../components/billing-settings.tsx";
 import { memberLimitAtom } from "../../contracts/billing.ts";
 
@@ -52,9 +53,12 @@ function CloudOrganizationPage() {
           id: "security",
           label: "Security",
           content: (
-            <Suspense fallback={null}>
-              <SsoSettings />
-            </Suspense>
+            <>
+              <Suspense fallback={null}>
+                <SsoSettings />
+              </Suspense>
+              <PublishingIdentitySettings />
+            </>
           ),
         },
       ]}

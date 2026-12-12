@@ -7,11 +7,7 @@ export const feature: Feature = {
   summary:
     "A first-run guide for a new organization: connect your assistant, connect your accounts, and send a first prompt.",
   reaches: [
-    reach(
-      "cloud-web",
-      ["After creating a team", "Setup"],
-      [orgRoute("/setup"), orgApi("GET", "/setup"), orgApi("GET", "/setup/gate")],
-    ),
+    reach("cloud-web", ["After creating a team", "Setup"], [orgRoute("/setup")]),
     ...hosted(
       ["Setup", "Connect your assistant", "Add the MCP server", "Send your first prompt"],
       [orgRoute("/setup/assistant"), orgApi("GET", "/mcp-connections")],

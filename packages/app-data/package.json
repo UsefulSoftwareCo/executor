@@ -4,7 +4,6 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts",
     "./contracts": "./src/contracts/database.ts",
     "./worker-bundle": "./src/contracts/worker-bundle.ts",
     "./cloudflare": "./src/cloudflare.ts",
@@ -13,10 +12,9 @@
   },
   "dependencies": {
     "@executor-js/app-cache": "workspace:*",
-    "effect": "4.1.4"
+    "effect": "4.2.1"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20260729.1",
-    "@effect/platform-node": "4.1.4"
+    "@cloudflare/workers-types": "5.20260729.1"
   }
 }

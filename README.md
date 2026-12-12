@@ -91,7 +91,7 @@ export default defineApp(
 ```
 
 Declare the accounts it needs and Executor asks the person using it to connect
-them. Read [Author an app](apps/docs/content/author-an-app.md) for accounts,
+them. Read [Build an app](apps/docs/content/author-an-app.md) for accounts,
 approvals, stored data and deploying. Or skip the reading and ask your agent to
 build one: it can read the same guide through the `skills` tool.
 

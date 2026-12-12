@@ -33,14 +33,11 @@ export const TestStageDomainCleanup = () =>
             if (!stage.startsWith("test-")) return yield* native.delete(input);
             const account = yield* Config.NonEmptyString("CLOUDFLARE_ACCOUNT_ID");
             const token = yield* Config.Redacted("CLOUDFLARE_API_TOKEN");
-            const api = yield* Config.String("TEST_STAGE_CLOUDFLARE_API").pipe(
-              Config.withDefault("https://api.cloudflare.com"),
-            );
             const http = yield* HttpClient.HttpClient;
             const content = http
               .execute(
                 HttpClientRequest.get(
-                  `${api}/client/v4/accounts/${encodeURIComponent(account)}/workers/scripts/${encodeURIComponent(input.olds.workerName)}/content/v2`,
+                  `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/workers/scripts/${encodeURIComponent(input.olds.workerName)}/content/v2`,
                 ).pipe(HttpClientRequest.bearerToken(token)),
               )
               .pipe(Effect.mapError(() => new PlaceholderCheckFailed()));

@@ -1,7 +1,7 @@
 /**
  * The build step for a new-format app, as the platform runs it: bundle the
  * app's `index.ts` with its own Effect and this package's runtime wrapper into
- * one ES module whose `App` export is the Durable Object class the host loads.
+ * one ES module whose default export is the stateless `WorkerEntrypoint` the host loads.
  *
  * `platform: "browser"` keeps Node built-ins out, as the worker bundler would.
  *
@@ -50,15 +50,9 @@ export const buildApp = async (appDir: string, outFile: string) => {
       ...(process.env.APPS_RUNNER_STORAGE === undefined
         ? {}
         : { runnerStorage: process.env.APPS_RUNNER_STORAGE }),
-      ...(process.env.APPS_SHARDS === undefined
+      ...(process.env.APPS_WAKE_BUDGET_MS === undefined
         ? {}
-        : { shardsPerGroup: Number(process.env.APPS_SHARDS) }),
-      ...(process.env.APPS_STARTUP_MS === undefined
-        ? {}
-        : { startupMs: Number(process.env.APPS_STARTUP_MS) }),
-      ...(process.env.APPS_JOB_GUARD === undefined
-        ? {}
-        : { jobGuard: process.env.APPS_JOB_GUARD === "1" }),
+        : { wakeBudgetMs: Number(process.env.APPS_WAKE_BUDGET_MS) }),
     },
   });
 

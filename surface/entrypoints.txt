@@ -25,7 +25,11 @@ cli executor apps install  publishing.install-published
 cli executor apps list  apps.browse-apps, sign-in.cli-sign-in
 cli executor apps login  sign-in.cli-sign-in
 cli executor apps publish  publishing.publish
+cli executor apps publish-version  publishing.signed-packages
 cli executor apps published  publishing.publish
+cli executor apps publisher  publishing.signed-packages
+cli executor apps publisher claim  publishing.signed-packages
+cli executor apps publisher unclaim  publishing.signed-packages
 cli executor apps skills  skills.fork-apps-skills
 cli executor apps source  apps.source
 cli executor apps unpublish  publishing.publish
@@ -79,6 +83,7 @@ http cloud * /mcp/toolkits/:toolkit  connections.legacy-urls
 http cloud * /org/:organization/mcp  connections.authorize-client
 http cloud DELETE /api/organizations/:organization  organizations.delete-organization
 http cloud DELETE /api/organizations/:organization/accounts/:account  accounts.manage-account
+http cloud DELETE /api/organizations/:organization/app-packages/publisher/domain  publishing.signed-packages
 http cloud DELETE /api/organizations/:organization/apps/:app  apps.delete-app
 http cloud DELETE /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  accounts.app-accounts
 http cloud DELETE /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  accounts.app-accounts
@@ -91,6 +96,8 @@ http cloud DELETE /api/organizations/:organization/webhook-setup/:app/:subscript
 http cloud DELETE /api/user  profile.delete-account
 http cloud GET /  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http cloud GET /.well-known/agent-skills/*  not a feature, discovery: The Agent Skills index an agent reads to find the Executor app's skills; skills.read-skills is the feature.
+http cloud GET /.well-known/atproto-did  publishing.signed-packages
+http cloud GET /.well-known/did.json  publishing.signed-packages
 http cloud GET /.well-known/executor  not a feature, health: Server identity and health checks.
 http cloud GET /.well-known/oauth-authorization-server  connections.authorize-client
 http cloud GET /.well-known/oauth-authorization-server/api/auth  not a feature, discovery: OAuth metadata an MCP or API client reads before signing in; connections.authorize-client is the feature.
@@ -123,6 +130,10 @@ http cloud GET /api/oauth/client-id-metadata/*  connections.legacy-urls
 http cloud GET /api/onboarding/icons/:owner/:key  organizations.create-organization
 http cloud GET /api/organizations/:organization/access  organizations.switch-organization
 http cloud GET /api/organizations/:organization/accounts/:account  accounts.browse-accounts
+http cloud GET /api/organizations/:organization/app-packages  publishing.signed-packages
+http cloud GET /api/organizations/:organization/app-packages/bundle  publishing.signed-packages
+http cloud GET /api/organizations/:organization/app-packages/publisher  publishing.signed-packages
+http cloud GET /api/organizations/:organization/app-packages/resolve  publishing.signed-packages
 http cloud GET /api/organizations/:organization/app-publications  publishing.publish
 http cloud GET /api/organizations/:organization/app-publications/published  publishing.publish
 http cloud GET /api/organizations/:organization/apps  apps.browse-apps
@@ -186,8 +197,6 @@ http cloud GET /api/organizations/:organization/removal  organizations.delete-or
 http cloud GET /api/organizations/:organization/resources  apps.app-access
 http cloud GET /api/organizations/:organization/scheduled-runs  approvals.scheduled-run-approvals
 http cloud GET /api/organizations/:organization/scheduled-runs/:run/approval  approvals.scheduled-run-approvals
-http cloud GET /api/organizations/:organization/setup  organizations.setup
-http cloud GET /api/organizations/:organization/setup/gate  organizations.setup
 http cloud GET /api/organizations/:organization/task-insights-settings  activity.fork-task-insights
 http cloud GET /api/organizations/:organization/tasks  activity.fork-task-insights
 http cloud GET /api/organizations/:organization/tasks/detail  activity.fork-task-insights
@@ -196,11 +205,16 @@ http cloud GET /api/organizations/:organization/tool-calls/filters  activity.too
 http cloud GET /api/organizations/:organization/usage  activity.fork-usage-insights
 http cloud GET /api/organizations/:organization/webhook-setup/:app/:subscription  automation.webhook-setup
 http cloud GET /api/registry/apps  publishing.app-directory
+http cloud GET /api/registry/catalog-readme  publishing.app-directory
+http cloud GET /api/registry/explore  publishing.signed-packages
 http cloud GET /api/registry/file  publishing.app-directory
 http cloud GET /api/registry/icon  not a feature, asset: A listing's icon as an image, which its public page's preview card draws; publishing.app-directory is the feature.
+http cloud GET /api/registry/package  publishing.signed-packages
+http cloud GET /api/registry/preview/*  not a feature, asset: A published version's offline preview, its page and files served sandboxed under the preview's CID for a listing to embed; publishing.signed-packages is the feature.
+http cloud GET /api/registry/resolve  publishing.signed-packages
+http cloud GET /api/registry/skill/*  not a feature, asset: A published version's static skill Markdown files served under the bundle's CID for a listing's skill reader; publishing.signed-packages is the feature.
 http cloud GET /api/registry/source  publishing.app-directory
 http cloud GET /api/user/removal  profile.delete-account
-http cloud GET /api/v1-handoff  connections.legacy-urls
 http cloud GET /api/viewer  organizations.switch-organization, profile.profile
 http cloud GET /app-auth  apps.app-ui
 http cloud GET /apps/*  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
@@ -212,6 +226,7 @@ http cloud GET /docs/*  not a feature, content: Pages of the marketing site and 
 http cloud GET /docs/_astro/*  not a feature, asset: Static files of the website, docs and dashboard.
 http cloud GET /email/unsubscribe  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http cloud GET /experiments/*  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
+http cloud GET /explore/*  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
 http cloud GET /git/:owner/:repo/info/refs  apps.source
 http cloud GET /google-oauth  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
 http cloud GET /google-workspace  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
@@ -234,11 +249,18 @@ http cloud GET /org/:organizationSlug  not a feature, document: The server rende
 http cloud GET /pricing  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
 http cloud GET /pricing.md  install.agent-readable-site
 http cloud GET /privacy  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
+http cloud GET /publishers/:id/did.json  publishing.signed-packages
 http cloud GET /setup-prompt.md  install.agent-readable-site
 http cloud GET /sign-up  connections.legacy-urls
 http cloud GET /signup  connections.legacy-urls
 http cloud GET /terms  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
+http cloud GET /xrpc/com.atproto.identity.resolveHandle  publishing.signed-packages
+http cloud GET /xrpc/com.atproto.repo.describeRepo  publishing.signed-packages
+http cloud GET /xrpc/com.atproto.repo.getRecord  publishing.signed-packages
+http cloud GET /xrpc/com.atproto.repo.listRecords  publishing.signed-packages
+http cloud GET /xrpc/com.atproto.sync.getBlob  publishing.signed-packages
 http cloud OPTIONS /api/registry/*  not a feature, protocol: The browser's CORS preflight before it reads the public registry; publishing.app-directory is the feature.
+http cloud OPTIONS /xrpc/*  not a feature, protocol: The browser's CORS preflight before an ATProto client reads the registry over XRPC; publishing.signed-packages is the feature.
 http cloud PATCH /api/organizations/:organization/accounts/:account  accounts.manage-account
 http cloud PATCH /api/organizations/:organization/apps/:app/access  apps.app-access
 http cloud PATCH /api/organizations/:organization/apps/:app/name  apps.rename-app
@@ -257,6 +279,8 @@ http cloud POST /api/oauth/callback/resolve  accounts.connect-oauth
 http cloud POST /api/onboarding/create  organizations.create-organization
 http cloud POST /api/onboarding/prepare  organizations.create-organization
 http cloud POST /api/organizations/:organization/accounts/:account/health  accounts.manage-account
+http cloud POST /api/organizations/:organization/app-packages/labels  publishing.signed-packages
+http cloud POST /api/organizations/:organization/app-packages/publisher/domain  publishing.signed-packages
 http cloud POST /api/organizations/:organization/app-publications/unpublish  publishing.publish
 http cloud POST /api/organizations/:organization/apps  apps.create-app
 http cloud POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  accounts.connect-account
@@ -268,6 +292,7 @@ http cloud POST /api/organizations/:organization/apps/:app/data/mutate  apps.app
 http cloud POST /api/organizations/:organization/apps/:app/data/query  apps.app-ui
 http cloud POST /api/organizations/:organization/apps/:app/data/subscribe  apps.app-ui
 http cloud POST /api/organizations/:organization/apps/:app/deploy  apps.deploy, skills.edit-skills
+http cloud POST /api/organizations/:organization/apps/:app/package-versions  publishing.signed-packages
 http cloud POST /api/organizations/:organization/apps/:app/publication  publishing.publish
 http cloud POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  automation.schedules
 http cloud POST /api/organizations/:organization/apps/:app/schedules/:name/run  automation.schedules
@@ -315,8 +340,10 @@ http local * /api/auth/*  connections.authorize-client
 http local * /api/file-links/*  not a feature, protocol: The signed download and upload links a file's link endpoint mints, answered without any other credential; apps.fork-files is the feature.
 http local * /api/webhooks/:appId/:subscriptionId  automation.webhooks
 http local * /mcp  connections.authorize-client
+http local DELETE /api/app-packages/publisher/domain  publishing.signed-packages
 http local DELETE /auth/session  local.open-dashboard
 http local DELETE /dashboard/api/accounts/:account  accounts.manage-account
+http local DELETE /dashboard/api/apps-host/apps/:app/accounts/:name/link  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
 http local DELETE /dashboard/api/apps/:app  apps.delete-app
 http local DELETE /dashboard/api/apps/:app/accounts/app/:requirement/:account  accounts.app-accounts
 http local DELETE /dashboard/api/apps/:app/accounts/user/:requirement/:account  accounts.app-accounts
@@ -347,6 +374,10 @@ http local GET /accounts  not a feature, document: The server renders the dashbo
 http local GET /accounts/:account  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http local GET /accounts/:account/disconnect  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http local GET /activity  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http local GET /api/app-packages  publishing.signed-packages
+http local GET /api/app-packages/bundle  publishing.signed-packages
+http local GET /api/app-packages/publisher  publishing.signed-packages
+http local GET /api/app-packages/resolve  publishing.signed-packages
 http local GET /api/app-publications  publishing.publish
 http local GET /api/app-publications/published  publishing.publish
 http local GET /api/apps  apps.browse-apps
@@ -354,6 +385,10 @@ http local GET /api/apps/:app/authoring  apps.source
 http local GET /api/apps/:app/commits/:commit/display/file  apps.source
 http local GET /api/apps/:app/git  apps.source
 http local GET /api/apps/:app/history  apps.source
+http local GET /api/apps/:app/records/calls  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
+http local GET /api/apps/:app/records/traces/:trace  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
+http local GET /api/apps/:app/runs  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
+http local GET /api/apps/:app/runs/:run  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
 http local GET /api/apps/:app/workspace  apps.source
 http local GET /api/apps/:app/workspace/display  apps.source
 http local GET /api/desktop/oauth-returns  accounts.connect-oauth
@@ -376,6 +411,10 @@ http local GET /connections  not a feature, document: The server renders the das
 http local GET /connections/:connection  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http local GET /dashboard/*  not a feature, internal: An app's own host refuses Executor's paths so an app page cannot reach the product's API.
 http local GET /dashboard/api/accounts/:account  accounts.browse-accounts
+http local GET /dashboard/api/apps-host/accounts/:account/uses  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
+http local GET /dashboard/api/apps-host/apps/:app/accounts  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
+http local GET /dashboard/api/apps-host/apps/:app/settings  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
+http local GET /dashboard/api/apps-host/icons/:hash  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
 http local GET /dashboard/api/apps/:app  apps.app-page, apps.deploy
 http local GET /dashboard/api/apps/:app/accounts/app  accounts.app-accounts
 http local GET /dashboard/api/apps/:app/accounts/app/:requirement  accounts.app-accounts
@@ -406,7 +445,6 @@ http local GET /dashboard/api/mcp-installation  connections.connect-assistant
 http local GET /dashboard/api/mcp/approvals/:requestId  approvals.agent-approvals
 http local GET /dashboard/api/mcp/connections  connections.manage-connections
 http local GET /dashboard/api/overview  accounts.browse-accounts, apps.browse-apps
-http local GET /dashboard/api/owner-migration  local.owner-migration
 http local GET /dashboard/api/scheduled-runs  approvals.scheduled-run-approvals
 http local GET /dashboard/api/scheduled-runs/:run/approval  approvals.scheduled-run-approvals
 http local GET /dashboard/api/tool-calls  activity.tool-calls
@@ -494,11 +532,19 @@ http local POST /account-connect/api/oauth/start  accounts.connect-from-link
 http local POST /account-connect/api/read  accounts.connect-from-link
 http local POST /account-connect/api/requests  accounts.connect-from-link
 http local POST /account-connect/api/submit  accounts.connect-from-link
+http local POST /api/app-packages/labels  publishing.signed-packages
+http local POST /api/app-packages/publisher/domain  publishing.signed-packages
 http local POST /api/app-publications/unpublish  publishing.publish
 http local POST /api/apps  apps.create-app
 http local POST /api/apps/:app/commits  skills.edit-skills
+http local POST /api/apps/:app/database/query  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
 http local POST /api/apps/:app/deploy  apps.deploy, skills.edit-skills
+http local POST /api/apps/:app/jobs/:job/run  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
+http local POST /api/apps/:app/package-versions  publishing.signed-packages
 http local POST /api/apps/:app/publication  publishing.publish
+http local POST /api/apps/:app/records/query  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
+http local POST /api/apps/:app/runs/:run/cancel  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
+http local POST /api/apps/:app/runs/:run/rerun  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
 http local POST /api/apps/copies  apps.copy-app
 http local POST /api/desktop/oauth-returns  accounts.connect-oauth
 http local POST /api/events/relay/:subscriptionId  automation.webhooks
@@ -509,6 +555,12 @@ http local POST /auth/pair  local.open-dashboard
 http local POST /dashboard/api/accounts/:account/health  accounts.manage-account
 http local POST /dashboard/api/accounts/oauth/complete  accounts.connect-oauth
 http local POST /dashboard/api/accounts/oauth/setup  accounts.connect-oauth
+http local POST /dashboard/api/apps-host/apps/:app/accounts/:name/check  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
+http local POST /dashboard/api/apps-host/apps/:app/accounts/:name/connections  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
+http local POST /dashboard/api/apps-host/apps/:app/accounts/hooks/:event/retry  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
+http local POST /dashboard/api/apps-host/apps/:app/settings/:name/check  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
+http local POST /dashboard/api/apps-host/connections/:connection/return  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
+http local POST /dashboard/api/apps-host/members/:member/end-links  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
 http local POST /dashboard/api/apps/:app/accounts/app/:requirement/connections  accounts.connect-account
 http local POST /dashboard/api/apps/:app/accounts/app/:requirement/connections/oauth  accounts.connect-oauth
 http local POST /dashboard/api/apps/:app/accounts/user/:requirement/connections  accounts.connect-account
@@ -567,6 +619,8 @@ http local POST /v1/tools/resume  approvals.agent-approvals
 http local POST /webhook-setup/api/:app/:subscription  automation.webhook-setup
 http local POST /webhook-setup/api/:app/:subscription/confirm-removal  automation.webhook-setup
 http local PUT /api/files  apps.fork-files
+http local PUT /dashboard/api/apps-host/apps/:app/accounts/:name/link  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
+http local PUT /dashboard/api/apps-host/apps/:app/settings/:name  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
 http local PUT /dashboard/api/apps/:app/accounts/app/:requirement/:account  accounts.app-accounts
 http local PUT /dashboard/api/apps/:app/accounts/user/:requirement/:account  accounts.app-accounts
 http local PUT /dashboard/api/apps/:app/webhook-sources/:account/config  automation.webhooks
@@ -578,6 +632,7 @@ http self-host * /api/webhooks/:appId/:subscriptionId  automation.webhooks
 http self-host * /mcp  connections.authorize-client
 http self-host * /org/:organization/mcp  connections.authorize-client
 http self-host DELETE /api/organizations/:organization/accounts/:account  accounts.manage-account
+http self-host DELETE /api/organizations/:organization/app-packages/publisher/domain  publishing.signed-packages
 http self-host DELETE /api/organizations/:organization/apps/:app  apps.delete-app
 http self-host DELETE /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  accounts.app-accounts
 http self-host DELETE /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  accounts.app-accounts
@@ -612,6 +667,10 @@ http self-host GET /api/mcp/approvals/:requestId  approvals.agent-approvals
 http self-host GET /api/oauth/callback  accounts.connect-oauth
 http self-host GET /api/organizations/:organization/access  organizations.switch-organization
 http self-host GET /api/organizations/:organization/accounts/:account  accounts.browse-accounts
+http self-host GET /api/organizations/:organization/app-packages  publishing.signed-packages
+http self-host GET /api/organizations/:organization/app-packages/bundle  publishing.signed-packages
+http self-host GET /api/organizations/:organization/app-packages/publisher  publishing.signed-packages
+http self-host GET /api/organizations/:organization/app-packages/resolve  publishing.signed-packages
 http self-host GET /api/organizations/:organization/app-publications  publishing.publish
 http self-host GET /api/organizations/:organization/app-publications/published  publishing.publish
 http self-host GET /api/organizations/:organization/apps  apps.browse-apps
@@ -710,6 +769,8 @@ http self-host POST /api/events/relay/:subscriptionId  automation.webhooks
 http self-host POST /api/mcp/approvals/:requestId  approvals.agent-approvals
 http self-host POST /api/oauth/callback/resolve  accounts.connect-oauth
 http self-host POST /api/organizations/:organization/accounts/:account/health  accounts.manage-account
+http self-host POST /api/organizations/:organization/app-packages/labels  publishing.signed-packages
+http self-host POST /api/organizations/:organization/app-packages/publisher/domain  publishing.signed-packages
 http self-host POST /api/organizations/:organization/app-publications/unpublish  publishing.publish
 http self-host POST /api/organizations/:organization/apps  apps.create-app
 http self-host POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  accounts.connect-account
@@ -721,6 +782,7 @@ http self-host POST /api/organizations/:organization/apps/:app/data/mutate  apps
 http self-host POST /api/organizations/:organization/apps/:app/data/query  apps.app-ui
 http self-host POST /api/organizations/:organization/apps/:app/data/subscribe  apps.app-ui
 http self-host POST /api/organizations/:organization/apps/:app/deploy  apps.deploy, skills.edit-skills
+http self-host POST /api/organizations/:organization/apps/:app/package-versions  publishing.signed-packages
 http self-host POST /api/organizations/:organization/apps/:app/publication  publishing.publish
 http self-host POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  automation.schedules
 http self-host POST /api/organizations/:organization/apps/:app/schedules/:name/run  automation.schedules
@@ -810,7 +872,7 @@ web cloud /org/$organizationSlug/connections/$connectionId  accounts.connect-fro
 web cloud /org/$organizationSlug/files  apps.fork-files
 web cloud /org/$organizationSlug/groups  organizations.groups
 web cloud /org/$organizationSlug/groups/$groupId  organizations.groups
-web cloud /org/$organizationSlug/organization  activity.fork-task-insights, apps.fork-files, billing.plans, organizations.delete-organization, organizations.members, organizations.organization-settings
+web cloud /org/$organizationSlug/organization  activity.fork-task-insights, apps.fork-files, billing.plans, organizations.delete-organization, organizations.members, organizations.organization-settings, publishing.signed-packages
 web cloud /org/$organizationSlug/setup  organizations.setup
 web cloud /org/$organizationSlug/setup/accounts  organizations.setup
 web cloud /org/$organizationSlug/setup/assistant  organizations.setup
@@ -846,6 +908,7 @@ web docs /docs/cloud/sso  not a feature, content: Documentation pages.
 web docs /docs/concepts/apps-and-versions  not a feature, content: Documentation pages.
 web docs /docs/concepts/organizations-and-access  not a feature, content: Documentation pages.
 web docs /docs/concepts/providers-and-accounts  not a feature, content: Documentation pages.
+web docs /docs/concepts/publishing-on-atproto  not a feature, content: Documentation pages.
 web docs /docs/concepts/tools-and-approvals  not a feature, content: Documentation pages.
 web docs /docs/connect-an-account  not a feature, content: Documentation pages.
 web docs /docs/desktop  not a feature, content: Documentation pages.
@@ -921,7 +984,7 @@ web docs /docs/skills  not a feature, content: Documentation pages.
 web docs /docs/webhooks  not a feature, content: Documentation pages.
 web docs /docs/where-to-run  not a feature, content: Documentation pages.
 web docs /docs/workflows  not a feature, content: Documentation pages.
-web local /  apps.browse-apps, desktop.updates, local.open-dashboard, local.owner-migration
+web local /  apps.browse-apps, desktop.updates, local.open-dashboard
 web local /$  not a feature, content: The page shown for an address that matches nothing.
 web local /account-connect/$connectionId  accounts.connect-from-link
 web local /accounts  accounts.browse-accounts, accounts.manage-account
@@ -943,13 +1006,11 @@ web local /webhooks/$appId/$subscriptionId  automation.webhook-setup
 web marketing /  not a feature, content: Marketing pages that present Executor with no product behavior.
 web marketing /404  not a feature, content: The page shown for an address that matches nothing.
 web marketing /about-executor  not a feature, content: Marketing pages that present Executor with no product behavior.
-web marketing /apps  publishing.app-directory
-web marketing /apps/detail  publishing.app-directory
 web marketing /blog  not a feature, content: Marketing pages that present Executor with no product behavior.
 web marketing /blog/$  not a feature, content: Marketing pages that present Executor with no product behavior.
-web marketing /experiments/demo/posthog  not a feature, content: Demonstration pages for experiments, not linked from the site's navigation.
-web marketing /experiments/demo/workflows  not a feature, content: Demonstration pages for experiments, not linked from the site's navigation.
-web marketing /experiments/demo/workflows-round-one  not a feature, content: Demonstration pages for experiments, not linked from the site's navigation.
+web marketing /explore  publishing.app-directory
+web marketing /explore/detail  publishing.app-directory
+web marketing /explore/profile  publishing.app-directory
 web marketing /google-oauth  not a feature, content: Marketing pages that present Executor with no product behavior.
 web marketing /google-workspace  not a feature, content: Marketing pages that present Executor with no product behavior.
 web marketing /index.md  install.agent-readable-site

@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { AdmissionKind, GateVerdict } from "./gate.ts";
+import { GateVerdict } from "./gate.ts";
 
 export const proofManifestVersion = "executor-proof/v1";
 
@@ -248,7 +248,7 @@ export const ManifestGate = Schema.Struct({
     byState: Schema.Array(Schema.Struct({ state: Schema.String, count: Count })),
     open: Schema.Array(
       Schema.Struct({
-        kind: AdmissionKind,
+        kind: Schema.Literals(["tests", "hosted", "journeys"]),
         file: Schema.String,
         journey: Schema.optionalKey(Schema.String),
         state: Schema.String,
@@ -529,52 +529,15 @@ export const manifestVerdictOf = (input: {
         verdictFrom: "evidence",
       };
 
-export const ownerReviewReasons = (manifest: Pick<ProofManifest, "plan" | "gate">) => [
-  ...(manifest.plan?.proofCode.touched === true || manifest.gate?.proofCode.touched === true
+export const ownerReviewReasons = (manifest: Pick<ProofManifest, "plan" | "gate">) =>
+  manifest.plan?.proofCode.touched === true || manifest.gate?.proofCode.touched === true
     ? ["it changes proof code"]
-    : []),
-  ...(manifest.gate?.admissions.open
-    .filter((admission) => admission.state === "awaits-owner")
-    .map(
-      (admission) =>
-        `the ${admission.file} check found a test too slow to finish one run${admission.detail === undefined ? "" : ` (${admission.detail.split(";")[0]})`}`,
-    ) ?? []),
-  ...(manifest.gate?.journeys.flatMap((side) =>
-    side.notStarted === undefined || side.notStarted.length === 0
-      ? []
-      : [
-          `the base's product did not build or start on ${side.notStarted.length === 1 ? "1 machine" : `${side.notStarted.length} machines`}, so nothing was compared there (${side.notStarted[0]!.error})`,
-        ],
-  ) ?? []),
-  ...(manifest.gate?.journeys.flatMap((side) =>
-    side.productDied === undefined || side.productDied.length === 0
-      ? []
-      : [
-          `a Cloud worker died while the base ran on ${side.productDied.length === 1 ? "1 machine" : `${side.productDied.length} machines`}, so what was compared there is in doubt (${side.productDied[0]!.cause})`,
-        ],
-  ) ?? []),
-];
+    : [];
 
-export const ownerReviewTopics = (manifest: Pick<ProofManifest, "plan" | "gate">) => [
-  ...(manifest.plan?.proofCode.touched === true || manifest.gate?.proofCode.touched === true
+export const ownerReviewTopics = (manifest: Pick<ProofManifest, "plan" | "gate">) =>
+  manifest.plan?.proofCode.touched === true || manifest.gate?.proofCode.touched === true
     ? ["proof code"]
-    : []),
-  ...(manifest.gate?.admissions.open.some((admission) => admission.state === "awaits-owner")
-    ? ["a harness check's too-slow test"]
-    : []),
-  ...(manifest.gate?.journeys.flatMap((side) =>
-    side.notStarted === undefined || side.notStarted.length === 0
-      ? []
-      : [
-          `the base did not build or start on ${side.notStarted.length === 1 ? "1 machine" : `${side.notStarted.length} machines`}`,
-        ],
-  ) ?? []),
-  ...(manifest.gate?.journeys.some(
-    (side) => side.productDied !== undefined && side.productDied.length > 0,
-  )
-    ? ["a Cloud worker that died on the base"]
-    : []),
-];
+    : [];
 
 export const needsOwnerReview = (manifest: Pick<ProofManifest, "plan" | "gate">) =>
   ownerReviewReasons(manifest).length > 0;

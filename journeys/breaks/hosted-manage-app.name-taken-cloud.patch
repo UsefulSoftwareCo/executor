@@ -1,10 +1,9 @@
 diff --git a/apps/hosted/web/src/contracts/errors.ts b/apps/hosted/web/src/contracts/errors.ts
-index 18d173a..b26c2c1 100644
 --- a/apps/hosted/web/src/contracts/errors.ts
 +++ b/apps/hosted/web/src/contracts/errors.ts
-@@ -51,7 +51,7 @@ const errorMessage = Match.type<HostedError>().pipe(
+@@ -51,7 +51,7 @@
+     PackageRegistryError: ({ message }) => message,
      AppAccessDenied: () => "You do not have permission to change this app.",
-     FullListingNameRequired: (error) => `${error.description} ${error.recovery.action}`,
      AppSlugTaken: () => "Another app name produces this address. Choose a different name.",
 -    AppNameTaken: () => "An app already uses this name. Choose another name.",
 +    AppNameTaken: () => "Something went wrong. Try again.",

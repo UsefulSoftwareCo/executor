@@ -1,0 +1,11 @@
+diff --git a/packages/apps-host/src/worker/app-database.ts b/packages/apps-host/src/worker/app-database.ts
+--- a/packages/apps-host/src/worker/app-database.ts
++++ b/packages/apps-host/src/worker/app-database.ts
+@@ -142,7 +142,6 @@ export class AppDatabase extends DurableObject<unknown> {
+               };
+               break;
+             }
+-            previous = { ok: true, value: null };
+             let ended = "release" as "release" | "rollbackTo" | "commit";
+             await storage.transaction(async (txn) => {
+               ended = await level(depth + 1);

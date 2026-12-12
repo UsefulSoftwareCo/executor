@@ -46,7 +46,11 @@ export const DashboardMcpConnections = HttpApiGroup.make("mcpConnections")
   .add(
     HttpApiEndpoint.put("update", `${path}/:connection`, {
       params: connection,
-      payload: Schema.Struct({ name: ConnectionName, apps: ConnectionInput.fields.apps }),
+      payload: Schema.Struct({
+        name: ConnectionName,
+        apps: ConnectionInput.fields.apps,
+        toolMode: ConnectionInput.fields.toolMode,
+      }),
       success: ConnectionView,
       error: [...saveErrors, ConnectionNotFound],
     }),

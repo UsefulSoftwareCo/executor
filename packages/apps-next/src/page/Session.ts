@@ -43,4 +43,4 @@ export const current: Effect.Effect<
 /** {@link current} as an atom, for a component: `useAtomValue(session)`. */
 export const session: Atom.Atom<
   import("effect/reactivity").AsyncResult.AsyncResult<Session, NotSignedIn | PageRequestFailed>
-> = Atom.make(current.pipe(Effect.provide(pageHttpClient)));
+> = Atom.runtime(pageHttpClient).atom(current);

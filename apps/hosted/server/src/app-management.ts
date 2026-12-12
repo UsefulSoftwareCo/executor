@@ -69,9 +69,13 @@ export const hostedAppAccess = Layer.effect(
       withOrganizationRequest(
         (namespace) =>
           Effect.gen(function* () {
-            const access = yield* ["publish", "published", "unpublish"].includes(
-              endpoint.identifier,
-            )
+            const access = yield* [
+              "publish",
+              "published",
+              "unpublish",
+              "claimPublisherDomain",
+              "removePublisherDomain",
+            ].includes(endpoint.identifier)
               ? requireOrganizationAdmin
               : CurrentOrganization;
             const policy = yield* CurrentPolicy;
@@ -112,7 +116,8 @@ export const hostedAppAccess = Layer.effect(
               endpoint.identifier === "history" ||
               endpoint.identifier === "published" ||
               endpoint.identifier === "download" ||
-              endpoint.identifier === "downloadUrl"
+              endpoint.identifier === "downloadUrl" ||
+              endpoint.identifier === "publisher"
             ? "read"
             : "manage",
         { tools: true },

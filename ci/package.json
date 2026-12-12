@@ -3,9 +3,6 @@
   "private": true,
   "type": "module",
   "sideEffects": false,
-  "exports": {
-    ".": "./src/index.ts"
-  },
   "scripts": {
     "proof-store:deploy": "agent-vault run --env 'CLOUDFLARE_API_TOKEN=op://Agents/Cloudflare API Token/credential' -- env CLOUDFLARE_ACCOUNT_ID=6691acaf4b3f35d16446cce82110a6c5 alchemy deploy alchemy.proof-store.ts --stage shared",
     "proof-store:destroy": "agent-vault run --env 'CLOUDFLARE_API_TOKEN=op://Agents/Cloudflare API Token/credential' -- env CLOUDFLARE_ACCOUNT_ID=6691acaf4b3f35d16446cce82110a6c5 alchemy destroy alchemy.proof-store.ts --stage shared",
@@ -14,8 +11,8 @@
     "product-store:destroy": "agent-vault run --env 'CLOUDFLARE_API_TOKEN=op://Agents/Cloudflare API Token/credential' -- env CLOUDFLARE_ACCOUNT_ID=6691acaf4b3f35d16446cce82110a6c5 alchemy destroy alchemy.product-store.ts --stage shared"
   },
   "dependencies": {
-    "@effect/platform-bun": "4.1.4",
-    "@effect/platform-node": "4.1.4",
+    "@effect/platform-bun": "4.2.1",
+    "@effect/platform-node": "4.2.1",
     "@electric-sql/pglite": "0.5.8",
     "@electron/osx-sign": "1.3.3",
     "@executor-js/app-templates": "workspace:*",
@@ -29,7 +26,7 @@
     "@executor-js/utils": "workspace:*",
     "@tanstack/router-generator": "1.167.40",
     "alchemy": "2.0.0-beta.80",
-    "effect": "4.1.4",
+    "effect": "4.2.1",
     "esbuild": "0.28.2",
     "fumadb-effect": "workspace:*",
     "playwright-core": "1.63.0",

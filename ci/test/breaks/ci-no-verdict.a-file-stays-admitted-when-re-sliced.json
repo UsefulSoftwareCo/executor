@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "A file whose next plan does not count the passes its earlier units earned is cut into new units and asked for its passes again, so a file the verdict called admitted becomes pending on the next push and the full admission never shows every file admitted at once."
-}

@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/background-jobs.ts b/apps/hosted/cloud/src/infrastructure/background-jobs.ts
+--- a/apps/hosted/cloud/src/infrastructure/background-jobs.ts
++++ b/apps/hosted/cloud/src/infrastructure/background-jobs.ts
+@@ -96,7 +96,7 @@
+     const { LogicalId: id } = yield* Cloudflare.Worker;
+     const worker = yield* Schema.decodeUnknownEffect(ApiWorkerId)(id).pipe(Effect.orDie);
+     yield* Effect.forEach(
+-      cronsOf(worker),
++      cronsOf("ApiApps"),
+       ({ cron, jobs }) =>
+         Cloudflare.Workers.cron(cron, () =>
+           Effect.forEach(jobs, dispatch, { concurrency: "unbounded", discard: true }),

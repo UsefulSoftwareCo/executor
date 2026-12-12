@@ -30,16 +30,13 @@ import type { SqlClient } from "effect/sql";
 import { cloudAppUiBase } from "../contracts/app-ui.ts";
 import { cloudAddressStatus } from "./app-domain-status-apps.ts";
 import { accountCapabilitiesAnswer } from "@executor-js/apps-host/account-capabilities";
-import {
-  cloudAccountsPerExecution,
-  cloudSettingsKey,
-  recheckAfterForTest,
-} from "./cloud-apps-accounts.ts";
+import { cloudAccountsPerExecution, cloudSettingsKey } from "./cloud-apps-accounts.ts";
 import { CloudAppsCapabilities } from "./cloud-apps-capabilities.ts";
 import { CloudMemberDeparted } from "./cloud-member-departure.ts";
 import { CloudOverdueAccountEvents } from "./cloud-account-events-sweep.ts";
 import { withCloudAppsHost, type CloudAppsHostBindings } from "./cloud-apps-host.ts";
 import { CloudExecutorAccounts } from "./cloud-executor-accounts.ts";
+import type { CloudRegistryFactory } from "./executor.ts";
 import { cloudProductServices as todaysProductServices } from "./product-services.today.ts";
 import type { AppSources } from "./source.ts";
 import { cloudHosts } from "./stage.ts";
@@ -126,10 +123,11 @@ export const cloudProductServices = Effect.fn(function* (
   databases: Cloudflare.DurableObject<AppDataSupervisor>,
   sources: AppSources,
   markdown: MarkdownReader,
+  registry?: CloudRegistryFactory,
 ) {
   const environment = yield* Cloudflare.WorkerEnvironment;
   if (!globalThis.__ALCHEMY_RUNTIME__ || environment.APPS_HOST === undefined)
-    return yield* todaysProductServices(databases, sources, markdown);
+    return yield* todaysProductServices(databases, sources, markdown, registry);
   const bindings = yield* appsHostBindings;
   const base = yield* cloudAppUiBase.pipe(Effect.orDie);
   const hosts = yield* cloudHosts.pipe(Effect.orDie);
@@ -140,10 +138,9 @@ export const cloudProductServices = Effect.fn(function* (
   const { accountsFor, accountsIn } = cloudAccountsPerExecution({
     dashboardOrigin: addresses.dashboardOrigin,
     settingsKey,
-    recheckAfterForTestMs: recheckAfterForTest(environment.RECHECK_AFTER_FOR_TEST_MS),
     owners: namedOwners(yield* NamedOrganizationsList),
   });
-  const today = yield* todaysProductServices(databases, sources, markdown).pipe(
+  const today = yield* todaysProductServices(databases, sources, markdown, registry).pipe(
     Effect.provideService(CloudExecutorAccounts, accountsFor),
   );
   const wrapped = yield* makeExecutionMemo(
@@ -161,11 +158,13 @@ export const cloudProductServices = Effect.fn(function* (
             "Cloud's product services gave the app host no background work, so a call's answered record would end with its request",
           ),
         );
+      const repositories = sources(background);
       return yield* withCloudAppsHost(
         yield* bindings,
         sql,
         addresses,
         addressStatusOf(sql),
+        (code, object) => repositories.blob(code, object),
         made.options(executor),
         (work) => Effect.asVoid(background(work)),
         undefined,

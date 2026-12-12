@@ -66,10 +66,5 @@ export const workerDeathWatch = () => {
   return { observe, deaths: (): ReadonlyArray<WorkerDeath> => [...deaths] };
 };
 
-export const workerDeathsDuring = (
-  deaths: ReadonlyArray<WorkerDeath>,
-  before: number | undefined,
-) => deaths.filter((death) => before === undefined || death.atMs < before);
-
 export const workerDeathLine = (death: WorkerDeath, running: ReadonlyArray<string>) =>
   `Cloud's ${death.worker} died during this run (${workerDeathReason(death)}) at ${new Date(death.atMs).toISOString()}; ${running.length === 0 ? "no journey was running" : `these journeys were running: ${running.join(", ")}`}`;

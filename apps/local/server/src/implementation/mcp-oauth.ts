@@ -14,7 +14,7 @@ import {
 } from "@executor-js/mcp-auth";
 import { makeAuthDatabase } from "@executor-js/mcp-auth/node-database";
 import { ConnectedAgent } from "@executor-js/mcp-auth/agents";
-import type { ConnectionId, ConnectionPolicy } from "@executor-js/mcp-auth/connections";
+import type { ConnectionId, ConnectionPolicy, ToolMode } from "@executor-js/mcp-auth/connections";
 import { localDatabase } from "./local-database.ts";
 import {
   Effect,
@@ -31,13 +31,15 @@ import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { routeTemplates } from "@executor-js/telemetry";
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import type { ServerConfig } from "../contracts/config.ts";
-import {
-  authSchemaRecorded,
-  convertProfileTargets,
-  recordAuthSchema,
-  type ProfileAccount,
-} from "./mcp-auth-profiles.ts";
+import { authSchemaRecorded, recordAuthSchema } from "./mcp-auth-schema.ts";
 import { localRequest, sessionCookie, type LocalAuth } from "./auth.ts";
+
+type ConnectionWrite = {
+  id: ConnectionId;
+  name: string;
+  policy: ConnectionPolicy;
+  toolMode?: ToolMode;
+};
 
 export class LocalMcpUnauthorized extends Schema.TaggedError<LocalMcpUnauthorized>()(
   "LocalMcpUnauthorized",
@@ -63,12 +65,7 @@ const failure = (error: unknown) =>
     ? new LocalMcpUnauthorized()
     : new LocalMcpAuthUnavailable();
 
-export const makeLocalMcpOAuth = <E>(
-  config: ServerConfig,
-  pairing: LocalAuth,
-  crypto: Crypto,
-  profiles: Effect.Effect<ReadonlyArray<ProfileAccount>, E>,
-) =>
+export const makeLocalMcpOAuth = (config: ServerConfig, pairing: LocalAuth, crypto: Crypto) =>
   Effect.gen(function* () {
     const origin = config.browserOrigin ?? `http://127.0.0.1:${config.port}`;
     const fs = yield* FileSystem.FileSystem,
@@ -145,10 +142,6 @@ export const makeLocalMcpOAuth = <E>(
         Effect.mapError(() => new LocalMcpAuthUnavailable()),
       );
     }
-    yield* convertProfileTargets(profiles).pipe(
-      Effect.provideContext(databaseContext),
-      Effect.mapError(() => new LocalMcpAuthUnavailable()),
-    );
     const auth = betterAuth(options);
     const context = yield* Effect.tryPromise({
       try: () => auth.$context,
@@ -269,7 +262,7 @@ export const makeLocalMcpOAuth = <E>(
       requestedMcpAddress(new URL(request.url, origin)),
     );
     const invalidAddress = HttpServerResponse.jsonUnsafe(
-      { error: "Unsupported elicitation_mode or connection." },
+      { error: "Unsupported elicitation_mode, connection or tool_mode." },
       { status: 400 },
     );
     const protectedResource = requestAddress.pipe(
@@ -321,11 +314,11 @@ export const makeLocalMcpOAuth = <E>(
       );
     const connections = {
       list: connectionCall(() => auth.api.listMcpConnections({ body: connectionOwner })),
-      create: (input: { id: ConnectionId; name: string; policy: ConnectionPolicy }) =>
+      create: (input: ConnectionWrite) =>
         connectionCall(() =>
           auth.api.createMcpConnection({ body: { ...connectionOwner, ...input } }),
         ),
-      update: (input: { id: ConnectionId; name: string; policy: ConnectionPolicy }) =>
+      update: (input: ConnectionWrite) =>
         connectionCall(() =>
           auth.api.updateMcpConnection({ body: { ...connectionOwner, ...input } }),
         ),

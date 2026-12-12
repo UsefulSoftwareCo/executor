@@ -1,0 +1,11 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -2833,6 +2833,7 @@
+         }),
+       );
+       started = startOf(admitted);
++      live?.invocation.end("the app's reply began");
+     } catch (error) {
+       settle(true);
+       if (error instanceof FirstResponseTimeout) {

@@ -4,12 +4,13 @@ import {
   PageStore,
   PublicRateLimit,
   VersionStore,
-  cloudHostLimits,
+  defaultHostLimits,
   makeAppsHost,
   noPageBuilder,
   withAppsHost,
   workerSocket,
   type AppsHostOptions,
+  type SourceBlob,
 } from "@executor-js/apps-host/portable";
 import { HostPaths } from "@executor-js/apps-host/contracts/host-api";
 import { filesUnavailable } from "@executor-js/apps-host/stores/files-unavailable";
@@ -54,6 +55,7 @@ export const withCloudAppsHost = (
   sql: SqlClient.SqlClient,
   addresses: ReturnType<typeof appAddresses>,
   addressStatus: (team: CloudTeam) => Effect.Effect<CloudAddressStatus>,
+  publicFileBlob: SourceBlob,
   accounts?: AppsHostOptions["accounts"],
   background?: AppsHostOptions["background"],
   publicRateLimit?: PublicRateLimit["Service"],
@@ -121,8 +123,8 @@ export const withCloudAppsHost = (
         user: { id: "executor" },
         organization: { id: organizationOf(owner) },
       }),
-      pages: { ...pages, rateLimit: publicRateLimit },
-      hostLimits: cloudHostLimits,
+      pages: { ...pages, rateLimit: publicRateLimit, sourceBlob: publicFileBlob },
+      hostLimits: defaultHostLimits,
       startup: "request",
       addressStatus: (app) =>
         teamOf(app).pipe(

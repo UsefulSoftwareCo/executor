@@ -72,10 +72,9 @@ const errorMessage = Match.type<DashboardError>().pipe(
     ScheduleInvalid: () =>
       message("Invalid schedule", "Update the interval or calendar timing in the app source."),
     RegistryError: (error) => message("Public app unavailable", registryErrorMessage(error)),
+    PackageRegistryError: (error) => message("Package unavailable", error.message),
     AppAccessDenied: () =>
       message("Action unavailable", "You do not have permission to change this app."),
-    FullListingNameRequired: (error) =>
-      message(error.title, `${error.description} ${error.recovery.action}`),
     ConnectionLinkRejected: () =>
       message("This connection link is invalid", "Ask your agent for a new connection link."),
     AccountConnectionNotFound: () =>

@@ -7,7 +7,7 @@ import { CurrentUserId, CurrentPrincipal } from "../contracts/auth.ts";
 import { CurrentMcpGrant } from "../contracts/mcp.ts";
 import { HostedExecutor } from "../contracts/executor.ts";
 import { CurrentOrganization } from "../contracts/organization.ts";
-import { patGrantOf } from "./mcp-oauth.ts";
+import { patGrantOf } from "./pat-grants.ts";
 import { CurrentUsage, usageFailure } from "../contracts/product-analytics.ts";
 import { CurrentApiKey, UsageStore, type UsageOutcome } from "../contracts/usage.ts";
 import { recordingSettings } from "./task-insights-settings.ts";

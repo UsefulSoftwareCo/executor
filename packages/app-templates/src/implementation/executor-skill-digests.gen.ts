@@ -2,21 +2,22 @@
 
 /** SHA-256 of each file the Executor app publishes as a skill, keyed by `<skill>/<file>`. */
 export const executorSkillDigests: Readonly<Record<string, string>> = {
-  "app-authoring/SKILL.md": "003f8d91383cdeb74b6c7a770e5f3ec17e04e4bef20c2bd5fc9f7fdedefb4029",
+  "app-authoring/SKILL.md": "2ff73809cd0584f93c03bacbe6d222578cd98ed8994ec8608fb2851dfa18aecc",
   "app-authoring/accounts.md": "b4032f560758e50f3d4e7c352c1e24401c3aa9a7a563c75836b2826ddebbffe4",
-  "app-authoring/deploy.md": "8638f31d738ce524b77a96ff7e593b26715ebb395e61149307b0ab6e662e0ed4",
+  "app-authoring/deploy.md": "30479c65c0d4bc0351bdab628033104589b7aa267df2e92dc7cf95912676e79c",
   "app-authoring/events.md": "421c322f147a6da7a0bdc5513367e25b96667cf34f74b71918c84fdbe91727d1",
   "app-authoring/integrations.md": "1788ddee892c69a9d895a2d8c7bec63f1d41963ed5b00ed3e6f0b5c4a671d867",
   "app-authoring/starter.md": "382bd769d7b10e9c09eaa2367755f23153a31a484aaca9c449ab4aac7d61e224",
   "app-authoring/storage.md": "d2c2288c8a6dafa0a88f09e7e91409d9afc08158205ea6d25064d0dee67a33df",
-  "app-authoring/tools.md": "3769fe3d866ac200a00a3b391fc9d5e3fd715b404d01361b03271e2d722566fb",
+  "app-authoring/tools.md": "d6676a91833287cc7ac9372c0b8e5eb4a8933623944c1d5446de9e857e276772",
   "app-authoring/ui.md": "7e82a833ccc5e9025f3160db4cc264fcfff600b9d2dcd6dfdbe729526cbfba70",
   "app-authoring/upgrades/0.0.1-beta.38.md": "0e0e38e0334fbece5bdb8264a32be4f36cef9c51705e8f6b749dc0d3b86dcdb5",
   "app-authoring/upgrades/0.0.1-beta.90.md": "38c727888b2773efa1d83795e8704f7c38ad9ec27c62fcdd89b5177ec5e338c3",
   "app-authoring/webhooks.md": "8b6e4fa3fbc1641bfa741bc449d8ff1b1db7c7923c2ddec0a134be7a2f7de5d8",
   "app-authoring/workflows.md": "96f6e59d62314916d8a06f7063e5966ba506340cfff82c2648166006d0058669",
+  "app-publishing/SKILL.md": "6cac5d90ca82e2f5e83141ac39250051205317d2398af2658cf0a7eeab3ca87e",
   "code-mode/SKILL.md": "f1243c3690a1dcd8ee4ae3a018df1633a96593c91b92592113e1ab0e061d6565",
-  "executor/SKILL.md": "06fef201ff6b765758582d2cf37674c8773823911aba09c768f4af12baabec70",
+  "executor/SKILL.md": "198435c842ba36239cd3a28891c8ea57e6e1835d877c202ebd8cf5e0f08ec1d0",
   "executor/dashboard.md": "f83ff38e33a402c1cb5584ae69414341a612905b4e9103ee28d9c9070c85c72a",
   "executor/feedback.md": "11397bd260917e5a21e92897a19368d0426bf5944a7c081adc2c061d1ea797cd",
   "executor/files.md": "0d5e6b1d35d942e1cb631aef97b5f8960933d74ee0ca07d7470fa152ac7ea411"

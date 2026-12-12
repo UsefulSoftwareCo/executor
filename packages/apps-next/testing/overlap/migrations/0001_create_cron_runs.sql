@@ -1,7 +1,0 @@
-CREATE TABLE cron_runs (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  job TEXT NOT NULL,
-  slot TEXT NOT NULL,
-  started INTEGER NOT NULL,
-  ended INTEGER
-);

@@ -7,11 +7,15 @@ import { AppGitOrigins, AppManagementHost } from "@executor-js/app-management";
 import {
   expireIdleAgentGrants,
   runStartupDataSteps,
-  startupCatalogCopyRebuild,
+  startupAppsHostContractRebuild,
 } from "@executor-js/app-management/data-steps";
 import { SelfHostAuth, selfHostAuth } from "../auth.ts";
 import { SelfHostMemberDeparted, type MemberDeparted } from "./member-departure.ts";
-import { endLinksAfterDeparture, newFormatDeclared } from "@executor-js/apps-host/portable";
+import {
+  appsHostPlane,
+  endLinksAfterDeparture,
+  newFormatDeclared,
+} from "@executor-js/apps-host/portable";
 import type { HostEgress } from "@executor-js/utils/url-policy";
 import {
   createExecutor,
@@ -55,8 +59,6 @@ import {
   maintainUsageRecords,
   makeSqlUsageStore,
   UsageStore,
-  executorDefaultRedeployed,
-  hostedAppCopies,
   pruneToolCallLog,
   organizationBlobTtl,
   PublishingDomain,
@@ -132,8 +134,6 @@ export const selfHostExecutorServices = <E, R, E1 = never, R1 = never, E2 = neve
       });
       const firstPartyClients = yield* firstPartyOAuthClients({
         registrations: "operator",
-        testDefinitions:
-          (yield* Config.String("EXECUTOR_ENVIRONMENT").pipe(Config.withDefault(""))) === "e2e",
       });
       const storage = yield* makeExecutorStorage({ provider: "postgresql" });
       const evaluation = yield* declarationConfig;
@@ -229,9 +229,6 @@ export const selfHostExecutorServices = <E, R, E1 = never, R1 = never, E2 = neve
                 clientMetadataRedirectUri: clientMetadata.value.redirectUri,
               }
             : {}),
-          ...(Option.isSome(accountCallback)
-            ? { savedClientCallbacks: [accountCallback.value] }
-            : {}),
           firstPartyClients,
         },
         cache: {
@@ -245,10 +242,6 @@ export const selfHostExecutorServices = <E, R, E1 = never, R1 = never, E2 = neve
           sender: httpEventSender(egress),
           authorize: hostedEventAuthority(Effect.succeed(productSql)),
           allowInsecureCallbacks: egress.policy.allowLoopbackHttp,
-          ...Option.match(
-            yield* Config.Int("EXECUTOR_TEST_EVENT_RETENTION_MS").pipe(Config.option),
-            { onNone: () => ({}), onSome: (retentionMs) => ({ limits: { retentionMs } }) },
-          ),
           ...(extension === undefined
             ? {}
             : { newFormatDeclared: newFormatDeclared(yield* SqlClient.SqlClient) }),
@@ -272,20 +265,18 @@ export const selfHostExecutorServices = <E, R, E1 = never, R1 = never, E2 = neve
               endLinksAfterDeparture(extension.memberDeparted(executor), background),
             ),
           );
-      const catalogCopyRebuild = yield* startupCatalogCopyRebuild;
+      const appsHostContractRebuild = yield* startupAppsHostContractRebuild(
+        appsHostPlane(executor),
+      );
       yield* runStartupDataSteps(
         {
           executor,
-          blobs,
-          agentGrants: auth.agentGrants,
-          executorAppRedeployed: executorDefaultRedeployed(Effect.void),
-          appCopies: hostedAppCopies(executor),
-          ...(catalogCopyRebuild === undefined ? {} : { catalogCopyRebuild }),
+          ...(appsHostContractRebuild === undefined ? {} : { appsHostContractRebuild }),
         },
         "private_hosted",
       );
       yield* Effect.forkScoped(
-        expireIdleAgentGrants(auth.agentGrants, "private_hosted").pipe(
+        expireIdleAgentGrants(auth.agentGrants).pipe(
           Effect.catch(() => Effect.logWarning("Idle agent grant expiry failed")),
           Effect.repeat(Schedule.spaced("1 day")),
         ),

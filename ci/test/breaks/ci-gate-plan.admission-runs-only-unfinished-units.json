@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "If finished units are scheduled again, every push repeats admission work a cut-off or superseded run already finished."
-}

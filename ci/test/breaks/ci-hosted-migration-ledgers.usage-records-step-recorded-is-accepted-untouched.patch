@@ -1,14 +1,12 @@
 diff --git a/apps/hosted/server/src/implementation/migrations.ts b/apps/hosted/server/src/implementation/migrations.ts
-index 672a53a66..5c416158a 100644
+index ca830d9..644620f 100644
 --- a/apps/hosted/server/src/implementation/migrations.ts
 +++ b/apps/hosted/server/src/implementation/migrations.ts
-@@ -252,8 +252,7 @@ const makeHostedMigrationPlan = (
-   }
-   const usageRecords = rows.find((row) => row.migration_id === usageRecordsId);
-   if (usageRecords !== undefined && usageRecords.name !== usageRecordsName) return undefined;
--  if (rows.some((row) => row.migration_id > 20 && row.migration_id !== usageRecordsId))
--    return undefined;
-+  if (rows.some((row) => row.migration_id > 20)) return undefined;
- 
-   const suffix = rows.filter((row) => row.migration_id >= 15 && row.migration_id <= 20);
-   const first = suffix.find((row) => row.migration_id === 15);
+@@ -314,7 +314,6 @@ const makeHostedMigrationPlan = (
+     rows.some(
+       (row) =>
+         row.migration_id > 20 &&
+-        row.migration_id !== usageRecordsId &&
+         row.migration_id !== accountAccessDefaultsId,
+     )
+   )

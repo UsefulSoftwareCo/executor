@@ -10,9 +10,8 @@
   },
   "dependencies": {
     "@better-auth/core": "1.7.20",
-    "@effect/platform-browser": "4.1.4",
-    "@effect/platform-bun": "4.1.4",
-    "@effect/platform-node": "4.1.4",
+    "@effect/platform-bun": "4.2.1",
+    "@effect/platform-node": "4.2.1",
     "@effect/sql-pglite": "4.1.4",
     "@electric-sql/pglite": "0.5.8",
     "@executor-js/app-management": "workspace:*",
@@ -30,7 +29,7 @@
     "@executor-js/utils": "workspace:*",
     "apps": "workspace:*",
     "better-auth": "1.7.20",
-    "effect": "4.1.4",
+    "effect": "4.2.1",
     "fumadb-effect": "workspace:*",
     "kysely": "0.29.6",
     "proper-lockfile": "4.1.2",
@@ -39,9 +38,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20260729.1",
-    "@executor-js/authorization": "workspace:*",
     "@executor-js/catalog": "workspace:*",
-    "@modelcontextprotocol/sdk": "1.32.1",
     "@types/proper-lockfile": "4.1.4",
     "esbuild": "0.28.2"
   }

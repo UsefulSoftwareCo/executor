@@ -15,6 +15,9 @@ import {
   version4014Tables,
   version4015Tables,
   version4017Tables,
+  version4018Tables,
+  version4019Tables,
+  version4019ScopedRunKeyIndex,
   eventSelectionIndexes,
   appScheduleIndex,
   scopedRunKeyIndex,
@@ -45,13 +48,18 @@ const actorIndexes = [
   "CREATE UNIQUE INDEX IF NOT EXISTS executor_schedules_copy ON executor_schedules (app, name, actor)",
 ] as const;
 
-const [, webhooksContextKey, schedulesCopy] = actorIndexes;
+const [, , schedulesCopy] = actorIndexes;
 const [, , , schedulesDue, scheduledRunsPending, scheduledRunsOwner] = storageIndexes;
 const [toolSearchListing, toolSearchTerms, , toolSearchDefinitionsListing] = toolSearchIndexes;
+const [, storedOAuthClientsOwnerKey, storedOAuthClientCredentialsOwner] = storedOAuthClientIndexes;
+const [accountsOwnerId, , deploymentsCodeCreated] = boundedReadIndexes;
+
+const version4019WebhooksContextKey =
+  "CREATE UNIQUE INDEX IF NOT EXISTS executor_webhooks_context_key ON executor_webhooks (app, COALESCE(actor, ''), subscription_key) WHERE status <> 'stopped'";
 
 export const currentIndexes = [
-  scopedRunKeyIndex,
-  webhooksContextKey,
+  version4019ScopedRunKeyIndex,
+  version4019WebhooksContextKey,
   schedulesCopy,
   appScheduleIndex,
   schedulesDue,
@@ -62,8 +70,10 @@ export const currentIndexes = [
   toolSearchTerms,
   toolSearchDefinitionsListing,
   toolSearchTargetIndex,
-  ...storedOAuthClientIndexes,
-  ...boundedReadIndexes,
+  storedOAuthClientsOwnerKey,
+  storedOAuthClientCredentialsOwner,
+  accountsOwnerId,
+  deploymentsCodeCreated,
   ...storedOAuthClientIssuerIndexes,
   ...queueReadIndexes,
   ...eventSelectionIndexes,
@@ -334,6 +344,66 @@ const version4013Conversion = [
   ...actorIndexes,
 ] as const;
 
+const version4018Conversion = [
+  "DROP TRIGGER IF EXISTS executor_workflow_runs_profile_actor ON executor_workflow_runs",
+  "DROP TRIGGER IF EXISTS executor_webhooks_profile_actor ON executor_webhooks",
+  "DROP TRIGGER IF EXISTS executor_schedules_profile_actor ON executor_schedules",
+  "DROP FUNCTION IF EXISTS executor_profile_actor()",
+  "DROP FUNCTION IF EXISTS executor_profile_webhook()",
+  "DROP FUNCTION IF EXISTS executor_profile_schedule()",
+  "DROP TABLE IF EXISTS executor_app_records",
+] as const;
+
+const version4019Conversion = [
+  "DROP INDEX IF EXISTS executor_installations_owner_app",
+  "DROP INDEX IF EXISTS executor_tool_search_listings_target",
+  "DROP INDEX IF EXISTS executor_stored_oauth_clients_owner_provider",
+  "DROP TABLE IF EXISTS executor_oauth_clients",
+  "DROP TABLE IF EXISTS executor_installations",
+  "DROP TABLE IF EXISTS executor_profile_app_copies",
+] as const;
+
+const installationColumn = (table: string) =>
+  `EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = '${table}'::regclass
+     AND attname = 'installation' AND NOT attisdropped)`;
+
+const version4020Conversion = [
+  "LOCK TABLE executor_workflow_runs, executor_webhooks IN ACCESS EXCLUSIVE MODE",
+  `DO $$ BEGIN
+     IF ${installationColumn("executor_workflow_runs")} THEN
+       UPDATE executor_workflow_runs r SET start_key = left(r.start_key, 95) || ':' || md5(r.id)
+         FROM (SELECT id, row_number() OVER (
+               PARTITION BY app, COALESCE(actor, ''), scope, start_key
+               ORDER BY installation IS NULL DESC, created_at DESC, id DESC) AS rank
+             FROM executor_workflow_runs) ranked
+         WHERE ranked.id = r.id AND ranked.rank > 1;
+     END IF;
+   END $$`,
+  `DO $$ BEGIN
+     IF ${installationColumn("executor_webhooks")} THEN
+       UPDATE executor_webhooks w
+         SET subscription_key = left(w.subscription_key, 95) || ':' || md5(w.id)
+         FROM (SELECT id, row_number() OVER (
+               PARTITION BY app, COALESCE(actor, ''), subscription_key
+               ORDER BY installation IS NULL DESC, status = 'active' DESC, created_at DESC, id DESC)
+               AS rank
+             FROM executor_webhooks WHERE status <> 'stopped') ranked
+         WHERE ranked.id = w.id AND ranked.rank > 1;
+     END IF;
+   END $$`,
+  "DROP INDEX IF EXISTS executor_workflow_runs_scope_key",
+  "DROP INDEX IF EXISTS executor_webhooks_context_key",
+  "ALTER TABLE executor_workflow_runs DROP COLUMN IF EXISTS installation, DROP COLUMN IF EXISTS installation_revision",
+  "ALTER TABLE executor_webhooks DROP COLUMN IF EXISTS installation, DROP COLUMN IF EXISTS installation_revision",
+  "ALTER TABLE executor_schedules DROP COLUMN IF EXISTS installation",
+  "ALTER TABLE executor_scheduled_runs DROP COLUMN IF EXISTS installation",
+  "ALTER TABLE executor_tool_search_listings DROP COLUMN IF EXISTS profile",
+  "ALTER TABLE executor_stored_oauth_clients DROP COLUMN IF EXISTS provider",
+  "ALTER TABLE executor_stored_oauth_client_credentials DROP COLUMN IF EXISTS provider",
+  version4019ScopedRunKeyIndex,
+  version4019WebhooksContextKey,
+] as const;
+
 const version4 = <Version extends string>(version: Version, up?: CustomMigrationFn) =>
   schema({
     version,
@@ -512,6 +582,63 @@ export const storageSchemas = [
         Effect.map((operations) => [
           ...operations,
           ...eventSelectionIndexes.map((sql) => ({ type: "custom" as const, sql })),
+        ]),
+      ),
+  }),
+  schema({
+    version: "4.0.18",
+    tables: version4018Tables,
+    relations: {
+      accounts: ({ one }) => ({
+        providerDefinition: one("providers", ["provider", "id"]).foreignKey(),
+      }),
+      apps: ({ one }) => ({
+        deployment: one("deployments", ["activeDeployment", "id"], ["code", "code"]).foreignKey(),
+      }),
+    },
+    up: ({ auto }) =>
+      auto.pipe(
+        Effect.map((operations) => [
+          ...operations,
+          ...version4018Conversion.map((sql) => ({ type: "custom" as const, sql })),
+        ]),
+      ),
+  }),
+  schema({
+    version: "4.0.19",
+    tables: version4019Tables,
+    relations: {
+      accounts: ({ one }) => ({
+        providerDefinition: one("providers", ["provider", "id"]).foreignKey(),
+      }),
+      apps: ({ one }) => ({
+        deployment: one("deployments", ["activeDeployment", "id"], ["code", "code"]).foreignKey(),
+      }),
+    },
+    up: ({ auto }) =>
+      auto.pipe(
+        Effect.map((operations) => [
+          ...operations,
+          ...version4019Conversion.map((sql) => ({ type: "custom" as const, sql })),
+        ]),
+      ),
+  }),
+  schema({
+    version: "4.0.20",
+    tables: version4019Tables,
+    relations: {
+      accounts: ({ one }) => ({
+        providerDefinition: one("providers", ["provider", "id"]).foreignKey(),
+      }),
+      apps: ({ one }) => ({
+        deployment: one("deployments", ["activeDeployment", "id"], ["code", "code"]).foreignKey(),
+      }),
+    },
+    up: ({ auto }) =>
+      auto.pipe(
+        Effect.map((operations) => [
+          ...operations,
+          ...version4020Conversion.map((sql) => ({ type: "custom" as const, sql })),
         ]),
       ),
   }),

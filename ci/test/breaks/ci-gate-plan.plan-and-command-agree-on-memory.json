@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "A plan that sizes journeys units by CPU alone starts more runs at once than the machine's memory holds, and the command, which counts memory, disagrees with what was planned."
-}

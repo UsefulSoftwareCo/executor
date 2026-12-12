@@ -1,6 +1,58 @@
 import type { Invariant } from "./contracts/test.ts";
 
 export const invariants = {
+  "apps-skill-catalog-cache-oversized-entry": {
+    file: "packages/apps/test/skill-catalog-cache.test.ts",
+    rule: "A single skill larger than a cache entry can be loaded and read again from the app cache with every file intact.",
+    whyNoSurface:
+      "The API returns the same content whether the app fetched a publication again or read the cached one. Only the app can observe its upstream requests and the size of each cache operation.",
+    imports: [
+      "../src/skills.ts",
+      "./skill-cache.ts",
+      "@executor-js/app-cache/contracts",
+      "node:crypto",
+    ],
+  },
+  "apps-skill-catalog-cache-oversized-batch": {
+    file: "packages/apps/test/skill-catalog-cache.test.ts",
+    rule: "A catalog larger than a cache read batch can be loaded in bounded batches and read offline with its original contents.",
+    whyNoSurface:
+      "The API returns the same content whether the app fetched a publication again or read the cached one. Only the app can observe its upstream requests and the size of each cache operation.",
+    imports: [
+      "../src/skills.ts",
+      "./skill-cache.ts",
+      "@executor-js/app-cache/contracts",
+      "node:crypto",
+    ],
+  },
+  "apps-skill-frontmatter-compatibility": {
+    file: "packages/apps/test/github-skills.test.ts",
+    rule: "The fileSkill parser preserves the full document and normalizes optional nested metadata and tool lists to the portable string fields.",
+    whyNoSurface:
+      "The app author receives normalized metadata before publishing a skill. A reader can only observe the fields the author chose to publish.",
+    imports: ["../src/skills.ts", "./skill-cache.ts", "node:crypto", "node:zlib"],
+  },
+  "apps-github-skills-large-catalog": {
+    file: "packages/apps/test/github-skills.test.ts",
+    rule: "A GitHub publication within the text and file budgets retains every text reference and reports each omitted binary or invalid skill by path.",
+    whyNoSurface:
+      "The loader runs inside app code. Its omission callback, raw response cancellation and byte accounting are observable only to the app author.",
+    imports: ["../src/skills.ts", "./skill-cache.ts", "node:crypto", "node:zlib"],
+  },
+  "apps-github-skills-transfer-budget": {
+    file: "packages/apps/test/github-skills.test.ts",
+    rule: "A cold GitHub read counts Git responses and skipped file bytes against one transfer budget, including when an app cache is supplied.",
+    whyNoSurface:
+      "Only the app author controls the cache and observes which fetch responses contributed to the loader failure.",
+    imports: ["../src/skills.ts", "./skill-cache.ts", "node:crypto", "node:zlib"],
+  },
+  "apps-github-skills-load-errors": {
+    file: "packages/apps/test/github-skills.test.ts",
+    rule: "An entirely invalid GitHub publication names the failed document, and a failed HTTP request never yields a partial publication.",
+    whyNoSurface:
+      "Only app code can distinguish the typed loader failures before the app converts them to a host error.",
+    imports: ["../src/skills.ts", "./skill-cache.ts", "node:crypto", "node:zlib"],
+  },
   "apps-build-publishes-without-a-half-written-dist": {
     file: "ci/test/apps-build-publish.test.ts",
     rule: "The apps build writes a complete build into a scratch directory beside dist and brings it into dist file by file, each file moved over its place in one rename and a file whose bytes are already identical left alone, and only then removes what the new build no longer has; so after every step each file in dist holds the old build's bytes or the new one's, a file both builds have is never missing, and the end is exactly the new build.",
@@ -190,13 +242,6 @@ export const invariants = {
       "The release pipeline is not the product and has no surface a test can start; who may publish is a pure function of the lock and the claiming run, and a rehearsal shows only one case of it.",
     imports: ["../src/contracts/release-rules.ts", "../src/contracts/release.ts"],
   },
-  "gate-base-overlay-until-landed": {
-    file: "ci/test/gate-overlays.test.ts",
-    rule: "The base side of a journey comparison gets an overlay only while journeys are planned and the base lacks the main commit that landed the overlay's change, so a squash merge, which gives that change a new commit, never lays the overlay again on a base that already holds it.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; which overlays the base gets is a pure function of the overlays, whether journeys run and which commits the base holds.",
-    imports: ["../src/contracts/gate-paths.ts"],
-  },
   "release-due-on-push": {
     file: "ci/test/release-rules.test.ts",
     rule: "Under the cadence the pipeline uses, a push to main that finds a release due, with no release running or held and main's head unreleased, starts it; a due release never waits for GitHub to run the scheduled check, which it may run hours late.",
@@ -249,65 +294,9 @@ export const invariants = {
       "../src/implementation/gate/journey-evidence.ts",
     ],
   },
-  "gate-admission-units-cover-every-run": {
-    file: "ci/test/gate-plan.test.ts",
-    rule: "A file's admission units add up to every run the perturbation matrix needs, numbered without gaps per cell, each with its own cache key, and each fits its own budget: its kind's, or the backlog's larger budget given only to a unit whose single wave is longer than its kind's; only a single wave longer than every budget may run past it.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../../journeys/src/contracts/journey.ts",
-      "../src/contracts/gate.ts",
-      "../src/contracts/gate-paths.ts",
-      "../src/contracts/proof-manifest.ts",
-      "../src/implementation/gate/plan.ts",
-      "../src/implementation/gate/watch.ts",
-      "../src/implementation/gate/journey-evidence.ts",
-    ],
-  },
-  "gate-journey-key-follows-what-it-reaches": {
-    file: "ci/test/gate-plan.test.ts",
-    rule: "A journey's admission key changes exactly when something it reaches changes: its own statements, the top-level code they name, its declaration, and the same slice of every module it imports; an edit no other journey reaches leaves their keys alone.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../../journeys/src/contracts/journey.ts",
-      "../src/contracts/gate.ts",
-      "../src/contracts/gate-paths.ts",
-      "../src/contracts/proof-manifest.ts",
-      "../src/implementation/gate/plan.ts",
-      "../src/implementation/gate/watch.ts",
-      "../src/implementation/gate/journey-evidence.ts",
-      "../src/implementation/gate/journey-slices.ts",
-      "../../journeys/src/journeys/index.ts",
-    ],
-  },
-  "gate-journey-admission-covers-every-run": {
-    file: "ci/test/gate-plan.test.ts",
-    rule: "Every journey of a hosted journey file is admitted on its own: each unfinished cell of each journey gets at least the runs it still lacks, in units that run journeys needing one product and fit the budget unless a journey alone is longer; a journey whose cell failed or cannot finish alone gets no runs, and one whose batch could not finish runs alone.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../../journeys/src/contracts/journey.ts",
-      "../src/contracts/gate.ts",
-      "../src/contracts/gate-paths.ts",
-      "../src/contracts/proof-manifest.ts",
-      "../src/implementation/gate/plan.ts",
-      "../src/implementation/gate/watch.ts",
-      "../src/implementation/gate/journey-evidence.ts",
-      "../src/implementation/gate/journey-slices.ts",
-      "../../journeys/src/journeys/index.ts",
-    ],
-  },
-  "gate-admission-runs-each-own-seed": {
-    file: "ci/test/gate-plan.test.ts",
-    rule: "Every run of an admission unit has its own seed, derived from the unit's key and the run's number, so a unit runs as many orders as runs, reproduces them exactly when run again, and never runs one inherited order repeatedly; only a seed given for replay overrides it.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; a run's seed is a pure function of the unit and the run's number.",
-    imports: ["../src/contracts/admission.ts"],
-  },
   "gate-pull-request-base-is-the-base-as-merged": {
     file: "ci/test/gate-plan.test.ts",
-    rule: "A pull request's merge commit is compared with its first parent, the base as GitHub merged it, so what the base gained after the branch was cut is never counted as this pull request's change, in its plan, its keys or its before side.",
+    rule: "A pull request's merge commit is compared with its first parent, the base as GitHub merged it, so what the base gained after the branch was cut is never counted as this pull request's change, in its plan or its keys.",
     whyNoSurface:
       "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
     imports: [
@@ -318,14 +307,12 @@ export const invariants = {
       "../src/implementation/gate/plan.ts",
       "../src/implementation/gate/watch.ts",
       "../src/implementation/gate/journey-evidence.ts",
-      "../src/implementation/gate/journey-slices.ts",
       "../../journeys/src/journeys/index.ts",
-      "../src/contracts/admission.ts",
     ],
   },
   "gate-journey-harness-is-machinery": {
     file: "ci/test/gate-plan.test.ts",
-    rule: "Only the machinery that runs journeys is the journeys harness: the generated list of behavior ids, the feature map and recordings plan no journey of their own and are outside the harness key; a journey whose declaration names a changed behavior is reached through its own slice.",
+    rule: "Only the machinery that runs journeys is the journeys harness: the generated list of behavior ids, the feature map and recordings plan no journey of their own and are outside the journeys harness key.",
     whyNoSurface:
       "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
     imports: [
@@ -336,9 +323,7 @@ export const invariants = {
       "../src/implementation/gate/plan.ts",
       "../src/implementation/gate/watch.ts",
       "../src/implementation/gate/journey-evidence.ts",
-      "../src/implementation/gate/journey-slices.ts",
       "../../journeys/src/journeys/index.ts",
-      "../src/contracts/admission.ts",
     ],
   },
   "gate-tests-are-not-product-code": {
@@ -354,9 +339,7 @@ export const invariants = {
       "../src/implementation/gate/plan.ts",
       "../src/implementation/gate/watch.ts",
       "../src/implementation/gate/journey-evidence.ts",
-      "../src/implementation/gate/journey-slices.ts",
       "../../journeys/src/journeys/index.ts",
-      "../src/contracts/admission.ts",
     ],
   },
   "gate-late-verdict-names-its-cause": {
@@ -366,135 +349,12 @@ export const invariants = {
       "The gate is not the product and has no surface a test can start; the sentence is a pure function of the run's timeline.",
     imports: ["../src/implementation/gate/report.ts"],
   },
-  "gate-removing-a-journey-leaves-its-neighbours": {
-    file: "ci/test/gate-plan.test.ts",
-    rule: "Taking a journey and its declaration out of a file changes no other journey's key: at the base, a statement that registers only journeys the head no longer declares belongs to no journey, and the literal text of a string or template names nothing a journey reaches.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; a journey's key is a pure function of the sources it reaches.",
-    imports: ["../src/implementation/gate/journey-slices.ts"],
-  },
-  "gate-admission-runs-only-unfinished-units": {
-    file: "ci/test/gate-plan.test.ts",
-    rule: "Admission schedules every unit that has not finished and none that has, and for a unit stopped at its deadline only the runs it has not done, under a key of its own; a file with a failed unit is failed and schedules nothing more, because the same inputs give the same result.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../../journeys/src/contracts/journey.ts",
-      "../src/contracts/gate.ts",
-      "../src/contracts/gate-paths.ts",
-      "../src/contracts/proof-manifest.ts",
-      "../src/implementation/gate/plan.ts",
-      "../src/implementation/gate/watch.ts",
-      "../src/implementation/gate/journey-evidence.ts",
-    ],
-  },
-  "gate-failed-admission-clears-on-new-commit": {
-    file: "ci/test/gate-plan.test.ts",
-    rule: "A failed admission unit is latched only for the tested commit that failed it: re-running the same commit skips the failed unit, while a new commit ignores prior-commit and legacy unscoped failures and re-schedules it; passed and unfinishable records remain reused across commits.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; how recorded admission outcomes filter by commit is a pure function of the recorded keys and tested commit.",
-    imports: [
-      "@effect/platform-node",
-      "../src/contracts/gate.ts",
-      "../src/contracts/gate-paths.ts",
-      "../src/implementation/gate/commands.ts",
-      "../src/implementation/gate/plan.ts",
-    ],
-  },
-  "gate-recordings-do-not-readmit-journeys": {
-    file: "ci/test/gate-plan.test.ts",
-    rule: "Updating a journey's recorded aria snapshots does not change its admission slice key, so re-recording a journey or updating product output never triggers journey admission, while editing the journey's source still changes its key.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; a journey's slice key is computed directly from the git tree it reads.",
-    imports: [
-      "../src/implementation/gate/plan.ts",
-      "node:child_process",
-      "node:fs",
-      "node:os",
-      "node:path",
-    ],
-  },
   "gate-harness-lockfile-ignores-product-deps": {
     file: "ci/test/gate-plan.test.ts",
-    rule: "The harness admission key tracks only test-harness packages, their transitive runtime dependencies, their patches, and their trusted-dependency status in bun.lock, ignoring workspace versions and product dependencies or patches; bun.lock and patches still trigger normal full test and journey runs.",
+    rule: "The journeys harness key, which marks a pool's measured machine costs stale when it changes, tracks only journey-harness packages, their transitive runtime dependencies, their patches, and their trusted-dependency status in bun.lock, ignoring workspace versions and product dependencies or patches; bun.lock and patches still trigger normal full test and journey runs.",
     whyNoSurface:
       "The gate is not the product and has no surface a test can start; harness lockfile and root manifest digests are pure functions of the lockfile, manifest, and patch blob hashes.",
     imports: ["../src/contracts/gate-paths.ts", "../src/implementation/gate/plan.ts"],
-  },
-  "gate-harness-check-covers-every-file": {
-    file: "ci/test/gate-plan.test.ts",
-    rule: "A change to what the suites read is checked before it merges by a pooled sample of exactly the pooled number of runs of the kind, or one run for each of its files or journeys when there are more of them: every file or journey gets at least one run, each gets as many runs as any other give or take one, and each one's runs are spread over the conditions give or take one. Each file or journey gives each condition its own runs divided by the conditions, rounded down or up, so a condition's runs lie between the sum of every file's or journey's rounded-down share and the sum of their rounded-up shares; that is the whole guarantee, and over a large roster the range is many runs wide, so a condition is not held within one run of the check's runs divided by the conditions. Where in that range a condition falls follows from hashes of the files' or journeys' names, so the conditions are even only on average, not exactly. Which conditions a file or journey runs in follows from its name, its kind and its number of runs alone, not from the order or the other names it is listed with, so planning the same check again asks for the same conditions; a file or journey is asked in a condition for exactly the runs it was given there and is done there once it has them, and a batch of files never outgrows its unit.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../../journeys/src/contracts/journey.ts",
-      "../src/contracts/gate.ts",
-      "../src/contracts/gate-paths.ts",
-      "../src/contracts/proof-manifest.ts",
-      "../src/implementation/gate/plan.ts",
-      "../src/implementation/gate/watch.ts",
-      "../src/implementation/gate/journey-evidence.ts",
-    ],
-  },
-  "gate-a-roster-change-moves-only-its-member": {
-    file: "ci/test/gate-plan.test.ts",
-    rule: "Adding a file or journey to a harness check, or taking one away, moves no other: every other file or journey keeps the conditions it had, its runs in each condition only growing when its number of runs grows and only shrinking when it shrinks, and exactly the runs it had in each condition when its number of runs is unchanged. So the passes it earned before the change still count after it, up to what it is now owed in each condition.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../../journeys/src/contracts/journey.ts",
-      "../src/contracts/gate.ts",
-      "../src/contracts/gate-paths.ts",
-      "../src/contracts/proof-manifest.ts",
-      "../src/implementation/gate/plan.ts",
-      "../src/implementation/gate/watch.ts",
-      "../src/implementation/gate/journey-evidence.ts",
-    ],
-  },
-  "gate-the-backlog-fits-one-matrix": {
-    file: "ci/test/gate-plan.test.ts",
-    rule: "Whatever the admission budget, and whether the run awaits its admission units, re-earns with a scheduled budget or samples one unit of each kind, the backlog a plan schedules holds at most admissionUnitsLater units, the most one GitHub matrix takes, and the units run before the verdict at most admissionUnitsNow; every pending unit is scheduled or counted as deferred to a later run.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../../journeys/src/contracts/journey.ts",
-      "../src/contracts/gate.ts",
-      "../src/contracts/gate-paths.ts",
-      "../src/contracts/proof-manifest.ts",
-      "../src/implementation/gate/plan.ts",
-      "../src/implementation/gate/watch.ts",
-      "../src/implementation/gate/journey-evidence.ts",
-    ],
-  },
-  "gate-journey-batches-ask-what-they-owe": {
-    file: "ci/test/gate-plan.test.ts",
-    rule: "Journeys are batched into one admission unit only when they lack the same number of passes in that cell, so each journey is asked in each cell for exactly the passes it lacks there, never for the larger number another journey in its batch lacks.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../../journeys/src/contracts/journey.ts",
-      "../src/contracts/gate.ts",
-      "../src/contracts/gate-paths.ts",
-      "../src/contracts/proof-manifest.ts",
-      "../src/implementation/gate/plan.ts",
-      "../src/implementation/gate/watch.ts",
-      "../src/implementation/gate/journey-evidence.ts",
-    ],
-  },
-  "gate-harness-check-fills-the-backlog": {
-    file: "ci/test/gate-plan.test.ts",
-    rule: "A harness check's units are not held to the admission budget a push is given: once the budget's units are chosen, to run now and in the backlog, the harness checks' units still waiting are added to the backlog until it holds its cap, so whatever the budget a push advances a harness check by the backlog's whole cap. Every other unit stays within the budget, no list holds more than its cap, nothing scheduled has finished, and every pending unit is either scheduled or counted as waiting for a later push.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../../journeys/src/contracts/journey.ts",
-      "../src/contracts/gate.ts",
-      "../src/contracts/gate-paths.ts",
-      "../src/contracts/proof-manifest.ts",
-      "../src/implementation/gate/plan.ts",
-      "../src/implementation/gate/watch.ts",
-      "../src/implementation/gate/journey-evidence.ts",
-    ],
   },
   "proof-verdict-follows-the-plan": {
     file: "ci/test/gate-plan.test.ts",
@@ -541,86 +401,6 @@ export const invariants = {
       "../src/implementation/gate/journey-evidence.ts",
     ],
   },
-  "gate-the-schedule-can-change-mid-admission": {
-    file: "ci/test/gate-plan.test.ts",
-    rule: "The admission's schedule (the passes each journey must earn in each cell, and how many units a run may schedule) lives in a file outside every admission key, the admission inputs of tests, hosted tests and journeys, and outside the journeys' harness paths, so changing it re-keys nothing and runs no extra journey. Whatever the passes required, a journey is asked in each cell for exactly the passes it lacks there, a journey that has earned at least that many everywhere is reused, and a change of a run's cap changes how many units that run schedules and nothing that is recorded.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../../journeys/src/contracts/journey.ts",
-      "../src/contracts/gate.ts",
-      "../src/contracts/gate-paths.ts",
-      "../src/contracts/proof-manifest.ts",
-      "../src/implementation/gate/plan.ts",
-      "../src/implementation/gate/machine-costs.ts",
-      "../src/implementation/gate/watch.ts",
-      "../src/implementation/gate/journey-evidence.ts",
-    ],
-  },
-  "gate-a-memory-refusal-is-never-a-failed-run": {
-    file: "ci/test/gate-plan.test.ts",
-    rule: "A journeys run that the memory check refuses before it starts ends as refused for memory, never as a failed run: the admission runner sets it apart from the unit's results, and the unit ends loudly as planned wrongly with the plan's share and the machine's memory, recording no failure against any journey.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../../journeys/src/contracts/journey.ts",
-      "../src/contracts/gate.ts",
-      "../src/contracts/gate-paths.ts",
-      "../src/contracts/proof-manifest.ts",
-      "../src/implementation/gate/plan.ts",
-      "../src/implementation/gate/machine-costs.ts",
-      "../src/implementation/gate/watch.ts",
-      "../src/implementation/gate/journey-evidence.ts",
-    ],
-  },
-  "gate-plan-and-command-agree-on-memory": {
-    file: "ci/test/gate-plan.test.ts",
-    rule: "A journeys admission unit runs no more runs at once than its CPU allowance and its memory allow: each run's share is its measured need (a run's base, its workers at the dearest kind's cost, its hosted products, and headroom), the shares of all runs at once fit the admission machine's memory less a reserve, and the plan and the admission command reach the same number from the same function. A batch that would not fit even one run is planned smaller, with a note saying so.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../../journeys/src/contracts/journey.ts",
-      "../src/contracts/gate.ts",
-      "../src/contracts/gate-paths.ts",
-      "../src/contracts/proof-manifest.ts",
-      "../src/implementation/gate/plan.ts",
-      "../src/implementation/gate/machine-costs.ts",
-      "../src/implementation/gate/watch.ts",
-      "../src/implementation/gate/journey-evidence.ts",
-    ],
-  },
-  "gate-a-sample-admits-one-of-each": {
-    file: "ci/test/gate-plan.test.ts",
-    rule: 'When the admission is a sample (GATE_ADMISSION_SAMPLE is "one of each"), the plan schedules exactly one pending unit for each kind of unit (a test file, a hosted test file, a Local, a Cloud and a self-host journey, and each harness check) in each cell load, idle and starved, that has one pending, and also the pending journeys unit with the most memory planned at once, the one closest to the machine\'s limit; the ones the verdict can wait for run in the awaited job and the others in the backlog, every other pending unit is deferred, and nothing else changes.',
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../../journeys/src/contracts/journey.ts",
-      "../src/contracts/gate.ts",
-      "../src/contracts/gate-paths.ts",
-      "../src/contracts/proof-manifest.ts",
-      "../src/implementation/gate/plan.ts",
-      "../src/implementation/gate/machine-costs.ts",
-      "../src/implementation/gate/watch.ts",
-      "../src/implementation/gate/journey-evidence.ts",
-    ],
-  },
-  "gate-starts-are-priced-from-measurement": {
-    file: "ci/test/gate-plan.test.ts",
-    rule: "A hosted journey's admission run is priced with its product start as measured: the slowest of the last five starts recorded for that product set in that cell, or, where none was recorded, a cautious start well above the old fixed price (120 s for Cloud, 60 s for self-host). In a starved cell Cloud starts one at a time, so a unit of several runs is priced at no less than its runs' starts back to back plus a run, and a unit is given no more runs than fit its budget that way.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../../journeys/src/contracts/journey.ts",
-      "../src/contracts/gate.ts",
-      "../src/contracts/gate-paths.ts",
-      "../src/contracts/proof-manifest.ts",
-      "../src/implementation/gate/plan.ts",
-      "../src/implementation/gate/machine-costs.ts",
-      "../src/implementation/gate/watch.ts",
-      "../src/implementation/gate/journey-evidence.ts",
-    ],
-  },
   "gate-stale-costs-get-a-margin": {
     file: "ci/test/gate-plan.test.ts",
     rule: "Each measured machine run is stored with the journeys harness key it was measured under. When none of a pool's last five runs was measured under the plan's own harness key, its costs are from another harness and the pool is planned with a 15 percent margin on its fixed cost and on its journeys' time, so it never gets fewer machines than without the margin and each machine still ends by the verdict's clock; once a run under the new key has been recorded, the margin goes.",
@@ -655,7 +435,7 @@ export const invariants = {
   },
   "gate-machines-finish-by-the-verdicts-clock": {
     file: "ci/test/gate-plan.test.ts",
-    rule: "Each pool's cost on a journey machine (when it starts after the push, its setup, and the fixed cost of building and starting its product, on each side) is measured from a run's timeline as it happened, and the planner uses as few machines per pool as let every machine on every planned side end by the verdict's clock (the planned verdict less what the gate job takes after it), using each journey's own time on each side; only a pool that already has a machine per journey, or the most machines a pool may have, can be planned to end later. Every planned journey is on exactly one machine.",
+    rule: "Each pool's cost on a journey machine (when it starts after the push, its setup, and the fixed cost of building and starting its product) is measured from a run's timeline as it happened, and the planner uses as few machines per pool as let every machine end by the verdict's clock (the planned verdict less what the gate job takes after it), using each journey's own time; only a pool that already has a machine per journey, or the most machines a pool may have, can be planned to end later. Every planned journey is on exactly one machine.",
     whyNoSurface:
       "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
     imports: [
@@ -687,51 +467,6 @@ export const invariants = {
   "gate-inputs-job-is-said-not-judged": {
     file: "ci/test/gate-plan.test.ts",
     rule: "When the run's machine inputs job, which no job waits for, had failed or been cancelled by the time the verdict is written, the verdict carries one note naming the job and its failing step and saying it does not change the verdict; when it passed, was skipped, had not finished or does not exist, the verdict says nothing about it. The note never changes the verdict.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../../journeys/src/contracts/journey.ts",
-      "../src/contracts/gate.ts",
-      "../src/contracts/gate-paths.ts",
-      "../src/contracts/proof-manifest.ts",
-      "../src/implementation/gate/plan.ts",
-      "../src/implementation/gate/watch.ts",
-      "../src/implementation/gate/journey-evidence.ts",
-    ],
-  },
-  "gate-pooled-check-fits-a-run": {
-    file: "ci/test/gate-plan.test.ts",
-    rule: "A pooled harness check of test files plans no batch of several files whose single run, costed as each file's measured run in that cell or else its tests plus a measured per-file setup, is longer than the unit's budget; a file whose own run is longer than the awaited budget is given the backlog's larger budget alone. When a batch was cut before any run finished, each of its files is recorded as taking at least an even share of the time the run had used, and the next plan splits them so each unit's run fits its budget. A batch cut for running long is never recorded as unfinishable.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../../journeys/src/contracts/journey.ts",
-      "../src/contracts/gate.ts",
-      "../src/contracts/gate-paths.ts",
-      "../src/contracts/proof-manifest.ts",
-      "../src/implementation/gate/plan.ts",
-      "../src/implementation/gate/watch.ts",
-      "../src/implementation/gate/journey-evidence.ts",
-    ],
-  },
-  "gate-admission-ends-by-the-verdicts-clock": {
-    file: "ci/test/gate-plan.test.ts",
-    rule: "An awaited admission unit stops its runs at one moment counted from the push: the planned verdict time less what the gate job takes after the units, whatever second the unit itself started; it never runs past its own budget, a unit started after that moment runs nothing, and a unit given no push time ends by its own budget alone.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../../journeys/src/contracts/journey.ts",
-      "../src/contracts/gate.ts",
-      "../src/contracts/gate-paths.ts",
-      "../src/contracts/proof-manifest.ts",
-      "../src/implementation/gate/plan.ts",
-      "../src/implementation/gate/watch.ts",
-      "../src/implementation/gate/journey-evidence.ts",
-    ],
-  },
-  "gate-a-push-to-the-base-plans-no-admission": {
-    file: "ci/test/gate-plan.test.ts",
-    rule: "A push to the base branch (a mainline run) plans no admission units, of any kind, and runs its journeys on the merged commit alone, so its verdict waits for no before side; every other kind of run plans admission and both sides, and the steps the verdict waits for are exactly each planned machine on each planned side.",
     whyNoSurface:
       "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
     imports: [
@@ -910,7 +645,7 @@ export const invariants = {
     file: "lab/test/self-host-inputs.test.ts",
     rule: "A self-host build hands in a prebuilt stage only when the checkout's own Dockerfile has that stage, and Bun's package cache only when it has the stage that installs from it, whatever is on the machine; a base commit's older Dockerfile builds as it stands.",
     whyNoSurface:
-      "Only a pull request's base side builds from an older Dockerfile, and a build that failed there leaves the comparison without a before, which no journey reports as its own failure.",
+      "Only a build from an older commit's checkout uses an older Dockerfile, and no journey runs one, so a build that failed there is reported by no journey as its own failure.",
     imports: [
       "../../apps/hosted/self-host/scripts/image-stages.ts",
       "../../apps/hosted/self-host/scripts/image-packages.ts",
@@ -932,16 +667,9 @@ export const invariants = {
   },
   "machine-input-keys-follow-pins-not-checkouts": {
     file: "ci/test/machine-inputs.test.ts",
-    rule: "Each cache key a CI machine restores its inputs from (browser, Rust toolchain, collector build, ffmpeg packages, workerd archive, self-host base images and stages) is made from the pins and sources of that input alone: it changes when one of them changes and not when anything else in the checkout does, and two checkouts with the same pins and sources give the same keys wherever they sit, so a pull request's before side reads what a base run's after side saved.",
+    rule: "Each cache key a CI machine restores its inputs from (browser, Rust toolchain, collector build, ffmpeg packages, workerd archive, self-host stages) is made from the pins and sources of that input alone: it changes when one of them changes and not when anything else in the checkout does, and two checkouts with the same pins and sources give the same keys wherever they sit, so a machine reads what another checkout with the same pins saved.",
     whyNoSurface:
       "A key that missed would only make machines fetch what they could have read, and one that matched too widely would hand a stale input to every machine; no test or journey sees which.",
-    imports: ["../src/implementation/machine-inputs.ts", "@effect/platform-node"],
-  },
-  "machine-inputs-base-side-is-given-the-images-only-it-needs": {
-    file: "ci/test/machine-inputs.test.ts",
-    rule: "The images prepared for a pull request's base side are the images the base commit's own Dockerfile builds from, without the stages it shares with the head (the same Dockerfile and the same files for that stage), less the images the head's caches already hold; none when every stage is shared. The cache key is made from that list alone and is empty when the list is.",
-    whyNoSurface:
-      "A base side that lacks an image builds nothing and its journeys are reported not run; a list that held too much would only cost cache space. No test or journey sees which images a machine was given.",
     imports: ["../src/implementation/machine-inputs.ts", "@effect/platform-node"],
   },
   "machine-input-record-says-what-was-saved": {
@@ -964,13 +692,6 @@ export const invariants = {
     whyNoSurface:
       "The classification belongs to the journey harness, not the product. A journey cannot make Chromium report a network change on demand, and its result shows only the one classification that run produced.",
     imports: ["../src/implementation/journey-failure.ts"],
-  },
-  "journey-unit-plans-memory-once": {
-    file: "lab/test/memory-plan.test.ts",
-    rule: "When several journey runs share one machine, their memory is planned once for all of them before the first starts: each run's share is its own measured need, the plan fits only if the runs side by side fit in the memory available, and a refusal gives the total, each share and the most runs that fit at once. A run given a share checks its own need against that share and never against the machine's free memory, which the other runs are entitled to use; it refuses, naming its share and its need, when it needs more.",
-    whyNoSurface:
-      "The plan is the harness's own preparation, not the product. A journey cannot set what else runs on its machine, and two runs that start a few seconds apart see each other's memory as used.",
-    imports: ["../src/implementation/memory-plan.ts"],
   },
   "journey-browser-presents-as-a-person": {
     file: "lab/test/person-browser.test.ts",
@@ -1180,7 +901,7 @@ export const invariants = {
   },
   "proof-outputs-within-limits": {
     file: "ci/test/output-limits.test.ts",
-    rule: "Every output the gate writes stays inside its limit for the worst report the declared suite can produce, with every journey failed at its longest, every admission pending and every file changed: the comment, the job summary and the plan's outputs by a fixed budget, and the proof manifest by a fixed part plus a bounded size for each evidence item and feature, the full gate report and plan travelling as bundle files.",
+    rule: "Every output the gate writes stays inside its limit for the worst report the declared suite can produce, with every journey failed at its longest and every file changed: the comment, the job summary and the plan's outputs by a fixed budget, and the proof manifest by a fixed part plus a bounded size for each evidence item and feature, the full gate report and plan travelling as bundle files.",
     whyNoSurface:
       "The proof pipeline is not the product and has no surface a test can start; every output is a pure function of the report and plan it is given.",
     imports: [
@@ -1290,10 +1011,29 @@ export const invariants = {
   },
   "cloud-background-jobs-run-once": {
     file: "apps/hosted/cloud/test/job-crons.test.ts",
-    rule: "Api's crons schedule every Cloud background job, each on exactly one cron. When the Apps V2 twin (ApiApps) is deployed beside Api against the same database, the twin's crons schedule only the jobs whose work is its own (waking its own schedule coordinator, and repository recovery with its sweep of overdue account events); every job that works on the whole database (organization removal, provisioning, data steps, site assets, welcome emails, workflow reconciliation, app domain heartbeat, tool call log pruning, billing reconciliation, agent grant expiry) is scheduled by Api alone, so it runs once per tick.",
+    rule: "Api's crons schedule every Cloud background job, each on exactly one cron, with either API runtime. When the Apps V2 twin (ApiApps) is deployed beside Api against the same database, the twin's crons schedule only the jobs whose work is its own (waking its own schedule coordinator, repository recovery with its sweep of overdue account events, and data steps, since only the twin holds the apps host plane the apps host contract rebuild needs, while the shared data step journal leases each step to one worker at a time); every other job that works on the whole database (organization removal, provisioning, site assets, welcome emails, workflow reconciliation, app domain heartbeat, tool call log pruning, billing reconciliation, agent grant expiry) is scheduled by Api alone, so it runs once per tick.",
     whyNoSurface:
       "Crons fire only on a deployed Cloud with the twin, which lab never starts: lab runs one Api with no twin and triggers jobs by hand, so no journey can see a job run twice.",
     imports: ["../src/contracts/job-crons.ts"],
+  },
+  "cloud-crons-dispatch-by-worker": {
+    file: "apps/hosted/cloud/test/job-crons.test.ts",
+    rule: "When Api and ApiApps share the Apps v2 runtime, cron registration uses the hosting Worker's identity. A tick dispatches every job due on that Worker exactly once, including the front-only jobs on the shared minute trigger.",
+    whyNoSurface:
+      "Lab runs a single API and invokes jobs directly. It cannot observe which jobs the two Workers register for each Cloudflare trigger.",
+    imports: [
+      "../src/infrastructure/api-worker.ts",
+      "../src/infrastructure/background-jobs.ts",
+      "alchemy",
+      "alchemy/Cloudflare",
+    ],
+  },
+  "cloud-data-steps-apply-through-on-each-worker": {
+    file: "apps/hosted/cloud/test/data-steps-through.test.ts",
+    rule: "When CLOUD_DATA_STEPS_APPLY_THROUGH names a data step, Api and the Apps V2 twin each apply every data step they list numbered up to it and report the rest; a named step that production applied and then removed, or the apps host contract rebuild on Api, which has no apps host plane and so does not list it, stands for the listed steps numbered before it, so neither worker falls back to reporting every step. A name that matches no data step applies none.",
+    whyNoSurface:
+      "Data steps run only from the deployed Cloud's per-minute cron against its production journal, with CLOUD_DATA_STEPS set to apply; lab runs one Api with no twin and no apply-through setting, so no journey can see which steps a worker applies.",
+    imports: ["../src/contracts/data-steps-through.ts"],
   },
   "desktop-sign-in-endpoints-on-the-auth-origin": {
     file: "apps/local/desktop/test/sign-in-endpoints.test.ts",
@@ -1316,12 +1056,76 @@ export const invariants = {
       "lab starts Cloud only as local development on loopback; production and deployed stages cannot be started by a test, so their limit cannot be reached through an endpoint.",
     imports: ["../src/infrastructure/stage.ts", "alchemy/Stage"],
   },
+  "hosted-tool-call-log-writes-calls-together": {
+    file: "apps/hosted/server/test/tool-call-log-batch.test.ts",
+    rule: "The tool calls a request logs while one of its log writes is under way wait and go together in the next write, at most the insert's row limit per write; every call is written exactly once and in order, gets the ID the write returned for it or none, and a call logged after the writes finish starts a new one.",
+    whyNoSurface:
+      "Which calls share a write depends on when each finishes relative to a write in flight; the Activity list shows the same rows whether they were written one by one or together, so only the writer can show how they were grouped.",
+    imports: [
+      "../src/implementation/tool-call-log.ts",
+      "../src/contracts/organization.ts",
+      "@executor-js/sdk/core",
+      "@executor-js/sdk/tool-call-log",
+    ],
+  },
+  "hosted-tool-call-log-reports-dropped-writes": {
+    file: "apps/hosted/server/test/tool-call-log-batch.test.ts",
+    rule: "A tool call log write that fails or outlasts its time limit ends its span as an error, logs an error naming why and how many rows it dropped, and counts those rows as dropped, without failing the tool call that logged them.",
+    whyNoSurface:
+      "A dropped write leaves only a missing Activity row, which looks the same as a call that never happened; the span status, log and count are telemetry no surface returns, and a write cannot be made to time out from outside.",
+    imports: [
+      "../src/implementation/tool-call-log.ts",
+      "../src/contracts/organization.ts",
+      "@executor-js/sdk/core",
+      "@executor-js/sdk/tool-call-log",
+    ],
+  },
   "index-only-storage-versions-change-no-tables": {
     file: "packages/sdk/test/storage-versions.test.ts",
     rule: "A storage version built as index-only has exactly the tables of the version before it, or it is refused; only the index-only versions after the last table change are left for later.",
     whyNoSurface:
       "A product runs only the storage history it ships, which is valid; a history with a wrong index-only version can only be built in a test.",
     imports: ["../src/implementation/storage-migrations.ts", "fumadb-effect/schema"],
+  },
+  "storage-has-no-app-records-or-profile-triggers": {
+    file: "packages/sdk/test/storage-versions.test.ts",
+    rule: "Storage migrated to the latest version, whether created fresh or upgraded through the real history from any shipped version, has no executor_app_records table, no profile insert trigger on workflow runs, webhooks or schedules, and none of the functions those triggers called; a history that reached 4.0.13 had all three triggers and functions before the upgrade.",
+    whyNoSurface:
+      "Nothing reads executor_app_records and the triggers act only on an installation no code writes any more, so a database that kept them behaves the same on every surface; only the database's own catalog shows them.",
+    imports: [
+      "../src/implementation/storage-migrations.ts",
+      "../src/implementation/storage.ts",
+      "fumadb-effect/pglite",
+      "fumadb-effect/sql",
+    ],
+  },
+  "storage-drops-legacy-tables-and-keeps-retired-columns": {
+    file: "packages/sdk/test/storage-versions.test.ts",
+    rule: "Storage migrated to 4.0.19, whether created fresh at 4.0.19 or upgraded through the real history from any shipped version, has no executor_installations, executor_profile_app_copies or executor_oauth_clients table and none of the installation, tool search profile or stored OAuth client provider indexes; an upgraded database still has the nine retired installation, profile and provider columns, a fresh one has none, and the 4.0.19 storage reads and writes stored OAuth clients and selects the affected tables on both.",
+    whyNoSurface:
+      "No code reads the dropped tables or indexes, and the retired columns are nullable and written by nothing, so a database that kept or lost them behaves the same on every surface; only the database's own catalog shows them, and keeping the columns matters only to servers still running the previous release during a rollout.",
+    imports: [
+      "../src/contracts/oauth.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/storage-migrations.ts",
+      "../src/implementation/storage.ts",
+      "fumadb-effect/pglite",
+      "fumadb-effect/sql",
+    ],
+  },
+  "storage-drops-retired-columns-and-rebuilds-unique-keys": {
+    file: "packages/sdk/test/storage-versions.test.ts",
+    rule: "Storage migrated to the latest version, whether created fresh, created fresh at 4.0.19 or upgraded through the real history from any shipped version, has none of the nine retired installation, profile and provider columns and none of the legacy tables or their indexes, and has the workflow run scope key and webhook context key as unique indexes over app, actor and key without installation; where only the installation kept rows apart, the row without an installation, then an active webhook, then the newest row keeps its key and every other renames its key to its first 95 characters, a colon and the md5 of its id, keeping its status; both the 4.0.19 and the latest storage read and write stored OAuth clients and select the affected tables.",
+    whyNoSurface:
+      "The retired columns are written by nothing and the old unique keys only add installation, which is always empty for rows written since 4.0.13, so a database that kept them behaves the same on every surface; only the database's own catalog shows them, and the rows only installation kept apart come from profiles no release can create any more.",
+    imports: [
+      "../src/contracts/oauth.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/storage-migrations.ts",
+      "../src/implementation/storage.ts",
+      "fumadb-effect/pglite",
+      "fumadb-effect/sql",
+    ],
   },
   "destination-never-a-private-address": {
     file: "packages/utils/test/url-policy.test.ts",
@@ -1421,7 +1225,7 @@ export const invariants = {
     file: "lab/test/cloud-own-files.test.ts",
     rule: "When lab starts Cloud for any product checkout, the head's or a base's, it unpacks its own vendored runtime archive from lab's own directory, an absolute path that exists; it never looks for that archive in the checkout it is starting, which may be an older commit without it.",
     whyNoSurface:
-      "Which archive the harness unpacks is invisible to a journey: a base checkout without lab's files made Cloud fail to start, and the base side read as having nothing to compare.",
+      "Which archive the harness unpacks is invisible to a journey: an older checkout without lab's files makes Cloud fail to start before any journey runs.",
     imports: ["../src/implementation/cloud.ts", "@effect/platform-node"],
   },
   "gate-a-machine-that-was-never-prepared-gives-no-verdict": {
@@ -1435,95 +1239,20 @@ export const invariants = {
       "../src/implementation/gate/machine-results.ts",
     ],
   },
-  "gate-backlog-units-are-found-next-run": {
-    file: "ci/test/no-verdict.test.ts",
-    rule: "Admission units that finish in a run's backlog, after its gate job has written the known store, are recorded into the known store by a job that waits for the backlog, so the next run's plan reads them as done (or failed) and schedules none of them again.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../src/contracts/gate.ts",
-      "../src/implementation/gate/no-verdict.ts",
-      "../src/implementation/gate/machine-results.ts",
-      "../src/implementation/gate/plan.ts",
-      "@effect/platform-node",
-      "../src/implementation/gate/commands.ts",
-    ],
-  },
   "gate-machine-report-carries-the-test-run": {
     file: "ci/test/no-verdict.test.ts",
-    rule: "A journey machine's report takes each journey's result from its test as well as from the journey's own result file: a journey whose test failed after its own steps passed is failed, with the test's first error. When none of the machine's journeys ran, or its product's build failed, the report names that the change's or the base's product did not build or did not start, with the build's error or the start error the run logged.",
+    rule: "A journey machine's report takes each journey's result from its test as well as from the journey's own result file: a journey whose test failed after its own steps passed is failed, with the test's first error. When none of the machine's journeys ran, or its product's build failed, the report names that the change's product did not build or did not start, with the build's error or the start error the run logged.",
     whyNoSurface:
       "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
     imports: [
       "../src/contracts/gate.ts",
       "../src/implementation/gate/no-verdict.ts",
       "../src/implementation/gate/machine-results.ts",
-    ],
-  },
-  "gate-harness-finding-excuses-only-its-member": {
-    file: "ci/test/no-verdict.test.ts",
-    rule: "Under a harness check, a file or journey that cannot finish one run alone inside the largest budget a unit gets is excused only for itself: it is recorded as a finding for its owner, and the check is admitted, its finding letting the verdict pass, only when every other file or journey has, in every cell, the passes it was owed there. While any other one still lacks them the check is pending and the verdict fails; a batch of several that cannot finish excuses none of them, since each can still be run alone.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../src/contracts/gate.ts",
-      "../src/implementation/gate/plan.ts",
-      "../src/implementation/gate/commands.ts",
-      "../src/implementation/gate/report.ts",
-    ],
-  },
-  "gate-a-slow-file-stops-no-other": {
-    file: "ci/test/no-verdict.test.ts",
-    rule: "A harness check's unit recorded as unable to finish one run alone never holds back the check's other units: the next plan schedules, or counts as waiting for a later push, every unit the check's other files or journeys still owe.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../src/contracts/gate.ts",
-      "../src/implementation/gate/plan.ts",
-      "../src/implementation/gate/commands.ts",
-      "../src/implementation/gate/report.ts",
-    ],
-  },
-  "gate-a-zero-budget-says-what-runs": {
-    file: "ci/test/no-verdict.test.ts",
-    rule: "With an admission budget of 0, no new or changed test file or journey runs on that push, while a harness check's units still fill the backlog; the plan and the verdict say exactly that, naming the harness checks' units in the backlog, and never say admission is switched off.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../src/contracts/gate.ts",
-      "../src/implementation/gate/plan.ts",
-      "../src/implementation/gate/commands.ts",
-      "../src/implementation/gate/plan-render.ts",
-    ],
-  },
-  "gate-a-slice-key-names-its-slice": {
-    file: "ci/test/gate-plan.test.ts",
-    rule: "A harness check's unit key is made from everything that defines its slice: the check, the cell, the members, the passes each had already earned there, the runs each is owed, and the slice's index, start and size. So when measured costs change and the same obligation is cut into differently sized slices, two units share a key only when they are the same slice, and a result restored under a key always belongs to the slice that key names.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../../journeys/src/contracts/journey.ts",
-      "../src/contracts/gate.ts",
-      "../src/contracts/gate-paths.ts",
-      "../src/implementation/gate/plan.ts",
-    ],
-  },
-  "gate-harness-finding-awaits-the-owner": {
-    file: "ci/test/no-verdict.test.ts",
-    rule: "When a file cannot finish one run alone inside the largest budget a unit gets, a pull request whose own new or changed test it is fails on it; when the pull request only changed a harness and the file is someone else's test, the harness check records it as a finding about that test, naming the file, the cell and how long its run was still going, and waits for the owner: once every other file of the check has its owed passes, the finding neither fails the verdict nor reads as admitted. The finding excuses only that file, never the rest of the check.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../src/contracts/gate.ts",
-      "../src/implementation/gate/no-verdict.ts",
-      "../src/implementation/gate/machine-results.ts",
-      "../src/implementation/gate/commands.ts",
-      "../src/implementation/gate/report.ts",
     ],
   },
   "gate-head-product-failure-fails-the-change": {
     file: "ci/test/no-verdict.test.ts",
-    rule: "When a journey machine's product did not build or did not start on the head side, that is a failure of the change: a failing step that names the build's or the start's error (the start error the run logged, and the error line of the log it names) and how to reproduce it, which counts as something that ran and failed, so the run is never one with no verdict.",
+    rule: "When a journey machine's product did not build or did not start, that is a failure of the change: a failing step that names the build's or the start's error (the start error the run logged, and the error line of the log it names) and how to reproduce it, which counts as something that ran and failed, so the run is never one with no verdict.",
     whyNoSurface:
       "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
     imports: [
@@ -1538,18 +1267,15 @@ export const invariants = {
   },
   "gate-a-cloud-worker-death-names-the-cause": {
     file: "ci/test/no-verdict.test.ts",
-    rule: "When Cloud's dev server says one of its Workers runtimes exited unexpectedly and is being replaced, or stopped and was not, lab records the worker, the moment it saw the line and the lines that followed it, and the gate treats that as the product failing under load, never as a run with no verdict. On the head side the machine fails, and its cause is named before any journey's own failure as Cloud's worker died during this run, with its reason and time and the journeys that were running then. Every journey that failed and was still running at or after that moment is reported as failed while Cloud's worker was replaced, with no checkpoint to re-record, because each run starts its own Cloud and a replacement can leave later requests hanging for up to 120 s. On the base side the head's verdict stands and the proof needs its owner's review, with one reason naming the death, and its status fits 140 characters. In an admission unit the run is failed, with the death as its first failure.",
+    rule: "When Cloud's dev server says one of its Workers runtimes exited unexpectedly and is being replaced, or stopped and was not, lab records the worker, the moment it saw the line and the lines that followed it, and the gate treats that as the product failing under load, never as a run with no verdict. The machine fails, and its cause is named before any journey's own failure as Cloud's worker died during this run, with its reason and time and the journeys that were running then. Every journey that failed and was still running at or after that moment is reported as failed while Cloud's worker was replaced, with no checkpoint to re-record, because each run starts its own Cloud and a replacement can leave later requests hanging for up to 120 s.",
     whyNoSurface:
       "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
     imports: [
       "../src/contracts/gate.ts",
-      "../src/contracts/admission.ts",
       "../../lab/src/contracts/worker-death.ts",
       "../src/implementation/gate/machine-results.ts",
       "../src/implementation/gate/commands.ts",
-      "../src/implementation/gate/report.ts",
       "../src/implementation/gate/journeys.ts",
-      "../src/contracts/proof-manifest.ts",
     ],
   },
   "gate-hosted-failures-name-the-test": {
@@ -1565,118 +1291,21 @@ export const invariants = {
   },
   "gate-a-re-run-keeps-its-clock": {
     file: "ci/test/gate-plan.test.ts",
-    rule: "A run attempt's clock starts when that attempt was asked for: at the push for attempt 1, and at the attempt's own start for a later one, read once by the plan and handed down; a unit given a clock for another attempt ignores it. So for any attempt and any delay between the push and a re-run, the planner plans the same machines as for a first run at the same moment of its attempt, and an awaited unit that starts when it was planned to gets exactly the time it was planned for.",
+    rule: "A run attempt's clock starts when that attempt was asked for: at the push for attempt 1, and at the attempt's own start for a later one, read once by the plan and handed down within the attempt. So for any attempt and any delay between the push and a re-run, the planner plans the same machines as for a first run at the same moment of its attempt.",
     whyNoSurface:
       "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
     imports: [
       "../src/implementation/gate/attempt-clock.ts",
       "../src/implementation/gate/plan.ts",
-      "../src/contracts/admission.ts",
       "../src/contracts/gate-paths.ts",
-    ],
-  },
-  "gate-harness-credit-survives-a-re-pack": {
-    file: "ci/test/no-verdict.test.ts",
-    rule: "A harness check's admission is credited per journey or file and cell, from records the gate writes for each member a unit ran, never per unit: a journeys harness member is keyed by the check and the journey, and a file harness unit records each of its files. So when measured timings change and the next plan packs its batches differently, it never asks again for a journey or file in a cell where it has the runs the check gave it there, it asks for each one that lacks them for exactly the runs it lacks, once, its progress counts what was recorded, and a file harness unit's key names its files and the passes each had, so a record never credits a file that unit did not run.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../src/contracts/gate.ts",
-      "../src/implementation/gate/plan.ts",
-      "../src/implementation/gate/commands.ts",
-    ],
-  },
-  "gate-harness-pass-counts-once": {
-    file: "ci/test/no-verdict.test.ts",
-    rule: "A harness check's unit, for files or journeys, is keyed by its check, its cell, its members, the passes each member had already earned there and the runs it asks for, so a result recorded under one unit's key can only be the result of that unit: when the roster or the runs owed change after some passes were recorded, a new unit that asks for the same runs for the same members is still a new unit, and its result is neither taken from an earlier one nor recorded over it. So the next plan asks each file or journey in each cell for exactly the passes it lacks, and once they pass every pass counts once.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../src/contracts/gate.ts",
-      "../src/implementation/gate/plan.ts",
-      "../src/implementation/gate/commands.ts",
-      "../src/contracts/gate-paths.ts",
-      "../../journeys/src/journeys/index.ts",
-    ],
-  },
-  "gate-harness-admits-on-runs-owed": {
-    file: "ci/test/no-verdict.test.ts",
-    rule: "A verdict admits a harness check only when every file or journey has, in every cell, the passes the plan said it was owed there, counted from the runs each returned unit made for that file or journey and never from the unit having made the runs it planned; its progress counts each one's passes up to what it was owed.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../src/contracts/gate.ts",
-      "../src/implementation/gate/plan.ts",
-      "../src/implementation/gate/commands.ts",
     ],
   },
   "gate-a-re-run-reads-its-own-reports": {
     file: "ci/test/no-verdict.test.ts",
-    rule: "A run keeps every attempt's artifacts, and GitHub numbers them in no order a reader can rely on, so every artifact the gate makes inside a run is named for the attempt that made it, and each job reads them with its own attempt in the pattern: the gate and the proof read exactly this attempt's plan, step reports, journey reports and admission units, the backlog's record exactly this attempt's backlog units, and the proof this attempt's evidence. A later attempt that writes fewer units than an earlier one reads none of the earlier attempt's, a failed unit of one attempt never enters another attempt's verdict, the final gate report and the backlog units are never inputs to a verdict or a proof, and no download needs a call to GitHub's API per artifact.",
+    rule: "A run keeps every attempt's artifacts, and GitHub numbers them in no order a reader can rely on, so every artifact the gate makes inside a run is named for the attempt that made it, and each job reads them with its own attempt in the pattern: the gate and the proof read exactly this attempt's plan, step reports and journey reports, and the proof this attempt's evidence. A later attempt with fewer journey machines than an earlier one reads none of the earlier attempt's reports, the final gate report is never an input to a verdict or a proof, and no download needs a call to GitHub's API per artifact.",
     whyNoSurface:
       "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
     imports: ["../src/implementation/gate/run-artifacts.ts"],
-  },
-  "gate-progress-counts-passes-earned": {
-    file: "ci/test/no-verdict.test.ts",
-    rule: "Admission progress is told in passes, not units: each file, journey and harness check gives the passes it has earned of the passes it requires, a journey's earned passes being, in each cell, what was recorded there up to what that cell needs, and the plan, the gate's report and a pending admission's detail all lead with that figure, summed per kind. So passes earned in a cell show before the cell is finished, and a re-priced unit count never reads as progress.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../src/contracts/gate.ts",
-      "../src/implementation/gate/plan.ts",
-      "../src/implementation/gate/plan-render.ts",
-    ],
-  },
-  "gate-a-file-stays-admitted-when-re-sliced": {
-    file: "ci/test/no-verdict.test.ts",
-    rule: "A test file's and a hosted test file's own admission is credited by the passes recorded for that file in each condition, summed over every unit it was ever cut into, never by units: so when measured costs change and the next plan slices the file into more or fewer units, it asks in each condition for exactly the passes still owed, a condition that has its passes is done, the verdict calls a file admitted only when every condition has them, and the next plan then asks for nothing; a new unit's key names the passes already earned, so it can never reuse a recorded unit's key.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../src/contracts/gate.ts",
-      "../src/implementation/gate/plan.ts",
-      "../src/implementation/gate/commands.ts",
-    ],
-  },
-  "gate-a-hand-run-fits-its-machine": {
-    file: "ci/test/gate-plan.test.ts",
-    rule: "Any journeys admission unit, planned or run by hand, is refused before anything runs when its --out is inside a git checkout, since a journey run refuses to write evidence there. An admission unit is otherwise run as the gate planned it, for the gate's machine, unless a person asks for --sized-to-this-machine: then the unit is sized from the memory and CPUs of the machine it is on, with no more runs at once than fit after the reserve, refused before anything runs when one run cannot fit, and its first line says it is a hand-run on a machine of that size whose time is not the gate's and whose results are not recorded. Inside GitHub Actions the flag is refused, so a plan or a workflow cannot switch the gate's own guard off.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../src/implementation/gate/hand-run.ts",
-      "../src/implementation/gate/plan.ts",
-      "../src/contracts/gate-paths.ts",
-    ],
-  },
-  "gate-a-failed-admission-says-what-failed": {
-    file: "ci/test/no-verdict.test.ts",
-    rule: "When an admission run fails, its failure lines lead with each failed journey's own failure, the first line of its result's detail, before the test runner's lines, and carry no terminal colour codes. The admission's cause names the failing condition in words (its workers and load) beside its cell and part, its reproduce line is the exact command for that failing run, its cell, batch and seed, not a placeholder, and the proof status counts it among the admissions that failed, never among those still to earn.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../src/contracts/admission.ts",
-      "../src/contracts/verdict.ts",
-      "../src/implementation/gate/commands.ts",
-      "../src/implementation/proof-comment.ts",
-    ],
-  },
-  "gate-base-product-failure-awaits-the-owner": {
-    file: "ci/test/no-verdict.test.ts",
-    rule: "When a journey machine's product did not build or did not start on the base side, it does not fail the gate and is not a run with no verdict: the verdict is the head side's, its journeys are never read as new in the change, and the proof needs its owner's review, with one reason saying the base's product did not build or start on those machines and nothing was compared there, followed once by the cause (the start error and the error line of the log it names, or the build's error). The proof status counts only blocking steps as failed, names that review topic, and fits its 140 characters.",
-    whyNoSurface:
-      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
-    imports: [
-      "../src/contracts/gate.ts",
-      "../src/implementation/gate/no-verdict.ts",
-      "../src/implementation/gate/machine-results.ts",
-      "../src/implementation/gate/commands.ts",
-      "../src/implementation/gate/report.ts",
-      "../src/implementation/gate/journeys.ts",
-      "../src/contracts/proof-manifest.ts",
-      "../src/implementation/proof-comment.ts",
-    ],
   },
   "verdict-a-re-run-is-timed-from-its-own-start": {
     file: "ci/test/verdict-rules.test.ts",
@@ -1738,7 +1367,7 @@ export const invariants = {
   },
   "verdict-outcome-from-the-gate-job": {
     file: "ci/test/verdict-rules.test.ts",
-    rule: "The gate job, the required check, decides: a cancelled job or a cancelled run that did not pass is superseded; a job that ended neither passing nor failing gives no verdict; a pass is inconclusive when the proof says so and a pass otherwise; a failure is no verdict when the job could not read its results; otherwise it is decided from the stored report, else from the run's gate report artifact: admission-pending when their only open items are pending admissions, a fail when they name a cause; with neither, a fail when the job's annotations name a cause; each outcome exits with its own stable code.",
+    rule: "The gate job, the required check, decides: a cancelled job or a cancelled run that did not pass is superseded; a job that ended neither passing nor failing gives no verdict; a pass is inconclusive when the proof says so and a pass otherwise; a failure is no verdict when the job could not read its results; otherwise it is decided from the stored report, else from the run's gate report artifact: a fail when they name a cause; with neither, a fail when the job's annotations name a cause; each outcome exits with its own stable code.",
     whyNoSurface:
       "The tool's surface is GitHub's and the proof store's live answers; a test may not call GitHub, and the outcome is a pure function of those answers.",
     imports: [
@@ -1750,7 +1379,7 @@ export const invariants = {
   },
   "verdict-one-entry-per-cause": {
     file: "ci/test/verdict-rules.test.ts",
-    rule: "A failure has one entry per cause: each failing blocking step not already named by its tests or head journeys, each failed test, each failed journey on the head with a command that replays it alone, one for each head machine whose journeys did not run, each failed or unfinishable admission; at most twenty are printed, with one line saying how many more; every pending admission together takes one line; non-blocking steps, base-side journeys and passing items print nothing, so a pass prints the same few lines however many journeys ran.",
+    rule: "A failure has one entry per cause: each failing blocking step not already named by its tests or head journeys, each failed test, each failed journey on the head with a command that replays it alone, one for each head machine whose journeys did not run; at most twenty are printed, with one line saying how many more; non-blocking steps and passing items print nothing, so a pass prints the same few lines however many journeys ran.",
     whyNoSurface:
       "The tool's surface is GitHub's and the proof store's live answers; a test may not call GitHub, and what is printed is a pure function of the stored report.",
     imports: [
@@ -1762,7 +1391,7 @@ export const invariants = {
   },
   "verdict-no-fail-without-a-cause": {
     file: "ci/test/verdict-rules.test.ts",
-    rule: "A failing gate is reported as a fail, which tells the agent to fix its change, only when the tool has read at least one cause: from the stored report, the run's gate report artifact, or the gate job's annotations. When none of them names a cause, and no pending admission explains the failure, the outcome is no verdict (exit 4) and the next step says nothing points at the code and to open the run and tell the owner. A report that gives the push time measures the timeline from the push.",
+    rule: "A failing gate is reported as a fail, which tells the agent to fix its change, only when the tool has read at least one cause: from the stored report, the run's gate report artifact, or the gate job's annotations. When none of them names a cause, the outcome is no verdict (exit 4) and the next step says nothing points at the code and to open the run and tell the owner. A report that gives the push time measures the timeline from the push.",
     whyNoSurface:
       "The tool's surface is GitHub's and the proof store's live answers; a test may not call GitHub, and the outcome is a pure function of those answers.",
     imports: [
@@ -1902,12 +1531,110 @@ export const invariants = {
       "Cache prefetching is an internal host optimization invisible on product surfaces when correct; stale-read invalidation and hint bounding across arbitrary command sequences can only be asserted directly on the prefetch session.",
     imports: ["../src/contracts/cache-prefetch.ts"],
   },
+  "listing-icon-inputs-ignore-only-listing-words": {
+    file: "packages/sdk/test/listing-icon-inputs.test.ts",
+    rule: "A listing takes another build's icon only when that build's code is the published code apart from the listing's own words: two sources compare the same when they differ only in the root README.md, package.json's name, description or executor.title, package.json key order, or ui/public/ files, which builds never load; any other code file, any other package.json field and any other field of its executor block make them differ.",
+    whyNoSurface:
+      "Which edits keep a listing's icon is decided inside publishing, and a surface shows only the icon it settled on for one pair of commits; the comparison over arbitrary words can only be asserted directly.",
+    imports: ["../src/contracts/source.ts", "../src/implementation/listing-icon.ts"],
+  },
+  "cloud-mcp-session-store-restores-earlier-rows": {
+    file: "apps/hosted/cloud/test/mcp-session-store.test.ts",
+    rule: "A session row Cloud's MCP session store wrote on Effect 4.1.4, the negotiated initialize payload as Effect 4.1.4 encoded it and the level the client set, under the key for its elicitation mode, restores when a request names its session id: the request is answered as that session's, and the row is kept.",
+    whyNoSurface:
+      "A stored row restores only after a session object loses its memory, on eviction or deploy, and only rows written by the previous Effect release show whether the upgrade still reads them; a surface run writes its rows with the release under test.",
+    imports: ["../src/infrastructure/mcp-session-store.ts", "effect/ai", "effect/http"],
+  },
   "mcp-media-content-copy-on-write": {
     file: "packages/mcp/test/media-content.test.ts",
     rule: "executionResultContent returns the original object untouched without cloning when no media block is present, lifts and deduplicates valid media blocks without mutating the input, and preserves own `__proto__` properties safely.",
     whyNoSurface:
       "Referential identity when no media is present and own `__proto__` descriptor preservation are internal allocation and safety invariants of the MCP result formatter not observable through HTTP JSON responses.",
     imports: ["../src/contracts/media.ts"],
+  },
+  "mcp-tool-mode-outside-oauth-address": {
+    file: "packages/mcp-auth/test/tool-mode.test.ts",
+    rule: "For every approval mode, connection and parameter order, an MCP URL's single valid tool_mode is named by namedToolMode and leaves the URL's OAuth address, its RFC 8707 resource and its resource metadata URL exactly as without it; a resource that carries tool_mode is no grant target; and a repeated or unknown tool_mode makes the URL no MCP address at all.",
+    whyNoSurface:
+      "An MCP client reads its OAuth resource from the resource metadata and never sends the URL it was given to the authorization server, so a tool mode that leaked into the address shows only as seeded OAuth resources, audiences and refused sign-ins across the whole product of approval modes, connections and tool modes, which no handful of requests samples.",
+    imports: ["../src/index.ts", "@executor-js/mcp/tool-mode"],
+  },
+  "mcp-grant-tool-mode-resolution": {
+    file: "packages/mcp-auth/test/tool-mode.test.ts",
+    rule: "A grant's tool mode is the one its record holds, else its connection's, else optimized; an API, desktop or retired app-server grant that records a tool mode is refused; and a sign-in through a connection that picks the connection's own tool mode, or none, records none and follows the connection's later changes, while any other pick is kept.",
+    whyNoSurface:
+      "Whether a grant follows its connection or keeps its own pick differs only after the connection's tool mode later changes, and across every pairing of recorded, connection and chosen modes; a surface run would sign in through the browser consent page once per pairing.",
+    imports: ["../src/index.ts"],
+  },
+  "mcp-client-family-of-name": {
+    file: "packages/mcp-auth/test/tool-mode.test.ts",
+    rule: "clientFamilyOfName maps each known MCP client's name, in any letter case, to its family (Antigravity and agy to antigravity), and any other name to other.",
+    whyNoSurface:
+      "Client families feed analytics attributes and the consent page's defaults, neither of which a product response states for an arbitrary client name.",
+    imports: ["@executor-js/mcp/tool-mode"],
+  },
+  "mcp-tool-surface-legacy-unchanged": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "Legacy mode, an executor-cli client under optimized, a grant with no apps of its own, and a grant whose app list cannot be read receive exactly the generic tools, their original descriptions, and the host's own instructions unchanged, from initialize and from a sessionless 2026-07-28 server/discover, and cannot call a router by name.",
+    whyNoSurface:
+      "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-tool-surface-follows-mode-and-client": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "Per-app and optimized modes list one router tool per authorized app (except executor-cli under optimized, which stays legacy); all-tools lists every <slug>_<tool> direct tool exactly once across tools/list cursor pages of at most 2,500 tools, with the generic tools only on the first page and an unknown cursor refused as invalid params, a valid cursor for a grant that no longer has apps answered with an empty last page, and every listed direct tool is callable. The first page lists the surfaced tools before the generic tools. Tool names are unique, safe, and never collide with built-ins, and search/call descriptions name connected apps. Each surfaced tool is described for the session's negotiated protocol, whether or not requests repeat the MCP-Protocol-Version header: 2025-03-26 sessions get its title as annotations.title and no title or _meta field, later revisions get title and the result-size _meta. A direct tool's input schema is listed as a valid object schema: entries of properties that are not schemas and a required that is not a list are dropped, and its other root keywords, such as additionalProperties and oneOf, are kept on every protocol revision, 2025-03-26 included.",
+    whyNoSurface:
+      "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-tool-surface-instructions-first-line": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "Dynamic MCP instructions place connected app slugs on line 1 with no markdown heading, at most 245 characters including an accurate '+ N more' suffix when truncated, and keep total instruction text within 3,500 characters; a sessionless 2026-07-28 server/discover returns the same instructions as initialize for the same caller.",
+    whyNoSurface:
+      "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-tool-surface-calls-through-call": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "Calling a per-app router tool without an operation searches its own app; explicit router operations (including a real list operation) and all-tools direct tools execute through the shared call pipeline with approval pause and resume, and return the same content blocks (with media lifted) and structured result as the generic call tool for the same path and input; a rejected operation is an error result carrying the rejection message; tools hidden from the active surface are refused as not found.",
+    whyNoSurface:
+      "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-tool-surface-calls-without-session": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "A sessionless MCP 2026-07-28 tools/call to an optimized or per-app router operation, or to an all-tools direct tool, runs the tool with the client's own Mcp-Name header, which names the tool it called; an Mcp-Name header that named a different tool than the request body is still rejected with HeaderMismatch (-32020).",
+    whyNoSurface:
+      "Only clients that speak the sessionless 2026-07-28 protocol send Mcp-Name, the journey MCP clients negotiate a session, and the shipped hosts have no apps to route a router call to.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-tool-surface-approvals-follow-mode": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "A per-app router operation or all-tools direct tool that needs approval follows the connection's approval mode exactly as the generic call tool does: automatic mode treats the client's call as the approval and completes it at once, browser mode returns approval-required with the approval link for that session and request and completes on resume once the link is answered, and native mode treats the client's call as the approval and asks the client for a tool's input through one elicitation request on the call's own stream, completing when it accepts.",
+    whyNoSurface:
+      "The shipped hosts have no apps whose tools need approval to route a router or direct tool call to, and journeys cannot answer a native elicitation mid-call.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-tool-surface-reads-bounded": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "For a fixed grant, in legacy, optimized, per-app and all-tools modes and for both an ordinary client and executor-cli, an initialize, a first tools/list page, a tools/call to a surfaced router or direct tool, a tools/call to search and a tools/call to an unknown name each call every backend method no more often than the request-rewriting surface did before the surface moved onto effect's request-scoped tool source.",
+    whyNoSurface:
+      "Backend read counts are not visible from any product surface, and the cost that saturated Cloud Postgres on December 10 came from reads per request that a response cannot show.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-tool-surface-reads-in-flight-bounded": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "Every catalog read the tool surface makes for one HTTP request (listing apps, a per-app detail, a direct-tool page read or a direct-tool lookup) shares one limit of eight reads in flight, so a 2025-03-26 JSON-RPC batch of several tools/list requests in optimized, per-app or all-tools mode never has more than eight reads in flight, as when the surface handled its lists one after another.",
+    whyNoSurface:
+      "Reads in flight are not visible from any product surface, and the fan-out that saturated Cloud Postgres on December 10 came from concurrent reads a response cannot show.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-tool-surface-follows-grant": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "Two grants sharing one MCP server each see only their own authorized apps in tools/list, InitializeResult.instructions, and tools/call, and a surfaced tool listed earlier in a session is refused once the grant no longer includes its app.",
+    whyNoSurface:
+      "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
   },
   "apps-host-lists-through-host-fetch": {
     file: "packages/apps-host/test/host-fetch.test.ts",
@@ -1922,6 +1649,265 @@ export const invariants = {
     whyNoSurface:
       "A different fetch reaches the call only in a runtime that already provides one for something else (Cloud's telemetry, billing and analytics); the hosted surface's server provides none, so its tool calls pass either way.",
     imports: ["../src/node/control-plane.ts", "../src/node/host-client.ts", "effect/ai"],
+  },
+  "apps-host-builds-deployed-app-pins": {
+    file: "packages/apps-host/test/released-app-pins.test.ts",
+    rule: "The apps release the host ships to its builder satisfies the apps pin every deployed new-format app carries (2.0.0-next.4, exact or as a caret or tilde range), and its Effect peer range admits the Effect those apps install (4.1.6), so an author who edits and redeploys such an app does not have to change its pins first.",
+    whyNoSurface:
+      "A surface run deploys apps written against the release under test; only an app written before a framework release shows whether the host still builds it, and the build installs from npm, which tests do not reach.",
+    imports: ["../src/worker/framework-pins.ts", "../../apps-next/package.json"],
+  },
+  "apps-host-app-code-no-subrequest-limit": {
+    file: "packages/apps-host/test/app-code.test.ts",
+    rule: "The code the app host hands Worker Loader for an app sets no subrequest limit, whatever CPU limit, usage measurement and vendor set the app has, so a call or a wake() that fans out to many requests is never cut short by one.",
+    whyNoSurface:
+      "Local workerd ignores a Worker Loader subrequest limit, so a surface sees every request succeed either way; only Executor Cloud enforces it.",
+    imports: ["../src/worker/app-code.ts"],
+  },
+  "apps-host-app-code-cpu-limit": {
+    file: "packages/apps-host/test/app-code.test.ts",
+    rule: "The code the app host hands Worker Loader for an app carries exactly the configured CPU limit as its only limit, and no limits when none is configured, alongside the host's outbound fetch and, when usage is measured, its tail.",
+    whyNoSurface:
+      "The local and self-hosted hosts configure no CPU limit and local workerd does not enforce Worker Loader limits, so only Executor Cloud would stop a call that spends too much CPU.",
+    imports: ["../src/worker/app-code.ts"],
+  },
+  "apps-host-invocation-outlives-streamed-headers": {
+    file: "packages/apps-host/test/stateless-calls.test.ts",
+    rule: "A request's invocation, and with it the app's database, stays open until the app has reported after its body ended: a body that streams after its headers runs a transaction with a savepoint rolled back and writes and reads the database, the reply carries what it read, the writes it kept are in the database afterwards, and the call's record ends ok.",
+    whyNoSurface:
+      "Every app the hosts ship answers its requests before its body streams nothing that touches the database, so a surface sees the same reply either way. The test runs the real app host in workerd with a hand-written stateless app.",
+    imports: ["../testing/stateless-host.ts"],
+  },
+  "apps-host-failed-call-rolls-back-its-transaction": {
+    file: "packages/apps-host/test/stateless-calls.test.ts",
+    rule: "A call whose app code fails with an interactive transaction open has that transaction rolled back at once by the app host, not when the host's idle limit or its wait for the call's report runs out: the transaction's write is gone and the next call reads the app's database without waiting on it.",
+    whyNoSurface:
+      "An app built with apps ends its transactions itself, so only app code that fails mid-transaction leaves one open; the test runs the real app host in workerd with a hand-written app that does.",
+    imports: ["../testing/stateless-host.ts"],
+  },
+  "apps-host-app-sql-isolated-from-host": {
+    file: "packages/apps-host/test/stateless-calls.test.ts",
+    rule: "The SQL an app runs reaches only its own database, the host's AppDatabase in the app host object's facet: the app lists only its own tables and gets no such table for the app host's records and admissions, which it can neither read, change nor drop.",
+    whyNoSurface:
+      "No product surface lets a person run SQL as the app; the read-only database query runs on the same AppDatabase, but only app code could try to write the host's tables. The test runs the real app host in workerd with a hand-written app that runs the SQL it is sent.",
+    imports: ["../testing/stateless-host.ts"],
+  },
+  "apps-host-wake-at-reported-time": {
+    file: "packages/apps-host/test/stateless-wakes.test.ts",
+    rule: "Work a call stores for later is run by exactly one wake() from the app host's own alarm, at or after the time the call's report gave, and once that wake() reports nothing left the app is not woken again: there is no wake loop and no idle check.",
+    whyNoSurface:
+      "When an app's wake() runs, and how often, shows only in the app host's records; a surface sees only that a scheduled job or workflow ran eventually. The test runs the real app host in workerd with a hand-written app that stores work for later.",
+    imports: ["../testing/stateless-host.ts"],
+  },
+  "apps-host-wake-reported-during-wake-kept": {
+    file: "packages/apps-host/test/stateless-wakes.test.ts",
+    rule: "The next wake a call reports while a wake() runs is kept, even when that wake()'s own report, read before the call stored its work, says nothing is due: the app host wakes the app again for it and the work runs.",
+    whyNoSurface:
+      "The race needs a call to store work in the moment between a wake() reading its next wake and reporting it; a surface cannot time it. The test's app reads its next wake first and then holds its wake() open.",
+    imports: ["../testing/stateless-host.ts"],
+  },
+  "apps-host-one-wake-at-a-time": {
+    file: "packages/apps-host/test/stateless-wakes.test.ts",
+    rule: "The app host runs at most one wake() of an app at a time: a deploy that lands while a wake() runs stops it, tells it so through stopped(), and starts the new build's wake() only once the running one has ended or 5 s have passed since it was told; a stopped wake() has no database.",
+    whyNoSurface:
+      "Two wake()s at once show only as the app's due work running twice at the same moment, which no surface times. The test's app tells a local observer when each wake() starts and ends.",
+    imports: ["../testing/stateless-host.ts"],
+  },
+  "apps-host-no-lifetime-subrequest-budget": {
+    file: "packages/apps-host/test/subrequest-freedom.test.ts",
+    rule: "An app's calls make more than ten thousand outbound requests between them on one app host object and one database, and every request and every call succeeds: the app host counts none of them, lets no app go for them and never starts the app again.",
+    whyNoSurface:
+      "Cloudflare counted a facet's outbound requests over its whole life and refused those past ten thousand only on Executor Cloud; local and self-hosted workerd count none, so no surface reaches it. The test runs the real app host in workerd and has the app fetch a local server ten thousand times.",
+    imports: ["../testing/stateless-host.ts"],
+  },
+  "apps-host-app-database-keeps-facet-data": {
+    file: "packages/apps-host/test/app-database.test.ts",
+    rule: "The host's AppDatabase runs in the facet an app's own code ran in before apps were stateless, so the data that code wrote is read and written by the AppDatabase after workerd restarts, with no migration of the data.",
+    whyNoSurface:
+      "Only an app deployed before apps were stateless has data its own code wrote in the facet; no surface deploys one. The test writes the data with a facet class of the old shape in a real workerd, restarts it, and reads it through AppDatabase.",
+    imports: ["../testing/prepare-records.ts"],
+  },
+  "apps-host-app-sql-results-bounded": {
+    file: "packages/apps-host/test/app-database.test.ts",
+    rule: "What one statement or batch of an app's SQL returns is bounded by the host while the cursor is read: past 100,000 rows or 16 MB, or a batch of more than 2,000 statements, the call fails with SqlResultRefused instead of being read into the app host's memory; a read-only query's own row, byte and cell limits only narrow the host's; and the database answers the next statement.",
+    whyNoSurface:
+      "Only an app's own code sends SQL that returns this much, and the failure shows to the app as its statement's error; no surface sends such a statement. The test runs the host's AppDatabase in a real workerd and sends it recursive queries that return too many rows and too many bytes.",
+    imports: ["../testing/prepare-records.ts"],
+  },
+  "apps-host-savepoint-outcome-its-own": {
+    file: "packages/apps-host/test/app-database.test.ts",
+    rule: "In an app's transaction the outcome the app is given for a savepoint is the savepoint's own, even when the statement before it failed, so the app's nesting and the database's stay the same and the savepoint's writes commit; a 33rd savepoint open at once is refused and the transaction goes on.",
+    whyNoSurface:
+      "The order of a transaction's commands and their outcomes is between the app's SQL client and the host's database; a surface sees only whether the app's writes landed. The test drives the host's AppDatabase in a real workerd with a scripted feeder.",
+    imports: ["../testing/prepare-records.ts"],
+  },
+  "apps-host-transaction-lifetime-bounded": {
+    file: "packages/apps-host/test/app-database.test.ts",
+    rule: "An app's transaction is rolled back once it has been open for the host's longest (20 s, below the 30 s after which Cloudflare resets the object), even while the app sends a command more often than the idle limit, and none of its writes are kept.",
+    whyNoSurface:
+      "A transaction held open by app code shows to a surface only as the app's own error; the reset it prevents would show as every call of the app failing. The test drives the host's AppDatabase in a real workerd with a feeder that sends a command every 400 ms and a lifetime of 1.5 s.",
+    imports: ["../testing/prepare-records.ts"],
+  },
+  "apps-host-stopped-call-stops-the-app": {
+    file: "packages/apps-host/test/stateless-calls.test.ts",
+    rule: "When the app host stops a call whose body is streaming (a deploy, a removal or a stop of the call), the body it sends ends at once with the stop's reason, the app's side of the body is cancelled, the app's invocation answers stopped() with true, and the call's record ends cut off; a stream does not run on with no database behind it.",
+    whyNoSurface:
+      "A surface sees a stream end; whether the app's own code was told and its side of the stream cancelled shows only inside the app. The test runs the real app host in workerd with a hand-written app that streams until its body is cancelled and tells a local observer what it was told.",
+    imports: ["../testing/stateless-host.ts"],
+  },
+  "apps-host-report-kept-when-well-formed": {
+    file: "packages/apps-host/test/report-check.test.ts",
+    rule: "A report an app sends at the end of an invocation whose every field has the contract's type and is within its bounds is kept field for field, without any field the contract does not have.",
+    whyNoSurface:
+      "Every app built with apps reports in the contract's shape, and no surface shows what the host kept of a report beyond its effects.",
+    imports: ["../src/worker/report.ts"],
+  },
+  "apps-host-report-refused-when-malformed": {
+    file: "packages/apps-host/test/report-check.test.ts",
+    rule: "A report an app sends with any field of the wrong type, out of range or past its bound is refused whole: the app host keeps nothing an app's code sent that is not of the contract's shape.",
+    whyNoSurface:
+      "Every app built with apps reports in the contract's shape; only app code that sends its own report could send another, and no surface shows what the host refused.",
+    imports: ["../src/worker/report.ts"],
+  },
+  "apps-account-event-stale-result-changes-nothing": {
+    file: "packages/apps-host/test/account-event-claims.test.ts",
+    rule: "A hook result changes an account event only when it carries the claim the event still holds: the claim is checked in the update that records the result, so a delivery taken over since cannot record its outcome, a retry wait, a profile or an unlink's link removal.",
+    whyNoSurface:
+      "Which delivery's result counts is decided inside the event store between two deliveries of one event, as when an app host restarts mid-hook; a surface sees the event's final state either way, and only interleaving the store's own calls shows a late result overwriting a newer claim.",
+    imports: ["../testing/account-event-claims.ts"],
+  },
+  "apps-account-event-unlink-finalized-with-its-link": {
+    file: "packages/apps-host/test/account-event-claims.test.ts",
+    rule: "An unlink event is finished and its link removed in one transaction: if the link cannot be removed, the event stays pending under the same claim with no attempt counted.",
+    whyNoSurface:
+      "A link removal that fails after its event is finished leaves no trace a person or agent sees until the reaper removes the link later; only a refused removal in the store shows the event finished without it.",
+    imports: ["../testing/account-event-claims.ts"],
+  },
+  "apps-account-event-start-claims-only-what-it-may-run": {
+    file: "packages/apps-host/test/account-event-claims.test.ts",
+    rule: "Starting an account event claims it only when it is due, and an unlink only while what is left of its claim, counted from its first start, can run the shortest hook and record its result; every start's claim differs from every earlier one, and an unlink's start reports how much of its claim is left.",
+    whyNoSurface:
+      "Due-time gating, unique per-delivery claims, and remaining unlink time are decided inside the event store's start call; a surface sees only whether the event eventually finished, not whether a near-expired unlink was claimed or a takeover reused an earlier claim.",
+    imports: ["../testing/account-event-claims.ts"],
+  },
+  "apps-account-event-release-only-own-claim": {
+    file: "packages/apps-host/test/account-event-claims.test.ts",
+    rule: "Releasing an account event's claim clears it only when the event still holds that claim, so a late release never clears the claim of a delivery that took the event over; a released event is due again at once with no attempt counted.",
+    whyNoSurface:
+      "Claim release is an internal handshake between the app host and the event store when a delivery stops before running a hook; a surface sees the event retry either way and cannot tell whether a stale release cleared a newer delivery's claim.",
+    imports: ["../testing/account-event-claims.ts"],
+  },
+  "apps-host-hook-deadline-within-claim": {
+    file: "packages/apps-host/test/hook-claims.test.ts",
+    rule: "The app host gives an account hook at most what the event store said was left of the event's claim, less the time it keeps back to record the result, and records the result with that claim.",
+    whyNoSurface:
+      "How much of a claim is left and whether a hook was reached are between the app host and the event store; a surface sees an unlink finished or not, and only the store's own calls show the hook given more time than its claim, or a claim left held by a hook that never ran.",
+    imports: ["../testing/hook-claims.ts"],
+  },
+  "apps-host-short-claim-released": {
+    file: "packages/apps-host/test/hook-claims.test.ts",
+    rule: "The app host runs no account hook when too little of the event's claim is left to run it and record the result; it releases the claim instead.",
+    whyNoSurface:
+      "How much of a claim is left and whether a hook was reached are between the app host and the event store; a surface sees an unlink finished or not, and only the store's own calls show the hook given more time than its claim, or a claim left held by a hook that never ran.",
+    imports: ["../testing/hook-claims.ts"],
+  },
+  "apps-host-unreached-claim-released": {
+    file: "packages/apps-host/test/hook-claims.test.ts",
+    rule: "A delivery that stops after claiming its event and before running the hook, as when the app is restarted, deployed or removed, runs no hook and records no result; the app host releases the claim, trying again for a bounded time when the event store does not answer.",
+    whyNoSurface:
+      "How much of a claim is left and whether a hook was reached are between the app host and the event store; a surface sees an unlink finished or not, and only the store's own calls show the hook given more time than its claim, or a claim left held by a hook that never ran.",
+    imports: ["../testing/hook-claims.ts"],
+  },
+  "publishing-listing-icon-from-a-build-of-its-code": {
+    file: "packages/app-management/test/listing-icon.test.ts",
+    rule: "A listing keeps the icon its app's build of the published commit declared; when that commit was never deployed, it keeps the icon of a recent build whose code is the same apart from the listing's own words (the root README.md and package.json's name, description and executor.title), as after the Publish dialog's Rename and continue. Publishing builds nothing and evaluates no published source, and a commit whose code differs from every build serves no icon rather than another build's.",
+    whyNoSurface:
+      "A listing's icon shows only as the image /api/registry/icon serves and the preview card draws from it; a journey would need a Cloud app whose real build declares an inline icon, an undeployed package.json commit and a byte comparison of that image. The test runs the SDK's real icon resolution that ATProto publishing calls, over real app storage in a real database, with a stand-in build that declares the icon its app's icon.ts names and counts its builds.",
+    imports: ["../testing/listing-icon.ts"],
+  },
+  "publishing-new-format-listing-icon-from-its-ui-icon": {
+    file: "packages/app-management/test/listing-icon.test.ts",
+    rule: "A new-format app's listing keeps the ui/icon.svg of the published commit as its icon, read as text and checked as a build checks an icon (one svg element, no script, foreignObject, event handler, outside link, DOCTYPE or processing instruction, at most 64 KiB); publishing builds nothing and runs no published source, and a missing or refused ui/icon.svg leaves the listing without an icon rather than another build's.",
+    whyNoSurface:
+      "Whether the icon is checked shows only in which bytes the registry serves for an icon that holds a script; hosted-package-registry proves the served blob for a valid one. The test runs the SDK's real icon resolution that ATProto publishing calls, over real app storage in a real database, with a stand-in build that counts its builds.",
+    imports: ["../testing/listing-icon.ts"],
+  },
+  "publishing-new-format-built-page-served-as-is": {
+    file: "packages/app-management/test/listing-icon.test.ts",
+    rule: "Publishing counts a new-format app's built page under ui/dist/ as files served as they are, like ui/public/, not as code against a listing's 512 code files and 4 MiB of code.",
+    whyNoSurface:
+      "Reaching the code limit through the API needs an app with hundreds of committed files; the test runs the SDK's real publication readiness over real app storage in a real database.",
+    imports: ["../testing/listing-icon.ts"],
+  },
+  "publication-readiness-reports-a-v1-listing": {
+    file: "packages/app-management/test/publication-listing.test.ts",
+    rule: "A ready Apps v1 app's publication readiness reports what its Explore listing will show from the files being published: its executor.title and version, the icon a build of the same code declared (none once the code changes and no build of it exists), whether it has a non-empty README.md, its screenshots, and no page or interactive preview.",
+    whyNoSurface:
+      "The listing shows only in the hosted Publish dialog, which a journey sees for one fixture app at a time; these rules need many source shapes and a deployed build. The test runs the SDK's real publication readiness over real app storage in a real database, with a stand-in build that declares the icon its app's icon.ts names.",
+    imports: ["../testing/listing-icon.ts"],
+  },
+  "publication-readiness-reports-a-v2-listing": {
+    file: "packages/app-management/test/publication-listing.test.ts",
+    rule: "A ready Apps v2 app's publication readiness reports its checked ui/icon.svg as its listing's icon without building anything, whether it has a page (ui/index.html), and an interactive preview only when it has both a page and a root preview.ts.",
+    whyNoSurface:
+      "The listing shows only in the hosted Publish dialog, which a journey sees for one fixture app at a time; these rules need many source shapes and a deployed build. The test runs the SDK's real publication readiness over real app storage in a real database, with a stand-in build that declares the icon its app's icon.ts names.",
+    imports: ["../testing/listing-icon.ts"],
+  },
+  "publication-readiness-reports-full-skill-listing": {
+    file: "packages/app-management/test/publication-listing.test.ts",
+    rule: "Publication readiness lists every valid skill regardless of count. Preview and publish both report an oversize skill file with its path and how to fix it.",
+    whyNoSurface:
+      "A stand-in registry lets the test distinguish a refusal during readiness from any attempt to write the publication.",
+    imports: ["../testing/listing-icon.ts", "@executor-js/sdk/core"],
+  },
+  "publication-readiness-reports-packed-screenshots": {
+    file: "packages/app-management/test/publication-listing.test.ts",
+    rule: "The screenshots publication readiness reports are the ones a registry packs: those package.json's executor.screenshots names, in its order, else the PNG, WebP and JPEG images under ui/public/screenshots/ in path order; only files that exist, at most five, each at most 2 MB.",
+    whyNoSurface:
+      "The listing shows only in the hosted Publish dialog, which a journey sees for one fixture app at a time; these rules need many source shapes and a deployed build. The test runs the SDK's real publication readiness over real app storage in a real database, with a stand-in build that declares the icon its app's icon.ts names.",
+    imports: ["../testing/listing-icon.ts"],
+  },
+  "highlevel-mcp-advertised-scopes": {
+    file: "packages/sdk/test/oauth-resource-scopes.test.ts",
+    rule: "HighLevel MCP sign-in omits the nine permissions rejected by its consent page only when taking scopes from its resource metadata. Declared scopes, challenge scopes and other resources keep their own permissions.",
+    whyNoSurface:
+      "A local stand-in has a different resource identifier. The protocol test supplies the real resource address through an in-memory HTTP client and compares the resulting sign-in URLs.",
+    imports: ["../src/implementation/oauth-protocol.ts"],
+  },
+  "account-form-distinguishes-oauth-options": {
+    file: "packages/ui/test/account-form-labels.test.ts",
+    rule: "The account form labels each OAuth option with its OAuth host when there are several. If methods share a host, the label names the method too. OAuth options come first and keep their method keys.",
+    whyNoSurface:
+      "The test exercises the connect form's option mapping directly to cover different hosts, shared hosts and single-option providers without launching an OAuth service for each declaration.",
+    imports: ["../src/contracts/credentials.ts"],
+  },
+  "publish-listing-prompt-names-missing-parts": {
+    file: "packages/ui/test/publish-listing.test.ts",
+    rule: "The Publish dialog's agent prompt names the app, its slug and package name and whether it is an Apps v1 or v2 app, points the agent at the Executor app's app-publishing skill, and names exactly the missing or short parts of the listing with the fix for that app's version: a defineApp icon for v1, ui/icon.svg for v2, and preview.ts only for a v2 app with a page.",
+    whyNoSurface:
+      "The prompt is text copied to the clipboard; a journey can press Copy prompt but reads no clipboard, and the dialog shows only the button. The test runs the dialog's own prompt builder over listings of both versions.",
+    imports: ["@executor-js/ui/contracts/publish-listing"],
+  },
+  "publish-listing-prompt-reviews-a-complete-listing": {
+    file: "packages/ui/test/publish-listing.test.ts",
+    rule: "When a listing has every part, the Publish dialog's agent prompt says what it already has and asks the agent to review it, naming no fixes.",
+    whyNoSurface:
+      "The prompt is text copied to the clipboard; a journey can press Copy prompt but reads no clipboard, and the dialog shows only the button. The test runs the dialog's own prompt builder over listings of both versions.",
+    imports: ["@executor-js/ui/contracts/publish-listing"],
+  },
+  "apps-host-contract-rebuild-report-only": {
+    file: "packages/app-management/test/apps-host-contract-rebuild.test.ts",
+    rule: "Data step 16_rebuild_apps_host_on_contract_v2 reports each app whose active apps-host build speaks a contract before 2, or names none, as rebuild when Executor keeps that version's source and source-missing when it does not, and an app already on contract 2 as current; it deploys nothing.",
+    whyNoSurface:
+      "Data steps run only from Cloud's background job and host startup, and Cloud applies a step only after it is reviewed into the applied range; no surface starts one or shows its report. The test runs the step through the real data step runner and journal over a real database, against deployments recorded with the real apps-host storage; only the redeploy is a stand-in, since a real one needs the app host's worker build.",
+    imports: ["../testing/apps-host-contract-rebuild.ts"],
+  },
+  "apps-host-contract-rebuild-applied-once": {
+    file: "packages/app-management/test/apps-host-contract-rebuild.test.ts",
+    rule: "Applied, data step 16_rebuild_apps_host_on_contract_v2 redeploys only in-scope apps whose active apps-host build speaks a contract before 2, each from its active version's kept source, and checks the old version is still active before deploying. It leaves an app already on contract 2 on its deployment, and a later run in a new scope rebuilds nothing.",
+    whyNoSurface:
+      "Data steps run only from Cloud's background job and host startup; no surface starts one or shows its outcomes. The test runs the step through the real data step runner and journal over a real database, against deployments recorded with the real apps-host storage; only the redeploy is a stand-in, since a real one needs the app host's worker build.",
+    imports: ["../testing/apps-host-contract-rebuild.ts"],
   },
   "openapi-json-text-ascii-and-same-value": {
     file: "packages/apps/test/document-text.test.ts",
@@ -2005,6 +1991,406 @@ export const invariants = {
       "../src/contracts/release.ts",
       "../src/contracts/products.ts",
       "../src/implementation/publish.ts",
+    ],
+  },
+  "api-key-hash-matches-better-auth": {
+    file: "apps/hosted/server/test/api-key-hash.test.ts",
+    rule: "Executor hashes any API key, empty, non-ASCII or thousands of characters long, to exactly the string Better Auth's api-key plugin stores for it: the unpadded base64url SHA-256 of the key's UTF-8 bytes.",
+    whyNoSurface:
+      "Bearer checks and Executor's own minted keys look up rows that Better Auth's plugin wrote by this hash. A key made in the dashboard and used once proves one hash agrees; a key whose hash differs is refused as unknown, which a surface cannot tell from a revoked key, and no test can enumerate the keys people paste.",
+    imports: ["../src/implementation/api-key-tokens.ts", "@better-auth/api-key"],
+  },
+  "activity-list-names-only-set-filters": {
+    file: "apps/hosted/server/test/tool-call-log-matching.test.ts",
+    rule: "An Activity list read's SQL names only the filters, search, cursor and own-calls restriction its request sets, each compared with a bound value: an unset one adds no predicate, no `is null` guard and no value, and the SQL text depends only on which are set, never on the values.",
+    whyNoSurface:
+      "The list returns the same rows whichever SQL selects them; what differs is the plan Postgres caches for a statement shared by every filter combination, which shows only as timeouts on an organization with millions of calls, a size no test can build.",
+    imports: ["../src/implementation/tool-call-log-matching.ts"],
+  },
+  "package-bundles-content-addressed": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "A package bundle packed from the same files in any order has the same bytes, CID and sha256 integrity, and changing any single byte of a bundle makes it fail verification against its CID and integrity.",
+    whyNoSurface:
+      "Packing and hashing are pure functions of the files; the registry's HTTP answers show one bundle's hash, not that every ordering of every file set gives the same one or that every possible byte flip is caught.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "package-identity-pinned-by-did": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "A package's publisher is its DID, not its handle: renaming the organization keeps the DID, a resolve pinned to a DID fails with identity-changed naming both DIDs when the handle now points elsewhere, and a resolve pinned to a DID and integrity still returns that exact release from that DID.",
+    whyNoSurface:
+      "Moving a handle to another organization needs an organization's slug to be taken over by another organization, which no product surface allows on purpose; the rule is about what the resolver does when that happens.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "package-versions-immutable": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "Once published, a package version keeps its bytes: publishing the same version with different files is refused with version-exists, the same files return the same record, a package's visibility cannot change by publishing, a package is published only from the app it was first published from, and a handle the publisher does not hold is refused.",
+    whyNoSurface:
+      "Every outcome is a refusal or the same record, which a surface shows only for the inputs a test happens to send; the rule must hold for every version and body.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "package-labels-signal-not-delete": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "Labels never delete: a yanked version is never chosen for a range or latest and an exact request for it pinned by DID alone or integrity alone is refused as yanked, a request pinned by both DID and integrity still returns it with its labels, a negated label stops applying, and the newest label of each kind wins.",
+    whyNoSurface:
+      "Label order is decided by record keys written within one clock instant in tests; the rule is over the resolver's choice for every sequence of labels, not one HTTP exchange.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "federated-packages-verified-end-to-end": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "A package on another registry or ATProto PDS resolves only when its handle names the DID and the DID document names the handle back, every record's CID and Ed25519 signature verify with the DID document's keys, and the bundle's bytes hash to the CID and integrity the version names, and the resolved bundle URL is the publisher's own PDS getBlob, which serves those bytes; a tampered blob, record or alias is refused, and a package view lists a version only once its record verifies. A newer release with more than 64 skills or companion files does not break resolution of an older pinned release.",
+    whyNoSurface:
+      "A hostile external PDS cannot be stood up behind a deployed Cloud from a test, and Cloud fetches only public HTTPS origins; the federated reader is exercised against in-process PDS stand-ins injected as its HTTP client.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "hosted-packages-federate-over-xrpc": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "One Executor registry resolves another Executor registry's hosted packages using only that registry's public HTTP routes: the host's /.well-known/atproto-did for the handle, /publishers/:id/did.json for the DID document, and com.atproto.repo.getRecord, listRecords and com.atproto.sync.getBlob for records and the bundle, with the same CID and integrity the publishing registry returned, and a bundle URL on the publishing registry that serves the bundle's bytes. Every version a registry publishes, up to the longest SemVer, resolves through /api/registry/resolve, also behind a >= range.",
+    whyNoSurface:
+      "Two separate Clouds are not started for one test; the rule is that the routes one registry serves are enough for another to verify its packages, shown by serving one registry's routes as the other's HTTP client.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "package-complete-skill-listings": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "Signed skill metadata keeps all valid skills and UTF-8 companions, even past 64 of either. Explore lists them in order, the file route serves their full contents, and a federated reader verifies the same metadata. Invalid UTF-8 companions are omitted and the description is an excerpt.",
+    whyNoSurface:
+      "Proving that the same metadata is signed, federates and points to every listed file needs two registries and their HTTP routes together.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "package-skill-budgets-before-publish": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "An oversize skill file, path, skill index or version record is refused before writing a package, version, attestation or blob. A refused update leaves the prior version visible. The exact skill metadata and signed version byte limits publish, and the signed record fits the federated listRecords HTTP response retrieved through its cursor.",
+    whyNoSurface:
+      "Public HTTP can prove that a rejected listing is absent but cannot show an orphaned blob or a partially written private record.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "package-previews-served-while-published": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "A version published with a preview records it as a content-addressed blob, resolves and lists it with a preview address on its publishing registry (also through another registry over XRPC), and that address serves the preview's page under the sandboxing preview policy (connect-src 'none', an opaque origin) and its other files with nosniff, revalidated on every request: once the version is yanked, or for a private package, the preview is not found.",
+    whyNoSurface:
+      "The preview route is served by the registry's own routes; proving it answers only while a version shows it needs the publish, label and federated resolve of two registries in one store.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "private-packages-never-public": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "A private package's records, versions, bundle and repository collections are never returned to an anonymous reader or another organization by resolve, package views, bundle reads, owned listings or XRPC reads, and are returned to the organization that published it, with a bundle URL on the organization's authenticated bundle route.",
+    whyNoSurface:
+      "Proving absence across every read path at once needs the reads the public routes do not expose (owned listings and organization views) alongside them in one store.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "custom-domain-handles-verified-live": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "A custom domain names an organization's packages only while the domain serves the organization's DID at /.well-known/atproto-did: claiming it lists it first in the DID document's alsoKnownAs, publishing under it re-checks the domain live, and once the domain stops serving the DID its names stop resolving and publishing under it is refused with handle-mismatch, while a resolve pinned to the DID and integrity still returns the release. Removing the domain drops it from alsoKnownAs and from publishing; its names then fail with handle-mismatch even while the domain still serves the DID, and a resolve pinned to the DID and integrity still returns the release.",
+    whyNoSurface:
+      "A test cannot serve HTTPS on a public domain that a deployed Cloud fetches, and Cloud fetches only public HTTPS origins; the registry is exercised against a stand-in for each domain's /.well-known/atproto-did injected as its HTTP client.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "custom-domain-claim-requires-served-did": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "An organization claims a custom domain only when the domain serves that organization's DID at /.well-known/atproto-did: a missing file, an HTML page or another DID, such as a Bluesky did:plc, is refused with handle-mismatch naming the expected DID and any DID the domain serves; Executor's own handles, private or reserved names, domains too long to scope a package name and non-domains are refused with invalid-handle; and a domain never claimed cannot be published under even while it serves the DID.",
+    whyNoSurface:
+      "Each refusal depends on what a public domain serves, which a test cannot control behind a deployed Cloud; the registry is exercised against a stand-in for each domain's /.well-known/atproto-did injected as its HTTP client.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "custom-domain-moves-with-served-did": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "When a domain one organization claimed starts serving another organization's DID, names under it fail with handle-mismatch until the new organization claims it; the claim moves the domain, removing it from the first organization's DID document and publishing, and the first organization's releases stay under its own DID, refused with identity-changed for a DID pin and returned for a DID and integrity pin.",
+    whyNoSurface:
+      "Moving a domain needs a public domain to change the DID it serves between two organizations' claims, which a test cannot arrange behind a deployed Cloud; the registry is exercised against a stand-in for the domain's /.well-known/atproto-did injected as its HTTP client.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "removed-organization-packages-unreachable": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "Once an organization is removed, which takes its Executor handle, none of its packages resolve by its Executor handle, its custom domain or a DID and integrity pin, its handles resolve to nothing, its DID document, XRPC records, repository description and bundles are not found, and purging the organization deletes its publisher identity, so the same owner later gets a new DID.",
+    whyNoSurface:
+      "Removing an organization on Cloud hides it at once but purges its stored data in a durable background workflow whose finishing no request observes; the rule covers both the hidden reads and what the purge leaves, which only the registry's store shows.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "package-fetches-check-every-redirect": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "The registry follows a redirect from a domain proof, DID document or PDS read only when the target passes the same egress policy as the first URL, so a redirect to plain HTTP, a private or loopback address, or a .local or .internal name is refused with network without being fetched; permitted redirects, relative or to another public host, are followed for at most five hops.",
+    whyNoSurface:
+      "Cloud fetches only public HTTPS origins, and a test cannot make a public domain answer with a redirect to a private address behind a deployed Cloud; the registry is exercised against a stand-in HTTP client that answers with those redirects.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "apps-runtime-telemetry-waits-for-answers": {
+    file: "packages/apps-host/test/runtime-host-requests.test.ts",
+    rule: "The app runtime sends its buffered telemetry to the host itself only once a buffer is half full or something has been dropped, then sends everything buffered in one export and keeps nothing; below that it sends nothing and everything recorded stays buffered, whole and in order, for the report that ends the invocation.",
+    whyNoSurface:
+      "Whether a batch reached the host in an answer or in its own export looks the same in the telemetry a surface shows; only the count of requests the app makes to its host, which no surface reports, tells them apart.",
+    imports: ["../../apps-next/src/internal/telemetry.ts"],
+  },
+  "cloud-public-listing-routes-resolve-and-canonicalize": {
+    file: "apps/hosted/cloud/test/public-listing.test.ts",
+    rule: "Public listing page URLs under /explore or legacy /apps (canonical, trailing-slash, short bare-scope, @-prefixed, percent-encoded, mixed-case or custom-domain) and card URLs (without trailing slash) resolve through shared revision-1 lookup candidates (expanding bare scopes under executor.community first and falling back to bare, without altering dotted custom domains), reject double-@, embedded-slash and /explore/detail/index.html paths, plan 308 redirects on GET and HEAD for every non-canonical or legacy /apps page path to canonical /explore preserving query parameters while never redirecting the canonical /explore path, point missing or unavailable /explore fallback URLs at the requested path rather than /explore/detail, and deduplicate GET card prewarms with bounded TTL expiry while never prewarming on HEAD.",
+    whyNoSurface:
+      "The Marketing and AppCards Workers rewrite link-preview metadata and redirects at Cloudflare's edge outside the hosted server; exercising every URL shape, request plan and registry lookup directly proves routing, canonicalization and warm deduplication without standing up Cloudflare's Workers runtime.",
+    imports: ["../src/implementation/public-listing.ts", "@executor-js/sdk/core"],
+  },
+  "explore-catalog-templates-listed-once": {
+    file: "packages/app-atproto/test/explore-catalog.test.ts",
+    rule: "When a catalog feed is configured, the registry's explore answer lists every distinct catalog entry once, as @executor.executor.community/<id> with the feed's title, description, light icon at the feed's origin, README route and source, after every published app; a published app named as the template or as the package the catalog declares for it replaces the template both in the list and in a lookup by the template's name, and an unreachable feed is read once and lists only the published apps.",
+    whyNoSurface:
+      "Cloud reads the catalog feed only from its deployed catalog origin, and the journeys hand the lab's catalog stand-in only to a Local instance, so no hosted surface under test lists templates; serving the registry's routes over a stand-in feed proves the merge, the replacement and the offline answer directly.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/explore-catalog.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "explore-catalog-readme-from-source": {
+    file: "packages/app-atproto/test/explore-catalog.test.ts",
+    rule: "The catalog README route answers a listed entry with the top-level README.md (in any letter case) from the entry's published source as cacheable text/markdown, an empty body when the source has none, 404 without reading anything for an entry the catalog does not list or no entry, and an uncached 502 when the source cannot be read.",
+    whyNoSurface:
+      "Cloud reads catalog sources only from its deployed catalog origin, which the journeys' Cloud is not pointed at; serving the route over a stand-in feed proves which file it extracts and how it answers each case.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/explore-catalog.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "explore-handle-lists-publisher": {
+    file: "packages/app-atproto/test/explore-catalog.test.ts",
+    rule: "The registry's explore answer for a handle, given as a full handle, a bare executor.community slug or an @-prefixed mixed-case spelling, lists exactly the merged Explore listings named under that handle as a 60-second public cacheable answer: catalog templates once each under the catalog's handle, a template replaced by a published app of its name or dropped when its declared package is published elsewhere, and nothing for an unknown or malformed handle.",
+    whyNoSurface:
+      "Cloud reads the catalog feed only from its deployed catalog origin, so no hosted surface under test lists templates beside published apps; serving the registry's routes over a stand-in feed proves the filter, the normalization and the deduplication directly.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/explore-catalog.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "explore-ranking-flagship-community-then-templates": {
+    file: "apps/marketing/test/explore-listing.test.ts",
+    rule: "Without a search, Explore orders listings by tier whatever order they arrive in: Executor's own apps with screenshots, then its other apps (each newest first), then featured community apps, then popular catalog templates in their curated order, then unfeatured community apps, then the remaining catalog templates by title; the first four tiers are the featured part.",
+    whyNoSurface:
+      "Explore's order is computed in the visitor's browser from the registry's list; the journeys' Cloud lists no catalog templates and only a few published apps, so no surface shows the order across every tier.",
+    imports: ["../src/contracts/explore-listing.ts"],
+  },
+  "explore-search-boosts-exact-names": {
+    file: "apps/marketing/test/explore-listing.test.ts",
+    rule: "A search, trimmed and case-insensitive, keeps listings whose title, name or description contain it and orders exact title or package-label matches first, then title or label prefix matches, then the rest, each by tier.",
+    whyNoSurface:
+      "The search runs in the visitor's browser over the registry's list; the journeys' Cloud lists no catalog templates, so no surface has an exact match competing with prefix and description matches across tiers.",
+    imports: ["../src/contracts/explore-listing.ts"],
+  },
+  "explore-install-prompt-names-the-source": {
+    file: "apps/marketing/test/explore-listing.test.ts",
+    rule: "The install prompt for a catalog template names its title, apps.install with its catalog entry and its catalog source, and no registry version; for a published app it names the package, version and canonical Explore page.",
+    whyNoSurface:
+      "The prompt is copied to the visitor's clipboard, which the browser driver does not read, and the journeys' Cloud lists no catalog templates.",
+    imports: ["../src/contracts/explore-listing.ts"],
+  },
+  "cloud-public-listing-catalog-templates-render": {
+    file: "apps/hosted/cloud/test/public-listing.test.ts",
+    rule: "A catalog template listed under @executor.executor.community resolves from its canonical, short, @-prefixed and trailing-slash page URLs, redirects the non-canonical ones to its canonical /explore page, plans head metadata naming its title, executor as publisher, its canonical page and its og.png card versioned by its CID, round-trips through the page's listing bootstrap, and its card draws its icon inline from an HTTPS URL on its catalog source's origin while reading no icon from the registry's blob route or any other URL.",
+    whyNoSurface:
+      "The Marketing and AppCards Workers plan listing pages and cards at Cloudflare's edge outside the hosted server, and the journeys' Cloud lists no catalog templates; planning pages and cards over a stand-in registry reader proves templates render like published apps.",
+    imports: ["../src/implementation/public-listing.ts", "@executor-js/sdk/core", "effect/http"],
+  },
+  "explore-publisher-routes-parse": {
+    file: "apps/marketing/test/explore-listing.test.ts",
+    rule: "A single-segment /explore or legacy /apps path, with or without a trailing slash, names a publisher: a dotted segment names that handle or custom domain and a bare slug names its executor.community handle, each in any letter case and with a single literal or percent-encoded @; the directory paths stay the directory, two-segment paths stay listings, and the reserved detail, profile and index.html segments and double-@, embedded-slash, malformed-encoding or malformed-domain segments name no publisher.",
+    whyNoSurface:
+      "Explore resolves its location in the visitor's browser from the address alone, and the journeys' Cloud publishes under one handle, so no surface reaches every spelling and reserved segment.",
+    imports: ["../src/contracts/explore-listing.ts"],
+  },
+  "explore-publisher-listings-ranked": {
+    file: "apps/marketing/test/explore-listing.test.ts",
+    rule: "A publisher's profile lists exactly the listings named under its handle in Explore's tier order and search order whatever order they arrive in, lists a published app under the catalog's handle beside its catalog templates, lists nothing for a handle with no listings or for a parent domain, names Executor's handles official and catalog and others community or domain publishers, and counts published apps or, for the catalog, catalog templates in grouped English numerals.",
+    whyNoSurface:
+      "The profile's order is computed in the visitor's browser from the registry's list; the journeys' Cloud lists no catalog templates and only a few published apps, so no surface shows a publisher's order across tiers.",
+    imports: ["../src/contracts/explore-listing.ts"],
+  },
+  "cloud-public-listing-publisher-profiles-render": {
+    file: "apps/hosted/cloud/test/public-listing.test.ts",
+    rule: "Publisher profile pages and og.png cards under /explore or legacy /apps resolve from a full handle, custom domain, or short, @-prefixed, percent-encoded or mixed-case slug, while /explore itself, the reserved detail, profile and index.html segments and listing paths are never profiles; every non-canonical page path 308-redirects on GET and HEAD to /explore/<handle> with its query and without reading the registry; the canonical page reads only that handle's listings, ignoring any other listing the registry answers, and carries @<handle> — Executor Explore, a description naming its count and top apps, its canonical URL, an og.png card versioned by its listings' names and CIDs, and a bootstrap of its count and first page of ranked listings; a handle with no listings answers 404 with an empty bootstrap and no card; an unavailable registry serves the page without its head; and cards are forwarded to the AppCards Worker.",
+    whyNoSurface:
+      "The Marketing and AppCards Workers plan profile pages and cards at Cloudflare's edge outside the hosted server; planning and dispatching every URL shape over a stand-in registry reader proves routing, canonicalization, metadata and the 404 without standing up Cloudflare's Workers runtime.",
+    imports: [
+      "../src/implementation/public-listing.ts",
+      "@executor-js/marketing/explore-listing",
+      "@executor-js/sdk/core",
+      "effect/http",
     ],
   },
 } as const satisfies Readonly<Record<string, Invariant>>;

@@ -334,4 +334,4 @@ Error codes returned by `events/*`:
 - [The MCP endpoint](/docs/mcp)
 - [Scoped connections](/docs/mcp/scoped-connections)
 - [Apps](/docs/apps)
-- [Author an app](/docs/author-an-app)
+- [Build an app](/docs/build)

@@ -130,4 +130,4 @@ On the **Schedules** tab, click **Enable** on **syncEveryHour**, click **Run now
 - [Workflows](/docs/workflows)
 - [Webhooks](/docs/webhooks)
 - [Tools and approvals](/docs/concepts/tools-and-approvals)
-- [Author an app](/docs/author-an-app)
+- [Build an app](/docs/build)

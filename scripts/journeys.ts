@@ -12,11 +12,9 @@ import {
   type JourneyKind,
   measuredNeeds,
   memoryPlan,
-  memoryShareVariable,
-  withinShare,
+  memoryRefusalExitCode,
 } from "../lab/src/implementation/memory-plan.ts";
 import { runWithoutNetwork } from "./no-network.ts";
-import { memoryRefusalExitCode } from "../ci/src/contracts/admission.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -51,7 +49,6 @@ const refuseForMemory = (message: string) => {
 };
 
 const own = new Set([
-  "--side",
   "--product",
   "--evidence",
   "--workers",
@@ -60,7 +57,6 @@ const own = new Set([
   "--time-scale",
 ]);
 const values: Record<string, string | boolean> = {
-  side: "after",
   product: root,
   evidence: join(tmpdir(), "executor-journeys", "latest"),
   workers: "2",
@@ -86,17 +82,11 @@ for (let index = 0; index < input.length; index += 1) {
 for (const arg of passed)
   for (const { flag, why } of forbidden)
     if (flag.test(arg.toLowerCase())) refuse(`${arg} is refused. ${why}`);
-if (values.side !== "after" && values.side !== "before")
-  refuse(`--side must be after or before, got ${String(values.side)}.`);
-if (values.side === "before" && values.update === true)
-  refuse(
-    "--update records head's accessibility trees and transcripts; it cannot run on the base side.",
-  );
 if (!/^[1-9]$/.test(String(values.workers))) refuse("--workers must be 1 to 9.");
 const scale = Number(values["time-scale"]);
 if (!Number.isInteger(scale) || scale < 1 || scale > 64)
   refuse(
-    "--time-scale must be a whole number from 1 to 64: the factor the admission cell gives every hang limit.",
+    "--time-scale must be a whole number from 1 to 64: the factor every hang limit is multiplied by.",
   );
 if (scale !== 1)
   process.stderr.write(
@@ -187,27 +177,18 @@ const hosted = [
     ),
   ),
 ];
-const share = process.env[memoryShareVariable];
-const selection = {
-  workers: Number(values.workers),
-  journeys: chosen.length,
-  kinds: [...new Set(chosen.map(kindOf))],
-};
-if (share !== undefined) {
-  if (!/^[1-9]\d*$/u.test(share))
-    refuse(`${memoryShareVariable} must be the run's planned share of memory in MB, got ${share}.`);
-  const plan = withinShare(measuredNeeds, selection, Number(share));
-  if (!plan.fits) refuseForMemory(plan.message);
-} else if (process.platform === "linux") {
+if (process.platform === "linux") {
   const available = /^MemAvailable:\s+(\d+) kB$/mu.exec(readFileSync("/proc/meminfo", "utf8"));
   const plan = memoryPlan(measuredNeeds, {
-    ...selection,
+    workers: Number(values.workers),
+    journeys: chosen.length,
+    kinds: [...new Set(chosen.map(kindOf))],
     availableMb: available === null ? 0 : Math.floor(Number(available[1]) / 1024),
   });
   if (!plan.fits) refuseForMemory(plan.message);
 }
 
-const results = join(evidence, String(values.side), "run");
+const results = join(evidence, "after", "run");
 process.exit(
   await runWithoutNetwork({
     suite: "bun run journeys",
@@ -225,7 +206,6 @@ process.exit(
     env: {
       ...process.env,
       ...(values.update === true ? {} : { CI: "true" }),
-      JOURNEY_SIDE: String(values.side),
       JOURNEY_PRODUCT: product,
       JOURNEY_COMMIT: String(commit),
       JOURNEY_DIRTY: dirty ? "1" : "0",

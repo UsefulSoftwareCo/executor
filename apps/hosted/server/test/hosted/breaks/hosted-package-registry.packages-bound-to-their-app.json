@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Removing both app binding checks lets another app in the organization publish the package's next version."
+}

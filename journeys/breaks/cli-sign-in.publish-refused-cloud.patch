@@ -10,4 +10,4 @@ index 47f41ea..722d95d 100644
 +      return new RegistryError({ reason: "conflict" });
      case "name-taken":
        return new RegistryError({ reason: "conflict" });
-     case "limit":
+     case "skill-listing-limit":

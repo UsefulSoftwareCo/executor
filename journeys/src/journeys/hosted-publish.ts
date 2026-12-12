@@ -11,12 +11,18 @@ export const publish = {
   ...cloud,
   id: "hosted-publish.publish",
   title: "Publish an app on Cloud under the organisation's scope, and see it listed",
-  proves: ["publishing.publish/publish-commit"],
+  proves: ["publishing.publish/publish-commit", "publishing.publish/listing-preview"],
   checkpoints: [
     {
       id: "listing",
       behavior: "publishing.publish/publish-commit",
       caption: "Publish shows the app's listing under its package name",
+    },
+    {
+      id: "listing-preview",
+      behavior: "publishing.publish/listing-preview",
+      caption:
+        "Publish previews the Explore listing, lists what it lacks and offers a prompt for your agent",
     },
     {
       id: "published",
@@ -36,6 +42,25 @@ export const fix = {
       id: "fix",
       behavior: "publishing.publish/fix-before-publishing",
       caption: "Publish says to add a package name, and offers no Publish",
+    },
+  ],
+} as const satisfies Journey;
+
+export const reopenAfterFix = {
+  ...cloud,
+  id: "hosted-publish.reopen-after-fix",
+  title: "Publish on Cloud shows an agent's fix when opened again, without reloading the page",
+  proves: ["publishing.publish/reopen-shows-latest-files"],
+  checkpoints: [
+    {
+      id: "before",
+      behavior: "publishing.publish/reopen-shows-latest-files",
+      caption: "Publish first says to add a package name",
+    },
+    {
+      id: "after",
+      behavior: "publishing.publish/reopen-shows-latest-files",
+      caption: "Opened again after the agent adds the name, Publish shows the app's listing",
     },
   ],
 } as const satisfies Journey;

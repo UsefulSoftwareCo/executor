@@ -131,5 +131,4 @@ export {
   type CatalogFeedStandIn,
   startCatalogFeed,
 } from "./implementation/catalog-feed.ts";
-export { holdStarvation } from "./implementation/starvation.ts";
 export { openApi, apiEvidenceFiles } from "./implementation/api.ts";

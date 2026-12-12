@@ -22,6 +22,14 @@ export const discoveryAccounts = (linked: McpAppAccounts): AppAccounts | undefin
 const describe = (account: McpAccount) =>
   `${account.id} (${account.label}${account.description === null ? "" : `: ${account.description.replace(/\s+/g, " ").trim()}`})`;
 
+export const accountLabels = (linked: McpAppAccounts) => [
+  ...new Set(
+    Object.values(linked).flatMap((requirement) =>
+      used(requirement).map((account) => account.label.replace(/\s+/g, " ").trim()),
+    ),
+  ),
+];
+
 export const accountSummary = (linked: McpAppAccounts) =>
   Object.entries(linked)
     .flatMap(([slot, requirement]) => {

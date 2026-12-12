@@ -57,7 +57,6 @@ import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { localBearer, localRequest, requestOrigin, sessionCookie, type LocalAuth } from "./auth.ts";
 import { createCatalog, deployedCopy } from "@executor-js/catalog";
-import type { LocalOwnerMigration } from "@executor-js/app-management/contracts/local-owners";
 import { connectForApp } from "./account-connections.ts";
 import { localOwner as owner, localOwners } from "./owners.ts";
 import type { HostEgress } from "@executor-js/utils/url-policy";
@@ -128,7 +127,6 @@ export const dashboard = (
     catalogFeedUrl,
     managedApp,
     managedAccount,
-    ownerMigration,
     wakeWebhookSources,
     uiPages,
     uiIcon,
@@ -138,7 +136,6 @@ export const dashboard = (
     readonly catalogFeedUrl?: string | undefined;
     readonly managedApp?: AppId;
     readonly managedAccount?: AccountId;
-    readonly ownerMigration: Effect.Effect<LocalOwnerMigration | null>;
     readonly wakeWebhookSources: Effect.Effect<void>;
     readonly toolCallLog: LocalToolCallLog;
     readonly uiPages: (app: App) => Effect.Effect<AppUiPages, UiFailed>;
@@ -561,7 +558,6 @@ export const dashboard = (
         ),
       )
       .handle("overview", () => overview)
-      .handle("ownerMigration", () => ownerMigration)
       .handle("app", ({ params }) => appDetail(params.app))
       .handle("appIcon", ({ params }) =>
         executor.apps.get({ app: params.app }).pipe(Effect.flatMap(uiIcon)),

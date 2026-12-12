@@ -6,6 +6,7 @@ export interface DeployWarning {
     | "WakesOverLimit"
     | "PageNotBuilt"
     | "PageBuildWarning"
+    | "PreviewNotBuilt"
     | "PageFilesNotPublic"
     | "UnknownMigrations"
     | "PartUnavailable"

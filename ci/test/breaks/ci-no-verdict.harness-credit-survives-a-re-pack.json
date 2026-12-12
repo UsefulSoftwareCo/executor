@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "A journeys harness check credited per unit, with members that carry no key, loses every unit it finished as soon as the next plan packs its batches differently, which it does after every run, so the full admission asks again for journeys that already passed and never converges."
-}

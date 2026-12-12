@@ -1,0 +1,13 @@
+diff --git a/packages/app-atproto/src/implementation/registry.ts b/packages/app-atproto/src/implementation/registry.ts
+index 6ea1271c92..a8d9fb7088 100644
+--- a/packages/app-atproto/src/implementation/registry.ts
++++ b/packages/app-atproto/src/implementation/registry.ts
+@@ -472,7 +472,7 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
+             : Effect.fail(error),
+         ),
+       );
+-      if (query.did !== undefined && handleDid !== query.did && !pinned)
++      if (query.did !== undefined && handleDid !== query.did && false)
+         return yield* fail("identity-changed", {
+           expectedDid: query.did,
+           ...(handleDid === null ? {} : { actualDid: handleDid }),

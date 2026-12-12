@@ -24,7 +24,6 @@ export const feature: Feature = {
       "cloud-web",
       ["A client using a v1 URL reaches the edge host"],
       [
-        http("GET", "/api/v1-handoff"),
         http("*", "/:selector/mcp"),
         http("*", "/mcp/toolkits/:toolkit"),
         http("*", "/:selector/mcp/toolkits/:toolkit"),

@@ -24,6 +24,11 @@
         "input": "({ contentType?: \"application/json\", body?: { expected: string, files: Array<{ path: string, content: string, encoding: \"base64\" } | { path: string, object: string, size: number } | { path: string, content: string }>, message: string } }) & { path: { app: string }, body: unknown, contentType?: \"application/json\" }"
       },
       {
+        "path": "tools.executor.appRuns.cancel",
+        "description": "Cancel a run. A workflow is interrupted where it is: what it already did stays done, and its compensations run. A scheduled slot that keeps retrying is forgotten, so the job's later slots run again. …",
+        "input": "{ path: { app: string, run: string } }"
+      },
+      {
         "path": "tools.executor.accountConnections.get",
         "description": "Check a connection request: pending, completed with account metadata, cancelled or expired. A pending or expired request whose latest OAuth sign-in failed has state.failure: the error the user saw, w…",
         "input": "{ path: { connection: string }, query?: { owner?: string } }"
@@ -39,24 +44,19 @@
         "input": "{ contentType?: \"application/json\", body?: { apps: Array<string> } } & { path: { account: string }, query?: { owner?: string }, body: unknown, contentType?: \"application/json\" }"
       },
       {
+        "path": "tools.executor.apps.deploy",
+        "description": "Deploy app source files. index.ts exports defineApp from apps. Creates a new named app, or deploys files or an existing commit by app ID. Never writes Git. The newest successful version activates aut…",
+        "input": "({ contentType?: \"application/json\", body?: { owner: string, name: string, files: Array<{ path: string, content: string, encoding: \"base64\" } | { path: string, object: string, size: number } | { path: string, content: string }>, app?: unknown, commit?: unknown } | { owner: string, app: string, files: Array<{ path: string, content: string, encoding: \"base64\" } | { path: string, object: string, size: number } | { path: string, content: string }>, commit?: unknown, name?: unknown } | { owner: string, app: string, commit: string, files?: unknown, name?: unknown } }) & { body: unknown, contentType?: \"application/json\" }"
+      },
+      {
+        "path": "tools.executor.appManagement.deploy",
+        "description": "Deploy complete files or an immutable Git commit without changing the working branch. App identity, data, and compatible account selections are retained. Returns the app and the new version's metadat…",
+        "input": "({ contentType?: \"application/json\", body?: { files: Array<{ path: string, content: string, encoding: \"base64\" } | { path: string, object: string, size: number } | { path: string, content: string }>, commit?: unknown } | { commit: string, files?: unknown } }) & { path: { app: string }, body: unknown, contentType?: \"application/json\" }"
+      },
+      {
         "path": "tools.executor.apps.activate",
         "description": "Activate a retained version in the same code lineage. Managed webhooks re-register for it, except that a manual one whose setup the version still serves keeps its callback URL and secret; calls valid…",
         "input": "({ contentType?: \"application/json\", body?: { version?: string, deployment?: string, expectedVersion?: string | null | null, expectedDeployment?: string | null | null } }) & { path: { app: string }, query?: { owner?: string }, body: unknown, contentType?: \"application/json\" }"
-      },
-      {
-        "path": "tools.executor.appAccounts.userList",
-        "description": "List the accounts linked to this app's user requirements, oldest first per requirement, with each account's checks by this app. Each call uses the one of a plain requirement and every one of a many()…",
-        "input": "{ path: { app: string } }"
-      },
-      {
-        "path": "tools.executor.webhooks.configureSource",
-        "description": "Change a webhook source's configuration, keeping its actor. expected names the source and revision the caller read; a source changed since, being removed or replaced fails with WebhookConflict. Regis…",
-        "input": "({ contentType?: \"application/json\", body?: { expected: { id: string, actor: string | null, revision: number }, config: { [key: string]: unknown } } }) & { path: { app: string, account: string }, body: unknown, contentType?: \"application/json\" }"
-      },
-      {
-        "path": "tools.executor.accounts.update",
-        "description": "Rename a saved account or change its description. Only supplied fields change; a null description removes it. Agents read the label and description to choose between accounts. Its ID, credentials and…",
-        "input": "({ contentType?: \"application/json\", body?: { label?: string | null, description?: string | null | null } }) & { path: { account: string }, query?: { owner?: string }, body: unknown, contentType?: \"application/json\" }"
       }
     ],
     "namespaces": [
@@ -70,7 +70,7 @@
         "accounts": "executor: <id:6> (Local Executor)"
       }
     ],
-    "remaining": 23,
+    "remaining": 39,
     "next": {
       "query": "double a number",
       "offset": 10

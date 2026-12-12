@@ -9,7 +9,6 @@ import { chatGptSettings } from "../implementation/chatgpt-sign-in.ts";
 import { postHogSettings } from "./posthog.ts";
 import { cloudReleaseNotesInput } from "./release-notes.ts";
 import { sentrySettings } from "./sentry.ts";
-import { appsPlatformEnabled } from "./apps-platform-setting.ts";
 import { cloudHosts, cloudHostsAt } from "./stage.ts";
 
 export const cloudSite = Effect.gen(function* () {
@@ -43,9 +42,6 @@ export const cloudSite = Effect.gen(function* () {
     PUBLIC_EXECUTOR_COOKIE_DOMAIN: Option.getOrElse(hosts.sharedCookieDomain, () => ""),
     VITE_CHATGPT_SIGN_IN: String(Option.isSome(yield* chatGptSettings.pipe(Effect.orDie))),
     VITE_EXECUTOR_RELEASE_REPOSITORY: releaseRepository,
-    ...((yield* appsPlatformEnabled.pipe(Effect.orDie))
-      ? { VITE_EXECUTOR_APPS_PLATFORM: "true" }
-      : {}),
   };
   const prebuilt = yield* prebuiltSite;
   if (Option.isNone(prebuilt)) {

@@ -6,9 +6,15 @@
     - text: wants to connect to Executor Local.
   - term: Access
   - definition: One of your connections
+  - definition: Limited to the apps allowed by this connection.
   - term: Approvals
   - definition:
     - combobox "Approvals": Automatic
+  - definition: Executor does not ask. Your agent's own permission prompts decide.
+  - term: Tools
+  - definition:
+    - combobox "Tools": Legacy
+  - definition: Hides app tools behind generic search, call, and execute tools.
   - paragraph: Access is sent to http://<loopback>. Only continue if you recognize it.
   - button "Cancel"
   - button "Connect"

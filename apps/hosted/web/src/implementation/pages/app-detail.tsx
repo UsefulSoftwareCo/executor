@@ -485,7 +485,8 @@ export function AppDetailPage({
         ) : (
           <>
             {canUse && openApp?.(app)}
-            {canManage && (role === "owner" || role === "admin") ? (
+            {app.copiedFrom?.name === "@executor.sh/executor" ? null : canManage &&
+              (role === "owner" || role === "admin") ? (
               <PublishApp
                 app={app}
                 atoms={appManagement(organization)}

@@ -1,8 +1,7 @@
 diff --git a/apps/local/web/src/implementation/pages/mcp-authorize.tsx b/apps/local/web/src/implementation/pages/mcp-authorize.tsx
-index 5285931bab..c47df881a4 100644
 --- a/apps/local/web/src/implementation/pages/mcp-authorize.tsx
 +++ b/apps/local/web/src/implementation/pages/mcp-authorize.tsx
-@@ -46,8 +46,8 @@ export function LocalMcpAuthorizePage() {
+@@ -60,8 +60,8 @@ export function LocalMcpAuthorizePage() {
    };
    if (id === "" || target?.kind !== "mcp" || AsyncResult.isFailure(client))
      return (
@@ -12,4 +11,4 @@ index 5285931bab..c47df881a4 100644
 +        <p role="alert">Try again.</p>
        </McpConsentLayout>
      );
-   if (!AsyncResult.isSuccess(client)) return <McpConsentLoading rows={2} />;
+   if (!AsyncResult.isSuccess(client)) return <McpConsentLoading rows={3} />;

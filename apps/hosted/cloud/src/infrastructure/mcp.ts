@@ -26,7 +26,6 @@ import {
   mcpToolHeader,
 } from "../implementation/mcp-request-method.ts";
 import { legacyToolkitHeader } from "../implementation/v1-legacy-mcp.ts";
-import { isV1Forward } from "../implementation/v1-mcp-forward.ts";
 import {
   mcpSessionNotFound,
   sessionOrganizationHeader,
@@ -258,8 +257,7 @@ export const cloudMcp = Effect.gen(function* () {
       request.method !== "POST" ||
       authorization === undefined ||
       !/^Bearer \S+$/iu.test(authorization) ||
-      request.headers[legacyToolkitHeader] !== undefined ||
-      isV1Forward(new Headers({ authorization }))
+      request.headers[legacyToolkitHeader] !== undefined
     )
       return yield* authenticatedMcp(forward("json-rpc", readBody, forgetNothing));
     const parsedUrl = new URL(request.url, "https://mcp.internal");

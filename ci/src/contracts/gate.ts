@@ -8,7 +8,7 @@ export const StepId = Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9-]{0
 );
 export type StepId = typeof StepId.Type;
 
-export const MachineGroup = Schema.Literals(["checks", "tests", "hosted", "journeys", "admission"]);
+export const MachineGroup = Schema.Literals(["checks", "tests", "hosted", "journeys"]);
 export type MachineGroup = typeof MachineGroup.Type;
 
 export type StepDefinition = {
@@ -177,7 +177,6 @@ export const RunKind = Schema.Literals([
   "rehearsal",
   "mainline",
   "branch",
-  "scheduled",
   "local",
 ]);
 
@@ -203,138 +202,7 @@ export const JourneyShard = Schema.Struct({
 });
 export type JourneyShard = typeof JourneyShard.Type;
 
-export const AdmissionKind = Schema.Literals(["tests", "hosted", "journeys"]);
-export type AdmissionKind = typeof AdmissionKind.Type;
-
-export const AdmissionUnit = Schema.Struct({
-  kind: AdmissionKind,
-  file: Schema.String,
-  key: Schema.String,
-  cell: Schema.Int,
-  part: Schema.Int,
-  runs: Schema.Int,
-  estimatedMs: Milliseconds,
-  budgetMs: Schema.optionalKey(Milliseconds),
-  memoryNote: Schema.optionalKey(Schema.String),
-  runsAtOnce: Schema.optionalKey(Schema.Int),
-  cacheKey: Schema.String,
-  journeys: Schema.optionalKey(
-    Schema.Array(Schema.Struct({ journey: Schema.String, key: Schema.String })),
-  ),
-});
-export type AdmissionUnit = typeof AdmissionUnit.Type;
-
-export const AdmissionUnitOutcome = Schema.Literals(["passed", "failed", "unfinishable"]);
-export type AdmissionUnitOutcome = typeof AdmissionUnitOutcome.Type;
-
-export const AdmissionPasses = Schema.Struct({ earned: Schema.Int, required: Schema.Int });
-export type AdmissionPasses = typeof AdmissionPasses.Type;
-
-export const AdmissionFilePlan = Schema.Struct({
-  kind: AdmissionKind,
-  file: Schema.String,
-  journey: Schema.optionalKey(Schema.String),
-  key: Schema.String,
-  units: Schema.Int,
-  done: Schema.Int,
-  failed: Schema.Array(Schema.String),
-  unfinishable: Schema.Array(
-    Schema.Struct({
-      cell: Schema.Int,
-      runningMs: Milliseconds,
-      member: Schema.optionalKey(Schema.String),
-    }),
-  ),
-  state: Schema.Literals(["reused", "failed", "unfinishable", "pending"]),
-  passes: Schema.optionalKey(AdmissionPasses),
-  owed: Schema.optionalKey(
-    Schema.Array(
-      Schema.Struct({
-        cell: Schema.Int,
-        passes: Schema.Int,
-        member: Schema.optionalKey(Schema.String),
-      }),
-    ),
-  ),
-});
-export type AdmissionFilePlan = typeof AdmissionFilePlan.Type;
-
-export const AdmissionUnitResult = Schema.Struct({
-  kind: AdmissionKind,
-  file: Schema.String,
-  key: Schema.String,
-  cacheKey: Schema.String,
-  plannedRuns: Schema.Int,
-  cell: Schema.Int,
-  part: Schema.Int,
-  outcome: AdmissionUnitOutcome,
-  runs: Schema.Int,
-  runningMs: Schema.optionalKey(Milliseconds),
-  failedRuns: Schema.Int,
-  durationMs: Milliseconds,
-  commit: Schema.String,
-  runUrl: Schema.optionalKey(Schema.String),
-  recordedAt: Schema.String,
-  failure: Schema.optionalKey(Schema.String),
-  memory: Schema.optionalKey(
-    Schema.Struct({
-      machineMb: Schema.Number,
-      shareMb: Schema.Number,
-      runsAtOnce: Schema.Int,
-      lowestAvailableMb: Schema.optionalKey(Schema.Number),
-    }),
-  ),
-  starts: Schema.optionalKey(
-    Schema.Array(
-      Schema.Struct({
-        totalMs: Milliseconds,
-        waitedMs: Milliseconds,
-        cut: Schema.Boolean,
-        phases: Schema.Record(Schema.String, Schema.Number),
-      }),
-    ),
-  ),
-  journeys: Schema.optionalKey(
-    Schema.Array(
-      Schema.Struct({
-        journey: Schema.String,
-        key: Schema.String,
-        runs: Schema.Int,
-        failedRuns: Schema.Int,
-        longestMs: Milliseconds,
-      }),
-    ),
-  ),
-});
-export type AdmissionUnitResult = typeof AdmissionUnitResult.Type;
-export const AdmissionUnitResultJson = Schema.fromJsonString(AdmissionUnitResult);
-
-export const AdmissionResult = Schema.Struct({
-  kind: AdmissionKind,
-  file: Schema.String,
-  journey: Schema.optionalKey(Schema.String),
-  key: Schema.String,
-  state: Schema.Literals([
-    "reused",
-    "admitted",
-    "failed",
-    "unfinishable",
-    "awaits-owner",
-    "pending",
-  ]),
-  units: Schema.Int,
-  done: Schema.Int,
-  ranHere: Schema.Int,
-  runningLater: Schema.Int,
-  failedRuns: Schema.Int,
-  slowestUnitMs: Schema.optionalKey(Milliseconds),
-  passes: Schema.optionalKey(AdmissionPasses),
-  reproduce: Schema.String,
-  detail: Schema.optionalKey(Schema.String),
-});
-export type AdmissionResult = typeof AdmissionResult.Type;
-
-export const JourneySide = Schema.Literals(["after", "before"]);
+export const JourneySide = Schema.Literal("after");
 export type JourneySide = typeof JourneySide.Type;
 
 export const GatePlan = Schema.Struct({
@@ -353,22 +221,8 @@ export const GatePlan = Schema.Struct({
     planned: Schema.Array(PlannedJourney),
     notAffected: Schema.Array(Schema.String),
     shards: Schema.Array(JourneyShard),
-    sides: Schema.Array(JourneySide),
     unattributedContract: Schema.Array(Schema.String),
     harnessKey: Schema.optionalKey(Schema.String),
-    overlays: Schema.Array(GitObject),
-  }),
-  admission: Schema.Array(AdmissionFilePlan),
-  admissionUnits: Schema.Struct({
-    now: Schema.Array(AdmissionUnit),
-    later: Schema.Array(AdmissionUnit),
-    deferred: Schema.Int,
-  }),
-  admissionBudget: Schema.Struct({
-    units: Schema.Int,
-    variable: Schema.String,
-    set: Schema.Boolean,
-    sample: Schema.optionalKey(Schema.Boolean),
   }),
 });
 export type GatePlan = typeof GatePlan.Type;
@@ -398,6 +252,7 @@ export const JourneySideRun = Schema.Struct({
   side: JourneySide,
   shard: Schema.Int,
   commit: GitObject,
+  overlays: Schema.optionalKey(Schema.Array(GitObject)),
   files: Schema.Array(Schema.String),
   seed: Schema.optionalKey(Schema.Int),
   isolation: Schema.String,
@@ -408,7 +263,6 @@ export const JourneySideRun = Schema.Struct({
   imageWaitMissing: Schema.optionalKey(Schema.String),
   productFailed: Schema.optionalKey(Schema.String),
   productDied: Schema.optionalKey(Schema.Array(ProductDeath)),
-  overlays: Schema.Array(GitObject),
   outcomes: Schema.Array(JourneyOutcome),
   replay: Schema.String,
   network: Schema.optionalKey(NetworkRecord),
@@ -466,14 +320,10 @@ export const GateReport = Schema.Struct({
   totalMs: Milliseconds,
   steps: Schema.Array(StepResult),
   tests: Schema.optionalKey(TestSummary),
-  admissions: Schema.optionalKey(Schema.Array(AdmissionResult)),
   journeys: Schema.optionalKey(Schema.Array(JourneySideRun)),
   proofCode: Schema.Struct({ touched: Schema.Boolean, paths: Schema.Array(Schema.String) }),
   timeline: Schema.optionalKey(Timeline),
   verdict: GateVerdict,
-  counts: Schema.optionalKey(
-    Schema.Struct({ waitedForAdmission: Schema.Boolean, because: Schema.String }),
-  ),
   late: Schema.optionalKey(Schema.String),
   inputs: Schema.optionalKey(Schema.String),
   noVerdict: Schema.optionalKey(NoVerdict),

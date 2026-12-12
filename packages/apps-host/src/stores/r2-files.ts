@@ -114,13 +114,7 @@ const concat = (chunks: ReadonlyArray<Uint8Array>, size: number) => {
   return out;
 };
 
-export const PURGE_REFUSED_PREFIX = ".purge-refused-for-test/";
-
-export const r2FileStore = (
-  bucket: R2FilesBucketLike,
-  limits: FileLimits,
-  options: { readonly purgeRefusedForTest?: boolean } = {},
-): FileStore => {
+export const r2FileStore = (bucket: R2FilesBucketLike, limits: FileLimits): FileStore => {
   const call = <A>(run: () => Promise<A>) =>
     Effect.tryPromise({
       try: run,
@@ -512,22 +506,8 @@ export const r2FileStore = (
       if (!validAppId(app)) return;
       const { objects } = yield* listAll(FilesPrefix(app));
       const keys = objects.map((object) => object.key);
-      const refusal = `${PURGE_REFUSED_PREFIX}${app}`;
-      const refuseOnce =
-        options.purgeRefusedForTest === true &&
-        keys.length > DELETE_BATCH &&
-        (yield* call(() => bucket.head(refusal))) === null;
-      for (let start = 0; start < keys.length; start += DELETE_BATCH) {
-        if (refuseOnce && start > 0) {
-          yield* call(() => bucket.put(refusal, new Uint8Array()));
-          return yield* refuse(
-            "BadResource",
-            `The file store could not be used: the second delete batch of ${app}'s files was refused for a test.`,
-          );
-        }
+      for (let start = 0; start < keys.length; start += DELETE_BATCH)
         yield* call(() => bucket.delete(keys.slice(start, start + DELETE_BATCH)));
-      }
-      if (options.purgeRefusedForTest === true) yield* call(() => bucket.delete(refusal));
     });
 
   const handle = (

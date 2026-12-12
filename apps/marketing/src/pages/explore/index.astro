@@ -1,0 +1,16 @@
+---
+import RailLayout from "../../layouts/RailLayout.astro";
+import AppsDirectory, { AppsDirectoryLoading } from "../../components/apps-directory.tsx";
+---
+
+<RailLayout
+  title="Explore — Executor"
+  description="Discover open-source apps built for Executor and make your own copy."
+  current="explore"
+>
+  <article class="py-12 max-[1023.98px]:px-6 max-[719.98px]:px-4 max-[719.98px]:py-8">
+    <AppsDirectory client:only="react">
+      <AppsDirectoryLoading slot="fallback" />
+    </AppsDirectory>
+  </article>
+</RailLayout>

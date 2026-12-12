@@ -1,8 +1,13 @@
 {
   "api": {
-    "bytes": 5505857,
-    "staticBytes": 3964795,
-    "why": "Fork-only features (file handles and previews, task insights, usage insights, organization MCP URLs, self-host publishing); see notes/fork-delta.md."
+    "bytes": 5568359,
+    "staticBytes": 4027290,
+    "why": "Fork-only features (file handles and previews, task insights, usage insights, organization MCP URLs, self-host publishing) on top of upstream's size; see notes/fork-delta.md."
+  },
+  "api-apps": {
+    "bytes": 5874700,
+    "staticBytes": 4383587,
+    "why": "Fork features (file handles, task insights, organization MCP URLs; notes/fork-delta.md), as recorded for the api, app-pages and mcp-server Workers"
   },
   "app-cards": {
     "bytes": 713080,
@@ -15,14 +20,19 @@
     "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
   },
   "app-pages": {
-    "bytes": 2585405,
-    "staticBytes": 2263214,
-    "why": "Fork-only features (file handles and previews, task insights, usage insights, organization MCP URLs, self-host publishing); see notes/fork-delta.md."
+    "bytes": 2635461,
+    "staticBytes": 2305020,
+    "why": "Fork-only features (file handles and previews, task insights, usage insights, organization MCP URLs, self-host publishing) on top of upstream's size; see notes/fork-delta.md."
+  },
+  "app-pages-apps": {
+    "bytes": 2498588,
+    "staticBytes": 2305091,
+    "why": "Fork features (file handles, task insights, organization MCP URLs; notes/fork-delta.md), as recorded for the api, app-pages and mcp-server Workers"
   },
   "authoring": {
-    "bytes": 688863,
-    "staticBytes": 688863,
-    "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
+    "bytes": 945001,
+    "staticBytes": 945001,
+    "why": "Fork features (file handles, task insights, organization MCP URLs; notes/fork-delta.md), as recorded for the api, app-pages and mcp-server Workers"
   },
   "compiler": {
     "bytes": 1578832,
@@ -30,9 +40,9 @@
     "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
   },
   "dashboard": {
-    "bytes": 3959208,
-    "staticBytes": 396294,
-    "why": "Fork-only features (file handles and previews, task insights, usage insights, organization MCP URLs, self-host publishing); see notes/fork-delta.md."
+    "bytes": 4016931,
+    "staticBytes": 421851,
+    "why": "Fork-only features (file handles and previews, task insights, usage insights, organization MCP URLs, self-host publishing) on top of upstream's size; see notes/fork-delta.md."
   },
   "edge": {
     "bytes": 257893,
@@ -45,13 +55,18 @@
     "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
   },
   "marketing": {
-    "bytes": 263255,
-    "staticBytes": 263255,
-    "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
+    "bytes": 313342,
+    "staticBytes": 313342,
+    "why": "Effect 4.1.4 to 4.2.1: the Effect modules the marketing Worker bundles grew with the release, as they did in every Worker; it is 50,087 bytes past its record, and taking the upgrade is worth about 2 ms of its cold start."
   },
   "mcp-server": {
-    "bytes": 3586924,
-    "staticBytes": 3453859,
-    "why": "Fork-only features (file handles and previews, task insights, usage insights, organization MCP URLs, self-host publishing); see notes/fork-delta.md."
+    "bytes": 2562289,
+    "staticBytes": 2442263,
+    "why": "Fork-only features (file handles and previews, task insights, usage insights, organization MCP URLs, self-host publishing) on top of upstream's size; see notes/fork-delta.md."
+  },
+  "mcp-server-apps": {
+    "bytes": 2843300,
+    "staticBytes": 2705221,
+    "why": "Fork features (file handles, task insights, organization MCP URLs; notes/fork-delta.md), as recorded for the api, app-pages and mcp-server Workers"
   }
 }

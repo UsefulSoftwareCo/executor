@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "A pooled check that ignores what its cut batches measured plans the same batch again on every push, and it is cut again, so the harness check never finishes."
-}

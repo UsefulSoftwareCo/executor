@@ -5,24 +5,12 @@ import { TestStageSlug } from "../contracts/test-stage-lifetime.ts";
 
 const e2eSlug = /^e2e-[a-z0-9]{1,13}$/u;
 
-export const stageBranchFor = (
-  slug: string,
-): { readonly branch: string } | { readonly refused: string } =>
-  e2eSlug.test(slug)
-    ? { branch: `test-${slug}` }
-    : { refused: `"${slug}" is not a deployed E2E run's slug (e2e- and 1-13 letters or digits)` };
-
 const stageBranchToRead = (
   slug: string,
 ): { readonly branch: string; readonly mayDelete: boolean } | { readonly refused: string } =>
   Schema.is(TestStageSlug)(slug)
     ? { branch: `test-${slug}`, mayDelete: e2eSlug.test(slug) }
     : { refused: `"${slug}" is not a test stage's slug` };
-
-export const isStageBranch = (name: string, slug: string) => {
-  const derived = stageBranchFor(slug);
-  return "branch" in derived && derived.branch === name;
-};
 
 export type BranchOutcome =
   | { readonly _tag: "Refused"; readonly reason: string }
@@ -66,9 +54,7 @@ export const branchOutcomeMessage = (branch: string, outcome: BranchOutcome) => 
 const Branch = Schema.Struct({ name: Schema.String, production: Schema.Boolean });
 
 const callTimeout = "20 seconds";
-const pollInterval = Config.Duration("TEST_STAGE_BRANCH_POLL").pipe(
-  Config.withDefault(Duration.seconds(5)),
-);
+const poll = Duration.seconds(5);
 const settlePolls = 6;
 const confirmPolls = 24;
 
@@ -82,10 +68,8 @@ export const removeStageBranch = (slug: string) =>
     const organization = yield* Config.NonEmptyString("PLANETSCALE_ORGANIZATION");
     const id = yield* Config.Redacted("PLANETSCALE_API_TOKEN_ID");
     const token = yield* Config.Redacted("PLANETSCALE_API_TOKEN");
-    const poll = yield* pollInterval;
-    const api = yield* planetScaleApi;
     const http = yield* HttpClient.HttpClient;
-    const url = `${api}/v1/organizations/${encodeURIComponent(organization)}/databases/${encodeURIComponent(database.value)}/branches/${encodeURIComponent(derived.branch)}`;
+    const url = `${planetScaleApi}/v1/organizations/${encodeURIComponent(organization)}/databases/${encodeURIComponent(database.value)}/branches/${encodeURIComponent(derived.branch)}`;
     const call = (request: HttpClientRequest.HttpClientRequest) =>
       http
         .execute(

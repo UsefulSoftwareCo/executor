@@ -26,19 +26,16 @@
     ".": "./src/index.ts",
     "./schema": "./src/schema.ts",
     "./query": "./src/query.ts",
-    "./adapter": "./src/adapter.ts",
     "./migration": "./src/migration.ts",
     "./sql": "./src/sql.ts",
-    "./cli": "./src/cli.ts",
     "./package.json": "./package.json",
     "./pglite": "./src/pglite.ts"
   },
   "dependencies": {
     "@paralleldrive/cuid2": "3.3.0",
-    "effect": "4.1.4"
+    "effect": "4.2.1"
   },
   "devDependencies": {
-    "@effect/platform-node": "4.1.4",
     "@effect/sql-pg": "4.1.4",
     "@effect/sql-pglite": "4.1.4"
   },

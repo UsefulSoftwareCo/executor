@@ -1,4 +1,4 @@
 {
   "fails": "assertion",
-  "why": "A clock that starts at the event's push on every attempt has ended before a re-run begins, so every awaited unit of an admission re-run starts a machine and earns nothing, the planner plans the most machines it may, and the verdict reads as late by the whole delay."
+  "why": "A clock that starts at the event's push on every attempt has ended before a re-run begins, so the planner plans the most journey machines it may and the verdict reads as late by the whole delay."
 }

@@ -23,6 +23,19 @@ export interface WorkspaceObjects {
   ) => Effect.Effect<boolean, BlobStoreError>;
 }
 
+const commitCacheName = "executor-private-commit-sources-v1";
+const commitRetentionSeconds = 24 * 60 * 60;
+const commitCacheUrl = (code: AppCodeId, commit: string) =>
+  `https://cache.executor.internal/app-source/${encodeURIComponent(code)}/commits/${encodeURIComponent(commit)}.json`;
+
+const openCommitCache = () =>
+  typeof caches === "undefined"
+    ? Effect.succeed<Cache | undefined>(undefined)
+    : Effect.tryPromise({
+        try: () => caches.open(commitCacheName),
+        catch: () => undefined,
+      }).pipe(Effect.catch(() => Effect.succeed<Cache | undefined>(undefined)));
+
 const Entry = Schema.Union([
   Schema.Struct({ commit: SourceCommit, files: SourceFiles }),
   Schema.Struct({ commit: Schema.Null, invalidation: Schema.String }),
@@ -117,15 +130,58 @@ export const cachedWorkspaces = (
         );
       return snapshot;
     }).pipe(Effect.withSpan("source.workspace.cache.read"));
+  const readCommitCache = (code: AppCodeId, commit: string) =>
+    Effect.gen(function* () {
+      const cache = yield* openCommitCache();
+      if (cache === undefined) return Option.none<typeof Entry.Type>();
+      const matched = yield* Effect.tryPromise({
+        try: () => cache.match(commitCacheUrl(code, commit)),
+        catch: () => undefined,
+      }).pipe(Effect.catch(() => Effect.succeed<Response | undefined>(undefined)));
+      if (matched === undefined) return Option.none<typeof Entry.Type>();
+      const text = yield* Effect.tryPromise({
+        try: () => matched.text(),
+        catch: () => undefined,
+      }).pipe(Effect.catch(() => Effect.succeed<string | undefined>(undefined)));
+      return text === undefined ? Option.none<typeof Entry.Type>() : decode(text);
+    });
+  const saveCommitCache = (code: AppCodeId, commit: string, body: Uint8Array) =>
+    Effect.gen(function* () {
+      const cache = yield* openCommitCache();
+      if (cache === undefined) return;
+      yield* Effect.tryPromise({
+        try: () =>
+          cache.put(
+            commitCacheUrl(code, commit),
+            new Response(new Uint8Array(body), {
+              headers: {
+                "content-type": "application/json",
+                "cache-control": `public, max-age=${commitRetentionSeconds}`,
+              },
+            }),
+          ),
+        catch: () => undefined,
+      }).pipe(Effect.catch(() => Effect.logWarning("Workspace commit cache write failed")));
+    }).pipe(Effect.withSpan("source.workspace.commit_cache.save"));
   const revision = (code: AppCodeId, commit: string) =>
-    stored(code).pipe(
-      Effect.flatMap((current) => {
-        const entry = Option.flatMap(current, ({ entry }) => entry);
-        return Option.isSome(entry) && entry.value.commit === commit
-          ? Effect.succeed({ commit: entry.value.commit, files: entry.value.files })
-          : git.read(code, commit);
-      }),
-    );
+    Effect.gen(function* () {
+      const cached = yield* readCommitCache(code, commit);
+      const hit = Option.isSome(cached) && cached.value.commit === commit;
+      yield* Effect.annotateCurrentSpan("source.workspace.commit_cache", hit ? "hit" : "miss");
+      if (hit) return { commit: cached.value.commit, files: cached.value.files };
+      const current = yield* stored(code);
+      const entry = Option.flatMap(current, ({ entry }) => entry);
+      if (Option.isSome(entry) && entry.value.commit === commit)
+        return { commit: entry.value.commit, files: entry.value.files };
+      const snapshot = yield* git.read(code, commit);
+      yield* background(
+        encode(snapshot).pipe(
+          Effect.flatMap((body) => saveCommitCache(code, commit, body)),
+          Effect.catchCause(() => Effect.logWarning("Workspace commit cache encode failed")),
+        ),
+      );
+      return snapshot;
+    }).pipe(Effect.withSpan("source.workspace.commit_cache.read"));
   return {
     ...git,
     read: (code, ref) =>

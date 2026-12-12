@@ -9,9 +9,6 @@ const on = (
 const appPage =
   "needs an app with a page: an authored ui/ page is built and served on the app's own *.localhost origin with its own sign-in; lab has no app with a page and the browser driver does not yet follow Open app into a new tab on another origin";
 
-const ownerMigration =
-  "needs a Local data directory that holds records of another owner from an earlier version; no current product path creates them, and lab has no seeded data directory";
-
 const gitHelper =
   "product defect: on Local, executor apps credential (the helper the Clone dialog and executor apps git tell you to configure) answers NotSignedIn, because it only knows hosted sign-ins; cloning works only with the API key as the password";
 
@@ -39,10 +36,6 @@ export const localAppsBlocked: ReadonlyArray<Blocked> = [
     "apps.app-ui/page-follows-deploys",
     "apps.app-ui/not-deployed",
     "apps.app-ui/ended-sign-in",
-  ]),
-  ...on("local-web", ownerMigration, [
-    "local.owner-migration/waiting-records-explained",
-    "local.owner-migration/failed-move-reported",
   ]),
   { behavior: "apps.source/clone-with-git", surface: "local-web", seam: gitHelper },
   { behavior: "apps.source/push-does-not-deploy", surface: "local-web", seam: gitHelper },

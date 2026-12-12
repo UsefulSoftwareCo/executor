@@ -125,7 +125,7 @@ export const emittingBuild: { current: string | null } = { current: null };
 /**
  * Columns the outbox gained after it was first made, each nullable and added in place to an older
  * table: the emitting build, and when the row was written (a row from before counts from the
- * first settle that sees it).
+ * first report that sees it).
  */
 export const LATER_COLUMNS = ["build TEXT", "written_at INTEGER"] as const;
 

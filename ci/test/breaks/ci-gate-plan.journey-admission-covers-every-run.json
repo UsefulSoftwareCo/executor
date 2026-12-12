@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "If batching drops the last journey of a product's group, that journey is never run in that cell and would count as admitted on runs it never had."
-}

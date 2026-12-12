@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If router and direct tools run through the model-mode call whatever the connection's approval mode, browser callers get no approval link and automatic and native callers are asked to approve calls their client already approved."
+}

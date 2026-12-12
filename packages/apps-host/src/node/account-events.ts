@@ -1,6 +1,7 @@
 import { Data, Duration, Effect, Schedule } from "effect";
 import { SqlClient } from "effect/sql";
 import { StorageError } from "@executor-js/sdk/core";
+import { accountHookLimits } from "../contracts/limits.ts";
 import type {
   AccountCredential,
   AccountEvent,
@@ -15,8 +16,12 @@ const storage = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
 
 export type EventCause = AccountEvent["cause"];
 
+export type EventStart =
+  | { readonly deliver: false }
+  | { readonly deliver: true; readonly claim: string; readonly remainingMs?: number };
+
 const retryAfterMs = [10_000, 60_000, 5 * 60_000, 30 * 60_000] as const;
-export const unlinkBoundMs = 30_000;
+export const unlinkBoundMs = accountHookLimits.hookMs;
 export const departedCredentialMs = 10 * 60_000;
 export const departedCredentialWithheld =
   "The member had left the organization too long before this unlink hook ran for it to be given their credential, so anything the app registered at the provider with that account may still be there.";
@@ -24,6 +29,7 @@ export const overdueAfterMs = 30_000;
 export const overdueEveryMs = 60_000;
 const overdueBatch = 200;
 export const unreachedUnlinkMs = retryAfterMs.reduce((total, wait) => total + wait, 0);
+const unlinkMinutes = Math.round(unreachedUnlinkMs / 60_000);
 
 const ownerKey = (owner: AccountRef["owner"]) => (owner.kind === "user" ? owner.userId : null);
 
@@ -104,31 +110,6 @@ export interface Doorbell {
   ) => Effect.Effect<void>;
   readonly check?: CredentialCheck;
 }
-
-export const losingUnlinkRingsForTest = (
-  doorbell: Doorbell,
-  sql: SqlClient.SqlClient,
-  count: number,
-): Doorbell => {
-  let lost = 0;
-  return {
-    ...doorbell,
-    ring: (app, events) =>
-      Effect.gen(function* () {
-        if (lost < count) {
-          const pending = yield* sql`select 1 from apps_host_account_events
-            where app = ${app} and kind = 'unlinking' and state = 'pending' limit 1`.pipe(
-            Effect.orElseSucceed(() => []),
-          );
-          if (pending.length > 0) {
-            lost += 1;
-            return;
-          }
-        }
-        yield* doorbell.ring(app, events);
-      }),
-  };
-};
 
 const ownedBy = (sql: SqlClient.SqlClient, owners: ReadonlyArray<string> | undefined) =>
   owners === undefined
@@ -306,7 +287,9 @@ export const makeAccountEvents = (options: {
         sql`update apps_host_account_events set state = 'failed',
             last_error = case when delivering_since is not null
               then 'The unlink hook started but did not finish within 30 seconds; the account was unlinked anyway.'
-              else ${`The unlink hook never reached the app in ${Math.round(unreachedUnlinkMs / 60_000)} minutes of ringing it again; the account was unlinked without it.`}
+              when attempts > 0
+              then ${`The unlink hook was cut off and did not run again within the ${unlinkMinutes} minutes an unlink may take; the account was unlinked without it.`}
+              else ${`The unlink hook never reached the app in ${unlinkMinutes} minutes of ringing it again; the account was unlinked without it.`}
             end
           where app = ${app} and kind = 'unlinking' and state = 'pending'
           and (delivering_since < now() - ${`${unlinkBoundMs} milliseconds`}::interval
@@ -374,59 +357,92 @@ export const makeAccountEvents = (options: {
       };
     });
 
+  const shortestClaimMs = accountHookLimits.resultReserveMs + accountHookLimits.shortestHookMs;
+
   const start = (app: string, id: string) =>
     Effect.map(
       storage(
         sql`update apps_host_account_events
-          set delivering_since = coalesce(delivering_since, now())
+          set delivering_since = case
+            when delivering_since is null then clock_timestamp()
+            when kind = 'unlinking' then delivering_since + interval '1 microsecond'
+            else greatest(clock_timestamp(), delivering_since + interval '1 microsecond')
+          end
           where id = ${id} and app = ${app} and state = 'pending'
+          and next_at <= clock_timestamp()
           and (kind <> 'unlinking' or delivering_since is null
-            or delivering_since > now() - ${`${unlinkBoundMs} milliseconds`}::interval)
-          returning 1`,
+            or delivering_since > clock_timestamp()
+              - ${`${unlinkBoundMs - shortestClaimMs} milliseconds`}::interval)
+          returning delivering_since::text as claim,
+            case when kind = 'unlinking' then floor(1000 * extract(epoch from
+              delivering_since + ${`${unlinkBoundMs} milliseconds`}::interval - clock_timestamp()))
+            end as remaining_ms`,
       ),
-      (rows) => ({ deliver: rows.length > 0 }),
+      (rows): EventStart => {
+        const row = rows[0];
+        if (row === undefined) return { deliver: false };
+        const remaining = row["remaining_ms"];
+        return remaining === null || remaining === undefined
+          ? { deliver: true, claim: String(row["claim"]) }
+          : { deliver: true, claim: String(row["claim"]), remainingMs: Number(remaining) };
+      },
     );
 
-  const result = (app: string, id: string, outcome: AccountEventResult) =>
+  const release = (app: string, id: string, claim: string) =>
+    Effect.map(
+      storage(
+        sql`update apps_host_account_events set delivering_since = null
+          where id = ${id} and app = ${app} and state = 'pending'
+          and delivering_since = ${claim}::timestamptz
+          returning 1`,
+      ),
+      (rows) => ({ released: rows.length > 0 }),
+    );
+
+  const waits = `{${(options.retryAfterMs ?? retryAfterMs).join(",")}}`;
+
+  const result = (app: string, id: string, outcome: AccountEventResult, claim: string) =>
     Effect.gen(function* () {
-      const rows = yield* storage(
-        sql`select app, kind, name, user_id, account, attempts, last_error from apps_host_account_events
-          where id = ${id} and app = ${app} and state = 'pending'`,
-      );
-      const row = rows[0];
-      if (row !== undefined) {
-        if (row["kind"] === "linked" && outcome.profile !== undefined)
-          yield* options.recordProfile(app, String(row["account"]), outcome.profile);
-        const error = outcome.ok ? null : outcome.error.message.slice(0, 2000);
-        if (row["kind"] === "unlinking") {
-          const withheld = row["last_error"] === departedCredentialWithheld;
-          yield* storage(
-            sql`update apps_host_account_events
-              set state = ${outcome.ok && !withheld ? "delivered" : "failed"},
-                last_error = ${withheld ? (error === null ? departedCredentialWithheld : `${departedCredentialWithheld} The hook also failed: ${error}`) : error},
+      const ok = outcome.ok;
+      const error = outcome.ok ? null : outcome.error.message.slice(0, 2000);
+      const withheld =
+        error === null
+          ? departedCredentialWithheld
+          : `${departedCredentialWithheld} The hook also failed: ${error}`;
+      const wait = sql`(${waits}::bigint[])[attempts + 1]`;
+      const retried = sql`(kind <> 'unlinking' and not ${ok}::boolean and ${wait} is not null)`;
+      const matched = yield* sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const rows = yield* sql`update apps_host_account_events set
+                state = case
+                  when kind = 'unlinking' then case
+                    when ${ok}::boolean and last_error is distinct from ${departedCredentialWithheld}::text
+                    then 'delivered' else 'failed' end
+                  when ${ok}::boolean then 'delivered'
+                  when ${retried} then 'pending'
+                  else 'failed' end,
+                last_error = case
+                  when kind = 'unlinking' and last_error = ${departedCredentialWithheld}::text
+                  then ${withheld}::text
+                  when kind = 'unlinking' or not ${ok}::boolean then ${error}::text
+                  else last_error end,
+                next_at = case when ${retried}
+                  then now() + ${wait} * interval '1 millisecond' else next_at end,
+                delivering_since = case when ${retried} then null else delivering_since end,
                 attempts = attempts + 1, last_attempt_at = now()
-              where id = ${id}`,
-          );
-          yield* removeLink(row);
-        } else if (outcome.ok) {
-          yield* storage(
-            sql`update apps_host_account_events set state = 'delivered', attempts = attempts + 1, last_attempt_at = now()
-              where id = ${id}`,
-          );
-        } else {
-          const attempts = Number(row["attempts"]);
-          const wait = (options.retryAfterMs ?? retryAfterMs)[attempts];
-          yield* storage(
-            wait === undefined
-              ? sql`update apps_host_account_events set state = 'failed', last_error = ${error},
-                  attempts = attempts + 1, last_attempt_at = now() where id = ${id}`
-              : sql`update apps_host_account_events set last_error = ${error},
-                  attempts = attempts + 1, last_attempt_at = now(),
-                  next_at = now() + ${`${wait} milliseconds`}::interval
-                where id = ${id}`,
-          );
-        }
-      }
+              where id = ${id} and app = ${app} and state = 'pending'
+              and delivering_since = ${claim}::timestamptz
+              returning app, kind, name, user_id, account, state`;
+            const row = rows[0];
+            if (row === undefined) return undefined;
+            if (row["kind"] === "unlinking" && row["state"] !== "pending") yield* removeLink(row);
+            return row;
+          }),
+        )
+        .pipe(Effect.mapError(() => new StorageError()));
+      if (matched !== undefined && matched["kind"] === "linked" && outcome.profile !== undefined)
+        yield* options.recordProfile(app, String(matched["account"]), outcome.profile);
       return { next: yield* nextDue(app) };
     });
 
@@ -492,7 +508,17 @@ export const makeAccountEvents = (options: {
       (rows) => rows.length > 0,
     );
 
-  return { due, start, result, deployed, failures, retryable, retry, reap: finishStaleUnlinks };
+  return {
+    due,
+    start,
+    release,
+    result,
+    deployed,
+    failures,
+    retryable,
+    retry,
+    reap: finishStaleUnlinks,
+  };
 };
 
 export type AccountEvents = ReturnType<typeof makeAccountEvents>;

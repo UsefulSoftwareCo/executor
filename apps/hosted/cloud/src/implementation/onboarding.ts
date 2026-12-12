@@ -11,7 +11,6 @@ import {
   organizationHandle,
   organizationSlugMaxLength,
 } from "@executor-js/hosted-server";
-import { SetupSkip } from "@executor-js/hosted-server/setup";
 import {
   TeamIconOwner,
   CompanyLookup,
@@ -19,14 +18,9 @@ import {
   Onboarding,
   OnboardingUnavailable,
   CreateTeam,
-  type OnboardingCreated,
   TeamIconNotFound,
-  onboardingSkipExperiment,
-  SetupGate,
 } from "../contracts/onboarding.ts";
-import { FeatureFlags } from "./feature-flags.ts";
 import { makeOnboardingStore } from "./onboarding-store.ts";
-import { recordFlagExposure } from "./product-analytics.ts";
 
 const companyDomain = (email: string): string | null => {
   const parts = email.toLowerCase().split("@");
@@ -145,18 +139,17 @@ export const makeOnboarding = Effect.fn("onboarding.service")(function* (options
           ? yield* saveIcon(userId, selected.logo)
           : selected.logo,
       };
-      const { entry: confirmed, created } = yield* store
+      return yield* store
         .transaction(
           Effect.gen(function* () {
-            const found = (entry: typeof OnboardingCreated.Type) => ({ entry, created: undefined });
             const user = yield* store.lockUser(userId);
             if (!user?.emailVerified) return yield* new OnboardingUnavailable();
             const state = yield* store.state(userId, user.email);
             if (state.organizations.length > 0)
-              return found({ status: "ready", organizations: state.organizations });
+              return { status: "ready" as const, organizations: state.organizations };
             if (state.invitation !== null)
-              return found({ status: "invitation", invitation: state.invitation });
-            if (state.provisioned) return found({ status: "ready", organizations: [] });
+              return { status: "invitation" as const, invitation: state.invitation };
+            if (state.provisioned) return { status: "ready" as const, organizations: [] };
             const base = teamSlug(details.name);
             for (let attempt = 0; attempt < 5; attempt++) {
               const slug =
@@ -164,78 +157,15 @@ export const makeOnboarding = Effect.fn("onboarding.service")(function* (options
                   ? base
                   : `${base}-${yield* Effect.sync(() => crypto.randomUUID().slice(0, 6))}`;
               const organizations = yield* store.create(userId, details, slug);
-              const [team] = organizations;
-              if (organizations.length === 1 && team !== undefined)
-                return { entry: { status: "ready" as const, organizations }, created: team.id };
+              if (organizations.length === 1) return { status: "ready" as const, organizations };
             }
             return yield* new OnboardingUnavailable();
           }),
         )
         .pipe(recoverSetupConnection);
-      if (created === undefined || selected.next !== "setup" || confirmed.status !== "ready")
-        return confirmed;
-      yield* assignSkip(userId, created);
-      const sequence = yield* setup(userId, created).pipe(Effect.option);
-      return Option.isSome(sequence) ? { ...confirmed, setup: sequence.value } : confirmed;
     }).pipe(
       Effect.mapError(() => new OnboardingUnavailable()),
       Effect.withSpan("onboarding.create"),
-    );
-  const assignSkip = (userId: string, organization: string) =>
-    Effect.gen(function* () {
-      const flags = yield* FeatureFlags;
-      const answers = yield* flags.evaluate([onboardingSkipExperiment.flag], userId);
-      const skip = Schema.decodeUnknownOption(SetupSkip)(answers[onboardingSkipExperiment.flag]);
-      if (Option.isSome(skip))
-        yield* store
-          .assignSkip(userId, organization, skip.value)
-          .pipe(
-            Effect.catch(() =>
-              Effect.logWarning(
-                "Setup skip was not assigned; the member sees the control untracked",
-              ),
-            ),
-          );
-    });
-  const setup: typeof Onboarding.Service.setup = (userId, organization) =>
-    Effect.gen(function* () {
-      const exposed = yield* store.claimSkipExposure(userId, organization);
-      if (exposed !== undefined)
-        yield* recordFlagExposure({
-          userId,
-          organizationId: organization,
-          flag: onboardingSkipExperiment.flag,
-          variant: exposed,
-        });
-      const skip = exposed ?? (yield* store.skipAssignment(userId, organization))?.variant;
-      return {
-        order: "assistant_first" as const,
-        enrolled: false,
-        skip: {
-          variant: skip ?? onboardingSkipExperiment.control,
-          enrolled: skip !== undefined,
-        },
-      };
-    }).pipe(
-      Effect.mapError(() => new OnboardingUnavailable()),
-      Effect.withSpan("onboarding.setup"),
-    );
-  const gate: typeof Onboarding.Service.gate = (userId, organization, progress) =>
-    Effect.gen(function* () {
-      const assigned = yield* store.skipAssignment(userId, organization);
-      if (assigned === undefined || assigned.variant !== "required" || assigned.completed)
-        return SetupGate.make({ status: "open" });
-      const done = yield* progress;
-      if (done.accounts && done.agent !== undefined) {
-        yield* store.completeSetup(userId, organization);
-        return SetupGate.make({ status: "open" });
-      }
-      return done.agent === undefined
-        ? SetupGate.make({ status: "setup", step: "assistant" })
-        : SetupGate.make({ status: "setup", step: "accounts", agent: done.agent });
-    }).pipe(
-      Effect.mapError(() => new OnboardingUnavailable()),
-      Effect.withSpan("onboarding.gate"),
     );
   const icon: typeof Onboarding.Service.icon = (userId, owner, key) =>
     Effect.gen(function* () {
@@ -253,5 +183,5 @@ export const makeOnboarding = Effect.fn("onboarding.service")(function* (options
         Schema.is(TeamIconNotFound)(error) ? error : new OnboardingUnavailable(),
       ),
     );
-  return Onboarding.of({ prepare, create, setup, gate, icon });
+  return Onboarding.of({ prepare, create, icon });
 });

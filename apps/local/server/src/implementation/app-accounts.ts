@@ -19,7 +19,6 @@ import {
   WebhookSourceConfig,
   type ResourceLifecycle,
 } from "@executor-js/sdk/core";
-import type { ProfileAppCopiesHost } from "@executor-js/app-management/data-steps";
 import { Effect, Result, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
 import type { AppAccountLink, AppAccountRequirement } from "../contracts/dashboard.ts";
@@ -476,41 +475,6 @@ export const appLinkApps = (sql: SqlClient.SqlClient, executor: Executor, accoun
     Effect.map((rows) => rows.map((row) => row.app)),
     Effect.catchTags(sqlFailures),
   );
-
-export const localAppCopies = (
-  sql: SqlClient.SqlClient,
-  executor: Executor,
-): ProfileAppCopiesHost["appCopies"] => ({
-  copy: ({ from, id, name, save }) =>
-    executor.apps.copyAs({ from: from.id, owner: from.owner, name, id, save }),
-  link: ({ app, links, webhookConfig }) => {
-    const config = Schema.decodeUnknownOption(WebhookSourceConfig)(webhookConfig);
-    return executor[StorageHost].transaction(
-      Effect.gen(function* () {
-        yield* lockApp(sql, app);
-        for (const { requirement, account } of links) {
-          const inserted = yield* writeLinks(
-            executor,
-            sql`insert into local_app_account_links
-                (app, requirement, subject, account, created_at)
-              select ${app}, ${requirement}, ${localActor}, a.id, clock_timestamp()
-                from executor_accounts a
-                join executor_apps copy on copy.id = ${app} and copy.owner = a.owner
-                where a.id = ${account}
-              on conflict do nothing returning account`,
-          );
-          if (inserted.length === 0) continue;
-          yield* syncSource(sql, executor, {
-            app,
-            account,
-            changed: localActor,
-            ...(config._tag === "Some" ? { config: config.value } : {}),
-          });
-        }
-      }).pipe(Effect.catchTag("SqlError", () => new StorageError())),
-    );
-  },
-});
 
 const passing = (
   accounts: readonly Pick<Account, "id">[],

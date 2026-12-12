@@ -2,14 +2,8 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, lstatSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-  allStagesDigest,
-  dockerfileStages,
-  imageStageNames,
-  imagesForBuild,
-  stageInputs,
-} from "../../../apps/hosted/self-host/scripts/image-stages.ts";
-import { dockerfileImages, suiteImages } from "../../../lab/src/contracts/images.ts";
+import { allStagesDigest } from "../../../apps/hosted/self-host/scripts/image-stages.ts";
+import { suiteImages } from "../../../lab/src/contracts/images.ts";
 
 const repository = join(import.meta.dirname, "..", "..", "..");
 const runner = `${process.env.RUNNER_OS ?? process.platform}-${process.env.RUNNER_ARCH ?? process.arch}`;
@@ -77,39 +71,6 @@ export const machineInputKeys = (root = repository) => ({
     .digest("hex")}`,
 });
 
-const stagesIn = (dockerfile: string) => {
-  const stages = dockerfileStages(dockerfile);
-  return imageStageNames.filter((stage) => stages.has(stage));
-};
-
-export const headImagesHeld = (headDockerfile: string) =>
-  new Set([...imagesForBuild(headDockerfile, new Set(stagesIn(headDockerfile))), ...suiteImages]);
-
-export const baseOnlyImages = (input: {
-  readonly baseDockerfile: string;
-  readonly headDockerfile: string;
-  readonly sameFiles: (paths: ReadonlyArray<string>) => boolean;
-}): ReadonlyArray<string> => {
-  const shared = new Set(
-    input.baseDockerfile === input.headDockerfile
-      ? stagesIn(input.baseDockerfile).filter((stage) =>
-          input.sameFiles(stageInputs(input.baseDockerfile, stage).files),
-        )
-      : [],
-  );
-  const held = headImagesHeld(input.headDockerfile);
-  const needed =
-    shared.size === 0
-      ? dockerfileImages(input.baseDockerfile)
-      : imagesForBuild(input.baseDockerfile, shared);
-  return [...new Set(needed)].filter((image) => !held.has(image)).toSorted();
-};
-
-export const baseImagesKey = (images: ReadonlyArray<string>) =>
-  images.length === 0
-    ? ""
-    : `self-host-base-images-v1-${runner}-${createHash("sha256").update(images.join("\n")).digest("hex")}`;
-
 export const machineInputOutcome = (step: {
   readonly found: boolean;
   readonly made: string;
@@ -126,23 +87,18 @@ export const machineInputOutcome = (step: {
           : "missing";
 
 export const recordMachineInputs = (file: string) => {
-  const caches = ["browser", "collector", "ffmpeg", "workerd", "images", "base_images"].map(
-    (name) => {
-      const read = (part: string) => process.env[`${name.toUpperCase()}_${part}`] ?? "";
-      return {
-        cache: name,
-        key: read("KEY"),
-        outcome:
-          name === "base_images" && read("KEY") === ""
-            ? "not needed: the base side builds from images the head's caches hold"
-            : machineInputOutcome({
-                found: read("FOUND") === "true",
-                made: read("MADE"),
-                saved: read("SAVED"),
-              }),
-      };
-    },
-  );
+  const caches = ["browser", "collector", "ffmpeg", "workerd", "images"].map((name) => {
+    const read = (part: string) => process.env[`${name.toUpperCase()}_${part}`] ?? "";
+    return {
+      cache: name,
+      key: read("KEY"),
+      outcome: machineInputOutcome({
+        found: read("FOUND") === "true",
+        made: read("MADE"),
+        saved: read("SAVED"),
+      }),
+    };
+  });
   const bun = (() => {
     try {
       const [line, saved] = readFileSync(

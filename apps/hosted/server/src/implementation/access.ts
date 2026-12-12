@@ -83,10 +83,6 @@ export const requireOrganizationOwner = Effect.gen(function* () {
   return organization;
 });
 export const currentOwner = Effect.map(CurrentOrganization, (organization) => organization.owner);
-export const adminOwner = Effect.map(
-  requireOrganizationAdmin,
-  (organization) => organization.owner,
-);
 
 export const checkAccounts = (owner: OwnerId, accounts: SelectedAccounts) =>
   Effect.flatMap(currentResourceAuthority, (actor) => checkAccountsAs(actor, owner, accounts));

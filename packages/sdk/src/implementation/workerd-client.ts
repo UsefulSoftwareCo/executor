@@ -1,5 +1,5 @@
 import { RpcTarget, type RpcStub } from "capnweb";
-import { Cause, Config, Effect, Option, Redacted, Schema, Stream } from "effect";
+import { Cause, Effect, Redacted, Schema, Stream } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import {
   DeclaredRequirements,
@@ -42,14 +42,6 @@ import { ownsDatabase } from "../contracts/apps.ts";
 import type { EvaluatedCommand } from "@executor-js/app-data/evaluated";
 import { evaluatedDeclarations } from "./evaluated-declarations.ts";
 
-const compilerOutage = Effect.gen(function* () {
-  const environment = yield* Config.option(Config.String("EXECUTOR_ENVIRONMENT"));
-  if (Option.getOrUndefined(environment) !== "e2e") return undefined;
-  const configured = yield* Config.option(Config.String("EXECUTOR_TEST_COMPILER_UNAVAILABLE"));
-  return Option.isNone(configured) || configured.value === ""
-    ? undefined
-    : yield* Schema.decodeUnknownEffect(Schema.Literals(["all", "retained"]))(configured.value);
-}).pipe(Effect.orDie);
 const engineFailure = () => new WorkflowFailure({ reason: "engine", retryable: true });
 const protocolFailure = () => new RuntimeProtocolFailed();
 export const TransportClosed = Symbol("executor/workerd-transport-closed");
@@ -66,17 +58,24 @@ class HostCallbacks extends RpcTarget implements AppHostCallbacks {
   readonly #control: Callback | null;
   readonly #blobs: Callback | null;
   readonly #load: () => Promise<string>;
+  readonly #skillChunk: ((text: string) => Promise<void>) | undefined;
   constructor(
     elicit: Callback | null,
     control: Callback | null,
     blobs: Callback | null,
     load: () => Promise<string>,
+    skillChunk?: (text: string) => Promise<void>,
   ) {
     super();
     this.#elicit = elicit;
     this.#control = control;
     this.#blobs = blobs;
     this.#load = load;
+    this.#skillChunk = skillChunk;
+  }
+  async skillChunk(text: string) {
+    if (this.#skillChunk === undefined) throw new Error("This invocation cannot return skills");
+    await this.#skillChunk(text);
   }
   async elicit(input: string) {
     if (this.#elicit === null) throw new Error("This invocation cannot ask for input");
@@ -234,7 +233,6 @@ export const connectedWorkerdApps = (blobs: BlobStorage, transport: WorkerdTrans
   Effect.gen(function* () {
     const provideBlobs = Effect.provideService(BlobStore, blobs);
     const rpc = transport.rpc;
-    const outage = yield* compilerOutage;
     const runtime = yield* appRuntime({
       name: "runtime.workerd",
       loadBuild: (build) =>
@@ -256,6 +254,7 @@ export const connectedWorkerdApps = (blobs: BlobStorage, transport: WorkerdTrans
             capabilities.controls,
             capabilities.blobs ?? null,
             async () => encodeLoadedBuild(await capabilities.load()),
+            capabilities.skillChunk,
           );
           return yield* rpc((api, signal) =>
             runnerResult(
@@ -279,10 +278,7 @@ export const connectedWorkerdApps = (blobs: BlobStorage, transport: WorkerdTrans
           );
           const result = yield* rpc((api, signal) =>
             Effect.tryPromise({
-              try: async () =>
-                outage === "all" || (outage === "retained" && retain)
-                  ? await Promise.reject(new Error("Network connection lost."))
-                  : await api.compile(encoded),
+              try: () => api.compile(encoded),
               catch: sessionFailure(signal),
             }),
           ).pipe(

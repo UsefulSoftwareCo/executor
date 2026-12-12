@@ -1,10 +1,5 @@
 import { WorkflowHost, type WorkflowRuntime } from "./workflow-runtime.ts";
-import {
-  UnremovableWebhooksHost,
-  WebhookSourceHost,
-  type UnremovableWebhooks,
-  type WebhookSourceDispatcher,
-} from "./webhooks.ts";
+import { WebhookSourceHost, type WebhookSourceDispatcher } from "./webhooks.ts";
 /** The shared Executor interface and remote client options; projected from ExecutorApi. */
 import {
   Context,
@@ -22,8 +17,6 @@ import type { LegacyVersionEndpoints } from "./apps.ts";
 import { StorageHost, type Credentials } from "./storage.ts";
 import { PrefetchHost } from "./tools.ts";
 import type { FileTransferHost } from "./file-handles.ts";
-import { SavedOAuthClientsHost } from "./oauth-clients.ts";
-import { OwnerMovesHost } from "./owner.ts";
 import type { ExecutorDatabase } from "../implementation/storage.ts";
 import type { AppRuntime } from "../implementation/runtime.ts";
 import type { OAuthOptions } from "./oauth.ts";
@@ -65,7 +58,11 @@ import type {
 import type { BlobStorage } from "./blobs.ts";
 import type { MarkdownReader, MarkdownUnavailable } from "./markdown.ts";
 import { RepositoryHost, type RepositoryBackend, type SourceFiles } from "./source.ts";
-import type { RegistryOptions } from "./registry.ts";
+import {
+  PublicListingIconsHost,
+  type PublicListingIcons,
+  type RegistryOptions,
+} from "./registry.ts";
 import type { CatalogReadOptions } from "./declarations.ts";
 
 /**
@@ -273,19 +270,6 @@ export interface ResourceLifecycle {
   readonly oauthClientResolving?: (
     client: import("./oauth-clients.ts").OAuthClient,
   ) => Effect.Effect<boolean, StorageError>;
-  /**
-   * Called when clients of one owner that hold the same credentials for one authorization server
-   * become one (data step `8_oauth_clients_by_issuer`): `merged` are removed and `survivor` keeps
-   * their credentials. A product that decides who may use clients lets everyone who could use any
-   * of them use the survivor, and returns false when it cannot, which leaves every one of them as
-   * it was. With `apply` false it only answers whether it could; with `apply` true it records the
-   * survivor's access in the step's transaction, before the merged clients are removed.
-   */
-  readonly oauthClientsMerging?: (input: {
-    readonly survivor: import("./oauth-clients.ts").OAuthClient;
-    readonly merged: ReadonlyArray<import("./oauth-clients.ts").OAuthClient>;
-    readonly apply: boolean;
-  }) => Effect.Effect<boolean, StorageError>;
 }
 
 /** Evaluated declarations and tool listings: where they are kept and how long they are trusted. */
@@ -470,6 +454,7 @@ export type Executor = Omit<
     readonly publishChecked: <E>(
       input: Parameters<FlatExecutor["publications"]["publish"]>[0],
       beforeWrite: (app: AppBeforeWrite) => Effect.Effect<void, E>,
+      options?: { readonly resolvePreview?: PublicListingIcons["resolvePreview"] },
     ) => Effect.Effect<
       Effect.Success<ReturnType<FlatExecutor["publications"]["publish"]>>,
       Effect.Error<ReturnType<FlatExecutor["publications"]["publish"]>> | E
@@ -605,10 +590,8 @@ export type Executor = Omit<
   readonly [RepositoryHost]: RepositoryHost;
   readonly [StorageHost]: StorageHost;
   readonly [PrefetchHost]: PrefetchHost;
-  readonly [SavedOAuthClientsHost]: import("./oauth-clients.ts").SavedOAuthClients;
-  readonly [OwnerMovesHost]: import("./owner.ts").OwnerMoves;
-  /** Host-only: data step 11's repair of registrations no removal can finish. */
-  readonly [UnremovableWebhooksHost]: UnremovableWebhooks;
+  /** Host-only: data step 14's backfill of listings published without their app's icon. */
+  readonly [PublicListingIconsHost]: import("./registry.ts").PublicListingIcons;
   readonly scheduler: import("./scheduler.ts").ScheduleDispatcher;
   /** Host-only: products authorize every event operation before calling it. */
   readonly events: import("./events.ts").ExecutorEvents;
@@ -635,9 +618,7 @@ export type PromiseExecutor = Promisify<
     | typeof RepositoryHost
     | typeof StorageHost
     | typeof PrefetchHost
-    | typeof SavedOAuthClientsHost
-    | typeof OwnerMovesHost
-    | typeof UnremovableWebhooksHost
+    | typeof PublicListingIconsHost
     | "scheduler"
     | "events"
     | "managedAccounts"

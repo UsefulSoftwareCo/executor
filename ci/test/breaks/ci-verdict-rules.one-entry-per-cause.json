@@ -1,4 +1,4 @@
 {
   "fails": "assertion",
-  "why": "If non-blocking steps were listed, every failure on the base side would be printed as a cause of the change's failure, and an agent would chase it."
+  "why": "If non-blocking steps were listed, a step that does not fail the gate would be printed as a cause of the change's failure, and an agent would chase it."
 }

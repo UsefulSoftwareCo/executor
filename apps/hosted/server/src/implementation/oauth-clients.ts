@@ -16,7 +16,7 @@ import { Effect, Schema } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import { HostedApi } from "../contracts/api.ts";
 import { SessionAuthentication } from "../contracts/auth.ts";
-import { accountOAuthRedirectUri } from "./auth.ts";
+import { accountOAuthRedirectUri } from "./account-oauth-redirect.ts";
 import { HostedExecutor } from "../contracts/executor.ts";
 import { OrganizationForbidden, organizationOwner } from "../contracts/organization.ts";
 import {

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the skill is not served as app-publishing, agents the Publish dialog sends to it find no skill."
+}

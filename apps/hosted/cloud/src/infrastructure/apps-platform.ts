@@ -10,10 +10,8 @@ import { publicRateLimitPeriodSeconds } from "./cloud-public-rate-limit.ts";
 import {
   defaultCallLimits,
   defaultFileLimits,
-  cloudHostLimits,
   defaultHostLimits,
 } from "@executor-js/apps-host/contracts/limits";
-import { DeploySettingRejected } from "./deploy-settings.ts";
 import { productionStage, stageName, testStage } from "./stage.ts";
 import { cloudObservability } from "./telemetry.ts";
 import { workerBuild } from "./worker-build.ts";
@@ -116,8 +114,6 @@ export const AppsCapabilities = atRuntime(
         env: {
           STORE: yield* AppsPlatformBucket,
           FILES: yield* AppsFilesBucket,
-          ...(yield* Effect.orDie(vendorAssetsHiddenForTest)),
-          ...(yield* Effect.orDie(purgeRefusedForTest)),
         },
       };
     }),
@@ -145,98 +141,6 @@ export const AppsBuilder = atRuntime(
     }),
   ),
 );
-
-export const vendorAssetsHiddenSetting = "EXECUTOR_APPS_VENDOR_ASSETS_HIDDEN_FOR_TEST";
-
-export const vendorAssetsHiddenForTest = Effect.gen(function* () {
-  const hidden = yield* Config.Boolean(vendorAssetsHiddenSetting).pipe(Config.withDefault(false));
-  if (!hidden) return {};
-  if (Option.isNone(yield* testStage))
-    return yield* new DeploySettingRejected({
-      message: `${vendorAssetsHiddenSetting} makes the app host read no vendor set from this deploy's assets, as after a later deploy that no longer ships the set an app was built with. It is set only on test stages. Nothing was deployed.`,
-    });
-  return { VENDOR_ASSETS_HIDDEN_FOR_TEST: "true" };
-});
-
-export const purgeRefusedSetting = "EXECUTOR_APPS_PURGE_REFUSED_FOR_TEST";
-
-export const purgeRefusedForTest = Effect.gen(function* () {
-  const refused = yield* Config.Boolean(purgeRefusedSetting).pipe(Config.withDefault(false));
-  if (!refused) return {};
-  if (Option.isNone(yield* testStage))
-    return yield* new DeploySettingRejected({
-      message: `${purgeRefusedSetting} refuses the second delete batch of each new-format app's first file purge, for a test of the removal's retry. It is set only on test stages. Nothing was deployed.`,
-    });
-  return { PURGE_REFUSED_FOR_TEST: "true" };
-});
-
-export const deployPauseSetting = "EXECUTOR_APPS_DEPLOY_PAUSE_MS";
-
-export const deployPauseForTest = Effect.gen(function* () {
-  const pause = yield* Config.Number(deployPauseSetting).pipe(Config.withDefault(0));
-  if (pause <= 0) return {};
-  if (Option.isNone(yield* testStage))
-    return yield* new DeploySettingRejected({
-      message: `${deployPauseSetting} holds every redeploy of a new-format app between its migration and its activation, for a test of a deploy under two instances. It is set only on test stages. Nothing was deployed.`,
-    });
-  return { DEPLOY_PAUSE_FOR_TEST_MS: pause };
-});
-
-export const recoveryHoldSetting = "EXECUTOR_APPS_RECOVERY_HOLD_FOR_TEST_MS";
-
-export const recoveryHoldForTest = Effect.gen(function* () {
-  const hold = yield* Config.Number(recoveryHoldSetting).pipe(Config.withDefault(0));
-  if (hold <= 0) return undefined;
-  if (Option.isNone(yield* testStage))
-    return yield* new DeploySettingRejected({
-      message: `${recoveryHoldSetting} holds every repository-recovery job of the minute cron for a test of the overdue account-event sweep. It is set only on test stages. Nothing was deployed.`,
-    });
-  return hold;
-});
-
-export const recheckAfterSetting = "EXECUTOR_APPS_RECHECK_AFTER_FOR_TEST_MS";
-
-export const recheckAfterForTestSetting = Effect.gen(function* () {
-  const after = yield* Config.option(Config.Int(recheckAfterSetting));
-  if (Option.isNone(after)) return undefined;
-  if (Option.isNone(yield* testStage))
-    return yield* new DeploySettingRejected({
-      message: `${recheckAfterSetting} shortens how long an account's background re-check waits, for a test of the panel's re-check. It is set only on test stages. Nothing was deployed.`,
-    });
-  return after.value;
-});
-
-export const abortCallSetting = "EXECUTOR_APPS_ABORT_CALL_FOR_TEST";
-
-export const abortCallForTest = Effect.gen(function* () {
-  const at = yield* Config.String(abortCallSetting).pipe(Config.withDefault(""));
-  if (at === "") return {};
-  if (at !== "before-begin" && at !== "after-begin")
-    return yield* new DeploySettingRejected({
-      message: `${abortCallSetting} is "${at}", but it can only be "before-begin" or "after-begin". Nothing was deployed.`,
-    });
-  if (Option.isNone(yield* testStage))
-    return yield* new DeploySettingRejected({
-      message: `${abortCallSetting} aborts one call of every new-format app at ${at}, for a test of the app host's call fence. It is set only on test stages. Nothing was deployed.`,
-    });
-  return { ABORT_CALL_FOR_TEST: at };
-});
-
-export const answersLostSetting = "EXECUTOR_APPS_ANSWERS_LOST_FOR_TEST";
-
-export const answersLostForTest = Effect.gen(function* () {
-  const lost = yield* Config.Int(answersLostSetting).pipe(Config.withDefault(0));
-  if (lost === 0) return {};
-  if (lost < 0)
-    return yield* new DeploySettingRejected({
-      message: `${answersLostSetting} is ${lost}, but it counts answers to lose and cannot be negative. Nothing was deployed.`,
-    });
-  if (Option.isNone(yield* testStage))
-    return yield* new DeploySettingRejected({
-      message: `${answersLostSetting} loses the first answers of every new-format app's tool calls, for a test of the gateway's resend. It is set only on test stages. Nothing was deployed.`,
-    });
-  return { ANSWERS_LOST_FOR_TEST: lost };
-});
 
 export const AppsHost = atRuntime(
   "AppsHost",
@@ -266,27 +170,18 @@ export const AppsHost = atRuntime(
           APPS: Cloudflare.DurableObject("AppHost"),
           LOADER: Cloudflare.WorkerLoader("LOADER"),
           LOADER_NAMED: true,
-          ON_CLOUDFLARE: true,
           CONTROL: Cloudflare.WorkerEntrypoint(yield* AppsCapabilities, "AppsHostControl"),
           PUBLIC_FETCH: yield* AppsOutbound,
-          NPM_REGISTRY: yield* npmRegistry,
-          APPS_PACKAGE: {},
           WAKE_LIMIT_PER_HOUR: defaultHostLimits.wakesPerHour,
           WAKE_SPACING_MS: defaultHostLimits.wakeSpacingMs,
           MEASURES_USAGE: true,
-          FIRST_RESPONSE_MS: cloudHostLimits.firstResponseMs,
-          FIRST_RESPONSE_CEILING_MS: cloudHostLimits.firstResponseCeilingMs,
-          DATABASE_BYTES_LIMIT: cloudHostLimits.databaseBytes,
+          FIRST_RESPONSE_MS: defaultHostLimits.firstResponseMs,
+          FIRST_RESPONSE_CEILING_MS: defaultHostLimits.firstResponseCeilingMs,
+          DATABASE_BYTES_LIMIT: defaultHostLimits.databaseBytes,
           RECORDS_BYTES_LIMIT: defaultHostLimits.recordsBytes,
-          IDLE_GAP_MS: cloudHostLimits.idleGapMs,
-          IDLE_HOLD_MS: cloudHostLimits.idleHoldMs,
           APP_CPU_MS: defaultCallLimits.cpuMs,
-          APP_SUBREQUESTS: defaultCallLimits.subRequests,
           APP_FILE_WRITE_BYTES: defaultFileLimits.writeBytes,
           APP_FILE_APP_BYTES: defaultFileLimits.appBytes,
-          ...(yield* Effect.orDie(deployPauseForTest)),
-          ...(yield* Effect.orDie(abortCallForTest)),
-          ...(yield* Effect.orDie(answersLostForTest)),
         },
       };
     }),

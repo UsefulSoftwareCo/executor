@@ -1,21 +1,17 @@
 import { Effect, Layer, type Schema } from "effect";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
-import { wireRevision, wireRevisionHeader } from "@executor-js/sdk";
 
 export const inProcessOrigin = "http://executor.internal";
 
 const addressHost = HttpClient.mapRequest((request) =>
   request.url.startsWith("/") ? HttpClientRequest.prependUrl(request, inProcessOrigin) : request,
 );
-const stateRevision = HttpClient.mapRequest(
-  HttpClientRequest.setHeader(wireRevisionHeader, String(wireRevision)),
-);
 
 export const dashboardHttpClient: Layer.Layer<HttpClient.HttpClient> = Layer.effect(
   HttpClient.HttpClient,
   Effect.map(HttpClient.HttpClient, (client) =>
-    stateRevision(typeof window === "undefined" ? addressHost(client) : client),
+    typeof window === "undefined" ? addressHost(client) : client,
   ),
 ).pipe(Layer.provide(FetchHttpClient.layer));
 

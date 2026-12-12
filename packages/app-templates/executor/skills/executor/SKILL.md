@@ -34,7 +34,7 @@ Build an app when no existing app provides what the user needs. For known servic
 (`/org/<slug>/apps/add`) for published apps and remote MCP servers, or search
 `organization.catalog({ query: { search: "gmail", limit: "20" } })` and install with `apps.install`
 or `apps.importCustom`. With a shell, deploy a source directory using `executor apps`; otherwise
-build through `execute`. Read `app-authoring` first.
+build through `execute`. Read `app-authoring` first, and `app-publishing` before publishing to Explore.
 
 ## Dashboard links
 

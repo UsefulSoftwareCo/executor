@@ -6,27 +6,17 @@ import {
 } from "@executor-js/apps-host/stores/r2";
 import { Effect, Option } from "effect";
 
-export const keptVendorSets = (
-  store: R2BucketLike,
-  deployed: AssetsLike | undefined,
-): VendorStoreShape => {
+export const keptVendorSets = (store: R2BucketLike, deployed: AssetsLike): VendorStoreShape => {
   const kept = r2PlatformVendorStore(store, "publisher");
-  const shipped = deployed === undefined ? undefined : assetsVendorStore(deployed);
+  const shipped = assetsVendorStore(deployed);
   const fromThisDeploy = (key: string) =>
-    shipped === undefined
-      ? Effect.succeed(Option.none<string>())
-      : shipped
-          .get(key)
-          .pipe(
-            Effect.tap((found) =>
-              Option.isSome(found) ? kept.put(key, found.value) : Effect.void,
-            ),
-          );
+    shipped
+      .get(key)
+      .pipe(
+        Effect.tap((found) => (Option.isSome(found) ? kept.put(key, found.value) : Effect.void)),
+      );
   return {
-    put: (key, content) =>
-      shipped === undefined
-        ? Effect.fail(new Error("No vendor set is written here"))
-        : shipped.put(key, content),
+    put: (key, content) => shipped.put(key, content),
     get: (key) =>
       kept
         .get(key)

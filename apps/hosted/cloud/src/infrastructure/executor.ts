@@ -1,7 +1,6 @@
 import { appsPlatformRole, namedEventOwners } from "./organization-route.ts";
 import { urlPolicyConfig, type HostEgress } from "@executor-js/utils/url-policy";
 import { Digest, SecureRandom } from "effect/crypto";
-import { makeRegistryStorage } from "@executor-js/app-registry";
 import {
   firstPartyOAuthClients,
   hostedApi,
@@ -19,19 +18,20 @@ import {
   createExecutor,
   declarationConfig,
   httpEventSender,
+  remoteRegistry,
   StorageError,
   makeExecutorStorage,
   refusingNewFormat,
   type MarkdownReader,
+  type RegistryOptions,
 } from "@executor-js/sdk/core";
 import { hostedEventAuthority } from "@executor-js/hosted-server/events";
 import { SqlClient } from "effect/sql";
 import { makeExecutionMemo } from "alchemy/Runtime/ExecutionMemo";
 import * as Cloudflare from "alchemy/Cloudflare";
-import { Context, Effect, FiberSet, Option } from "effect";
+import { Context, Effect, FiberSet, Option, type Redacted } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { cachedVersionSources } from "../implementation/version-source-cache.ts";
-import { organizationPublishers } from "../implementation/publishers.ts";
 import type { AppSources } from "./source.ts";
 import { isolateDeclarations } from "./isolate-memory.ts";
 import { isolateCredentials } from "./isolate-credentials.ts";
@@ -42,15 +42,8 @@ import { durableDeclarations } from "./durable-declarations.ts";
 import { InvocationDatabase } from "./invocation-database.ts";
 import { backgroundWait, CurrentRequest, ownTelemetryScope } from "./served-request.ts";
 import { TelemetryDrainScope, TelemetryWaitReport } from "@executor-js/telemetry";
-import { cloudSecrets } from "./secrets.ts";
-import {
-  cloudOrigin,
-  cloudOwnerRevocationBudget,
-  cloudResourceOrigins,
-  productionStage,
-  stageName,
-} from "./stage.ts";
-import { cloudEmulators } from "./emulators.ts";
+import { cloudEncryptionKey } from "./secrets.ts";
+import { cloudOrigin, cloudResourceOrigins, productionStage, stageName } from "./stage.ts";
 import { missingFirstPartyGitHubClient } from "./first-party-oauth-settings.ts";
 import { cloudAccountSignIns } from "../implementation/oauth-proxy-settings.ts";
 import { cloudClientMetadata } from "./client-metadata.ts";
@@ -65,9 +58,7 @@ export const cloudEgress = Effect.gen(function* () {
 });
 
 const cloudFirstPartyOAuthClients = Effect.gen(function* () {
-  const emulated = Option.isSome(yield* cloudEmulators);
   const clients = yield* firstPartyOAuthClients({
-    testDefinitions: emulated,
     registrations: "executor",
   });
   const production = Option.getOrUndefined(yield* stageName) === productionStage;
@@ -76,12 +67,21 @@ const cloudFirstPartyOAuthClients = Effect.gen(function* () {
   return clients;
 });
 
+export type CloudRegistryFactory = (input: {
+  readonly services: Context.Context<SqlClient.SqlClient>;
+  readonly git: ReturnType<AppSources>;
+  readonly origin: string;
+  readonly secret: Redacted.Redacted<string>;
+  readonly egress: HostEgress;
+}) => Effect.Effect<RegistryOptions, unknown>;
+
 export const cloudExecutor = Effect.fn(function* (
   databases: Cloudflare.DurableObject<AppDataSupervisor>,
   appSources: AppSources,
   markdown: MarkdownReader,
+  registryFactory?: CloudRegistryFactory,
 ) {
-  const secrets = yield* cloudSecrets.pipe(Effect.orDie);
+  const encryptionKey = yield* cloudEncryptionKey.pipe(Effect.orDie);
   const origin = yield* cloudOrigin.pipe(Effect.orDie);
   const resourceOrigins = yield* cloudResourceOrigins.pipe(Effect.orDie);
   const webhookOrigin = resourceOrigins.api[0];
@@ -102,9 +102,6 @@ export const cloudExecutor = Effect.fn(function* (
   const clientMetadata = yield* cloudClientMetadata.pipe(Effect.orDie);
   const firstPartyClients = yield* cloudFirstPartyOAuthClients.pipe(Effect.orDie);
   const { toolListings } = yield* declarationConfig.pipe(Effect.orDie);
-  const ownerRevocationBudget = yield* cloudOwnerRevocationBudget(
-    (yield* Cloudflare.WorkerEnvironment).REMOVAL_REVOCATION_BUDGET_SWITCH === true,
-  ).pipe(Effect.orDie);
   const makeRuntime = yield* cloudRuntime(origin, databases);
   const workflows = yield* cloudWorkflows;
   const blobs = yield* cloudBlobs;
@@ -149,19 +146,30 @@ export const cloudExecutor = Effect.fn(function* (
   const eventOwners = yield* namedEventOwners;
   const executor = yield* makeExecutionMemo(
     Effect.gen(function* () {
-      const key = yield* secrets.encryptionKey;
+      const key = yield* encryptionKey;
       const services = yield* database;
       const storage = yield* makeExecutorStorage({ provider: "postgresql" }).pipe(
         Effect.provideContext(services),
       );
       const lifecycle = yield* hostedResourceLifecycle.pipe(Effect.provideContext(services));
+      const git = appSources(background);
+      const registry =
+        registryFactory === undefined
+          ? remoteRegistry(apiOrigin ?? origin)
+          : yield* registryFactory({
+              services,
+              git,
+              origin: apiOrigin ?? origin,
+              secret: key,
+              egress,
+            });
       const executor = yield* createExecutor({
         database: storage,
         credentials: yield* isolateCredentials(key),
         fileLinkSecret: key,
         origin,
         webhookOrigin,
-        git: appSources(background),
+        git,
         markdown,
         blobs: yield* cachedVersionSources(origin, blobs),
 
@@ -190,11 +198,7 @@ export const cloudExecutor = Effect.fn(function* (
           ),
         ),
         workflows,
-        registry: {
-          storage: yield* Effect.flatMap(organizationPublishers, makeRegistryStorage).pipe(
-            Effect.provideContext(services),
-          ),
-        },
+        registry,
         hooks: lifecycle.hooks,
         hostApi: hostedApi(resourceOrigins.api, apiRevision),
         oauth: {
@@ -208,10 +212,7 @@ export const cloudExecutor = Effect.fn(function* (
               }
             : {}),
           ...(Option.isSome(accountSignIns.callbacks)
-            ? {
-                previousRedirectUris: accountSignIns.callbacks.value.previous,
-                savedClientCallbacks: [accountSignIns.callbacks.value.current],
-              }
+            ? { previousRedirectUris: accountSignIns.callbacks.value.previous }
             : {}),
           statePrefix: accountSignIns.statePrefix,
           firstPartyClients,
@@ -222,7 +223,6 @@ export const cloudExecutor = Effect.fn(function* (
           toolListings,
         },
         background,
-        ...(ownerRevocationBudget === undefined ? {} : { ownerRevocationBudget }),
         events: {
           sender: httpEventSender(egress),
           authorize: hostedEventAuthority(

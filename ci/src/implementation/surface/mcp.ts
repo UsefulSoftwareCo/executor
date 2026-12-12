@@ -77,6 +77,7 @@ const modeSurface = (mode: ElicitationMode) =>
       backend,
       caller: Effect.succeed("surface"),
       mode: Effect.succeed(mode),
+      toolMode: Effect.succeed("legacy"),
       instructions: executorIntro,
       limits: defaultMcpLimits,
       annotateSkillRead: () => Effect.void,

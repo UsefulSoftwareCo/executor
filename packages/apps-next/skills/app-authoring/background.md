@@ -6,11 +6,12 @@ app's database, so it survives the app being stopped, a deploy and a rollback.
 
 ## Going idle
 
-Executor stops the app when no request is open and no background work is due.
-It wakes the app again when a sleep ends, a scheduled slot comes, or a request
-arrives. Nothing in memory is kept across that: no forked fibers, no timers,
-no caches in variables. `Effect.sleep` in a request is fine; in background
-work use `DurableClock.sleep`.
+Executor starts the app for each request and stops it when the request ends.
+Background work runs in its own start, when a sleep ends, a scheduled slot
+comes, or a request has stored work (a workflow started with `discard: true`
+runs just after the request, not inside it). Nothing in memory is kept across
+that: no forked fibers, no timers, no caches in variables. `Effect.sleep` in a
+request is fine; in background work use `DurableClock.sleep`.
 
 ## Workflows
 
@@ -180,7 +181,7 @@ Work that computes for a long time without waiting on anything meets a
 different wall on each host:
 
 - **Executor Cloud** stops a call that computes for about 30 seconds without
-  yielding, and replaces the app's copy. The caller gets "The platform stopped
+  yielding. The caller gets "The platform stopped
   the app's code …" and should not repeat the call as it is; what the code had
   not stored is lost.
 - **A self-hosted Executor** does not stop it at all: the loop holds the whole
@@ -398,8 +399,7 @@ work (a job's slot, a workflow's sleep ending, a retry's pause); after that,
 wakes are spaced to one a minute until the hour is over. So a job every
 second runs every second for its first 600 wakes of the hour, then once a
 minute. The deploy answers `WakesOverLimit` when a job's slots would pass the
-budget. While wakes come under two seconds apart, the app's copy is never
-closed, and it's billed for every second it's open.
+budget.
 
 Provide both to the app's Layer (`Layer.mergeAll(..., DigestLive, WeeklyDigest)`).
 

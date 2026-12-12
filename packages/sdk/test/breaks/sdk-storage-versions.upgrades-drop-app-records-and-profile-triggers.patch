@@ -1,0 +1,11 @@
+diff --git a/packages/sdk/src/implementation/storage-migrations.ts b/packages/sdk/src/implementation/storage-migrations.ts
+--- a/packages/sdk/src/implementation/storage-migrations.ts
++++ b/packages/sdk/src/implementation/storage-migrations.ts
+@@ -541,7 +541,6 @@ export const storageSchemas = [
+       auto.pipe(
+         Effect.map((operations) => [
+           ...operations,
+-          ...version4018Conversion.map((sql) => ({ type: "custom" as const, sql })),
+         ]),
+       ),
+   }),

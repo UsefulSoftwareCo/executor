@@ -9,7 +9,6 @@ minimumReleaseAgeExcludes = [
   "effect",
   "@effect/atom-react",
   "@effect/ai-openai",
-  "@effect/sql-sqlite-do",
   "@effect/sql-sqlite-node",
   "@effect/vitest",
   "workerd",

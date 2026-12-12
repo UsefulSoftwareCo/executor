@@ -107,5 +107,5 @@ executor apps deploy --app "$APP_ID" --commit "$(git rev-parse HEAD)"
 - [Add an app](/docs/apps/add)
 - [Publish and install published apps](/docs/apps/publish)
 - [Apps and versions](/docs/concepts/apps-and-versions)
-- [Author an app](/docs/author-an-app)
+- [Build an app](/docs/build)
 - [Command line](/docs/run/cli)

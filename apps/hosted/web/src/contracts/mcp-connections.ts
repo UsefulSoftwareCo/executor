@@ -9,7 +9,7 @@ import {
   type OrganizationReference,
 } from "@executor-js/hosted-server/organization";
 import type { ConnectedAgent } from "@executor-js/mcp-auth/agents";
-import type { ConnectionId } from "@executor-js/mcp-auth/connections";
+import { defaultToolMode, type ConnectionId } from "@executor-js/mcp-auth/connections";
 import { GrantId } from "@executor-js/mcp-auth/grants";
 import type {
   ConnectionSave,
@@ -33,7 +33,11 @@ export const saveMcpConnectionAtom = Atom.family((organization: OrganizationRefe
       const saved = existing
         ? yield* client.mcpConnections.update({
             params: { organization, connection: input.id },
-            payload: { name: input.name, apps: input.apps },
+            payload: {
+              name: input.name,
+              apps: input.apps,
+              ...(input.toolMode === undefined ? {} : { toolMode: input.toolMode }),
+            },
           })
         : yield* client.mcpConnections.create({ params: { organization }, payload: input });
       acknowledge(get, mcpConnectionsAtom(organization), (current) => upsert(current, saved));
@@ -170,6 +174,7 @@ export const consentConnectionsAtom = Atom.family((organization: OrganizationId)
               id: connection.id,
               name: connection.name,
               apps: connection.policy.apps.map((item) => names.get(item.app) ?? "Unavailable app"),
+              toolMode: connection.toolMode ?? defaultToolMode,
             }));
           },
         ),

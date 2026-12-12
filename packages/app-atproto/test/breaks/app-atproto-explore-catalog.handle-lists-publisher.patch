@@ -1,0 +1,12 @@
+diff --git a/packages/app-atproto/src/http.ts b/packages/app-atproto/src/http.ts
+--- a/packages/app-atproto/src/http.ts
++++ b/packages/app-atproto/src/http.ts
+@@ -85,7 +85,7 @@
+   const handle = parseRegistryPublisherSegment(query.handle);
+   if (Option.isNone(handle)) return Effect.succeed<ReadonlyArray<ExploreListing>>([]);
+   return Effect.map(exploreAll, (listings) =>
+-    listings.filter((listing) => packageScope(listing.name) === handle.value),
++    listings.filter((listing) => packageScope(listing.name).length > 0),
+   );
+ };
+ 

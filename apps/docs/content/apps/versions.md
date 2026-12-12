@@ -165,5 +165,5 @@ executor call 'tools["hello-versions"].greet' --input '{}'
 - [Apps](/docs/apps)
 - [Share and copy apps](/docs/apps/share-and-copy)
 - [Apps and versions](/docs/concepts/apps-and-versions)
-- [Author an app](/docs/author-an-app)
+- [Build an app](/docs/build)
 - [Tools tab](/docs/apps/tools)

@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "A hand-run sized for the gate's 64 GB machine on a 31 GB one starts more runs at once than fit, and the kernel kills a browser or a product part-way, so the run says nothing about the unit."
-}

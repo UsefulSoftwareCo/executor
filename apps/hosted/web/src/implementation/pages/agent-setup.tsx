@@ -39,7 +39,6 @@ import {
   AgentConnectionAttempt,
   agentBaselineAtom,
   confirmedMcpAgentAtom,
-  mcpAgentsAtom,
   newMcpAgentAtom,
 } from "../../contracts/mcp-connections.ts";
 import { parseAgentSetupSearch } from "../../contracts/navigation.ts";
@@ -125,9 +124,7 @@ interface ScreenBaseline {
 
 function ChooseStep({ endpoint, ...baseline }: { readonly endpoint: string } & ScreenBaseline) {
   const navigate = useNavigate();
-  const [found, setAgent] = useState<ConnectedAgent>();
-  const before = useAgentConnectedBefore();
-  const agent = found ?? before;
+  const [agent, setAgent] = useState<ConnectedAgent>();
   useSetupViewed("setup_assistant");
   const name = "your assistant";
   return (
@@ -180,9 +177,7 @@ function GuideStep({
   useSetupViewed("setup_guide", assistant);
   const guide = useAssistantGuide(endpoint, assistant);
   const name = assistantName(assistant);
-  const [found, setAgent] = useState<ConnectedAgent>();
-  const before = useAgentConnectedBefore();
-  const agent = found ?? before;
+  const [agent, setAgent] = useState<ConnectedAgent>();
   return (
     <>
       <SetupTitle id="agent-setup-title" ref={focusHeading}>
@@ -229,12 +224,7 @@ function AssistantNext({
 }) {
   const sequence = useSetupSequence();
   return (
-    <SetupNext
-      done={agent !== undefined}
-      required={sequence.required}
-      hint="Connect your assistant to continue"
-      label="Next: connect accounts"
-    >
+    <SetupNext done={agent !== undefined} label="Next: connect accounts">
       {(content) => (
         <SetupLink
           to={sequence.after(
@@ -253,16 +243,6 @@ function AssistantNext({
         </SetupLink>
       )}
     </SetupNext>
-  );
-}
-
-function useAgentConnectedBefore(): ConnectedAgent | undefined {
-  const { required } = useSetupSequence();
-  const { organization } = useOrganizationRoute();
-  const agents = useAtomValue(mcpAgentsAtom(organization));
-  if (!required || !AsyncResult.isSuccess(agents)) return undefined;
-  return agents.value.find(
-    (agent) => agent.access.kind !== "api" && agent.access.kind !== "desktop",
   );
 }
 

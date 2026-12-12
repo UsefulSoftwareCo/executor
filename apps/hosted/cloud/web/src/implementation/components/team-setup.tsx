@@ -2,12 +2,7 @@ import { useAtomRefresh, useAtomSet, useAtomValue, useAtomMount } from "@effect/
 import { sessionAtom } from "@executor-js/hosted-web/contracts/auth";
 import { OrganizationEntry } from "@executor-js/hosted-web/organization";
 import { SetupActions, SetupLede, SetupPage, SetupTitle } from "@executor-js/hosted-web/setup-page";
-import {
-  SetupRedirect,
-  SetupSequenceProvider,
-  useSetupSequence,
-} from "@executor-js/hosted-web/setup-sequence";
-import { useOrganizationRoute } from "@executor-js/hosted-web/organization";
+import { SetupRedirect, useSetupSequence } from "@executor-js/hosted-web/setup-sequence";
 import { organizationsAtom } from "@executor-js/hosted-web/contracts/organization";
 import { HostedEntry, HostedEntryLoading } from "@executor-js/hosted-web/entry";
 import { UnknownPagePending } from "@executor-js/hosted-web/page-pending";
@@ -32,10 +27,9 @@ import { reportBrowserUsage } from "@executor-js/hosted-web/contracts/product-an
 import {
   OnboardingDraft,
   OnboardingInvitation,
-  OnboardingTeamCreated,
   type TeamDetails,
 } from "../../../../src/contracts/onboarding.ts";
-import { prepareTeamAtom, createTeamAtom, setupSequenceAtom } from "../../contracts/onboarding.ts";
+import { prepareTeamAtom, createTeamAtom } from "../../contracts/onboarding.ts";
 import { useSettled } from "@executor-js/ui/hooks/settle";
 
 export function TeamSetupBoundary({ children }: { readonly children: ReactNode }) {
@@ -174,20 +168,14 @@ function TeamEntry({
   if (Schema.is(OnboardingDraft)(entry))
     return <TeamForm userId={userId} suggestion={entry.suggestion} />;
   const team = entry.organizations.length === 1 ? entry.organizations[0] : undefined;
-  if (!mcp && team !== undefined && (created.waiting || AsyncResult.isSuccess(created))) {
-    const setup = Schema.is(OnboardingTeamCreated)(entry) ? entry.setup : undefined;
+  if (!mcp && team !== undefined && (created.waiting || AsyncResult.isSuccess(created)))
     return (
       <Navigate
-        to={
-          setup === undefined
-            ? "/org/$organizationSlug/setup"
-            : "/org/$organizationSlug/setup/assistant"
-        }
+        to="/org/$organizationSlug/setup"
         params={{ organizationSlug: team.slug }}
         replace
       />
     );
-  }
   return children;
 }
 
@@ -236,7 +224,7 @@ function TeamForm({
               });
               return;
             }
-            const result = await create({ name: name.trim(), logo: icon.logo, next: "setup" });
+            const result = await create({ name: name.trim(), logo: icon.logo });
             reportBrowserUsage({
               area: "onboarding",
               action: "create_team",
@@ -295,26 +283,6 @@ function TeamForm({
       </SetupActions>
     </SetupPage>
   );
-}
-
-export function CloudSetupSequence({ children }: { readonly children: ReactNode }) {
-  const { organization } = useOrganizationRoute();
-  const sequence = useAtomValue(setupSequenceAtom(organization));
-  const retry = useAtomRefresh(setupSequenceAtom(organization));
-  return AsyncResult.builder(sequence)
-    .onInitial(() => <SetupPage />)
-    .onFailure(() => (
-      <SetupPage>
-        <div className="flex min-h-[200px] flex-col items-center justify-center gap-4">
-          <p role="alert">Unable to open your team's setup. Try again.</p>
-          <Button onClick={retry} loading={sequence.waiting}>
-            Try again
-          </Button>
-        </div>
-      </SetupPage>
-    ))
-    .onSuccess((value) => <SetupSequenceProvider value={value}>{children}</SetupSequenceProvider>)
-    .exhaustive();
 }
 
 export function SetupStart() {

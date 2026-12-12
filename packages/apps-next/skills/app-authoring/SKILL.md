@@ -46,6 +46,7 @@ my-app/
   migrations/         0001_name.sql or 0001_name.ts, run in order at deploy
   skills/<name>/SKILL.md   optional skills the app's MCP server serves
   ui/                 optional page (Vite), see page.md
+  preview.ts          optional demo of the page for the app's listing, see page.md
 ```
 
 Start from this skill's `samples/`: `package.json` is an app's manifest, and
@@ -116,9 +117,10 @@ does.
 2. **A tool handler requires nothing it does not declare**: list services it
    uses in `Tool.make(…, { dependencies: [...] })`; declare the failures an
    agent should see with `failure`.
-3. **Nothing in memory survives going idle.** Executor stops the app between
-   requests and between background runs. A forked fiber, a timer, a cache in a
-   variable: all gone. Keep state in SQL, the key-value store or files.
+3. **Nothing in memory survives a request.** Executor starts the app afresh
+   for every request and every background run, and stops it when that ends. A
+   forked fiber, a timer, a cache in a variable: all gone. Keep state in SQL,
+   the key-value store or files.
 4. **Workflows replay.** The body runs again from the top on every wake. Put
    anything with a side effect, and any read of the clock or randomness, in an
    `Activity`. See [background.md](background.md).
@@ -147,7 +149,7 @@ does.
    measured yet.
 
 9. **Do not compute for long in one call.** On Executor Cloud about 30 seconds
-   of computing without yielding stops the call and replaces the app's copy;
+   of computing without yielding stops the call;
    on a self-hosted Executor nothing stops it and it holds every app. Work in
    steps of a few seconds: see "A long computation" in
    [background.md](background.md).
@@ -174,7 +176,7 @@ files (with the differences in [data.md](data.md)).
 | Who is calling, public paths                              | [identity.md](identity.md)     |
 | SQL, migrations, files, key-value store                   | [data.md](data.md)             |
 | Workflows, activities, sleeps, scheduled jobs, going idle | [background.md](background.md) |
-| A page, refresh on change, desktop                        | [page.md](page.md)             |
+| A page, refresh on change, desktop, a listing preview     | [page.md](page.md)             |
 | Tests on your machine with `apps/testing`                 | [testing.md](testing.md)       |
 | Deploy, "needs setup", finding out why something failed   | [deploy.md](deploy.md)         |
 | Linked accounts, providers, settings and secrets          | [accounts.md](accounts.md)     |

@@ -55,7 +55,6 @@ export const withTestResults = (
 const startFailure = /\b(\w*(?:StartFailed|SelfHostFailed|NotReady)\w*)\b:?\s+(.+)$/u;
 
 export const productFailureOf = (input: {
-  readonly side: "after" | "before";
   readonly buildCode: number;
   readonly buildLog: string;
   readonly runCode: number;
@@ -64,7 +63,7 @@ export const productFailureOf = (input: {
   readonly run: LabRun | undefined;
   readonly startLog?: string;
 }) => {
-  const product = input.side === "after" ? "the change's product" : "the base's product";
+  const product = "the change's product";
   if (input.buildCode !== 0) {
     const error = input.buildLog
       .replace(ansi, "")

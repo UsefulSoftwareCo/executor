@@ -14,7 +14,6 @@ import {
   RegistryError,
   type Registry,
 } from "../contracts/registry.ts";
-import { wireRevision, wireRevisionHeader } from "../contracts/wire-revision.ts";
 
 const maxResponseBytes = 32 * 1024 * 1024;
 
@@ -45,11 +44,6 @@ const readBody = (response: HttpClientResponse.HttpClientResponse) =>
       }
       return bytes;
     }),
-  );
-
-const registryRequest = (url: URL) =>
-  HttpClientRequest.get(url).pipe(
-    HttpClientRequest.setHeader(wireRevisionHeader, String(wireRevision)),
   );
 
 const listingLabel = (entry: unknown) =>
@@ -89,7 +83,7 @@ export const remoteRegistry = (origin: string): Registry => {
   const read = <A>(operation: string, path: string, schema: Schema.Decoder<A>) => {
     const url = new URL(path, origin);
     return Effect.gen(function* () {
-      const response = yield* HttpClient.execute(registryRequest(url)).pipe(
+      const response = yield* HttpClient.execute(HttpClientRequest.get(url)).pipe(
         Effect.mapError(() => new RegistryError({ reason: "network" })),
       );
       yield* Effect.annotateCurrentSpan("http.response.status_code", response.status);
@@ -131,7 +125,7 @@ export const remoteRegistry = (origin: string): Registry => {
       origin,
     );
     return Effect.gen(function* () {
-      const response = yield* HttpClient.execute(registryRequest(url)).pipe(
+      const response = yield* HttpClient.execute(HttpClientRequest.get(url)).pipe(
         Effect.mapError(() => new RegistryError({ reason: "network" })),
       );
       yield* Effect.annotateCurrentSpan("http.response.status_code", response.status);

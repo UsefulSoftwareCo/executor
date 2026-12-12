@@ -44,31 +44,8 @@ const bunPlatform = Effect.gen(function* () {
       ),
     ),
   );
-  const e2e = (yield* Config.String("EXECUTOR_ENVIRONMENT").pipe(Config.withDefault(""))) === "e2e";
-  const shippedVendorForTest = e2e
-    ? Option.getOrUndefined(
-        yield* Config.String("EXECUTOR_TEST_APPS_HOST_SHIPPED_VENDOR").pipe(Config.option),
-      )
-    : undefined;
-  const deployPauseForTestMs = e2e
-    ? Option.getOrUndefined(
-        yield* Config.Int("EXECUTOR_TEST_APPS_HOST_DEPLOY_PAUSE_MS").pipe(Config.option),
-      )
-    : undefined;
-  const unreachableForTest =
-    e2e &&
-    (yield* Config.Boolean("EXECUTOR_TEST_APPS_HOST_UNREACHABLE").pipe(Config.withDefault(false)));
-  const skipFormatClaimRefusalForTest =
-    e2e &&
-    (yield* Config.Boolean("EXECUTOR_TEST_APPS_HOST_SKIP_FORMAT_CLAIM").pipe(
-      Config.withDefault(false),
-    ));
   const platform: SelfHostAppsPlatform = {
-    skipFormatClaimRefusalForTest,
     start: nodeAppsHost({
-      ...(shippedVendorForTest === undefined ? {} : { shippedVendor: shippedVendorForTest }),
-      unreachableForTest,
-      ...(deployPauseForTestMs === undefined ? {} : { deployPauseForTestMs }),
       directory,
       npmRegistry: registry,
       fileLimits: defaultFileLimits,

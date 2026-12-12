@@ -18,7 +18,11 @@ export const saveMcpConnectionAtom = DashboardClient.runtime.fn(
       const saved = existing
         ? yield* client.mcpConnections.update({
             params: { connection: input.id },
-            payload: { name: input.name, apps: input.apps },
+            payload: {
+              name: input.name,
+              apps: input.apps,
+              ...(input.toolMode === undefined ? {} : { toolMode: input.toolMode }),
+            },
           })
         : yield* client.mcpConnections.create({ payload: input });
       acknowledge(get, mcpConnectionsAtom, (current) => upsert(current, saved));
