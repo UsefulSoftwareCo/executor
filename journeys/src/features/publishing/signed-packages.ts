@@ -82,6 +82,14 @@ export const feature: Feature = {
       surfaces: ["cloud-api"],
     },
     {
+      id: "skill-listing-limit",
+      outcome: "refuses",
+      observed:
+        "Publishing a signed version whose Explore skills exceed a budget reports the limit and names the offending file when the limit applies to a file.",
+      proof: "The publish request reports what to fix and the rejected version stays off Explore.",
+      surfaces: ["cloud-api", "cli"],
+    },
+    {
       id: "publisher-identity",
       outcome: "works",
       observed:

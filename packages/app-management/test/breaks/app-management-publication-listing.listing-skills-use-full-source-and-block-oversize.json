@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Readiness silently omits the oversize companion and reports the app ready."
+}

@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 384
+- behaviors: 385
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -2199,8 +2199,8 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `browse` proof: A newly published app appears in the list.
 - behavior `catalog-templates` works: Explore also lists every template in Executor's app catalog under @executor, after Executor's own and community apps unless a search names it, each with its catalog icon, its README and an install prompt naming its catalog entry; a template published as a real app is listed once, as that app.
 - behavior `catalog-templates` proof: A catalog template's page shows the README from its catalog source, and its install prompt names apps.install with its entry.
-- behavior `read-source` works: A published app's page shows its overview and README without showing source code.
-- behavior `read-source` proof: The overview matches the published commit.
+- behavior `read-source` works: A published app’s page shows its overview and README. For a skill pack it lists all supported skills and companion files from the published version and opens their contents.
+- behavior `read-source` proof: The overview matches the published commit. The last skill and file are readable even in packs with more than 64 skills or companions.
 - behavior `canonical-url` works: Short bare-scope, @-prefixed, mixed-case, trailing-slash, and legacy /apps URLs permanently redirect to the canonical /explore listing address with query parameters preserved, and missing listings advertise the requested address instead of /explore/detail.
 - behavior `canonical-url` proof: GET and HEAD requests redirect non-canonical URLs with 308 to the canonical listing path.
 - behavior `preview-card` works: Published app pages carry per-app Open Graph and Twitter card metadata and serve a 2400x1260 PNG preview card at both canonical and short or @-prefixed og.png paths.
@@ -2279,13 +2279,13 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `publish-commit` works: Publishing a commit creates or updates the listing named by its package name, shown as Your app's listing.
 - behavior `publish-commit` proof: executor apps published lists the package, and the public app directory shows it.
 - behavior `publish-commit` only on: `cloud-web`, `self-host-web`, `cli`
-- behavior `listing-preview` works: Before publishing, Publish previews the app's Explore listing (icon, title, publisher, version and description), lists whether it has an icon, description, README, screenshots and, for an Apps v2 app with a page, an interactive preview, and offers a prompt that asks your agent to fill in what is missing.
+- behavior `listing-preview` works: Before publishing, Publish previews the app's Explore listing (icon, title, publisher, version and description), lists whether it has an icon, description, README, screenshots, and skills and, for an Apps v2 app with a page, an interactive preview, and offers a prompt that asks your agent to fill in what is missing.
 - behavior `listing-preview` proof: The preview and the list match the app's saved files, and Copy prompt copies a prompt naming the missing parts and the app-publishing skill.
 - behavior `listing-preview` only on: `cloud-web`, `self-host-web`
 - behavior `reopen-shows-latest-files` works: Opening Publish again after the app's saved files change, such as after your agent adds the package name, shows the updated listing without reloading the page.
 - behavior `reopen-shows-latest-files` proof: The reopened listing matches the app's newest saved files.
 - behavior `reopen-shows-latest-files` only on: `cloud-web`
-- behavior `fix-before-publishing` refuses: An app that cannot be published yet says what to fix, such as Add a package name, Use a valid public name or Reduce the package size.
+- behavior `fix-before-publishing` refuses: An app that cannot be published yet says what to fix, such as Add a package name, Use a valid public name or Reduce the package size. When an Explore skill listing exceeds a size limit, Publish shows the file or metadata budget to fix.
 - behavior `fix-before-publishing` proof: No listing is created or changed.
 - behavior `fix-before-publishing` only on: `cloud-web`, `self-host-web`, `cli`
 - behavior `name-in-another-scope` refuses: A package name outside the organization's publishing scope asks you to update the scope or choose another name.
@@ -2361,6 +2361,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `publish-signed-version` works: Publishing a commit as a package version returns the organization's DID, the version, its record CID and the bundle's sha256 integrity, attested by the registry.
 - behavior `publish-signed-version` proof: Resolving the package by name returns the same DID, CID and integrity, with its signature and integrity verified.
 - behavior `publish-signed-version` only on: `cloud-api`
+- behavior `skill-listing-limit` refuses: Publishing a signed version whose Explore skills exceed a budget reports the limit and names the offending file when the limit applies to a file.
+- behavior `skill-listing-limit` proof: The publish request reports what to fix and the rejected version stays off Explore.
+- behavior `skill-listing-limit` only on: `cloud-api`, `cli`
 - behavior `publisher-identity` works: The organization's publisher shows its permanent DID, its executor.community handle as a package scope, its DID document URL and the /.well-known/atproto-did path a custom domain serves the DID at.
 - behavior `publisher-identity` proof: The DID document at that URL names the same DID and handle.
 - behavior `publisher-identity` only on: `cloud-api`, `cloud-web`, `cli`

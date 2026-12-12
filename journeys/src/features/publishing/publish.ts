@@ -59,7 +59,7 @@ export const feature: Feature = {
       id: "listing-preview",
       outcome: "works",
       observed:
-        "Before publishing, Publish previews the app's Explore listing (icon, title, publisher, version and description), lists whether it has an icon, description, README, screenshots and, for an Apps v2 app with a page, an interactive preview, and offers a prompt that asks your agent to fill in what is missing.",
+        "Before publishing, Publish previews the app's Explore listing (icon, title, publisher, version and description), lists whether it has an icon, description, README, screenshots, and skills and, for an Apps v2 app with a page, an interactive preview, and offers a prompt that asks your agent to fill in what is missing.",
       proof:
         "The preview and the list match the app's saved files, and Copy prompt copies a prompt naming the missing parts and the app-publishing skill.",
       surfaces: ["cloud-web", "self-host-web"],
@@ -76,7 +76,7 @@ export const feature: Feature = {
       id: "fix-before-publishing",
       outcome: "refuses",
       observed:
-        "An app that cannot be published yet says what to fix, such as Add a package name, Use a valid public name or Reduce the package size.",
+        "An app that cannot be published yet says what to fix, such as Add a package name, Use a valid public name or Reduce the package size. When an Explore skill listing exceeds a size limit, Publish shows the file or metadata budget to fix.",
       proof: "No listing is created or changed.",
       surfaces: ["cloud-web", "self-host-web", "cli"],
     },

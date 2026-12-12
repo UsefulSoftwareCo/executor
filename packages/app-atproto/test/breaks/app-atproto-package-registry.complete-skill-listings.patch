@@ -1,0 +1,11 @@
+diff --git a/packages/sdk/src/contracts/registry.ts b/packages/sdk/src/contracts/registry.ts
+index 60b7e225a2..8595e7beb6 100644
+--- a/packages/sdk/src/contracts/registry.ts
++++ b/packages/sdk/src/contracts/registry.ts
+@@ -378,5 +378,5 @@ export const listingSkills = (
+   }
+   return listingSkillMetadataBytes(out) > listingSkillLimits.metadataBytes
+     ? Result.fail({ kind: "metadata-bytes" })
+-    : Result.succeed(out);
++    : Result.succeed(out.slice(0, 64));
+ };

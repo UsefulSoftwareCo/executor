@@ -2,6 +2,8 @@ import { Schema } from "effect";
 import { ApiError } from "@executor-js/utils/api-error";
 import {
   isListingSkillName,
+  ListingSkillLimit,
+  listingSkillLimitMessage,
   listingSkillLimits,
   PackageName,
   SourceCommit,
@@ -229,6 +231,9 @@ const packageFailures = {
   "invalid-manifest":
     "package.json needs a name in the publisher's scope and a semantic version, such as 1.0.0.",
   "invalid-source": "The source at this commit cannot be packed as a bundle.",
+  "skill-listing-limit": "Reduce the size of the skills shown on Explore.",
+  "version-record-too-large":
+    "The signed version metadata is too large. Reduce the metadata in package.json and publish again.",
   yanked:
     "This version is yanked. It is never selected for new installs; pin its DID and integrity to fetch it.",
   "identity-changed":
@@ -253,8 +258,12 @@ export const PackageRegistryError = ApiError.define({
     reason: Schema.Literals(Object.keys(packageFailures) as Array<keyof typeof packageFailures>),
     expectedDid: Schema.optional(Schema.String),
     actualDid: Schema.optional(Schema.String),
+    skillLimit: Schema.optional(ListingSkillLimit),
   },
-  message: ({ reason }) => packageFailures[reason],
+  message: ({ reason, skillLimit }) =>
+    reason === "skill-listing-limit" && skillLimit !== undefined
+      ? listingSkillLimitMessage(skillLimit)
+      : packageFailures[reason],
 });
 export type PackageRegistryError = typeof PackageRegistryError.Type;
 export type PackageFailure = keyof typeof packageFailures;

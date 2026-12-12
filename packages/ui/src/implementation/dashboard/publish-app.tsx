@@ -4,6 +4,7 @@ import { Exit, Schema, type Cause } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import {
   registryPublicationPath,
+  listingSkillLimitMessage,
   type App,
   type PackageManifest,
   type PublicationIssue,
@@ -127,6 +128,18 @@ function publicationRepair(issue: PublicationIssue, suggestedName: string | null
         rename: false,
         task: "Remove files that cannot be published (.env files, .npmrc, node_modules, .git, .executor) from the saved app source.",
       };
+    case "skill-listing-limit": {
+      const detail =
+        issue.skillLimit === undefined
+          ? "Reduce the size of the skills shown on Explore."
+          : listingSkillLimitMessage(issue.skillLimit);
+      return {
+        title: "Check the Explore skill listing",
+        detail,
+        rename: false,
+        task: "Keep all skills usable and update any references to files you move or rename.",
+      };
+    }
     case "limit":
       return {
         title: "Reduce the package size",
@@ -166,7 +179,9 @@ function PublicationProblem({
         <div className="min-w-0">
           <p className="text-sm font-medium">This app can’t be published yet</p>
           <p className="mt-1 text-sm">{repair.title}</p>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">{repair.detail}</p>
+          <p className="mt-2 text-sm leading-6 wrap-anywhere text-muted-foreground">
+            {repair.detail}
+          </p>
         </div>
       </div>
       {rename ? (

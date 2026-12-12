@@ -8,10 +8,10 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | `cloud-web`     | 224       | 130            | 88      | 6       |
 | `self-host-web` | 196       | 115            | 75      | 6       |
 | `local-api`     | 27        | 19             | 7       | 1       |
-| `cloud-api`     | 39        | 19             | 9       | 11      |
+| `cloud-api`     | 40        | 19             | 9       | 12      |
 | `self-host-api` | 25        | 17             | 7       | 1       |
 | `desktop`       | 36        | 0              | 1       | 35      |
-| `cli`           | 77        | 61             | 13      | 3       |
+| `cli`           | 78        | 62             | 13      | 3       |
 | `mcp`           | 25        | 23             | 2       | 0       |
 | `docs`          | 4         | 0              | 0       | 4       |
 | `marketing`     | 11        | 0              | 1       | 10      |
@@ -646,6 +646,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `publishing.signed-packages/publisher-identity` (works): none
 - `publishing.signed-packages/remove-custom-domain` (works): blocked: needs a public HTTPS domain whose /.well-known/atproto-did the Cloud under test fetches; Cloud fetches only public HTTPS origins and the lab has no stand-in domain it reaches, so verifying, refusing and removing a claimed domain are proven by the package registry's custom-domain invariants, which serve each domain's /.well-known/atproto-did from a stand-in HTTP client
 - `publishing.signed-packages/removed-organization` (refuses): none
+- `publishing.signed-packages/skill-listing-limit` (refuses): none
 - `publishing.signed-packages/unclaimed-domain` (refuses): none
 - `publishing.signed-packages/version-immutable` (refuses): none
 - `publishing.signed-packages/yank-version` (works): none
@@ -776,6 +777,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `publishing.signed-packages/invalid-domain` (refuses): journey `cli-sign-in.signed-package-cloud`
 - `publishing.signed-packages/publisher-identity` (works): journey `cli-sign-in.signed-package-cloud`
 - `publishing.signed-packages/remove-custom-domain` (works): blocked: needs a public HTTPS domain whose /.well-known/atproto-did the Cloud under test fetches; Cloud fetches only public HTTPS origins and the lab has no stand-in domain it reaches, so verifying, refusing and removing a claimed domain are proven by the package registry's custom-domain invariants, which serve each domain's /.well-known/atproto-did from a stand-in HTTP client
+- `publishing.signed-packages/skill-listing-limit` (refuses): journey `cli-sign-in.signed-package-cloud`
 - `sign-in.cli-sign-in/apps-command-no-sign-in-host` (refuses): journey `cli-sign-in.apps-no-sign-in-host`
 - `sign-in.cli-sign-in/apps-use-login` (works): journey `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`
 - `sign-in.cli-sign-in/apps-without-sign-in` (refuses): journey `cli-sign-in.no-sign-in-cloud`, `cli-sign-in.no-sign-in-self-host`

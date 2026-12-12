@@ -2,6 +2,7 @@ import { Schema } from "effect";
 import {
   isListingSkillName,
   listingSkillLimits,
+  listingSkillMetadataBytes,
   PackageName,
   SourceCommit,
   SourceFilePath,
@@ -125,8 +126,6 @@ export const VersionScreenshot = Schema.Struct({
 });
 export type VersionScreenshot = typeof VersionScreenshot.Type;
 
-const skillBytesEncoder = new TextEncoder();
-
 export const VersionSkill = Schema.Struct({
   name: Schema.String.check(Schema.makeFilter(isListingSkillName)),
   description: Schema.String.check(
@@ -185,9 +184,7 @@ export const VersionRecord = Schema.Struct({
   skills: Schema.optional(
     Schema.Array(VersionSkill).check(
       Schema.makeFilter(
-        (skills) =>
-          skillBytesEncoder.encode(JSON.stringify(skills)).length <=
-          listingSkillLimits.metadataBytes,
+        (skills) => listingSkillMetadataBytes(skills) <= listingSkillLimits.metadataBytes,
       ),
     ),
   ),

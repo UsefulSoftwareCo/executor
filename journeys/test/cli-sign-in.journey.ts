@@ -334,6 +334,44 @@ journey(signedPackageCloud, ({ cli, web, hosted }) =>
     expect(Schema.decodeUnknownSync(Schema.fromJsonString(Publisher))(after.rawStdout)).toEqual(
       publisher,
     );
+    const path = "skills/ops/guide.md";
+    const app = yield* createSource(hosted, {
+      name: "Operations",
+      deploy: false,
+      files: (version) => ({
+        "index.ts": greeter("Hello"),
+        "package.json": JSON.stringify({
+          name: `@${handle}/operations`,
+          version: "1.0.0",
+          type: "module",
+          dependencies: { apps: version },
+        }),
+        "skills/ops/SKILL.md": "---\nname: ops\ndescription: Operations\n---\n",
+        [path]: "é".repeat(32 * 1024) + "!",
+      }),
+    });
+    const history = yield* cli.run(["apps", "history", "--app", app.id]);
+    expect(history.exitCode).toBe(0);
+    const [head] = Schema.decodeUnknownSync(
+      Schema.fromJsonString(Schema.Array(Schema.Struct({ commit: Schema.String }))),
+    )(history.rawStdout);
+    const publishing = yield* cli.run([
+      "apps",
+      "publish-version",
+      "--app",
+      app.id,
+      "--commit",
+      head?.commit ?? "",
+    ]);
+    expect(publishing.exitCode).toBe(1);
+    expect(yield* cli.json(publishing)).toMatchObject({
+      error: {
+        code: "PackageRegistryError",
+        status: 400,
+        details: { reason: "skill-listing-limit", skillLimit: { kind: "file-bytes", path } },
+      },
+    });
+    expect(publishing.stderr).toContain(`Reduce ${path} to 64 KiB or less`);
   }),
 );
 

@@ -319,6 +319,7 @@ export const behaviorIds = [
   "publishing.signed-packages/publisher-identity",
   "publishing.signed-packages/remove-custom-domain",
   "publishing.signed-packages/removed-organization",
+  "publishing.signed-packages/skill-listing-limit",
   "publishing.signed-packages/unclaimed-domain",
   "publishing.signed-packages/version-immutable",
   "publishing.signed-packages/yank-version",

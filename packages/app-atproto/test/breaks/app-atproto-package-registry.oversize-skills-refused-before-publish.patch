@@ -1,0 +1,19 @@
+diff --git a/packages/app-atproto/src/implementation/registry.ts b/packages/app-atproto/src/implementation/registry.ts
+--- a/packages/app-atproto/src/implementation/registry.ts
++++ b/packages/app-atproto/src/implementation/registry.ts
+@@ -1267,6 +1267,7 @@
+                 sig: { $bytes: "AA" },
+               });
+               if (Option.isNone(validatedVersion)) return yield* fail("invalid-source");
++              if (existingPackage === null) yield* repository.putRecord(packageRow);
+               const prepared = yield* prepareRecord({
+                 did: identity.did,
+                 collection: collections.version,
+@@ -1277,7 +1278,6 @@
+                 app: null,
+                 record: versionPayload,
+               });
+-              if (existingPackage === null) yield* repository.putRecord(packageRow);
+               yield* repository.putBlob({
+                 did: identity.did,
+                 cid: bundle.cid.toString(),

@@ -1801,6 +1801,13 @@ export const invariants = {
       "The listing shows only in the hosted Publish dialog, which a journey sees for one fixture app at a time; these rules need many source shapes and a deployed build. The test runs the SDK's real publication readiness over real app storage in a real database, with a stand-in build that declares the icon its app's icon.ts names.",
     imports: ["../testing/listing-icon.ts"],
   },
+  "publication-readiness-reports-full-skill-listing": {
+    file: "packages/app-management/test/publication-listing.test.ts",
+    rule: "Publication readiness lists every valid skill regardless of count. Preview and publish both report an oversize skill file with its path and how to fix it.",
+    whyNoSurface:
+      "A stand-in registry lets the test distinguish a refusal during readiness from any attempt to write the publication.",
+    imports: ["../testing/listing-icon.ts", "@executor-js/sdk/core"],
+  },
   "publication-readiness-reports-packed-screenshots": {
     file: "packages/app-management/test/publication-listing.test.ts",
     rule: "The screenshots publication readiness reports are the ones a registry packs: those package.json's executor.screenshots names, in its order, else the PNG, WebP and JPEG images under ui/public/screenshots/ in path order; only files that exist, at most five, each at most 2 MB.",
@@ -1966,6 +1973,42 @@ export const invariants = {
     rule: "One Executor registry resolves another Executor registry's hosted packages using only that registry's public HTTP routes: the host's /.well-known/atproto-did for the handle, /publishers/:id/did.json for the DID document, and com.atproto.repo.getRecord, listRecords and com.atproto.sync.getBlob for records and the bundle, with the same CID and integrity the publishing registry returned, and a bundle URL on the publishing registry that serves the bundle's bytes. Every version a registry publishes, up to the longest SemVer, resolves through /api/registry/resolve, also behind a >= range.",
     whyNoSurface:
       "Two separate Clouds are not started for one test; the rule is that the routes one registry serves are enough for another to verify its packages, shown by serving one registry's routes as the other's HTTP client.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "package-complete-skill-listings": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "Signed skill metadata keeps all valid skills and UTF-8 companions, even past 64 of either. Explore lists them in order, the file route serves their full contents, and a federated reader verifies the same metadata. Invalid UTF-8 companions are omitted and the description is an excerpt.",
+    whyNoSurface:
+      "Proving that the same metadata is signed, federates and points to every listed file needs two registries and their HTTP routes together.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "package-skill-budgets-before-publish": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "An oversize skill file, path, skill index or version record is refused before writing a package, version, attestation or blob. A refused update leaves the prior version visible. The exact skill metadata and signed version byte limits publish, and the signed record fits the federated listRecords HTTP response retrieved through its cursor.",
+    whyNoSurface:
+      "Public HTTP can prove that a rejected listing is absent but cannot show an orphaned blob or a partially written private record.",
     imports: [
       "../src/contracts/lexicons.ts",
       "../src/contracts/registry.ts",

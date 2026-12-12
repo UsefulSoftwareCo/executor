@@ -4642,6 +4642,12 @@
 @executor-js/sdk  ListingPreviewFile  interface
 @executor-js/sdk  ListingPreviewFile.bytes: Uint8Array<ArrayBufferLike>
 @executor-js/sdk  ListingPreviewFile.path: string
+@executor-js/sdk  ListingSkillLimit  const, type
+@executor-js/sdk  ListingSkillLimit  type: (typeof ListingSkillLimit)["Type"]
+@executor-js/sdk  ListingSkillLimit  value: Union<readonly [Struct<{1}>, Struct<{2}>]>
+@executor-js/sdk  ListingSkillLimit  value{1}.kind: Literals<readonly ["file-bytes", "path-length"]>
+@executor-js/sdk  ListingSkillLimit  value{1}.path: String
+@executor-js/sdk  ListingSkillLimit  value{2}.kind: Literal<"metadata-bytes">
 @executor-js/sdk  ListingSkillSummary  interface
 @executor-js/sdk  ListingSkillSummary.description: string
 @executor-js/sdk  ListingSkillSummary.files: ReadonlyArray<string>
@@ -5759,7 +5765,15 @@
 @executor-js/sdk  PublicationIssue  extends{1}.reason{1} | "missing-manifest"
 @executor-js/sdk  PublicationIssue  extends{1}.reason{1} | "missing-name"
 @executor-js/sdk  PublicationIssue  extends{1}.reason{1} | "name-taken"
+@executor-js/sdk  PublicationIssue  extends{1}.reason{1} | "skill-listing-limit"
 @executor-js/sdk  PublicationIssue  extends{1}.reason{1} | "unscoped-name"
+@executor-js/sdk  PublicationIssue  extends{1}.skillLimit?: {1}
+@executor-js/sdk  PublicationIssue  extends{1}.skillLimit?{1} | undefined
+@executor-js/sdk  PublicationIssue  extends{1}.skillLimit?{1}|1: {1}
+@executor-js/sdk  PublicationIssue  extends{1}.skillLimit?{1}|1{1}.kind: "file-bytes" | "path-length"
+@executor-js/sdk  PublicationIssue  extends{1}.skillLimit?{1}|1{1}.path: string
+@executor-js/sdk  PublicationIssue  extends{1}.skillLimit?{1}|2: {1}
+@executor-js/sdk  PublicationIssue  extends{1}.skillLimit?{1}|2{1}.kind: "metadata-bytes"
 @executor-js/sdk  PublicationIssue  static new: (...args: [{1}, MakeOptions | undefined?]) => PublicationIssue
 @executor-js/sdk  PublicationIssue  static{1}._tag?: "PublicationIssue" | undefined
 @executor-js/sdk  PublicationIssue  static{1}.name: null | string
@@ -5773,7 +5787,15 @@
 @executor-js/sdk  PublicationIssue  static{1}.reason{1} | "missing-manifest"
 @executor-js/sdk  PublicationIssue  static{1}.reason{1} | "missing-name"
 @executor-js/sdk  PublicationIssue  static{1}.reason{1} | "name-taken"
+@executor-js/sdk  PublicationIssue  static{1}.reason{1} | "skill-listing-limit"
 @executor-js/sdk  PublicationIssue  static{1}.reason{1} | "unscoped-name"
+@executor-js/sdk  PublicationIssue  static{1}.skillLimit?: {1}
+@executor-js/sdk  PublicationIssue  static{1}.skillLimit?{1} | undefined
+@executor-js/sdk  PublicationIssue  static{1}.skillLimit?{1}|1: {1}
+@executor-js/sdk  PublicationIssue  static{1}.skillLimit?{1}|1{1}.kind: "file-bytes" | "path-length"
+@executor-js/sdk  PublicationIssue  static{1}.skillLimit?{1}|1{1}.path: string
+@executor-js/sdk  PublicationIssue  static{1}.skillLimit?{1}|2: {1}
+@executor-js/sdk  PublicationIssue  static{1}.skillLimit?{1}|2{1}.kind: "metadata-bytes"
 @executor-js/sdk  PublicationIssue.name: string
 @executor-js/sdk  PublicationIssue.reason: {1}
 @executor-js/sdk  PublicationIssue.reason{1} | "forbidden-scope"
@@ -5785,7 +5807,15 @@
 @executor-js/sdk  PublicationIssue.reason{1} | "missing-manifest"
 @executor-js/sdk  PublicationIssue.reason{1} | "missing-name"
 @executor-js/sdk  PublicationIssue.reason{1} | "name-taken"
+@executor-js/sdk  PublicationIssue.reason{1} | "skill-listing-limit"
 @executor-js/sdk  PublicationIssue.reason{1} | "unscoped-name"
+@executor-js/sdk  PublicationIssue.skillLimit?: {1}
+@executor-js/sdk  PublicationIssue.skillLimit?{1} | undefined
+@executor-js/sdk  PublicationIssue.skillLimit?{1}|1: {1}
+@executor-js/sdk  PublicationIssue.skillLimit?{1}|1{1}.kind: "file-bytes" | "path-length"
+@executor-js/sdk  PublicationIssue.skillLimit?{1}|1{1}.path: string
+@executor-js/sdk  PublicationIssue.skillLimit?{1}|2: {1}
+@executor-js/sdk  PublicationIssue.skillLimit?{1}|2{1}.kind: "metadata-bytes"
 @executor-js/sdk  PublicationListing  const, type
 @executor-js/sdk  PublicationListing  type: (typeof PublicationListing)["Type"]
 @executor-js/sdk  PublicationListing  value: Struct<{1}>
@@ -5920,7 +5950,8 @@
 @executor-js/sdk  RegistryError  const, type
 @executor-js/sdk  RegistryError  type: (typeof RegistryError)["Type"]
 @executor-js/sdk  RegistryError  value: Class<RegistryError, ErrorFields@packages/utils/src/api-error.ts<"RegistryError", {1}>, ApiError>
-@executor-js/sdk  RegistryError  value{1}.reason: Literals<readonly ["not-found", "forbidden", "conflict", "changed", "invalid-source", "invalid-manifest", "storage", "network", "status", "invalid-response", "limit", "unsupported"]>
+@executor-js/sdk  RegistryError  value{1}.reason: Literals<readonly ["not-found", "forbidden", "conflict", "changed", "invalid-source", "skill-listing-limit", "version-record-too-large", "invalid-manifest", "storage", "network", "status", "invalid-response", "limit", "unsupported"]>
+@executor-js/sdk  RegistryError  value{1}.skillLimit: optional<typeof ListingSkillLimit>
 @executor-js/sdk  RegistryError  value{1}.status: optional<Int>
 @executor-js/sdk  RegistryGroup  const
 @executor-js/sdk  RegistryGroup  value: HttpApiGroup<"registry", {1}, false>
@@ -8749,16 +8780,18 @@
 @executor-js/sdk  listingScreenshotLimits  value.bytes: number
 @executor-js/sdk  listingScreenshotLimits  value.count: 5
 @executor-js/sdk  listingScreenshotLimits  value: object
+@executor-js/sdk  listingSkillLimitMessage  const
+@executor-js/sdk  listingSkillLimitMessage  signature: (limit: ListingSkillLimit) => string
 @executor-js/sdk  listingSkillLimits  const
 @executor-js/sdk  listingSkillLimits  value.bytes: number
-@executor-js/sdk  listingSkillLimits  value.count: 64
 @executor-js/sdk  listingSkillLimits  value.descriptionChars: 240
 @executor-js/sdk  listingSkillLimits  value.filePathChars: 120
-@executor-js/sdk  listingSkillLimits  value.files: 64
 @executor-js/sdk  listingSkillLimits  value.metadataBytes: number
 @executor-js/sdk  listingSkillLimits  value: object
+@executor-js/sdk  listingSkillMetadataBytes  const
+@executor-js/sdk  listingSkillMetadataBytes  signature: (skills: ReadonlyArray<ListingSkillSummary>) => number
 @executor-js/sdk  listingSkills  const
-@executor-js/sdk  listingSkills  signature: (files: ReadonlyArray<{1}>) => ReadonlyArray<ListingSkillSummary>
+@executor-js/sdk  listingSkills  signature: (files: ReadonlyArray<{1}>) => Result<ReadonlyArray<ListingSkillSummary>, ListingSkillLimit>
 @executor-js/sdk  listingSkills{1}.bytes?: number | undefined
 @executor-js/sdk  listingSkills{1}.content?: string | undefined
 @executor-js/sdk  listingSkills{1}.path: string
@@ -8952,7 +8985,7 @@
 @executor-js/sdk  publicationIcon{1}.src: string
 @executor-js/sdk  publicationIcon{1}.theme?: "dark" | "light" | undefined
 @executor-js/sdk  publicationListing  const
-@executor-js/sdk  publicationListing  signature: (files: ReadonlyArray<SourceFile>, icon: PublicationIcon | undefined) => PublicationListing
+@executor-js/sdk  publicationListing  signature: (files: ReadonlyArray<SourceFile>, icon: PublicationIcon | undefined, listedSkills: ReadonlyArray<ListingSkillSummary>) => PublicationListing
 @executor-js/sdk  publishingDomain  const
 @executor-js/sdk  publishingDomain  value: "executor.community"
 @executor-js/sdk  refusedHostApi  const
@@ -9058,9 +9091,18 @@
 @executor-js/sdk  scopeGeneratedPackage{1}.reason{1} | "limit"
 @executor-js/sdk  scopeGeneratedPackage{1}.reason{1} | "network"
 @executor-js/sdk  scopeGeneratedPackage{1}.reason{1} | "not-found"
+@executor-js/sdk  scopeGeneratedPackage{1}.reason{1} | "skill-listing-limit"
 @executor-js/sdk  scopeGeneratedPackage{1}.reason{1} | "status"
 @executor-js/sdk  scopeGeneratedPackage{1}.reason{1} | "storage"
 @executor-js/sdk  scopeGeneratedPackage{1}.reason{1} | "unsupported"
+@executor-js/sdk  scopeGeneratedPackage{1}.reason{1} | "version-record-too-large"
+@executor-js/sdk  scopeGeneratedPackage{1}.skillLimit?: {1}
+@executor-js/sdk  scopeGeneratedPackage{1}.skillLimit?{1} | undefined
+@executor-js/sdk  scopeGeneratedPackage{1}.skillLimit?{1}|1: {1}
+@executor-js/sdk  scopeGeneratedPackage{1}.skillLimit?{1}|1{1}.kind: "file-bytes" | "path-length"
+@executor-js/sdk  scopeGeneratedPackage{1}.skillLimit?{1}|1{1}.path: string
+@executor-js/sdk  scopeGeneratedPackage{1}.skillLimit?{1}|2: {1}
+@executor-js/sdk  scopeGeneratedPackage{1}.skillLimit?{1}|2{1}.kind: "metadata-bytes"
 @executor-js/sdk  scopeGeneratedPackage{1}.status?: number | undefined
 @executor-js/sdk  scopedWorkflowRuns  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
 @executor-js/sdk  scopedWorkflowRuns  value: Table@packages/fumadb-effect/src/contracts/schema/table.ts<{1}, {}>
@@ -9174,6 +9216,8 @@
 @executor-js/sdk  sourceLimits  value.bytes: number
 @executor-js/sdk  sourceLimits  value.files: 4096
 @executor-js/sdk  sourceLimits  value: object
+@executor-js/sdk  sourceListingSkills  const
+@executor-js/sdk  sourceListingSkills  signature: (files: ReadonlyArray<SourceFile>) => Result<ReadonlyArray<ListingSkillSummary>, ListingSkillLimit>
 @executor-js/sdk  sourcePathsFit  const
 @executor-js/sdk  sourcePathsFit  signature: (files: ReadonlyArray<SourceFile>) => {1}
 @executor-js/sdk  sourcePathsFit{1} | Effect<void, never, never>

@@ -1,13 +1,25 @@
 diff --git a/packages/app-atproto/src/implementation/registry.ts b/packages/app-atproto/src/implementation/registry.ts
-index befd68fdb9..d3a065a6bb 100644
 --- a/packages/app-atproto/src/implementation/registry.ts
 +++ b/packages/app-atproto/src/implementation/registry.ts
-@@ -823,8 +823,6 @@
+@@ -1184,8 +1184,6 @@
                  createdAt,
                },
-             })).record;
+             }));
 -          if (packageRow.app !== null && packageRow.app !== input.app)
 -            return yield* fail("forbidden");
            if (packageRow.visibility !== input.visibility) return yield* fail("visibility-changed");
            const rkey = `${label}:${version}`;
            const existingVersion = yield* repository.getRecord(
+diff --git a/packages/sdk/src/implementation/registry.ts b/packages/sdk/src/implementation/registry.ts
+--- a/packages/sdk/src/implementation/registry.ts
++++ b/packages/sdk/src/implementation/registry.ts
+@@ -245,9 +245,6 @@
+         if (!allowed)
+           return yield* new PublicationIssue({ reason: "forbidden-scope", name: manifest.name });
+       }
+-      const existing = yield* listing(manifest.name);
+-      if (Option.isSome(existing) && existing.value.app !== input.app)
+-        return yield* new PublicationIssue({ reason: "name-taken", name: manifest.name });
+       const skills = sourceListingSkills(input.files);
+       if (Result.isFailure(skills))
+         return yield* new PublicationIssue({

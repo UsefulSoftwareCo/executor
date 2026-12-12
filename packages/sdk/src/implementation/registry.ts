@@ -13,6 +13,7 @@ import {
   packageScope,
   publicPackageName,
   publicationListing,
+  sourceListingSkills,
   type PublicListingIcons,
   type PublicationReference,
   type Registry,
@@ -83,6 +84,8 @@ const publicationFailure = (issue: PublicationIssue): RegistryError => {
       return new RegistryError({ reason: "forbidden" });
     case "name-taken":
       return new RegistryError({ reason: "conflict" });
+    case "skill-listing-limit":
+      return new RegistryError({ reason: issue.reason, skillLimit: issue.skillLimit });
     case "limit":
     case "invalid-source":
       return new RegistryError({ reason: issue.reason });
@@ -245,7 +248,14 @@ export const makeRegistry = (
       const existing = yield* listing(manifest.name);
       if (Option.isSome(existing) && existing.value.app !== input.app)
         return yield* new PublicationIssue({ reason: "name-taken", name: manifest.name });
-      return manifest;
+      const skills = sourceListingSkills(input.files);
+      if (Result.isFailure(skills))
+        return yield* new PublicationIssue({
+          reason: "skill-listing-limit",
+          name: null,
+          skillLimit: skills.failure,
+        });
+      return { manifest, skills: skills.success };
     });
   const publish = <E = never>(
     input: Parameters<Executor["publications"]["publish"]>[0],
@@ -258,7 +268,7 @@ export const makeRegistry = (
       const files = yield* sources
         .read({ code: app.code, commit: input.commit })
         .pipe(Effect.mapError(() => new RegistryError({ reason: "invalid-source" })));
-      const manifest = yield* validate({ ...input, files }).pipe(
+      const { manifest } = yield* validate({ ...input, files }).pipe(
         Effect.catchTag("PublicationIssue", (issue) => Effect.fail(publicationFailure(issue))),
       );
       const source = yield* sources
@@ -348,16 +358,16 @@ export const makeRegistry = (
             const icon = yield* listingIcon(db, blobs, app.code, commit, files, 1).pipe(
               Effect.catchTag("StorageError", () => Effect.succeed(undefined)),
             );
-            const listed = publicationListing(files, icon);
+            const listed = publicationListing(files, icon, checked.success.skills);
             const version =
               storage.nextVersion === undefined
                 ? listed.version
                 : yield* storage
-                    .nextVersion(checked.success.name, input.owner, listed.version, commit)
+                    .nextVersion(checked.success.manifest.name, input.owner, listed.version, commit)
                     .pipe(Effect.catch(() => Effect.succeed(listed.version)));
             return PublicationReadiness.make({
               status: "ready",
-              manifest: checked.success,
+              manifest: checked.success.manifest,
               listing: version === undefined ? listed : { ...listed, version },
             });
           }

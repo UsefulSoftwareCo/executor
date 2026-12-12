@@ -454,7 +454,12 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
             files,
             commit: payload.commit,
           });
-          if (readiness.status === "blocked")
+          if (readiness.status === "blocked") {
+            if (readiness.issue.reason === "skill-listing-limit")
+              return yield* new PackageRegistryError({
+                reason: readiness.issue.reason,
+                skillLimit: readiness.issue.skillLimit,
+              });
             return yield* new PackageRegistryError({
               reason:
                 readiness.issue.reason === "forbidden-scope" ||
@@ -465,6 +470,7 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
                     ? "invalid-source"
                     : "invalid-manifest",
             });
+          }
           const resolvedIcon =
             readiness.listing?.icon ??
             (yield* host.executor[PublicListingIconsHost]
