@@ -55,11 +55,22 @@ class HostCallbacks extends RpcTarget implements AppHostCallbacks {
   readonly #elicit: Callback | null;
   readonly #control: Callback | null;
   readonly #load: () => Promise<string>;
-  constructor(elicit: Callback | null, control: Callback | null, load: () => Promise<string>) {
+  readonly #skillChunk: ((text: string) => Promise<void>) | undefined;
+  constructor(
+    elicit: Callback | null,
+    control: Callback | null,
+    load: () => Promise<string>,
+    skillChunk?: (text: string) => Promise<void>,
+  ) {
     super();
     this.#elicit = elicit;
     this.#control = control;
     this.#load = load;
+    this.#skillChunk = skillChunk;
+  }
+  async skillChunk(text: string) {
+    if (this.#skillChunk === undefined) throw new Error("This invocation cannot return skills");
+    await this.#skillChunk(text);
   }
   async elicit(input: string) {
     if (this.#elicit === null) throw new Error("This invocation cannot ask for input");
@@ -221,6 +232,7 @@ export const connectedWorkerdApps = (blobs: BlobStorage, transport: WorkerdTrans
             capabilities.elicit,
             capabilities.controls,
             async () => encodeLoadedBuild(await capabilities.load()),
+            capabilities.skillChunk,
           );
           return yield* rpc((api, signal) =>
             runnerResult(

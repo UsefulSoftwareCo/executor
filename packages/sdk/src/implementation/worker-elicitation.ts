@@ -37,7 +37,7 @@ export const invocationElicitation =
     );
 
 interface Invocation {
-  result(): Promise<unknown>;
+  result(skillChunk?: (text: string) => Promise<void>): Promise<unknown>;
   drain?: () => Promise<void>;
   cancel(): Promise<void>;
   [Symbol.dispose](): void;

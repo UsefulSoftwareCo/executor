@@ -1,6 +1,7 @@
 /** Revisioned catalog storage shared by remote protocols. Executables are never persisted. */
-import { CacheError } from "@executor-js/app-cache";
-import { Deferred, Duration, Effect, Exit, Fiber, Schema } from "effect";
+import { CacheError, cacheLimits } from "@executor-js/app-cache";
+import { Deferred, Duration, Effect, Exit, Fiber, Result, Schema } from "effect";
+import { Base64 } from "effect/encoding";
 import type { AccountCredential, AppCache, CacheLoadContext } from "../contracts/cache.ts";
 import { JsonObject, type JsonValue } from "../contracts/schema.ts";
 import { fromPromise, method, toPromise } from "./authoring.ts";
@@ -55,6 +56,37 @@ const schema = <A>(decoder: Schema.Decoder<A>) => wrap(decoder, false);
 /** Part writes a refresh keeps in flight at once. */
 const flushConcurrency = 4;
 
+/** Base64 expands three bytes to four characters. Leave room for the cache envelope. */
+const chunkBytes = Math.floor((cacheLimits.entryBytes - 100_000) / 4) * 3;
+const chunksPerBatch = Math.min(
+  cacheLimits.batchEntries,
+  Math.floor(cacheLimits.batchBytes / cacheLimits.entryBytes),
+);
+const chunkBatches = (count: number) =>
+  Array.from({ length: Math.ceil(count / chunksPerBatch) }, (_, batch) => {
+    const offset = batch * chunksPerBatch;
+    return Array.from({ length: Math.min(chunksPerBatch, count - offset) }, (_, i) => offset + i);
+  });
+const invalidChunk = () => new CacheError({ reason: "invalid" });
+const compressCatalog = (json: string) =>
+  // oxlint-disable-next-line executor/authored-code-through-adapter -- Compression Streams
+  Effect.tryPromise({
+    try: async () =>
+      new Uint8Array(
+        await new Response(
+          new Blob([json]).stream().pipeThrough(new CompressionStream("gzip")),
+        ).arrayBuffer(),
+      ),
+    catch: invalidChunk,
+  });
+const decompressCatalog = (bytes: Uint8Array<ArrayBuffer>[]) =>
+  // oxlint-disable-next-line executor/authored-code-through-adapter -- Compression Streams
+  Effect.tryPromise({
+    try: () =>
+      new Response(new Blob(bytes).stream().pipeThrough(new DecompressionStream("gzip"))).text(),
+    catch: invalidChunk,
+  });
+
 /**
  * The revision this isolate last saw for each catalog, by the store key of its manifest. That key
  * is a digest of the cache's scope and the catalog's key, so each account selection an app Worker
@@ -98,6 +130,8 @@ export const catalogCache = <A extends { readonly name: string }, S>(
     readonly cache: AppCache | undefined;
     readonly prefix: readonly JsonValue[];
     readonly schema: Schema.Decoder<A>;
+    /** A complete catalog whose individual items can exceed the cache's entry limit. */
+    readonly chunked?: boolean;
     /** Schema-free projection stored beside the full pages, so browsing never reads schemas. */
     readonly summary: { readonly schema: Schema.Decoder<S>; readonly of: (tool: A) => S };
     /** Past `freshFor`, serve the kept catalog while refreshing, or refresh first. */
@@ -117,7 +151,7 @@ export const catalogCache = <A extends { readonly name: string }, S>(
 ) =>
   Effect.gen(function* () {
     const cache: CacheWithReads | undefined = options.cache;
-    const key: JsonValue = [...options.prefix, "current"];
+    const key: JsonValue = [...options.prefix, options.chunked ? "chunks-current" : "current"];
     const part = (revision: string, kind: string, name: string | number): JsonValue => [
       ...options.prefix,
       revision,
@@ -157,6 +191,32 @@ export const catalogCache = <A extends { readonly name: string }, S>(
         }
         return values;
       });
+    const storedTools = (cache: AppCache, manifest: typeof Manifest.Type) =>
+      options.chunked
+        ? Effect.gen(function* () {
+            const batches = yield* Effect.forEach(
+              chunkBatches(manifest.pages),
+              (indices) =>
+                fromPromise(method(cache, "readMany"), "cache")(
+                  indices.map((index) => part(manifest.revision, "chunk", index)),
+                  schema(Schema.String),
+                ),
+              { concurrency: flushConcurrency },
+            );
+            const bytes: Uint8Array<ArrayBuffer>[] = [];
+            for (const chunk of batches.flat()) {
+              if (chunk === undefined) return yield* new CacheError({ reason: "unavailable" });
+              const decoded = Base64.decode(chunk);
+              if (Result.isFailure(decoded)) return yield* invalidChunk();
+              bytes.push(new Uint8Array(decoded.success));
+            }
+            const json = yield* decompressCatalog(bytes);
+            const { tools } = yield* Schema.decodeUnknownEffect(
+              Schema.fromJsonString(Schema.Struct({ tools: Schema.Array(options.schema) })),
+            )(json);
+            return tools;
+          })
+        : pages(cache, manifest.revision, "page", manifest.pages, options.schema);
     /** The catalog a refresh replaces, from the scope that refresh writes. */
     const kept = (cache: AppCache) =>
       fromPromise(method(cache, "read"), "cache")(key, schema(Manifest)).pipe(
@@ -165,25 +225,42 @@ export const catalogCache = <A extends { readonly name: string }, S>(
             ? undefined
             : {
                 header: manifest.header,
-                tools: pages(cache, manifest.revision, "page", manifest.pages, options.schema),
+                tools: storedTools(cache, manifest),
               },
         ),
       );
     const refresh = (context: CacheLoadContext) =>
       Effect.gen(function* () {
         const { tools, header } = yield* options.load(context, kept(context.cache));
+        const serialized = JSON.stringify({ tools, header: header ?? null });
+        const chunks = options.chunked ? yield* compressCatalog(serialized) : undefined;
         // oxlint-disable-next-line executor/authored-code-through-adapter -- Web Crypto
         const digest = yield* Effect.tryPromise({
           try: () =>
-            crypto.subtle.digest(
-              "SHA-256",
-              new TextEncoder().encode(JSON.stringify({ tools, header: header ?? null })),
-            ),
+            crypto.subtle.digest("SHA-256", chunks ?? new TextEncoder().encode(serialized)),
           catch: (error) => error,
         });
         const revision = Array.from(new Uint8Array(digest), (byte) =>
           byte.toString(16).padStart(2, "0"),
         ).join("");
+        if (chunks !== undefined) {
+          const pages = Math.ceil(chunks.byteLength / chunkBytes);
+          yield* Effect.forEach(
+            chunkBatches(pages),
+            (indices) =>
+              fromPromise(method(context.cache, "write"), "cache")(
+                indices.map((index) => ({
+                  key: part(revision, "chunk", index),
+                  value: Base64.encode(
+                    chunks.subarray(index * chunkBytes, (index + 1) * chunkBytes),
+                  ),
+                })),
+                retention,
+              ),
+            { concurrency: flushConcurrency, discard: true },
+          );
+          return { revision, pages, summaries: 0, ...(header === undefined ? {} : { header }) };
+        }
         let pages = 0;
         let page: JsonObject[] = [];
         let pageBytes = 0;
@@ -349,7 +426,7 @@ export const catalogCache = <A extends { readonly name: string }, S>(
       Effect.gen(function* () {
         if (cache === undefined) return (yield* local).tools;
         const manifest = yield* current();
-        return yield* pages(cache, manifest.revision, "page", manifest.pages, options.schema);
+        return yield* storedTools(cache, manifest);
       });
 
     return {
@@ -361,8 +438,8 @@ export const catalogCache = <A extends { readonly name: string }, S>(
           : current().pipe(Effect.map((manifest) => manifest.header)),
       summaries: () =>
         Effect.gen(function* () {
-          if (cache === undefined)
-            return (yield* local).tools.map((tool) => options.summary.of(tool));
+          if (cache === undefined || options.chunked)
+            return (yield* metadata()).map((tool) => options.summary.of(tool));
           const manifest = yield* current();
           return yield* pages(
             cache,
@@ -373,8 +450,8 @@ export const catalogCache = <A extends { readonly name: string }, S>(
           );
         }),
       resolve: (name: string) =>
-        cache === undefined
-          ? local.pipe(Effect.map(({ tools }) => tools.find((tool) => tool.name === name)))
+        cache === undefined || options.chunked
+          ? metadata().pipe(Effect.map((tools) => tools.find((tool) => tool.name === name)))
           : read(name).pipe(
               Effect.flatMap(({ manifest, part: found }) => {
                 const separately = fromPromise(method(cache, "read"), "cache")(
