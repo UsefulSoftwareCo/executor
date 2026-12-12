@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Carrying a refused exchange across a reconnect lets the next request use the previous subject account instead of the one just chosen."
+}

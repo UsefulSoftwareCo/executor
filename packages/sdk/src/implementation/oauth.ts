@@ -127,6 +127,7 @@ import {
 import {
   clientRegistration,
   clientSpanAttributes,
+  invalidExchangeRequest,
   isOAuthErrorResponse,
   makeOAuthProtocol,
   preferredClientMethod,
@@ -384,6 +385,7 @@ interface Renewal {
 interface RefusedRenewal {
   readonly next: RetryStep;
   readonly cause: OAuthFailureCause;
+  readonly releasedStatus: string;
 }
 
 const withoutIssued = (grant: OAuthGrant) =>
@@ -2845,6 +2847,7 @@ export const makeOAuth = (
               );
         if (row === null) return yield* reconnect("grant_missing");
         if (row.status === "reconnect") return yield* reconnect("grant_unusable");
+        if (retrying !== undefined && retrying.releasedStatus !== row.status) retrying = undefined;
         const now = yield* Clock.currentTimeMillis;
         const claimed = !row.status.startsWith("ready_");
         if (
@@ -2958,7 +2961,7 @@ export const makeOAuth = (
                     ),
             SubjectTokenRefused: ({ final }) =>
               Effect.gen(function* () {
-                if (final) {
+                if (final && retrying?.cause.providerError !== "invalid_request") {
                   yield* unclaimed({ status: "reconnect" });
                   return answered(yield* reconnect("renewal_refused", retrying?.cause));
                 }
@@ -2998,7 +3001,8 @@ export const makeOAuth = (
                 retry: retryAfterOf(outcome, error),
                 exceeded: undefined,
                 next:
-                  outcome === "reconnect" && error.reason === "invalid_grant"
+                  (outcome === "reconnect" && error.reason === "invalid_grant") ||
+                  invalidExchangeRequest(stage, error)
                     ? renewal.onRefusal
                     : undefined,
               };
@@ -3065,7 +3069,7 @@ export const makeOAuth = (
               recorded.lost = exceeded === undefined ? cause : "tokens";
               return undefined;
             }
-            if (next !== undefined) return { next, cause };
+            if (next !== undefined) return { next, cause, releasedStatus: released };
             if (outcome === "reconnect")
               return yield* reconnect(abandoned ? "renewal_interrupted" : "renewal_refused", cause);
             if (

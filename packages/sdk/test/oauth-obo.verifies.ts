@@ -34,6 +34,11 @@ export default {
         "an account exchanges its subject account's token, renews that account once when the token is refused, and recovers when it holds one again",
       invariant: "oauth-obo-account-chaining-and-id-token-recovery",
     },
+    "invalid-exchange-request": {
+      title:
+        "an RFC 8693 invalid_request gets one attempt with a fresh subject token and never ends the grant on its own",
+      invariant: "oauth-obo-invalid-exchange-request",
+    },
     "subject-account-consent": {
       title:
         "a new subject account binding, another subject account or a moved token endpoint needs a browser",
@@ -48,6 +53,11 @@ export default {
       title:
         "a reconnect nobody confirmed in a browser fails when the account was rebound or retargeted while its exchange was in flight, even when it names the subject account it read",
       invariant: "oauth-obo-consent-rechecked-at-save",
+    },
+    "retry-follows-current-binding": {
+      title:
+        "after a reconnect between attempts, a renewal only exchanges the newly chosen account's token",
+      invariant: "oauth-obo-retry-follows-current-binding",
     },
     "refused-exchange-waits-for-subject-account": {
       title:

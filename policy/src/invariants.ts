@@ -1902,6 +1902,13 @@ export const invariants = {
       "The token one account hands another, the single renewal after a refusal and the recovery afterwards happen between Executor and two token endpoints over an hour of clock time.",
     imports: ["../src/contracts/oauth.ts", "./oauth-obo-harness.ts"],
   },
+  "oauth-obo-invalid-exchange-request": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "RFC 8693 invalid_request can mean a stale subject token. At connect and renewal, Executor tries once with a fresh token. A second invalid_request keeps the account saved. JWT bearer requests never rotate a subject token for this error.",
+    whyNoSurface:
+      "The same token endpoint must accept only the second subject token and later reject both, and only the requests it receives distinguish a renewed subject from a repeated request.",
+    imports: ["../src/contracts/oauth.ts", "./oauth-obo-harness.ts"],
+  },
   "oauth-obo-subject-account-consent": {
     file: "packages/sdk/test/oauth-obo.test.ts",
     rule: "Binding a subject account for the first time, naming another one, or reconnecting after the method's token endpoint moved or the method changed which of the subject account's tokens it exchanges needs browser consent; refused, nothing is sent to the endpoint. So does a reconnect that sends the token to another client or asks for other scopes at the same endpoint. A reconnect that changes none of these needs none.",
@@ -1922,6 +1929,13 @@ export const invariants = {
     whyNoSurface:
       "A change saved between a reconnect's exchange and its save is a timing no page or journey can place; the test runs the browser's reconnect from inside the token endpoint's answer.",
     imports: ["./oauth-obo-harness.ts"],
+  },
+  "oauth-obo-retry-follows-current-binding": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "When a reconnect changes the subject account between a refused exchange and its retry, the renewal uses the current binding. It neither renews the previous subject nor sends its token again.",
+    whyNoSurface:
+      "The reconnect must commit after the failed renewal releases its claim and before the retry reads the grant. A browser cannot place a reconnect between those two storage operations.",
+    imports: ["../src/contracts/oauth.ts", "./oauth-obo-harness.ts"],
   },
   "oauth-obo-refused-exchange-waits-for-subject-account": {
     file: "packages/sdk/test/oauth-obo.test.ts",

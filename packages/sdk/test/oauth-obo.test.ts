@@ -600,6 +600,70 @@ tests(declarations, {
     { setup: setupDb, runs: 4 },
   ),
 
+  "invalid-exchange-request": property(
+    { grant: OboGrant },
+    ({ grant }, { setup }) => {
+      const service = { accepted: "subject_2", issued: 0, subjects: 0 };
+      const server: TokenServer = ({ url, form }) => {
+        if (url === idpTokenUrl) return issued({ access_token: `subject_${++service.subjects}` });
+        if (form[subjectParameter[grant]] !== service.accepted) return refused("invalid_request");
+        return issued({ access_token: `access_${++service.issued}`, expires_in: 600 });
+      };
+
+      return withHarness(setup, { server }, (h) =>
+        Effect.gen(function* () {
+          yield* h.require("idp", machineIdp);
+          yield* h.require("service", exchangingService(grant));
+          const subject = yield* h.connected(idpClient);
+          const binding = { ...serviceClient, subjectAccount: subject.id };
+          if (grant === "jwt_bearer") {
+            expect(yield* connectOutcome(h.connect(binding))).toBe("token_exchange");
+            expect(service.subjects).toBe(1);
+            service.accepted = "subject_1";
+          }
+          const connected = yield* Effect.result(h.connected(binding));
+          if (connected._tag === "Failure")
+            return expect.fail(`Expected a completed exchange, got ${connected.failure._tag}`);
+          const account = connected.success;
+          expect(service.subjects).toBe(grant === "token_exchange" ? 2 : 1);
+          expect(service.issued).toBe(1);
+          if (grant === "token_exchange") {
+            service.accepted = "subject_3";
+            yield* h.advance(11 * minute);
+            expect(yield* fieldsOf(h.resolve(account.id))).toEqual({ access_token: "access_2" });
+            expect(service.subjects).toBe(3);
+          }
+          service.accepted = "none";
+          const before = h.requestsTo(serviceTokenUrl).length;
+          yield* h.advance(11 * minute);
+          expect(yield* settled(h.resolve(account.id))).toMatchObject({
+            _tag: "OAuthRenewalFailed",
+            reason: "renewal_rejected",
+            cause: { providerError: "invalid_request" },
+          });
+          expect(h.requestsTo(serviceTokenUrl).length - before).toBe(
+            grant === "token_exchange" ? 2 : 1,
+          );
+          expect(service.subjects).toBe(grant === "token_exchange" ? 4 : 1);
+          expect(yield* h.signInState(account.id)).toBe("saved");
+          service.accepted = `subject_${service.subjects}`;
+          yield* h.advance(minute);
+          expect(yield* fieldsOf(h.resolve(account.id))).toEqual({
+            access_token: grant === "token_exchange" ? "access_3" : "access_2",
+          });
+        }),
+      );
+    },
+    {
+      setup: setupDb,
+      runs: 2,
+      regressions: {
+        tokenExchange: { grant: "token_exchange" },
+        jwtBearer: { grant: "jwt_bearer" },
+      },
+    },
+  ),
+
   "subject-account-consent": property(
     { grant: OboGrant },
     ({ grant }, { setup }) => {
@@ -775,6 +839,58 @@ tests(declarations, {
       );
     },
     { setup: setupDb, runs: 4 },
+  ),
+
+  "retry-follows-current-binding": property(
+    { grant: OboGrant },
+    ({ grant }, { setup }) => {
+      const service = { subjects: 0, refuseNext: false, refused: false };
+      const server: TokenServer = ({ url, form }) => {
+        if (url === idpTokenUrl) return issued({ access_token: `subject_${++service.subjects}` });
+        if (service.refuseNext) {
+          service.refuseNext = false;
+          service.refused = true;
+          return refused("invalid_grant");
+        }
+        return issued({ access_token: `for_${form[subjectParameter[grant]]}`, expires_in: 60 });
+      };
+      const afterRelease = { run: Effect.void };
+      const db: typeof setup.db = {
+        ...setup.db,
+        transaction: (work) =>
+          setup.db.transaction(work).pipe(
+            Effect.tap(() => {
+              if (!service.refused) return Effect.void;
+              service.refused = false;
+              return afterRelease.run;
+            }),
+          ),
+      };
+      return withHarness({ ...setup, db }, { server }, (h) =>
+        Effect.gen(function* () {
+          yield* h.require("idp", machineIdp);
+          yield* h.require("service", exchangingService(grant));
+          const original = yield* h.connected(idpClient);
+          const replacement = yield* h.connected(idpClient);
+          const account = yield* h.connected({ ...serviceClient, subjectAccount: original.id });
+          afterRelease.run = h
+            .connected({
+              ...serviceClient,
+              subjectAccount: replacement.id,
+              reconnectAccount: account.id,
+            })
+            .pipe(Effect.andThen(h.advance(61 * second)), Effect.orDie);
+          service.refuseNext = true;
+          yield* h.advance(61 * second);
+          expect(yield* fieldsOf(h.resolve(account.id))).toEqual({ access_token: "for_subject_2" });
+          expect(
+            h.requestsTo(serviceTokenUrl).map(({ form }) => form[subjectParameter[grant]]),
+          ).toEqual(["subject_1", "subject_1", "subject_2", "subject_2"]);
+          expect(service.subjects).toBe(2);
+        }),
+      );
+    },
+    { setup: setupDb, runs: 2 },
   ),
 
   "refused-exchange-waits-for-subject-account": property(

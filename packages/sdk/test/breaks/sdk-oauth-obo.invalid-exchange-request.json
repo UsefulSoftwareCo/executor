@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Ignoring the RFC 8693 response for a stale token fails the exchange even when a new subject token would work."
+}

@@ -1,0 +1,10 @@
+diff --git a/packages/sdk/src/implementation/oauth-protocol.ts b/packages/sdk/src/implementation/oauth-protocol.ts
+--- a/packages/sdk/src/implementation/oauth-protocol.ts
++++ b/packages/sdk/src/implementation/oauth-protocol.ts
+@@ -857,5 +857,5 @@
+  */
+ export const invalidExchangeRequest = (stage: TokenStage, error: OAuthProtocolFailed) =>
+-  stage === "tokenExchange" && error.status === 400 && error.providerError === "invalid_request";
++  stage === "tokenExchange" && error.status === 400 && error.providerError === "invalid_grant";
+
+ /**

@@ -870,6 +870,14 @@ const subjectGrants = {
 } as const;
 export type OboGrantType = keyof typeof subjectGrants;
 export const subjectGrantStage = (grant: OboGrantType) => subjectGrants[grant].stage;
+
+/**
+ * RFC 8693 §2.2.2 uses invalid_request for both a refused subject token and a malformed
+ * exchange. A fresh subject token may help once, but this code alone never ends a grant.
+ */
+export const invalidExchangeRequest = (stage: TokenStage, error: OAuthProtocolFailed) =>
+  stage === "tokenExchange" && error.status === 400 && error.providerError === "invalid_request";
+
 /**
  * RFC 8693 §3: the subject token type a token exchange sends unless the method declares one,
  * which is the type of the subject account's token it presents.

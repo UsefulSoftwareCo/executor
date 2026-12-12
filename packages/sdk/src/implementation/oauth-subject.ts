@@ -25,11 +25,13 @@ import {
 import type { StoredAccount } from "../contracts/storage.ts";
 import { lockedAccount, ownedAccount } from "./accounts.ts";
 import { query, type Query } from "./database.ts";
-import type {
-  JwtBearerInput,
-  OAuthProtocol,
-  TokenAnswer,
-  TokenExchangeInput,
+import {
+  invalidExchangeRequest,
+  subjectGrantStage,
+  type JwtBearerInput,
+  type OAuthProtocol,
+  type TokenAnswer,
+  type TokenExchangeInput,
 } from "./oauth-protocol.ts";
 import type { AccountUseRefused, CredentialPurpose } from "./oauth.ts";
 import type { AccountCredential } from "./provider.ts";
@@ -452,7 +454,9 @@ export const makeOAuthSubject = ({
       const supplied = yield* readSubjectToken(lookup);
       return yield* exchangeToken(protocol, exchange, supplied.token).pipe(
         Effect.catchIf(
-          (error) => error.reason === "invalid_grant",
+          (error) =>
+            error.reason === "invalid_grant" ||
+            invalidExchangeRequest(subjectGrantStage(exchange.grant), error),
           (refusal) =>
             replacedSubjectToken(lookup, supplied).pipe(
               Effect.catchTag("SubjectTokenRefused", () => Effect.fail(refusal)),
