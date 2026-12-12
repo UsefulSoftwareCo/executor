@@ -102,6 +102,7 @@ export interface AppInvocation {
 }
 
 export interface AppCapabilities {
+  readonly skillChunk?: (text: string) => Promise<void>;
   readonly load: () => Promise<LoadedWorkerBuild>;
   readonly elicit: Callback | null;
   readonly controls: Callback | null;
@@ -508,6 +509,7 @@ export const makeAppRunner = (host: AppRunnerHost) => {
     code: () => Promise<WorkerBundle>,
     options: {
       readonly body: string;
+      readonly skillChunk?: AppCapabilities["skillChunk"];
       readonly headers: Readonly<Record<string, string>>;
       readonly globalOutbound: Fetcher | null;
       readonly elicit: Callback | null;
@@ -655,7 +657,7 @@ export const makeAppRunner = (host: AppRunnerHost) => {
             );
           },
         );
-        return yield* attempt(() => call.result(), options.explain).pipe(
+        return yield* attempt(() => call.result(options.skillChunk), options.explain).pipe(
           options.waiting,
           Effect.withSpan("runtime.app.rpc.result"),
         );
@@ -883,6 +885,7 @@ export const makeAppRunner = (host: AppRunnerHost) => {
         const reply = yield* start(name, load, {
           body,
           headers: grouped,
+          skillChunk: capabilities.skillChunk,
           globalOutbound: host.outbound(invocation.app, invocation.hostApi),
           elicit: capabilities.elicit,
           controls: capabilities.controls,

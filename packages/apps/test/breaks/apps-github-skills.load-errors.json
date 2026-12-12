@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Treating an all-invalid publication as empty hides the invalid document path and reports a successful load."
+}

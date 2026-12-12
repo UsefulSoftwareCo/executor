@@ -40,6 +40,26 @@ const Named = Schema.Struct({ name: Schema.String });
 
 const appPath = (api: ApiDriver, app: string) => `${api.base}/apps/${app}`;
 
+const largeCatalog = `import { defineApp, dynamicSkills } from "apps";
+
+export default defineApp({}, {
+  dynamicSkills: dynamicSkills({
+    list: () => [{
+      name: "atlas",
+      description: "An illustrated guide",
+      files: [
+        { path: "SKILL.md", content: "See [the appendix](appendix.md)." },
+        ...Array.from({ length: 10 }, (_, i) => ({
+          path: "chapter-" + i + ".md",
+          content: "Chapter — " + i + '""\\r\\n'.repeat(475_000),
+        })),
+        { path: "appendix.md", content: "The last page 📖" },
+      ],
+    }],
+  }),
+});
+`;
+
 const skillsBody = (api: ApiDriver) =>
   Effect.gen(function* () {
     const version = yield* frameworkVersion(api);
@@ -77,6 +97,20 @@ const skillsBody = (api: ApiDriver) =>
     const unknown = yield* api.request("GET", `${appPath(api, app)}/skills/farewell`);
     yield* answers(unknown, 404);
     expect((yield* decoded(unknown, Tagged))._tag).toBe("AppSkillNotFound");
+
+    const atlas = yield* deployNew(api, "Atlas", appSource(version, { index: largeCatalog }));
+    const page = yield* api.request(
+      "GET",
+      `${appPath(api, atlas.id)}/skills/atlas?file=appendix.md`,
+    );
+    yield* answers(page, 200);
+    const appendix = yield* decoded(
+      page,
+      Schema.Struct({ content: Schema.String, files: Schema.Array(Schema.String) }),
+    );
+    expect(appendix.content).toBe("The last page 📖");
+    expect(appendix.files).toHaveLength(12);
+    expect(appendix.files).toContain("chapter-9.md");
   });
 
 for (const declaration of [skills.local, skills.cloud, skills.selfHost])

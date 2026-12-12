@@ -1,6 +1,58 @@
 import type { Invariant } from "./contracts/test.ts";
 
 export const invariants = {
+  "apps-skill-catalog-cache-oversized-entry": {
+    file: "packages/apps/test/skill-catalog-cache.test.ts",
+    rule: "A single skill larger than a cache entry can be loaded and read again from the app cache with every file intact.",
+    whyNoSurface:
+      "The API returns the same content whether the app fetched a publication again or read the cached one. Only the app can observe its upstream requests and the size of each cache operation.",
+    imports: [
+      "../src/skills.ts",
+      "./skill-cache.ts",
+      "@executor-js/app-cache/contracts",
+      "node:crypto",
+    ],
+  },
+  "apps-skill-catalog-cache-oversized-batch": {
+    file: "packages/apps/test/skill-catalog-cache.test.ts",
+    rule: "A catalog larger than a cache read batch can be loaded in bounded batches and read offline with its original contents.",
+    whyNoSurface:
+      "The API returns the same content whether the app fetched a publication again or read the cached one. Only the app can observe its upstream requests and the size of each cache operation.",
+    imports: [
+      "../src/skills.ts",
+      "./skill-cache.ts",
+      "@executor-js/app-cache/contracts",
+      "node:crypto",
+    ],
+  },
+  "apps-skill-frontmatter-compatibility": {
+    file: "packages/apps/test/github-skills.test.ts",
+    rule: "The fileSkill parser preserves the full document and normalizes optional nested metadata and tool lists to the portable string fields.",
+    whyNoSurface:
+      "The app author receives normalized metadata before publishing a skill. A reader can only observe the fields the author chose to publish.",
+    imports: ["../src/skills.ts", "./skill-cache.ts", "node:crypto", "node:zlib"],
+  },
+  "apps-github-skills-large-catalog": {
+    file: "packages/apps/test/github-skills.test.ts",
+    rule: "A GitHub publication within the text and file budgets retains every text reference and reports each omitted binary or invalid skill by path.",
+    whyNoSurface:
+      "The loader runs inside app code. Its omission callback, raw response cancellation and byte accounting are observable only to the app author.",
+    imports: ["../src/skills.ts", "./skill-cache.ts", "node:crypto", "node:zlib"],
+  },
+  "apps-github-skills-transfer-budget": {
+    file: "packages/apps/test/github-skills.test.ts",
+    rule: "A cold GitHub read counts Git responses and skipped file bytes against one transfer budget, including when an app cache is supplied.",
+    whyNoSurface:
+      "Only the app author controls the cache and observes which fetch responses contributed to the loader failure.",
+    imports: ["../src/skills.ts", "./skill-cache.ts", "node:crypto", "node:zlib"],
+  },
+  "apps-github-skills-load-errors": {
+    file: "packages/apps/test/github-skills.test.ts",
+    rule: "An entirely invalid GitHub publication names the failed document, and a failed HTTP request never yields a partial publication.",
+    whyNoSurface:
+      "Only app code can distinguish the typed loader failures before the app converts them to a host error.",
+    imports: ["../src/skills.ts", "./skill-cache.ts", "node:crypto", "node:zlib"],
+  },
   "apps-build-publishes-without-a-half-written-dist": {
     file: "ci/test/apps-build-publish.test.ts",
     rule: "The apps build writes a complete build into a scratch directory beside dist and brings it into dist file by file, each file moved over its place in one rename and a file whose bytes are already identical left alone, and only then removes what the new build no longer has; so after every step each file in dist holds the old build's bytes or the new one's, a file both builds have is never missing, and the end is exactly the new build.",

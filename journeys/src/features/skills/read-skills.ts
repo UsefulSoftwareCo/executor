@@ -103,8 +103,10 @@ export const feature: Feature = {
     {
       id: "api-read",
       outcome: "works",
-      observed: "The API lists an app's skills and returns each one's files.",
-      proof: "The files match what the app's Skills tab shows.",
+      observed:
+        "The API lists an app's skills and reads linked files in dynamic catalogs up to 20 MB of text.",
+      proof:
+        "The bundle matches the packaged files and the last link in a large dynamic catalog returns its exact text.",
       surfaces: ["local-api", "cloud-api", "self-host-api"],
     },
   ],

@@ -2609,8 +2609,8 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `unknown-skill` refuses: Reading a skill or file that does not exist says it is unavailable.
 - behavior `unknown-skill` proof: No other skill's text is returned.
 - behavior `unknown-skill` only on: `mcp`, `cli`, `local-web`, `cloud-web`, `self-host-web`
-- behavior `api-read` works: The API lists an app's skills and returns each one's files.
-- behavior `api-read` proof: The files match what the app's Skills tab shows.
+- behavior `api-read` works: The API lists an app's skills and reads linked files in dynamic catalogs up to 20 MB of text.
+- behavior `api-read` proof: The bundle matches the packaged files and the last link in a large dynamic catalog returns its exact text.
 - behavior `api-read` only on: `local-api`, `cloud-api`, `self-host-api`
 
 ## tools.browse-tools
