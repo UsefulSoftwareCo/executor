@@ -70,6 +70,7 @@ GET /api/organizations/:organization/apps/:app/webhook-sources  200 application/
 GET /api/organizations/:organization/apps/:app/webhook-sources  200 application/json[].id: string (minLength 1)
 GET /api/organizations/:organization/apps/:app/webhook-sources  200 application/json[].label: string
 GET /api/organizations/:organization/apps/:app/webhook-sources  200 application/json[].owner: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/webhook-sources  200 application/json[].providerName: string
 GET /api/organizations/:organization/apps/:app/webhook-sources  200 application/json[].reconciledDeployment?: string (pattern "^dpl_[\\s\\S]+$") | null
 GET /api/organizations/:organization/apps/:app/webhook-sources  200 application/json[].reconciledVersion?: string (pattern "^dpl_[\\s\\S]+$") | null
 GET /api/organizations/:organization/apps/:app/webhook-sources  200 application/json[].revision: integer (minimum -9007199254740991, maximum 9007199254740991)
