@@ -2257,10 +2257,24 @@ export const proxy = <R = never>(
           ? Effect.succeed(undefined)
           : Effect.gen(function* () {
               const called = yield* calledRevision;
-              const listedRevision =
+              let listedRevision =
                 called === undefined ? undefined : yield* listedRevisionOf(remoteName(name));
-              if (listedRevision !== undefined && listedRevision !== called)
-                return changedSinceListed(name);
+              if (listedRevision !== undefined && listedRevision !== called) {
+                // #2667: the caller's stored listing can lag the host's freshened
+                // revision forever — critically for app-scope accounts, where
+                // describe/call read scope `user:<id>` (callerScope keys on
+                // Session.current whenever options.http is set) but freshen
+                // updates scope `app`. Re-list once through remoteTools (which
+                // re-runs keepListed under the caller's scope) and re-check
+                // before failing, so an upstream schema change recovers on the
+                // next call instead of failing permanently. The in-memory
+                // listing cache may still serve the stale answer within
+                // LISTING_FRESH_FOR_MS; only fail if still mismatched after.
+                yield* remoteTools.pipe(Effect.ignore);
+                listedRevision = yield* listedRevisionOf(remoteName(name));
+                if (listedRevision !== undefined && listedRevision !== called)
+                  return changedSinceListed(name);
+              }
               const sent = yield* Parts.withProvided(options.provided, args);
               return yield* remoteCall(remoteName(name), sent);
             }).pipe(
