@@ -38,6 +38,7 @@ import {
   Stream,
 } from "effect";
 import { McpClient, McpProtocol, McpSchema } from "effect/ai";
+import { Base64 } from "effect/encoding";
 import { KeyValueStore } from "effect/persistence";
 import {
   HttpClient,
@@ -166,6 +167,29 @@ const withinDeadline =
           ),
       }),
     );
+
+/**
+ * The `Mcp-Name` header 2026-07-28 requires on the requests that name one tool, prompt or
+ * resource, with a value that is not plain ASCII sent as Base64. `effect/ai` keeps its own copy
+ * of this encoding private.
+ */
+const nameHeader = (
+  method: string,
+  params: Readonly<Record<string, unknown>>,
+): Readonly<Record<string, string>> => {
+  const name =
+    method === "tools/call" || method === "prompts/get"
+      ? params["name"]
+      : method === "resources/read"
+        ? params["uri"]
+        : undefined;
+  if (typeof name !== "string") return {};
+  const plain =
+    /^[\x20-\x7e]*$/u.test(name) &&
+    name.trim() === name &&
+    !(name.startsWith("=?base64?") && name.endsWith("?="));
+  return { "mcp-name": plain ? name : `=?base64?${Base64.encode(name)}?=` };
+};
 
 const remoteAnswerBytes = Number(remoteMaxMessageBytes);
 
@@ -1274,6 +1298,7 @@ const remoteClient = <R>(
             accept: "application/json, text/event-stream",
             "mcp-protocol-version": "2026-07-28",
             "mcp-method": method,
+            ...nameHeader(method, params),
           }),
           HttpClientRequest.bodyText(
             JSON.stringify({

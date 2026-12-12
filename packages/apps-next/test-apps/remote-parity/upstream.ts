@@ -5,6 +5,7 @@
  * records every request it receives, and a tool may ask the client something mid-call.
  */
 import { Effect } from "effect";
+import { McpServer } from "effect/ai";
 import { HttpClient, type HttpClientRequest, HttpClientResponse } from "effect/http";
 
 export type Transport = "2026-07-28" | "2025-11-25" | "sse";
@@ -224,6 +225,13 @@ const openStream = (changed: () => void) => {
   };
 };
 
+/** The `params` field that `Mcp-Name` must repeat, for the methods 2026-07-28 requires it on. */
+const namedBy: Readonly<Record<string, string>> = {
+  "tools/call": "name",
+  "prompts/get": "name",
+  "resources/read": "uri",
+};
+
 export const upstream = (options: UpstreamOptions) => {
   const url = new URL(options.url ?? "https://remote.example.test/mcp");
   const received: Array<Received> = [];
@@ -326,6 +334,21 @@ export const upstream = (options: UpstreamOptions) => {
             },
           }),
           { headers: { "content-type": "application/json" } },
+        );
+      const named = namedBy[method];
+      if (
+        named !== undefined &&
+        McpServer.decodeNameHeader(request.headers["mcp-name"] ?? "") !==
+          ((message["params"] ?? {}) as Json)[named]
+      )
+        return respond(
+          request,
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: message["id"],
+            error: { code: -32020, message: "Mcp-Name header does not match request parameters" },
+          }),
+          { status: 400, headers: { "content-type": "application/json" } },
         );
       const answered = await answerOf(message, undefined);
       const listing =

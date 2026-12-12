@@ -182,6 +182,22 @@ for (const transport of transports) {
   );
 }
 
+it.effect("2026-07-28: a URI that is not plain ASCII reaches the remote's Mcp-Name encoded", () =>
+  Effect.gen(function* () {
+    const { test } = yield* started({ transport: "2026-07-28" });
+    const uri = "notes://pages/日本語";
+    const read = yield* rpc(
+      test,
+      "resources/read",
+      { uri },
+      `=?base64?${Buffer.from(uri, "utf8").toString("base64")}?=`,
+    );
+    expect(read.result?.["contents"]).toEqual([
+      { uri, mimeType: "text/plain", text: `contents of ${uri}` },
+    ]);
+  }).pipe(Effect.scoped),
+);
+
 it.effect(
   "2025-11-25: prompts, templates and resources share one session with the caller's calls, opened once",
   () =>
