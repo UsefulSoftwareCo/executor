@@ -4,14 +4,14 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 
 | Surface         | Behaviors | With a journey | Blocked | Without |
 | --------------- | --------- | -------------- | ------- | ------- |
-| `local-web`     | 136       | 107            | 23      | 6       |
-| `cloud-web`     | 222       | 129            | 88      | 5       |
-| `self-host-web` | 195       | 115            | 75      | 5       |
+| `local-web`     | 137       | 107            | 23      | 7       |
+| `cloud-web`     | 224       | 130            | 88      | 6       |
+| `self-host-web` | 196       | 115            | 75      | 6       |
 | `local-api`     | 27        | 19             | 7       | 1       |
-| `cloud-api`     | 39        | 19             | 9       | 11      |
+| `cloud-api`     | 40        | 19             | 9       | 12      |
 | `self-host-api` | 25        | 17             | 7       | 1       |
 | `desktop`       | 36        | 0              | 1       | 35      |
-| `cli`           | 77        | 61             | 13      | 3       |
+| `cli`           | 78        | 62             | 13      | 3       |
 | `mcp`           | 25        | 23             | 2       | 0       |
 | `docs`          | 4         | 0              | 0       | 4       |
 | `marketing`     | 11        | 0              | 1       | 10      |
@@ -36,6 +36,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.connect-from-link/connect-from-link` (works): journey `connect-from-link.connect`
 - `accounts.connect-from-link/expired-link` (refuses): blocked: a connection link expires on the Local process's wall clock, which no journey controls; needs a clock seam for the Local process, or a lab option to start Local with a short link lifetime
 - `accounts.connect-oauth/cancelled-at-service` (refuses): journey `connect-oauth.cancelled`
+- `accounts.connect-oauth/choose-sign-in-site` (works): none
 - `accounts.connect-oauth/desktop-return` (works): blocked: no desktop driver; the sign-in must start from the desktop app
 - `accounts.connect-oauth/ended-sign-in` (refuses): journey `connect-oauth.ended`
 - `accounts.connect-oauth/oauth-client-details` (works): journey `connect-oauth.sign-in`
@@ -176,6 +177,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.connect-from-link/connect-from-link` (works): journey `hosted-account-link.connect-cloud`
 - `accounts.connect-oauth/another-user-started-it` (refuses): journey `hosted-account-link.other-user-cloud`
 - `accounts.connect-oauth/cancelled-at-service` (refuses): journey `hosted-connect-oauth.cancelled-cloud`
+- `accounts.connect-oauth/choose-sign-in-site` (works): none
 - `accounts.connect-oauth/ended-sign-in` (refuses): journey `hosted-connect-oauth.ended-cloud`
 - `accounts.connect-oauth/oauth-client-details` (works): journey `hosted-connect-oauth.details-cloud`
 - `accounts.connect-oauth/sign-in-at-service` (works): journey `hosted-oauth.sign-in-cloud`
@@ -342,6 +344,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `publishing.publish/name-in-another-scope` (refuses): journey `hosted-publish.other-scope`
 - `publishing.publish/only-admins-publish` (refuses): journey `hosted-publish.member-cloud`
 - `publishing.publish/publish-commit` (works): journey `hosted-publish.publish`
+- `publishing.publish/reopen-shows-latest-files` (works): journey `hosted-publish.reopen-after-fix`
 - `publishing.signed-packages/agent-prompt` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
 - `publishing.signed-packages/claim-custom-domain` (works): blocked: needs a public HTTPS domain whose /.well-known/atproto-did the Cloud under test fetches; Cloud fetches only public HTTPS origins and the lab has no stand-in domain it reaches, so verifying, refusing and removing a claimed domain are proven by the package registry's custom-domain invariants, which serve each domain's /.well-known/atproto-did from a stand-in HTTP client
 - `publishing.signed-packages/domain-mismatch` (refuses): blocked: needs a public HTTPS domain whose /.well-known/atproto-did the Cloud under test fetches; Cloud fetches only public HTTPS origins and the lab has no stand-in domain it reaches, so verifying, refusing and removing a claimed domain are proven by the package registry's custom-domain invariants, which serve each domain's /.well-known/atproto-did from a stand-in HTTP client
@@ -401,6 +404,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.connect-from-link/connect-from-link` (works): journey `hosted-account-link.connect-self-host`
 - `accounts.connect-oauth/another-user-started-it` (refuses): journey `hosted-account-link.other-user-self-host`
 - `accounts.connect-oauth/cancelled-at-service` (refuses): journey `hosted-connect-oauth.cancelled-self-host`
+- `accounts.connect-oauth/choose-sign-in-site` (works): none
 - `accounts.connect-oauth/ended-sign-in` (refuses): journey `hosted-connect-oauth.ended-self-host`
 - `accounts.connect-oauth/oauth-client-details` (works): journey `hosted-connect-oauth.details-self-host`
 - `accounts.connect-oauth/sign-in-at-service` (works): journey `hosted-oauth.sign-in-self-host`
@@ -642,6 +646,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `publishing.signed-packages/publisher-identity` (works): none
 - `publishing.signed-packages/remove-custom-domain` (works): blocked: needs a public HTTPS domain whose /.well-known/atproto-did the Cloud under test fetches; Cloud fetches only public HTTPS origins and the lab has no stand-in domain it reaches, so verifying, refusing and removing a claimed domain are proven by the package registry's custom-domain invariants, which serve each domain's /.well-known/atproto-did from a stand-in HTTP client
 - `publishing.signed-packages/removed-organization` (refuses): none
+- `publishing.signed-packages/skill-listing-limit` (refuses): none
 - `publishing.signed-packages/unclaimed-domain` (refuses): none
 - `publishing.signed-packages/version-immutable` (refuses): none
 - `publishing.signed-packages/yank-version` (works): none
@@ -772,6 +777,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `publishing.signed-packages/invalid-domain` (refuses): journey `cli-sign-in.signed-package-cloud`
 - `publishing.signed-packages/publisher-identity` (works): journey `cli-sign-in.signed-package-cloud`
 - `publishing.signed-packages/remove-custom-domain` (works): blocked: needs a public HTTPS domain whose /.well-known/atproto-did the Cloud under test fetches; Cloud fetches only public HTTPS origins and the lab has no stand-in domain it reaches, so verifying, refusing and removing a claimed domain are proven by the package registry's custom-domain invariants, which serve each domain's /.well-known/atproto-did from a stand-in HTTP client
+- `publishing.signed-packages/skill-listing-limit` (refuses): journey `cli-sign-in.signed-package-cloud`
 - `sign-in.cli-sign-in/apps-command-no-sign-in-host` (refuses): journey `cli-sign-in.apps-no-sign-in-host`
 - `sign-in.cli-sign-in/apps-use-login` (works): journey `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`
 - `sign-in.cli-sign-in/apps-without-sign-in` (refuses): journey `cli-sign-in.no-sign-in-cloud`, `cli-sign-in.no-sign-in-self-host`

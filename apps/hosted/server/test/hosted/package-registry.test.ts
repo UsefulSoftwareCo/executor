@@ -70,12 +70,16 @@ const packageApp = (
     });
     const params = { organization, app: app.id };
     const workspace = yield* api.appManagement.source({ params });
-    const commit = (body: string, at: string) =>
+    const commit = (body: string, at: string, extraFiles: ReadonlyArray<TextFile> = []) =>
       api.appManagement.source({ params }).pipe(
         Effect.flatMap((current) =>
           api.appManagement.commit({
             params,
-            payload: { expected: current.revision.commit, files: files(body, at), message: body },
+            payload: {
+              expected: current.revision.commit,
+              files: [...files(body, at), ...extraFiles],
+              message: body,
+            },
           }),
         ),
         Effect.map((committed) => committed.revision.commit),
@@ -239,6 +243,32 @@ tests(declarations, {
         {},
       );
       expect(service.body.id).toBe(published.attestation?.issuer);
+    }),
+  "publish-version-reports-skill-limit": () =>
+    Effect.gen(function* () {
+      if (hostedProduct() !== "cloud") return;
+      const { host, api, params, name, commit } = yield* packageApp("skills", "1.0.0");
+      const path = "skills/ops/guide.md";
+      const oversized = yield* commit("add skills", "1.0.0", [
+        { path: "skills/ops/SKILL.md", content: "---\nname: ops\ndescription: Operations\n---\n" },
+        { path, content: "é".repeat(32 * 1024) + "!" },
+      ]);
+      const error = yield* api.appManagement
+        .publishVersion({ params, payload: { commit: oversized } })
+        .pipe(Effect.flip);
+      expect(error).toMatchObject({
+        _tag: "PackageRegistryError",
+        reason: "skill-listing-limit",
+        skillLimit: { kind: "file-bytes", path },
+        message: `Reduce ${path} to 64 KiB or less, or move it outside the skill directory.`,
+      });
+      const listing = yield* getJson(
+        host,
+        Schema.Array(Schema.Struct({ name: Schema.String })),
+        "/api/registry/explore",
+        { name },
+      );
+      expect(listing.body).toEqual([]);
     }),
   "new-format-icon-over-atproto": () =>
     Effect.gen(function* () {

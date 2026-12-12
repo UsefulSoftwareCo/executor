@@ -859,9 +859,27 @@ const metadataLocations = (
       ];
 };
 
+// external: HighLevel's MCP metadata advertises these scopes, but its consent page rejects the whole request.
+const highLevelMcp = "https://services.leadconnectorhq.com/mcp";
+const rejectedHighLevelScopes = new Set([
+  "wallet.readonly",
+  "emails/templates.readonly",
+  "emails/templates.write",
+  "emails/campaigns.readonly",
+  "emails/campaigns.write",
+  "emails/stats.readonly",
+  "files.readonly",
+  "socialplanner/comments.readonly",
+  "socialplanner/comments.write",
+]);
+
 /** RFC 9728 names the resource's scopes `scopes_supported`; Ahrefs uses `scopes_provided`. */
-const resourceScopes = (metadata: OAuthResource | undefined) =>
-  metadata?.scopes_supported ?? metadata?.scopes_provided;
+const resourceScopes = (metadata: OAuthResource | undefined) => {
+  const scopes = metadata?.scopes_supported ?? metadata?.scopes_provided;
+  return metadata?.resource === highLevelMcp || metadata?.resource === highLevelMcp + "/"
+    ? scopes?.filter((scope) => !rejectedHighLevelScopes.has(scope))
+    : scopes;
+};
 
 const unusableReason = (failed: OAuthProtocolFailed) =>
   Match.value(failed.reason).pipe(
@@ -1353,7 +1371,9 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
       if (issuer === undefined)
         return yield* new OAuthProtocolFailed({ reason: "invalid_response" });
       const issuerUrl = yield* secureUrl(issuer);
-      const scopes = new Set(method.scopes ?? read.scopes ?? resourceScopes(found) ?? []);
+      const requested = method.scopes ?? read.scopes;
+      const selected = requested ?? resourceScopes(found);
+      const scopes = new Set(selected);
       const { server, audienceFromScopes, document } = yield* resolveIssuer(
         issuerUrl,
         found !== undefined,
@@ -1379,10 +1399,7 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
             : audienceFromScopes
               ? ("inferred_scope_audience" as const)
               : ("metadata" as const);
-      const advertised =
-        method.scopes === undefined &&
-        read.scopes === undefined &&
-        resourceScopes(found) !== undefined;
+      const advertised = requested === undefined && selected !== undefined;
       const settings = {
         server,
         scopes: [...scopes],

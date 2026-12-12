@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A refused oversize version leaves its package declaration in the public repository."
+}

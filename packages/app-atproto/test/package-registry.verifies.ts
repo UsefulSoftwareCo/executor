@@ -32,6 +32,16 @@ export default {
       title: "one registry resolves another's hosted packages through its XRPC and DID routes",
       invariant: "hosted-packages-federate-over-xrpc",
     },
+    "complete-skill-listings": {
+      title:
+        "a signed pack lists every supported skill and companion, all readable over public HTTP",
+      invariant: "package-complete-skill-listings",
+    },
+    "oversize-skills-refused-before-publish": {
+      title:
+        "skill and version byte budgets refuse oversize publishes without writing partial records",
+      invariant: "package-skill-budgets-before-publish",
+    },
     "previews-served-while-published": {
       title:
         "a published preview is served sandboxed under its CID while a public version shows it, and not after it is yanked",

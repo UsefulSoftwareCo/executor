@@ -1801,12 +1801,33 @@ export const invariants = {
       "The listing shows only in the hosted Publish dialog, which a journey sees for one fixture app at a time; these rules need many source shapes and a deployed build. The test runs the SDK's real publication readiness over real app storage in a real database, with a stand-in build that declares the icon its app's icon.ts names.",
     imports: ["../testing/listing-icon.ts"],
   },
+  "publication-readiness-reports-full-skill-listing": {
+    file: "packages/app-management/test/publication-listing.test.ts",
+    rule: "Publication readiness lists every valid skill regardless of count. Preview and publish both report an oversize skill file with its path and how to fix it.",
+    whyNoSurface:
+      "A stand-in registry lets the test distinguish a refusal during readiness from any attempt to write the publication.",
+    imports: ["../testing/listing-icon.ts", "@executor-js/sdk/core"],
+  },
   "publication-readiness-reports-packed-screenshots": {
     file: "packages/app-management/test/publication-listing.test.ts",
     rule: "The screenshots publication readiness reports are the ones a registry packs: those package.json's executor.screenshots names, in its order, else the PNG, WebP and JPEG images under ui/public/screenshots/ in path order; only files that exist, at most five, each at most 2 MB.",
     whyNoSurface:
       "The listing shows only in the hosted Publish dialog, which a journey sees for one fixture app at a time; these rules need many source shapes and a deployed build. The test runs the SDK's real publication readiness over real app storage in a real database, with a stand-in build that declares the icon its app's icon.ts names.",
     imports: ["../testing/listing-icon.ts"],
+  },
+  "highlevel-mcp-advertised-scopes": {
+    file: "packages/sdk/test/oauth-resource-scopes.test.ts",
+    rule: "HighLevel MCP sign-in omits the nine permissions rejected by its consent page only when taking scopes from its resource metadata. Declared scopes, challenge scopes and other resources keep their own permissions.",
+    whyNoSurface:
+      "A local stand-in has a different resource identifier. The protocol test supplies the real resource address through an in-memory HTTP client and compares the resulting sign-in URLs.",
+    imports: ["../src/implementation/oauth-protocol.ts"],
+  },
+  "account-form-distinguishes-oauth-options": {
+    file: "packages/ui/test/account-form-labels.test.ts",
+    rule: "The account form labels each OAuth option with its OAuth host when there are several. If methods share a host, the label names the method too. OAuth options come first and keep their method keys.",
+    whyNoSurface:
+      "The test exercises the connect form's option mapping directly to cover different hosts, shared hosts and single-option providers without launching an OAuth service for each declaration.",
+    imports: ["../src/contracts/credentials.ts"],
   },
   "publish-listing-prompt-names-missing-parts": {
     file: "packages/ui/test/publish-listing.test.ts",
@@ -1938,7 +1959,7 @@ export const invariants = {
   },
   "federated-packages-verified-end-to-end": {
     file: "packages/app-atproto/test/package-registry.test.ts",
-    rule: "A package on another registry or ATProto PDS resolves only when its handle names the DID and the DID document names the handle back, every record's CID and Ed25519 signature verify with the DID document's keys, and the bundle's bytes hash to the CID and integrity the version names, and the resolved bundle URL is the publisher's own PDS getBlob, which serves those bytes; a tampered blob, record or alias is refused, and a package view lists a version only once its record verifies.",
+    rule: "A package on another registry or ATProto PDS resolves only when its handle names the DID and the DID document names the handle back, every record's CID and Ed25519 signature verify with the DID document's keys, and the bundle's bytes hash to the CID and integrity the version names, and the resolved bundle URL is the publisher's own PDS getBlob, which serves those bytes; a tampered blob, record or alias is refused, and a package view lists a version only once its record verifies. A newer release with more than 64 skills or companion files does not break resolution of an older pinned release.",
     whyNoSurface:
       "A hostile external PDS cannot be stood up behind a deployed Cloud from a test, and Cloud fetches only public HTTPS origins; the federated reader is exercised against in-process PDS stand-ins injected as its HTTP client.",
     imports: [
@@ -1959,6 +1980,42 @@ export const invariants = {
     rule: "One Executor registry resolves another Executor registry's hosted packages using only that registry's public HTTP routes: the host's /.well-known/atproto-did for the handle, /publishers/:id/did.json for the DID document, and com.atproto.repo.getRecord, listRecords and com.atproto.sync.getBlob for records and the bundle, with the same CID and integrity the publishing registry returned, and a bundle URL on the publishing registry that serves the bundle's bytes. Every version a registry publishes, up to the longest SemVer, resolves through /api/registry/resolve, also behind a >= range.",
     whyNoSurface:
       "Two separate Clouds are not started for one test; the rule is that the routes one registry serves are enough for another to verify its packages, shown by serving one registry's routes as the other's HTTP client.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "package-complete-skill-listings": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "Signed skill metadata keeps all valid skills and UTF-8 companions, even past 64 of either. Explore lists them in order, the file route serves their full contents, and a federated reader verifies the same metadata. Invalid UTF-8 companions are omitted and the description is an excerpt.",
+    whyNoSurface:
+      "Proving that the same metadata is signed, federates and points to every listed file needs two registries and their HTTP routes together.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "package-skill-budgets-before-publish": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "An oversize skill file, path, skill index or version record is refused before writing a package, version, attestation or blob. A refused update leaves the prior version visible. The exact skill metadata and signed version byte limits publish, and the signed record fits the federated listRecords HTTP response retrieved through its cursor.",
+    whyNoSurface:
+      "Public HTTP can prove that a rejected listing is absent but cannot show an orphaned blob or a partially written private record.",
     imports: [
       "../src/contracts/lexicons.ts",
       "../src/contracts/registry.ts",
