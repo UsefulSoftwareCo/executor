@@ -1961,6 +1961,7 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
       redirectUri?: string | undefined;
       resource?: string | undefined;
       scopes?: readonly string[] | undefined;
+      scopeSeparator?: string | undefined;
       tokenRequestFormat?: OAuthTokenRequestFormat | undefined;
       tokenResponse?: OAuthTokenResponse | undefined;
     }) =>
@@ -1971,7 +1972,7 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
             ...(input.redirectUri === undefined ? {} : { redirect_uri: input.redirectUri }),
             ...(input.scopes === undefined || input.scopes.length === 0
               ? {}
-              : { scope: input.scopes.join(" ") }),
+              : { scope: input.scopes.join(input.scopeSeparator ?? " ") }),
             ...(input.resource === undefined ? {} : { resource: input.resource }),
           };
           return processTokenResponse(

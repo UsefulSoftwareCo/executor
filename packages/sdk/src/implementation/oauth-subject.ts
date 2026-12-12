@@ -186,6 +186,7 @@ type ExchangeTarget = {
   readonly server: { readonly token_endpoint: string };
   readonly client: { readonly client_id: string };
   readonly scopes: ReadonlyArray<string>;
+  readonly scopeSeparator?: string | undefined;
   readonly resource?: string | undefined;
   readonly subjectTokenField: OAuthSubjectTokenField;
 } & (
@@ -209,6 +210,7 @@ const exchangeTarget = (exchange: ExchangeTarget) =>
     exchange.server.token_endpoint,
     exchange.client.client_id,
     exchange.scopes.toSorted(),
+    exchange.scopes.length > 1 ? (exchange.scopeSeparator ?? " ") : null,
     exchange.resource ?? null,
     exchange.subjectTokenField,
     ...(exchange.grant === "token_exchange"

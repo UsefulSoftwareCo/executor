@@ -44,6 +44,11 @@ export default {
         "a new subject account binding, another subject account or a moved token endpoint needs a browser",
       invariant: "oauth-obo-subject-account-consent",
     },
+    "scope-encoding": {
+      title:
+        "a refresh uses the approved scope separator and changing it requires browser confirmation",
+      invariant: "oauth-obo-scope-encoding",
+    },
     "consent-names-token-endpoint-shown": {
       title:
         "a new or changed binding is saved only when the connect names the token endpoint it resolves as the one the person was shown, and a connect that names another is refused",

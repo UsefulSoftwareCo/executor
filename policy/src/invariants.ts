@@ -1916,6 +1916,13 @@ export const invariants = {
       "A browser always gives consent, so only a caller without one meets the refusal, and no journey can move a method's token endpoint between two connects.",
     imports: ["../src/contracts/oauth.ts", "./oauth-obo-harness.ts"],
   },
+  "oauth-obo-scope-encoding": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "Changing the separator between scopes changes what the service receives and requires fresh browser consent. Until then a refresh sends the same scope parameter as the approved exchange.",
+    whyNoSurface:
+      "Only the token endpoint sees how the requested scopes are encoded on an exchange and its refresh.",
+    imports: ["./oauth-obo-harness.ts"],
+  },
   "oauth-obo-consent-names-token-endpoint-shown": {
     file: "packages/sdk/test/oauth-obo.test.ts",
     rule: "A connect from a browser that binds a subject account, or changes a binding, and names no token endpoint as shown, or another than the one the method resolves to, fails with subject_token_endpoint_untrusted before any exchange; so does one whose form showed the endpoint the method had before it moved. A reconnect that changes nothing but names another endpoint than the method resolves to fails the same way with or without a browser, and one that names none completes.",

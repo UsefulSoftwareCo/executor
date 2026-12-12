@@ -728,6 +728,50 @@ tests(declarations, {
     { setup: setupDb, runs: 2 },
   ),
 
+  "scope-encoding": property(
+    { grant: OboGrant },
+    ({ grant }, { setup }) => {
+      const server: TokenServer = ({ url }) =>
+        url === idpTokenUrl
+          ? issued({ access_token: "user" })
+          : issued({ access_token: "service", refresh_token: "renew", expires_in: 600 });
+      const service = (scopeSeparator: string) =>
+        providerDefinition("service", {
+          obo: oauthMethod({
+            grant,
+            tokenUrl: serviceTokenUrl,
+            tokenEndpointAuthMethod: "client_secret_basic",
+            scopes: ["api:read", "files:read"],
+            scopeSeparator,
+          }),
+        });
+      return withHarness(setup, { server }, (h) =>
+        Effect.gen(function* () {
+          yield* h.require("idp", machineIdp);
+          yield* h.require("service", service(","));
+          const subject = yield* h.connected(idpClient);
+          const account = yield* h.connected({ ...serviceClient, subjectAccount: subject.id });
+          const reconnect = { ...serviceClient, reconnectAccount: account.id };
+          yield* h.require("service", service(" "));
+          expect(yield* connectOutcome(h.connect({ ...reconnect, browserConsent: false }))).toBe(
+            "subject_token_endpoint_untrusted",
+          );
+          expect(h.requestsTo(serviceTokenUrl)).toHaveLength(1);
+          yield* h.advance(11 * minute);
+          yield* h.resolve(account.id);
+          expect(h.requestsTo(serviceTokenUrl).map(({ form }) => form["scope"])).toEqual([
+            "api:read,files:read",
+            "api:read,files:read",
+          ]);
+          expect(h.requests.at(-1)?.form["grant_type"]).toBe("refresh_token");
+          expect(yield* connectOutcome(h.connect(reconnect))).toBe("completed");
+          expect(h.requests.at(-1)?.form["scope"]).toBe("api:read files:read");
+        }),
+      );
+    },
+    { setup: setupDb, runs: 2 },
+  ),
+
   "consent-names-token-endpoint-shown": property(
     { grant: OboGrant },
     ({ grant }, { setup }) => {
