@@ -1909,6 +1909,13 @@ export const invariants = {
       "Data steps run only from Cloud's background job and host startup; no surface starts one or shows its outcomes. The test runs the step through the real data step runner and journal over a real database, against deployments recorded with the real apps-host storage; only the redeploy is a stand-in, since a real one needs the app host's worker build.",
     imports: ["../testing/apps-host-contract-rebuild.ts"],
   },
+  "openapi-document-redirects": {
+    file: "packages/apps/test/openapi-source.test.ts",
+    rule: "The OpenAPI document loader follows at most three redirects on the original origin and releases intermediate response bodies.",
+    whyNoSurface:
+      "Only the app author’s fetch implementation observes the redirect hops, cancellation and request signal while discovering tools.",
+    imports: ["../src/openapi.ts"],
+  },
   "openapi-json-text-ascii-and-same-value": {
     file: "packages/apps/test/document-text.test.ts",
     rule: "A document collected from its decoded chunks, however its bytes were split, is JSON exactly when its own text starts with `{` after whitespace; a JSON document whose non-ASCII characters are few enough that escaping them shrinks its text below two bytes per character is collected as ASCII text that parses to exactly the value its own text parses to, and any other document is collected unchanged.",

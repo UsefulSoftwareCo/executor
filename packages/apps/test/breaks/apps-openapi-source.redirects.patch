@@ -1,0 +1,13 @@
+diff --git a/packages/apps/src/implementation/openapi-source.ts b/packages/apps/src/implementation/openapi-source.ts
+index 857616c1..8006d3d3 100644
+--- a/packages/apps/src/implementation/openapi-source.ts
++++ b/packages/apps/src/implementation/openapi-source.ts
+@@ -424,7 +424,7 @@ const parseYaml = (text: string): unknown => {
+   return JSON.parse(JSON.stringify(parseYamlStrictly(text)));
+ };
+
+-const documentRedirects = new Set([301, 302, 303, 307, 308]);
++const documentRedirects = new Set([301, 302, 303, 307]);
+ const maxDocumentRedirects = 3;
+
+ /** Only public schema downloads follow redirects. Each hop uses the loader's fetch and lifetime. */
