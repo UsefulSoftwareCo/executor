@@ -1,6 +1,13 @@
 import type { Invariant } from "./contracts/test.ts";
 
 export const invariants = {
+  "mcp-import-explicit-oauth": {
+    file: "packages/catalog/test/mcp-import-oauth.test.ts",
+    rule: "A custom MCP import that requests OAuth wires a per-user account if OAuth is advertised; the default still allows anonymous tools and an explicit OAuth request never silently downgrades.",
+    whyNoSurface:
+      "An in-process server fixture controls the anonymous discovery and OAuth metadata independently, including metadata availability changes without relying on a third-party server.",
+    imports: ["../src/contracts/imports.ts", "../src/implementation/custom.ts", "effect/http"],
+  },
   "apps-skill-catalog-cache-oversized-entry": {
     file: "packages/apps/test/skill-catalog-cache.test.ts",
     rule: "A single skill larger than a cache entry can be loaded and read again from the app cache with every file intact.",

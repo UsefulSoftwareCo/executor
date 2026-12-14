@@ -8,7 +8,12 @@ import { applyMcpUrlDefaults } from "./overrides.ts";
 export const generateCustomApp = (input: CustomAppInput, host: CatalogHost) => {
   const url = applyMcpUrlDefaults(input.url);
   return generateMcpApp(
-    { name: input.name, url, oauthDiscoveryUrl: url === input.url ? undefined : input.url },
+    {
+      name: input.name,
+      url,
+      oauthDiscoveryUrl: url === input.url ? undefined : input.url,
+      requireOAuth: input.requireOAuth,
+    },
     host,
   ).pipe(setupRecovery(customSetupRecovery), catalogStage("custom"));
 };
