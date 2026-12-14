@@ -1,0 +1,16 @@
+diff --git a/packages/sdk/src/implementation/webhook-sources.ts b/packages/sdk/src/implementation/webhook-sources.ts
+index aa74e872..683f7f30 100644
+--- a/packages/sdk/src/implementation/webhook-sources.ts
++++ b/packages/sdk/src/implementation/webhook-sources.ts
+@@ -382,10 +382,7 @@ export const makeWebhookSources = (
+                     }),
+                   );
+                 }),
+-              ).pipe(
+-                Effect.catchTag("AppNotFound", () => Effect.void),
+-                Effect.orDie,
+-              ),
++              ).pipe(Effect.orDie),
+       );
+     }).pipe(
+       Effect.withSpan("sdk.webhooks.reconcileSource", {

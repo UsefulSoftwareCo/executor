@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "When releasing a webhook source's lease turns the missing app into a defect, the background sweep stops, so the source linked to another app afterwards is never set up and stays pending."
+}

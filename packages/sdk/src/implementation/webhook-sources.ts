@@ -382,7 +382,10 @@ export const makeWebhookSources = (
                     }),
                   );
                 }),
-              ).pipe(Effect.orDie),
+              ).pipe(
+                Effect.catchTag("AppNotFound", () => Effect.void),
+                Effect.orDie,
+              ),
       );
     }).pipe(
       Effect.withSpan("sdk.webhooks.reconcileSource", {
