@@ -1,0 +1,10 @@
+- 'menu "Account: <person>"':
+  - text: <person>
+  - separator
+  - menuitem "Account settings"
+  - group "Theme":
+    - menuitemradio "System" [checked]
+    - menuitemradio "Light"
+    - menuitemradio "Dark"
+  - separator
+  - menuitem "Sign out"

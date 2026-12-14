@@ -1,0 +1,10 @@
+- 'menu "Account: Lab Administrator"':
+  - text: Lab Administrator person@example.com
+  - separator
+  - menuitem "Account settings"
+  - group "Theme":
+    - menuitemradio "System" [checked]
+    - menuitemradio "Light"
+    - menuitemradio "Dark"
+  - separator
+  - menuitem "Sign out"

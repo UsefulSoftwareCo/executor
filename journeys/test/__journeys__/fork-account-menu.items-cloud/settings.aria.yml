@@ -1,0 +1,49 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "executor":
+    - /url: /
+  - button "Search"
+  - navigation "Main navigation":
+    - link "Profile":
+      - /url: /account/profile?organization=<team-slug>
+    - link "Security":
+      - /url: /account/security?organization=<team-slug>
+    - link "Tokens":
+      - /url: /account/tokens?organization=<team-slug>
+  - link "Docs":
+    - /url: http://<loopback>/docs/
+  - link "Source repository":
+    - /url: https://github.com/ashutoshpw/executor
+  - link "Star on GitHub":
+    - /url: https://github.com/ashutoshpw/executor
+  - button "Get support"
+  - link "Back to <team>":
+    - /url: /org/<team-slug>/apps
+  - 'button "Account: <person>"': <person>
+- main:
+  - heading "Profile" [level=1]
+  - paragraph: How you appear across every organization.
+  - heading "Name" [level=2]
+  - text: Shown to members of your organizations.
+  - textbox "Name": <person-handle>
+  - paragraph: Suggested from your email. Save to use it.
+  - button "Save"
+  - heading "Email" [level=2]
+  - text: Used for sign-in and invitations.
+  - textbox "Email": <person>
+  - paragraph: Changing it needs a code from your current and new email.
+  - button "Change email"
+  - heading "Organizations" [level=2]
+  - text: Where you are a member. Everything else in Executor lives inside one of these.
+  - list "Your organizations":
+    - listitem:
+      - text: <team>
+      - link "Open":
+        - /url: /org/<team-slug>/apps
+  - heading "Delete account" [level=2]
+  - text: Your sign-in methods, sessions, passkeys, API keys and MCP connections are deleted, with your personal accounts and their saved credentials.
+  - list "What happens to your organizations":
+    - listitem: <team> Deleted, with everything in it
+  - button "Delete account"
+  - paragraph: This cannot be undone.

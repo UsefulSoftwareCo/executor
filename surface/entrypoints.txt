@@ -215,7 +215,7 @@ http cloud GET /api/registry/resolve  publishing.signed-packages
 http cloud GET /api/registry/skill/*  not a feature, asset: A published version's static skill Markdown files served under the bundle's CID for a listing's skill reader; publishing.signed-packages is the feature.
 http cloud GET /api/registry/source  publishing.app-directory
 http cloud GET /api/user/removal  profile.delete-account
-http cloud GET /api/viewer  organizations.switch-organization, profile.profile
+http cloud GET /api/viewer  organizations.switch-organization, profile.fork-account-menu, profile.profile
 http cloud GET /app-auth  apps.app-ui
 http cloud GET /apps/*  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
 http cloud GET /assets/*  not a feature, asset: Static files of the website, docs and dashboard.
@@ -743,7 +743,7 @@ http self-host GET /api/registry/file  publishing.fork-own-catalog
 http self-host GET /api/registry/icon  not a feature, asset: A listing's icon as an image, read from the server's public registry; publishing.fork-own-catalog is the feature.
 http self-host GET /api/registry/source  publishing.fork-own-catalog
 http self-host GET /api/self-host/update  install.self-host-update
-http self-host GET /api/viewer  organizations.switch-organization, profile.profile
+http self-host GET /api/viewer  organizations.switch-organization, profile.fork-account-menu, profile.profile
 http self-host GET /app-auth  apps.app-ui
 http self-host GET /git/:owner/:repo/info/refs  apps.source
 http self-host GET /health  not a feature, health: Server identity and health checks.
@@ -842,7 +842,7 @@ mcp search  tools.executor-app, tools.find-and-call
 mcp skills  skills.read-skills
 web cloud /  organizations.switch-organization
 web cloud /account  profile.profile
-web cloud /account/profile  profile.delete-account, profile.profile
+web cloud /account/profile  profile.delete-account, profile.fork-account-menu, profile.profile
 web cloud /account/security  profile.passkeys, profile.sessions
 web cloud /account/tokens  profile.tokens
 web cloud /app-auth  apps.app-ui
@@ -1022,7 +1022,7 @@ web marketing /setup-prompt.md  install.agent-readable-site
 web marketing /terms  not a feature, content: Marketing pages that present Executor with no product behavior.
 web self-host /  organizations.switch-organization
 web self-host /account  profile.profile
-web self-host /account/profile  profile.profile
+web self-host /account/profile  profile.fork-account-menu, profile.profile
 web self-host /account/security  profile.sessions
 web self-host /account/tokens  profile.tokens
 web self-host /app-auth  apps.app-ui

@@ -12,7 +12,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `install`       | 15        | 0    | 2            | 0         | 13      |
 | `sign-in`       | 25        | 0    | 20           | 3         | 2       |
 | `organizations` | 30        | 0    | 21           | 0         | 9       |
-| `profile`       | 21        | 0    | 14           | 0         | 7       |
+| `profile`       | 22        | 0    | 15           | 0         | 7       |
 | `billing`       | 5         | 0    | 2            | 0         | 3       |
 | `apps`          | 75        | 5    | 60           | 0         | 10      |
 | `publishing`    | 44        | 3    | 12           | 10        | 19      |
@@ -24,7 +24,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `connections`   | 21        | 0    | 16           | 0         | 5       |
 | `activity`      | 24        | 0    | 21           | 0         | 3       |
 | `desktop`       | 33        | 0    | 0            | 0         | 33      |
-| all             | 429       | 12   | 278          | 13        | 126     |
+| all             | 430       | 12   | 279          | 13        | 126     |
 
 ## Entrypoints
 
@@ -493,6 +493,7 @@ The green result stands on 7 known defects. A test answers each one's smallest c
 - `profile.email-preferences/unsubscribe` (works; cloud-web): neither
 - `profile.email-preferences/invalid-link` (refuses; cloud-web): journey `email-preferences.invalid-cloud (cloud-web)`
 - `profile.email-preferences/save-fails` (fails; cloud-web): neither
+- `profile.fork-account-menu/menu-items` (works; cloud-web, self-host-web): journey `fork-account-menu.items-cloud (cloud-web)`, `fork-account-menu.items-self-host (self-host-web)`
 - `profile.passkeys/add-passkey` (works; cloud-web): journey `passkeys.add-cloud (cloud-web)`
 - `profile.passkeys/enrollment-prompt` (works; cloud-web): journey `passkeys.prompt-cloud (cloud-web)`
 - `profile.passkeys/enrollment-fails` (fails; cloud-web): journey `passkeys.refused-cloud (cloud-web)`
@@ -1074,7 +1075,7 @@ The green result stands on 7 known defects. A test answers each one's smallest c
 - `http cloud GET /api/registry/skill/*`: neither
 - `http cloud GET /api/registry/source`: test `hosted-registry-cors.public-reads-allow-other-origins`
 - `http cloud GET /api/user/removal`: feature journey `delete-account.preview-cloud`, `delete-account.sole-owner-cloud`
-- `http cloud GET /api/viewer`: feature journey `profile.organizations-cloud`, `profile.rename-cloud`, `profile.rename-self-host`, `switch-organization.no-access-cloud`, `switch-organization.no-access-self-host`, `switch-organization.no-org-self-host`, `switch-organization.switch-cloud`; test `hosted-api-conformance.declared-responses-only`
+- `http cloud GET /api/viewer`: feature journey `fork-account-menu.items-cloud`, `fork-account-menu.items-self-host`, `profile.organizations-cloud`, `profile.rename-cloud`, `profile.rename-self-host`, `switch-organization.no-access-cloud`, `switch-organization.no-access-self-host`, `switch-organization.no-org-self-host`, `switch-organization.switch-cloud`; test `hosted-api-conformance.declared-responses-only`
 - `http cloud GET /app-auth`: feature journey `api-runtime.data-cloud`, `api-runtime.data-local`, `api-runtime.data-self-host`
 - `http cloud GET /apps/*`: neither
 - `http cloud GET /assets/*`: neither
@@ -1608,7 +1609,7 @@ The green result stands on 7 known defects. A test answers each one's smallest c
 - `http self-host GET /api/registry/icon`: neither
 - `http self-host GET /api/registry/source`: feature journey `fork-catalog-skills.public-registry`, `fork-catalog-skills.unknown-listing`
 - `http self-host GET /api/self-host/update`: neither
-- `http self-host GET /api/viewer`: feature journey `profile.organizations-cloud`, `profile.rename-cloud`, `profile.rename-self-host`, `switch-organization.no-access-cloud`, `switch-organization.no-access-self-host`, `switch-organization.no-org-self-host`, `switch-organization.switch-cloud`; test `hosted-api-conformance.declared-responses-only`
+- `http self-host GET /api/viewer`: feature journey `fork-account-menu.items-cloud`, `fork-account-menu.items-self-host`, `profile.organizations-cloud`, `profile.rename-cloud`, `profile.rename-self-host`, `switch-organization.no-access-cloud`, `switch-organization.no-access-self-host`, `switch-organization.no-org-self-host`, `switch-organization.switch-cloud`; test `hosted-api-conformance.declared-responses-only`
 - `http self-host GET /app-auth`: feature journey `api-runtime.data-cloud`, `api-runtime.data-local`, `api-runtime.data-self-host`
 - `http self-host GET /git/:owner/:repo/info/refs`: feature journey `api-apps.commit-cloud`, `api-apps.commit-local`, `api-apps.commit-self-host`, `cli-sign-in.clone-cloud`, `cli-sign-in.clone-self-host`, `hosted-app.source-cloud`, `hosted-app.source-self-host`, `source.cli-files`, `source.cli-history`, `source.commit`, `source.out`, `source.stale-commit`, `source.web-files`, `source.web-history`
 - `http self-host GET /health`: test `hosted-api-conformance.declared-responses-only`
@@ -1716,7 +1717,7 @@ The green result stands on 7 known defects. A test answers each one's smallest c
 
 - `web cloud /`: feature journey `switch-organization.no-access-cloud`, `switch-organization.no-access-self-host`, `switch-organization.no-org-self-host`, `switch-organization.switch-cloud`
 - `web cloud /account`: feature journey `profile.organizations-cloud`, `profile.rename-cloud`, `profile.rename-self-host`
-- `web cloud /account/profile`: feature journey `delete-account.preview-cloud`, `delete-account.sole-owner-cloud`, `profile.organizations-cloud`, `profile.rename-cloud`, `profile.rename-self-host`
+- `web cloud /account/profile`: feature journey `delete-account.preview-cloud`, `delete-account.sole-owner-cloud`, `fork-account-menu.items-cloud`, `fork-account-menu.items-self-host`, `profile.organizations-cloud`, `profile.rename-cloud`, `profile.rename-self-host`
 - `web cloud /account/security`: feature journey `passkeys.add-cloud`, `passkeys.prompt-cloud`, `passkeys.refused-cloud`, `sessions.sign-out-cloud`, `sessions.sign-out-self-host`
 - `web cloud /account/tokens`: feature journey `tokens.expiry-self-host`, `tokens.manage-self-host`, `tokens.old-url-self-host`
 - `web cloud /app-auth`: feature journey `api-runtime.data-cloud`, `api-runtime.data-local`, `api-runtime.data-self-host`
@@ -1908,7 +1909,7 @@ The green result stands on 7 known defects. A test answers each one's smallest c
 
 - `web self-host /`: feature journey `switch-organization.no-access-cloud`, `switch-organization.no-access-self-host`, `switch-organization.no-org-self-host`, `switch-organization.switch-cloud`
 - `web self-host /account`: feature journey `profile.organizations-cloud`, `profile.rename-cloud`, `profile.rename-self-host`
-- `web self-host /account/profile`: feature journey `profile.organizations-cloud`, `profile.rename-cloud`, `profile.rename-self-host`
+- `web self-host /account/profile`: feature journey `fork-account-menu.items-cloud`, `fork-account-menu.items-self-host`, `profile.organizations-cloud`, `profile.rename-cloud`, `profile.rename-self-host`
 - `web self-host /account/security`: feature journey `sessions.sign-out-cloud`, `sessions.sign-out-self-host`
 - `web self-host /account/tokens`: feature journey `tokens.expiry-self-host`, `tokens.manage-self-host`, `tokens.old-url-self-host`
 - `web self-host /app-auth`: feature journey `api-runtime.data-cloud`, `api-runtime.data-local`, `api-runtime.data-self-host`

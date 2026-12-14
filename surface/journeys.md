@@ -5,8 +5,8 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | Surface         | Behaviors | With a journey | Blocked | Without |
 | --------------- | --------- | -------------- | ------- | ------- |
 | `local-web`     | 137       | 107            | 23      | 7       |
-| `cloud-web`     | 246       | 149            | 91      | 6       |
-| `self-host-web` | 218       | 134            | 78      | 6       |
+| `cloud-web`     | 247       | 150            | 91      | 6       |
+| `self-host-web` | 219       | 135            | 78      | 6       |
 | `local-api`     | 32        | 22             | 9       | 1       |
 | `cloud-api`     | 52        | 30             | 10      | 12      |
 | `self-host-api` | 40        | 30             | 9       | 1       |
@@ -346,6 +346,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `profile.email-preferences/invalid-link` (refuses): journey `email-preferences.invalid-cloud`
 - `profile.email-preferences/save-fails` (fails): blocked: needs a way for a journey to make saving the email preference fail; the lab has no fault seam for the hosted products, and the product shows this only when that request fails
 - `profile.email-preferences/unsubscribe` (works): blocked: the only unsubscribe link Executor signs is in the welcome email, which Cloud sends from a job that runs every five minutes on its wall clock; the lab cannot run that job on demand, and waiting for it would pass the five-minute limit
+- `profile.fork-account-menu/menu-items` (works): journey `fork-account-menu.items-cloud`
 - `profile.passkeys/add-passkey` (works): journey `passkeys.add-cloud`
 - `profile.passkeys/enrollment-fails` (fails): journey `passkeys.refused-cloud`
 - `profile.passkeys/enrollment-prompt` (works): journey `passkeys.prompt-cloud`
@@ -579,6 +580,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `organizations.switch-organization/no-access` (refuses): journey `switch-organization.no-access-self-host`
 - `organizations.switch-organization/no-organization-on-instance` (refuses): journey `switch-organization.no-org-self-host`
 - `organizations.switch-organization/switch` (works): blocked: map and product disagree: self-host never offers creating an organization (OrganizationEntry and the shell pass allowCreate false) and first-run setup makes the only one, so no person can belong to two organizations through the product
+- `profile.fork-account-menu/menu-items` (works): journey `fork-account-menu.items-self-host`
 - `profile.profile/change-name` (works): journey `profile.rename-self-host`
 - `profile.profile/organizations-listed` (works): blocked: product defect: nobody can tell when a new organisation is ready: the proof opens the organization's Apps page, which shows the default app only once its background install lands, and right after setup can settle on No apps available and never update
 - `profile.profile/organizations-unavailable` (fails): blocked: needs a way for a journey to make loading your organizations fail; the lab has no fault seam for the hosted products, and the product shows this only when that request fails

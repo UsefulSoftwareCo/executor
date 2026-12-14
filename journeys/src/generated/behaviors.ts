@@ -304,6 +304,7 @@ export const behaviorIds = [
   "profile.email-preferences/invalid-link",
   "profile.email-preferences/save-fails",
   "profile.email-preferences/unsubscribe",
+  "profile.fork-account-menu/menu-items",
   "profile.passkeys/add-passkey",
   "profile.passkeys/enrollment-fails",
   "profile.passkeys/enrollment-prompt",

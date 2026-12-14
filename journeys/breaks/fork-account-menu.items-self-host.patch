@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/web/src/implementation/components/auth.tsx b/apps/hosted/web/src/implementation/components/auth.tsx
+index 9a26ba36a..98bbd000b 100644
+--- a/apps/hosted/web/src/implementation/components/auth.tsx
++++ b/apps/hosted/web/src/implementation/components/auth.tsx
+@@ -214,6 +214,7 @@ export function SessionMenu({
+           </DropdownMenuLabel>
+           <DropdownMenuSeparator />
+           {settings}
++          {settings}
+           <div className="flex min-h-9 items-center justify-between gap-2 py-1 pr-1 pl-2 text-[13px]">
+             <span aria-hidden>Theme</span>
+             <DropdownMenuRadioGroup

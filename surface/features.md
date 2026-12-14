@@ -18,11 +18,11 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 
 ## Counts
 
-- features: 79
-- behaviors: 429
+- features: 80
+- behaviors: 430
 - features on `local-web`: 35
-- features on `cloud-web`: 58
-- features on `self-host-web`: 52
+- features on `cloud-web`: 59
+- features on `self-host-web`: 53
 - features on `local-api`: 29
 - features on `cloud-api`: 28
 - features on `self-host-api`: 29
@@ -2306,6 +2306,21 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `invalid-link` proof: The email preference is unchanged.
 - behavior `save-fails` fails: When the preference cannot be saved, the page says so and to try again.
 - behavior `save-fails` proof: The page does not claim the address is unsubscribed.
+
+## profile.fork-account-menu
+
+- title: Account menu
+- summary: Open the account menu at the bottom of the sidebar to reach Account settings, choose a theme or sign out.
+- surfaces: `cloud-web`, `self-host-web`
+- reach `cloud-web` 1: Sidebar › Account menu
+- reach `cloud-web` 1 web-route: `/account/profile`
+- reach `cloud-web` 1 http: `GET /api/viewer`
+- reach `self-host-web` 1: Sidebar › Account menu
+- reach `self-host-web` 1 web-route: `/account/profile`
+- reach `self-host-web` 1 http: `GET /api/viewer`
+- behavior `menu-items` works: The account menu shows your name and email, Account settings once, a Theme choice of System, Light and Dark, and Sign out.
+- behavior `menu-items` proof: Account settings opens your profile.
+- behavior `menu-items` only on: `cloud-web`, `self-host-web`
 
 ## profile.passkeys
 

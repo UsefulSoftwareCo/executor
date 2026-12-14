@@ -19,6 +19,7 @@ import * as editSkills from "./edit-skills.ts";
 import * as execute from "./execute.ts";
 import * as executorApp from "./executor-app.ts";
 import * as findAndCall from "./find-and-call.ts";
+import * as forkAccountMenu from "./fork-account-menu.ts";
 import * as forkCatalogSkills from "./fork-catalog-skills.ts";
 import * as forkFiles from "./fork-files.ts";
 import * as forkFilesWeb from "./fork-files-web.ts";
@@ -251,6 +252,7 @@ export const journeys: ReadonlyArray<Journey> = [
   ),
   ...Object.values(forkFilesWeb).flatMap((pair) => [pair.selfHost, pair.cloud]),
   ...Object.values(forkInsightsWeb).flatMap((pair) => [pair.selfHost, pair.cloud]),
+  ...Object.values(forkAccountMenu).flatMap((pair) => [pair.selfHost, pair.cloud]),
   ...seamJourneys,
   ...apiJourneys,
   ...hostedPeopleJourneys,
