@@ -214,15 +214,8 @@ export function SessionMenu({
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
           {settings}
-          <DropdownMenuItem asChild className="min-h-9 cursor-pointer p-2 text-[13px]">
-            <Link to="/account/profile" search={{ organization }}>
-              <HugeiconsIcon icon={Settings05Icon} strokeWidth={2} size={16} aria-hidden />
-              Account settings
-            </Link>
-          </DropdownMenuItem>
           <div className="flex min-h-9 items-center justify-between gap-2 py-1 pr-1 pl-2 text-[13px]">
             <span aria-hidden>Theme</span>
-            {}
             <DropdownMenuRadioGroup
               aria-label="Theme"
               className="flex items-center gap-0.5 rounded-full border p-0.5"
