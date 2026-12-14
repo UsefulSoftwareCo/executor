@@ -13,7 +13,9 @@ import { WebhookCallbackParams } from "../contracts/webhooks.ts";
 const refused = (refusal: "body-too-large" | "invalid-response-body") =>
   Effect.annotateCurrentSpan("executor.webhook.refusal", refusal);
 
-export const webhookCallback = (executor: Executor) =>
+export const webhookCallback = (executor: {
+  readonly webhooks: Pick<Executor["webhooks"], "deliver">;
+}) =>
   Effect.gen(function* () {
     const { appId, subscriptionId } = yield* HttpRouter.schemaPathParams(WebhookCallbackParams);
     const incoming = yield* HttpServerRequest.HttpServerRequest;
@@ -53,7 +55,13 @@ export const webhookCallback = (executor: Executor) =>
       Effect.tapError(() => refused("invalid-response-body")),
     );
     const providerHeaders: Record<string, string> = {};
-    for (const name of ["webhook-allowed-origin", "webhook-allowed-rate", "retry-after", "allow"]) {
+    for (const name of [
+      "webhook-allowed-origin",
+      "webhook-allowed-rate",
+      "retry-after",
+      "allow",
+      "x-hook-secret",
+    ]) {
       const value = response.headers[name];
       if (value !== undefined) providerHeaders[name] = value;
     }

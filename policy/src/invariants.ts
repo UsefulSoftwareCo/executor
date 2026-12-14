@@ -1874,6 +1874,13 @@ export const invariants = {
       "A local stand-in has a different resource identifier. The protocol test supplies the real resource address through an in-memory HTTP client and compares the resulting sign-in URLs.",
     imports: ["../src/implementation/oauth-protocol.ts"],
   },
+  "webhook-callback-returns-handshake-headers": {
+    file: "packages/sdk/test/webhook-response-headers.test.ts",
+    rule: "The webhook callback answers the service with the X-Hook-Secret header the app's handler returned, so Asana's registration handshake succeeds. Other app headers such as Set-Cookie stay dropped, and the callback's own security headers are kept.",
+    whyNoSurface:
+      "Asana checks the echoed secret while its create webhook call is still open, and no stand-in service speaks that handshake. The test calls the real callback route with a handler that echoes the secret and reads the response the service would get.",
+    imports: ["../src/implementation/webhook-http.ts"],
+  },
   "account-form-distinguishes-oauth-options": {
     file: "packages/ui/test/account-form-labels.test.ts",
     rule: "The account form labels each OAuth option with its OAuth host when there are several. If methods share a host, the label names the method too. OAuth options come first and keep their method keys.",
