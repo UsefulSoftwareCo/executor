@@ -51,7 +51,7 @@ const LinkRecord = Schema.Struct({
 });
 type LinkRecord = typeof LinkRecord.Type;
 
-const signIn = (executor: Executor, owner: OwnerId, account: AccountId) =>
+export const signIn = (executor: Executor, owner: OwnerId, account: AccountId) =>
   executor.accounts
     .signIn({ owner, account })
     .pipe(

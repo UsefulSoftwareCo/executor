@@ -283,6 +283,12 @@ GET /api/organizations/:organization/resources  200 application/json.accounts[].
 GET /api/organizations/:organization/resources  200 application/json.accounts[].provider.definition: closed object
 GET /api/organizations/:organization/resources  200 application/json.accounts[].provider.id: string (pattern "^prv_[\\s\\S]+$")
 GET /api/organizations/:organization/resources  200 application/json.accounts[].provider: closed object
+GET /api/organizations/:organization/resources  200 application/json.accounts[].signIn: closed object | closed object
+GET /api/organizations/:organization/resources  200 application/json.accounts[].signIn|1.reconnectAt: string | null
+GET /api/organizations/:organization/resources  200 application/json.accounts[].signIn|1.state: "saved"
+GET /api/organizations/:organization/resources  200 application/json.accounts[].signIn|1: closed object
+GET /api/organizations/:organization/resources  200 application/json.accounts[].signIn|2.state: "reconnect" | "unavailable"
+GET /api/organizations/:organization/resources  200 application/json.accounts[].signIn|2: closed object
 GET /api/organizations/:organization/resources  200 application/json.accounts[]: closed object
 GET /api/organizations/:organization/resources  200 application/json.apps: Array<closed object>
 GET /api/organizations/:organization/resources  200 application/json.apps[].access.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.

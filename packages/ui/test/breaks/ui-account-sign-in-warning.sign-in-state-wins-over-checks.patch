@@ -1,0 +1,14 @@
+diff --git a/packages/ui/src/contracts/dashboard.ts b/packages/ui/src/contracts/dashboard.ts
+--- a/packages/ui/src/contracts/dashboard.ts
++++ b/packages/ui/src/contracts/dashboard.ts
+@@ -162,9 +162,7 @@
+ export const accountSignInWarning = (account: AccountSummary, now = Date.now()) =>
+   account.signIn?.state === "unavailable"
+     ? ("unavailable" as const)
+-    : accountNeedsSignIn(account, now)
+-      ? ("reconnect" as const)
+-      : undefined;
++    : undefined;
+ export const currentAccountCheck = (account: AccountSummary, app: AppId) => {
+   const check = account.health?.apps.find((entry) => entry.app === app)?.check;
+   return check?.current === true ? check : undefined;

@@ -1888,6 +1888,13 @@ export const invariants = {
       "The prompt is text copied to the clipboard; a journey can press Copy prompt but reads no clipboard, and the dialog shows only the button. The test runs the dialog's own prompt builder over listings of both versions.",
     imports: ["@executor-js/ui/contracts/publish-listing"],
   },
+  "accounts-list-sign-in-state-over-health": {
+    file: "packages/ui/test/account-sign-in-warning.test.ts",
+    rule: "The accounts list warns about an account whose sign-in is unavailable, needs reconnecting, or has passed its reconnect time, and shows no health dot for it, whatever its last health check said. An account with a saved sign-in that has not expired gets no warning.",
+    whyNoSurface:
+      "An access token with no refresh token needs real time to pass before it expires, and the lab's OAuth stand-in cannot issue a token that expires during a journey. The test runs the accounts list's own warning rule over each sign-in state.",
+    imports: ["@executor-js/ui/contracts/dashboard", "@executor-js/sdk/core"],
+  },
   "publish-listing-prompt-reviews-a-complete-listing": {
     file: "packages/ui/test/publish-listing.test.ts",
     rule: "When a listing has every part, the Publish dialog's agent prompt says what it already has and asks the agent to review it, naming no fixes.",

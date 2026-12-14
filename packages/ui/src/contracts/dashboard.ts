@@ -159,6 +159,12 @@ export const accountNeedsSignIn = (account: AccountSummary, now = Date.now()) =>
   (account.signIn?.state === "saved" &&
     account.signIn.reconnectAt !== null &&
     account.signIn.reconnectAt.getTime() <= now);
+export const accountSignInWarning = (account: AccountSummary, now = Date.now()) =>
+  account.signIn?.state === "unavailable"
+    ? ("unavailable" as const)
+    : accountNeedsSignIn(account, now)
+      ? ("reconnect" as const)
+      : undefined;
 export const currentAccountCheck = (account: AccountSummary, app: AppId) => {
   const check = account.health?.apps.find((entry) => entry.app === app)?.check;
   return check?.current === true ? check : undefined;
