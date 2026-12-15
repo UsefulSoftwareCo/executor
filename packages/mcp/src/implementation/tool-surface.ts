@@ -8,6 +8,7 @@ import { ExecutionResultMeta } from "../contracts/execute.ts";
 import type { ClientFamily, ToolMode } from "../contracts/tool-mode.ts";
 import { accountLabels, discoveryAccounts } from "./accounts.ts";
 import { toolPath } from "./execute.ts";
+import { truncateWholeCharacters as cut } from "./truncate.ts";
 
 export const builtinToolNames: ReadonlyArray<string> = [
   "skills",
@@ -116,9 +117,6 @@ const claim = (base: string, used: Set<string>, collision: string) => {
 };
 
 const oneLine = (text: string) => text.replace(/\s+/gu, " ").trim();
-
-const cut = (text: string, characters: number) =>
-  text.length <= characters ? text : `${text.slice(0, characters - 1)}…`;
 
 export const operationPath = (slug: string, operation: string) =>
   CodeMode.toolExpression(`${slug}.${toolPath(operation)}`);

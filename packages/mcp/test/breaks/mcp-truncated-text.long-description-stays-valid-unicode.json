@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a description is cut by UTF-16 code units, a cut between the halves of an emoji leaves a lone surrogate in tools/list, which strict JSON decoders such as Rust's serde_json refuse, so the client cannot read the tool list."
+}

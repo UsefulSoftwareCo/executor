@@ -1573,6 +1573,13 @@ export const invariants = {
       "Client families feed analytics attributes and the consent page's defaults, neither of which a product response states for an arbitrary client name.",
     imports: ["@executor-js/mcp/tool-mode"],
   },
+  "mcp-truncated-text-valid-unicode": {
+    file: "packages/mcp/test/truncated-text.test.ts",
+    rule: "Text the MCP surface shortens to a limit, such as a direct tool's description, a search result's summary or an error message, ends in … after whole characters only: a cut that would fall between the two halves of a surrogate pair drops the whole character, so the text stays valid Unicode.",
+    whyNoSurface:
+      "Surface apps describe their tools in short ASCII text; only a description longer than the limit with an emoji or other astral character at the cut shows a split pair.",
+    imports: ["../src/implementation/tool-surface.ts", "@executor-js/sdk/core"],
+  },
   "mcp-tool-surface-legacy-unchanged": {
     file: "packages/mcp/test/tool-surface.test.ts",
     rule: "Legacy mode, an executor-cli client under optimized, a grant with no apps of its own, and a grant whose app list cannot be read receive exactly the generic tools, their original descriptions, and the host's own instructions unchanged, from initialize and from a sessionless 2026-07-28 server/discover, and cannot call a router by name.",

@@ -41,6 +41,7 @@ import {
   type FailureSite,
 } from "./diagnostics.ts";
 import { nearest } from "./suggestions.ts";
+import { truncateWholeCharacters as cut } from "./truncate.ts";
 import { withOperationSpan } from "./telemetry.ts";
 import type { McpAppAccounts } from "../contracts/targets.ts";
 import {
@@ -437,8 +438,6 @@ const signature = (schemas: RenderedSchemas) =>
     return computed;
   });
 
-const cut = (text: string, characters: number) =>
-  text.length <= characters ? text : `${text.slice(0, characters - 1)}…`;
 const summary = (tool: AppTool) =>
   cut(
     tool.description
