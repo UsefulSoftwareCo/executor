@@ -1867,6 +1867,13 @@ export const invariants = {
       "The listing shows only in the hosted Publish dialog, which a journey sees for one fixture app at a time; these rules need many source shapes and a deployed build. The test runs the SDK's real publication readiness over real app storage in a real database, with a stand-in build that declares the icon its app's icon.ts names.",
     imports: ["../testing/listing-icon.ts"],
   },
+  "secretless-registration-is-public-client": {
+    file: "packages/sdk/test/oauth-registration.test.ts",
+    rule: "A dynamic registration that answers a client_id with no client_secret and no token_endpoint_auth_method is used as a public client when the server's metadata lists no client authentication methods and the app configured none. A registration that issues a secret keeps the requested method, a server that lists `none` registers a public client directly, and a secretless registration is refused when the server lists only secret methods, when the app configured a secret method, or when the reply names a secret method.",
+    whyNoSurface:
+      "The lab OAuth stand-in issues standards-conforming registrations; this response shape is Refero's. The protocol test serves Refero's metadata and registration answer through an in-memory HTTP client and runs Executor's real discovery and registration.",
+    imports: ["../src/implementation/oauth-protocol.ts"],
+  },
   "highlevel-mcp-advertised-scopes": {
     file: "packages/sdk/test/oauth-resource-scopes.test.ts",
     rule: "HighLevel MCP sign-in omits the nine permissions rejected by its consent page only when taking scopes from its resource metadata. Declared scopes, challenge scopes and other resources keep their own permissions.",
