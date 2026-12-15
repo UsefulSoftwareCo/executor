@@ -1611,6 +1611,24 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
           Effect.orElseSucceed(() => undefined),
         );
         const issued = registered.token_endpoint_auth_method;
+        // RFC 7591 section 3.2.1 asks the server to return every registered field, but some, such
+        // as Refero, answer only a client_id to any requested method. A client issued no secret
+        // can only be public, so when neither the server's metadata nor the app chose a method,
+        // use the client as issued. A server that lists its methods without `none` cannot
+        // accept a public client, so that answer stays a mismatch.
+        if (
+          issued === undefined &&
+          registered.client_secret === undefined &&
+          configured === undefined &&
+          server.token_endpoint_auth_methods_supported === undefined
+        )
+          return {
+            client: yield* decode(OAuthRegistration, {
+              ...registered,
+              token_endpoint_auth_method: "none",
+            }),
+            management,
+          };
         if (issued === undefined || issued === advertised)
           return {
             client: yield* decode(OAuthRegistration, {
