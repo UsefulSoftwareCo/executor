@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If only the two exact draft-07 URIs are recognised, a tool whose input schema names draft 4, draft 6 or draft 7 in another spelling is validated as 2020-12, and Executor rejects arguments the upstream server accepts."
+}

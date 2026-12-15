@@ -1909,6 +1909,13 @@ export const invariants = {
       "Data steps run only from Cloud's background job and host startup; no surface starts one or shows its outcomes. The test runs the step through the real data step runner and journal over a real database, against deployments recorded with the real apps-host storage; only the redeploy is a stand-in, since a real one needs the app host's worker build.",
     imports: ["../testing/apps-host-contract-rebuild.ts"],
   },
+  "apps-json-schema-declared-draft": {
+    file: "packages/apps/test/json-schema-draft.test.ts",
+    rule: "An imported JSON Schema whose $schema names draft 4, 6 or 7 is validated under that draft's rules, whether the URI is written over http or https and with or without its trailing #: draft 7 ignores the keywords beside a $ref, and draft 4 reads a boolean exclusiveMinimum as excluding minimum.",
+    whyNoSurface:
+      "Surface MCP servers and OpenAPI imports declare 2020-12 or draft 7 in its one recognised spelling; only an upstream tool whose schema names another spelling or draft 4 shows the rules applied.",
+    imports: ["../src/implementation/schema.ts"],
+  },
   "openapi-json-text-ascii-and-same-value": {
     file: "packages/apps/test/document-text.test.ts",
     rule: "A document collected from its decoded chunks, however its bytes were split, is JSON exactly when its own text starts with `{` after whitespace; a JSON document whose non-ASCII characters are few enough that escaping them shrinks its text below two bytes per character is collected as ASCII text that parses to exactly the value its own text parses to, and any other document is collected unchanged.",

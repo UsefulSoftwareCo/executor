@@ -1,0 +1,36 @@
+diff --git b/packages/apps/src/implementation/schema.ts a/packages/apps/src/implementation/schema.ts
+index 19a847d..4751434 100644
+--- b/packages/apps/src/implementation/schema.ts
++++ a/packages/apps/src/implementation/schema.ts
+@@ -1422,26 +1422,16 @@ const jsonSchemaProblems = (errors: readonly ValidatorError[], inspection: Inspe
+   return problems.length === 0 ? false : problems;
+ };
+ 
+-/**
+- * The draft a document's `$schema` names, over http or https and with or without the empty
+- * fragment; any other or no `$schema` is 2020-12. Draft 6 is validated as draft 7, its superset.
+- */
+-const declaredDraft = (declared: unknown): "4" | "7" | "2019-09" | "2020-12" => {
+-  if (typeof declared !== "string") return "2020-12";
+-  const id = declared.replace(/^https?:\/\//u, "").replace(/#$/u, "");
+-  if (id === "json-schema.org/draft-04/schema") return "4";
+-  if (id === "json-schema.org/draft-06/schema" || id === "json-schema.org/draft-07/schema")
+-    return "7";
+-  if (id === "json-schema.org/draft/2019-09/schema") return "2019-09";
+-  return "2020-12";
+-};
+-
+ /** Prepare an interpreted validator. No eval or generated JavaScript runs in any host. */
+ export const compileJsonSchemaDecoder = (document: JsonObject) =>
+   Effect.gen(function* () {
+     const validator = yield* Effect.try({
+       try: () => {
+-        const draft = declaredDraft(document.$schema);
++        const draft =
++          document.$schema === "http://json-schema.org/draft-07/schema#" ||
++          document.$schema === "https://json-schema.org/draft-07/schema"
++            ? "7"
++            : "2020-12";
+         const normalized = interpretedDocument(document);
+         if (normalized === null || typeof normalized !== "object" || Array.isArray(normalized))
+           throw new ValidationError();
