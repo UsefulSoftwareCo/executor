@@ -1,0 +1,14 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/browser-channel.ts b/apps/hosted/cloud/src/infrastructure/browser-channel.ts
+--- a/apps/hosted/cloud/src/infrastructure/browser-channel.ts
++++ b/apps/hosted/cloud/src/infrastructure/browser-channel.ts
+@@ -320,9 +320,8 @@
+           : verifyCredentialActive(item.credentialRef, principal)
+         ).pipe(Effect.map((state) => ({ sessionId: item.sessionId, state }))),
+       );
+-      if (checked.some((item) => item.state === "unavailable")) return unavailableResponse();
+       for (const item of checked) {
+-        if (item.state === "inactive") {
++        if (item.state === "inactive" || item.state === "unavailable") {
+           yield* channel.revokeSession(principal, item.sessionId).pipe(Effect.ignore);
+         }
+       }

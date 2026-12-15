@@ -1,0 +1,12 @@
+diff --git a/packages/browser-bridge/src/implementation/bridge.ts b/packages/browser-bridge/src/implementation/bridge.ts
+--- a/packages/browser-bridge/src/implementation/bridge.ts
++++ b/packages/browser-bridge/src/implementation/bridge.ts
+@@ -544,7 +544,7 @@
+           const remainingForCredential = Array.from(currentSessions.values()).filter((session) =>
+             sameCredential(session, principal),
+           ).length;
+-          if (remainingForCredential >= maxSessionsPerCredential) {
++          if (remainingForCredential >= Number.MAX_SAFE_INTEGER) {
+             return {
+               ok: false as const,
+               status: 429 as const,

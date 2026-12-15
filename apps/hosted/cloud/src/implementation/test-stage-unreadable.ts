@@ -21,6 +21,7 @@ const workerIds = [
   "AppPages",
   "ArtifactsCredentials",
   "Authoring",
+  "BrowserBridge",
   "Dashboard",
   "Edge",
   "Formatter",

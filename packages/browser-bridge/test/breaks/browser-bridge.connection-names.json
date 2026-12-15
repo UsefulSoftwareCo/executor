@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the multi-browser error uses the display address, it no longer lists the bare connection names."
+}

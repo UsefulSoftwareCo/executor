@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 import { OrganizationId } from "./organization.ts";
 export const managedKeyName = "Executor app (created automatically)";
+export const browserManagedKeyName = "Executor Browser (created automatically)";
 export const isManagedKey = (key: {
   readonly metadata?:
     | { readonly organization?: string | undefined; readonly executorApp?: true | undefined }
@@ -11,6 +12,7 @@ export const ApiKeyId = Schema.NonEmptyString.pipe(Schema.brand("ApiKeyId"));
 export const ApiKeyMetadata = Schema.Struct({
   organization: Schema.optional(OrganizationId),
   executorApp: Schema.optional(Schema.Literal(true)),
+  browserMcp: Schema.optional(Schema.Literal(true)),
 });
 export type ApiKeyMetadata = typeof ApiKeyMetadata.Type;
 export const ApiKeySummary = Schema.Struct({

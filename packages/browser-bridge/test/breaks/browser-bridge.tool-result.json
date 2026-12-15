@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a result with ok false is returned as success text, a browser refusal is no longer an MCP error."
+}

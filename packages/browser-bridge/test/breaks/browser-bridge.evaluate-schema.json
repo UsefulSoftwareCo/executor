@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If evaluate drops awaitPromise, the advertised tool no longer takes that argument."
+}

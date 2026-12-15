@@ -26,6 +26,7 @@ import { Route as McpApproveRequestIdRouteImport } from './routes/mcp.approve.$r
 import { Route as OrgOrganizationSlugIndexRouteImport } from './routes/org.$organizationSlug.index'
 import { Route as OrgOrganizationSlugActivityRouteImport } from './routes/org.$organizationSlug.activity'
 import { Route as OrgOrganizationSlugApiKeysRouteImport } from './routes/org.$organizationSlug.api-keys'
+import { Route as OrgOrganizationSlugBrowsersRouteImport } from './routes/org.$organizationSlug.browsers'
 import { Route as OrgOrganizationSlugConnectRouteImport } from './routes/org.$organizationSlug.connect'
 import { Route as OrgOrganizationSlugOrganizationRouteImport } from './routes/org.$organizationSlug.organization'
 import { Route as OrgOrganizationSlugSetupRouteImport } from './routes/org.$organizationSlug_.setup'
@@ -130,6 +131,12 @@ const OrgOrganizationSlugApiKeysRoute =
   OrgOrganizationSlugApiKeysRouteImport.update({
     id: '/api-keys',
     path: '/api-keys',
+    getParentRoute: () => OrgOrganizationSlugRoute,
+  } as any)
+const OrgOrganizationSlugBrowsersRoute =
+  OrgOrganizationSlugBrowsersRouteImport.update({
+    id: '/browsers',
+    path: '/browsers',
     getParentRoute: () => OrgOrganizationSlugRoute,
   } as any)
 const OrgOrganizationSlugConnectRoute =
@@ -252,6 +259,7 @@ export interface FileRoutesByFullPath {
   '/mcp/approve/$requestId': typeof McpApproveRequestIdRoute
   '/org/$organizationSlug/activity': typeof OrgOrganizationSlugActivityRoute
   '/org/$organizationSlug/api-keys': typeof OrgOrganizationSlugApiKeysRoute
+  '/org/$organizationSlug/browsers': typeof OrgOrganizationSlugBrowsersRoute
   '/org/$organizationSlug/connect': typeof OrgOrganizationSlugConnectRoute
   '/org/$organizationSlug/organization': typeof OrgOrganizationSlugOrganizationRoute
   '/org/$organizationSlug/setup': typeof OrgOrganizationSlugSetupRouteWithChildren
@@ -286,6 +294,7 @@ export interface FileRoutesByTo {
   '/mcp/approve/$requestId': typeof McpApproveRequestIdRoute
   '/org/$organizationSlug/activity': typeof OrgOrganizationSlugActivityRoute
   '/org/$organizationSlug/api-keys': typeof OrgOrganizationSlugApiKeysRoute
+  '/org/$organizationSlug/browsers': typeof OrgOrganizationSlugBrowsersRoute
   '/org/$organizationSlug/connect': typeof OrgOrganizationSlugConnectRoute
   '/org/$organizationSlug/organization': typeof OrgOrganizationSlugOrganizationRoute
   '/org/$organizationSlug/setup': typeof OrgOrganizationSlugSetupRouteWithChildren
@@ -323,6 +332,7 @@ export interface FileRoutesById {
   '/mcp/approve/$requestId': typeof McpApproveRequestIdRoute
   '/org/$organizationSlug/activity': typeof OrgOrganizationSlugActivityRoute
   '/org/$organizationSlug/api-keys': typeof OrgOrganizationSlugApiKeysRoute
+  '/org/$organizationSlug/browsers': typeof OrgOrganizationSlugBrowsersRoute
   '/org/$organizationSlug/connect': typeof OrgOrganizationSlugConnectRoute
   '/org/$organizationSlug/organization': typeof OrgOrganizationSlugOrganizationRoute
   '/org/$organizationSlug_/setup': typeof OrgOrganizationSlugSetupRouteWithChildren
@@ -361,6 +371,7 @@ export interface FileRouteTypes {
     | '/mcp/approve/$requestId'
     | '/org/$organizationSlug/activity'
     | '/org/$organizationSlug/api-keys'
+    | '/org/$organizationSlug/browsers'
     | '/org/$organizationSlug/connect'
     | '/org/$organizationSlug/organization'
     | '/org/$organizationSlug/setup'
@@ -395,6 +406,7 @@ export interface FileRouteTypes {
     | '/mcp/approve/$requestId'
     | '/org/$organizationSlug/activity'
     | '/org/$organizationSlug/api-keys'
+    | '/org/$organizationSlug/browsers'
     | '/org/$organizationSlug/connect'
     | '/org/$organizationSlug/organization'
     | '/org/$organizationSlug/setup'
@@ -431,6 +443,7 @@ export interface FileRouteTypes {
     | '/mcp/approve/$requestId'
     | '/org/$organizationSlug/activity'
     | '/org/$organizationSlug/api-keys'
+    | '/org/$organizationSlug/browsers'
     | '/org/$organizationSlug/connect'
     | '/org/$organizationSlug/organization'
     | '/org/$organizationSlug_/setup'
@@ -586,6 +599,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrgOrganizationSlugApiKeysRouteImport
       parentRoute: typeof OrgOrganizationSlugRoute
     }
+    '/org/$organizationSlug/browsers': {
+      id: '/org/$organizationSlug/browsers'
+      path: '/browsers'
+      fullPath: '/org/$organizationSlug/browsers'
+      preLoaderRoute: typeof OrgOrganizationSlugBrowsersRouteImport
+      parentRoute: typeof OrgOrganizationSlugRoute
+    }
     '/org/$organizationSlug/connect': {
       id: '/org/$organizationSlug/connect'
       path: '/connect'
@@ -728,6 +748,7 @@ const AccountRouteWithChildren =
 interface OrgOrganizationSlugRouteChildren {
   OrgOrganizationSlugActivityRoute: typeof OrgOrganizationSlugActivityRoute
   OrgOrganizationSlugApiKeysRoute: typeof OrgOrganizationSlugApiKeysRoute
+  OrgOrganizationSlugBrowsersRoute: typeof OrgOrganizationSlugBrowsersRoute
   OrgOrganizationSlugConnectRoute: typeof OrgOrganizationSlugConnectRoute
   OrgOrganizationSlugOrganizationRoute: typeof OrgOrganizationSlugOrganizationRoute
   OrgOrganizationSlugIndexRoute: typeof OrgOrganizationSlugIndexRoute
@@ -748,6 +769,7 @@ interface OrgOrganizationSlugRouteChildren {
 const OrgOrganizationSlugRouteChildren: OrgOrganizationSlugRouteChildren = {
   OrgOrganizationSlugActivityRoute: OrgOrganizationSlugActivityRoute,
   OrgOrganizationSlugApiKeysRoute: OrgOrganizationSlugApiKeysRoute,
+  OrgOrganizationSlugBrowsersRoute: OrgOrganizationSlugBrowsersRoute,
   OrgOrganizationSlugConnectRoute: OrgOrganizationSlugConnectRoute,
   OrgOrganizationSlugOrganizationRoute: OrgOrganizationSlugOrganizationRoute,
   OrgOrganizationSlugIndexRoute: OrgOrganizationSlugIndexRoute,

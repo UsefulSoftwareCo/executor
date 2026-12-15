@@ -1,0 +1,12 @@
+diff --git a/packages/browser-bridge/src/implementation/bridge.ts b/packages/browser-bridge/src/implementation/bridge.ts
+--- a/packages/browser-bridge/src/implementation/bridge.ts
++++ b/packages/browser-bridge/src/implementation/bridge.ts
+@@ -603,7 +603,7 @@
+             input.connection && live.length > 0
+               ? `Browser "${input.connection}" is not connected (connected: ${live.map((item) => item.connectionName).join(", ")}).`
+               : live.length > 1
+-                ? `Multiple browsers are connected (${live.map((item) => item.connectionName).join(", ")}). Name which one.`
++                ? `Multiple browsers are connected (${live.map((item) => toolAddress(item.connectionName)).join(", ")}). Name which one.`
+                 : "No browser is connected. Open Executor Browser and connect.";
+           return { ok: false as const, error };
+         }

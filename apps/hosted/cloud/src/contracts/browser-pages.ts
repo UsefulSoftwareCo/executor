@@ -14,7 +14,7 @@ export const isMcpPath = (pathname: string) =>
   pathname.startsWith("/.well-known/oauth-protected-resource");
 
 export const isBrowserPage = (pathname: string) => {
-  if (pathname === "/" || browserAuthPath.test(pathname)) return true;
+  if (pathname === "/" || pathname === "/browsers" || browserAuthPath.test(pathname)) return true;
   if (isMcpPath(pathname)) return false;
   const path = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
   return pages.some((page) =>

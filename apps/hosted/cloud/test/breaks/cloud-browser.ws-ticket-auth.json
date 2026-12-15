@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If ticket verification skips the expiry check, an expired WebSocket ticket reaches the Durable Object and upgrades instead of being refused with 401 at the gateway."
+}

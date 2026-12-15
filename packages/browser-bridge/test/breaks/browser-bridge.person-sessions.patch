@@ -1,0 +1,12 @@
+diff --git a/packages/browser-bridge/src/implementation/bridge.ts b/packages/browser-bridge/src/implementation/bridge.ts
+--- a/packages/browser-bridge/src/implementation/bridge.ts
++++ b/packages/browser-bridge/src/implementation/bridge.ts
+@@ -217,7 +217,7 @@
+ 
+ function visibleTo(session: BridgeSession, principal: BridgePrincipal): boolean {
+   if (session.userId !== principal.userId) return false;
+-  if (principal.organizationId === undefined) return true;
++  if (principal.organizationId === undefined) return false;
+   return session.organizationId === principal.organizationId;
+ }
+ 

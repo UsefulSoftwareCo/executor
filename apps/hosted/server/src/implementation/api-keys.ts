@@ -4,7 +4,13 @@ import { fullAuthority } from "@executor-js/authorization";
 import { authCall } from "@executor-js/mcp-auth/oauth";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { Effect, Option, Redacted, Schema } from "effect";
-import { ApiKeyId, ApiKeyMetadata, CreateApiKey, managedKeyName } from "../contracts/api-keys.ts";
+import {
+  ApiKeyId,
+  ApiKeyMetadata,
+  browserManagedKeyName,
+  CreateApiKey,
+  managedKeyName,
+} from "../contracts/api-keys.ts";
 import { OrganizationId } from "../contracts/organization.ts";
 
 export const apiKeys = apiKey({
@@ -26,9 +32,14 @@ export const apiKeyManagement = createAuthMiddleware(async (ctx) => {
   if (ctx.path === "/api-key/create") {
     const input = Schema.decodeUnknownOption(CreateApiKey, { onExcessProperty: "error" })(ctx.body);
     if (Option.isNone(input)) throw new APIError("BAD_REQUEST");
-    if (input.value.name.trim() === managedKeyName)
+    const trimmedName = input.value.name.trim();
+    if (trimmedName === managedKeyName)
       throw new APIError("BAD_REQUEST", {
         message: "That name is reserved for the Executor app's own key. Choose another name.",
+      });
+    if (trimmedName === browserManagedKeyName)
+      throw new APIError("BAD_REQUEST", {
+        message: "That name is reserved for Executor Browser's own key. Choose another name.",
       });
     const organization = input.value.metadata?.organization;
     if (organization !== undefined) {
@@ -54,7 +65,7 @@ export const apiKeyManagement = createAuthMiddleware(async (ctx) => {
 
 const identity = (
   ctx: GenericEndpointContext,
-  key: { id: string; referenceId: string; metadata: unknown },
+  key: { id: string; name?: string | null; referenceId: string; metadata: unknown },
 ) =>
   Effect.gen(function* () {
     const user = yield* authCall(() =>
@@ -71,6 +82,9 @@ const identity = (
     const metadata = yield* Schema.decodeUnknownEffect(KeyMetadata)(key.metadata).pipe(
       Effect.mapError(() => new APIError("UNAUTHORIZED")),
     );
+    if (metadata?.browserMcp === true || key.name === browserManagedKeyName) {
+      return yield* Effect.fail(new APIError("FORBIDDEN"));
+    }
     return {
       userId: key.referenceId,
       key: { id },

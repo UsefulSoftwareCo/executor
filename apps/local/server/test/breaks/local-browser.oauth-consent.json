@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If tool scope is ignored, a selected-apps local OAuth grant would be allowed to drive the browser."
+}

@@ -16,6 +16,7 @@ import { AppDomainController } from "./app-domain-controller-worker.ts";
 import { appsPlatformEnabled, namedOrganizationsRequested } from "./apps-platform-setting.ts";
 import { ArtifactsCredentials } from "./artifacts-credentials-worker.ts";
 import { Authoring } from "./authoring-worker.ts";
+import { BrowserBridge } from "./browser-bridge-worker.ts";
 import { Dashboard } from "./dashboard-worker.ts";
 import { Edge } from "./edge-worker.ts";
 import { Formatter } from "./formatter-worker.ts";
@@ -45,6 +46,7 @@ export const deployableStack = Alchemy.Stack(
     yield* AppDomainController;
     yield* InvocationTelemetry;
     yield* McpServer;
+    yield* BrowserBridge;
     const appBase = yield* cloudAppUiBase.pipe(Effect.orDie);
     if (appBase !== undefined) yield* AppPages;
     const appsOn = yield* appsPlatformEnabled.pipe(Effect.orDie);

@@ -1,4 +1,4 @@
-# HTTP routes Executor Cloud's API Worker mounts for the dashboard origin, which also answers any host no role claims: 240 routes.
+# HTTP routes Executor Cloud's API Worker mounts for the dashboard origin, which also answers any host no role claims: 244 routes.
 # Read from the source of apps/hosted/cloud/src/main.ts with the TypeScript checker, following each route layer
 # into the modules that define it; lists of pages computed at load time are read by importing their module.
 # Typed endpoints of ExecutorCloudApi are described in the API group files of http/cloud. The Worker cannot be
@@ -6,6 +6,7 @@
 # app domains (apps on their own hostnames) and the v1 AuthKit host, which bypass these routers, are not listed.
 * /api/:channel/*  raw router handler
 * /api/auth/*  raw router handler
+* /api/browser-bridge/*  raw router handler
 * /api/email/unsubscribe  raw router handler
 * /api/organizations/:organization/:first/*  raw router handler
 * /api/webhooks/:appId/:subscriptionId  raw router handler
@@ -24,6 +25,7 @@ DELETE /api/organizations/:organization/groups/:group  endpoint groups.remove (E
 DELETE /api/organizations/:organization/oauth-clients/:client  endpoint oauthClients.remove (ExecutorCloudApi)
 DELETE /api/organizations/:organization/webhook-setup/:app/:subscription  endpoint webhookSetup.remove (ExecutorCloudApi)
 DELETE /api/user  endpoint userRemoval.remove (ExecutorCloudApi)
+DELETE /browsers/sessions/:sessionId  raw router handler
 GET /  raw router handler
 GET /.well-known/agent-skills/*  raw router handler
 GET /.well-known/atproto-did  raw router handler
@@ -135,6 +137,8 @@ GET /app-auth  raw router handler
 GET /apps/*  raw router handler
 GET /assets/*  raw router handler
 GET /blog/*  raw router handler
+GET /browsers  raw router handler
+GET /browsers/sessions  raw router handler
 GET /create  raw router handler
 GET /device  raw router handler
 GET /docs/*  raw router handler

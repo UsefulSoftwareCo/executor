@@ -1,13 +1,13 @@
 {
   "api": {
-    "bytes": 5475170,
-    "staticBytes": 3934049,
-    "why": "Signed packages: redirect-checked DID fetches, organization liveness and purge, owner-serialized package writes, app-bound publishing and private bundle URLs"
+    "bytes": 5509635,
+    "staticBytes": 4039179,
+    "why": "Mounts the Cloud browser channel gateway routes, BrowserChannel Durable Object binding, Executor Browser catalog entry, and automatic account linking"
   },
   "api-apps": {
-    "bytes": 5815893,
-    "staticBytes": 4273655,
-    "why": "Apps V2 twin of the API Worker, serving the organisations named for new-format apps"
+    "bytes": 5854178,
+    "staticBytes": 4382722,
+    "why": "Mounts the Cloud browser channel gateway routes, BrowserChannel Durable Object binding, Executor Browser catalog entry, and automatic account linking"
   },
   "app-cards": {
     "bytes": 713080,
@@ -33,6 +33,11 @@
     "bytes": 888562,
     "staticBytes": 888562,
     "why": "Serves authoring reference including the new-format framework reference (executor-authoring-apps.json), measured as production deploys it"
+  },
+  "browser-bridge": {
+    "bytes": 381824,
+    "staticBytes": 381824,
+    "why": "Durable Object worker hosting per-user-and-organization browser bridge channels"
   },
   "compiler": {
     "bytes": 1578832,

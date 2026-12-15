@@ -303,7 +303,13 @@ export const cloudAuth = (send: SendAuthEmail) =>
             withSql(
               apiBearerAccess(
                 origins,
-                { headers, organization, desktop: options?.desktop, tools: options?.tools },
+                {
+                  headers,
+                  organization,
+                  desktop: options?.desktop,
+                  tools: options?.tools,
+                  browserMcp: options?.browserMcp,
+                },
                 v1Keys,
               ),
             ).pipe(

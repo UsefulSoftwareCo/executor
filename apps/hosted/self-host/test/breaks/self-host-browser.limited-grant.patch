@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/browser-channel.ts b/apps/hosted/server/src/implementation/browser-channel.ts
+--- a/apps/hosted/server/src/implementation/browser-channel.ts
++++ b/apps/hosted/server/src/implementation/browser-channel.ts
+@@ -35,9 +35,6 @@
+   readonly key?: { readonly id: string };
+   readonly grant?: { readonly id: string };
+ }): HostedBrowserAuth => {
+-  if (value.policy.actions.kind !== "all" || value.policy.tools.kind !== "all") {
+-    return { principal: null, limited: true, refusal: LIMITED_GRANT_REFUSAL };
+-  }
+   const credentialRef =
+     value.key !== undefined
+       ? `key:${value.key.id}`

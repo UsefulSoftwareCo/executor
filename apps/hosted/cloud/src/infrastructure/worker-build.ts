@@ -15,6 +15,7 @@ export type WorkerName =
   | "api"
   | "app-data"
   | "app-pages"
+  | "browser-bridge"
   | "mcp-server"
   | "dashboard"
   | "formatter"
@@ -39,6 +40,7 @@ const uploadBudgets: Record<WorkerName, number> = {
   api: 6_000_000,
   "app-data": 750_000,
   "app-pages": 2_700_000,
+  "browser-bridge": 1_000_000,
   "mcp-server": 3_700_000,
   dashboard: 4_300_000,
   formatter: 2_500_000,

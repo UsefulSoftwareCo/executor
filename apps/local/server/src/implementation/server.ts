@@ -1,3 +1,4 @@
+import * as fs from "node:fs";
 import { appsHostPlane, newFormatDeclared } from "@executor-js/apps-host/portable";
 import { localSourceFormatter } from "@executor-js/app-management/source-format";
 import { mcpWhoamiPath } from "@executor-js/mcp-auth";
@@ -76,7 +77,18 @@ import {
   Scope,
   Stream,
 } from "effect";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { browserBridgeRoutes } from "@executor-js/browser-bridge/effect";
+import type {
+  DisconnectedInstanceRecord,
+  DisconnectedInstanceStore,
+} from "@executor-js/browser-bridge";
+import {
+  authenticateLocalBrowserApi,
+  localBrowserPageHostAllowed,
+  localBrowserPagePrincipal,
+} from "./browser-auth.ts";
+import { ensureLocalBrowserAppInstalledAndLinked } from "./browser-app.ts";
+import { Cookies, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { recordRequestRejections, requestTiming } from "@executor-js/telemetry/http";
 import { safeHttpClient } from "@executor-js/utils/safe-fetch";
 import type { HostEgress } from "@executor-js/utils/url-policy";
@@ -94,6 +106,7 @@ import {
   makeLocalAuth,
   authHandlers,
   localBearer,
+  localCredential,
   localRequest,
   sessionCookie,
   requestOrigin,
@@ -634,6 +647,81 @@ export const localApi = (
         programmatic,
         records,
         HttpRouter.add("*", "/mcp", mcp.http),
+        // external: one in-memory table for this process. The extension long-polls it, and app code runs one invocation at a time inside workerd.
+        browserBridgeRoutes(
+          {
+            api: (request) =>
+              // external: a presented Authorization is the only credential. Falling through to x-api-key would accept a second header after a bad bearer.
+              // localRequest refuses any Origin other than the dashboard. The extension origin is chrome-extension://, so this route does not use it.
+              authenticateLocalBrowserApi(request, {
+                matchBearer: (authorization) => localBearer(config, authorization),
+                matchHeaderKey: (headerKey) => localCredential(config, headerKey),
+                authenticateOAuth: (headers) => oauth.authenticate(headers),
+              }),
+            // external: DNS rebinding presents Host: evil.com while connecting to loopback, so the host allowlist stays.
+            // The page also requires a valid dashboard session cookie, the same auth.valid check the other local dashboard reads use. The API key guards driving the browser.
+            page: (request) =>
+              Effect.gen(function* () {
+                const allowed = localBrowserPageHostAllowed(
+                  request.headers.get("host") ?? "",
+                  config.port,
+                  config.browserOrigin,
+                );
+                const credential = allowed
+                  ? Cookies.parseHeader(request.headers.get("cookie") ?? "")[sessionCookie(config)]
+                  : undefined;
+                const signedIn = allowed ? yield* auth.valid(credential) : false;
+                return localBrowserPagePrincipal(allowed, signedIn);
+              }),
+          },
+          {
+            allowedOrigins: [
+              `http://127.0.0.1:${config.port}`,
+              `http://localhost:${config.port}`,
+              ...(config.browserOrigin === undefined ? [] : [config.browserOrigin]),
+            ],
+            publicOrigin: config.browserOrigin ?? `http://127.0.0.1:${config.port}`,
+            blockedOrigins: [
+              `http://127.0.0.1:${config.port}`,
+              `http://localhost:${config.port}`,
+              ...(config.browserOrigin === undefined ? [] : [config.browserOrigin]),
+            ],
+            disconnectedStore: ((): DisconnectedInstanceStore => {
+              const storePath = path.resolve(config.directory, "browser-bridge-disconnected.json");
+              return {
+                load: () => {
+                  try {
+                    const parsed: unknown = JSON.parse(fs.readFileSync(storePath, "utf8"));
+                    return Array.isArray(parsed) ? (parsed as DisconnectedInstanceRecord[]) : [];
+                  } catch {
+                    return [];
+                  }
+                },
+                save: (records) => {
+                  try {
+                    fs.mkdirSync(path.dirname(storePath), { recursive: true });
+                    const tmp = `${storePath}.${process.pid}.${Date.now()}.tmp`;
+                    fs.writeFileSync(tmp, JSON.stringify(records), {
+                      encoding: "utf8",
+                      mode: 0o600,
+                    });
+                    fs.renameSync(tmp, storePath);
+                  } catch {
+                    void 0;
+                  }
+                },
+              };
+            })(),
+            onSessionOpened: () =>
+              ensureLocalBrowserAppInstalledAndLinked(
+                executor,
+                sql,
+                config,
+                localOwner,
+                `http://127.0.0.1:${config.port}`,
+              ).pipe(Effect.asVoid),
+          },
+        ),
         HttpRouter.add("GET", mcpWhoamiPath, mcp.whoami),
         HttpRouter.add("*", "/api/auth/*", oauth.handler),
         HttpRouter.add(

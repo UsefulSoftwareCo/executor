@@ -1,0 +1,18 @@
+{
+  "name": "@executor-js/browser-bridge",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./contracts": "./src/contracts/index.ts",
+    "./effect": "./src/effect.ts"
+  },
+  "dependencies": {
+    "effect": "4.1.4"
+  },
+  "devDependencies": {
+    "@executor-js/lab": "workspace:*",
+    "@executor-js/test-policy": "workspace:*"
+  }
+}

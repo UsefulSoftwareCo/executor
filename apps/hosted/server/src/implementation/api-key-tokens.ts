@@ -22,17 +22,44 @@ const keySecret = (length: number) =>
     (byte) => keyAlphabet[byte % keyAlphabet.length],
   ).join("");
 
-export const managedAccountKey = (organization: OrganizationId, user: string) =>
+export const managedAccountKeyWithId = (
+  organization: OrganizationId,
+  user: string,
+  options?: {
+    readonly name?: string;
+    readonly executorApp?: boolean;
+    readonly browserMcp?: boolean;
+  },
+) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
+    const id = crypto.randomUUID();
     const token = Redacted.make(`exp_${keySecret(64)}`);
     const hash = yield* Effect.tryPromise({
       try: () => hashApiKey(Redacted.value(token)),
       catch: () => new StorageError(),
     });
+    const name = options?.name ?? managedKeyName;
+    const metadata =
+      options?.browserMcp === true
+        ? { ...pinnedKeyMetadata(organization), browserMcp: true as const }
+        : options?.executorApp === false
+          ? pinnedKeyMetadata(organization)
+          : { ...pinnedKeyMetadata(organization), executorApp: true as const };
     yield* sql`insert into apikey (id, "configId", name, prefix, start, key, "referenceId", enabled,
       "rateLimitEnabled", "rateLimitTimeWindow", "rateLimitMax", "requestCount", "createdAt", "updatedAt", metadata)
-      values (${crypto.randomUUID()}, 'default', ${managedKeyName}, 'exp_', ${Redacted.value(token).slice(0, 6)}, ${hash}, ${user}, true,
-        false, 86400000, 10, 0, now(), now(), ${JSON.stringify({ ...pinnedKeyMetadata(organization), executorApp: true })})`;
-    return token;
+      values (${id}, 'default', ${name}, 'exp_', ${Redacted.value(token).slice(0, 6)}, ${hash}, ${user}, true,
+        false, 86400000, 10, 0, now(), now(), ${JSON.stringify(metadata)})`;
+    return { id, token };
   }).pipe(Effect.mapError(() => new StorageError()));
+
+export const managedAccountKey = (
+  organization: OrganizationId,
+  user: string,
+  options?: {
+    readonly name?: string;
+    readonly executorApp?: boolean;
+    readonly browserMcp?: boolean;
+  },
+) =>
+  managedAccountKeyWithId(organization, user, options).pipe(Effect.map((created) => created.token));

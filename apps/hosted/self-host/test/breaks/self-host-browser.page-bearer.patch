@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/browser-channel.ts b/apps/hosted/server/src/implementation/browser-channel.ts
+--- a/apps/hosted/server/src/implementation/browser-channel.ts
++++ b/apps/hosted/server/src/implementation/browser-channel.ts
+@@ -42,7 +42,7 @@
+   readonly limited: boolean;
+   readonly principal: { readonly userId: string } | null;
+   readonly refusal?: BridgeAuthRefusal;
+-}): boolean => auth.limited || auth.principal !== null || auth.refusal !== undefined;
++}): boolean => auth.principal !== null;
+ 
+ export const rejectedBrowserAuth = {
+   principal: null,

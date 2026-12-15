@@ -68,6 +68,7 @@ http cloud * /api/auth/oauth2/introspect  connections.authorize-client
 http cloud * /api/auth/oauth2/register  connections.authorize-client
 http cloud * /api/auth/oauth2/revoke  connections.authorize-client
 http cloud * /api/auth/oauth2/token  connections.authorize-client
+http cloud * /api/browser-bridge/*  tools.browser
 http cloud * /api/email/unsubscribe  profile.email-preferences
 http cloud * /api/organizations/:organization/:first/*  not a feature, internal: Hands a request for a path today's API does not serve to the new-format twin when the caller acts for an organisation named in EXECUTOR_APPS_PLATFORM_ORGANIZATIONS; every other request is answered not found, as before.
 http cloud * /api/webhooks/:appId/:subscriptionId  automation.webhooks
@@ -87,6 +88,7 @@ http cloud DELETE /api/organizations/:organization/groups/:group  organizations.
 http cloud DELETE /api/organizations/:organization/oauth-clients/:client  accounts.oauth-clients
 http cloud DELETE /api/organizations/:organization/webhook-setup/:app/:subscription  automation.webhook-setup
 http cloud DELETE /api/user  profile.delete-account
+http cloud DELETE /browsers/sessions/:sessionId  tools.browser
 http cloud GET /  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http cloud GET /.well-known/agent-skills/*  not a feature, discovery: The Agent Skills index an agent reads to find the Executor app's skills; skills.read-skills is the feature.
 http cloud GET /.well-known/atproto-did  publishing.signed-packages
@@ -204,6 +206,8 @@ http cloud GET /app-auth  apps.app-ui
 http cloud GET /apps/*  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
 http cloud GET /assets/*  not a feature, asset: Static files of the website, docs and dashboard.
 http cloud GET /blog/*  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
+http cloud GET /browsers  tools.browser
+http cloud GET /browsers/sessions  tools.browser
 http cloud GET /create  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http cloud GET /device  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http cloud GET /docs/*  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
@@ -316,10 +320,12 @@ http cloud PUT /api/organizations/:organization/apps/:app/accounts/user/:require
 http cloud PUT /api/organizations/:organization/apps/:app/webhook-sources/:account/config  automation.webhooks
 http cloud PUT /api/organizations/:organization/mcp-connections/:connection  connections.manage-connections
 http local * /api/auth/*  connections.authorize-client
+http local * /api/browser-bridge/*  tools.browser
 http local * /api/webhooks/:appId/:subscriptionId  automation.webhooks
 http local * /mcp  connections.authorize-client
 http local DELETE /api/app-packages/publisher/domain  publishing.signed-packages
 http local DELETE /auth/session  local.open-dashboard
+http local DELETE /browsers/sessions/:sessionId  tools.browser
 http local DELETE /dashboard/api/accounts/:account  accounts.manage-account
 http local DELETE /dashboard/api/apps-host/apps/:app/accounts/:name/link  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
 http local DELETE /dashboard/api/apps/:app  apps.delete-app
@@ -384,6 +390,8 @@ http local GET /apps/:app/setup  not a feature, document: The server renders the
 http local GET /assets/:name  not a feature, asset: Static files of the dashboard and of app pages.
 http local GET /auth/*  not a feature, internal: An app's own host refuses Executor's paths so an app page cannot reach the product's API.
 http local GET /auth/session  local.open-dashboard
+http local GET /browsers  tools.browser
+http local GET /browsers/sessions  tools.browser
 http local GET /connections  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http local GET /connections/:connection  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http local GET /dashboard/*  not a feature, internal: An app's own host refuses Executor's paths so an app page cannot reach the product's API.
@@ -600,6 +608,7 @@ http local PUT /dashboard/api/apps/:app/webhook-sources/:account/config  automat
 http local PUT /dashboard/api/mcp/connections/:connection  connections.manage-connections
 http local PUT /v1/apps/:app/webhook-sources/:account  automation.webhooks
 http self-host * /api/auth/*  connections.authorize-client, organizations.join-organization, organizations.members, organizations.organization-settings, profile.profile, profile.sessions, profile.tokens, sign-in.first-run-setup, sign-in.web-sign-in
+http self-host * /api/browser-bridge/*  tools.browser
 http self-host * /api/webhooks/:appId/:subscriptionId  automation.webhooks
 http self-host * /mcp  connections.authorize-client
 http self-host * /org/:organization/mcp  connections.authorize-client
@@ -613,6 +622,7 @@ http self-host DELETE /api/organizations/:organization/apps/:app/webhooks/:subsc
 http self-host DELETE /api/organizations/:organization/groups/:group  organizations.groups
 http self-host DELETE /api/organizations/:organization/oauth-clients/:client  accounts.oauth-clients
 http self-host DELETE /api/organizations/:organization/webhook-setup/:app/:subscription  automation.webhook-setup
+http self-host DELETE /browsers/sessions/:sessionId  tools.browser
 http self-host GET *  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http self-host GET /.well-known/*  not a feature, internal: An app's own host refuses Executor's paths so an app page cannot reach the product's API.
 http self-host GET /.well-known/agent-skills/*  not a feature, discovery: The Agent Skills index an agent reads to find the Executor app's skills; skills.read-skills is the feature.
@@ -703,6 +713,8 @@ http self-host GET /api/organizations/:organization/webhook-setup/:app/:subscrip
 http self-host GET /api/self-host/update  install.self-host-update
 http self-host GET /api/viewer  organizations.switch-organization, profile.profile
 http self-host GET /app-auth  apps.app-ui
+http self-host GET /browsers  tools.browser
+http self-host GET /browsers/sessions  tools.browser
 http self-host GET /git/:owner/:repo/info/refs  apps.source
 http self-host GET /health  not a feature, health: Server identity and health checks.
 http self-host GET /mcp/*  not a feature, internal: An app's own host refuses Executor's paths so an app page cannot reach the product's API.
@@ -818,6 +830,7 @@ web cloud /org/$organizationSlug/apps/$appId  accounts.app-accounts, accounts.co
 web cloud /org/$organizationSlug/apps/$appId/setup  accounts.connect-account
 web cloud /org/$organizationSlug/apps/add  apps.add-from-catalog, apps.add-from-mcp-server, apps.create-app
 web cloud /org/$organizationSlug/billing  billing.plans
+web cloud /org/$organizationSlug/browsers  tools.browser
 web cloud /org/$organizationSlug/connect  connections.connect-assistant, connections.manage-connections
 web cloud /org/$organizationSlug/connect/$connectionId  connections.manage-connections
 web cloud /org/$organizationSlug/connections/$connectionId  accounts.connect-from-link
@@ -992,6 +1005,7 @@ web self-host /org/$organizationSlug/apps  apps.browse-apps, install.self-host-u
 web self-host /org/$organizationSlug/apps/$appId  accounts.app-accounts, accounts.connect-account, accounts.connect-oauth, apps.app-access, apps.app-page, apps.app-ui, apps.copy-app, apps.delete-app, apps.deploy, apps.rename-app, apps.source, automation.schedules, automation.webhooks, automation.workflows, desktop.app-permissions, desktop.installed-apps, publishing.publish, skills.edit-skills, skills.read-skills, tools.browse-tools, tools.run-tool
 web self-host /org/$organizationSlug/apps/$appId/setup  accounts.connect-account
 web self-host /org/$organizationSlug/apps/add  apps.add-from-catalog, apps.add-from-mcp-server, apps.create-app
+web self-host /org/$organizationSlug/browsers  tools.browser
 web self-host /org/$organizationSlug/connect  connections.connect-assistant, connections.manage-connections
 web self-host /org/$organizationSlug/connect/$connectionId  connections.manage-connections
 web self-host /org/$organizationSlug/connections/$connectionId  accounts.connect-from-link

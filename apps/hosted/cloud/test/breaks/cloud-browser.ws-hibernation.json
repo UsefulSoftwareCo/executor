@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If listing skips rehydrating hibernated sockets, a browser whose Durable Object was evicted disappears from the dashboard while its WebSocket is still open."
+}

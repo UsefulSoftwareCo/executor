@@ -1,0 +1,19 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/browser-channel-object.ts b/apps/hosted/cloud/src/infrastructure/browser-channel-object.ts
+--- a/apps/hosted/cloud/src/infrastructure/browser-channel-object.ts
++++ b/apps/hosted/cloud/src/infrastructure/browser-channel-object.ts
+@@ -62,14 +62,7 @@
+     const fetch = Effect.gen(function* () {
+       const request = yield* HttpServerRequest.HttpServerRequest;
+       const rawPrincipal = request.headers[INTERNAL_PRINCIPAL_HEADER];
+-      if (rawPrincipal === undefined) {
+-        return HttpServerResponse.fromWeb(
+-          new Response(JSON.stringify({ error: "Missing bridge principal", code: "forbidden" }), {
+-            status: 403,
+-            headers: { "content-type": "application/json", "cache-control": "no-store" },
+-          }),
+-        );
+-      }
++      if (rawPrincipal === undefined) return HttpServerResponse.empty({ status: 200 });
+       const decoded = Schema.decodeUnknownOption(PrincipalJsonSchema)(rawPrincipal);
+       if (Option.isNone(decoded)) {
+         return HttpServerResponse.fromWeb(

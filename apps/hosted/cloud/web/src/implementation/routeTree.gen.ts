@@ -30,6 +30,7 @@ import { Route as OrgOrganizationSlugIndexRouteImport } from './routes/org.$orga
 import { Route as OrgOrganizationSlugActivityRouteImport } from './routes/org.$organizationSlug.activity'
 import { Route as OrgOrganizationSlugApiKeysRouteImport } from './routes/org.$organizationSlug.api-keys'
 import { Route as OrgOrganizationSlugBillingRouteImport } from './routes/org.$organizationSlug.billing'
+import { Route as OrgOrganizationSlugBrowsersRouteImport } from './routes/org.$organizationSlug.browsers'
 import { Route as OrgOrganizationSlugConnectRouteImport } from './routes/org.$organizationSlug.connect'
 import { Route as OrgOrganizationSlugOrganizationRouteImport } from './routes/org.$organizationSlug.organization'
 import { Route as OrgOrganizationSlugSetupRouteImport } from './routes/org.$organizationSlug_.setup'
@@ -156,6 +157,12 @@ const OrgOrganizationSlugBillingRoute =
   OrgOrganizationSlugBillingRouteImport.update({
     id: '/billing',
     path: '/billing',
+    getParentRoute: () => OrgOrganizationSlugRoute,
+  } as any)
+const OrgOrganizationSlugBrowsersRoute =
+  OrgOrganizationSlugBrowsersRouteImport.update({
+    id: '/browsers',
+    path: '/browsers',
     getParentRoute: () => OrgOrganizationSlugRoute,
   } as any)
 const OrgOrganizationSlugConnectRoute =
@@ -288,6 +295,7 @@ export interface FileRoutesByFullPath {
   '/org/$organizationSlug/activity': typeof OrgOrganizationSlugActivityRoute
   '/org/$organizationSlug/api-keys': typeof OrgOrganizationSlugApiKeysRoute
   '/org/$organizationSlug/billing': typeof OrgOrganizationSlugBillingRoute
+  '/org/$organizationSlug/browsers': typeof OrgOrganizationSlugBrowsersRoute
   '/org/$organizationSlug/connect': typeof OrgOrganizationSlugConnectRoute
   '/org/$organizationSlug/organization': typeof OrgOrganizationSlugOrganizationRoute
   '/org/$organizationSlug/setup': typeof OrgOrganizationSlugSetupRouteWithChildren
@@ -327,6 +335,7 @@ export interface FileRoutesByTo {
   '/org/$organizationSlug/activity': typeof OrgOrganizationSlugActivityRoute
   '/org/$organizationSlug/api-keys': typeof OrgOrganizationSlugApiKeysRoute
   '/org/$organizationSlug/billing': typeof OrgOrganizationSlugBillingRoute
+  '/org/$organizationSlug/browsers': typeof OrgOrganizationSlugBrowsersRoute
   '/org/$organizationSlug/connect': typeof OrgOrganizationSlugConnectRoute
   '/org/$organizationSlug/organization': typeof OrgOrganizationSlugOrganizationRoute
   '/org/$organizationSlug': typeof OrgOrganizationSlugIndexRoute
@@ -368,6 +377,7 @@ export interface FileRoutesById {
   '/org/$organizationSlug/activity': typeof OrgOrganizationSlugActivityRoute
   '/org/$organizationSlug/api-keys': typeof OrgOrganizationSlugApiKeysRoute
   '/org/$organizationSlug/billing': typeof OrgOrganizationSlugBillingRoute
+  '/org/$organizationSlug/browsers': typeof OrgOrganizationSlugBrowsersRoute
   '/org/$organizationSlug/connect': typeof OrgOrganizationSlugConnectRoute
   '/org/$organizationSlug/organization': typeof OrgOrganizationSlugOrganizationRoute
   '/org/$organizationSlug_/setup': typeof OrgOrganizationSlugSetupRouteWithChildren
@@ -411,6 +421,7 @@ export interface FileRouteTypes {
     | '/org/$organizationSlug/activity'
     | '/org/$organizationSlug/api-keys'
     | '/org/$organizationSlug/billing'
+    | '/org/$organizationSlug/browsers'
     | '/org/$organizationSlug/connect'
     | '/org/$organizationSlug/organization'
     | '/org/$organizationSlug/setup'
@@ -450,6 +461,7 @@ export interface FileRouteTypes {
     | '/org/$organizationSlug/activity'
     | '/org/$organizationSlug/api-keys'
     | '/org/$organizationSlug/billing'
+    | '/org/$organizationSlug/browsers'
     | '/org/$organizationSlug/connect'
     | '/org/$organizationSlug/organization'
     | '/org/$organizationSlug'
@@ -490,6 +502,7 @@ export interface FileRouteTypes {
     | '/org/$organizationSlug/activity'
     | '/org/$organizationSlug/api-keys'
     | '/org/$organizationSlug/billing'
+    | '/org/$organizationSlug/browsers'
     | '/org/$organizationSlug/connect'
     | '/org/$organizationSlug/organization'
     | '/org/$organizationSlug_/setup'
@@ -677,6 +690,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrgOrganizationSlugBillingRouteImport
       parentRoute: typeof OrgOrganizationSlugRoute
     }
+    '/org/$organizationSlug/browsers': {
+      id: '/org/$organizationSlug/browsers'
+      path: '/browsers'
+      fullPath: '/org/$organizationSlug/browsers'
+      preLoaderRoute: typeof OrgOrganizationSlugBrowsersRouteImport
+      parentRoute: typeof OrgOrganizationSlugRoute
+    }
     '/org/$organizationSlug/connect': {
       id: '/org/$organizationSlug/connect'
       path: '/connect'
@@ -827,6 +847,7 @@ interface OrgOrganizationSlugRouteChildren {
   OrgOrganizationSlugActivityRoute: typeof OrgOrganizationSlugActivityRoute
   OrgOrganizationSlugApiKeysRoute: typeof OrgOrganizationSlugApiKeysRoute
   OrgOrganizationSlugBillingRoute: typeof OrgOrganizationSlugBillingRoute
+  OrgOrganizationSlugBrowsersRoute: typeof OrgOrganizationSlugBrowsersRoute
   OrgOrganizationSlugConnectRoute: typeof OrgOrganizationSlugConnectRoute
   OrgOrganizationSlugOrganizationRoute: typeof OrgOrganizationSlugOrganizationRoute
   OrgOrganizationSlugIndexRoute: typeof OrgOrganizationSlugIndexRoute
@@ -848,6 +869,7 @@ const OrgOrganizationSlugRouteChildren: OrgOrganizationSlugRouteChildren = {
   OrgOrganizationSlugActivityRoute: OrgOrganizationSlugActivityRoute,
   OrgOrganizationSlugApiKeysRoute: OrgOrganizationSlugApiKeysRoute,
   OrgOrganizationSlugBillingRoute: OrgOrganizationSlugBillingRoute,
+  OrgOrganizationSlugBrowsersRoute: OrgOrganizationSlugBrowsersRoute,
   OrgOrganizationSlugConnectRoute: OrgOrganizationSlugConnectRoute,
   OrgOrganizationSlugOrganizationRoute: OrgOrganizationSlugOrganizationRoute,
   OrgOrganizationSlugIndexRoute: OrgOrganizationSlugIndexRoute,

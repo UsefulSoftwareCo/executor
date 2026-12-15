@@ -1,0 +1,13 @@
+diff --git a/packages/browser-bridge/src/contracts/protocol.ts b/packages/browser-bridge/src/contracts/protocol.ts
+--- a/packages/browser-bridge/src/contracts/protocol.ts
++++ b/packages/browser-bridge/src/contracts/protocol.ts
+@@ -386,8 +386,8 @@
+     name: "evaluate",
+     description:
+       "Evaluate JavaScript in the current page (supports top-level await). Developer tools must be on. awaitPromise defaults to true.",
+-    input: { expression: { type: "string" }, awaitPromise: { type: "boolean" } },
++    input: { expression: { type: "string" } },
+     required: ["expression"],
+     annotations: MUTATING_HINT,
+   },
+   {

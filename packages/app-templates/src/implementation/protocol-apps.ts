@@ -432,8 +432,18 @@ const accountScopes = (options: Pick<ProtocolAppOptions, "appLinkedAccounts" | "
   };
 };
 
-export const mcpAppSource = (options: ProtocolAppOptions & { readonly url: string }) =>
+export const mcpTimeoutOption = (timeoutMs: number | undefined) =>
+  timeoutMs === undefined
+    ? Effect.succeed("")
+    : Number.isSafeInteger(timeoutMs) && timeoutMs > 0
+      ? Effect.succeed(`, timeoutMs: ${timeoutMs}`)
+      : Effect.fail(failed("The MCP timeout must be a positive integer in milliseconds."));
+
+export const mcpAppSource = (
+  options: ProtocolAppOptions & { readonly url: string; readonly timeoutMs?: number | undefined },
+) =>
   Effect.gen(function* () {
+    const timeout = yield* mcpTimeoutOption(options.timeoutMs);
     const tools = toolsFile(options.tools);
     const rules = tools !== undefined;
     const accounts = Object.keys(options.methods).length > 0;
@@ -460,7 +470,7 @@ export default defineApp(${scopes.requirements}, async ({ ${scopes.context}, sig
   tools: await accountRouter(${scopes.accounts}, async (account) => {
     const request = target(account${fixedAccount ? ", app.accounts.fixed" : ""})
     return ${ruled(
-      "await mcpRouter({ url: request.url, account, cache, headers: request.headers, signal })",
+      `await mcpRouter({ url: request.url, account, cache, headers: request.headers, signal${timeout} })`,
       rules,
       defaultRule,
     )}
@@ -472,7 +482,7 @@ import { mcpRouter } from "apps/mcp"
 import { always } from "apps/operations/approval"
 ${rules ? `import { approval, exposedName } from "./tools.ts"\n` : ""}
 export default defineApp({}, async ({ signal, cache }) => ({
-  tools: ${ruled(`await mcpRouter({ url: ${JSON.stringify(fixedUrl)}, ${publicHeaders(options.headers)}cache, signal })`, rules, defaultRule)},
+  tools: ${ruled(`await mcpRouter({ url: ${JSON.stringify(fixedUrl)}, ${publicHeaders(options.headers)}cache, signal${timeout} })`, rules, defaultRule)},
 }))
 `;
     const host = accounts ? yield* credentialHost(options.url) : undefined;

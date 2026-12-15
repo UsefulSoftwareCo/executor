@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the API role host omits the /browsers redirect to the dashboard origin, GET /browsers no longer returns 307."
+}

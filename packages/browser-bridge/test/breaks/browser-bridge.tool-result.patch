@@ -1,0 +1,12 @@
+diff --git a/packages/browser-bridge/src/implementation/bridge.ts b/packages/browser-bridge/src/implementation/bridge.ts
+--- a/packages/browser-bridge/src/implementation/bridge.ts
++++ b/packages/browser-bridge/src/implementation/bridge.ts
+@@ -192,7 +192,7 @@
+ 
+ function mcpResult(value: unknown) {
+   const record = asRecord(value);
+-  if (record?.ok === false) {
++  if (record?.ok === false && false) {
+     const message = readString(record.error) ?? "browser tool failed";
+     const code = readString(record.code);
+     const formatted =

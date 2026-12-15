@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/browser-auth.ts b/apps/local/server/src/implementation/browser-auth.ts
+--- a/apps/local/server/src/implementation/browser-auth.ts
++++ b/apps/local/server/src/implementation/browser-auth.ts
+@@ -20,7 +20,7 @@
+ 
+ export const localBrowserOAuthAllowed = (policy: GrantPolicy): boolean => {
+   const authorization = grantAuthorization(policy);
+-  return authorization.actions.kind === "all" && authorization.tools.kind === "all";
++  return authorization.actions.kind === "all" || authorization.tools.kind === "tools";
+ };
+ 
+ export interface LocalBrowserOAuthResult {

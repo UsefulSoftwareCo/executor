@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If Durable Object KV persistence is skipped on disconnect, an automatic reconnect succeeds after DO re-instantiation instead of returning 410."
+}

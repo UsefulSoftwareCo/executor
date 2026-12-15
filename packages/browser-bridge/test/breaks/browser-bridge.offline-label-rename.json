@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a reconnect always keeps the prior connection name even when client.label changes, offline browser label renames are ignored."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Draining all queued jobs in one poll instead of one at a time violates serial delivery and starts execution timers for queued jobs prematurely."
+}

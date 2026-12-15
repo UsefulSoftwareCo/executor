@@ -7,6 +7,8 @@ export const workerFirstRoutes = [
   ...dashboardRoutes,
   "/api",
   "/api/*",
+  "/browsers",
+  "/browsers/*",
   "/health",
   "/openapi.json",
   "/mcp",

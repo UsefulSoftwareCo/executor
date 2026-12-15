@@ -1,4 +1,4 @@
-# Every HTTP route the self-hosted server serves to requests for its product host: 163 routes,
+# Every HTTP route the self-hosted server serves to requests for its product host: 167 routes,
 # 137 of them typed endpoints described in the API group file of the same name.
 # Recorded from the router table of a real in-process boot on a fresh data directory, by `bun run surface`.
 # Who gets in: each route got one request with no credentials, cookies or Origin header (`anonymous`),
@@ -14,6 +14,11 @@
 * /api/auth/*  raw router handler
 * /api/auth/*  router middleware layers 0
 * /api/auth/*  signed-in member: admitted 404
+* /api/browser-bridge/*  anonymous: rejected 401
+* /api/browser-bridge/*  organization API key: admitted 404
+* /api/browser-bridge/*  raw router handler
+* /api/browser-bridge/*  router middleware layers 2
+* /api/browser-bridge/*  signed-in member: rejected 401
 * /api/webhooks/:appId/:subscriptionId  anonymous: admitted 404
 * /api/webhooks/:appId/:subscriptionId  organization API key: admitted 404
 * /api/webhooks/:appId/:subscriptionId  raw router handler
@@ -59,6 +64,9 @@ DELETE /api/organizations/:organization/oauth-clients/:client  router middleware
 DELETE /api/organizations/:organization/webhook-setup/:app/:subscription  anonymous: rejected 403 Forbidden
 DELETE /api/organizations/:organization/webhook-setup/:app/:subscription  endpoint webhookSetup.remove
 DELETE /api/organizations/:organization/webhook-setup/:app/:subscription  router middleware layers 6
+DELETE /browsers/sessions/:sessionId  anonymous: rejected 401
+DELETE /browsers/sessions/:sessionId  raw router handler
+DELETE /browsers/sessions/:sessionId  router middleware layers 2
 GET *  anonymous: admitted 200
 GET *  organization API key: admitted 200
 GET *  raw router handler
@@ -469,6 +477,16 @@ GET /app-auth  organization API key: admitted 200
 GET /app-auth  raw router handler
 GET /app-auth  router middleware layers 4
 GET /app-auth  signed-in member: admitted 200
+GET /browsers  anonymous: admitted 302
+GET /browsers  organization API key: admitted 200
+GET /browsers  raw router handler
+GET /browsers  router middleware layers 2
+GET /browsers  signed-in member: admitted 200
+GET /browsers/sessions  anonymous: rejected 401
+GET /browsers/sessions  organization API key: admitted 200
+GET /browsers/sessions  raw router handler
+GET /browsers/sessions  router middleware layers 2
+GET /browsers/sessions  signed-in member: rejected 403
 GET /git/:owner/:repo/info/refs  anonymous: rejected 401
 GET /git/:owner/:repo/info/refs  endpoint protocol.infoRefs
 GET /git/:owner/:repo/info/refs  organization API key: rejected 401

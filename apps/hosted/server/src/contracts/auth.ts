@@ -106,6 +106,7 @@ export interface ApiAccess {
 export interface AlsoAccepted {
   readonly desktop?: boolean | undefined;
   readonly tools?: boolean | undefined;
+  readonly browserMcp?: boolean | undefined;
 }
 
 export class BearerAuthentication extends Context.Service<

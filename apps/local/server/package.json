@@ -28,6 +28,7 @@
     "@executor-js/app-source": "workspace:*",
     "@executor-js/app-templates": "workspace:*",
     "@executor-js/apps-host": "workspace:*",
+    "@executor-js/browser-bridge": "workspace:*",
     "@executor-js/catalog": "workspace:*",
     "@executor-js/dashboard-start": "workspace:*",
     "@executor-js/local-web": "workspace:*",
@@ -45,6 +46,8 @@
   },
   "devDependencies": {
     "@executor-js/lab": "workspace:*",
+    "@executor-js/test-policy": "workspace:*",
+    "@modelcontextprotocol/sdk": "1.32.1",
     "@types/proper-lockfile": "4.1.4",
     "vite": "npm:@voidzero-dev/vite-plus-core@0.3.3"
   }

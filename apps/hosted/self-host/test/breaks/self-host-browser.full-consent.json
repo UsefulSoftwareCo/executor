@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If every policy is refused, an API key that carries full authority cannot drive the browser."
+}

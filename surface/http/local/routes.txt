@@ -1,4 +1,4 @@
-# Every HTTP route the local server serves to requests for its product host: 269 routes,
+# Every HTTP route the local server serves to requests for its product host: 273 routes,
 # 218 of them typed endpoints described in the API group file of the same name.
 # Recorded from the router table of a real in-process boot on a fresh data directory, by `bun run surface`.
 # Who gets in: each route got one request with no credentials, cookies or Origin header (`anonymous`),
@@ -14,6 +14,11 @@
 * /api/auth/*  dashboard session: admitted 404
 * /api/auth/*  raw router handler
 * /api/auth/*  router middleware layers 0
+* /api/browser-bridge/*  API key: admitted 404
+* /api/browser-bridge/*  anonymous: rejected 401
+* /api/browser-bridge/*  dashboard session: rejected 401
+* /api/browser-bridge/*  raw router handler
+* /api/browser-bridge/*  router middleware layers 0
 * /api/webhooks/:appId/:subscriptionId  API key: admitted 404
 * /api/webhooks/:appId/:subscriptionId  anonymous: admitted 404
 * /api/webhooks/:appId/:subscriptionId  dashboard session: admitted 404
@@ -30,6 +35,9 @@ DELETE /api/app-packages/publisher/domain  router middleware layers 4
 DELETE /auth/session  anonymous: admitted 200
 DELETE /auth/session  endpoint auth.logout
 DELETE /auth/session  router middleware layers 1
+DELETE /browsers/sessions/:sessionId  anonymous: rejected 401
+DELETE /browsers/sessions/:sessionId  raw router handler
+DELETE /browsers/sessions/:sessionId  router middleware layers 0
 DELETE /dashboard/api/accounts/:account  anonymous: rejected 401 DashboardUnauthorized
 DELETE /dashboard/api/accounts/:account  endpoint dashboard.disconnectAccount
 DELETE /dashboard/api/accounts/:account  router middleware layers 1
@@ -289,6 +297,16 @@ GET /auth/session  anonymous: admitted 200
 GET /auth/session  dashboard session: admitted 200
 GET /auth/session  endpoint auth.session
 GET /auth/session  router middleware layers 1
+GET /browsers  API key: admitted 200
+GET /browsers  anonymous: admitted 200
+GET /browsers  dashboard session: admitted 200
+GET /browsers  raw router handler
+GET /browsers  router middleware layers 0
+GET /browsers/sessions  API key: rejected 401
+GET /browsers/sessions  anonymous: rejected 401
+GET /browsers/sessions  dashboard session: admitted 200
+GET /browsers/sessions  raw router handler
+GET /browsers/sessions  router middleware layers 0
 GET /connections  API key: admitted 200
 GET /connections  anonymous: admitted 200
 GET /connections  dashboard session: admitted 200

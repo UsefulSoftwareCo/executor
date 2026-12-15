@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a wait loses its five seconds of slack, the host gives up before the extension's own timer."
+}

@@ -57,13 +57,18 @@ import {
   serverIdentityResponse,
 } from "@executor-js/utils/server-identity";
 import { HttpApiBuilder } from "effect/http-api";
-import { appUiBaseUrl } from "../contracts/config.ts";
+import * as path from "node:path";
+import { appUiBaseUrl, browserBridgeEnabled, dataDirectory } from "../contracts/config.ts";
 import { catalogFeedSetting } from "@executor-js/catalog/contracts";
 import { type HostEgress } from "@executor-js/utils/url-policy";
 import { Config, Effect, Layer, Option, Queue } from "effect";
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { withHostPipeline } from "@executor-js/dashboard-start/in-process";
 import { selfHostApi } from "./api.ts";
+import { ensureBrowserAppInstalledAndLinked } from "@executor-js/hosted-server/browser-account";
+import { GroupDatabase } from "@executor-js/hosted-server/groups";
+import { browserAppSource, withBrowserAccountLink, withBrowserCatalog } from "./browser-app.ts";
+import { selfHostBrowserRoutes } from "./browser-channel.ts";
 import { selfHostMcp } from "../mcp.ts";
 import { SelfHostAuth } from "../auth.ts";
 import { selfHostAnalytics } from "./product-analytics.ts";
@@ -147,16 +152,38 @@ export const selfHostRouteMap = <DashboardE, DashboardR>(options: {
       oauthRedirectUri: Option.getOrUndefined((yield* authSettings).oauthRedirectUri),
     });
     const addresses = appAddresses(auth.origin, yield* appUiBaseUrl(auth.origin));
-    const executor = yield* Effect.flatten(HostedExecutor).pipe(Effect.provide(executorServices));
+    const browserEnabled = yield* browserBridgeEnabled;
+    const rawExecutor = yield* Effect.flatten(HostedExecutor).pipe(
+      Effect.provide(executorServices),
+    );
+    const productSql = yield* Effect.flatten(GroupDatabase).pipe(Effect.provide(executorServices));
+    const executor = rawExecutor;
     const appUi = hostedAppUi(addresses, undefined, options.appsHost?.ui(executor));
+    const baseAppView = options.appsHost?.view(executor) ?? executor;
     const appView = Layer.succeed(
       HostedExecutor,
-      Effect.succeed(options.appsHost?.view(executor) ?? executor),
+      Effect.succeed(
+        browserEnabled ? withBrowserAccountLink(baseAppView, productSql, auth.origin) : baseAppView,
+      ),
     );
     const mcp = yield* selfHostMcp.pipe(Effect.provide(HttpServer.layerServices));
     const document = lazyHostedApiDocument(() =>
       executorSelfHostApiDocument(auth.origin, options.appsHost !== undefined),
     );
+    const browserDisconnectedStorePath = path.resolve(
+      yield* dataDirectory,
+      "browser-bridge-disconnected.json",
+    );
+    const baseCatalog = catalogLive(
+      document.document,
+      egress,
+      clientMetadata,
+      auth.origin,
+      yield* catalogFeedSetting,
+    );
+    const catalogLayer = browserEnabled
+      ? withBrowserCatalog(auth.origin).pipe(Layer.provide(baseCatalog))
+      : baseCatalog;
     const api = selfHostApi(document).pipe(
       HttpRouter.provideRequest(appView),
       Layer.provide(appView),
@@ -169,15 +196,7 @@ export const selfHostRouteMap = <DashboardE, DashboardR>(options: {
       HttpRouter.provideRequest(localSourceFormatter),
       Layer.provide(appUi.dashboard.pipe(Layer.provide(appView))),
       HttpRouter.provideRequest(auth.appSessions),
-      HttpRouter.provideRequest(
-        catalogLive(
-          document.document,
-          egress,
-          clientMetadata,
-          auth.origin,
-          yield* catalogFeedSetting,
-        ),
-      ),
+      HttpRouter.provideRequest(catalogLayer),
       Layer.provide(hostedMiddlewareLive),
       Layer.provide(executorServices),
       HttpRouter.provideRequest(executorServices),
@@ -273,6 +292,52 @@ export const selfHostRouteMap = <DashboardE, DashboardR>(options: {
         HttpRouter.provideRequest(executorServices),
         HttpRouter.provideRequest(auth.identity),
       ),
+      // external: the session table is built with this route map, once per map. Cloud does not mount this.
+      // A connected browser is a machine beside the server.
+      browserEnabled
+        ? selfHostBrowserRoutes(auth.origin, {
+            disconnectedStorePath: browserDisconnectedStorePath,
+            onSessionOpened: (principal) =>
+              principal.organizationId === undefined
+                ? Effect.void
+                : ensureBrowserAppInstalledAndLinked(baseAppView, productSql, {
+                    organizationId: principal.organizationId,
+                    userId: principal.userId,
+                    prepareSource: browserAppSource(auth.origin),
+                  }).pipe(
+                    Effect.catch((error) =>
+                      Effect.logWarning("Auto-provisioning Executor Browser app failed", error),
+                    ),
+                    Effect.asVoid,
+                  ),
+          }).pipe(
+            HttpRouter.provideRequest(auth.apiIdentity),
+            HttpRouter.provideRequest(auth.identity),
+          )
+        : (() => {
+            const browserDisabled = Effect.sync(() =>
+              HttpServerResponse.fromWeb(
+                new Response(
+                  JSON.stringify({
+                    error: "Browser channel is disabled on this server.",
+                    code: "disabled",
+                  }),
+                  {
+                    status: 404,
+                    headers: {
+                      "content-type": "application/json",
+                      "cache-control": "no-store",
+                    },
+                  },
+                ),
+              ),
+            );
+            return Layer.mergeAll(
+              HttpRouter.add("*", "/api/browser-bridge/*", browserDisabled),
+              HttpRouter.add("GET", "/browsers/sessions", browserDisabled),
+              HttpRouter.add("DELETE", "/browsers/sessions/:sessionId", browserDisabled),
+            );
+          })(),
       HttpRouter.add("GET", "*", dashboard),
     );
     const notFound = HttpServerResponse.empty({ status: 404 });

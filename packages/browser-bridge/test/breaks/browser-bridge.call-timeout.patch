@@ -1,0 +1,12 @@
+diff --git a/packages/browser-bridge/src/contracts/protocol.ts b/packages/browser-bridge/src/contracts/protocol.ts
+--- a/packages/browser-bridge/src/contracts/protocol.ts
++++ b/packages/browser-bridge/src/contracts/protocol.ts
+@@ -82,7 +82,7 @@
+   if (tool === "wait") {
+     const requested = args?.timeoutMs;
+     const budget = typeof requested === "number" && Number.isFinite(requested) ? requested : 10_000;
+-    return Math.min(WAIT_LIMIT_MS, Math.max(100, budget)) + CALL_SLACK_MS;
++    return Math.min(WAIT_LIMIT_MS, Math.max(100, budget));
+   }
+   if (tool === "navigate" || tool === "tabs.open" || tool === "pdf" || tool === "screenshot") {
+     return SLOW_CALL_TIMEOUT_MS;

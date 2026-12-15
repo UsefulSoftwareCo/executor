@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a presented Authorization can fall through to x-api-key, a bad bearer is no longer the only credential."
+}

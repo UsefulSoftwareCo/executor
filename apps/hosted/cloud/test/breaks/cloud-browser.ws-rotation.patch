@@ -1,0 +1,12 @@
+diff --git a/packages/browser-bridge/src/implementation/bridge.ts b/packages/browser-bridge/src/implementation/bridge.ts
+--- a/packages/browser-bridge/src/implementation/bridge.ts
++++ b/packages/browser-bridge/src/implementation/bridge.ts
+@@ -834,7 +834,7 @@
+             if (
+               instanceId &&
+               reason === "auto" &&
+-              session.refreshing &&
++              !session.refreshing &&
+               session.inflight.size === 0
+             ) {
+               session.push?.onClose?.(PUSH_CLOSE_NORMAL, "session refreshed");

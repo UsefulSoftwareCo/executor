@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Removing the browserMcp check lets a browserMcp-scoped API key authenticate on general API and MCP routes."
+}

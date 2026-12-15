@@ -21,7 +21,7 @@ import {
 import { ConnectionPolicy, connectionGrantPolicy } from "@executor-js/mcp-auth/connections";
 import { Clock, Context, Effect, Option, Redacted, Schema, Tracer } from "effect";
 import { SqlClient, type SqlError } from "effect/sql";
-import { ApiKeyId, ApiKeyMetadata } from "../contracts/api-keys.ts";
+import { ApiKeyId, ApiKeyMetadata, browserManagedKeyName } from "../contracts/api-keys.ts";
 import {
   OrganizationId,
   OrganizationMemberId,
@@ -61,6 +61,7 @@ export interface BearerRequest {
   readonly organization?: OrganizationReference | undefined;
   readonly desktop?: boolean | undefined;
   readonly tools?: boolean | undefined;
+  readonly browserMcp?: boolean | undefined;
 }
 
 export interface ApiBearerAccess {
@@ -418,6 +419,7 @@ const oauthAccess = (
 
 const PatRow = Schema.Struct({
   id: Schema.String,
+  name: Schema.NullOr(Schema.String),
   userId: Schema.String,
   metadata: Schema.NullOr(Schema.String),
   expiresAt: Schema.NullOr(Schema.Number),
@@ -453,6 +455,7 @@ const loadPat = (
   sql`
   select
     k.id,
+    k.name,
     k."referenceId" as "userId",
     k.metadata,
     floor(extract(epoch from k."expiresAt") * 1000)::float8 as "expiresAt",
@@ -567,6 +570,12 @@ const patAccess = (
     const metadata = yield* Schema.decodeUnknownEffect(KeyMetadata)(jsonText(row.metadata)).pipe(
       Effect.mapError(() => unauthorized("unknown")),
     );
+    if (
+      (metadata?.browserMcp === true || row.name === browserManagedKeyName) &&
+      request.browserMcp !== true
+    ) {
+      return yield* unauthorized("wrong_resource");
+    }
     const pinned = metadata?.organization;
     if (pinned !== undefined && holdsRole(row.memberships, pinned))
       yield* recordCaller(pinned, row.userId);
