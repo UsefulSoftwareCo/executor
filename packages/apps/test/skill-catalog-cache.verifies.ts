@@ -12,5 +12,13 @@ export default {
       title: "a skill larger than one cache read batch survives a fresh cache reread",
       invariant: "apps-skill-catalog-cache-oversized-batch",
     },
+    "superseded-revisions": {
+      title: "a catalog refreshed many times keeps two revisions in the cache, not one per refresh",
+      invariant: "apps-skill-catalog-cache-superseded-revisions",
+    },
+    "failed-publish": {
+      title: "a refresh that fails while writing leaves the published catalog readable",
+      invariant: "apps-skill-catalog-cache-failed-publish",
+    },
   },
 } as const satisfies TestFile;

@@ -25,6 +25,30 @@ export const invariants = {
       "node:crypto",
     ],
   },
+  "apps-skill-catalog-cache-superseded-revisions": {
+    file: "packages/apps/test/skill-catalog-cache.test.ts",
+    rule: "A catalog refreshed many times keeps the revision it serves and the one before it, so replaced revisions never fill the app cache.",
+    whyNoSurface:
+      "The API returns the same skills until the cache's byte limit is reached. Only the app can observe how many bytes the cache holds across refreshes.",
+    imports: [
+      "../src/skills.ts",
+      "./skill-cache.ts",
+      "@executor-js/app-cache/contracts",
+      "node:crypto",
+    ],
+  },
+  "apps-skill-catalog-cache-failed-publish": {
+    file: "packages/apps/test/skill-catalog-cache.test.ts",
+    rule: "A refresh that fails while writing a new revision leaves the published revision readable without loading the source again.",
+    whyNoSurface:
+      "The API returns the same skills whether the app read them from the cache or loaded them again. Only the app can observe its upstream requests and when its cache store refuses a write.",
+    imports: [
+      "../src/skills.ts",
+      "./skill-cache.ts",
+      "@executor-js/app-cache/contracts",
+      "node:crypto",
+    ],
+  },
   "apps-skill-frontmatter-compatibility": {
     file: "packages/apps/test/github-skills.test.ts",
     rule: "The fileSkill parser preserves the full document and normalizes optional nested metadata and tool lists to the portable string fields.",

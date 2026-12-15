@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A refresh that leaves the revision it replaced in the cache fills the cache's total byte limit, and every read then fails."
+}

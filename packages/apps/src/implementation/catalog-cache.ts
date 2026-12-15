@@ -106,12 +106,21 @@ const seen = (key: string, revision: string) => {
     if (oldest.done !== true) seenRevisions.delete(oldest.value);
   }
 };
-/** `header` describes the whole catalog, such as an MCP server's instructions, in the same revision. */
-const Manifest = Schema.Struct({
+/** The parts a revision stored, enough to find them again without reading them. */
+const Stored = Schema.Struct({
   revision: Schema.String,
   pages: Schema.Int,
   summaries: Schema.Int,
+});
+/**
+ * `header` describes the whole catalog, such as an MCP server's instructions, in the same
+ * revision. `previous` is the revision this one replaced: a refresh removes the revision before
+ * it, which no published manifest names, so a catalog keeps two revisions and not one per refresh.
+ */
+const Manifest = Schema.Struct({
+  ...Stored.fields,
   header: Schema.optionalKey(JsonObject),
+  previous: Schema.optionalKey(Stored),
 });
 
 /** One load: the tools, and optionally a record describing the whole catalog. */
@@ -229,6 +238,36 @@ export const catalogCache = <A extends { readonly name: string }, S>(
               },
         ),
       );
+    /**
+     * Remove a revision's parts, best effort: a part that stays expires with its retention, and a
+     * failure here never fails the refresh that found it superseded.
+     */
+    const evict = (cache: AppCache, stale: typeof Stored.Type) =>
+      Effect.gen(function* () {
+        const keys: JsonValue[] = [];
+        if (options.chunked)
+          for (let index = 0; index < stale.pages; index++)
+            keys.push(part(stale.revision, "chunk", index));
+        else {
+          const named = yield* pages(
+            cache,
+            stale.revision,
+            "page",
+            stale.pages,
+            Schema.Struct({ name: Schema.String }),
+          ).pipe(Effect.catch(() => Effect.succeed([])));
+          for (const { name } of named) keys.push(part(stale.revision, "tool", name));
+          for (let index = 0; index < stale.pages; index++)
+            keys.push(part(stale.revision, "page", index));
+          for (let index = 0; index < stale.summaries; index++)
+            keys.push(part(stale.revision, "summary", index));
+        }
+        yield* Effect.forEach(
+          keys,
+          (key) => fromPromise(method(cache, "invalidate"), "cache")(key).pipe(Effect.ignore),
+          { concurrency: flushConcurrency * 2, discard: true },
+        );
+      }).pipe(Effect.ignore);
     const refresh = (context: CacheLoadContext) =>
       Effect.gen(function* () {
         const { tools, header } = yield* options.load(context, kept(context.cache));
@@ -243,6 +282,29 @@ export const catalogCache = <A extends { readonly name: string }, S>(
         const revision = Array.from(new Uint8Array(digest), (byte) =>
           byte.toString(16).padStart(2, "0"),
         ).join("");
+        const published = yield* fromPromise(method(context.cache, "read"), "cache")(
+          key,
+          schema(Manifest),
+        ).pipe(Effect.catch(() => Effect.succeed(undefined)));
+        const previous =
+          published === undefined
+            ? undefined
+            : published.revision === revision
+              ? published.previous
+              : {
+                  revision: published.revision,
+                  pages: published.pages,
+                  summaries: published.summaries,
+                };
+        if (
+          published !== undefined &&
+          published.revision !== revision &&
+          published.previous !== undefined &&
+          published.previous.revision !== revision &&
+          published.previous.revision !== published.revision
+        )
+          yield* evict(context.cache, published.previous);
+        const replaces = previous === undefined ? {} : { previous };
         if (chunks !== undefined) {
           const pages = Math.ceil(chunks.byteLength / chunkBytes);
           yield* Effect.forEach(
@@ -259,7 +321,13 @@ export const catalogCache = <A extends { readonly name: string }, S>(
               ),
             { concurrency: flushConcurrency, discard: true },
           );
-          return { revision, pages, summaries: 0, ...(header === undefined ? {} : { header }) };
+          return {
+            revision,
+            pages,
+            summaries: 0,
+            ...(header === undefined ? {} : { header }),
+            ...replaces,
+          };
         }
         let pages = 0;
         let page: JsonObject[] = [];
@@ -342,6 +410,7 @@ export const catalogCache = <A extends { readonly name: string }, S>(
           pages,
           summaries,
           ...(header === undefined ? {} : { header: yield* json(header) }),
+          ...replaces,
         };
       }).pipe(Effect.scoped);
     const getOptions = {

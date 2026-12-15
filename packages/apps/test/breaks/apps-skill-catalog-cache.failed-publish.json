@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A refresh that removes the revision readers still use before its own write succeeds leaves them nothing to read when the write fails."
+}

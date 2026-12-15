@@ -1,0 +1,13 @@
+diff --git a/packages/apps/src/implementation/catalog-cache.ts b/packages/apps/src/implementation/catalog-cache.ts
+index dd3f3e6..f85b4a8 100644
+--- a/packages/apps/src/implementation/catalog-cache.ts
++++ b/packages/apps/src/implementation/catalog-cache.ts
+@@ -305,7 +305,7 @@ export const catalogCache = <A extends { readonly name: string }, S>(
+           published.previous.revision !== revision &&
+           published.previous.revision !== published.revision
+         )
+-          yield* evict(context.cache, published.previous);
++          yield* evict(context.cache, published);
+         const replaces = previous === undefined ? {} : { previous };
+         if (chunks !== undefined) {
+           const pages = Math.ceil(chunks.byteLength / chunkBytes);
