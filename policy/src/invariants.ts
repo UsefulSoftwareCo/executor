@@ -1657,6 +1657,18 @@ export const invariants = {
       "A surface run deploys apps written against the release under test; only an app written before a framework release shows whether the host still builds it, and the build installs from npm, which tests do not reach.",
     imports: ["../src/worker/framework-pins.ts", "../../apps-next/package.json"],
   },
+  "apps-host-dashboard-follows-redeploy": {
+    file: "packages/apps-host/test/dashboard-deployments.test.ts",
+    rule: "A dashboard view of the app host, built once and reused for every request as the local server builds it, answers each tools.list and tools.index with the app's deployment active at that read, so a redeploy shows on the next read without restarting Executor.",
+    whyNoSurface:
+      "A surface run starts the server for each journey and deploys an app once; only a long-lived process that serves a dashboard read, takes a redeploy and is read again shows the stale deployment.",
+    imports: [
+      "../src/node/dashboard-view.ts",
+      "../src/node/executor.ts",
+      "../src/node/storage.ts",
+      "@executor-js/sdk/core",
+    ],
+  },
   "apps-host-app-code-no-subrequest-limit": {
     file: "packages/apps-host/test/app-code.test.ts",
     rule: "The code the app host hands Worker Loader for an app sets no subrequest limit, whatever CPU limit, usage measurement and vendor set the app has, so a call or a wake() that fans out to many requests is never cut short by one.",

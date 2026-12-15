@@ -21,6 +21,7 @@ import {
 } from "./executor.ts";
 import { appsHostBackend, newFormatApproval } from "./gateway.ts";
 import type { ActiveDeployment } from "./storage.ts";
+import { withRequestLookupsUnlessScoped } from "./request-deployments.ts";
 
 export interface AppSetup {
   readonly app: AppId;
@@ -76,6 +77,19 @@ const executorBackend = (executor: Executor) =>
     resumeInvocation: (request, response, options) =>
       executor.tools.resume({ requestId: request.requestId, response }, options),
   }) satisfies DashboardBackend as DashboardBackend as McpBackend<Error>;
+
+const freshLookupsPerCall = <B extends object>(backend: B): B =>
+  Object.fromEntries(
+    Object.entries(backend).map(([name, method]) => [
+      name,
+      typeof method === "function"
+        ? (...args: ReadonlyArray<unknown>) => {
+            const result = (method as (...args: ReadonlyArray<unknown>) => unknown)(...args);
+            return Effect.isEffect(result) ? withRequestLookupsUnlessScoped(result) : result;
+          }
+        : method,
+    ]),
+  ) as B;
 
 const summaryOf = ({ inputSchema: _input, outputSchema: _output, ...summary }: Tool) => summary;
 
@@ -160,10 +174,12 @@ export const appsHostDashboard = (
 
   const view = (executor: Executor): AppView => {
     const shown = appsHostAppView({ ...executor, [AppsHostPlane]: plane } as WithAppsHost);
-    const gateway = appsHostBackend(executor, executorBackend(executor), {
-      restrict: (backend) => backend,
-      caller: options.caller,
-    });
+    const gateway = freshLookupsPerCall(
+      appsHostBackend(executor, executorBackend(executor), {
+        restrict: (backend) => backend,
+        caller: options.caller,
+      }),
+    );
     return {
       ...executor,
       tools: {
