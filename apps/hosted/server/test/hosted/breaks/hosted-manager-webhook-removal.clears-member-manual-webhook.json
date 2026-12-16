@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without allowing app managers to list and remove other member user-scope webhook subscriptions, the manager sees an empty webhook list and cannot clear the subscription blocking app deletion."
+}

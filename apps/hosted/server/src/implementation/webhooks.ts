@@ -45,10 +45,20 @@ export const hostedEventRelayCallback = Effect.flatMap(
 ).pipe(
   Effect.catchTag("StorageError", () => Effect.succeed(HttpServerResponse.empty({ status: 503 }))),
 );
-const checkSubscriptionAccounts = (owner: OwnerId, subscription: WebhookSubscription) =>
+const checkSubscriptionAccounts = (
+  owner: OwnerId,
+  subscription: WebhookSubscription,
+  ownOnly = false,
+) =>
   subscription.actor === null
     ? Effect.void
-    : checkAccounts(owner, { source: subscription.sourceAccount });
+    : ownOnly
+      ? checkAccounts(owner, { source: subscription.sourceAccount })
+      : requireAppAccess(subscription.app, "manage").pipe(
+          Effect.catchTag("OrganizationForbidden", () =>
+            checkAccounts(owner, { source: subscription.sourceAccount }),
+          ),
+        );
 interface AccountChecks {
   readonly manages: boolean;
   readonly sameOwner: boolean;
@@ -62,13 +72,13 @@ const accountChecks = (
   Effect.gen(function* () {
     if (input.accounts.length === 0 && !input.manage)
       return {
-        manages: true,
+        manages: false,
         sameOwner: true,
         owned: new Set<AccountId>(),
       } satisfies AccountChecks;
     const actor = yield* currentResourceAuthority;
     const manages = !input.manage
-      ? true
+      ? false
       : yield* requireAppAccess(app, "manage").pipe(
           Effect.as(true),
           Effect.catchTag("OrganizationForbidden", () => Effect.succeed(false)),
@@ -90,6 +100,14 @@ const actorVisible = (
 ) =>
   ((actor !== null && actor === caller) || checks.manages) &&
   (actor === null || accountVisible(checks, account));
+const subscriptionVisible = (
+  checks: AccountChecks,
+  caller: string | undefined,
+  actor: string | null,
+  account: AccountId,
+) =>
+  checks.sameOwner &&
+  (checks.manages || (actor !== null && actor === caller && checks.owned.has(account)));
 const listedSubscriptions = (
   owner: OwnerId,
   app: AppId,
@@ -98,15 +116,13 @@ const listedSubscriptions = (
   Effect.gen(function* () {
     const caller = yield* CurrentUserId;
     const checks = yield* accountChecks(owner, app, {
-      manage: subscriptions.some(
-        (subscription) => subscription.actor === null || subscription.actor !== caller,
-      ),
+      manage: subscriptions.length > 0,
       accounts: subscriptions.flatMap((subscription) =>
         subscription.actor === null ? [] : [subscription.sourceAccount],
       ),
     });
     return subscriptions.filter((subscription) =>
-      actorVisible(checks, caller, subscription.actor, subscription.sourceAccount),
+      subscriptionVisible(checks, caller, subscription.actor, subscription.sourceAccount),
     );
   });
 const visibleSources = <S extends WebhookSource>(
@@ -162,12 +178,13 @@ export const visibleAccountRefusal = (executor: Executor, refusal: AccountWebhoo
 const managedSubscription = (
   executor: Executor,
   params: Parameters<Executor["webhooks"]["get"]>[0],
+  ownOnly = false,
 ) =>
   Effect.gen(function* () {
     const subscription = yield* executor.webhooks.get(params);
     const owner = yield* actorManagerOwner(params.app, subscription.actor);
     yield* executor.apps.get({ owner, app: params.app });
-    yield* checkSubscriptionAccounts(owner, subscription);
+    yield* checkSubscriptionAccounts(owner, subscription, ownOnly);
     return subscription;
   });
 const visibleSource = (owner: OwnerId, app: AppId, source: WebhookSource) =>
@@ -203,13 +220,17 @@ export const hostedWebhookHandlers = HttpApiBuilder.group(HostedApi, "webhooks",
           const saved = yield* executor.webhooks.get(params);
           const owner = yield* actorManagerOwner(params.app, saved.actor);
           yield* executor.apps.get({ owner, app: params.app });
-          return yield* executor.webhooks.confirmRemoval(params);
+          const removed = yield* executor.webhooks.confirmRemoval(params);
+          yield* Effect.flatten(ScheduleWakeup);
+          return removed;
         }),
       )
       .handle("setupLink", ({ params }) =>
         Effect.gen(function* () {
           const executor = yield* Effect.flatten(HostedExecutor);
-          yield* managedSubscription(executor, params);
+          const subscription = yield* managedSubscription(executor, params);
+          if (subscription.status === "setup-required")
+            yield* checkSubscriptionAccounts(yield* currentOwner, subscription, true);
           yield* executor.webhookSetup.read(params);
           const slug = yield* currentOrganizationSlug(auth, api);
           return {
