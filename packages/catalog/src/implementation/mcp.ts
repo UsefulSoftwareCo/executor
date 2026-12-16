@@ -133,6 +133,7 @@ export const generateMcpApp = (
     readonly name: string;
     readonly url: string | undefined;
     readonly oauthDiscoveryUrl?: string | undefined;
+    readonly requireOAuth?: boolean | undefined;
   },
   host: CatalogHost,
 ) =>
@@ -147,11 +148,21 @@ export const generateMcpApp = (
     }): Decision => Effect.fail(new CatalogImportFailed({ ...failure, detection }));
     const access = yield* McpDetection.match(detection, {
       OAuth: (): Decision => Effect.succeed({ kind: "oauth", discover: discovery }),
-      Anonymous: ({ oauth }): Decision =>
-        Effect.succeed({
+      Anonymous: ({ oauth }): Decision => {
+        if (input.requireOAuth) {
+          return oauth === undefined
+            ? failed({
+                code: "agent_setup_required",
+                reason:
+                  "This MCP server did not advertise usable OAuth sign-in. Uncheck Require OAuth sign-in to add it without an account, or check the server URL.",
+              })
+            : Effect.succeed({ kind: "oauth", discover: discovery });
+        }
+        return Effect.succeed({
           kind: "public",
           ...(oauth === undefined ? {} : { offersOAuth: { discover: discovery } }),
-        }),
+        });
+      },
       CredentialsRequired: (required) => failed(credentialsRequired(required)),
       Undetermined: (unknown) => failed(undetermined(unknown)),
     });

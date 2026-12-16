@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Ignoring the explicit OAuth choice generates an app with no user account, even though the upstream server advertises OAuth."
+}

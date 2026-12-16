@@ -8,6 +8,7 @@ import { Add01Icon } from "@hugeicons/core-free-icons";
 import { useEffect, useRef, useState } from "react";
 import type { MutationProps } from "../../contracts/dashboard.ts";
 import { Button } from "../components/button.tsx";
+import { Checkbox } from "../components/checkbox.tsx";
 import { Input } from "../components/input.tsx";
 import { useSettled } from "../hooks/settle.ts";
 
@@ -22,6 +23,7 @@ export function CustomAppForm<E>({
   const add = useSettled(useAtomSet(mutation, { mode: "promiseExit" }));
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
+  const [requireOAuth, setRequireOAuth] = useState(false);
   const [pending, setPending] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string>();
@@ -47,6 +49,7 @@ export function CustomAppForm<E>({
           kind: "mcp",
           name: name.trim(),
           url: url.trim(),
+          requireOAuth,
         });
         if (Option.isNone(input)) {
           setError("Check the app name and server URL, then try again.");
@@ -83,9 +86,23 @@ export function CustomAppForm<E>({
             spellCheck={false}
           />
         </label>
-        <span className="field-hint text-muted-foreground text-[12px] font-normal leading-[1.5]">
-          Executor checks whether this server needs no sign-in or supports OAuth.
-        </span>
+        <div className="flex flex-col gap-2">
+          <label className="flex items-center gap-2.25 text-[13px] font-medium">
+            <Checkbox
+              checked={requireOAuth}
+              onCheckedChange={(value) => setRequireOAuth(value === true)}
+              aria-describedby="mcp-import-oauth-hint"
+            />
+            Require OAuth sign-in
+          </label>
+          <span
+            id="mcp-import-oauth-hint"
+            className="field-hint text-muted-foreground text-[12px] font-normal leading-[1.5]"
+          >
+            Choose this if the server lists tools without signing in but needs an account to use
+            them.
+          </span>
+        </div>
       </fieldset>
       {error && (
         <p className="custom-app-error text-destructive text-[13px] leading-[1.5]" role="alert">

@@ -14,5 +14,6 @@ export const CustomAppInput = Schema.Struct({
   kind: Schema.Literal("mcp"),
   name: AppName,
   url: ImportUrl,
+  requireOAuth: Schema.optionalKey(Schema.Boolean),
 });
 export type CustomAppInput = typeof CustomAppInput.Type;
