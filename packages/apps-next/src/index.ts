@@ -18,5 +18,6 @@ export * as Http from "./Http.ts";
 export * as Ask from "./Ask.ts";
 export * as Changes from "./Changes.ts";
 export * as McpServer from "./McpServer.ts";
+export * as Mcp from "./Mcp.ts";
 export * as RemoteMcp from "./RemoteMcp.ts";
 export * as Parts from "./Parts.ts";

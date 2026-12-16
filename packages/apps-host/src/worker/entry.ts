@@ -59,6 +59,7 @@ import {
   openInvocation,
 } from "./app-database.ts";
 import { CapabilityPaths } from "../contracts/capability-paths.ts";
+import { hostProcess } from "./local-process.ts";
 import { appCode } from "./app-code.ts";
 import { checkIcon, dataBytes, ICON_BYTES } from "./icon-check.ts";
 import {
@@ -132,6 +133,7 @@ export interface Environment {
   readonly LOADER: WorkerLoader;
   readonly LOADER_NAMED: boolean;
   readonly CONTROL: Fetcher;
+  readonly PROCESSES?: Fetcher;
   readonly PAGE_VENDOR?: PageVendorSet | null | undefined;
   readonly PAGE_MODE?: "files" | "surface" | "surface-then-files" | undefined;
   readonly SHIPPED_VENDOR?: ReadonlyArray<ShippedVendorSet>;
@@ -299,6 +301,11 @@ export class Capabilities extends WorkerEntrypoint<Environment> {
           ? ((await response.json()) as Result<A>)
           : failure("Unavailable", `The host could not answer (${response.status}).`),
       (error: unknown) => failure("Unavailable", describeError(error)),
+    );
+  }
+  get process() {
+    return (
+      this.env.PROCESSES && hostProcess(this.env.PROCESSES, (task) => this.ctx.waitUntil(task))
     );
   }
   get accounts(): HostAccounts {

@@ -187,6 +187,7 @@ export const withLocalAppsHost =
         migrate: migrateAppsHost,
         markdown: markdownRefusals,
         start: nodeAppsHost({
+          allowProcesses: true,
           directory: path.join(directory, "apps-host"),
           npmRegistry: Option.getOrUndefined(registry),
           fileLimits: defaultFileLimits,

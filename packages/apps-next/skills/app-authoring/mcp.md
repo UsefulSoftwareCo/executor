@@ -198,11 +198,58 @@ export const app = Layer.mergeAll(Mcp);
 
 <!-- /sample -->
 
-A part (`OpenApi.tools`, `GraphQl.tools`, `RemoteMcp.proxy`, or your own
+A part (`Mcp.proxy`, `OpenApi.tools`, `GraphQl.tools`, `RemoteMcp.proxy`, or your own
 `McpServer.toolCatalog`) needs the server from `apps`: `import { McpServer } from "apps"`.
 Its `layerHttpRequestScoped` is Effect's with the parts' catalogs added, and toolkits work
 the same under it. Under Effect's own server, the app fails to typecheck with
 `ToolCatalogs` missing.
+
+## Serve tools from an Effect MCP client
+
+`Mcp.proxy` takes an Effect `McpClient` layer. Each listing or call opens its own
+client and closes it when the request ends. A call looks up the tool on the same
+connection it uses to call it. The proxy serves tools only. For a remote server
+with resources, prompts or skills, use `RemoteMcp.proxy`.
+
+On **Local**, use `McpClient.layerStdio` to start a server installed on that
+machine. Set the executable and arguments for your server and choose the protocol
+it speaks. An upstream tool named `echo` appears as `local.echo` on this app.
+Keep credentials out of command arguments.
+
+<!-- sample: samples/stdio.ts -->
+
+```ts
+import { Mcp, McpServer } from "apps";
+import { Layer } from "effect";
+import { McpClient, McpProtocol } from "effect/ai";
+import { ChildProcess } from "effect/process";
+
+export const app = Mcp.proxy({
+  prefix: "local",
+  client: McpClient.layerStdio({
+    name: "my-app",
+    version: "1.0.0",
+    protocol: McpProtocol.v2025_11_25,
+    command: ChildProcess.make("node", ["/path/to/server.mjs"]),
+  }),
+}).pipe(
+  Layer.provide(
+    McpServer.layerHttpRequestScoped({
+      name: "my-app",
+      version: "1.0.0",
+      path: "/mcp",
+      protocols: [McpProtocol.v2026_07_28],
+    }),
+  ),
+);
+```
+
+<!-- /sample -->
+
+Local apps can run direct commands as the user running Executor. Only install
+local apps you trust. Use `ChildProcess.make` with piped standard streams.
+Shell mode and pipelines are unsupported. Cloud and self-hosted apps cannot
+start processes.
 
 ## An HTTP API from its OpenAPI document
 

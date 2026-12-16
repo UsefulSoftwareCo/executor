@@ -11,7 +11,7 @@ it: it gives the app a SQLite database, a file system, settings, linked
 accounts, a clock and the caller's identity, and it lets the app go when it is
 idle. Everything you write is Effect's own API under its own name; only
 `Session`, `Accounts`, `Access`, `Ask`, `Changes`, `App`, `Settings`,
-`Provider`, `Http`, `McpServer` and `RemoteMcp` come from `apps`.
+`Provider`, `Http`, `Mcp`, `McpServer` and `RemoteMcp` come from `apps`.
 
 **The code is Effect 4 (`effect` 4.1.6).** If you learned Effect 3, read
 [effect4.md](effect4.md) first: most first deploys fail to compile on the
@@ -27,7 +27,8 @@ person's (or their operator's), not the app's:
 
 - **Local:** `executor service set env EXECUTOR_APPS_PLATFORM true` (the
   desktop app uses the same setting). For a foreground `executor serve`, set
-  the variable in its environment.
+  the variable in its environment. Local apps can run commands as the user running
+  Executor. Install only trusted apps. For stdio MCP servers see [mcp.md](mcp.md).
 - **Self-host:** start the container with `-e EXECUTOR_APPS_PLATFORM=true`, or
   set it in the Bun entry's environment.
 
