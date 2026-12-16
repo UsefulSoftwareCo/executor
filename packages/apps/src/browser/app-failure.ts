@@ -182,11 +182,9 @@ const install = () => {
           attributes,
         );
       } else if (event.target instanceof HTMLScriptElement) {
-        fail(
-          "script",
-          `Could not load script: ${event.target.src}`,
-          sourceAttributes(event.target.src),
-        );
+        const attributes = sourceAttributes(event.target.src);
+        if (attributes.length === 0) return;
+        fail("script", `Could not load script: ${event.target.src}`, attributes);
       }
     },
     true,

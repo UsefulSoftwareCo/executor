@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without gating HTMLScriptElement error events on sourceAttributes, blocked third-party or non-asset scripts open the load-failure modal and report telemetry."
+}

@@ -2330,6 +2330,13 @@ export const invariants = {
       "effect/http",
     ],
   },
+  "apps-failure-script-filter": {
+    file: "packages/apps/test/app-failure.test.ts",
+    rule: "The app-failure bootstrap script ignores HTMLScriptElement error events for third-party scripts, non-asset paths, and empty URLs, and only opens the load-failure dialog and sends a trace when the failing script URL is a same-origin /_executor/assets/*.js bundle.",
+    whyNoSurface:
+      "The failure overlay runs as an inline browser script before authored app modules load and reacts to blocked proxy-injected third-party scripts (such as analytics beacons), which the in-process surface hosts do not inject.",
+    imports: ["node:vm", "../src/implementation/browser-scripts.gen.ts"],
+  },
 } as const satisfies Readonly<Record<string, Invariant>>;
 
 export type InvariantId = keyof typeof invariants;
