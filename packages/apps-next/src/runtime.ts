@@ -108,6 +108,7 @@ import {
   type TelemetryBatch,
 } from "./contract.ts";
 import * as Files from "./internal/files.ts";
+import * as Process from "./internal/process.ts";
 import { Host, HostInvocation } from "./internal/host.ts";
 import { makeRecorder } from "./internal/records.ts";
 import { RunMember } from "./internal/member.ts";
@@ -492,6 +493,7 @@ const describeApp = async (appLayer: AppLayer, build: AppBuild): Promise<AppDesc
     FetchHttpClient.layer,
     KeyValueStore.layerMemory,
     Files.layer(undefined),
+    Process.layer(undefined),
     ConfigProvider.layer(ConfigProvider.fromEnvRecord({})),
     Layer.succeed(DurableClock.InMemoryThreshold, Duration.zero),
   );
@@ -1071,6 +1073,7 @@ class Invocation {
       FetchHttpClient.layer,
       KeyValueStore.layerSql({ table: "apps_key_value" }).pipe(Layer.provide(sql)),
       Files.layer(capabilities?.files),
+      Process.layer(capabilities),
       host,
       this.telemetry.layer,
       settingsOnFirstLookup,

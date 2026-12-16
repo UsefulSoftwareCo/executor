@@ -1033,6 +1033,7 @@ export interface HostPages {
 }
 
 export interface ProcessRequest {
+  readonly extendEnv?: boolean | undefined;
   readonly command: string;
   readonly args: ReadonlyArray<string>;
   readonly cwd?: string | undefined;

@@ -50,6 +50,7 @@ import * as Accounts from "./Accounts.ts";
 import * as Parts from "./Parts.ts";
 import * as Provider from "./Provider.ts";
 import * as McpServer from "./McpServer.ts";
+import { calledRevision, changedSinceListed, definitionRevision } from "./internal/mcp-revision.ts";
 import * as CatalogStore from "./internal/catalog-store.ts";
 import { maxNesting, nestsWithin } from "./internal/nesting.ts";
 import * as RemoteSkills from "./internal/remote-skills.ts";
@@ -824,31 +825,6 @@ const callerCapabilities: Effect.Effect<CallerCapabilities> = Effect.map(
 const decodeCallBuild = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Struct({ build: Schema.optional(Schema.String) })),
 );
-
-const decodeCallRevision = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Struct({ revision: Schema.optional(Schema.String) })),
-);
-
-const definitionRevision = (tool: McpSchema.Tool) =>
-  CatalogStore.revisionOf(
-    JSON.stringify([
-      tool.name,
-      tool.inputSchema,
-      tool.outputSchema ?? null,
-      tool.annotations ?? null,
-    ]),
-  );
-
-const changedSinceListed = (name: string) =>
-  McpSchema.CallToolResult.make({
-    isError: true,
-    content: [
-      McpSchema.TextContent.make({
-        type: "text",
-        text: `The tool ${name} changed since it was listed`,
-      }),
-    ],
-  });
 
 const states = sealedStates("apps/remote-mcp/state-key");
 
@@ -1879,16 +1855,6 @@ export const proxy = <R = never>(
       const kept = yield* keptEntry(remote);
       return Option.isNone(kept.entry) ? undefined : kept.entry.value.revision;
     }).pipe(Effect.orElseSucceed(() => undefined));
-  const calledRevision = Effect.map(
-    Effect.serviceOption(HttpServerRequest.HttpServerRequest),
-    (request) =>
-      Option.isNone(request)
-        ? undefined
-        : Option.match(decodeCallRevision(request.value.headers[CALL_HEADER] ?? ""), {
-            onNone: () => undefined,
-            onSome: (call) => call.revision,
-          }),
-  );
   const instructionsKey = Effect.map(
     callerScope,
     (scope) => `apps/remote-mcp/instructions/${url}/${prefix ?? ""}/${scope}`,

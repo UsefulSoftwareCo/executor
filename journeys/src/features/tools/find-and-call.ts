@@ -33,6 +33,14 @@ export const feature: Feature = {
   ],
   behaviors: [
     {
+      id: "local-stdio",
+      outcome: "works",
+      observed: "A local app can list and call the tools of a command it starts over MCP stdio.",
+      proof:
+        "The app lists a prefixed tool and returns the child process's answer to a call, while a host without process access refuses to start it.",
+      surfaces: ["mcp"],
+    },
+    {
       id: "search-by-words",
       outcome: "works",
       observed:

@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/node/host-process.ts b/packages/apps-host/src/node/host-process.ts
+index 977d695b3d..c693b4a6b1 100644
+--- a/packages/apps-host/src/node/host-process.ts
++++ b/packages/apps-host/src/node/host-process.ts
+@@ -161,7 +161,7 @@ export const startAppsHost = (options: {
+       runtimeHome: path.join(options.directory, "runtime"),
+       platform: process.platform,
+     }).pipe(Effect.annotateLogs("source", "app host"));
+-    const processes = options.allowProcesses === true ? yield* localProcesses : undefined;
++    const processes = options.allowProcesses !== undefined ? yield* localProcesses : undefined;
+     const origin = yield* engine
+       .start({
+         name: "executor-apps-host",
