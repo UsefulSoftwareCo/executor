@@ -1,0 +1,15 @@
+diff --git a/packages/sdk/src/implementation/package-imports.ts b/packages/sdk/src/implementation/package-imports.ts
+index 6abe7b4..c76eaef 100644
+--- a/packages/sdk/src/implementation/package-imports.ts
++++ b/packages/sdk/src/implementation/package-imports.ts
+@@ -2,8 +2,8 @@ export interface PackageImportFiles {
+   read(path: string): string | null;
+ }
+ 
+-const conditionsInclude = (conditions: ReadonlyArray<string>, key: string) =>
+-  key === "default" || conditions.includes(key);
++const conditionsInclude = (_conditions: ReadonlyArray<string>, key: string) =>
++  key === "default";
+ 
+ const targetOf = (value: unknown, conditions: ReadonlyArray<string>): string | undefined => {
+   if (typeof value === "string") return value.startsWith("./") ? value : undefined;

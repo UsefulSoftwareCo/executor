@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If condition keys in a package imports map are ignored, the production condition falls through to the default target, so an Effect UI build selects the development modules."
+}
