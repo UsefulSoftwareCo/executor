@@ -5,6 +5,7 @@ import { isBrowserAppImport, isServerUiImport, uiContentType } from "./ui-build.
 import type { UiBuildEntry, UiBuildFile, UiBuildPlan } from "../contracts/ui-build.ts";
 import { Effect, Option, Path, Schema } from "effect";
 import type { Plugin } from "esbuild";
+import { resolvePackageImport } from "./package-imports.ts";
 import { compileUiTailwind } from "./ui-tailwind.ts";
 
 const Package = Schema.Struct({
@@ -14,6 +15,7 @@ const Package = Schema.Struct({
 const namespace = "executor-browser";
 const assetUrl = "executor-asset-url";
 const scriptImports = new Set(["import-statement", "dynamic-import", "require-call"]);
+const browserConditions = ["production", "import", "browser"] as const;
 const browserAsset = /\.(?:svg|woff2)$/;
 const packageInput = (input: string) =>
   input.slice(input.indexOf(":") + 1).startsWith("node_modules/");
@@ -130,6 +132,23 @@ export const browserBuild = (
           if (args.path === "react" || args.path.startsWith("react/")) {
             if (!Object.hasOwn(declarations, "react"))
               return { errors: [{ text: "Declare react in package.json dependencies." }] };
+          }
+          if (args.path.startsWith("#")) {
+            const resolved = resolvePackageImport(
+              filesystem,
+              args.path,
+              args.importer,
+              browserConditions,
+            );
+            return resolved === undefined
+              ? {
+                  errors: [
+                    {
+                      text: `Cannot resolve package import "${args.path}" from "${args.importer}".`,
+                    },
+                  ],
+                }
+              : { path: resolved, namespace: "virtual" };
           }
           if (args.namespace === namespace && args.path.startsWith(".")) {
             const resolved = path.join(path.dirname(args.importer), args.path);

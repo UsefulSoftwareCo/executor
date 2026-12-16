@@ -1531,6 +1531,13 @@ export const invariants = {
       "Cache prefetching is an internal host optimization invisible on product surfaces when correct; stale-read invalidation and hint bounding across arbitrary command sequences can only be asserted directly on the prefetch session.",
     imports: ["../src/contracts/cache-prefetch.ts"],
   },
+  "sdk-browser-package-imports-resolve": {
+    file: "packages/sdk/test/package-imports.test.ts",
+    rule: "A # import resolves from the nearest package manifest's imports field: the exact key or the longest matching wildcard key, the first target a list or conditional object selects under the given conditions, with wildcards substituted, and only a target inside that package that exists in the virtual filesystem; an undefined key, a missing file, an escaping target or an outer package's manifest resolves to nothing.",
+    whyNoSurface:
+      "Package imports are resolved inside the app UI compiler before a page is served; no product surface shows which manifest and condition chose a file, only whether a build fails or succeeds, so the resolution rules over arbitrary manifests and specifiers can only be asserted directly.",
+    imports: ["../src/implementation/package-imports.ts"],
+  },
   "listing-icon-inputs-ignore-only-listing-words": {
     file: "packages/sdk/test/listing-icon-inputs.test.ts",
     rule: "A listing takes another build's icon only when that build's code is the published code apart from the listing's own words: two sources compare the same when they differ only in the root README.md, package.json's name, description or executor.title, package.json key order, or ui/public/ files, which builds never load; any other code file, any other package.json field and any other field of its executor block make them differ.",
