@@ -1,4 +1,4 @@
-import { UserFacingError } from "@executor-js/utils/user-facing-error";
+import { UserFacingError, type ErrorPresentation } from "@executor-js/utils/user-facing-error";
 import { ApiError } from "@executor-js/utils/api-error";
 import { RequiredAction } from "./authorization.ts";
 import { CatalogEntry, CatalogQuery, CatalogUnavailable } from "@executor-js/catalog/contracts";
@@ -106,9 +106,7 @@ export const CurrentOrganizationAccess = Schema.Struct({
 });
 export type CurrentOrganizationAccess = typeof CurrentOrganizationAccess.Type;
 
-export const OrganizationForbidden = UserFacingError.define({
-  tag: "OrganizationForbidden",
-  status: 403,
+const forbiddenPresentation = {
   title: "Organization access denied",
   description: "Your current membership or role does not allow this action in this organization.",
   recovery: {
@@ -117,6 +115,31 @@ export const OrganizationForbidden = UserFacingError.define({
     instructions:
       "Check the signed-in identity, organization, and permission required for the failed operation. Identify a wrong context or a missing access grant and the supported way to resolve it. Do not bypass authorization or assume changing integration code can grant access.",
   },
+};
+
+export const organizationArchivedPresentation = (name: string | undefined): ErrorPresentation => ({
+  title: "Organization archived",
+  description: `${name === undefined ? "This organization" : `The organization "${name}"`} is archived, so it does not accept agent connections: OAuth sign-ins, API keys, CLI logins and saved MCP connections.`,
+  recovery: {
+    action:
+      "Ask an organization owner to unarchive it in the organization's settings, or use another organization.",
+    instructions:
+      "An organization owner can unarchive the organization from its settings page (General tab). Existing OAuth grants, API keys and saved MCP connections work again afterwards. Browser sign-ins still open an archived organization. Do not retry or look for another credential for the same organization.",
+  },
+  agentFixable: false,
+  ...(name === undefined ? {} : { detail: { label: "Archived organization", value: name } }),
+});
+
+export const OrganizationForbidden = UserFacingError.define({
+  tag: "OrganizationForbidden",
+  status: 403,
+  fields: { archived: Schema.optionalKey(Schema.String) },
+  recorded: ({ archived }) =>
+    archived === undefined
+      ? forbiddenPresentation.description
+      : organizationArchivedPresentation(archived).description,
+  presentation: ({ archived }) =>
+    archived === undefined ? forbiddenPresentation : organizationArchivedPresentation(archived),
 });
 
 export type OrganizationForbidden = typeof OrganizationForbidden.Type;

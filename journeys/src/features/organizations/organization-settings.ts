@@ -12,6 +12,8 @@ export const feature: Feature = {
         orgRoute("/settings"),
         orgApi("POST", "/icon"),
         orgApi("GET", "/icons/:key"),
+        orgApi("PUT", "/archive"),
+        orgApi("DELETE", "/archive"),
         http("*", "/api/auth/*"),
       ],
     ),

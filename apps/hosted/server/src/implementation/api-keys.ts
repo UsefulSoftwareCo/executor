@@ -1,7 +1,8 @@
 import { apiKey } from "@better-auth/api-key";
 import type { GenericEndpointContext } from "@better-auth/core";
 import { fullAuthority } from "@executor-js/authorization";
-import { authCall } from "@executor-js/mcp-auth/oauth";
+import { authCall, runAuth } from "@executor-js/mcp-auth/oauth";
+import { refuseArchivedOrganization } from "./archived-organization.ts";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { Effect, Option, Redacted, Schema } from "effect";
 import { ApiKeyId, ApiKeyMetadata, CreateApiKey, managedKeyName } from "../contracts/api-keys.ts";
@@ -46,6 +47,7 @@ export const apiKeyManagement = createAuthMiddleware(async (ctx) => {
         throw new APIError("FORBIDDEN", {
           message: "You are not a member of that organization.",
         });
+      await runAuth(refuseArchivedOrganization(ctx.context, organization, "new"));
     }
   }
   if (!["/api-key/create", "/api-key/list", "/api-key/get", "/api-key/delete"].includes(ctx.path))

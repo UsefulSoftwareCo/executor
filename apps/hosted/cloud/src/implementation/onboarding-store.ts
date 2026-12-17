@@ -64,7 +64,7 @@ export const makeOnboardingStore = Effect.gen(function* () {
   const state = (id: string, email: string) =>
     sql`select
     coalesce((select jsonb_agg(jsonb_build_object(
-      'id', o.id, 'name', o.name, 'slug', o.slug, 'logo', o.logo
+      'id', o.id, 'name', o.name, 'slug', o.slug, 'logo', o.logo, 'archivedAt', o."archivedAt"
     ) order by o."createdAt", o.id) from organization o join member m on m."organizationId" = o.id
       where m."userId" = ${id}
         and not exists (select 1 from hosted_organization_removal r where r.organization_id = o.id)), '[]'::jsonb) as organizations,

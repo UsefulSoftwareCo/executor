@@ -10,6 +10,7 @@ import {
 
 import type { BetterAuthPlugin, GenericEndpointContext } from "@better-auth/core";
 import { APIError, createAuthEndpoint, isAPIError } from "better-auth/api";
+import { refuseArchivedOrganization } from "./archived-organization.ts";
 import { desktopSessions } from "./desktop-sessions.ts";
 import { PatGrant, patGrant, patGrantPrefix } from "./pat-grants.ts";
 import { Effect, Schema } from "effect";
@@ -123,6 +124,7 @@ const hostedGrantOAuth = ({
             }),
           );
         yield* membership(ctx.context, userId, organization);
+        yield* refuseArchivedOrganization(ctx.context, organization, "new");
         return organization;
       }),
     organizationResource: (ctx, handle) =>
@@ -134,7 +136,11 @@ const hostedGrantOAuth = ({
     checkResource: (ctx, userId, resource) =>
       Schema.decodeUnknownEffect(OrganizationId)(resource).pipe(
         Effect.mapError(() => new APIError("FORBIDDEN")),
-        Effect.flatMap((organization) => membership(ctx.context, userId, organization)),
+        Effect.flatMap((organization) =>
+          membership(ctx.context, userId, organization).pipe(
+            Effect.andThen(refuseArchivedOrganization(ctx.context, organization, "existing")),
+          ),
+        ),
         Effect.asVoid,
       ),
   });
@@ -157,6 +163,7 @@ const projectPatAccess = (
   Effect.gen(function* () {
     yield* requirePinnedOrganization(identity, organization);
     const member = yield* membership(ctx.context, identity.userId, organization);
+    yield* refuseArchivedOrganization(ctx.context, organization, "existing");
     return McpAccess.make({
       userId: identity.userId,
       clientId: `pat:${identity.key.id}`,

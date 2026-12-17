@@ -344,7 +344,8 @@ export const hostedHost = (options: {
       const signedIn = (clientOptions.credential ?? "administrator") === "administrator";
       const headers: Record<string, string> = {};
       if (signedIn) headers.cookie = Cookies.toCookieHeader(options.session.cookies);
-      headers.origin = clientOptions.origin ?? options.baseUrl;
+      const origin = clientOptions.origin === undefined ? options.baseUrl : clientOptions.origin;
+      if (origin !== null) headers.origin = origin;
       return HttpClient.mapRequest(
         http,
         HttpClientRequest.setHeaders({ ...headers, ...clientAddressHeaders(options.session.from) }),

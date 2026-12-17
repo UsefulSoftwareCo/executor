@@ -1,0 +1,22 @@
+diff --git a/apps/hosted/server/src/implementation/organization-archive.ts b/apps/hosted/server/src/implementation/organization-archive.ts
+--- a/apps/hosted/server/src/implementation/organization-archive.ts
++++ b/apps/hosted/server/src/implementation/organization-archive.ts
+@@ -5,8 +5,7 @@
+   HostedOrganizationArchiveApi,
+   OrganizationArchiveState,
+ } from "../contracts/organization-archive.ts";
+-import { OrganizationForbidden } from "../contracts/organization.ts";
+-import { requireOrganizationOwner } from "./access.ts";
++import { CurrentOrganization, OrganizationForbidden } from "../contracts/organization.ts";
+ import { audited } from "./security-audit.ts";
+ import { policyDatabase } from "./resource-policy.ts";
+ 
+@@ -17,7 +16,7 @@
+ 
+ export const setOrganizationArchived = (archived: boolean) =>
+   Effect.gen(function* () {
+-    const current = yield* requireOrganizationOwner;
++    const current = yield* CurrentOrganization;
+     const sql = yield* policyDatabase;
+     const rows = archived
+       ? yield* sql`update organization set "archivedAt" = coalesce("archivedAt", now())

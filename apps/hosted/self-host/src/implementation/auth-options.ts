@@ -4,6 +4,7 @@ import {
   singleResourceOrigin,
   type GrantObservers,
 } from "@executor-js/hosted-server";
+import { organizationArchiveSchema } from "@executor-js/hosted-server/organization-archive";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
 import { organization } from "better-auth/plugins/organization";
 import { selfHostInstanceSchema } from "./instance-schema.ts";
@@ -116,7 +117,11 @@ export const selfHostAuthOptions = (
     ...base,
     emailAndPassword: { enabled: true, disableSignUp: true },
     plugins: [
-      organization({ disableOrganizationDeletion: true, allowUserToCreateOrganization: true }),
+      organization({
+        disableOrganizationDeletion: true,
+        allowUserToCreateOrganization: true,
+        schema: organizationArchiveSchema,
+      }),
       selfHostInstanceSchema,
       ...base.plugins,
       genericOAuth({

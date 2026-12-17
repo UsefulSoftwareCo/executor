@@ -56,6 +56,7 @@ export const OnboardingReady = Schema.Struct({
       name: Schema.String,
       slug: Schema.NonEmptyString,
       logo: Schema.NullOr(Schema.String),
+      archivedAt: Schema.optionalKey(Schema.NullOr(Schema.DateFromString)),
     }),
   ),
 });

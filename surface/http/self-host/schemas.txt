@@ -1180,15 +1180,15 @@ OAuthSetupFailedEncoded.serviceError?|1: closed object
 OAuthSetupFailedEncoded.serviceError?|2.body: string (minLength 1, maxLength 500)
 OAuthSetupFailedEncoded.serviceError?|2: closed object
 OAuthSetupFailedEncoded: closed object
-OrganizationForbiddenEncoded description: Your current membership or role does not allow this action in this organization. Check that you’re using the right account and organization. Copy the fix prompt into your agent to investigate the missing access.
 OrganizationForbiddenEncoded._tag: "OrganizationForbidden"
+OrganizationForbiddenEncoded.archived?: string
 OrganizationForbiddenEncoded.message: string
 OrganizationForbiddenEncoded.recovery.action: string
 OrganizationForbiddenEncoded.recovery.instructions: string
 OrganizationForbiddenEncoded.recovery: closed object
 OrganizationForbiddenEncoded: closed object
-OrganizationForbiddenWithReference description: Your current membership or role does not allow this action in this organization. Check that you’re using the right account and organization. Copy the fix prompt into your agent to investigate the missing access.
 OrganizationForbiddenWithReference._tag: "OrganizationForbidden"
+OrganizationForbiddenWithReference.archived?: string
 OrganizationForbiddenWithReference.message: string
 OrganizationForbiddenWithReference.recovery.action: string
 OrganizationForbiddenWithReference.recovery.instructions: string

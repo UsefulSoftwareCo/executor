@@ -5,6 +5,7 @@ import { userRemovalHandlers } from "./user-removal.ts";
 import {
   hostedApiDocumentRoute,
   hostedHandlers,
+  hostedOrganizationArchiveHandlers,
   type LazyHostedApiDocument,
 } from "@executor-js/hosted-server";
 import { requestRejections } from "@executor-js/sdk/core";
@@ -25,6 +26,7 @@ export const cloudApi = (document: LazyHostedApiDocument, build: string) =>
         Layer.mergeAll(
           billingHandlers,
           onboardingHandlers,
+          hostedOrganizationArchiveHandlers,
           organizationRemovalHandlers,
           userRemovalHandlers,
         ).pipe(Layer.provide(requestRejections)),

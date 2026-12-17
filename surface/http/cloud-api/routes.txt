@@ -1,4 +1,4 @@
-# HTTP routes Executor Cloud's API Worker mounts for the API role host: 193 routes.
+# HTTP routes Executor Cloud's API Worker mounts for the API role host: 195 routes.
 # Read from the source of apps/hosted/cloud/src/main.ts with the TypeScript checker, following each route layer
 # into the modules that define it; lists of pages computed at load time are read by importing their module.
 # Typed endpoints of ExecutorCloudApi are described in the API group files of http/cloud. The Worker cannot be
@@ -16,6 +16,7 @@ DELETE /api/organizations/:organization/apps/:app/accounts/app/:requirement/:acc
 DELETE /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  endpoint appAccounts.userUnlink (ExecutorCloudApi)
 DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  endpoint schedules.remove (ExecutorCloudApi)
 DELETE /api/organizations/:organization/apps/:app/webhooks/:subscription  endpoint webhooks.remove (ExecutorCloudApi)
+DELETE /api/organizations/:organization/archive  endpoint organizationArchive.unarchive (ExecutorCloudApi)
 DELETE /api/organizations/:organization/files/:handle  endpoint organizationFiles.delete (ExecutorCloudApi)
 DELETE /api/organizations/:organization/groups/:group  endpoint groups.remove (ExecutorCloudApi)
 DELETE /api/organizations/:organization/oauth-clients/:client  endpoint oauthClients.remove (ExecutorCloudApi)
@@ -193,6 +194,7 @@ POST /api/organizations/:organization/webhook-setup/:app/:subscription/confirm-r
 PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  endpoint appAccounts.appLink (ExecutorCloudApi)
 PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  endpoint appAccounts.userLink (ExecutorCloudApi)
 PUT /api/organizations/:organization/apps/:app/webhook-sources/:account/config  endpoint webhooks.configureSource (ExecutorCloudApi)
+PUT /api/organizations/:organization/archive  endpoint organizationArchive.archive (ExecutorCloudApi)
 PUT /api/organizations/:organization/blob-settings  endpoint blobSettings.update (ExecutorCloudApi)
 PUT /api/organizations/:organization/files  endpoint files.upload (ExecutorCloudApi)
 PUT /api/organizations/:organization/mcp-connections/:connection  endpoint mcpConnections.update (ExecutorCloudApi)

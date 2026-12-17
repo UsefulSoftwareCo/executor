@@ -37,8 +37,8 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - claimed docs routes: 2
 - claimed marketing routes: 7
 - claimed local HTTP endpoints: 226
-- claimed Cloud HTTP endpoints: 213
-- claimed self-host HTTP endpoints: 168
+- claimed Cloud HTTP endpoints: 215
+- claimed self-host HTTP endpoints: 170
 - claimed CLI commands: 46
 - claimed MCP tools: 6
 - claimed IPC channels: 9
@@ -2203,13 +2203,17 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `cloud-web` 1: Sidebar › Settings › Organization name, Organization URL, Organization icon
 - reach `cloud-web` 1 web-route: `/org/$organizationSlug/settings`
 - reach `cloud-web` 1 http: `* /api/auth/*`
+- reach `cloud-web` 1 http: `DELETE /api/organizations/:organization/archive`
 - reach `cloud-web` 1 http: `GET /api/organizations/:organization/icons/:key`
 - reach `cloud-web` 1 http: `POST /api/organizations/:organization/icon`
+- reach `cloud-web` 1 http: `PUT /api/organizations/:organization/archive`
 - reach `self-host-web` 1: Sidebar › Settings › Organization name, Organization URL, Organization icon
 - reach `self-host-web` 1 web-route: `/org/$organizationSlug/settings`
 - reach `self-host-web` 1 http: `* /api/auth/*`
+- reach `self-host-web` 1 http: `DELETE /api/organizations/:organization/archive`
 - reach `self-host-web` 1 http: `GET /api/organizations/:organization/icons/:key`
 - reach `self-host-web` 1 http: `POST /api/organizations/:organization/icon`
+- reach `self-host-web` 1 http: `PUT /api/organizations/:organization/archive`
 - behavior `rename` works: Saving a new organization name shows Saved.
 - behavior `rename` proof: The organization switcher shows the new name after a reload.
 - behavior `change-url` works: Changing the organization URL replaces the organization's address.

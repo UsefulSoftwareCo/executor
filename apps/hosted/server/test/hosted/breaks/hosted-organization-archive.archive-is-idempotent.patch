@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/organization-archive.ts b/apps/hosted/server/src/implementation/organization-archive.ts
+--- a/apps/hosted/server/src/implementation/organization-archive.ts
++++ b/apps/hosted/server/src/implementation/organization-archive.ts
+@@ -20,7 +20,7 @@
+     const current = yield* requireOrganizationOwner;
+     const sql = yield* policyDatabase;
+     const rows = archived
+-      ? yield* sql`update organization set "archivedAt" = coalesce("archivedAt", now())
++      ? yield* sql`update organization set "archivedAt" = now()
+           where id = ${current.organization} returning id, "archivedAt"`
+       : yield* sql`update organization set "archivedAt" = null
+           where id = ${current.organization} returning id, "archivedAt"`;

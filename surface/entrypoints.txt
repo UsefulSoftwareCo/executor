@@ -89,6 +89,7 @@ http cloud DELETE /api/organizations/:organization/apps/:app/accounts/app/:requi
 http cloud DELETE /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  accounts.app-accounts
 http cloud DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  automation.schedules
 http cloud DELETE /api/organizations/:organization/apps/:app/webhooks/:subscription  automation.webhooks
+http cloud DELETE /api/organizations/:organization/archive  organizations.organization-settings
 http cloud DELETE /api/organizations/:organization/files/:handle  apps.fork-files
 http cloud DELETE /api/organizations/:organization/groups/:group  organizations.groups
 http cloud DELETE /api/organizations/:organization/oauth-clients/:client  accounts.oauth-clients
@@ -332,6 +333,7 @@ http cloud POST /git/:owner/:repo/git-upload-pack  apps.source
 http cloud PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  accounts.app-accounts
 http cloud PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  accounts.app-accounts
 http cloud PUT /api/organizations/:organization/apps/:app/webhook-sources/:account/config  automation.webhooks
+http cloud PUT /api/organizations/:organization/archive  organizations.organization-settings
 http cloud PUT /api/organizations/:organization/blob-settings  apps.fork-files
 http cloud PUT /api/organizations/:organization/files  apps.fork-files
 http cloud PUT /api/organizations/:organization/mcp-connections/:connection  connections.manage-connections
@@ -638,6 +640,7 @@ http self-host DELETE /api/organizations/:organization/apps/:app/accounts/app/:r
 http self-host DELETE /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  accounts.app-accounts
 http self-host DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  automation.schedules
 http self-host DELETE /api/organizations/:organization/apps/:app/webhooks/:subscription  automation.webhooks
+http self-host DELETE /api/organizations/:organization/archive  organizations.organization-settings
 http self-host DELETE /api/organizations/:organization/files/:handle  apps.fork-files
 http self-host DELETE /api/organizations/:organization/groups/:group  organizations.groups
 http self-host DELETE /api/organizations/:organization/oauth-clients/:client  accounts.oauth-clients
@@ -820,6 +823,7 @@ http self-host POST /git/:owner/:repo/git-upload-pack  apps.source
 http self-host PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  accounts.app-accounts
 http self-host PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  accounts.app-accounts
 http self-host PUT /api/organizations/:organization/apps/:app/webhook-sources/:account/config  automation.webhooks
+http self-host PUT /api/organizations/:organization/archive  organizations.organization-settings
 http self-host PUT /api/organizations/:organization/blob-settings  apps.fork-files
 http self-host PUT /api/organizations/:organization/files  apps.fork-files
 http self-host PUT /api/organizations/:organization/mcp-connections/:connection  connections.manage-connections

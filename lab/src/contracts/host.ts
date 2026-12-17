@@ -6,7 +6,7 @@ import type { Normaliser } from "../implementation/normalise.ts";
 
 export interface ClientOptions {
   readonly credential?: "administrator" | "none";
-  readonly origin?: string;
+  readonly origin?: string | null;
   readonly cookies?: "jar" | "none";
 }
 

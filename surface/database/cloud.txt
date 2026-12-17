@@ -1379,6 +1379,7 @@ cloud public.oauthResource  constraint oauthResource_pkey: PRIMARY KEY (id)
 cloud public.oauthResource  index oauthResource_identifier_key: CREATE UNIQUE INDEX "oauthResource_identifier_key" ON public."oauthResource" USING btree (identifier)
 cloud public.oauthResource  index oauthResource_pkey: CREATE UNIQUE INDEX "oauthResource_pkey" ON public."oauthResource" USING btree (id)
 cloud public.oauthResource  table
+cloud public.organization  column archivedAt: timestamp with time zone
 cloud public.organization  column createdAt: timestamp with time zone not null
 cloud public.organization  column id: text not null
 cloud public.organization  column logo: text

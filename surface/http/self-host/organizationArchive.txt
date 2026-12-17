@@ -1,0 +1,33 @@
+# The 2 typed endpoints of the organizationArchive API group served by the self-hosted server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+DELETE /api/organizations/:organization/archive  200 Success
+DELETE /api/organizations/:organization/archive  200 application/json.archivedAt: string | null
+DELETE /api/organizations/:organization/archive  200 application/json.organization: string (minLength 1)
+DELETE /api/organizations/:organization/archive  200 application/json: closed object
+DELETE /api/organizations/:organization/archive  api middleware executor/RequestRejection
+DELETE /api/organizations/:organization/archive  api middleware hosted/RequireBrowserSession
+DELETE /api/organizations/:organization/archive  api middleware hosted/RequireOrganization
+DELETE /api/organizations/:organization/archive  description: Unarchive an organization, restoring its agent connections. Requires the owner role and a browser session. Unarchiving an organization that is not archived changes nothing.
+DELETE /api/organizations/:organization/archive  endpoint organizationArchive.unarchive
+DELETE /api/organizations/:organization/archive  error 400: RequestInvalid
+DELETE /api/organizations/:organization/archive  error 401: Unauthorized
+DELETE /api/organizations/:organization/archive  error 403: Forbidden | OrganizationForbidden
+DELETE /api/organizations/:organization/archive  error 500: StorageError
+DELETE /api/organizations/:organization/archive  error 503: AuthenticationUnavailable
+DELETE /api/organizations/:organization/archive  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+PUT /api/organizations/:organization/archive  200 Success
+PUT /api/organizations/:organization/archive  200 application/json.archivedAt: string | null
+PUT /api/organizations/:organization/archive  200 application/json.organization: string (minLength 1)
+PUT /api/organizations/:organization/archive  200 application/json: closed object
+PUT /api/organizations/:organization/archive  api middleware executor/RequestRejection
+PUT /api/organizations/:organization/archive  api middleware hosted/RequireBrowserSession
+PUT /api/organizations/:organization/archive  api middleware hosted/RequireOrganization
+PUT /api/organizations/:organization/archive  description: Archive an organization. Requires the owner role and a browser session. An archived organization refuses every agent connection (OAuth tokens, API keys, saved MCP connections) and new ones until it is unarchived; browser sessions still open it. Archiving an organization that is already archived changes nothing and keeps the original archivedAt.
+PUT /api/organizations/:organization/archive  endpoint organizationArchive.archive
+PUT /api/organizations/:organization/archive  error 400: RequestInvalid
+PUT /api/organizations/:organization/archive  error 401: Unauthorized
+PUT /api/organizations/:organization/archive  error 403: Forbidden | OrganizationForbidden
+PUT /api/organizations/:organization/archive  error 500: StorageError
+PUT /api/organizations/:organization/archive  error 503: AuthenticationUnavailable
+PUT /api/organizations/:organization/archive  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)

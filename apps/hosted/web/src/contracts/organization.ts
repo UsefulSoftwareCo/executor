@@ -9,6 +9,7 @@ import {
   organizationTargetAtom,
   organizationPresentationAtom,
   organizationAccessVersionAtom,
+  organizationHttpClient,
 } from "./organization-reference.ts";
 import { OrganizationReference, OrganizationSlug } from "@executor-js/hosted-server/organization";
 import { BrowserAtoms } from "./telemetry.ts";
@@ -16,7 +17,7 @@ import { UploadedOrganizationIcon } from "@executor-js/hosted-server/organizatio
 import { OrganizationAccess, OrganizationForbidden } from "@executor-js/hosted-server/organization";
 import { OrganizationId } from "@executor-js/hosted-server/organization";
 import { Effect, Option, Schema } from "effect";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { AsyncResult, Atom, AtomHttpApi } from "effect/reactivity";
 import {
   authCallOptions,
   organizationOperations,
@@ -24,6 +25,10 @@ import {
   type AuthCallOptions,
 } from "./auth.ts";
 import { HostedClient } from "./api.ts";
+import { DashboardRuntime } from "./telemetry.ts";
+import { HostedOrganizationArchiveApi } from "@executor-js/hosted-server/organization-archive";
+import { observeBrowserTransport, observeBrowserResponse } from "@executor-js/telemetry/browser";
+import { observeBuild } from "@executor-js/dashboard-start/build-change";
 import {
   acknowledge,
   acknowledgedQuery,
@@ -88,13 +93,17 @@ const request = <A>(
     Effect.withSpan(`ui.organization.${operation}`),
   );
 
+const ArchivedAt = Schema.NullOr(Schema.Union([Schema.Date, Schema.DateFromString]));
 export const OrganizationSummary = Schema.Struct({
   id: OrganizationId,
   name: Schema.String,
   slug: Schema.NonEmptyString,
   logo: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  archivedAt: Schema.optionalKey(ArchivedAt),
 });
 export type OrganizationSummary = typeof OrganizationSummary.Type;
+export const organizationArchived = (organization: Pick<OrganizationSummary, "archivedAt">) =>
+  organization.archivedAt !== undefined && organization.archivedAt !== null;
 
 const signedInUser = Atom.map(sessionAtom, (session) =>
   AsyncResult.isSuccess(session) && session.value !== null ? session.value.user.id : null,
@@ -426,5 +435,47 @@ export const acceptInvitationAtom = BrowserAtoms.fn((invitationId: string, get) 
       alreadyMember: result.alreadyMember,
     })),
     Effect.tap(() => Effect.sync(() => get.refresh(organizationsAtom))),
+  ),
+);
+
+export class OrganizationArchiveClient extends AtomHttpApi.Service<OrganizationArchiveClient>()(
+  "OrganizationArchiveClient",
+  {
+    api: HostedOrganizationArchiveApi,
+    httpClient: organizationHttpClient,
+    runtime: DashboardRuntime,
+    transformClient: (client) => observeBrowserTransport(observeBuild(client)),
+    transformResponse: observeBrowserResponse,
+  },
+) {}
+
+export const archiveOrganizationAtom = Atom.family((organizationId: OrganizationId) =>
+  OrganizationArchiveClient.runtime.fn((archived: boolean, get) =>
+    Effect.gen(function* () {
+      const client = yield* OrganizationArchiveClient;
+      const params = { organization: organizationId };
+      const state = yield* (
+        archived
+          ? client.organizationArchive.archive({ params })
+          : client.organizationArchive.unarchive({ params })
+      ).pipe(
+        Effect.mapError(
+          (error) =>
+            new OrganizationFailed({
+              message: Schema.is(OrganizationForbidden)(error)
+                ? "Only an organization owner can archive or unarchive it."
+                : "Unable to update the organization. Try again.",
+            }),
+        ),
+      );
+      acknowledge(get, organizationsAtom, (current) =>
+        current.map((organization) =>
+          organization.id === state.organization
+            ? { ...organization, archivedAt: state.archivedAt }
+            : organization,
+        ),
+      );
+      return state;
+    }),
   ),
 );

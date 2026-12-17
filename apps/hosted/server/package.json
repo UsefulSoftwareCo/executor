@@ -29,6 +29,7 @@
     "./provisioning": "./src/implementation/provisioning.ts",
     "./migrations": "./src/implementation/migrations.ts",
     "./organization-icon": "./src/contracts/organization-icon.ts",
+    "./organization-archive": "./src/contracts/organization-archive.ts",
     "./setup": "./src/contracts/setup.ts",
     "./sign-in-origin": "./src/contracts/sign-in-origin.ts",
     "./browser/contracts": "./src/contracts/browser.ts",

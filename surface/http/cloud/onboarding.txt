@@ -16,6 +16,7 @@ GET /api/onboarding/icons/:owner/:key  path owner: string (pattern "^[a-zA-Z0-9_
 POST /api/onboarding/create  200 Success
 POST /api/onboarding/create  200 application/json: closed object | closed object
 POST /api/onboarding/create  200 application/json|1.organizations: Array<closed object>
+POST /api/onboarding/create  200 application/json|1.organizations[].archivedAt?: string | null
 POST /api/onboarding/create  200 application/json|1.organizations[].id: string (minLength 1)
 POST /api/onboarding/create  200 application/json|1.organizations[].logo: string | null
 POST /api/onboarding/create  200 application/json|1.organizations[].name: string
@@ -41,6 +42,7 @@ POST /api/onboarding/create  error 503: AuthenticationUnavailable | OnboardingUn
 POST /api/onboarding/prepare  200 Success
 POST /api/onboarding/prepare  200 application/json: closed object | closed object | closed object
 POST /api/onboarding/prepare  200 application/json|1.organizations: Array<closed object>
+POST /api/onboarding/prepare  200 application/json|1.organizations[].archivedAt?: string | null
 POST /api/onboarding/prepare  200 application/json|1.organizations[].id: string (minLength 1)
 POST /api/onboarding/prepare  200 application/json|1.organizations[].logo: string | null
 POST /api/onboarding/prepare  200 application/json|1.organizations[].name: string

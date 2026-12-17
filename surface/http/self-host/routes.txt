@@ -1,5 +1,5 @@
-# Every HTTP route the self-hosted server serves to requests for its product host: 184 routes,
-# 155 of them typed endpoints described in the API group file of the same name.
+# Every HTTP route the self-hosted server serves to requests for its product host: 186 routes,
+# 157 of them typed endpoints described in the API group file of the same name.
 # Recorded from the router table of a real in-process boot on a fresh data directory, by `bun run surface`.
 # Who gets in: each route got one request with no credentials, cookies or Origin header (`anonymous`),
 # and each GET, HEAD or any-method route also got one request as each of these callers: signed-in member, organization API key.
@@ -55,6 +55,9 @@ DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  
 DELETE /api/organizations/:organization/apps/:app/webhooks/:subscription  anonymous: rejected 403 Forbidden
 DELETE /api/organizations/:organization/apps/:app/webhooks/:subscription  endpoint webhooks.remove
 DELETE /api/organizations/:organization/apps/:app/webhooks/:subscription  router middleware layers 6
+DELETE /api/organizations/:organization/archive  anonymous: rejected 403 Forbidden
+DELETE /api/organizations/:organization/archive  endpoint organizationArchive.unarchive
+DELETE /api/organizations/:organization/archive  router middleware layers 6
 DELETE /api/organizations/:organization/files/:handle  anonymous: rejected 403 Forbidden
 DELETE /api/organizations/:organization/files/:handle  endpoint organizationFiles.delete
 DELETE /api/organizations/:organization/files/:handle  router middleware layers 6
@@ -759,6 +762,9 @@ PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:accou
 PUT /api/organizations/:organization/apps/:app/webhook-sources/:account/config  anonymous: rejected 403 Forbidden
 PUT /api/organizations/:organization/apps/:app/webhook-sources/:account/config  endpoint webhooks.configureSource
 PUT /api/organizations/:organization/apps/:app/webhook-sources/:account/config  router middleware layers 6
+PUT /api/organizations/:organization/archive  anonymous: rejected 403 Forbidden
+PUT /api/organizations/:organization/archive  endpoint organizationArchive.archive
+PUT /api/organizations/:organization/archive  router middleware layers 6
 PUT /api/organizations/:organization/blob-settings  anonymous: rejected 403 Forbidden
 PUT /api/organizations/:organization/blob-settings  endpoint blobSettings.update
 PUT /api/organizations/:organization/blob-settings  router middleware layers 6

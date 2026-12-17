@@ -11,10 +11,11 @@ import {
   accountNeeds,
   hasDeclaredAccounts,
   type App,
+  StorageError,
   type Executor,
   type OwnerId,
 } from "@executor-js/sdk/core";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import { HostedApi } from "../contracts/api.ts";
 import { CurrentUserId } from "../contracts/auth.ts";
@@ -33,6 +34,19 @@ const owner = Effect.gen(function* () {
   if (userId === undefined) return yield* new OrganizationForbidden();
   return { userId, resource: organization.organization };
 });
+
+const Archived = Schema.Array(Schema.Struct({ name: Schema.String }));
+
+const refuseArchived = Effect.gen(function* () {
+  const { resource } = yield* owner;
+  const sql = yield* policyDatabase;
+  const rows = yield* sql`select name from organization
+    where id = ${resource} and "archivedAt" is not null`;
+  const archived = (yield* Schema.decodeUnknownEffect(Archived)(rows))[0];
+  if (archived !== undefined) return yield* new OrganizationForbidden({ archived: archived.name });
+}).pipe(
+  Effect.catchTags({ SqlError: () => new StorageError(), SchemaError: () => new StorageError() }),
+);
 
 const resolveApp = (
   executor: Executor,
@@ -186,6 +200,7 @@ export const hostedMcpConnectionHandlers = HttpApiBuilder.group(
         )
         .handle("create", ({ payload }) =>
           Effect.gen(function* () {
+            yield* refuseArchived;
             const policy = yield* resolvePolicy(payload.apps);
             return view(
               yield* connections.create(yield* owner, {

@@ -1,7 +1,11 @@
 import { cloudSessionCookiePrefix } from "./browser.ts";
 import { HostedAppUi } from "@executor-js/hosted-server/app-ui/contracts";
 import { HostedApi, hostedApiDocument } from "@executor-js/hosted-server/contracts";
-import { HostedOrganizationRemoval, HostedUserRemoval } from "@executor-js/hosted-server";
+import {
+  HostedOrganizationArchive,
+  HostedOrganizationRemoval,
+  HostedUserRemoval,
+} from "@executor-js/hosted-server";
 import { billingGroup } from "./billing.ts";
 import { onboardingGroup } from "./onboarding.ts";
 import { RequestRejection, withNewFormatDeployNote } from "@executor-js/sdk/core";
@@ -11,6 +15,7 @@ import { RequireOrganization } from "@executor-js/hosted-server/organization";
 
 export const ExecutorCloudApi = HostedApi.add(HostedAppUi, billingGroup)
   .add(onboardingGroup)
+  .add(HostedOrganizationArchive)
   .add(HostedOrganizationRemoval)
   .add(HostedUserRemoval)
   .middleware(RequestRejection)

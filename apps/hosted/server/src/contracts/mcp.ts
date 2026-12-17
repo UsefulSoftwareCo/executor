@@ -29,6 +29,7 @@ import type { Effect } from "effect";
 import {
   CurrentOrganizationAccess,
   OrganizationAccess,
+  organizationArchivedPresentation,
   type OrganizationReference,
 } from "./organization.ts";
 import { AuthenticationUnavailable } from "./auth.ts";
@@ -62,9 +63,12 @@ export const McpForbiddenReason = Schema.Literals([
   "organization_mismatch",
   "membership",
   "toolkit",
+  "organization_archived",
 ]);
 export type McpForbiddenReason = typeof McpForbiddenReason.Type;
-const forbidden: { readonly [Reason in McpForbiddenReason]: ErrorPresentation } = {
+const forbidden: {
+  readonly [Reason in Exclude<McpForbiddenReason, "organization_archived">]: ErrorPresentation;
+} = {
   organization_required: {
     title: "Organization required",
     description:
@@ -108,12 +112,22 @@ const forbidden: { readonly [Reason in McpForbiddenReason]: ErrorPresentation } 
     },
   },
 };
+const presentForbidden = ({
+  reason,
+  organization,
+}: {
+  readonly reason: McpForbiddenReason;
+  readonly organization?: string | undefined;
+}) =>
+  reason === "organization_archived"
+    ? organizationArchivedPresentation(organization)
+    : forbidden[reason];
 export const McpForbidden = UserFacingError.define({
   tag: "McpForbidden",
   status: 403,
-  fields: { reason: McpForbiddenReason },
-  recorded: ({ reason }) => forbidden[reason].description,
-  presentation: ({ reason }) => forbidden[reason],
+  fields: { reason: McpForbiddenReason, organization: Schema.optionalKey(Schema.String) },
+  recorded: (error) => presentForbidden(error).description,
+  presentation: presentForbidden,
 });
 export type McpForbidden = typeof McpForbidden.Type;
 export class McpApprovalForbidden extends Schema.TaggedError<McpApprovalForbidden>()(

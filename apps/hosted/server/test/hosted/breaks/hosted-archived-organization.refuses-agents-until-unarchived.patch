@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/bearer-access.ts b/apps/hosted/server/src/implementation/bearer-access.ts
+--- a/apps/hosted/server/src/implementation/bearer-access.ts
++++ b/apps/hosted/server/src/implementation/bearer-access.ts
+@@ -610,7 +610,7 @@ const patAccess = (
+       return yield* memberships.some((item) => item.organization === organization)
+         ? forbidden("membership", "organization_not_found")
+         : forbidden("membership", "not_member");
+-    if (membership.archived) return yield* archived(membership.name);
++    if (membership.archived && false) return yield* archived(membership.name);
+     const role = yield* Schema.decodeUnknownEffect(OrganizationRole)(membership.role).pipe(
+       Effect.mapError(() => forbidden("membership", "not_member")),
+     );

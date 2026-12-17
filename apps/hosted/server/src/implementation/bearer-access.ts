@@ -48,6 +48,7 @@ import { patGrant } from "./pat-grants.ts";
 class BearerRejected extends Schema.TaggedError<BearerRejected>()("BearerRejected", {
   reason: Schema.Union([Schema.Literals(["unauthorized", "unavailable"]), McpForbiddenReason]),
   failure: Schema.optionalKey(AuthFailureReason),
+  organization: Schema.optionalKey(Schema.String),
 }) {}
 
 const unauthorized = (failure: AuthFailureReason) =>
@@ -55,6 +56,12 @@ const unauthorized = (failure: AuthFailureReason) =>
 const unavailable = new BearerRejected({ reason: "unavailable" });
 const forbidden = (reason: McpForbiddenReason, failure: AuthFailureReason) =>
   new BearerRejected({ reason, failure });
+const archived = (name: string | null) =>
+  new BearerRejected({
+    reason: "organization_archived",
+    failure: "organization_archived",
+    ...(name === null ? {} : { organization: name }),
+  });
 
 export interface BearerRequest {
   readonly headers: Headers;
@@ -176,6 +183,8 @@ const OAuthRow = Schema.Struct({
   role: Schema.NullOr(Schema.String),
   organizationSlug: Schema.NullOr(Schema.String),
   organizationActive: Schema.Boolean,
+  organizationName: Schema.NullOr(Schema.String),
+  organizationArchived: Schema.NullOr(Schema.Boolean),
   memberId: Schema.NullOr(Schema.String),
   userName: Schema.NullOr(Schema.String),
   userEmail: Schema.NullOr(Schema.String),
@@ -234,6 +243,8 @@ const loadOAuth = (
     m.role as role,
     m.id as "memberId",
     o.slug as "organizationSlug",
+    o.name as "organizationName",
+    o."archivedAt" is not null as "organizationArchived",
     not exists (
       select 1 from hosted_organization_removal r where r.organization_id = g.resource
     ) as "organizationActive",
@@ -355,6 +366,7 @@ const oauthAccess = (
       Effect.mapError(() => forbidden("membership", "not_member")),
     );
     if (!row.organizationActive) return yield* forbidden("membership", "organization_not_found");
+    if (row.organizationArchived === true) return yield* archived(row.organizationName);
     const role = yield* Schema.decodeUnknownEffect(OrganizationRole)(row.role).pipe(
       Effect.mapError(() => forbidden("membership", "not_member")),
     );
@@ -437,7 +449,9 @@ const Memberships = Schema.Array(
     organization: Schema.String,
     role: Schema.String,
     slug: Schema.NullOr(Schema.String),
+    name: Schema.NullOr(Schema.String),
     removed: Schema.Boolean,
+    archived: Schema.Boolean,
   }),
 );
 
@@ -467,6 +481,7 @@ const loadPat = (
     u.email as "userEmail",
     (select coalesce(json_agg(json_build_object(
         'id', m.id, 'organization', m."organizationId", 'role', m.role, 'slug', o.slug,
+        'name', o.name, 'archived', o."archivedAt" is not null,
         'removed', exists (
           select 1 from hosted_organization_removal r where r.organization_id = m."organizationId"))),
       '[]'::json)::text
@@ -591,6 +606,7 @@ const patAccess = (
       return yield* memberships.some((item) => item.organization === organization)
         ? forbidden("membership", "organization_not_found")
         : forbidden("membership", "not_member");
+    if (membership.archived) return yield* archived(membership.name);
     const role = yield* Schema.decodeUnknownEffect(OrganizationRole)(membership.role).pipe(
       Effect.mapError(() => forbidden("membership", "not_member")),
     );
@@ -652,12 +668,12 @@ export const mcpBearerAccess = (
     });
   }).pipe(
     Effect.tapError(recordRefusal),
-    Effect.mapError(({ reason }) =>
+    Effect.mapError(({ reason, organization }) =>
       reason === "unauthorized"
         ? new McpUnauthorized()
         : reason === "unavailable"
           ? new AuthenticationUnavailable()
-          : new McpForbidden({ reason }),
+          : new McpForbidden({ reason, ...(organization === undefined ? {} : { organization }) }),
     ),
   );
 
@@ -747,7 +763,7 @@ export const apiBearerAccess = (
     return access satisfies ApiBearerAccess;
   }).pipe(
     Effect.tapError(recordRefusal),
-    Effect.mapError(({ reason, failure }) =>
+    Effect.mapError(({ reason, failure, organization }) =>
       reason === "unauthorized"
         ? new Unauthorized(
             presentedKey &&
@@ -757,7 +773,11 @@ export const apiBearerAccess = (
           )
         : reason === "unavailable"
           ? new AuthenticationUnavailable()
-          : new OrganizationForbidden(),
+          : reason === "organization_archived"
+            ? new OrganizationForbidden(
+                organization === undefined ? {} : { archived: organization },
+              )
+            : new OrganizationForbidden(),
     ),
   );
 };

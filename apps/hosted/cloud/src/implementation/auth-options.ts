@@ -2,6 +2,7 @@ import { siteVisitorCookie } from "@executor-js/marketing/site-visitor";
 import type { BetterAuthOptions } from "better-auth";
 import { APIError } from "better-auth/api";
 import { authOptions, type GrantObservers } from "@executor-js/hosted-server";
+import { organizationArchiveSchema } from "@executor-js/hosted-server/organization-archive";
 import { cloudHosts } from "../infrastructure/stage.ts";
 import { passkey } from "@better-auth/passkey";
 import { emailOTP } from "better-auth/plugins/email-otp";
@@ -353,6 +354,7 @@ export const cloudAuthOptions = (
               membershipLimit: (_user, organization) => billing.memberLimit(organization.id),
             }),
         disableOrganizationDeletion: true,
+        schema: organizationArchiveSchema,
         requireEmailVerificationOnInvitation: true,
         sendInvitationEmail: ({ email, id, organization }) =>
           Effect.runPromise(

@@ -190,6 +190,7 @@ export const AuthFailureReason = Schema.Literals([
   "organization_required",
   "organization_mismatch",
   "organization_not_found",
+  "organization_archived",
   "not_member",
   "insufficient_scope",
   "insufficient_role",

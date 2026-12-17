@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an API key is let through for an archived organization, the key's request answers 200 instead of refusing the organization by name."
+}

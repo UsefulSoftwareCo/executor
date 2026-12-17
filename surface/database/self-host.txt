@@ -1258,6 +1258,7 @@ hosted public.oauthResource  constraint oauthResource_pkey: PRIMARY KEY (id)
 hosted public.oauthResource  index oauthResource_identifier_key: CREATE UNIQUE INDEX "oauthResource_identifier_key" ON public."oauthResource" USING btree (identifier)
 hosted public.oauthResource  index oauthResource_pkey: CREATE UNIQUE INDEX "oauthResource_pkey" ON public."oauthResource" USING btree (id)
 hosted public.oauthResource  table
+hosted public.organization  column archivedAt: timestamp with time zone
 hosted public.organization  column createdAt: timestamp with time zone not null
 hosted public.organization  column id: text not null
 hosted public.organization  column logo: text

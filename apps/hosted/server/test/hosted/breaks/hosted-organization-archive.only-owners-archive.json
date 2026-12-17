@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Letting any member archive the organization makes the member's archive request succeed where the test expects it to be refused as forbidden."
+}

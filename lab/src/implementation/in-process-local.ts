@@ -174,7 +174,8 @@ export const localHostWith = (options: LocalHostOptions) =>
         const headers: Record<string, string> = {};
         if ((options.credential ?? "administrator") === "administrator")
           headers.authorization = `Bearer ${Redacted.value(settings.apiKey)}`;
-        if (options.origin !== undefined) headers.origin = options.origin;
+        if (options.origin !== undefined && options.origin !== null)
+          headers.origin = options.origin;
         const withHeaders = HttpClient.mapRequest(
           fetchClient,
           HttpClientRequest.setHeaders(headers),
