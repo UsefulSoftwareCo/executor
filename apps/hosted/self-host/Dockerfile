@@ -100,6 +100,7 @@ WORKDIR /build
 COPY apps/hosted/self-host/native/go.mod apps/hosted/self-host/native/go.sum ./
 RUN go mod download
 COPY apps/hosted/self-host/native ./
+RUN go vet ./... && go test -count=1 ./...
 RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /executor-host .
 # Retain the notices of the Go modules compiled into the host.
 RUN go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Dir}}{{end}}{{end}}' . | sort -u | while read -r module directory; do mkdir -p "/licenses/$module" && cp "$directory"/LICENSE* "/licenses/$module/"; done
