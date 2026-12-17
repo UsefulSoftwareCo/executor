@@ -1,0 +1,10 @@
+diff --git a/packages/mcp/src/implementation/truncate.ts b/packages/mcp/src/implementation/truncate.ts
+--- a/packages/mcp/src/implementation/truncate.ts
++++ b/packages/mcp/src/implementation/truncate.ts
+@@ -3,5 +3,5 @@
+ export const truncateWholeCharacters = (text: string, characters: number) => {
+   if (text.length <= characters) return text;
+   const end = characters - 1;
+-  return `${text.slice(0, isHighSurrogate(text.charCodeAt(end - 1)) ? end - 1 : end)}…`;
++  return `${text.slice(0, end)}…`;
+ };

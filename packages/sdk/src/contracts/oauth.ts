@@ -4,6 +4,7 @@ import { ApiError } from "@executor-js/utils/api-error";
 import type { UrlPolicy } from "@executor-js/utils/url-policy";
 import { AuthMethodName } from "./provider.ts";
 import { AccountConnectionId } from "./shared.ts";
+import { NonEmptyTextInput } from "./text-input.ts";
 import { Match, Schema } from "effect";
 import {
   CredentialHost,
@@ -398,7 +399,7 @@ const incompatibleResponse = {
 
 /** User-supplied client configuration. A client secret is write-only at API boundaries. */
 export const OAuthClientInput = Schema.Struct({
-  clientId: Schema.NonEmptyString,
+  clientId: NonEmptyTextInput,
   clientSecret: Schema.optional(Schema.RedactedFromValue(Schema.NonEmptyString)),
 });
 export type OAuthClientInput = typeof OAuthClientInput.Type;

@@ -467,7 +467,7 @@ export const makeMcp = (options: McpOptions) =>
           toolkit,
           surfaceSource(options.backend, dispatch),
           McpServer.events(eventsHandler(options.backend)),
-          McpServer.skillCatalog(skillCatalog(options.backend)),
+          McpServer.skillCatalog(skillCatalog(options.backend, options.caller)),
           nativeLayer,
         ).pipe(
           Layer.provide(

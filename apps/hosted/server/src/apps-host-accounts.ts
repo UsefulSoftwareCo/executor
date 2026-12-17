@@ -167,7 +167,7 @@ export const hostedAppsHostAccountRules = (sql: SqlClient.SqlClient) => {
         requirement: input.requirement,
       });
       const { actor, access } = yield* appAuthority(input.app, input.subject).pipe(
-        Effect.catchTag("OrganizationForbidden", () => Effect.fail(refused)),
+        Effect.catchTag(["OrganizationForbidden", "AppNotFound"], () => Effect.fail(refused)),
       );
       if (!(input.scope === "app" ? access.canManage : access.canUse)) return yield* refused;
       if (input.account.owner !== input.app.owner) return yield* refused;
@@ -186,14 +186,14 @@ export const hostedAppsHostAccountRules = (sql: SqlClient.SqlClient) => {
   const mayManage = (app: AppRef, caller: { readonly user: { readonly id: string } }) =>
     appAuthority(app, caller.user.id).pipe(
       Effect.map(({ access }) => access.canManage),
-      Effect.catchTag("OrganizationForbidden", () => Effect.succeed(false)),
+      Effect.catchTag(["OrganizationForbidden", "AppNotFound"], () => Effect.succeed(false)),
       provided,
     );
 
   const mayUse = (app: AppRef, user: string) =>
     appAuthority(app, user).pipe(
       Effect.map(({ access }) => access.canUse),
-      Effect.catchTag("OrganizationForbidden", () => Effect.succeed(false)),
+      Effect.catchTag(["OrganizationForbidden", "AppNotFound"], () => Effect.succeed(false)),
       provided,
     );
 

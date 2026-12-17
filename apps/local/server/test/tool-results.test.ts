@@ -1,0 +1,206 @@
+import { expect } from "@effect/vitest";
+import { localHost, tests } from "@executor-js/lab";
+import { Effect, Schema } from "effect";
+import { HttpClientRequest } from "effect/http";
+import declarations from "./tool-results.verifies.ts";
+
+const source = `import {
+  defineApp,
+  json,
+  mutation,
+  number,
+  object,
+  query,
+  router,
+  string,
+  type MutationContext,
+  type QueryContext,
+} from "apps";
+
+const output = object({ id: string(), note: string().optional() });
+const missing = (): string | undefined => undefined;
+const selected = object({ accountId: string(), input: object({}) });
+
+export default defineApp({}, {
+  tools: router({
+    omitted: query({ input: object({}), output }, async () => ({ id: "a" })),
+    undefinedValue: query({ input: object({}), output }, async () => ({ id: "a", note: missing() })),
+    nullValue: query({ input: object({}) }, async () => ({ id: "a", note: null })),
+    noSchema: query({ input: object({}) }, async () => ({
+      id: "a",
+      note: missing(),
+      nested: { list: [{ a: 1, b: missing() }], holes: [1, missing(), , 4] },
+    })),
+    nestedJson: query(
+      { input: object({}), output: object({ data: json() }) },
+      async () => ({ data: { list: [{ a: 1, b: missing() }] } as never }),
+    ),
+    topLevelArray: query({ input: object({}) }, async () => [missing(), { a: 1, b: missing() }]),
+    writeThenUndefined: mutation(
+      { input: object({}), output },
+      async ({ sql }: MutationContext<{}>) => {
+        sql.exec("INSERT INTO writes (at) VALUES (?)", Date.now());
+        return { id: "a", note: missing() };
+      },
+    ),
+    read: query({ input: selected }, async () => "ok"),
+    invalidOutput: mutation(
+      { input: selected, output },
+      async () => ({ id: missing() } as never),
+    ),
+    failedHandler: mutation({ input: object({}) }, async () => {
+      throw new Error("InputInvalid");
+    }),
+    countWrites: query(
+      { input: object({}), output: object({ count: number() }) },
+      async ({ sql }: QueryContext<{}>) => ({
+        count: sql.exec<{ c: number }>("SELECT count(*) AS c FROM writes").one().c,
+      }),
+    ),
+  }),
+});
+`;
+
+const migration =
+  "CREATE TABLE writes (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL);\n";
+
+const Deployed = Schema.Struct({ app: Schema.Struct({ id: Schema.String }) });
+const Release = Schema.Struct({ version: Schema.String });
+
+const deployedApp = Effect.gen(function* () {
+  const host = yield* localHost;
+  const client = yield* host.http();
+  const answer = (request: HttpClientRequest.HttpClientRequest) =>
+    client.execute(request).pipe(
+      Effect.flatMap((response) =>
+        Effect.map(response.text, (text) => ({ status: response.status, text })),
+      ),
+      Effect.scoped,
+      Effect.orDie,
+    );
+  const { version } = yield* answer(HttpClientRequest.get("/api/framework/release")).pipe(
+    Effect.flatMap(({ text }) => Schema.decodeUnknownEffect(Schema.fromJsonString(Release))(text)),
+    Effect.orDie,
+  );
+  const deployed = yield* answer(
+    HttpClientRequest.bodyJsonUnsafe(HttpClientRequest.post("/v1/apps/deploy"), {
+      owner: "local",
+      name: "Results",
+      files: [
+        { path: "index.ts", content: source },
+        { path: "migrations/0001_writes.sql", content: migration },
+        {
+          path: "package.json",
+          content: JSON.stringify({
+            name: "results",
+            private: true,
+            type: "module",
+            dependencies: { apps: version },
+          }),
+        },
+      ],
+    }),
+  ).pipe(
+    Effect.tap(({ status, text }) =>
+      status === 200 ? Effect.void : Effect.die(new Error(`deploying answered ${status}: ${text}`)),
+    ),
+    Effect.flatMap(({ text }) => Schema.decodeUnknownEffect(Schema.fromJsonString(Deployed))(text)),
+    Effect.orDie,
+  );
+  const call = (tool: string) =>
+    answer(
+      HttpClientRequest.bodyJsonUnsafe(HttpClientRequest.post("/v1/tools/call"), {
+        app: deployed.app.id,
+        tool,
+        input: {},
+      }),
+    ).pipe(Effect.map(({ status, text }) => ({ status, body: JSON.parse(text) as unknown })));
+  return { host, call };
+});
+
+tests(declarations, {
+  "rejected-input": () =>
+    Effect.gen(function* () {
+      const { host } = yield* deployedApp;
+      const mcp = yield* host.mcp;
+      const result = yield* mcp.callTool("call", {
+        calls: [
+          { path: "tools.results.read", input: { input: {} } },
+          { path: "tools.results.invalidOutput", input: { input: {} } },
+          { path: "tools.results.invalidOutput", input: { accountId: "a", input: {} } },
+          { path: "tools.results.failedHandler", input: {} },
+        ],
+      });
+      const rejected = {
+        ok: false,
+        error: {
+          response: {
+            code: "InputInvalid",
+            status: 422,
+            phase: "call",
+            message: expect.stringContaining("accountId"),
+            recovery: {
+              action:
+                "Change the input to the shape each problem expects, then call the tool again.",
+              instructions: expect.not.stringContaining("may have changed data"),
+            },
+            retryable: false,
+          },
+        },
+      };
+      const uncertain = {
+        ok: false,
+        error: {
+          response: {
+            code: "ToolCallFailed",
+            status: 502,
+            recovery: {
+              action: expect.stringContaining("Do not automatically repeat"),
+              instructions: expect.stringContaining("may have changed data"),
+            },
+            retryable: false,
+          },
+        },
+      };
+      expect(result).toMatchObject({
+        structuredContent: {
+          execution: { ok: true, value: [rejected, rejected, uncertain, uncertain] },
+        },
+      });
+    }),
+  "undefined-dropped-like-json": () =>
+    Effect.gen(function* () {
+      const { call } = yield* deployedApp;
+      const completed = (value: unknown) => ({
+        status: 200,
+        body: { status: "completed", value },
+      });
+      const before = yield* call("countWrites");
+      const results = {
+        omitted: yield* call("omitted"),
+        undefinedValue: yield* call("undefinedValue"),
+        nullValue: yield* call("nullValue"),
+        noSchema: yield* call("noSchema"),
+        nestedJson: yield* call("nestedJson"),
+        topLevelArray: yield* call("topLevelArray"),
+        writeThenUndefined: yield* call("writeThenUndefined"),
+      };
+      const after = yield* call("countWrites");
+      expect(results).toStrictEqual({
+        omitted: completed({ id: "a" }),
+        undefinedValue: completed({ id: "a" }),
+        nullValue: completed({ id: "a", note: null }),
+        noSchema: completed({
+          id: "a",
+          nested: { list: [{ a: 1 }], holes: [1, null, null, 4] },
+        }),
+        nestedJson: completed({ data: { list: [{ a: 1 }] } }),
+        topLevelArray: completed([null, { a: 1 }]),
+        writeThenUndefined: completed({ id: "a" }),
+      });
+      expect({ before, after }).toStrictEqual({
+        before: completed({ count: 0 }),
+        after: completed({ count: 1 }),
+      });
+    }),
+});

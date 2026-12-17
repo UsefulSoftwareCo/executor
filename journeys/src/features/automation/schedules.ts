@@ -132,5 +132,13 @@ export const feature: Feature = {
       proof: "The run appears in the list of scheduled runs.",
       surfaces: ["local-api", "cloud-api", "self-host-api"],
     },
+    {
+      id: "api-invalid-schedule",
+      outcome: "refuses",
+      observed:
+        "The API rejects a NUL character in a schedule name, copy ID, run ID or supplied actor.",
+      proof: "The request returns HTTP 400 and identifies the invalid field.",
+      surfaces: ["local-api", "cloud-api", "self-host-api"],
+    },
   ],
 };

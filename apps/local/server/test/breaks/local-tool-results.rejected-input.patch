@@ -1,0 +1,9 @@
+diff --git a/packages/sdk/src/implementation/tools.ts b/packages/sdk/src/implementation/tools.ts
+--- a/packages/sdk/src/implementation/tools.ts
++++ b/packages/sdk/src/implementation/tools.ts
+@@ -1626,5 +1626,4 @@
+             failure._tag === "OAuthRenewalFailed" ||
+             failure._tag === "AccountRequired" ||
+-            failure._tag === "InputInvalid" ||
+             !enteredApp
+               ? Effect.fail(failure)

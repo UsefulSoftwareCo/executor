@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/worker-browser-build.ts b/packages/sdk/src/implementation/worker-browser-build.ts
+index 73ebd3ffa1..ecde053375 100644
+--- a/packages/sdk/src/implementation/worker-browser-build.ts
++++ b/packages/sdk/src/implementation/worker-browser-build.ts
+@@ -52,7 +52,6 @@ export const browserBuild = (
+         delete build.initialOptions.outfile;
+         Object.assign(build.initialOptions, {
+           outdir: root,
+-          conditions: ["browser"],
+           entryNames: "[name]-[hash]",
+           assetNames: "[name]-[hash]",
+           splitting: true,

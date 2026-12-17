@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a repeating job again recovers only from typed failures, a pass that dies or is interrupted on its own ends the job and no pass runs after it."
+}

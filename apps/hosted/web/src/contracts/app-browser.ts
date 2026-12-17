@@ -1,62 +1,31 @@
-import { activeId } from "@executor-js/sdk";
-import { hydrated } from "@executor-js/ui/contracts/http";
-import { settles } from "@executor-js/ui/hooks/settle";
 import { revalidated } from "@executor-js/ui/contracts/refresh";
-import { workflowBindings } from "./resources.ts";
-import type { HostedError } from "./errors.ts";
-import type { SkillBindings, WorkflowBindings } from "@executor-js/ui/contracts/app-browser";
-import type { App, AppId, VersionId } from "@executor-js/sdk";
-import { Data } from "effect";
-import { Atom } from "effect/reactivity";
-import { HostedClient } from "./api.ts";
-import { protectedQuery } from "./protected-query.ts";
+import { settles } from "@executor-js/ui/hooks/settle";
+import { activeId, type App } from "@executor-js/sdk";
+import {
+  makeSkillAtoms,
+  type SkillBindings,
+  type WorkflowBindings,
+} from "@executor-js/ui/contracts/app-browser";
+import { resources, type ResourceTarget } from "./resources.ts";
 import type { OrganizationReference } from "@executor-js/hosted-server/organization";
+import type { HostedError } from "./errors.ts";
+import { HostedClient } from "./api.ts";
+import { retainProtectedFailure } from "./protected-query.ts";
 
-class AppKey extends Data.Class<{
-  readonly organization: OrganizationReference;
-  readonly app: AppId;
-  readonly version: VersionId | null;
-}> {}
-const query = (key: AppKey) => ({ version: key.version ?? undefined });
-const skills = Atom.family((key: AppKey) =>
-  HostedClient.query(
-    "skills",
-    "list",
-    hydrated({
-      params: { organization: key.organization, app: key.app },
-      query: query(key),
-    }),
-  ).pipe(revalidated, settles, protectedQuery),
-);
-const bundle = Atom.family((key: AppKey) =>
-  HostedClient.query(
-    "skills",
-    "bundle",
-    hydrated({
-      params: { organization: key.organization, app: key.app },
-      query: query(key),
-    }),
-  ).pipe(revalidated, settles, protectedQuery),
-);
+export const appSkills = makeSkillAtoms<ResourceTarget, HostedError>({
+  skills: (request) => HostedClient.query("skills", "list", request).pipe(revalidated, settles),
+  bundle: (request) => HostedClient.query("skills", "bundle", request).pipe(revalidated, settles),
+  retainFailure: retainProtectedFailure,
+});
+
 export function appBrowserBindings(
   organization: OrganizationReference,
   app: App,
 ): SkillBindings<HostedError> & WorkflowBindings<HostedError> {
-  const key = new AppKey({ organization, app: app.id, version: activeId(app) });
+  const target = { organization, app: app.id };
+  const version = activeId(app) ?? undefined;
   return {
-    skills: skills(key),
-    ...workflowBindings({
-      organization,
-      app: app.id,
-      version: activeId(app) ?? undefined,
-    }),
-    bundle: bundle(key),
+    ...appSkills.bindings(target, version),
+    ...resources.workflowBindings(target, version),
   };
 }
-export const refreshSkillDiscovery = (
-  get: Atom.FnContext,
-  key: ConstructorParameters<typeof AppKey>[0],
-) => {
-  get.refresh(skills(new AppKey(key)));
-  get.refresh(bundle(new AppKey(key)));
-};

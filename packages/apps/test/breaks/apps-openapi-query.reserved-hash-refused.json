@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the check, an allowReserved value holding # is sent with everything after the # parsed as a fragment, which fetch drops, so the upstream receives a shorter query than the caller gave."
+}

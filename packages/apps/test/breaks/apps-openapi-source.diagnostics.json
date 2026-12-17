@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Classifying a failed download as an invalid document hides the HTTP status and origin during discovery and calls."
+}

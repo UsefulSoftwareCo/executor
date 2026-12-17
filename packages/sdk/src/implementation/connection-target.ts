@@ -10,7 +10,7 @@ import type { ResourceLifecycle } from "../contracts/executor.ts";
 import type { NewFormatAccounts, NewFormatRequirement } from "../contracts/new-format-accounts.ts";
 import { StorageError, type AccountConnectionId, type ProviderId } from "../contracts/shared.ts";
 import type { StoredApp, StoredConnectionTarget } from "../contracts/storage.ts";
-import { lockApp, storedApp, storedVersion } from "./apps.ts";
+import { lockApp, storedApp, storedVersion } from "./stored-apps.ts";
 import { query, type Query } from "./database.ts";
 
 type TargetFormat = NonNullable<StoredConnectionTarget["format"]> | "old";

@@ -27,7 +27,12 @@ export const feature: Feature = {
     ),
     ...hosted(
       ["Sidebar", "Accounts"],
-      [orgRoute("/accounts"), orgApi("GET", "/inventory"), orgApi("GET", "/accounts/:account")],
+      [
+        orgRoute("/accounts"),
+        orgApi("GET", "/inventory"),
+        orgApi("GET", "/resources"),
+        orgApi("GET", "/accounts/:account"),
+      ],
     ),
     reach(
       "local-api",
@@ -53,6 +58,15 @@ export const feature: Feature = {
       observed:
         "Accounts lists each account with when it was added, the apps that use it, and its status.",
       proof: "An account connected from an app appears here with that app listed.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
+      id: "needs-sign-in",
+      outcome: "works",
+      observed:
+        "When a saved sign-in expires and cannot renew, the account and each app that uses it show Needs sign-in.",
+      proof:
+        "After a successful check and then expiry, the mark beside the app reads Needs sign-in, matching the app's Accounts tab.",
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {

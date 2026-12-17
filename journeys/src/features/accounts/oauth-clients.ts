@@ -76,5 +76,13 @@ export const feature: Feature = {
       proof: "A client registered through the API is offered when an account signs in with OAuth.",
       surfaces: ["local-api", "cloud-api", "self-host-api"],
     },
+    {
+      id: "api-invalid-client-id",
+      outcome: "refuses",
+      observed:
+        "Registering or editing an OAuth client with a NUL character in its client ID returns HTTP 400.",
+      proof: "The client list and the saved client details stay unchanged.",
+      surfaces: ["local-api", "cloud-api", "self-host-api"],
+    },
   ],
 };

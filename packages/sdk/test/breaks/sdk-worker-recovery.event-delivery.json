@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If event delivery again recovers only from typed failures, a pass that dies ends delivery and no pass runs after it."
+}

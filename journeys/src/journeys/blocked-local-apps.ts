@@ -11,6 +11,9 @@ const notDeployed =
 const followsDeploys =
   "needs a signal for when an open app page has taken a deploy: the page learns of a new version only from a push on /_executor/version and then reloads itself, and no settle mark covers that push, so a journey can only wait for the new version's own text, and a change that stops the push leaves it waiting until the driver's hang detection instead of showing a different page";
 
+const otherPlatforms =
+  "Web journeys run Linux Chromium, which shows the Mac and Windows downloads inline. Opening Other platforms requires a Mac or Windows browser. The desktop-download-menu-outside-dialog invariant checks where the menu opens and where its links lead.";
+
 const gitHelper =
   "product defect: on Local, executor apps credential (the helper the Clone dialog and executor apps git tell you to configure) answers NotSignedIn, because it only knows hosted sign-ins; cloning works only with the API key as the password";
 
@@ -35,6 +38,21 @@ export const localAppsBlocked: ReadonlyArray<Blocked> = [
   },
   ...on("local-web", notDeployed, ["apps.app-ui/not-deployed"]),
   ...on("local-web", followsDeploys, ["apps.app-ui/page-follows-deploys"]),
+  ...on(
+    "local-web",
+    "The app page journey needs a browser that can block an unrelated script and fail the app bundle independently. The app-failure test exercises both events.",
+    ["apps.app-ui/script-load-failure"],
+  ),
+  {
+    behavior: "desktop.installed-apps/install-from-browser",
+    surface: "local-web",
+    seam: "Open in Executor needs a desktop driver to receive the install link",
+  },
+  {
+    behavior: "desktop.installed-apps/other-platforms-over-dialog",
+    surface: "local-web",
+    seam: otherPlatforms,
+  },
   { behavior: "apps.source/clone-with-git", surface: "local-web", seam: gitHelper },
   { behavior: "apps.source/push-does-not-deploy", surface: "local-web", seam: gitHelper },
   {

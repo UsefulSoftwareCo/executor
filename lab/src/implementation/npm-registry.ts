@@ -1,6 +1,7 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Effect, FileSystem, Path, Schema, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import { packageIntegrity } from "./npm-registry-server.ts";
+import { packageIntegrity, readPacked, serveNpmRegistry } from "./npm-registry-server.ts";
 
 export class NpmPackFailed extends Schema.TaggedError<NpmPackFailed>()("NpmPackFailed", {
   detail: Schema.String,
@@ -80,3 +81,25 @@ export const packForRegistry = (options: { readonly from: string; readonly out: 
       SchemaError: (error) => Effect.fail(new NpmPackFailed({ detail: error.message })),
     }),
   );
+
+export const serveNpmTarball = (files: Readonly<Record<string, string>>) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "lab-npm-" });
+    const from = path.join(directory, "package");
+    yield* fs.makeDirectory(from);
+    for (const [file, content] of Object.entries(files))
+      yield* fs.writeFileString(path.join(from, file), content);
+    const packed = yield* packForRegistry({ from, out: path.join(directory, "out") });
+    const server = yield* Effect.acquireRelease(
+      Effect.promise(() =>
+        serveNpmRegistry(readPacked(packed.directory), () => {}, { host: "127.0.0.1", port: 0 }),
+      ),
+      (opened) => Effect.promise(() => new Promise<void>((done) => opened.close(() => done()))),
+    );
+    const address = server.address();
+    if (address === null || typeof address === "string")
+      return yield* new NpmPackFailed({ detail: "The registry did not bind a TCP port." });
+    return `http://127.0.0.1:${address.port}/${packed.name}/-/${packed.name}-${packed.version}.tgz`;
+  }).pipe(Effect.provide(NodeServices.layer));

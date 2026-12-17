@@ -59,7 +59,7 @@ const headerPath = (line: string) => {
 
 const sections = (patch: string) => {
   const lines = patch.split("\n").map((line) => line.replace(/\r$/, ""));
-  const found: Array<{ line: number; path: string | undefined; mode?: string }> = [];
+  const found: Array<{ line: number; path: string | undefined; mode: string | undefined }> = [];
   let index = 0;
   const hunks = () => {
     for (;;) {
@@ -107,7 +107,11 @@ const sections = (patch: string) => {
       found.push({ line, path: renamed ?? named ?? same, mode });
       hunks();
     } else if (pair()) {
-      found.push({ line, path: headerPath(lines[index + 1]!) ?? headerPath(lines[index]!) });
+      found.push({
+        line,
+        path: headerPath(lines[index + 1]!) ?? headerPath(lines[index]!),
+        mode: undefined,
+      });
       index += 2;
       hunks();
     } else index += 1;

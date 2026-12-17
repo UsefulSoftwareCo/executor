@@ -57,7 +57,7 @@
       - navigation "Skill files":
         - group "app-authoring":
           - button "app-authoring Read-only" [expanded]
-          - text: 3,499 lines · ~42.7K tokens
+          - text: 3,502 lines · ~42.7K tokens
           - button "Instructions"
           - button "accounts.md"
           - button "deploy.md"
@@ -81,10 +81,10 @@
           - button "Instructions"
         - group "executor":
           - button "executor Read-only" [expanded]
-          - text: 77 lines · ~990 tokens
+          - text: 77 lines · ~996 tokens
           - button "Instructions"
           - button "feedback.md"
-    - text: executor Instructions 48 lines · ~612 tokens
+    - text: executor Instructions 48 lines · ~618 tokens
     - paragraph: This skill is read-only. Ask your agent to update it.
     - heading "Executor" [level=1]
     - heading "What Executor is" [level=2]
@@ -140,7 +140,7 @@
       - text: pauses for approval or input, show the request to the user and resume it; never repeat the call or run the program again.
     - heading "Build an app" [level=2]
     - paragraph:
-      - text: "Build an app when no existing app provides the tools, data, UI or automation the user needs. For a known service, search the catalog first:"
+      - text: Try the catalog before building. In the Local dashboard, open Apps → Add app and choose Browse app catalog or From an MCP server. On Cloud and Self-host only, use
       - code: "organization.catalog({ query: { search: \"gmail\", limit: \"20\" } })"
       - text: ", then"
       - code: apps.install

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the value of a declared Accept header parameter is dropped, as Swagger drops a header parameter named Accept, the call asks for the default type and Tailscale's policy file never comes back as HuJSON."
+}

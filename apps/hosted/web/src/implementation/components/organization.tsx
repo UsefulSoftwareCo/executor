@@ -52,6 +52,7 @@ import {
 import { Button } from "@executor-js/ui/components/button";
 import { Spinner } from "@executor-js/ui/components/spinner";
 
+import { OrganizationRouteContext, useOrganizationRoute } from "./organization-route.ts";
 import { HostedDashboard } from "./dashboard-bindings.tsx";
 import {
   OrganizationForm,
@@ -64,6 +65,8 @@ import { OrganizationSwitcherSkeleton } from "./dashboard-frame.tsx";
 import { HostedEntry, DashboardEntryPending, OrganizationLookupError } from "./entry.tsx";
 import { useSettled, leaveDocument, useDrawnInsteadOfRoute } from "@executor-js/ui/hooks/settle";
 
+export { useOrganizationRoute };
+
 const OrganizationContext = createContext<
   | (OrganizationAccess & {
       readonly name: string;
@@ -73,22 +76,6 @@ const OrganizationContext = createContext<
     })
   | null
 >(null);
-const OrganizationRouteContext = createContext<{
-  readonly organization: OrganizationReference;
-  readonly slug: string;
-  readonly role: OrganizationAccess["role"] | undefined;
-  readonly id: OrganizationId | undefined;
-  readonly name: string | undefined;
-  readonly unavailable: boolean;
-  readonly released: boolean;
-  readonly metadataFailed: boolean;
-  readonly retry: () => void;
-} | null>(null);
-export function useOrganizationRoute() {
-  const value = useContext(OrganizationRouteContext);
-  if (value === null) throw new Error("Organization route context is missing");
-  return value;
-}
 export function OrganizationContent({
   children,
   pending,

@@ -20,6 +20,7 @@ import {
   type WithAppsHost,
 } from "./executor.ts";
 import { appsHostBackend, newFormatApproval } from "./gateway.ts";
+import { withRequestLookupsUnlessScoped } from "./request-deployments.ts";
 import type { ActiveDeployment } from "./storage.ts";
 
 export interface AppSetup {
@@ -76,6 +77,11 @@ const executorBackend = (executor: Executor) =>
     resumeInvocation: (request, response, options) =>
       executor.tools.resume({ requestId: request.requestId, response }, options),
   }) satisfies DashboardBackend as DashboardBackend as McpBackend<Error>;
+
+const dashboardCall =
+  <Args extends ReadonlyArray<unknown>, A, E>(call: (...args: Args) => Effect.Effect<A, E>) =>
+  (...args: Args) =>
+    withRequestLookupsUnlessScoped(call(...args));
 
 const summaryOf = ({ inputSchema: _input, outputSchema: _output, ...summary }: Tool) => summary;
 
@@ -164,12 +170,14 @@ export const appsHostDashboard = (
       restrict: (backend) => backend,
       caller: options.caller,
     });
+    const listTools = dashboardCall(gateway.listTools);
+    const resumeInvocation = dashboardCall(gateway.resumeInvocation);
     return {
       ...executor,
       tools: {
         ...executor.tools,
-        list: gateway.listTools as Executor["tools"]["list"],
-        call: gateway.callTool as Executor["tools"]["call"],
+        list: listTools as Executor["tools"]["list"],
+        call: dashboardCall(gateway.callTool) as Executor["tools"]["call"],
         approval: ((input: Parameters<Executor["tools"]["approval"]>[0]) =>
           Effect.flatMap(newFormatApproval(host, input.requestId), (found) =>
             found === undefined ? executor.tools.approval(input) : Effect.succeed(found),
@@ -181,7 +189,7 @@ export const appsHostDashboard = (
           Effect.flatMap(newFormatApproval(host, input.requestId), (found) =>
             found === undefined
               ? executor.tools.resume(input, resumeOptions)
-              : gateway.resumeInvocation(
+              : resumeInvocation(
                   {
                     status: "approval-required",
                     requestId: input.requestId,
@@ -199,7 +207,7 @@ export const appsHostDashboard = (
           )) as Executor["tools"]["resume"],
         index: ((input: Parameters<Executor["tools"]["index"]>[0]) =>
           todayFirst(input.app, executor.tools.index(input), () =>
-            Effect.map(gateway.listTools({ app: input.app }), (page) => ({
+            Effect.map(listTools({ app: input.app }), (page) => ({
               version: page.version,
               accounts: page.accounts,
               items: page.items.map(summaryOf),
@@ -208,7 +216,7 @@ export const appsHostDashboard = (
           )) as Executor["tools"]["index"],
         get: ((input: Parameters<Executor["tools"]["get"]>[0]) =>
           todayFirst(input.app, executor.tools.get(input), () =>
-            Effect.flatMap(gateway.listTools({ app: input.app }), (page) => {
+            Effect.flatMap(listTools({ app: input.app }), (page) => {
               const found = page.items.find((tool) => tool.name === input.tool);
               return found === undefined
                 ? Effect.fail(
@@ -224,9 +232,9 @@ export const appsHostDashboard = (
       },
       skills: {
         ...executor.skills,
-        list: gateway.listSkills as Executor["skills"]["list"],
-        bundle: gateway.bundleSkills as Executor["skills"]["bundle"],
-        read: gateway.readSkill as Executor["skills"]["read"],
+        list: dashboardCall(gateway.listSkills) as Executor["skills"]["list"],
+        bundle: dashboardCall(gateway.bundleSkills) as Executor["skills"]["bundle"],
+        read: dashboardCall(gateway.readSkill) as Executor["skills"]["read"],
       },
       schedules: {
         ...executor.schedules,

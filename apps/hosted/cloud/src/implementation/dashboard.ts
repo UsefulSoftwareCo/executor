@@ -6,6 +6,7 @@ import { Effect } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { DashboardRenderer } from "../contracts/dashboard.ts";
 import type { CloudEntryPage } from "../contracts/entry.ts";
+import { receiveDocument } from "./document-transfer.ts";
 import type { CloudDocumentContext } from "@executor-js/hosted-cloud-web/document";
 import dashboardRoutes from "@executor-js/hosted-cloud-web/routes" with { type: "json" };
 
@@ -35,14 +36,18 @@ export const cloudDashboard = (renderer: DashboardRenderer, hosts: CloudPageHost
     (services): DashboardServer<CloudDocumentContext> => ({
       fetch: (request, { context: { apiFetch, ...context } }) =>
         Effect.runPromiseWith(services)(
-          renderer
-            .render(request, context, (url, init) =>
-              apiFetch(url, {
-                method: init.method,
-                headers: init.headers.map(([name, value]): [string, string] => [name, value]),
-              }),
-            )
-            .pipe(Effect.tapCause((cause) => Effect.logError("Dashboard render failed", cause))),
+          receiveDocument((body) =>
+            renderer.render(
+              request,
+              context,
+              (url, init) =>
+                apiFetch(url, {
+                  method: init.method,
+                  headers: init.headers.map(([name, value]): [string, string] => [name, value]),
+                }),
+              body,
+            ),
+          ).pipe(Effect.tapCause((cause) => Effect.logError("Dashboard render failed", cause))),
         ),
     }),
   );

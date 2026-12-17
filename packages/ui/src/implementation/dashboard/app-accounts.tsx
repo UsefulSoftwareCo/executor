@@ -17,18 +17,12 @@ import { Exit, Option, type Cause } from "effect";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
 import { RadioGroup } from "radix-ui";
-import type {
-  Account,
-  AccountAppHealth,
-  AccountScope,
-  App,
-  AccountId,
-  AccountRequirement,
-} from "@executor-js/sdk";
+import type { Account, AccountScope, App, AccountId, AccountRequirement } from "@executor-js/sdk";
 import type { RequirementChoice, RequirementLink } from "../../contracts/app-accounts.ts";
 import {
   providerDisplayUrl,
-  accountNeedsSignIn,
+  accountAppStatus,
+  accountSignInWarning,
   type AccountDetail,
   type AccountSummary,
   type FailureProps,
@@ -286,8 +280,7 @@ function useRevalidateChecks(
           if (
             account.provider !== requirement.provider ||
             account.health === undefined ||
-            accountNeedsSignIn(account) ||
-            account.signIn?.state === "unavailable"
+            accountSignInWarning(account) !== undefined
           )
             continue;
           const entry = account.health.apps.find((item) => item.app === app.id);
@@ -872,32 +865,21 @@ function AccountStatus({
   readonly reconnect?: ReactNode;
 }) {
   const rechecks = useContext(Checking);
-  if (accountNeedsSignIn(account))
-    return (
+  const status = accountAppStatus(account, app.id);
+  if (status.kind === "sign-in")
+    return status.state === "reconnect" ? (
       <span className="flex items-center gap-2 text-xs text-sign-in-warning">
         Needs sign-in{reconnect}
       </span>
+    ) : (
+      <span className="text-xs text-sign-in-warning">Unavailable</span>
     );
-  if (account.signIn?.state === "unavailable")
-    return <span className="text-xs text-sign-in-warning">Unavailable</span>;
+  if (status.kind === "unchecked") return null;
   return (
-    <AppCheck
-      health={account.health?.apps.find((entry) => entry.app === app.id)}
+    <AccountCheckResult
+      health={status.health}
       checking={rechecks.running.has(account.id)}
       retry={rechecks.failed.has(account.id) ? () => rechecks.retry(account.id) : undefined}
     />
   );
-}
-
-function AppCheck({
-  health,
-  checking,
-  retry,
-}: {
-  readonly health: AccountAppHealth | undefined;
-  readonly checking: boolean;
-  readonly retry: (() => void) | undefined;
-}) {
-  if (health === undefined || !health.checkable) return null;
-  return <AccountCheckResult health={health} checking={checking} retry={retry} />;
 }

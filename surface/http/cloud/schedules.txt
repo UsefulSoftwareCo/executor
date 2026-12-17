@@ -3,13 +3,13 @@
 # endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
 DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 Success
 DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.accountRequired?: string (minLength 1)
-DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.activeRun: string (minLength 1) | null
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.activeRun: string (pattern "^[^\\u0000]*$", minLength 1) | null
 DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.actor: string (minLength 1) | null
 DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
 DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.approvalMode: "automatic" | "browser"
 DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.enabled: boolean
-DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.id: string (minLength 1)
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.id: string (pattern "^[^\\u0000]*$", minLength 1)
 DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.name: string (minLength 1)
 DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.nextAt: string | null
 DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.owner: string (minLength 1)
@@ -39,19 +39,19 @@ DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  
 DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  error 503: AuthenticationUnavailable
 DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  path app: string (pattern "^app_[\\s\\S]+$")
-DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  path copy: string (minLength 1)
-DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  path name: string (minLength 1)
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  path copy: string (pattern "^[^\\u0000]*$", minLength 1)
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  path name: string (pattern "^[^\\u0000]*$", minLength 1)
 DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
 GET /api/organizations/:organization/apps/:app/schedules  200 Success
 GET /api/organizations/:organization/apps/:app/schedules  200 application/json: Array<closed object>
 GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].accountRequired?: string (minLength 1)
-GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].activeRun: string (minLength 1) | null
+GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].activeRun: string (pattern "^[^\\u0000]*$", minLength 1) | null
 GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].actor: string (minLength 1) | null
 GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].app: string (pattern "^app_[\\s\\S]+$")
 GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].approvalMode: "automatic" | "browser"
 GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].enabled: boolean
-GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].id: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].id: string (pattern "^[^\\u0000]*$", minLength 1)
 GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].name: string (minLength 1)
 GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].nextAt: string | null
 GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].owner: string (minLength 1)
@@ -91,13 +91,13 @@ GET /api/organizations/:organization/apps/:app/schedules/definitions  200 applic
 GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].scope?: "app"
 GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings: closed object | null
 GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.accountRequired?: string (minLength 1)
-GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.activeRun: string (minLength 1) | null
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.activeRun: string (pattern "^[^\\u0000]*$", minLength 1) | null
 GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.actor: string (minLength 1) | null
 GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.app: string (pattern "^app_[\\s\\S]+$")
 GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.approvalMode: "automatic" | "browser"
 GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.enabled: boolean
-GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.id: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.id: string (pattern "^[^\\u0000]*$", minLength 1)
 GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.name: string (minLength 1)
 GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.nextAt: string | null
 GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.owner: string (minLength 1)
@@ -146,11 +146,11 @@ GET /api/organizations/:organization/scheduled-runs  200 application/json[].app:
 GET /api/organizations/:organization/scheduled-runs  200 application/json[].expiresAt: string | null
 GET /api/organizations/:organization/scheduled-runs  200 application/json[].failure: string | null
 GET /api/organizations/:organization/scheduled-runs  200 application/json[].finishedAt: string | null
-GET /api/organizations/:organization/scheduled-runs  200 application/json[].id: string (minLength 1)
+GET /api/organizations/:organization/scheduled-runs  200 application/json[].id: string (pattern "^[^\\u0000]*$", minLength 1)
 GET /api/organizations/:organization/scheduled-runs  200 application/json[].name: string
 GET /api/organizations/:organization/scheduled-runs  200 application/json[].owner: string (minLength 1)
 GET /api/organizations/:organization/scheduled-runs  200 application/json[].requestId: string (pattern "^apr_[\\s\\S]+$") | null
-GET /api/organizations/:organization/scheduled-runs  200 application/json[].scheduleId: string (minLength 1)
+GET /api/organizations/:organization/scheduled-runs  200 application/json[].scheduleId: string (pattern "^[^\\u0000]*$", minLength 1)
 GET /api/organizations/:organization/scheduled-runs  200 application/json[].scheduledAt: string
 GET /api/organizations/:organization/scheduled-runs  200 application/json[].startedAt: string
 GET /api/organizations/:organization/scheduled-runs  200 application/json[].status: "running" | "awaiting-approval" | "ready" | "succeeded" | "failed" | "denied" | "cancelled" | "expired" | "interrupted"
@@ -326,16 +326,16 @@ GET /api/organizations/:organization/scheduled-runs/:run/approval  error 500: Cr
 GET /api/organizations/:organization/scheduled-runs/:run/approval  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
 GET /api/organizations/:organization/scheduled-runs/:run/approval  error 503: AuthenticationUnavailable
 GET /api/organizations/:organization/scheduled-runs/:run/approval  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
-GET /api/organizations/:organization/scheduled-runs/:run/approval  path run: string (minLength 1)
+GET /api/organizations/:organization/scheduled-runs/:run/approval  path run: string (pattern "^[^\\u0000]*$", minLength 1)
 PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 Success
 PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.accountRequired?: string (minLength 1)
-PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.activeRun: string (minLength 1) | null
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.activeRun: string (pattern "^[^\\u0000]*$", minLength 1) | null
 PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.actor: string (minLength 1) | null
 PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
 PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.approvalMode: "automatic" | "browser"
 PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.enabled: boolean
-PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.id: string (minLength 1)
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.id: string (pattern "^[^\\u0000]*$", minLength 1)
 PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.name: string (minLength 1)
 PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.nextAt: string | null
 PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.owner: string (minLength 1)
@@ -369,17 +369,17 @@ PATCH /api/organizations/:organization/apps/:app/schedules/:name  error 502: App
 PATCH /api/organizations/:organization/apps/:app/schedules/:name  error 503: AuthenticationUnavailable
 PATCH /api/organizations/:organization/apps/:app/schedules/:name  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 PATCH /api/organizations/:organization/apps/:app/schedules/:name  path app: string (pattern "^app_[\\s\\S]+$")
-PATCH /api/organizations/:organization/apps/:app/schedules/:name  path name: string (minLength 1)
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  path name: string (pattern "^[^\\u0000]*$", minLength 1)
 PATCH /api/organizations/:organization/apps/:app/schedules/:name  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
 PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 Success
 PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.accountRequired?: string (minLength 1)
-PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.activeRun: string (minLength 1) | null
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.activeRun: string (pattern "^[^\\u0000]*$", minLength 1) | null
 PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.actor: string (minLength 1) | null
 PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
 PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.approvalMode: "automatic" | "browser"
 PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.enabled: boolean
-PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.id: string (minLength 1)
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.id: string (pattern "^[^\\u0000]*$", minLength 1)
 PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.name: string (minLength 1)
 PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.nextAt: string | null
 PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.owner: string (minLength 1)
@@ -412,18 +412,18 @@ PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  e
 PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  error 503: AuthenticationUnavailable
 PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  path app: string (pattern "^app_[\\s\\S]+$")
-PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  path copy: string (minLength 1)
-PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  path name: string (minLength 1)
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  path copy: string (pattern "^[^\\u0000]*$", minLength 1)
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  path name: string (pattern "^[^\\u0000]*$", minLength 1)
 PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
 POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 Success
 POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.accountRequired?: string (minLength 1)
-POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.activeRun: string (minLength 1) | null
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.activeRun: string (pattern "^[^\\u0000]*$", minLength 1) | null
 POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.actor: string (minLength 1) | null
 POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
 POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.approvalMode: "automatic" | "browser"
 POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.enabled: boolean
-POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.id: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.id: string (pattern "^[^\\u0000]*$", minLength 1)
 POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.name: string (minLength 1)
 POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.nextAt: string | null
 POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.owner: string (minLength 1)
@@ -453,18 +453,18 @@ POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run
 POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  error 503: AuthenticationUnavailable
 POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  path app: string (pattern "^app_[\\s\\S]+$")
-POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  path copy: string (minLength 1)
-POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  path name: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  path copy: string (pattern "^[^\\u0000]*$", minLength 1)
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  path name: string (pattern "^[^\\u0000]*$", minLength 1)
 POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
 POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 Success
 POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.accountRequired?: string (minLength 1)
-POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.activeRun: string (minLength 1) | null
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.activeRun: string (pattern "^[^\\u0000]*$", minLength 1) | null
 POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.actor: string (minLength 1) | null
 POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
 POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.approvalMode: "automatic" | "browser"
 POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.enabled: boolean
-POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.id: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.id: string (pattern "^[^\\u0000]*$", minLength 1)
 POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.name: string (minLength 1)
 POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.nextAt: string | null
 POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.owner: string (minLength 1)
@@ -494,7 +494,7 @@ POST /api/organizations/:organization/apps/:app/schedules/:name/run  error 502: 
 POST /api/organizations/:organization/apps/:app/schedules/:name/run  error 503: AuthenticationUnavailable
 POST /api/organizations/:organization/apps/:app/schedules/:name/run  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /api/organizations/:organization/apps/:app/schedules/:name/run  path app: string (pattern "^app_[\\s\\S]+$")
-POST /api/organizations/:organization/apps/:app/schedules/:name/run  path name: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  path name: string (pattern "^[^\\u0000]*$", minLength 1)
 POST /api/organizations/:organization/apps/:app/schedules/:name/run  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
 POST /api/organizations/:organization/scheduled-runs/:run/approval  200 Success
 POST /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json.status: "answered" | "unavailable"
@@ -521,4 +521,4 @@ POST /api/organizations/:organization/scheduled-runs/:run/approval  error 500: C
 POST /api/organizations/:organization/scheduled-runs/:run/approval  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
 POST /api/organizations/:organization/scheduled-runs/:run/approval  error 503: AuthenticationUnavailable
 POST /api/organizations/:organization/scheduled-runs/:run/approval  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
-POST /api/organizations/:organization/scheduled-runs/:run/approval  path run: string (minLength 1)
+POST /api/organizations/:organization/scheduled-runs/:run/approval  path run: string (pattern "^[^\\u0000]*$", minLength 1)

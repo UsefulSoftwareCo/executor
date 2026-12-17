@@ -55,6 +55,7 @@
     "apps/docs",
     "packages/apps-next",
     "apps/mobile",
+    "scripts/releases",
     "**/dist",
     "**/.blume"
   ],
@@ -67,7 +68,6 @@
     "lab",
     "policy",
     "vitest.config.ts",
-    "scripts/oxlint-plugin.ts",
-    "scripts/oxlint-test-policy.ts"
+    "scripts"
   ]
 }

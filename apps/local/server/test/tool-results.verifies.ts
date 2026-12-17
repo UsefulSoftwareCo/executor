@@ -1,0 +1,29 @@
+import type { TestFile } from "@executor-js/test-policy";
+
+export default {
+  id: "local-tool-results",
+  kind: "surface",
+  surfaces: ["local-api", "mcp"],
+  tests: {
+    "rejected-input": {
+      title:
+        "a query and a mutation rejected by their input schema both advise correcting the input, while invalid mutation output still warns against repeating the change",
+      verifies: [
+        "tools.find-and-call/call-rejected-input",
+        "mcp call",
+        "http local POST /v1/apps/deploy",
+        "http local GET /api/framework/release",
+      ],
+    },
+    "undefined-dropped-like-json": {
+      title:
+        "tool results omit undefined properties and preserve array positions with or without a schema, and a mutation completes exactly once",
+      verifies: [
+        "tools.find-and-call/call-result-undefined",
+        "http local POST /v1/tools/call",
+        "http local POST /v1/apps/deploy",
+        "http local GET /api/framework/release",
+      ],
+    },
+  },
+} as const satisfies TestFile;

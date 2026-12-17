@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If only an alternative naming a scheme can be chosen, an operation that allows no credentials is not listed, or not callable, without an account."
+}

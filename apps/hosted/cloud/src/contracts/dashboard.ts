@@ -13,10 +13,18 @@ export type DocumentRead = (
 
 export type DocumentRenderContext = Omit<CloudDocumentContext, "apiFetch">;
 
+export interface DocumentHead {
+  readonly status: number;
+  readonly statusText: string;
+  readonly headers: ReadonlyArray<readonly [string, string]>;
+  readonly hasBody: boolean;
+}
+
 export type DashboardRenderer = BuildReporting & {
   readonly render: (
     request: Request,
     context: DocumentRenderContext,
     read: DocumentRead,
-  ) => Effect.Effect<Response, RpcCallError>;
+    body?: WritableStream<Uint8Array>,
+  ) => Effect.Effect<DocumentHead | Response, RpcCallError>;
 };

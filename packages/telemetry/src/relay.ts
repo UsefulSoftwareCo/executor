@@ -108,6 +108,7 @@ const queueBudget = 8 * 1_048_576;
 const exportBudget = 4 * 1_048_576;
 
 const payloadBytes = 262_144;
+const waitingForParentBudget = 4 * payloadBytes;
 const encoder = new TextEncoder();
 const Payload = Schema.String.check(
   Schema.isMaxLength(payloadBytes),
@@ -172,6 +173,27 @@ export const collectTelemetry = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
       traces: { url: "http://telemetry.internal/v1/traces" },
       logs: { url: "http://telemetry.internal/v1/logs" },
     };
+    type PendingSpan = { readonly spanId: string; readonly encoded: string; readonly size: number };
+    const pending = new Map<string, PendingSpan[] | "dropped">();
+    let pendingBytes = 0;
+    let batchFinished = false;
+    const pack = (entry: PendingSpan, include: boolean) => {
+      const ready = [{ span: entry, keep: include }];
+      for (const { span, keep } of ready) {
+        const children = pending.get(span.spanId);
+        const kept = keep && traces.append(span.encoded, span.size);
+        if (kept) pending.delete(span.spanId);
+        else {
+          dropped++;
+          pending.set(span.spanId, "dropped");
+        }
+        if (children === undefined || children === "dropped") continue;
+        for (const child of children) {
+          pendingBytes -= child.size;
+          ready.push({ span: child, keep: kept });
+        }
+      }
+    };
     const directTracer = Tracer.make({
       span(options) {
         let traceIdValue: string | undefined;
@@ -219,7 +241,7 @@ export const collectTelemetry = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
           end(endTime, exit) {
             if (status._tag === "Ended") return;
             status = { _tag: "Ended", startTime: status.startTime, endTime, exit };
-            if (!options.sampled) return;
+            if (!options.sampled || batchFinished) return;
             const attributes =
               attributesMap === undefined ? [] : OtlpResource.entriesToAttributes(attributesMap);
             const events: Array<Record<string, unknown>> = [];
@@ -286,13 +308,29 @@ export const collectTelemetry = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
               links,
               droppedLinksCount: 0,
             };
-            dropped += traces.append([record as unknown as Schema.Json]);
+            const encoded = JSON.stringify(record);
+            const size = encoder.encode(encoded).byteLength;
+            const entry = { spanId: span.spanId, encoded, size };
+            const parent = Option.isSome(options.parent)
+              ? pending.get(options.parent.value.spanId)
+              : undefined;
+            if (parent === undefined) return pack(entry, true);
+            if (
+              parent === "dropped" ||
+              size > payloadBytes ||
+              pendingBytes + size > waitingForParentBudget
+            )
+              return pack(entry, false);
+            pendingBytes += size;
+            parent.push(entry);
           },
         };
+        if (options.sampled && !batchFinished) pending.set(span.spanId, []);
         return span;
       },
     });
     const directLogger = Logger.make((options) => {
+      if (batchFinished) return;
       const observedTime = clockService.currentTimeNanosUnsafe().toString();
       const eventMillis = options.date.getTime();
       const eventTime = (BigInt(eventMillis) * nanosPerMilli).toString();
@@ -326,7 +364,7 @@ export const collectTelemetry = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
         logRecord.traceId = fiberSpan.traceId.padStart(32, "0");
         logRecord.spanId = fiberSpan.spanId;
       }
-      dropped += logs.append([logRecord as unknown as Schema.Json]);
+      if (!logs.append(JSON.stringify(logRecord))) dropped++;
     });
     const console = Logger.withConsoleError(Logger.formatJson);
     const layer = Layer.mergeAll(
@@ -338,6 +376,8 @@ export const collectTelemetry = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
       Layer.sync(Metric.MetricRegistry, () => new Map()),
     );
     const value = yield* effect.pipe(Effect.provide(layer));
+    batchFinished = true;
+    pending.clear();
     return { value, telemetry: { traces: traces.finish(), logs: logs.finish(), dropped } };
   });
 
@@ -353,25 +393,13 @@ const recordPacker = (prefix: string, suffix: string) => {
     bytes = overhead;
   };
   return {
-    append(records: ReadonlyArray<Schema.Json>): number {
-      let dropped = 0;
-      for (const record of records) {
-        const encoded = JSON.stringify(record);
-        const size = encoder.encode(encoded).byteLength;
-        if (size + overhead > payloadBytes || target.length >= 4) {
-          dropped++;
-          continue;
-        }
-        if (parts.length >= 1000 || bytes + size + (parts.length > 0 ? 1 : 0) > payloadBytes)
-          flush();
-        if (target.length >= 4) {
-          dropped++;
-          continue;
-        }
-        bytes += size + (parts.length > 0 ? 1 : 0);
-        parts.push(encoded);
-      }
-      return dropped;
+    append(encoded: string, size = encoder.encode(encoded).byteLength): boolean {
+      if (size + overhead > payloadBytes || target.length >= 4) return false;
+      if (parts.length >= 1000 || bytes + size + (parts.length > 0 ? 1 : 0) > payloadBytes) flush();
+      if (target.length >= 4) return false;
+      bytes += size + (parts.length > 0 ? 1 : 0);
+      parts.push(encoded);
+      return true;
     },
     finish(): string[] {
       flush();

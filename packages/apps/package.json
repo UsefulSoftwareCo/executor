@@ -1,6 +1,6 @@
 {
   "name": "apps",
-  "version": "0.0.1-beta.153",
+  "version": "0.0.1-beta.155",
   "private": true,
   "description": "TypeScript apps with typed tools, accounts, storage, and UI.",
   "type": "module",
@@ -29,7 +29,7 @@
     "./skills/effect": "./src/implementation/skill-files.ts"
   },
   "scripts": {
-    "build": "node scripts/build.mjs",
+    "build": "node scripts/build.ts",
     "pack": "bun run build && npm pack ./dist --pack-destination ./dist"
   },
   "dependencies": {

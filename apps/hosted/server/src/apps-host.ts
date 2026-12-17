@@ -2,15 +2,8 @@ import { Effect, Schema } from "effect";
 import { HttpRouter, HttpServerResponse } from "effect/http";
 import { AppId, CurrentActor } from "@executor-js/sdk/core";
 import { RecordsAccessDenied } from "@executor-js/apps-host/contracts/records-api";
-import { CurrentOrganization, OrganizationForbidden } from "./contracts/organization.ts";
-import {
-  AuthenticationUnavailable,
-  BearerAuthentication,
-  CurrentUserId,
-  Forbidden,
-  SessionAuthentication,
-  Unauthorized,
-} from "./contracts/auth.ts";
+import { CurrentOrganization, organizationRequestErrors } from "./contracts/organization.ts";
+import { BearerAuthentication, CurrentUserId, SessionAuthentication } from "./contracts/auth.ts";
 import { OrganizationTombstones } from "./contracts/organization-removal.ts";
 import { withOrganizationRequest } from "./implementation/organization.ts";
 import {
@@ -73,6 +66,15 @@ export const hostedRecordsReaders = {
     ),
 };
 
+const organizationRequestError = Schema.is(Schema.Union(organizationRequestErrors));
+const organizationRequestStatus = {
+  Unauthorized: 401,
+  Forbidden: 403,
+  OrganizationForbidden: 403,
+  AuthenticationUnavailable: 503,
+  RequestInvalid: 400,
+} as const;
+
 export const hostedOrganizationRequests = HttpRouter.middleware<{
   provides: CurrentOrganization;
 }>()(
@@ -82,29 +84,10 @@ export const hostedOrganizationRequests = HttpRouter.middleware<{
     const tombstones = yield* OrganizationTombstones;
     return (httpEffect) =>
       withOrganizationRequest(() => httpEffect).pipe(
-        Effect.catchIf(
-          (
-            error,
-          ): error is
-            | Unauthorized
-            | Forbidden
-            | OrganizationForbidden
-            | AuthenticationUnavailable =>
-            Schema.is(Unauthorized)(error) ||
-            Schema.is(Forbidden)(error) ||
-            Schema.is(OrganizationForbidden)(error) ||
-            Schema.is(AuthenticationUnavailable)(error),
-          (error) =>
-            Effect.succeed(
-              HttpServerResponse.empty({
-                status:
-                  error._tag === "Unauthorized"
-                    ? 401
-                    : error._tag === "AuthenticationUnavailable"
-                      ? 503
-                      : 403,
-              }),
-            ),
+        Effect.catchIf(organizationRequestError, (error) =>
+          Effect.succeed(
+            HttpServerResponse.empty({ status: organizationRequestStatus[error._tag] }),
+          ),
         ),
         Effect.provideService(SessionAuthentication, auth),
         Effect.provideService(BearerAuthentication, api),

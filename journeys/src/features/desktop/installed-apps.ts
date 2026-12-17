@@ -27,7 +27,8 @@ export const feature: Feature = {
       outcome: "works",
       observed:
         "In the desktop app, Install as app installs the app, and the app page then offers Open app and Uninstall.",
-      proof: "The app opens in its own window and has its own dock or taskbar entry.",
+      proof:
+        "The app opens in its own window and has its own dock or taskbar entry, and on macOS it also opens from Finder.",
     },
     {
       id: "install-from-browser",
@@ -36,6 +37,14 @@ export const feature: Feature = {
         "In a browser, Install as app offers the desktop download, or Open in Executor, which installs it in the desktop app.",
       proof: "The desktop app lists the app as installed and opens it.",
       surfaces: ["local-web", "cloud-web", "self-host-web", "desktop"],
+    },
+    {
+      id: "other-platforms-over-dialog",
+      outcome: "works",
+      observed:
+        "On Mac and Windows, Other platforms opens a menu over the Install as app dialog without making the dialog scroll.",
+      proof: "Both other downloads are fully visible and each opens that platform's download.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {
       id: "link-needs-sign-in",

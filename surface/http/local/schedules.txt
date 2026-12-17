@@ -3,13 +3,13 @@
 # endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
 DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 Success
 DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.accountRequired?: string (minLength 1)
-DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.activeRun: string (minLength 1) | null
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.activeRun: string (pattern "^[^\\u0000]*$", minLength 1) | null
 DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.actor: string (minLength 1) | null
 DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
 DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.approvalMode: "automatic" | "browser"
 DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.enabled: boolean
-DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.id: string (minLength 1)
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.id: string (pattern "^[^\\u0000]*$", minLength 1)
 DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.name: string (minLength 1)
 DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.nextAt: string | null
 DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.owner: string (minLength 1)
@@ -39,17 +39,17 @@ DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  error 502: AppEval
 DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  error 503: AuthStorageError
 DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  path app: string (pattern "^app_[\\s\\S]+$")
-DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  path copy: string (minLength 1)
-DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  path name: string (minLength 1)
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  path copy: string (pattern "^[^\\u0000]*$", minLength 1)
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  path name: string (pattern "^[^\\u0000]*$", minLength 1)
 DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 Success
 DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.accountRequired?: string (minLength 1)
-DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.activeRun: string (minLength 1) | null
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.activeRun: string (pattern "^[^\\u0000]*$", minLength 1) | null
 DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.actor: string (minLength 1) | null
 DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
 DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.approvalMode: "automatic" | "browser"
 DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.enabled: boolean
-DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.id: string (minLength 1)
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.id: string (pattern "^[^\\u0000]*$", minLength 1)
 DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.name: string (minLength 1)
 DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.nextAt: string | null
 DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.owner: string (minLength 1)
@@ -75,19 +75,19 @@ DELETE /v1/apps/:app/schedules/:name/copies/:copy  error 500: CredentialsError |
 DELETE /v1/apps/:app/schedules/:name/copies/:copy  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
 DELETE /v1/apps/:app/schedules/:name/copies/:copy  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 DELETE /v1/apps/:app/schedules/:name/copies/:copy  path app: string (pattern "^app_[\\s\\S]+$")
-DELETE /v1/apps/:app/schedules/:name/copies/:copy  path copy: string (minLength 1)
-DELETE /v1/apps/:app/schedules/:name/copies/:copy  path name: string (minLength 1)
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  path copy: string (pattern "^[^\\u0000]*$", minLength 1)
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  path name: string (pattern "^[^\\u0000]*$", minLength 1)
 DELETE /v1/apps/:app/schedules/:name/copies/:copy  query owner?: string (minLength 1)
 GET /dashboard/api/apps/:app/schedules  200 Success
 GET /dashboard/api/apps/:app/schedules  200 application/json: Array<closed object>
 GET /dashboard/api/apps/:app/schedules  200 application/json[].accountRequired?: string (minLength 1)
-GET /dashboard/api/apps/:app/schedules  200 application/json[].activeRun: string (minLength 1) | null
+GET /dashboard/api/apps/:app/schedules  200 application/json[].activeRun: string (pattern "^[^\\u0000]*$", minLength 1) | null
 GET /dashboard/api/apps/:app/schedules  200 application/json[].actor: string (minLength 1) | null
 GET /dashboard/api/apps/:app/schedules  200 application/json[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /dashboard/api/apps/:app/schedules  200 application/json[].app: string (pattern "^app_[\\s\\S]+$")
 GET /dashboard/api/apps/:app/schedules  200 application/json[].approvalMode: "automatic" | "browser"
 GET /dashboard/api/apps/:app/schedules  200 application/json[].enabled: boolean
-GET /dashboard/api/apps/:app/schedules  200 application/json[].id: string (minLength 1)
+GET /dashboard/api/apps/:app/schedules  200 application/json[].id: string (pattern "^[^\\u0000]*$", minLength 1)
 GET /dashboard/api/apps/:app/schedules  200 application/json[].name: string (minLength 1)
 GET /dashboard/api/apps/:app/schedules  200 application/json[].nextAt: string | null
 GET /dashboard/api/apps/:app/schedules  200 application/json[].owner: string (minLength 1)
@@ -126,13 +126,13 @@ GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].name:
 GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].scope?: "app"
 GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings: closed object | null
 GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.accountRequired?: string (minLength 1)
-GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.activeRun: string (minLength 1) | null
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.activeRun: string (pattern "^[^\\u0000]*$", minLength 1) | null
 GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.actor: string (minLength 1) | null
 GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.app: string (pattern "^app_[\\s\\S]+$")
 GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.approvalMode: "automatic" | "browser"
 GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.enabled: boolean
-GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.id: string (minLength 1)
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.id: string (pattern "^[^\\u0000]*$", minLength 1)
 GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.name: string (minLength 1)
 GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.nextAt: string | null
 GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.owner: string (minLength 1)
@@ -180,11 +180,11 @@ GET /dashboard/api/scheduled-runs  200 application/json[].app: string (pattern "
 GET /dashboard/api/scheduled-runs  200 application/json[].expiresAt: string | null
 GET /dashboard/api/scheduled-runs  200 application/json[].failure: string | null
 GET /dashboard/api/scheduled-runs  200 application/json[].finishedAt: string | null
-GET /dashboard/api/scheduled-runs  200 application/json[].id: string (minLength 1)
+GET /dashboard/api/scheduled-runs  200 application/json[].id: string (pattern "^[^\\u0000]*$", minLength 1)
 GET /dashboard/api/scheduled-runs  200 application/json[].name: string
 GET /dashboard/api/scheduled-runs  200 application/json[].owner: string (minLength 1)
 GET /dashboard/api/scheduled-runs  200 application/json[].requestId: string (pattern "^apr_[\\s\\S]+$") | null
-GET /dashboard/api/scheduled-runs  200 application/json[].scheduleId: string (minLength 1)
+GET /dashboard/api/scheduled-runs  200 application/json[].scheduleId: string (pattern "^[^\\u0000]*$", minLength 1)
 GET /dashboard/api/scheduled-runs  200 application/json[].scheduledAt: string
 GET /dashboard/api/scheduled-runs  200 application/json[].startedAt: string
 GET /dashboard/api/scheduled-runs  200 application/json[].status: "running" | "awaiting-approval" | "ready" | "succeeded" | "failed" | "denied" | "cancelled" | "expired" | "interrupted"
@@ -358,17 +358,17 @@ GET /dashboard/api/scheduled-runs/:run/approval  error 422: AccountSelectionInva
 GET /dashboard/api/scheduled-runs/:run/approval  error 500: CredentialsError | StorageError
 GET /dashboard/api/scheduled-runs/:run/approval  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
 GET /dashboard/api/scheduled-runs/:run/approval  error 503: AuthStorageError
-GET /dashboard/api/scheduled-runs/:run/approval  path run: string (minLength 1)
+GET /dashboard/api/scheduled-runs/:run/approval  path run: string (pattern "^[^\\u0000]*$", minLength 1)
 GET /v1/apps/:app/schedules  200 Success
 GET /v1/apps/:app/schedules  200 application/json: Array<closed object>
 GET /v1/apps/:app/schedules  200 application/json[].accountRequired?: string (minLength 1)
-GET /v1/apps/:app/schedules  200 application/json[].activeRun: string (minLength 1) | null
+GET /v1/apps/:app/schedules  200 application/json[].activeRun: string (pattern "^[^\\u0000]*$", minLength 1) | null
 GET /v1/apps/:app/schedules  200 application/json[].actor: string (minLength 1) | null
 GET /v1/apps/:app/schedules  200 application/json[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /v1/apps/:app/schedules  200 application/json[].app: string (pattern "^app_[\\s\\S]+$")
 GET /v1/apps/:app/schedules  200 application/json[].approvalMode: "automatic" | "browser"
 GET /v1/apps/:app/schedules  200 application/json[].enabled: boolean
-GET /v1/apps/:app/schedules  200 application/json[].id: string (minLength 1)
+GET /v1/apps/:app/schedules  200 application/json[].id: string (pattern "^[^\\u0000]*$", minLength 1)
 GET /v1/apps/:app/schedules  200 application/json[].name: string (minLength 1)
 GET /v1/apps/:app/schedules  200 application/json[].nextAt: string | null
 GET /v1/apps/:app/schedules  200 application/json[].owner: string (minLength 1)
@@ -397,13 +397,13 @@ GET /v1/apps/:app/schedules  path app: string (pattern "^app_[\\s\\S]+$")
 GET /v1/apps/:app/schedules  query owner?: string (minLength 1)
 GET /v1/apps/:app/schedules/:name/copy  200 Success
 GET /v1/apps/:app/schedules/:name/copy  200 application/json.accountRequired?: string (minLength 1)
-GET /v1/apps/:app/schedules/:name/copy  200 application/json.activeRun: string (minLength 1) | null
+GET /v1/apps/:app/schedules/:name/copy  200 application/json.activeRun: string (pattern "^[^\\u0000]*$", minLength 1) | null
 GET /v1/apps/:app/schedules/:name/copy  200 application/json.actor: string (minLength 1) | null
 GET /v1/apps/:app/schedules/:name/copy  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /v1/apps/:app/schedules/:name/copy  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
 GET /v1/apps/:app/schedules/:name/copy  200 application/json.approvalMode: "automatic" | "browser"
 GET /v1/apps/:app/schedules/:name/copy  200 application/json.enabled: boolean
-GET /v1/apps/:app/schedules/:name/copy  200 application/json.id: string (minLength 1)
+GET /v1/apps/:app/schedules/:name/copy  200 application/json.id: string (pattern "^[^\\u0000]*$", minLength 1)
 GET /v1/apps/:app/schedules/:name/copy  200 application/json.name: string (minLength 1)
 GET /v1/apps/:app/schedules/:name/copy  200 application/json.nextAt: string | null
 GET /v1/apps/:app/schedules/:name/copy  200 application/json.owner: string (minLength 1)
@@ -429,8 +429,8 @@ GET /v1/apps/:app/schedules/:name/copy  error 500: CredentialsError | StorageErr
 GET /v1/apps/:app/schedules/:name/copy  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
 GET /v1/apps/:app/schedules/:name/copy  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /v1/apps/:app/schedules/:name/copy  path app: string (pattern "^app_[\\s\\S]+$")
-GET /v1/apps/:app/schedules/:name/copy  path name: string (minLength 1)
-GET /v1/apps/:app/schedules/:name/copy  query actor?: string (minLength 1)
+GET /v1/apps/:app/schedules/:name/copy  path name: string (pattern "^[^\\u0000]*$", minLength 1)
+GET /v1/apps/:app/schedules/:name/copy  query actor?: string (pattern "^[^\\u0000]*$", minLength 1)
 GET /v1/apps/:app/schedules/:name/copy  query owner?: string (minLength 1)
 GET /v1/apps/:app/schedules/definitions  200 Success
 GET /v1/apps/:app/schedules/definitions  200 application/json: Array<closed object>
@@ -441,13 +441,13 @@ GET /v1/apps/:app/schedules/definitions  200 application/json[].name: string (mi
 GET /v1/apps/:app/schedules/definitions  200 application/json[].scope?: "app"
 GET /v1/apps/:app/schedules/definitions  200 application/json[].settings: closed object | null
 GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.accountRequired?: string (minLength 1)
-GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.activeRun: string (minLength 1) | null
+GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.activeRun: string (pattern "^[^\\u0000]*$", minLength 1) | null
 GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.actor: string (minLength 1) | null
 GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.app: string (pattern "^app_[\\s\\S]+$")
 GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.approvalMode: "automatic" | "browser"
 GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.enabled: boolean
-GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.id: string (minLength 1)
+GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.id: string (pattern "^[^\\u0000]*$", minLength 1)
 GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.name: string (minLength 1)
 GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.nextAt: string | null
 GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.owner: string (minLength 1)
@@ -485,7 +485,7 @@ GET /v1/apps/:app/schedules/definitions  error 502: AppEvaluationFailed | AppPro
 GET /v1/apps/:app/schedules/definitions  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /v1/apps/:app/schedules/definitions  path app: string (pattern "^app_[\\s\\S]+$")
 GET /v1/apps/:app/schedules/definitions  query accounts?: string
-GET /v1/apps/:app/schedules/definitions  query actor?: string (minLength 1)
+GET /v1/apps/:app/schedules/definitions  query actor?: string (pattern "^[^\\u0000]*$", minLength 1)
 GET /v1/apps/:app/schedules/definitions  query owner?: string (minLength 1)
 GET /v1/scheduled-runs  200 Success
 GET /v1/scheduled-runs  200 application/json: Array<closed object>
@@ -494,11 +494,11 @@ GET /v1/scheduled-runs  200 application/json[].app: string (pattern "^app_[\\s\\
 GET /v1/scheduled-runs  200 application/json[].expiresAt: string | null
 GET /v1/scheduled-runs  200 application/json[].failure: string | null
 GET /v1/scheduled-runs  200 application/json[].finishedAt: string | null
-GET /v1/scheduled-runs  200 application/json[].id: string (minLength 1)
+GET /v1/scheduled-runs  200 application/json[].id: string (pattern "^[^\\u0000]*$", minLength 1)
 GET /v1/scheduled-runs  200 application/json[].name: string
 GET /v1/scheduled-runs  200 application/json[].owner: string (minLength 1)
 GET /v1/scheduled-runs  200 application/json[].requestId: string (pattern "^apr_[\\s\\S]+$") | null
-GET /v1/scheduled-runs  200 application/json[].scheduleId: string (minLength 1)
+GET /v1/scheduled-runs  200 application/json[].scheduleId: string (pattern "^[^\\u0000]*$", minLength 1)
 GET /v1/scheduled-runs  200 application/json[].scheduledAt: string
 GET /v1/scheduled-runs  200 application/json[].startedAt: string
 GET /v1/scheduled-runs  200 application/json[].status: "running" | "awaiting-approval" | "ready" | "succeeded" | "failed" | "denied" | "cancelled" | "expired" | "interrupted"
@@ -558,11 +558,11 @@ GET /v1/scheduled-runs/:run/approval  200 application/json.run.app: string (patt
 GET /v1/scheduled-runs/:run/approval  200 application/json.run.expiresAt: string | null
 GET /v1/scheduled-runs/:run/approval  200 application/json.run.failure: string | null
 GET /v1/scheduled-runs/:run/approval  200 application/json.run.finishedAt: string | null
-GET /v1/scheduled-runs/:run/approval  200 application/json.run.id: string (minLength 1)
+GET /v1/scheduled-runs/:run/approval  200 application/json.run.id: string (pattern "^[^\\u0000]*$", minLength 1)
 GET /v1/scheduled-runs/:run/approval  200 application/json.run.name: string
 GET /v1/scheduled-runs/:run/approval  200 application/json.run.owner: string (minLength 1)
 GET /v1/scheduled-runs/:run/approval  200 application/json.run.requestId: string (pattern "^apr_[\\s\\S]+$") | null
-GET /v1/scheduled-runs/:run/approval  200 application/json.run.scheduleId: string (minLength 1)
+GET /v1/scheduled-runs/:run/approval  200 application/json.run.scheduleId: string (pattern "^[^\\u0000]*$", minLength 1)
 GET /v1/scheduled-runs/:run/approval  200 application/json.run.scheduledAt: string
 GET /v1/scheduled-runs/:run/approval  200 application/json.run.startedAt: string
 GET /v1/scheduled-runs/:run/approval  200 application/json.run.status: "running" | "awaiting-approval" | "ready" | "succeeded" | "failed" | "denied" | "cancelled" | "expired" | "interrupted"
@@ -576,17 +576,17 @@ GET /v1/scheduled-runs/:run/approval  error 409: AccountRequired | AppNotDeploye
 GET /v1/scheduled-runs/:run/approval  error 422: AccountSelectionInvalid
 GET /v1/scheduled-runs/:run/approval  error 500: CredentialsError | StorageError
 GET /v1/scheduled-runs/:run/approval  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
-GET /v1/scheduled-runs/:run/approval  path run: string (minLength 1)
+GET /v1/scheduled-runs/:run/approval  path run: string (pattern "^[^\\u0000]*$", minLength 1)
 GET /v1/scheduled-runs/:run/approval  query owner?: string (minLength 1)
 PATCH /dashboard/api/apps/:app/schedules/:name  200 Success
 PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.accountRequired?: string (minLength 1)
-PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.activeRun: string (minLength 1) | null
+PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.activeRun: string (pattern "^[^\\u0000]*$", minLength 1) | null
 PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.actor: string (minLength 1) | null
 PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
 PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.approvalMode: "automatic" | "browser"
 PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.enabled: boolean
-PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.id: string (minLength 1)
+PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.id: string (pattern "^[^\\u0000]*$", minLength 1)
 PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.name: string (minLength 1)
 PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.nextAt: string | null
 PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.owner: string (minLength 1)
@@ -620,16 +620,16 @@ PATCH /dashboard/api/apps/:app/schedules/:name  error 502: AppEvaluationFailed |
 PATCH /dashboard/api/apps/:app/schedules/:name  error 503: AuthStorageError
 PATCH /dashboard/api/apps/:app/schedules/:name  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 PATCH /dashboard/api/apps/:app/schedules/:name  path app: string (pattern "^app_[\\s\\S]+$")
-PATCH /dashboard/api/apps/:app/schedules/:name  path name: string (minLength 1)
+PATCH /dashboard/api/apps/:app/schedules/:name  path name: string (pattern "^[^\\u0000]*$", minLength 1)
 PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 Success
 PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.accountRequired?: string (minLength 1)
-PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.activeRun: string (minLength 1) | null
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.activeRun: string (pattern "^[^\\u0000]*$", minLength 1) | null
 PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.actor: string (minLength 1) | null
 PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
 PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.approvalMode: "automatic" | "browser"
 PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.enabled: boolean
-PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.id: string (minLength 1)
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.id: string (pattern "^[^\\u0000]*$", minLength 1)
 PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.name: string (minLength 1)
 PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.nextAt: string | null
 PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.owner: string (minLength 1)
@@ -662,17 +662,17 @@ PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  error 502: AppEvalu
 PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  error 503: AuthStorageError
 PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  path app: string (pattern "^app_[\\s\\S]+$")
-PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  path copy: string (minLength 1)
-PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  path name: string (minLength 1)
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  path copy: string (pattern "^[^\\u0000]*$", minLength 1)
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  path name: string (pattern "^[^\\u0000]*$", minLength 1)
 PATCH /v1/apps/:app/schedules/:name  200 Success
 PATCH /v1/apps/:app/schedules/:name  200 application/json.accountRequired?: string (minLength 1)
-PATCH /v1/apps/:app/schedules/:name  200 application/json.activeRun: string (minLength 1) | null
+PATCH /v1/apps/:app/schedules/:name  200 application/json.activeRun: string (pattern "^[^\\u0000]*$", minLength 1) | null
 PATCH /v1/apps/:app/schedules/:name  200 application/json.actor: string (minLength 1) | null
 PATCH /v1/apps/:app/schedules/:name  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 PATCH /v1/apps/:app/schedules/:name  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
 PATCH /v1/apps/:app/schedules/:name  200 application/json.approvalMode: "automatic" | "browser"
 PATCH /v1/apps/:app/schedules/:name  200 application/json.enabled: boolean
-PATCH /v1/apps/:app/schedules/:name  200 application/json.id: string (minLength 1)
+PATCH /v1/apps/:app/schedules/:name  200 application/json.id: string (pattern "^[^\\u0000]*$", minLength 1)
 PATCH /v1/apps/:app/schedules/:name  200 application/json.name: string (minLength 1)
 PATCH /v1/apps/:app/schedules/:name  200 application/json.nextAt: string | null
 PATCH /v1/apps/:app/schedules/:name  200 application/json.owner: string (minLength 1)
@@ -689,7 +689,7 @@ PATCH /v1/apps/:app/schedules/:name  200 application/json.timing|2.kind: "cron"
 PATCH /v1/apps/:app/schedules/:name  200 application/json.timing|2: closed object
 PATCH /v1/apps/:app/schedules/:name  200 application/json: closed object
 PATCH /v1/apps/:app/schedules/:name  api middleware executor/RequestRejection
-PATCH /v1/apps/:app/schedules/:name  body application/json.actor?: string (minLength 1) | null
+PATCH /v1/apps/:app/schedules/:name  body application/json.actor?: string (pattern "^[^\\u0000]*$", minLength 1) | null
 PATCH /v1/apps/:app/schedules/:name  body application/json.approvalMode?: "automatic" | "browser" | null
 PATCH /v1/apps/:app/schedules/:name  body application/json.enabled: boolean
 PATCH /v1/apps/:app/schedules/:name  body application/json.owner?: string (minLength 1) | null
@@ -703,16 +703,16 @@ PATCH /v1/apps/:app/schedules/:name  error 500: CredentialsError | StorageError
 PATCH /v1/apps/:app/schedules/:name  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
 PATCH /v1/apps/:app/schedules/:name  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 PATCH /v1/apps/:app/schedules/:name  path app: string (pattern "^app_[\\s\\S]+$")
-PATCH /v1/apps/:app/schedules/:name  path name: string (minLength 1)
+PATCH /v1/apps/:app/schedules/:name  path name: string (pattern "^[^\\u0000]*$", minLength 1)
 PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 Success
 PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.accountRequired?: string (minLength 1)
-PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.activeRun: string (minLength 1) | null
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.activeRun: string (pattern "^[^\\u0000]*$", minLength 1) | null
 PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.actor: string (minLength 1) | null
 PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
 PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.approvalMode: "automatic" | "browser"
 PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.enabled: boolean
-PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.id: string (minLength 1)
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.id: string (pattern "^[^\\u0000]*$", minLength 1)
 PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.name: string (minLength 1)
 PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.nextAt: string | null
 PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.owner: string (minLength 1)
@@ -742,17 +742,17 @@ PATCH /v1/apps/:app/schedules/:name/copies/:copy  error 500: CredentialsError | 
 PATCH /v1/apps/:app/schedules/:name/copies/:copy  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
 PATCH /v1/apps/:app/schedules/:name/copies/:copy  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 PATCH /v1/apps/:app/schedules/:name/copies/:copy  path app: string (pattern "^app_[\\s\\S]+$")
-PATCH /v1/apps/:app/schedules/:name/copies/:copy  path copy: string (minLength 1)
-PATCH /v1/apps/:app/schedules/:name/copies/:copy  path name: string (minLength 1)
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  path copy: string (pattern "^[^\\u0000]*$", minLength 1)
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  path name: string (pattern "^[^\\u0000]*$", minLength 1)
 POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 Success
 POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.accountRequired?: string (minLength 1)
-POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.activeRun: string (minLength 1) | null
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.activeRun: string (pattern "^[^\\u0000]*$", minLength 1) | null
 POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.actor: string (minLength 1) | null
 POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
 POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.approvalMode: "automatic" | "browser"
 POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.enabled: boolean
-POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.id: string (minLength 1)
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.id: string (pattern "^[^\\u0000]*$", minLength 1)
 POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.name: string (minLength 1)
 POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.nextAt: string | null
 POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.owner: string (minLength 1)
@@ -782,17 +782,17 @@ POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  error 502: AppEv
 POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  error 503: AuthStorageError
 POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  path app: string (pattern "^app_[\\s\\S]+$")
-POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  path copy: string (minLength 1)
-POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  path name: string (minLength 1)
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  path copy: string (pattern "^[^\\u0000]*$", minLength 1)
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  path name: string (pattern "^[^\\u0000]*$", minLength 1)
 POST /dashboard/api/apps/:app/schedules/:name/run  200 Success
 POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.accountRequired?: string (minLength 1)
-POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.activeRun: string (minLength 1) | null
+POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.activeRun: string (pattern "^[^\\u0000]*$", minLength 1) | null
 POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.actor: string (minLength 1) | null
 POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
 POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.approvalMode: "automatic" | "browser"
 POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.enabled: boolean
-POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.id: string (minLength 1)
+POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.id: string (pattern "^[^\\u0000]*$", minLength 1)
 POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.name: string (minLength 1)
 POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.nextAt: string | null
 POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.owner: string (minLength 1)
@@ -822,7 +822,7 @@ POST /dashboard/api/apps/:app/schedules/:name/run  error 502: AppEvaluationFaile
 POST /dashboard/api/apps/:app/schedules/:name/run  error 503: AuthStorageError
 POST /dashboard/api/apps/:app/schedules/:name/run  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /dashboard/api/apps/:app/schedules/:name/run  path app: string (pattern "^app_[\\s\\S]+$")
-POST /dashboard/api/apps/:app/schedules/:name/run  path name: string (minLength 1)
+POST /dashboard/api/apps/:app/schedules/:name/run  path name: string (pattern "^[^\\u0000]*$", minLength 1)
 POST /dashboard/api/scheduled-runs/:run/approval  200 Success
 POST /dashboard/api/scheduled-runs/:run/approval  200 application/json.status: "answered" | "unavailable"
 POST /dashboard/api/scheduled-runs/:run/approval  200 application/json: closed object
@@ -847,16 +847,16 @@ POST /dashboard/api/scheduled-runs/:run/approval  error 422: AccountSelectionInv
 POST /dashboard/api/scheduled-runs/:run/approval  error 500: CredentialsError | StorageError
 POST /dashboard/api/scheduled-runs/:run/approval  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
 POST /dashboard/api/scheduled-runs/:run/approval  error 503: AuthStorageError
-POST /dashboard/api/scheduled-runs/:run/approval  path run: string (minLength 1)
+POST /dashboard/api/scheduled-runs/:run/approval  path run: string (pattern "^[^\\u0000]*$", minLength 1)
 POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 Success
 POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.accountRequired?: string (minLength 1)
-POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.activeRun: string (minLength 1) | null
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.activeRun: string (pattern "^[^\\u0000]*$", minLength 1) | null
 POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.actor: string (minLength 1) | null
 POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
 POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.approvalMode: "automatic" | "browser"
 POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.enabled: boolean
-POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.id: string (minLength 1)
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.id: string (pattern "^[^\\u0000]*$", minLength 1)
 POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.name: string (minLength 1)
 POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.nextAt: string | null
 POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.owner: string (minLength 1)
@@ -884,19 +884,19 @@ POST /v1/apps/:app/schedules/:name/copies/:copy/run  error 500: CredentialsError
 POST /v1/apps/:app/schedules/:name/copies/:copy/run  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
 POST /v1/apps/:app/schedules/:name/copies/:copy/run  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /v1/apps/:app/schedules/:name/copies/:copy/run  path app: string (pattern "^app_[\\s\\S]+$")
-POST /v1/apps/:app/schedules/:name/copies/:copy/run  path copy: string (minLength 1)
-POST /v1/apps/:app/schedules/:name/copies/:copy/run  path name: string (minLength 1)
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  path copy: string (pattern "^[^\\u0000]*$", minLength 1)
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  path name: string (pattern "^[^\\u0000]*$", minLength 1)
 POST /v1/scheduled-runs/:run/approval  200 Success
 POST /v1/scheduled-runs/:run/approval  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /v1/scheduled-runs/:run/approval  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
 POST /v1/scheduled-runs/:run/approval  200 application/json.expiresAt: string | null
 POST /v1/scheduled-runs/:run/approval  200 application/json.failure: string | null
 POST /v1/scheduled-runs/:run/approval  200 application/json.finishedAt: string | null
-POST /v1/scheduled-runs/:run/approval  200 application/json.id: string (minLength 1)
+POST /v1/scheduled-runs/:run/approval  200 application/json.id: string (pattern "^[^\\u0000]*$", minLength 1)
 POST /v1/scheduled-runs/:run/approval  200 application/json.name: string
 POST /v1/scheduled-runs/:run/approval  200 application/json.owner: string (minLength 1)
 POST /v1/scheduled-runs/:run/approval  200 application/json.requestId: string (pattern "^apr_[\\s\\S]+$") | null
-POST /v1/scheduled-runs/:run/approval  200 application/json.scheduleId: string (minLength 1)
+POST /v1/scheduled-runs/:run/approval  200 application/json.scheduleId: string (pattern "^[^\\u0000]*$", minLength 1)
 POST /v1/scheduled-runs/:run/approval  200 application/json.scheduledAt: string
 POST /v1/scheduled-runs/:run/approval  200 application/json.startedAt: string
 POST /v1/scheduled-runs/:run/approval  200 application/json.status: "running" | "awaiting-approval" | "ready" | "succeeded" | "failed" | "denied" | "cancelled" | "expired" | "interrupted"
@@ -912,4 +912,4 @@ POST /v1/scheduled-runs/:run/approval  error 409: AccountRequired | AppNotDeploy
 POST /v1/scheduled-runs/:run/approval  error 422: AccountSelectionInvalid
 POST /v1/scheduled-runs/:run/approval  error 500: CredentialsError | StorageError
 POST /v1/scheduled-runs/:run/approval  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
-POST /v1/scheduled-runs/:run/approval  path run: string (minLength 1)
+POST /v1/scheduled-runs/:run/approval  path run: string (pattern "^[^\\u0000]*$", minLength 1)

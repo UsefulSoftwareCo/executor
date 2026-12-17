@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Using the content digest as the part key lets a late invalidation delete a later publication of the same content."
+}

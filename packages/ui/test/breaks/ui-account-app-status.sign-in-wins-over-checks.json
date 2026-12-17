@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The status ignores a sign-in that needs reconnecting, so an account whose non-renewable grant expired after a current Working check shows Working beside the app, as the Accounts page did before."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A confirmed start is acknowledged only on the selected workflow, leaving All runs stale until its next read."
+}

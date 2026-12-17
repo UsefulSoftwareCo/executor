@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the MCP transport marks every 4xx answer as a failed span, the 405s a server may give the optional event stream GET and the session DELETE show a successful discovery as failed."
+}

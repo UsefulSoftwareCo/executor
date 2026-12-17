@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/execute.ts b/packages/mcp/src/implementation/execute.ts
+--- a/packages/mcp/src/implementation/execute.ts
++++ b/packages/mcp/src/implementation/execute.ts
+@@ -168,7 +168,7 @@
+ function renderableSchema(input: Tool.JsonSchema, renderType: RenderTypeScript): Tool.JsonSchema {
+   const renderable = (schema: Tool.JsonSchema) => renderableSchema(schema, renderType);
+   return documented({
+-    ...(jsonTextDocumented(input, renderType) ?? input),
++    ...input,
+     ...(input.type === "object" && input.additionalProperties !== false
+       ? {
+           additionalProperties:

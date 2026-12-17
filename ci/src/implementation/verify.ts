@@ -6,6 +6,7 @@ import { chromium } from "playwright-core";
 import type { EvidencePlan, PlannedItem } from "../contracts/proof-evidence.ts";
 import { EvidenceId } from "../contracts/proof-manifest.ts";
 import { rehearsalMirror, type Destination } from "../contracts/release.ts";
+import { formulaPath } from "./publication.ts";
 import { archiveName } from "./recipes/cli.ts";
 import { desktopApp } from "./recipes/desktop.ts";
 import { target } from "./targets.ts";
@@ -139,7 +140,7 @@ export const platformItems: Readonly<Record<VerifyPlatform, ReadonlyArray<Planne
       "darwin-homebrew",
       "cli",
       "cli",
-      "macOS: brew install from the tap, then executor --version",
+      "macOS: brew install from the tap, check the version and verify the CLI and Keychain module share a signing team",
     ),
     transcript("darwin-npm", "cli", "cli", "macOS: the npm launcher, then executor --version"),
     transcript(
@@ -335,15 +336,31 @@ export const verifier = (context: Context) =>
       if (brew.code !== 0)
         return yield* new VerifyFailed({ reason: "Homebrew is not on this runner" });
       const tap = path.join(context.work, "tap");
-      yield* exec(
+      const formula = formulaPath(context.version);
+      const name = path.basename(formula, ".rb");
+      const cloned = yield* exec(
         `git clone --branch ${context.destination.tapBranch} the tap`,
-        `rm -rf '${tap}' && git clone --quiet --depth 1 --branch '${context.destination.tapBranch}' "https://x-access-token:$GH_TOKEN@github.com/${context.destination.tapRepository}.git" '${tap}' && grep -n 'version\\|url' '${tap}/Formula/executor-beta.rb'`,
+        `rm -rf '${tap}' && git clone --quiet --depth 1 --branch '${context.destination.tapBranch}' "https://x-access-token:$GH_TOKEN@github.com/${context.destination.tapRepository}.git" '${tap}' && grep -nE 'version|url' '${tap}/${formula}'`,
       );
+      if (cloned.code !== 0)
+        return yield* new VerifyFailed({ reason: `Could not read ${formula} from the tap` });
       const result = yield* exec(
-        "brew tap-new local/rehearsal, add the formula, brew install executor-beta",
-        `export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ANALYTICS=1; brew untap local/rehearsal >/dev/null 2>&1; brew tap-new --no-git local/rehearsal >/dev/null && cp '${tap}/Formula/executor-beta.rb' "$(brew --repository)/Library/Taps/local/homebrew-rehearsal/Formula/" && brew install local/rehearsal/executor-beta && "$(brew --prefix)/bin/executor" --version; status=$?; brew uninstall executor-beta >/dev/null 2>&1; brew untap local/rehearsal >/dev/null 2>&1; exit $status`,
+        `brew install local/rehearsal/${name}, executor --version, brew test local/rehearsal/${name}`,
+        `export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ANALYTICS=1
+brew untap local/rehearsal >/dev/null 2>&1
+brew tap-new --no-git local/rehearsal >/dev/null &&
+  cp '${tap}/${formula}' "$(brew --repository)/Library/Taps/local/homebrew-rehearsal/Formula/" &&
+  brew install local/rehearsal/${name} &&
+  "$(brew --prefix)/bin/executor" --version &&
+  brew test local/rehearsal/${name}
+status=$?
+brew uninstall ${name} >/dev/null 2>&1
+brew untap local/rehearsal >/dev/null 2>&1
+exit $status`,
         { seconds: 600 },
       );
+      if (result.code !== 0)
+        return yield* new VerifyFailed({ reason: `brew install or brew test failed for ${name}` });
       return yield* expect(result.text, reported, "executor --version after brew install");
     });
 

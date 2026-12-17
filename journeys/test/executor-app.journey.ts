@@ -3,7 +3,12 @@ import { Effect, Schema } from "effect";
 import { journey } from "../src/implementation/harness.ts";
 import { agentConnectionLink } from "./support/agent-link.ts";
 import { addNotebook } from "./support/notebook.ts";
-import { connectionLinkMcp, feedbackOff, manage } from "../src/journeys/executor-app.ts";
+import {
+  checkOwnAccount,
+  connectionLinkMcp,
+  feedbackOff,
+  manage,
+} from "../src/journeys/executor-app.ts";
 import { appFiles } from "../src/implementation/fixtures.ts";
 
 const One = Schema.Struct({
@@ -16,6 +21,24 @@ const One = Schema.Struct({
 const Release = Schema.Struct({ version: Schema.String });
 const Created = Schema.Struct({ id: Schema.String, activeVersion: Schema.NullOr(Schema.String) });
 const Listed = Schema.Array(Schema.Struct({ name: Schema.String }));
+const OwnAccountChecked = Schema.Struct({
+  execution: Schema.Struct({
+    ok: Schema.Literal(true),
+    value: Schema.Struct({
+      app: Schema.String,
+      account: Schema.String,
+      renamed: Schema.Boolean,
+      removed: Schema.Boolean,
+      kept: Schema.Struct({ id: Schema.String, label: Schema.String }),
+      health: Schema.Struct({
+        account: Schema.String,
+        apps: Schema.Array(
+          Schema.Struct({ app: Schema.String, checkable: Schema.Boolean, check: Schema.Null }),
+        ),
+      }),
+    }),
+  }),
+});
 
 const repositoryLater =
   "a new app's repository is assigned some time after the call that created it returns";
@@ -60,6 +83,31 @@ journey(manage, ({ cli, mcp }) =>
         .rawStdout,
     );
     expect(apps.map((item) => item.name).toSorted()).toEqual(["Executor", "Greeter"]);
+  }),
+);
+
+journey(checkOwnAccount, ({ mcp }) =>
+  Effect.gen(function* () {
+    const checked = yield* mcp.call("execute", {
+      code: [
+        "const app = (await tools.executor.apps.list({})).find((item) => item.name === 'Executor');",
+        "const links = await tools.executor.appAccounts.userList({ path: { app: app.id } });",
+        "const account = links.find((link) => link.requirement === 'executor').account.id;",
+        "const health = await tools.executor.accounts.check({ path: { account }, body: { apps: [app.id] } });",
+        "const succeeds = (call) => call().then(() => true, () => false);",
+        "const renamed = await succeeds(() => tools.executor.accounts.update({ path: { account }, body: { label: 'Renamed' } }));",
+        "const removed = await succeeds(() => tools.executor.accounts.remove({ path: { account } }));",
+        "const kept = (await tools.executor.appAccounts.userList({ path: { app: app.id } })).find((link) => link.requirement === 'executor').account;",
+        "return { app: app.id, account, health, renamed, removed, kept };",
+      ].join("\n"),
+    });
+    const { app, account, health, renamed, removed, kept } = Schema.decodeUnknownSync(
+      OwnAccountChecked,
+    )(checked.raw).execution.value;
+    expect(health.account).toBe(account);
+    expect(health.apps).toEqual([{ app, checkable: false, check: null }]);
+    expect({ renamed, removed }).toEqual({ renamed: false, removed: false });
+    expect(kept).toMatchObject({ id: account, label: "Local Executor" });
   }),
 );
 

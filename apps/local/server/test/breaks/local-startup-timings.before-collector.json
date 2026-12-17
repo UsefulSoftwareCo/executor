@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Measuring from the end of CLI startup omits the time it took to load the CLI from the reported total."
+}

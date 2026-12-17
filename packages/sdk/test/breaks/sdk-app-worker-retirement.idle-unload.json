@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Aborting the isolate inside its retirement RPC still unloads it, but workerd reports that RPC as an internal script termination."
+}

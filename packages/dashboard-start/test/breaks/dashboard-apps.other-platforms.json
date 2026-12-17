@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Using the inline disclosure inside the scrolling install dialog clips the list of alternate downloads."
+}

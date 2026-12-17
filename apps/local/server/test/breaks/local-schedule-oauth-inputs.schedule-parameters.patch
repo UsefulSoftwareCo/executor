@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/contracts/schedules.ts b/packages/sdk/src/contracts/schedules.ts
+--- a/packages/sdk/src/contracts/schedules.ts
++++ b/packages/sdk/src/contracts/schedules.ts
+@@ -152,7 +152,7 @@
+ });
+ export type ScheduleInvalid = typeof ScheduleInvalid.Type;
+
+-const actor = Schema.optional(NonEmptyTextInput);
++const actor = Schema.optional(Schema.NonEmptyString);
+ const scheduleParams = { app: AppId, name: ScheduleName };
+ const copyParams = { ...scheduleParams, copy: ScheduleId };
+ const app = {

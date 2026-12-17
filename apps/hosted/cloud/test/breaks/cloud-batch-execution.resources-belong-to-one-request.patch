@@ -1,0 +1,10 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/batch-execution.ts b/apps/hosted/cloud/src/infrastructure/batch-execution.ts
+--- a/apps/hosted/cloud/src/infrastructure/batch-execution.ts
++++ b/apps/hosted/cloud/src/infrastructure/batch-execution.ts
+@@ -16,5 +16,5 @@
+     Effect.gen(function* () {
+       const scope = yield* Scope.fork(yield* Effect.scope, "sequential");
+-      return yield* Effect.provideService(handler, BatchScope, scope);
++      return yield* Effect.provideService(handler, BatchScope, undefined);
+     }),
+   );

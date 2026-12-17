@@ -72,6 +72,7 @@ import {
 import { makeElicit } from "./elicitation.ts";
 import { timedInvocation, workflowControlSpan } from "./invocation-timing.ts";
 import { inputInvalid } from "./input-problems.ts";
+import { decodeToolOutput } from "./tool-output.ts";
 import { ApprovalDecision } from "../contracts/approval.ts";
 import { jsonSchemaDocument } from "./schema.ts";
 import { locate } from "./router.ts";
@@ -1018,16 +1019,11 @@ function dispatch(
               attributes: { "executor.tool.name": toolName, "executor.operation": kind },
             }),
           );
-          const outputSchema = tool.output;
-          const decoded =
-            outputSchema === undefined
-              ? output
-              : yield* safe(
-                  () => Schema.decodeUnknownEffect(outputSchema)(output),
-                  new HostOutputInvalid(),
-                );
           return yield* safe(
-            () => Schema.decodeUnknownEffect(JsonValue)(decoded),
+            () =>
+              decodeToolOutput(tool.output, output).pipe(
+                Effect.flatMap(Schema.decodeUnknownEffect(JsonValue)),
+              ),
             new HostOutputInvalid(),
           );
         });

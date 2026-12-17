@@ -1,7 +1,7 @@
 /** Revisioned catalog storage shared by remote protocols. Executables are never persisted. */
-import { CacheError, cacheLimits } from "@executor-js/app-cache";
-import { Deferred, Duration, Effect, Exit, Fiber, Result, Schema } from "effect";
-import { Base64 } from "effect/encoding";
+import { CacheError, CachePublication, cacheLimits } from "@executor-js/app-cache";
+import { Deferred, Duration, Effect, Exit, Fiber, Result, Schema, Scope } from "effect";
+import { Base64, Hex } from "effect/encoding";
 import type { AccountCredential, AppCache, CacheLoadContext } from "../contracts/cache.ts";
 import { JsonObject, type JsonValue } from "../contracts/schema.ts";
 import { fromPromise, method, toPromise } from "./authoring.ts";
@@ -92,9 +92,9 @@ const decompressCatalog = (bytes: Uint8Array<ArrayBuffer>[]) =>
  * is a digest of the cache's scope and the catalog's key, so each account selection an app Worker
  * serves keeps its own entry. Resolving a tool reads its part under this revision in the same
  * round trip as the manifest, and uses it only when the store's manifest names that revision. A
- * part's key holds its revision, a digest of the whole catalog, so it is the part a separate read
+ * part's key holds its revision, unique to the publication, so it is the part a separate read
  * would return. Any other revision costs that separate read, as every call made before. Only
- * digests are kept: no app data, account or key.
+ * opaque identifiers are kept: no app data, account or key.
  */
 const seenRevisions = new Map<string, string>();
 const seenLimit = 256;
@@ -106,13 +106,27 @@ const seen = (key: string, revision: string) => {
     if (oldest.done !== true) seenRevisions.delete(oldest.value);
   }
 };
-/** `header` describes the whole catalog, such as an MCP server's instructions, in the same revision. */
-const Manifest = Schema.Struct({
+const PartCount = Schema.Int.check(
+  Schema.isBetween({ minimum: 0, maximum: cacheLimits.totalEntries }),
+);
+const Stored = Schema.Struct({
   revision: Schema.String,
-  pages: Schema.Int,
-  summaries: Schema.Int,
-  header: Schema.optionalKey(JsonObject),
+  pages: PartCount,
+  summaries: PartCount,
 });
+/** Only the current catalog carries a header. Keep its predecessor for overlapping readers. */
+const Manifest = Schema.Struct({
+  ...Stored.fields,
+  header: Schema.optionalKey(JsonObject),
+  digest: Schema.optionalKey(Schema.String),
+  previous: Schema.optionalKey(Stored),
+});
+type Manifest = typeof Manifest.Type;
+
+const requireParts = <B>(parts: B | undefined) =>
+  parts === undefined
+    ? Effect.fail(new CacheError({ reason: "unavailable" }))
+    : Effect.succeed(parts);
 
 /** One load: the tools, and optionally a record describing the whole catalog. */
 export interface CatalogLoad<A> {
@@ -186,12 +200,12 @@ export const catalogCache = <A extends { readonly name: string }, S>(
         );
         const values: B[] = [];
         for (const page of batches.flat()) {
-          if (page === undefined) return yield* new CacheError({ reason: "unavailable" });
+          if (page === undefined) return undefined;
           values.push(...page);
         }
         return values;
       });
-    const storedTools = (cache: AppCache, manifest: typeof Manifest.Type) =>
+    const storedTools = (cache: AppCache, manifest: Manifest) =>
       options.chunked
         ? Effect.gen(function* () {
             const batches = yield* Effect.forEach(
@@ -205,7 +219,7 @@ export const catalogCache = <A extends { readonly name: string }, S>(
             );
             const bytes: Uint8Array<ArrayBuffer>[] = [];
             for (const chunk of batches.flat()) {
-              if (chunk === undefined) return yield* new CacheError({ reason: "unavailable" });
+              if (chunk === undefined) return undefined;
               const decoded = Base64.decode(chunk);
               if (Result.isFailure(decoded)) return yield* invalidChunk();
               bytes.push(new Uint8Array(decoded.success));
@@ -217,21 +231,51 @@ export const catalogCache = <A extends { readonly name: string }, S>(
             return tools;
           })
         : pages(cache, manifest.revision, "page", manifest.pages, options.schema);
-    /** The catalog a refresh replaces, from the scope that refresh writes. */
-    const kept = (cache: AppCache) =>
-      fromPromise(method(cache, "read"), "cache")(key, schema(Manifest)).pipe(
-        Effect.map((manifest) =>
-          manifest === undefined
-            ? undefined
-            : {
-                header: manifest.header,
-                tools: storedTools(cache, manifest),
-              },
-        ),
-      );
+    const published = (cache: AppCache) =>
+      fromPromise(method(cache, "read"), "cache")(key, schema(Manifest));
+
+    const removeParts = (
+      invalidate: (key: JsonValue) => Effect.Effect<void, unknown>,
+      keys: readonly JsonValue[],
+    ) =>
+      Effect.forEach(keys, (key) => invalidate(key).pipe(Effect.ignore), {
+        concurrency: flushConcurrency,
+        discard: true,
+      });
+    const evict = (cache: AppCache, { revision, pages, summaries }: typeof Stored.Type) =>
+      Effect.gen(function* () {
+        const keys: JsonValue[] = [];
+        if (options.chunked) {
+          for (let index = 0; index < pages; index++) keys.push(part(revision, "chunk", index));
+        } else {
+          for (let index = 0; index < pages; index++) {
+            const page = part(revision, "page", index);
+            const tools = yield* fromPromise(method(cache, "read"), "cache")(
+              page,
+              schema(Schema.Array(Schema.Struct({ name: Schema.String }))),
+            ).pipe(Effect.orElseSucceed(() => undefined));
+            for (const { name } of tools ?? []) keys.push(part(revision, "tool", name));
+            keys.push(page);
+          }
+          for (let index = 0; index < summaries; index++)
+            keys.push(part(revision, "summary", index));
+        }
+        yield* removeParts(fromPromise(method(cache, "invalidate"), "cache"), keys);
+      });
     const refresh = (context: CacheLoadContext) =>
       Effect.gen(function* () {
-        const { tools, header } = yield* options.load(context, kept(context.cache));
+        const prior = yield* Effect.cached(published(context.cache));
+        const kept = prior.pipe(
+          Effect.map((manifest) =>
+            manifest === undefined
+              ? undefined
+              : {
+                  header: manifest.header,
+                  tools: storedTools(context.cache, manifest).pipe(Effect.flatMap(requireParts)),
+                },
+          ),
+        );
+        const { tools, header } = yield* options.load(context, kept);
         const serialized = JSON.stringify({ tools, header: header ?? null });
         const chunks = options.chunked ? yield* compressCatalog(serialized) : undefined;
         // oxlint-disable-next-line executor/authored-code-through-adapter -- Web Crypto
@@ -240,26 +284,66 @@ export const catalogCache = <A extends { readonly name: string }, S>(
             crypto.subtle.digest("SHA-256", chunks ?? new TextEncoder().encode(serialized)),
           catch: (error) => error,
         });
-        const revision = Array.from(new Uint8Array(digest), (byte) =>
-          byte.toString(16).padStart(2, "0"),
-        ).join("");
+        const hash = Hex.encode(new Uint8Array(digest));
+        const current = yield* prior;
+        const unchanged = current?.digest === hash;
+        const revision = unchanged ? current.revision : crypto.randomUUID();
+        if (!unchanged && current?.previous && current.previous.revision !== current.revision)
+          yield* evict(context.cache, current.previous);
+        const previous = unchanged
+          ? current.previous
+          : current?.digest === undefined
+            ? undefined
+            : { revision: current.revision, pages: current.pages, summaries: current.summaries };
+        const publication = {
+          revision,
+          digest: hash,
+          ...(previous === undefined ? {} : { previous }),
+        };
+        type Part = { key: JsonValue; value: JsonValue };
+        const staged: JsonValue[] = [];
+        if (!unchanged) {
+          const attempt = yield* CachePublication;
+          const scope = attempt?.scope ?? (yield* Effect.scope);
+          yield* Scope.addFinalizerExit(scope, (exit) => {
+            if (Exit.isSuccess(exit)) return Effect.void;
+            if (attempt === undefined)
+              return removeParts(fromPromise(method(context.cache, "invalidate"), "cache"), staged);
+            return Effect.gen(function* () {
+              const value = yield* attempt.retainedValue;
+              if (value !== undefined) {
+                const live = yield* Schema.decodeUnknownEffect(Manifest)(value);
+                if (live.revision === revision || live.previous?.revision === revision) return;
+              }
+              yield* removeParts(attempt.invalidate, staged);
+            }).pipe(Effect.ignore);
+          });
+        }
+        const stage = (entries: Part[]) => {
+          if (!unchanged) for (const entry of entries) staged.push(entry.key);
+          return fromPromise(method(context.cache, "write"), "cache")(entries, retention);
+        };
         if (chunks !== undefined) {
           const pages = Math.ceil(chunks.byteLength / chunkBytes);
           yield* Effect.forEach(
             chunkBatches(pages),
             (indices) =>
-              fromPromise(method(context.cache, "write"), "cache")(
+              stage(
                 indices.map((index) => ({
                   key: part(revision, "chunk", index),
                   value: Base64.encode(
                     chunks.subarray(index * chunkBytes, (index + 1) * chunkBytes),
                   ),
                 })),
-                retention,
               ),
             { concurrency: flushConcurrency, discard: true },
           );
-          return { revision, pages, summaries: 0, ...(header === undefined ? {} : { header }) };
+          return {
+            ...publication,
+            pages,
+            summaries: 0,
+            ...(header === undefined ? {} : { header }),
+          };
         }
         let pages = 0;
         let page: JsonObject[] = [];
@@ -267,7 +351,7 @@ export const catalogCache = <A extends { readonly name: string }, S>(
         let summaries = 0;
         let summary: JsonObject[] = [];
         let summaryBytes = 0;
-        let batch: { key: JsonValue; value: JsonValue }[] = [];
+        let batch: Part[] = [];
         let batchBytes = 0;
         let flushes = 0;
         const writing: Fiber.Fiber<void, unknown>[] = [];
@@ -278,10 +362,7 @@ export const catalogCache = <A extends { readonly name: string }, S>(
             batch = [];
             batchBytes = 0;
             if (!entries.length) return Effect.void;
-            const write = fromPromise(method(context.cache, "write"), "cache")(
-              entries,
-              retention,
-            ).pipe(
+            const write = stage(entries).pipe(
               Effect.withSpan("app.cache.flush", {
                 attributes: {
                   "cache.flush.index": flushes++,
@@ -296,7 +377,7 @@ export const catalogCache = <A extends { readonly name: string }, S>(
               writing.push(yield* Effect.forkScoped(write));
             });
           });
-        const append = (entry: { key: JsonValue; value: JsonValue }) =>
+        const append = (entry: Part) =>
           Effect.gen(function* () {
             const bytes = new TextEncoder().encode(JSON.stringify(entry)).byteLength;
             if (batch.length && (batch.length >= 64 || batchBytes + bytes > 4_000_000))
@@ -338,7 +419,7 @@ export const catalogCache = <A extends { readonly name: string }, S>(
         yield* flush();
         for (const fiber of writing) yield* Fiber.join(fiber);
         return {
-          revision,
+          ...publication,
           pages,
           summaries,
           ...(header === undefined ? {} : { header: yield* json(header) }),
@@ -352,7 +433,7 @@ export const catalogCache = <A extends { readonly name: string }, S>(
       ...(options.stale === undefined ? {} : { stale: options.stale }),
       load: toPromise(refresh, (context: CacheLoadContext) => context.signal),
     };
-    let reading: Deferred.Deferred<typeof Manifest.Type, unknown> | undefined;
+    let reading: Deferred.Deferred<Manifest, unknown> | undefined;
     /**
      * The manifest, and the stored value of the part of the tool `tool` names when it was read in
      * the same round trip: `part` is set only when the manifest's revision is the one the part was
@@ -361,15 +442,12 @@ export const catalogCache = <A extends { readonly name: string }, S>(
      */
     const read = (tool?: string) =>
       Effect.suspend(
-        (): Effect.Effect<
-          { manifest: typeof Manifest.Type; part?: { readonly value: unknown } },
-          unknown
-        > => {
+        (): Effect.Effect<{ manifest: Manifest; part?: { readonly value: unknown } }, unknown> => {
           if (cache === undefined) return Effect.fail(new CacheError({ reason: "unavailable" }));
           const shared = reading;
           if (shared !== undefined)
             return Deferred.await(shared).pipe(Effect.map((manifest) => ({ manifest })));
-          const deferred = Deferred.makeUnsafe<typeof Manifest.Type, unknown>();
+          const deferred = Deferred.makeUnsafe<Manifest, unknown>();
           reading = deferred;
           const together = Object.hasOwn(cache, getWithReads) ? cache[getWithReads] : undefined;
           let hinted: string | undefined;
@@ -422,11 +500,27 @@ export const catalogCache = <A extends { readonly name: string }, S>(
       if (cache === undefined) yield* local;
       else yield* fromPromise(method(cache, "revalidate"), "cache")(getOptions);
     }
+    const readParts = <B>(
+      cache: AppCache,
+      manifest: Manifest,
+      lookup: (revision: Manifest) => Effect.Effect<B | undefined, unknown>,
+    ) =>
+      Effect.gen(function* () {
+        let selected = manifest;
+        while (true) {
+          const value = yield* lookup(selected);
+          if (value !== undefined) return value;
+          const latest = yield* published(cache);
+          if (latest === undefined || latest.revision === selected.revision) return undefined;
+          selected = latest;
+        }
+      });
     const metadata = () =>
       Effect.gen(function* () {
         if (cache === undefined) return (yield* local).tools;
-        const manifest = yield* current();
-        return yield* storedTools(cache, manifest);
+        return yield* readParts(cache, yield* current(), (manifest) =>
+          storedTools(cache, manifest),
+        ).pipe(Effect.flatMap(requireParts));
       });
 
     return {
@@ -440,23 +534,20 @@ export const catalogCache = <A extends { readonly name: string }, S>(
         Effect.gen(function* () {
           if (cache === undefined || options.chunked)
             return (yield* metadata()).map((tool) => options.summary.of(tool));
-          const manifest = yield* current();
-          return yield* pages(
-            cache,
-            manifest.revision,
-            "summary",
-            manifest.summaries,
-            options.summary.schema,
-          );
+          return yield* readParts(cache, yield* current(), (manifest) =>
+            pages(cache, manifest.revision, "summary", manifest.summaries, options.summary.schema),
+          ).pipe(Effect.flatMap(requireParts));
         }),
       resolve: (name: string) =>
         cache === undefined || options.chunked
           ? metadata().pipe(Effect.map((tools) => tools.find((tool) => tool.name === name)))
           : read(name).pipe(
               Effect.flatMap(({ manifest, part: found }) => {
-                const separately = fromPromise(method(cache, "read"), "cache")(
-                  part(manifest.revision, "tool", name),
-                  schema(options.schema),
+                const separately = readParts(cache, manifest, ({ revision }) =>
+                  fromPromise(method(cache, "read"), "cache")(
+                    part(revision, "tool", name),
+                    schema(options.schema),
+                  ),
                 );
                 if (found === undefined) return separately;
                 if (found.value === undefined) return Effect.succeed(undefined);

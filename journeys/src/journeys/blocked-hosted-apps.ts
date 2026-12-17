@@ -16,6 +16,9 @@ const notDeployed =
   "map and product disagree: in a browser on Cloud and self-host, an app with no active version, or whose active version has no ui/ page, shows no Open app and says nothing; OpenAppAction (apps/hosted/web/src/implementation/pages/app-sign-in.tsx) passes Deploy this app before opening its page. and This app's active version has no page. only as the reason on the desktop app's disabled Open app button (DesktopAppActions in packages/ui/src/implementation/dashboard/desktop-app.tsx), which a browser without the desktop app never draws";
 const followsDeploys =
   "needs a signal for when an open app page has taken a deploy: the page learns of a new version only from a push on /_executor/version and then reloads itself, and no settle mark covers that push, so a journey can only wait for the new version's own text, and a change that stops the push leaves it waiting until the driver's hang detection instead of showing a different page";
+const browserInstall = "Open in Executor needs a desktop driver to receive the install link";
+const otherPlatforms =
+  "Web journeys run Linux Chromium, which shows the Mac and Windows downloads inline. Opening Other platforms requires a Mac or Windows browser. The desktop-download-menu-outside-dialog invariant checks where the menu opens and where its links lead.";
 const cloudAppDomain =
   "needs control of Cloud's app domain while it is still being prepared; the lab's Cloud has no stand-in for the step that prepares an app's domain";
 const selfHostAppDomain =
@@ -77,11 +80,13 @@ export const hostedAppsBlocked: ReadonlyArray<Blocked> = [
   ...on("self-host-web", selfHostProvisioning, [
     "apps.browse-apps/list",
     "apps.browse-apps/search",
+    "apps.browse-apps/filter",
     "apps.browse-apps/empty",
   ]),
   ...on("cloud-web", cloudProvisioning, [
     "apps.browse-apps/list",
     "apps.browse-apps/search",
+    "apps.browse-apps/filter",
     "apps.browse-apps/empty",
   ]),
   ...both(appsPageProvisioning, ["apps.rename-app/rename", "apps.delete-app/delete"]),
@@ -101,6 +106,12 @@ export const hostedAppsBlocked: ReadonlyArray<Blocked> = [
   ...both(copyPrompt, ["skills.read-skills/copy-prompt"]),
   ...both(notDeployed, ["apps.app-ui/not-deployed"]),
   ...both(followsDeploys, ["apps.app-ui/page-follows-deploys"]),
+  ...both(
+    "The app page journey needs a browser that can block an unrelated script and fail the app bundle independently. The app-failure test exercises both events.",
+    ["apps.app-ui/script-load-failure"],
+  ),
+  ...both(browserInstall, ["desktop.installed-apps/install-from-browser"]),
+  ...both(otherPlatforms, ["desktop.installed-apps/other-platforms-over-dialog"]),
   ...on("cloud-web", cloudAppDomain, ["apps.app-ui/domain-being-prepared"]),
   ...on("self-host-web", selfHostAppDomain, ["apps.app-ui/no-app-domain"]),
   ...on("cloud-web", backgroundRegistration, [

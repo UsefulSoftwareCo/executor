@@ -64,9 +64,18 @@ index 53dd55f4cd0292a11050505c4824afe0cac15d33..1022f6dc22534117ec74a921f5728f07
     * Include devDependencies (default: false)
     */
 diff --git a/dist/index.js b/dist/index.js
-index 9ddcbac086bbd60fece6571299c86f92d33412a6..2f2667088015a158ebd9f1d32413719983c2e98d 100644
+index 9ddcbac086bbd60fece6571299c86f92d33412a6..79d813a55f6072e2ebe34861b5f015385f1c5255 100644
 --- a/dist/index.js
 +++ b/dist/index.js
+@@ -66,7 +66,7 @@ function resolvePackage(specifier, files, conditions, extensions) {
+ 	}
+ 	const entrySubpath = subpath ? `./${subpath}` : ".";
+ 	try {
+-		const resolved = resolveExports.resolve(pkg, entrySubpath, { conditions });
++		const resolved = resolveExports.resolve(pkg, entrySubpath, { conditions, unsafe: true });
+ 		if (resolved && resolved.length > 0) {
+ 			const resolvedPath = resolved[0];
+ 			if (resolvedPath) {
 @@ -78,7 +78,7 @@ function resolvePackage(specifier, files, conditions, extensions) {
  			}
  		}
@@ -105,16 +114,17 @@ index 9ddcbac086bbd60fece6571299c86f92d33412a6..2f2667088015a158ebd9f1d324137199
  	const { files, entryPoint, externals, target, minify, sourcemap, nodejsCompat, jsx, jsxImportSource, define, loader: loaderOverrides, conditions, virtualModules, plugins: extraPlugins = [] } = options;
  	await initializeEsbuild();
  	const virtualFsPlugin = {
-@@ -255,7 +276,7 @@ async function bundleWithEsbuild(options) {
+@@ -255,7 +276,8 @@ async function bundleWithEsbuild(options) {
  						external: true
  					};
  					try {
 -						const result = resolveModule(args.path, { files });
-+						const result = resolveModule(args.path, { files, conditions: args.kind === "import-rule" ? ["style", "browser"] : ["import", "browser"] });
++						const targetConditions = build.initialOptions.conditions ?? ["browser"];
++						const result = resolveModule(args.path, { files, conditions: [args.kind === "import-rule" ? "style" : "import", ...targetConditions] });
  						if (!result.external) return {
  							path: result.path,
  							namespace: "virtual"
-@@ -857,7 +878,12 @@ var InMemoryFileSystem = class {
+@@ -857,7 +879,12 @@ var InMemoryFileSystem = class {
  		this.files = files instanceof Map ? files : new Map(Object.entries(files));
  	}
  	read(path) {
@@ -128,7 +138,7 @@ index 9ddcbac086bbd60fece6571299c86f92d33412a6..2f2667088015a158ebd9f1d324137199
  	}
  	write(path, content) {
  		this.files.set(path, content);
-@@ -1516,7 +1542,7 @@ async function createApp(options) {
+@@ -1516,7 +1543,7 @@ async function createApp(options) {
  	const wranglerConfig = parseWranglerConfig(fileSystem);
  	const nodejsCompat = hasNodejsCompat(wranglerConfig);
  	const installWarnings = [];

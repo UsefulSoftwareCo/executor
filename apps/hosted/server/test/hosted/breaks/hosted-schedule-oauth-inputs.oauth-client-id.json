@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Skipping the client ID check on edits lets an invalid ID reach storage even when registration rejects it."
+}

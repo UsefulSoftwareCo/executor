@@ -19,6 +19,7 @@ import {
   type AppAudience,
   type AccessRevision,
 } from "../contracts/resource-access.ts";
+import { accountSignIn } from "./app-account-links.ts";
 import { requireGroupSharing } from "./group-sharing.ts";
 import {
   policyDatabase,
@@ -119,17 +120,23 @@ export const resourceDirectory = (view: "available" | "managed" = "available") =
     );
     const healthByAccount = new Map(health.map((entry) => [entry.account, entry]));
     const providersById = new Map(providers.map((provider) => [provider.id, provider]));
-    const accountEntries = yield* Effect.forEach(accounts, (account) =>
-      Effect.gen(function* () {
-        if (!owned.has(account.id)) return [];
-        const provider = providersById.get(account.provider);
-        if (provider === undefined)
-          return yield* new ProviderNotFound({ provider: account.provider });
-        const checks = healthByAccount.get(account.id);
-        return [
-          checks === undefined ? { account, provider } : { account, provider, health: checks },
-        ];
-      }),
+    const accountEntries = yield* Effect.forEach(
+      accounts,
+      (account) =>
+        Effect.gen(function* () {
+          if (!owned.has(account.id)) return [];
+          const provider = providersById.get(account.provider);
+          if (provider === undefined)
+            return yield* new ProviderNotFound({ provider: account.provider });
+          const signIn = yield* accountSignIn(executor, owner, account.id);
+          const checks = healthByAccount.get(account.id);
+          return [
+            checks === undefined
+              ? { account, provider, signIn }
+              : { account, provider, signIn, health: checks },
+          ];
+        }).pipe(Effect.catchTag("AccountNotFound", () => Effect.succeed([]))),
+      { concurrency: 8 },
     );
     const pendingApp =
       policy.tools.kind === "all" && (view === "available" || actor.role !== "member")

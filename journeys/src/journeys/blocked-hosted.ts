@@ -1,7 +1,7 @@
 import type { BehaviorId, Blocked } from "../contracts/journey.ts";
 
 const unknownApp =
-  "map and product disagree: opening an app id that does not exist in your own organisation shows Organization access denied (Your current membership or role does not allow this action) under a heading that stays Loading app, not that the app was not found";
+  "map and product disagree: a member denied access to a private app sees Organization access denied in the hosted-app-access journey, while the map expects an app they cannot use to appear missing";
 const provisioning =
   "product defect: a new Cloud organisation's settings page reads as settled while its default app and account are still being provisioned, so it shows 0 apps and 0 accounts, then 1 app and 0 accounts, then 1 app and 1 account (seen in 4 of 10 runs); the Apps page's installing flag clears as soon as the app exists, and the settings page reads no provisioning state at all";
 const frontPageCallsGitHub =

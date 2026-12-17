@@ -182,7 +182,7 @@ http cloud GET /api/organizations/:organization/mcp-connections  connections.man
 http cloud GET /api/organizations/:organization/oauth-clients  accounts.oauth-clients
 http cloud GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  accounts.connect-oauth
 http cloud GET /api/organizations/:organization/removal  organizations.delete-organization
-http cloud GET /api/organizations/:organization/resources  apps.app-access
+http cloud GET /api/organizations/:organization/resources  accounts.browse-accounts, apps.app-access
 http cloud GET /api/organizations/:organization/scheduled-runs  approvals.scheduled-run-approvals
 http cloud GET /api/organizations/:organization/scheduled-runs/:run/approval  approvals.scheduled-run-approvals
 http cloud GET /api/organizations/:organization/tool-calls  activity.tool-calls
@@ -697,7 +697,7 @@ http self-host GET /api/organizations/:organization/mcp-agents  connections.mana
 http self-host GET /api/organizations/:organization/mcp-connections  connections.manage-connections, organizations.setup
 http self-host GET /api/organizations/:organization/oauth-clients  accounts.oauth-clients
 http self-host GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  accounts.connect-oauth
-http self-host GET /api/organizations/:organization/resources  apps.app-access
+http self-host GET /api/organizations/:organization/resources  accounts.browse-accounts, apps.app-access
 http self-host GET /api/organizations/:organization/scheduled-runs  approvals.scheduled-run-approvals
 http self-host GET /api/organizations/:organization/scheduled-runs/:run/approval  approvals.scheduled-run-approvals
 http self-host GET /api/organizations/:organization/tool-calls  activity.tool-calls

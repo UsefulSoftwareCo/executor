@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Resolving the app UI with the server conditions selects a Worker module without the UI's browser-only export, so the deploy fails."
+}

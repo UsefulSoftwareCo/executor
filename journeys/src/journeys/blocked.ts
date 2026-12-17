@@ -7,6 +7,11 @@ import { hostedPeopleBlocked } from "./blocked-hosted-people.ts";
 import { localAppsBlocked } from "./blocked-local-apps.ts";
 
 export const blocked: ReadonlyArray<Blocked> = [
+  {
+    behavior: "desktop.installed-apps/install-in-desktop",
+    surface: "desktop",
+    seam: "No journey driver runs packaged Executor on macOS and opens the installed app through Finder with Gatekeeper enabled.",
+  },
   ...localAppsBlocked,
   ...toolsAccountsBlocked,
   ...hostedBlocked,

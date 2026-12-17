@@ -261,6 +261,7 @@ export interface McpCallOptions {
 }
 
 export interface McpDriver {
+  readonly instructions: string | undefined;
   readonly mode: AgentApprovalMode;
   readonly tools: Effect.Effect<ReadonlyArray<string>, JourneyStepFailed>;
   readonly call: (

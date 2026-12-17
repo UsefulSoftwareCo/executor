@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If startup registers only plain MCP URLs, a saved connection at the new server address sends the client back with invalid_target instead of opening consent."
+}

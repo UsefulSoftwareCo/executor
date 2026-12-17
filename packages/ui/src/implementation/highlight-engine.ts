@@ -1,4 +1,4 @@
-import { HighlightUnavailable, type HighlightEngine } from "../contracts/highlight.ts";
+import { HighlightUnavailable, type HighlightEngine } from "../contracts/highlight-engine.ts";
 import type { CodeLanguage } from "../contracts/code-language.ts";
 import { Effect } from "effect";
 import { createHighlighterCore, type HighlighterCore } from "shiki/core";

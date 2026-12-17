@@ -105,7 +105,7 @@ PATCH /api/organizations/:organization/oauth-clients/:client  body application/j
 PATCH /api/organizations/:organization/oauth-clients/:client  body application/json.audience?|3.groups: Array<string (minLength 1)> (maxItems 1000)
 PATCH /api/organizations/:organization/oauth-clients/:client  body application/json.audience?|3.kind: "groups"
 PATCH /api/organizations/:organization/oauth-clients/:client  body application/json.audience?|3: closed object
-PATCH /api/organizations/:organization/oauth-clients/:client  body application/json.clientId?: string (minLength 1) | null
+PATCH /api/organizations/:organization/oauth-clients/:client  body application/json.clientId?: string (pattern "^[^\\u0000]*$", minLength 1) | null
 PATCH /api/organizations/:organization/oauth-clients/:client  body application/json.clientSecret?: string (minLength 1) | null
 PATCH /api/organizations/:organization/oauth-clients/:client  body application/json.revision: string (minLength 1)
 PATCH /api/organizations/:organization/oauth-clients/:client  body application/json: closed object
@@ -155,7 +155,7 @@ POST /api/organizations/:organization/oauth-clients  body application/json.audie
 POST /api/organizations/:organization/oauth-clients  body application/json.audience?|3.groups: Array<string (minLength 1)> (maxItems 1000)
 POST /api/organizations/:organization/oauth-clients  body application/json.audience?|3.kind: "groups"
 POST /api/organizations/:organization/oauth-clients  body application/json.audience?|3: closed object
-POST /api/organizations/:organization/oauth-clients  body application/json.clientId: string (minLength 1)
+POST /api/organizations/:organization/oauth-clients  body application/json.clientId: string (pattern "^[^\\u0000]*$", minLength 1)
 POST /api/organizations/:organization/oauth-clients  body application/json.clientSecret?: string (minLength 1) | null
 POST /api/organizations/:organization/oauth-clients  body application/json.issuer: string
 POST /api/organizations/:organization/oauth-clients  body application/json: closed object

@@ -211,5 +211,11 @@ export const openAgent = (options: {
         return made;
       });
 
-    return { mode, tools, call: callTool, transcript } satisfies McpDriver;
+    return {
+      mode,
+      instructions: client.getInstructions(),
+      tools,
+      call: callTool,
+      transcript,
+    } satisfies McpDriver;
   });

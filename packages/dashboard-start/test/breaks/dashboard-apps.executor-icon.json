@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Waiting for the catalog before drawing the built-in icon leaves a skeleton in the Executor card on a fresh page."
+}

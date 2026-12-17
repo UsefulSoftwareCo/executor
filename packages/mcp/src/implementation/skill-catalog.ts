@@ -1,12 +1,14 @@
-import { Clock, Effect, Fiber, Option, Schema, Semaphore } from "effect";
+import { Cause, Clock, Effect, Exit, Option, Schema, Semaphore } from "effect";
 import { McpSchema, type McpServer } from "effect/ai";
 import {
   AccountRequired,
   AppSkillName,
   AppSlug,
+  makeHandoff,
   SourceFilePath,
   type App,
   type AppSkillBundle,
+  type Handoff,
 } from "@executor-js/sdk/core";
 import type { McpBackend } from "../contracts/backend.ts";
 import { defaultMcpRuntimeLimits } from "../contracts/execute.ts";
@@ -49,14 +51,21 @@ const bySlug = (apps: ReadonlyArray<ListedApp>) => {
   return apps.filter((app) => counts.get(app.slug) === 1);
 };
 
-const loading = new Map<string, { readonly until: number }>();
-
 const leftOut = (error: Error) =>
   Effect.logWarning("Left an app's skills out of the MCP Skills extension").pipe(
     Effect.annotateLogs({ error: error.name }),
   );
 
-export const skillCatalog = <E extends Error>(backend: McpBackend<E>): McpServer.SkillCatalog => {
+interface ListingLoad {
+  readonly until: number;
+  readonly listed: Handoff<ReadonlyArray<McpServer.SkillOptions>>;
+}
+
+export const skillCatalog = <E extends Error>(
+  backend: McpBackend<E>,
+  caller: Effect.Effect<string>,
+): McpServer.SkillCatalog => {
+  const loading = new Map<string, ListingLoad>();
   const apps = backend
     .listApps()
     .pipe(Effect.map((apps) => bySlug(apps).filter((app) => app.activeVersion !== null)));
@@ -73,41 +82,40 @@ export const skillCatalog = <E extends Error>(backend: McpBackend<E>): McpServer
         ),
       ),
     );
-  const listingLoad = (app: ListedApp, turns: Semaphore.Semaphore) => {
-    const key = JSON.stringify([app.id, app.activeVersion]);
-    const claim = Effect.flatMap(Clock.currentTimeMillis, (now) =>
-      Effect.sync(() => {
-        const running = loading.get(key);
-        if (running !== undefined && now < running.until) return undefined;
-        const mark = { until: now + skillLoadMillis };
-        loading.set(key, mark);
-        return mark;
-      }),
-    );
-    const load = turns
-      .withPermits(1)(
-        Effect.acquireUseRelease(
-          claim,
-          (mark) =>
-            mark === undefined
-              ? Effect.succeed([])
-              : bundle(app, { refreshStale: false }).pipe(
-                  Effect.map(({ skills }) => skills.map((skill) => toOptions(app, skill))),
-                ),
-          (mark) =>
-            Effect.sync(() => {
-              if (mark !== undefined && loading.get(key) === mark) loading.delete(key);
+  const listingLoad = (caller: string, app: ListedApp, turns: Semaphore.Semaphore) =>
+    Effect.gen(function* () {
+      const context = yield* Effect.context<never>();
+      const key = JSON.stringify([caller, app.id, app.activeVersion]);
+      const now = yield* Clock.currentTimeMillis;
+      const running = loading.get(key);
+      if (running !== undefined && now < running.until) return running.listed;
+      // external: a Workers request resumed by another request's fiber runs in that request's I/O
+      // context, so listings share a running load through a native promise.
+      const mark: ListingLoad = { until: now + skillLoadMillis, listed: makeHandoff() };
+      const load = turns
+        .withPermits(1)(
+          bundle(app, { refreshStale: false }).pipe(
+            Effect.map(({ skills }) => skills.map((skill) => toOptions(app, skill))),
+          ),
+        )
+        .pipe(
+          Effect.timeoutOption(skillLoadMillis),
+          Effect.map((listed) => (listed._tag === "Some" ? listed.value : [])),
+          Effect.catchIf(Schema.is(AccountRequired), () => Effect.succeed([])),
+          Effect.catch((error) => leftOut(error).pipe(Effect.as([]))),
+          Effect.onExit((exit) =>
+            Effect.gen(function* () {
+              if (loading.get(key) === mark) loading.delete(key);
+              yield* mark.listed.settle(Exit.isSuccess(exit) ? exit.value : []);
+              if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause))
+                yield* Effect.logWarning("An MCP skill listing load failed unexpectedly");
             }),
-        ),
-      )
-      .pipe(
-        Effect.timeoutOption(skillLoadMillis),
-        Effect.map((listed) => (listed._tag === "Some" ? listed.value : [])),
-      );
-    return Effect.withFiber((parent) =>
-      Effect.sync(() => Effect.runForkWith(parent.context)(load)),
-    );
-  };
+          ),
+        );
+      loading.set(key, mark);
+      Effect.runForkWith(context)(load);
+      return mark.listed;
+    });
   const appBySlug = (slug: string) =>
     apps.pipe(Effect.map((apps) => apps.find((app) => app.slug === slug)));
   const skillAt = (uri: string) =>
@@ -121,21 +129,17 @@ export const skillCatalog = <E extends Error>(backend: McpBackend<E>): McpServer
       return skill === undefined ? undefined : { app, skill, file: address.file };
     });
   return {
-    list: apps.pipe(
-      Effect.flatMap((apps) =>
-        Effect.flatMap(Semaphore.make(listingLoads), (turns) =>
-          Effect.forEach(apps, (app) => listingLoad(app, turns)),
-        ),
+    list: Effect.all([caller, apps, Semaphore.make(listingLoads)]).pipe(
+      Effect.flatMap(([caller, apps, turns]) =>
+        Effect.forEach(apps, (app) => listingLoad(caller, app, turns)),
       ),
       Effect.flatMap((loads) =>
         Effect.forEach(
           loads,
           (load) =>
-            Fiber.join(load).pipe(
+            load.await.pipe(
               Effect.timeoutOption(skillListingMillis),
               Effect.map((listed) => (listed._tag === "Some" ? listed.value : [])),
-              Effect.catchIf(Schema.is(AccountRequired), () => Effect.succeed([])),
-              Effect.catch((error) => leftOut(error).pipe(Effect.as([]))),
             ),
           { concurrency: "unbounded" },
         ),

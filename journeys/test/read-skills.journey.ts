@@ -23,6 +23,12 @@ journey(mcp, ({ mcp }) =>
     expect(read.isError).toBe(false);
     const first = Schema.decodeUnknownSync(Read)(read.raw);
     expect(first.files).toContain("feedback.md");
+    expect(mcp.instructions).toBe(first.content.replace(/^---\n[\s\S]*?\n---\n/u, "").trim());
+    const instructions = mcp.instructions?.replace(/\s+/gu, " ");
+    expect(instructions).toContain(
+      "In the Local dashboard, open Apps → Add app and choose Browse app catalog or From an MCP server.",
+    );
+    expect(instructions).toContain("On Cloud and Self-host only, use `organization.catalog");
     const reference = {
       app: "executor",
       name: "executor",

@@ -70,6 +70,18 @@ export const fixtures: ReadonlyArray<Fixture> = [
     crossings: { "server.ts": ["enabled ?", "missing === undefined :", "enabled ?"] },
   },
   {
+    name: "a shorthand reference and an explicit property value, ignoring the property name",
+    files: {
+      "executor.ts": executor,
+      "server.ts": lines(
+        'import { viewAsExecutor } from "./executor.ts";',
+        "export const shorthand = { viewAsExecutor };",
+        "export const explicit = { viewAsExecutor: viewAsExecutor };",
+      ),
+    },
+    crossings: { "server.ts": ["none", "none"] },
+  },
+  {
     name: "a local function of the same name",
     files: {
       "executor.ts": executor,

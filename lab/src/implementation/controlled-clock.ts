@@ -209,11 +209,12 @@ export const makeControlledClock = (t0: number) =>
           );
           return fiber;
         }),
-      sleeping: (input) => {
+      sleeping: (input, count = 1) => {
         const millis = Duration.toMillis(Duration.fromInputUnsafe(input));
         return waitUntil(
-          `a sleep of ${millis} ms to be registered`,
-          () => [...pending.values()].some((sleeper) => sleeper.millis === millis),
+          `${count} sleep(s) of ${millis} ms to be registered`,
+          () =>
+            [...pending.values()].filter((sleeper) => sleeper.millis === millis).length >= count,
           snapshot,
         );
       },

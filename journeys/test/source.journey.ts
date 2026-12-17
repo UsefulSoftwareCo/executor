@@ -186,6 +186,20 @@ journey(out, ({ cli }) =>
     ]);
     const again = yield* cli.run(["apps", "source", "--app", app.id, "--out", target]);
     expect(again.exitCode).toBe(1);
+    const refused = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown))(
+      again.rawStdout,
+    );
+    expect(refused).toMatchObject({
+      error: {
+        code: "SourceRejected",
+        message: `${target} is not empty.`,
+        details: { reason: "invalid", paths: [] },
+      },
+    });
+    expect(again.stderr).toContain("is not empty.\nCode: SourceRejected");
+    expect([...(yield* fs.readFile(path.join(target, "ui", "public", "pixel.png")))]).toEqual([
+      ...pixel,
+    ]);
   }),
 );
 

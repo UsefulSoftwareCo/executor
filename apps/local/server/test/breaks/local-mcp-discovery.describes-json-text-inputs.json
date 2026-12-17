@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If describe ignores JSON content annotations, the account health parameters appear as bare strings and agents cannot tell what to encode."
+}
