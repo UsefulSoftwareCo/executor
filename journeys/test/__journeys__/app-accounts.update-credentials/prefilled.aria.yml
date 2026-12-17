@@ -1,0 +1,22 @@
+- main:
+  - region "App accounts":
+    - button "Copy prompt to add an app account": Copy prompt
+  - status
+- dialog "Update credentials":
+  - heading "Update credentials" [level=2]
+  - paragraph: Replace this account's credentials for Deployments.
+  - heading "Production" [level=2]
+  - paragraph: Apps using this account will use the new credentials.
+  - paragraph: Get these credentials from your Deployment service account settings.
+  - text: Deployment URL
+  - textbox "Deployment URL": https://happy-otter-123.deployments.example.com
+  - text: Deploy key
+  - img "Readable by app":
+    - img
+  - textbox "Deploy key Readable by app"
+  - paragraph:
+    - img
+    - text: The app can read these values and send them anywhere. You can ask your agent to limit where they are sent.
+  - button "Save credentials" [disabled]
+  - button "Cancel"
+  - button "Close"

@@ -7,6 +7,7 @@ import {
   Provider,
   Account,
   AccountHealth,
+  AccountShownFields,
   AccountRevocation,
   CredentialCheck,
   AccountId,
@@ -155,6 +156,7 @@ export const HostedAccountDetail = Schema.Struct({
   health: AccountHealth,
   revocation: AccountRevocation.fields.revocation,
   canManage: Schema.Boolean,
+  shownFields: AccountShownFields,
 });
 export const HostedAccounts = HttpApiGroup.make("accounts")
   .add(

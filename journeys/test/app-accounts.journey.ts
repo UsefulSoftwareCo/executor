@@ -1,12 +1,19 @@
 import { expect } from "@effect/vitest";
 import { Effect } from "effect";
 import { journey } from "../src/implementation/harness.ts";
-import { reconnect, unlink } from "../src/journeys/app-accounts.ts";
+import { reconnect, unlink, updateCredentials } from "../src/journeys/app-accounts.ts";
 import { connectAccount } from "./support/accounts.ts";
 import { openAccounts, openAppTab } from "./support/dashboard.ts";
 import { connectVault, revokeAtService } from "./support/oauth.ts";
 import { addVault } from "./support/vault.ts";
 import { addNotebook } from "./support/notebook.ts";
+import {
+  addDeployments,
+  connectDeployment,
+  credentialsForm,
+  deploymentUrl,
+  openUpdateCredentials,
+} from "./support/deployments.ts";
 
 journey(unlink, ({ local, cli, web }) =>
   Effect.gen(function* () {
@@ -90,5 +97,20 @@ journey(reconnect, ({ cli, local, provider, web }) =>
     const restored = yield* web.checkpoint("restored");
     expect(restored).not.toContain("Credentials not working");
     expect(restored).toContain("Vault as admin Working");
+  }),
+);
+
+journey(updateCredentials, ({ local, cli, web }) =>
+  Effect.gen(function* () {
+    yield* addDeployments(cli);
+    yield* web.signIn(yield* local.signInLink);
+    yield* openAppTab(web, local, "Deployments", "Accounts");
+    yield* connectDeployment(web);
+    yield* openUpdateCredentials(web, "Update credentials");
+    yield* web.checkpoint("prefilled");
+    expect(yield* credentialsForm(web, "Update credentials")).toEqual({
+      url: deploymentUrl,
+      key: "",
+    });
   }),
 );

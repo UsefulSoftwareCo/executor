@@ -1,7 +1,7 @@
 import { expect } from "@effect/vitest";
 import { Effect } from "effect";
 import { journey } from "../src/implementation/harness.ts";
-import { editors } from "../src/journeys/hosted-app-accounts.ts";
+import { credentials, editors } from "../src/journeys/hosted-app-accounts.ts";
 import { reconnect } from "../src/journeys/hosted-app-accounts-reconnect.ts";
 import { appsPath, openAppTab, openSignedIn } from "./support/hosted.ts";
 import { openAccounts } from "./support/dashboard.ts";
@@ -9,6 +9,13 @@ import { deployVault } from "./support/hosted-vault.ts";
 import { connectVault, revokeAtService } from "./support/oauth.ts";
 import { appPath } from "./support/hosted-apps.ts";
 import { addNotebook, shareApp } from "./support/hosted-notebook.ts";
+import {
+  connectDeployment,
+  credentialsForm,
+  deploymentsIndex,
+  deploymentUrl,
+  openUpdateCredentials,
+} from "./support/deployments.ts";
 
 for (const declaration of [editors.selfHost, editors.cloud])
   journey(declaration, ({ web, hosted }) =>
@@ -89,3 +96,23 @@ journey(reconnect, ({ web, hosted, provider }) =>
     );
   }),
 );
+
+for (const declaration of [credentials.selfHost, credentials.cloud])
+  journey(declaration, ({ web, hosted }) =>
+    Effect.gen(function* () {
+      const app = yield* addNotebook(hosted, {
+        name: "Deployments",
+        deploy: true,
+        accounts: "user",
+        index: deploymentsIndex,
+      });
+      yield* openSignedIn(web, hosted, `${appPath(hosted, app.id)}?view=accounts`);
+      yield* connectDeployment(web);
+      yield* openUpdateCredentials(web, "Reconnect Deployment service");
+      yield* web.checkpoint("prefilled");
+      expect(yield* credentialsForm(web, "Reconnect Deployment service")).toEqual({
+        url: deploymentUrl,
+        key: "",
+      });
+    }),
+  );

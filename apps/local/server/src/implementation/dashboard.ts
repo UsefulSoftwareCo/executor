@@ -402,7 +402,7 @@ export const dashboard = (
   const accountDetail = (accountId: AccountId) =>
     Effect.gen(function* () {
       const account = yield* executor.accounts.get({ account: accountId });
-      const [provider, apps, revocation] = yield* Effect.all(
+      const [provider, apps, revocation, shownFields] = yield* Effect.all(
         [
           executor.accounts
             .provider({ account: accountId })
@@ -411,6 +411,9 @@ export const dashboard = (
           executor.accounts
             .revocation({ account: account.id })
             .pipe(Effect.catchTag("CredentialsError", () => new StorageError())),
+          account.id === managedAccount
+            ? Effect.succeed({})
+            : executor.accounts.shownFields({ account: account.id }),
         ],
         { concurrency: "unbounded" },
       );
@@ -436,6 +439,7 @@ export const dashboard = (
         health,
         revocation: revocation.revocation,
         canManage: account.id !== managedAccount,
+        shownFields,
       };
     });
 

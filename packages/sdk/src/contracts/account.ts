@@ -331,6 +331,17 @@ export const AccountWorkflowsActive = ApiError.define({
 export type AccountWorkflowsActive = typeof AccountWorkflowsActive.Type;
 
 /**
+ * The saved values of a secrets account's fields that are not secret: its method's `plain()`
+ * strings, and its numbers and booleans that are not `raw()`. A form that replaces the account's
+ * credentials starts from them. Every other value is left out.
+ */
+export const AccountShownFields = Schema.Record(
+  Schema.String,
+  Schema.Union([Schema.String, Schema.Finite, Schema.Boolean]),
+);
+export type AccountShownFields = typeof AccountShownFields.Type;
+
+/**
  * Saved sign-in state without refreshing tokens or contacting the provider. `reconnectAt` is the
  * moment a non-renewable grant expires. The fingerprint changes whenever stored credentials do.
  */

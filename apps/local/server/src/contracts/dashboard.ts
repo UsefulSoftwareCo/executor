@@ -28,6 +28,7 @@ import {
   Account,
   AccountHealth,
   AccountRevocation,
+  AccountShownFields,
   CredentialCheck,
   AccountNotFound,
   AccountRequired,
@@ -367,6 +368,7 @@ export const DashboardAccountDetail = Schema.Struct({
   health: AccountHealth,
   revocation: AccountRevocation.fields.revocation,
   canManage: Schema.Boolean,
+  shownFields: AccountShownFields,
 });
 export type DashboardAccountDetail = typeof DashboardAccountDetail.Type;
 export const providerDisplayUrl = (

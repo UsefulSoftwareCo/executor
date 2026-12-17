@@ -7,6 +7,7 @@ export const behaviorIds = [
   "accounts.app-accounts/replace-link",
   "accounts.app-accounts/unavailable-account",
   "accounts.app-accounts/unlink",
+  "accounts.app-accounts/update-credentials-keeps-plain-fields",
   "accounts.browse-accounts/api-list",
   "accounts.browse-accounts/empty",
   "accounts.browse-accounts/list",

@@ -206,6 +206,11 @@
             "get /api/organizations/{organization}/apps/{app}/workspace/display"
           ],
           "why": "an optional field of a ready app's publication readiness that says what its Explore listing will show (format, title, version, icon, README, screenshots, page and preview), read from the saved files for today's and new-format apps alike; it is present whether the new format is on or off, and a client that predates it ignores it"
+        },
+        {
+          "name": "shownFields on an account's detail",
+          "in": ["get /api/organizations/{organization}/accounts/{account}"],
+          "why": "the saved values of a secrets account's fields that are not secret (plain() strings, and numbers and booleans that are not raw()), which the Update credentials form starts from; filled at apps/hosted/server/src/implementation/accounts.ts (getAccount) from packages/sdk/src/implementation/accounts.ts (shownFields)"
         }
       ],
       "deleteWhileOff": "the 409 NewFormatAppsOff answer to deleting an app deployed while new-format apps were on: only an installation that had the setting on can reach it, so today's product never sees it; with them off, local and self-host keep such an app (refusingNewFormat's held check, packages/sdk/src/contracts/apps-platform.ts) and refuse its removal until they are on again. Cloud's off executor has no such check, so its document lists no such answer",
@@ -328,6 +333,11 @@
             "get /api/organizations/{organization}/apps/{app}/workspace/display"
           ],
           "why": "an optional field of a ready app's publication readiness that says what its Explore listing will show (format, title, version, icon, README, screenshots, page and preview), read from the saved files for today's and new-format apps alike; it is present whether the new format is on or off, and a client that predates it ignores it"
+        },
+        {
+          "name": "shownFields on an account's detail",
+          "in": ["get /api/organizations/{organization}/accounts/{account}"],
+          "why": "the saved values of a secrets account's fields that are not secret (plain() strings, and numbers and booleans that are not raw()), which the Update credentials form starts from; filled at apps/hosted/server/src/implementation/accounts.ts (getAccount) from packages/sdk/src/implementation/accounts.ts (shownFields)"
         }
       ],
       "accountRoutes": "the account routes listed above no longer name NewFormatAppAccounts among their errors: a new-format app is served through the app host instead of refused, which narrows these operations toward the base; the schema stays for the MCP connection refusal",
@@ -1260,7 +1270,7 @@
         "get /api/organizations/{organization}/scheduled-runs": "c67a7cc82f08a5b152568d57c28f91c1e507aa52d3f9a6ce149230bd04018b77",
         "get /api/organizations/{organization}/scheduled-runs/{run}/approval": "1a0bfa410e03522f764aeee66a681971cb5a0e44f9676a45d078a0b9d4e1aff0",
         "post /api/organizations/{organization}/scheduled-runs/{run}/approval": "457163a4f17e6cd419f08195fd9343494a0808d31467734c6a6dc738b9e686d0",
-        "get /api/organizations/{organization}/accounts/{account}": "9aea539689a8d7125f17ba488e80f685b932b91007652293c0f9c6904128aafe",
+        "get /api/organizations/{organization}/accounts/{account}": "52ccf1cab43561d6dfcfb0ee9c852f66f42687a13809e070395f610d65010960",
         "delete /api/organizations/{organization}/accounts/{account}": "74f422660b3ee2c0a2c25d8b44f46f7caf0e7d9f3812d3b720a8864bbb97a62a",
         "patch /api/organizations/{organization}/accounts/{account}": "c9531a022d225ad5a9f11317ad1aca982b750972ac9d97e47c206888c5afc83f",
         "post /api/organizations/{organization}/apps/{app}/credential-checks": "3e0acf77f5f48c1a75951151488fd188e37431c08c5f0b9d26d5d5b0a34bd96d",
@@ -1534,7 +1544,7 @@
         "get /api/organizations/{organization}/scheduled-runs": "c67a7cc82f08a5b152568d57c28f91c1e507aa52d3f9a6ce149230bd04018b77",
         "get /api/organizations/{organization}/scheduled-runs/{run}/approval": "1a0bfa410e03522f764aeee66a681971cb5a0e44f9676a45d078a0b9d4e1aff0",
         "post /api/organizations/{organization}/scheduled-runs/{run}/approval": "457163a4f17e6cd419f08195fd9343494a0808d31467734c6a6dc738b9e686d0",
-        "get /api/organizations/{organization}/accounts/{account}": "9aea539689a8d7125f17ba488e80f685b932b91007652293c0f9c6904128aafe",
+        "get /api/organizations/{organization}/accounts/{account}": "52ccf1cab43561d6dfcfb0ee9c852f66f42687a13809e070395f610d65010960",
         "delete /api/organizations/{organization}/accounts/{account}": "74f422660b3ee2c0a2c25d8b44f46f7caf0e7d9f3812d3b720a8864bbb97a62a",
         "patch /api/organizations/{organization}/accounts/{account}": "c9531a022d225ad5a9f11317ad1aca982b750972ac9d97e47c206888c5afc83f",
         "post /api/organizations/{organization}/apps/{app}/credential-checks": "3e0acf77f5f48c1a75951151488fd188e37431c08c5f0b9d26d5d5b0a34bd96d",

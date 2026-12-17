@@ -243,6 +243,9 @@
 @executor-js/sdk  AccountSelectionInvalid  value{1}.app: brand<String, "app">
 @executor-js/sdk  AccountSelectionInvalid  value{1}.reason: Literals<readonly ["unknown_slot", "expected_one", "expected_many", "provider_mismatch", "duplicate_account"]>
 @executor-js/sdk  AccountSelectionInvalid  value{1}.slot: String
+@executor-js/sdk  AccountShownFields  const, type
+@executor-js/sdk  AccountShownFields  type: (typeof AccountShownFields)["Type"]
+@executor-js/sdk  AccountShownFields  value: $Record<String, Union<readonly [String, Finite, Boolean]>>
 @executor-js/sdk  AccountSignIn  const, type
 @executor-js/sdk  AccountSignIn  type: (typeof AccountSignIn)["Type"]
 @executor-js/sdk  AccountSignIn  value: Union<readonly [Struct<{1}>, Struct<{2}>, Struct<{3}>]>
@@ -2581,13 +2584,42 @@
 @executor-js/sdk  Executor.webhooks.unlink{1}.app: string & Brand<"app">
 @executor-js/sdk  Executor.webhooks: object
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  declared in packages/sdk/src/contracts/executor.ts, not exported
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type: Omit<FlatExecutor, "appWorkflowRuns" | "appWorkflows" | "apps" | "publications" | "tools"> & {1}
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type: Omit<FlatExecutor, "accounts" | "appWorkflowRuns" | "appWorkflows" | "apps" | "publications" | "tools"> & {1}
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[PrefetchHost]: PrefetchHost
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[PublicListingIconsHost]: PublicListingIcons
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[RepositoryHost]: RepositoryHost
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[StorageHost]: StorageHost
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[WebhookSourceHost]: WebhookSourceDispatcher
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[WorkflowHost]: WorkflowHost
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts: {1} & {2}
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts{1}.check: (input: Input<HttpApiEndpoint<"check", "POST", "/v1/accounts/:account/health", toCodecStringTree<Struct<typeof accountParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/account.ts>>, toCodecJson<Struct<{1}>>, never, toCodecJson<typeof AccountHealth>, toCodecJson<typeof AccountNotFound | typeof StorageError>, RequestRejection, never>>) => Effect<AccountHealth, AccountNotFound | StorageError, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts{1}.check{1}.apps: $Array<brand<String, "app">>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts{1}.get: (input: Input<HttpApiEndpoint<"get", "GET", "/v1/accounts/:account", toCodecStringTree<Struct<typeof accountParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/account.ts>>, never, never, toCodecJson<typeof Account>, toCodecJson<typeof AccountNotFound | typeof StorageError>, RequestRejection, never>>) => Effect<Account, AccountNotFound | StorageError, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts{1}.health: (input: Input<HttpApiEndpoint<"health", "GET", "/v1/accounts/:account/health", toCodecStringTree<Struct<typeof accountParams>>, toCodecStringTree<Struct<{1}>>, never, never, toCodecJson<typeof AccountHealth>, toCodecJson<typeof AccountNotFound | typeof StorageError>, RequestRejection, never>>) => Effect<AccountHealth, AccountNotFound | StorageError, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts{1}.health{1}.apps: fromJsonString<$Array<brand<String, "app">>>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts{1}.health{1}.owner: optional<brand<NonEmptyString, "OwnerId">>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts{1}.list: (input: {1}) => Effect<ReadonlyArray<Account>, StorageError, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts{1}.listHealth: (input: {1}) => Effect<ReadonlyArray<AccountHealth>, StorageError, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts{1}.listHealth{1}.links: ReadonlyArray<{1}>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts{1}.listHealth{1}.links{1}.account: string & Brand<"acc">
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts{1}.listHealth{1}.links{1}.app: string & Brand<"app">
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts{1}.listHealth{1}.owner?: string & Brand<"OwnerId"> | undefined
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts{1}.list{1}.owner: string & Brand<"OwnerId">
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts{1}.list{1}.provider?: string & Brand<"prv"> | undefined
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts{1}.provider: (input: Input<HttpApiEndpoint<"provider", "GET", "/v1/accounts/:account/provider", toCodecStringTree<Struct<{1}>>, toCodecStringTree<Struct<{2}>>, never, never, toCodecJson<typeof Provider>, toCodecJson<typeof AccountNotFound | typeof ProviderNotFound | typeof StorageError>, RequestRejection, never>>) => Effect<Provider, AccountNotFound | ProviderNotFound | StorageError, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts{1}.providers: (input: {1}) => Effect<ReadonlyArray<Provider>, StorageError, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts{1}.providers{1}.owner: string & Brand<"OwnerId">
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts{1}.provider{1}.account: brand<String, "acc">
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts{1}.provider{2}.owner: optional<brand<NonEmptyString, "OwnerId">>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts{1}.remove: (input: Input<HttpApiEndpoint<"remove", "DELETE", "/v1/accounts/:account", toCodecStringTree<Struct<typeof accountParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/account.ts>>, never, never, toCodecJson<Struct<{1}>>, toCodecJson<typeof AccountWebhooksActive | typeof AccountWorkflowsActive | typeof StorageError>, RequestRejection, never>>) => Effect<{2}, AccountWebhooksActive | AccountWorkflowsActive | StorageError, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts{1}.remove{1}.account: brand<String, "acc">
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts{1}.remove{2}.account: string & Brand<"acc">
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts{1}.revocation: (input: Input<HttpApiEndpoint<"revocation", "GET", "/v1/accounts/:account/revocation", toCodecStringTree<Struct<typeof accountParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/account.ts>>, never, never, toCodecJson<typeof AccountRevocation>, toCodecJson<typeof AccountNotFound | typeof CredentialsError | typeof StorageError>, RequestRejection, never>>) => Effect<AccountRevocation, AccountNotFound | CredentialsError | StorageError, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts{1}.signIn: (input: Input<HttpApiEndpoint<"signIn", "GET", "/v1/accounts/:account/sign-in", toCodecStringTree<Struct<typeof accountParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/account.ts>>, never, never, toCodecJson<typeof AccountSignIn>, toCodecJson<typeof AccountNotFound | typeof StorageError>, RequestRejection, never>>) => Effect<AccountSignIn, AccountNotFound | StorageError, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts{1}.update: (input: Input<HttpApiEndpoint<"update", "PATCH", "/v1/accounts/:account", toCodecStringTree<Struct<typeof accountParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/account.ts>>, toCodecJson<Struct<{1}>>, never, toCodecJson<typeof Account>, toCodecJson<typeof AccountNotFound | typeof StorageError>, RequestRejection, never>>) => Effect<Account, AccountNotFound | StorageError, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts{1}.update{1}.description: optional<NullOr<String>>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts{1}.update{1}.label: optional<String>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts{2}.shownFields: (input: Input<HttpApiEndpoint<"get", "GET", "/v1/accounts/:account", toCodecStringTree<Struct<typeof accountParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/account.ts>>, never, never, toCodecJson<typeof Account>, toCodecJson<typeof AccountNotFound | typeof StorageError>, RequestRejection, never>>) => Effect<EventArguments, AccountNotFound | StorageError, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps: Omit<{1}, "deployment" | "deployments" | "get"> & {2}
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.activate: (input: Input<HttpApiEndpoint<"activate", "POST", "/v1/apps/:app/activate", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, toCodecJson<withLegacyKeys<Struct<{1}>, {2}>>, never, toCodecJson<typeof ActivatedApp>, toCodecJson<{3}>, RequestRejection, never>>) => Effect<{4}, AccountNotFound | AccountSelectionInvalid | AppHostUnavailable | AppNotDeployed | AppNotFound | AppVersionChanged | BuildMemoryExceeded | DeployLimitReached | MarkdownUnavailable | SourceError | SourcePathConflict | SourcePathNotUnicode | StorageError | VersionBuildFailed | VersionNotFound, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{1}.activate{1}.expectedVersion: optional<NullOr<brand<String, "dpl">>>
@@ -3974,34 +4006,8 @@
 @executor-js/sdk  FlatExecutor.accountConnections.submit{1}.method: string
 @executor-js/sdk  FlatExecutor.accountConnections.submit{1}.owner?: string & Brand<"OwnerId"> | undefined
 @executor-js/sdk  FlatExecutor.accountConnections: object
-@executor-js/sdk  FlatExecutor.accounts.check: (input: Input<HttpApiEndpoint<"check", "POST", "/v1/accounts/:account/health", toCodecStringTree<Struct<typeof accountParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/account.ts>>, toCodecJson<Struct<{1}>>, never, toCodecJson<typeof AccountHealth>, toCodecJson<typeof AccountNotFound | typeof StorageError>, RequestRejection, never>>) => Effect<AccountHealth, AccountNotFound | StorageError, never>
-@executor-js/sdk  FlatExecutor.accounts.check{1}.apps: $Array<brand<String, "app">>
-@executor-js/sdk  FlatExecutor.accounts.get: (input: Input<HttpApiEndpoint<"get", "GET", "/v1/accounts/:account", toCodecStringTree<Struct<typeof accountParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/account.ts>>, never, never, toCodecJson<typeof Account>, toCodecJson<typeof AccountNotFound | typeof StorageError>, RequestRejection, never>>) => Effect<Account, AccountNotFound | StorageError, never>
-@executor-js/sdk  FlatExecutor.accounts.health: (input: Input<HttpApiEndpoint<"health", "GET", "/v1/accounts/:account/health", toCodecStringTree<Struct<typeof accountParams>>, toCodecStringTree<Struct<{1}>>, never, never, toCodecJson<typeof AccountHealth>, toCodecJson<typeof AccountNotFound | typeof StorageError>, RequestRejection, never>>) => Effect<AccountHealth, AccountNotFound | StorageError, never>
-@executor-js/sdk  FlatExecutor.accounts.health{1}.apps: fromJsonString<$Array<brand<String, "app">>>
-@executor-js/sdk  FlatExecutor.accounts.health{1}.owner: optional<brand<NonEmptyString, "OwnerId">>
-@executor-js/sdk  FlatExecutor.accounts.list: (input: {1}) => Effect<ReadonlyArray<Account>, StorageError, never>
-@executor-js/sdk  FlatExecutor.accounts.listHealth: (input: {1}) => Effect<ReadonlyArray<AccountHealth>, StorageError, never>
-@executor-js/sdk  FlatExecutor.accounts.listHealth{1}.links: ReadonlyArray<{1}>
-@executor-js/sdk  FlatExecutor.accounts.listHealth{1}.links{1}.account: string & Brand<"acc">
-@executor-js/sdk  FlatExecutor.accounts.listHealth{1}.links{1}.app: string & Brand<"app">
-@executor-js/sdk  FlatExecutor.accounts.listHealth{1}.owner?: string & Brand<"OwnerId"> | undefined
-@executor-js/sdk  FlatExecutor.accounts.list{1}.owner: string & Brand<"OwnerId">
-@executor-js/sdk  FlatExecutor.accounts.list{1}.provider?: string & Brand<"prv"> | undefined
-@executor-js/sdk  FlatExecutor.accounts.provider: (input: Input<HttpApiEndpoint<"provider", "GET", "/v1/accounts/:account/provider", toCodecStringTree<Struct<{1}>>, toCodecStringTree<Struct<{2}>>, never, never, toCodecJson<typeof Provider>, toCodecJson<typeof AccountNotFound | typeof ProviderNotFound | typeof StorageError>, RequestRejection, never>>) => Effect<Provider, AccountNotFound | ProviderNotFound | StorageError, never>
-@executor-js/sdk  FlatExecutor.accounts.providers: (input: {1}) => Effect<ReadonlyArray<Provider>, StorageError, never>
-@executor-js/sdk  FlatExecutor.accounts.providers{1}.owner: string & Brand<"OwnerId">
-@executor-js/sdk  FlatExecutor.accounts.provider{1}.account: brand<String, "acc">
-@executor-js/sdk  FlatExecutor.accounts.provider{2}.owner: optional<brand<NonEmptyString, "OwnerId">>
-@executor-js/sdk  FlatExecutor.accounts.remove: (input: Input<HttpApiEndpoint<"remove", "DELETE", "/v1/accounts/:account", toCodecStringTree<Struct<typeof accountParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/account.ts>>, never, never, toCodecJson<Struct<{1}>>, toCodecJson<typeof AccountWebhooksActive | typeof AccountWorkflowsActive | typeof StorageError>, RequestRejection, never>>) => Effect<{2}, AccountWebhooksActive | AccountWorkflowsActive | StorageError, never>
-@executor-js/sdk  FlatExecutor.accounts.remove{1}.account: brand<String, "acc">
-@executor-js/sdk  FlatExecutor.accounts.remove{2}.account: string & Brand<"acc">
-@executor-js/sdk  FlatExecutor.accounts.revocation: (input: Input<HttpApiEndpoint<"revocation", "GET", "/v1/accounts/:account/revocation", toCodecStringTree<Struct<typeof accountParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/account.ts>>, never, never, toCodecJson<typeof AccountRevocation>, toCodecJson<typeof AccountNotFound | typeof CredentialsError | typeof StorageError>, RequestRejection, never>>) => Effect<AccountRevocation, AccountNotFound | CredentialsError | StorageError, never>
-@executor-js/sdk  FlatExecutor.accounts.signIn: (input: Input<HttpApiEndpoint<"signIn", "GET", "/v1/accounts/:account/sign-in", toCodecStringTree<Struct<typeof accountParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/account.ts>>, never, never, toCodecJson<typeof AccountSignIn>, toCodecJson<typeof AccountNotFound | typeof StorageError>, RequestRejection, never>>) => Effect<AccountSignIn, AccountNotFound | StorageError, never>
-@executor-js/sdk  FlatExecutor.accounts.update: (input: Input<HttpApiEndpoint<"update", "PATCH", "/v1/accounts/:account", toCodecStringTree<Struct<typeof accountParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/account.ts>>, toCodecJson<Struct<{1}>>, never, toCodecJson<typeof Account>, toCodecJson<typeof AccountNotFound | typeof StorageError>, RequestRejection, never>>) => Effect<Account, AccountNotFound | StorageError, never>
-@executor-js/sdk  FlatExecutor.accounts.update{1}.description: optional<NullOr<String>>
-@executor-js/sdk  FlatExecutor.accounts.update{1}.label: optional<String>
 @executor-js/sdk  FlatExecutor.accounts: object
+@executor-js/sdk  FlatExecutor.accounts: same shape as Executor@packages/sdk/src/contracts/executor.ts  type{1}.accounts{1}
 @executor-js/sdk  FlatExecutor.appData.mutate: (input: AppDataInput) => Effect<Json, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppDataFailed | AppDataNotFound | AppNotDeployed | AppNotFound | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | StorageError | VersionNotFound, never>
 @executor-js/sdk  FlatExecutor.appData.query: (input: AppDataInput) => Effect<Json, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppDataFailed | AppDataNotFound | AppNotDeployed | AppNotFound | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | StorageError | VersionNotFound, never>
 @executor-js/sdk  FlatExecutor.appData.subscribe: (input: AppDataInput) => Effect<Stream<{1}, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppDataFailed | AppDataNotFound | AppNotDeployed | AppNotFound | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | StorageError | VersionNotFound, never>, never, never>

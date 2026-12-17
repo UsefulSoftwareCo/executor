@@ -405,6 +405,33 @@ export const makeAccounts = (
         Effect.mapError(() => new StorageError()),
       );
     }).pipe(Effect.withSpan("sdk.accounts.providers")),
+  shownFields: (input: Parameters<Executor["accounts"]["shownFields"]>[0]) =>
+    Effect.gen(function* () {
+      const account = yield* ownedAccount(db, input);
+      const row = yield* query(() =>
+        db.findFirst("providers", { where: (b) => b("id", "=", account.provider) }),
+      );
+      if (row === null) return {};
+      const provider = yield* Schema.decodeUnknownEffect(Provider)(row).pipe(
+        Effect.mapError(() => new StorageError()),
+      );
+      const method = provider.definition.auth[account.method];
+      if (method?.type !== "secrets") return {};
+      const fields = yield* credentials
+        .decrypt(account.id, account.encryptedCredentials)
+        .pipe(Effect.option);
+      if (fields._tag === "None") return {};
+      return Object.fromEntries(
+        Object.entries(Redacted.value(fields.value)).filter(
+          (entry): entry is [string, string | number | boolean] => {
+            const [name, value] = entry;
+            if (method.raw?.includes(name)) return false;
+            if (typeof value === "string") return method.plain?.includes(name) === true;
+            return typeof value === "number" || typeof value === "boolean";
+          },
+        ),
+      );
+    }).pipe(Effect.withSpan("sdk.accounts.shownFields")),
   signIn: (input: Parameters<Executor["accounts"]["signIn"]>[0]) =>
     Effect.gen(function* () {
       const account = yield* ownedAccount(db, input);
