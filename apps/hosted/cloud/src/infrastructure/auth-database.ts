@@ -456,12 +456,12 @@ export const appSessionsPerCall = (
   );
   return HostedAppSessions.of({
     organization: (find) => Effect.flatMap(sessions, (live) => live.organization(find)),
-    access: (principal, target) =>
-      Effect.flatMap(sessions, (live) => live.access(principal, target)),
+    access: (parent, user, target) =>
+      Effect.flatMap(sessions, (live) => live.access(parent, user, target)),
     begin: (target, returnTo) => Effect.flatMap(sessions, (live) => live.begin(target, returnTo)),
     pending: (request) => Effect.flatMap(sessions, (live) => live.pending(request)),
-    grant: (request, target, principal) =>
-      Effect.flatMap(sessions, (live) => live.grant(request, target, principal)),
+    grant: (request, target, parent, user) =>
+      Effect.flatMap(sessions, (live) => live.grant(request, target, parent, user)),
     complete: (target, request, code, proof) =>
       Effect.flatMap(sessions, (live) => live.complete(target, request, code, proof)),
     current: (target, token) => Effect.flatMap(sessions, (live) => live.current(target, token)),

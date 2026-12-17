@@ -1,12 +1,12 @@
 diff --git a/scripts/typecheck.ts b/scripts/typecheck.ts
-index e4bd8ea7a9..2fabef456c 100644
+index a45afe3990..ab67d5a95e 100644
 --- a/scripts/typecheck.ts
 +++ b/scripts/typecheck.ts
-@@ -22,7 +22,6 @@ const projects: ReadonlyArray<Project> = [
+@@ -55,7 +55,6 @@ const projects: ReadonlyArray<Project> = [
    { path: "apps/local/web" },
    { path: "apps/marketing" },
    { path: "scripts/releases" },
 -  { path: "apps/docs" },
+   { path: "apps/mobile" },
  ];
  
- const override = process.env.TYPECHECK_CONCURRENCY;

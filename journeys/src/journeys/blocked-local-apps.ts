@@ -6,8 +6,10 @@ const on = (
   behaviors: ReadonlyArray<BehaviorId>,
 ): ReadonlyArray<Blocked> => behaviors.map((behavior) => ({ behavior, surface, seam }));
 
-const appPage =
-  "needs an app with a page: an authored ui/ page is built and served on the app's own *.localhost origin with its own sign-in; lab has no app with a page and the browser driver does not yet follow Open app into a new tab on another origin";
+const notDeployed =
+  "map and product disagree: in a browser on Local, an app whose active version has no ui/ page shows no Open app and says nothing; the app page passes This app's active version has no page. only as the reason on the desktop app's disabled Open app button (DesktopAppActions in packages/ui/src/implementation/dashboard/desktop-app.tsx), which a browser without the desktop app never draws";
+const followsDeploys =
+  "needs a signal for when an open app page has taken a deploy: the page learns of a new version only from a push on /_executor/version and then reloads itself, and no settle mark covers that push, so a journey can only wait for the new version's own text, and a change that stops the push leaves it waiting until the driver's hang detection instead of showing a different page";
 
 const gitHelper =
   "product defect: on Local, executor apps credential (the helper the Clone dialog and executor apps git tell you to configure) answers NotSignedIn, because it only knows hosted sign-ins; cloning works only with the API key as the password";
@@ -31,12 +33,8 @@ export const localAppsBlocked: ReadonlyArray<Blocked> = [
     surface: "local-web",
     seam: "map and product disagree: Local always installs the built-in Executor app and refuses to delete it, so a person never sees an empty Apps page on Local; a lab switch to start without it would prove a state the product cannot reach",
   },
-  ...on("local-web", appPage, [
-    "apps.app-ui/open-page",
-    "apps.app-ui/page-follows-deploys",
-    "apps.app-ui/not-deployed",
-    "apps.app-ui/ended-sign-in",
-  ]),
+  ...on("local-web", notDeployed, ["apps.app-ui/not-deployed"]),
+  ...on("local-web", followsDeploys, ["apps.app-ui/page-follows-deploys"]),
   { behavior: "apps.source/clone-with-git", surface: "local-web", seam: gitHelper },
   { behavior: "apps.source/push-does-not-deploy", surface: "local-web", seam: gitHelper },
   {

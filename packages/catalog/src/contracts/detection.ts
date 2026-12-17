@@ -3,7 +3,7 @@ import {
   AuthorizationServerSignal,
   OAuthClientRegistration,
   ResourceMetadataSignal,
-} from "@executor-js/sdk";
+} from "@executor-js/sdk/contracts";
 
 export const McpAnswer = Schema.Literals(["result", "error", "none"]);
 export type McpAnswer = typeof McpAnswer.Type;

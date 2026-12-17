@@ -63,14 +63,21 @@ import { Clock, Context, Effect, Exit, Layer, Option, Redacted, Schema, Stream }
 import { HttpApiBuilder } from "effect/http-api";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import {
+  AppSignInRefused,
   AppUiUnavailable,
   HostedAppRuntime,
   HostedAppSessions,
   HostedAppUiApi,
   type AppUiAddressInvalid,
+  type AppUiParent,
   type AppUiTarget,
 } from "../contracts/app-ui.ts";
-import { SessionAuthentication, CurrentUserId, type Principal } from "../contracts/auth.ts";
+import {
+  BearerAuthentication,
+  SessionAuthentication,
+  CurrentUserId,
+  Principal,
+} from "../contracts/auth.ts";
 import { HostedExecutor } from "../contracts/executor.ts";
 import {
   CurrentOrganization,
@@ -288,7 +295,7 @@ export const hostedAppUi = <R = never>(
         Effect.orDie,
       );
     });
-  const authorizeAttempt = (request: AppSignInId, principal: Principal) =>
+  const authorizeAttempt = (request: AppSignInId, parent: AppUiParent, user: Principal["userId"]) =>
     Effect.gen(function* () {
       const sessions = yield* HostedAppSessions;
       const attempt = yield* sessions.pending(request);
@@ -296,7 +303,7 @@ export const hostedAppUi = <R = never>(
         [
           sessions.organization({ id: attempt.organization }),
           loadApp(attempt),
-          sessions.access(principal, attempt),
+          sessions.access(parent, user, attempt),
         ],
         { concurrency: "unbounded" },
       );
@@ -308,11 +315,11 @@ export const hostedAppUi = <R = never>(
         return yield* new UiForbidden();
       yield* requireAppAccess(attempt.app, "use").pipe(
         Effect.provideService(CurrentOrganization, access),
-        Effect.provideService(CurrentUserId, principal.userId),
+        Effect.provideService(CurrentUserId, user),
         Effect.mapError(() => new UiForbidden()),
       );
       if (!isDeployed(app)) return yield* unavailable();
-      const code = yield* sessions.grant(request, attempt, principal);
+      const code = yield* sessions.grant(request, attempt, parent, user);
       return appSignInCallback(attempt.origin, request, Redacted.value(code));
     });
   const signInFailure = (error: { readonly _tag: string }): AppSignInFailure =>
@@ -334,7 +341,7 @@ export const hostedAppUi = <R = never>(
         const login = new URLSearchParams({ redirect: `/app-auth?request=${attempt.value}` });
         return appRedirect(`/login?${login}`);
       }
-      return yield* authorizeAttempt(attempt.value, principal).pipe(
+      return yield* authorizeAttempt(attempt.value, principal.sessionId, principal.userId).pipe(
         Effect.map(appRedirect),
         Effect.catch((error) =>
           Effect.succeed(
@@ -416,6 +423,30 @@ export const hostedAppUi = <R = never>(
               );
             });
           return yield* (appsHost === undefined ? todays : appsHost.icon(todays))(app);
+        }),
+      )
+      .handle("signIn", ({ payload }) =>
+        Effect.gen(function* () {
+          const request = yield* HttpServerRequest.HttpServerRequest;
+          const refused = (reason: AppSignInFailure) => new AppSignInRefused({ reason });
+          if (request.headers.authorization === undefined)
+            return yield* refuse("missing", refused("forbidden"));
+          const { organization } = yield* CurrentOrganization;
+          const bearer = yield* BearerAuthentication;
+          const caller = yield* bearer
+            .authenticate(new Headers(request.headers), organization)
+            .pipe(Effect.mapError(() => refused("forbidden")));
+          if (caller.grant === undefined || caller.access.organization !== organization)
+            return yield* refuse("bearer_not_allowed", refused("forbidden"));
+          const user = yield* Schema.decodeUnknownEffect(Principal.fields.userId)(
+            caller.userId,
+          ).pipe(Effect.mapError(() => refused("unavailable")));
+          const location = yield* authorizeAttempt(
+            payload.request,
+            { grant: caller.grant.id },
+            user,
+          ).pipe(Effect.mapError((error) => refused(signInFailure(error))));
+          return { location };
         }),
       ),
   ).pipe(Layer.provide(requestRejections));

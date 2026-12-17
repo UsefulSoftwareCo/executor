@@ -1,0 +1,23 @@
+→ GET /api/organizations/<organization>/apps/<id:1>/ui
+  authorization: Bearer <the client's OAuth access token>
+← 200
+  {
+    "status": "ready",
+    "url": "http://notes.executor.<loopback>",
+    "name": "Notes",
+    "icon": false,
+    "menuBar": false
+  }
+
+→ POST /api/organizations/<organization>/app-sign-ins
+  authorization: Bearer <the client's OAuth access token>
+  {
+    "request": "<id:2>"
+  }
+← 200
+(location is shown as <redacted>: the approved answer carries a one-time code for the web view's sign-in)
+(request is shown as an <id:N>: each sign-in attempt has a new random id)
+  {
+    "location": "<redacted>"
+  }
+

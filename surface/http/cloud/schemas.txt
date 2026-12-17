@@ -375,6 +375,10 @@ AppProviderFailedWithReference.upstream?|1.message?: string (maxLength 1024)
 AppProviderFailedWithReference.upstream?|1: closed object
 AppProviderFailedWithReference.version: string (pattern "^dpl_[\\s\\S]+$")
 AppProviderFailedWithReference: closed object
+AppSignInRefusedEncoded._tag: "AppSignInRefused"
+AppSignInRefusedEncoded.message: string
+AppSignInRefusedEncoded.reason: "ended" | "forbidden" | "unavailable"
+AppSignInRefusedEncoded: closed object
 AppSkillNotFoundEncoded._tag: "AppSkillNotFound"
 AppSkillNotFoundEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 AppSkillNotFoundEncoded.app: string (pattern "^app_[\\s\\S]+$")

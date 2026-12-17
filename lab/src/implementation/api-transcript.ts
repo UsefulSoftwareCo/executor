@@ -11,7 +11,7 @@ export interface ApiSecret {
 export interface ApiExchange {
   readonly method: string;
   readonly path: string;
-  readonly credential: string | undefined;
+  readonly credential: { readonly label: string; readonly scheme: "bearer" | "cookie" } | undefined;
   readonly headers: Readonly<Record<string, string>>;
   readonly requestText: string | undefined;
   readonly status: number;
@@ -179,9 +179,11 @@ export const exchangeLines = (
   secrets: ReadonlyArray<ApiSecret>,
 ) => [
   `→ ${exchange.method} ${normaliser.text(hideSecrets(exchange.path, secrets))}`,
-  exchange.credential === undefined
-    ? "  (no authorization header)"
-    : `  authorization: Bearer <${exchange.credential}>`,
+  ...(exchange.credential === undefined
+    ? ["  (no authorization header)"]
+    : exchange.credential.scheme === "cookie"
+      ? ["  (no authorization header)", `  cookie: <${exchange.credential.label}>`]
+      : [`  authorization: Bearer <${exchange.credential.label}>`]),
   ...Object.entries(exchange.headers).map(
     ([name, value]) => `  ${name}: ${normaliser.text(hideSecrets(value, secrets))}`,
   ),

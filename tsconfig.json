@@ -54,6 +54,7 @@
     "apps/marketing",
     "apps/docs",
     "packages/apps-next",
+    "apps/mobile",
     "**/dist",
     "**/.blume"
   ],

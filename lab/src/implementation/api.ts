@@ -87,7 +87,9 @@ export const openApi = (options: {
           ...requestOptions.headers,
           ...(credential === "none"
             ? {}
-            : { authorization: `Bearer ${Redacted.value(credential.value)}` }),
+            : credential.scheme === "cookie"
+              ? { cookie: Redacted.value(credential.value) }
+              : { authorization: `Bearer ${Redacted.value(credential.value)}` }),
         };
         const base = HttpClientRequest.make(method)(`${options.url}${target}`).pipe(
           HttpClientRequest.setHeaders(headers),
@@ -113,7 +115,10 @@ export const openApi = (options: {
         const exchange: ApiExchange = {
           method,
           path: target,
-          credential: credential === "none" ? undefined : credential.label,
+          credential:
+            credential === "none"
+              ? undefined
+              : { label: credential.label, scheme: credential.scheme ?? "bearer" },
           headers: requestOptions.headers ?? {},
           requestText,
           status: answered.status,

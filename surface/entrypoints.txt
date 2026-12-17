@@ -253,6 +253,7 @@ http cloud PATCH /api/organizations/:organization/apps/:app/schedules/:name/copi
 http cloud PATCH /api/organizations/:organization/groups/:group  organizations.groups
 http cloud PATCH /api/organizations/:organization/oauth-clients/:client  accounts.oauth-clients
 http cloud POST /api/:channel/submit  not a feature, telemetry: The analytics proxy and the browser error tunnel of the website and dashboard.
+http cloud POST /api/context/revoke  apps.app-ui
 http cloud POST /api/dashboard/batch  not a feature, internal: The dashboard batches its reads into one request here.
 http cloud POST /api/events/relay/:subscriptionId  automation.webhooks
 http cloud POST /api/internal/app-domains/drain  not a feature, internal: Controls the Worker's scheduled jobs and app-domain stack call with a shared secret.
@@ -266,6 +267,7 @@ http cloud POST /api/organizations/:organization/accounts/:account/health  accou
 http cloud POST /api/organizations/:organization/app-packages/labels  publishing.signed-packages
 http cloud POST /api/organizations/:organization/app-packages/publisher/domain  publishing.signed-packages
 http cloud POST /api/organizations/:organization/app-publications/unpublish  publishing.publish
+http cloud POST /api/organizations/:organization/app-sign-ins  apps.app-ui
 http cloud POST /api/organizations/:organization/apps  apps.create-app
 http cloud POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  accounts.connect-account
 http cloud POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/connections  accounts.connect-account
@@ -721,6 +723,7 @@ http self-host POST /_executor/api/query  apps.app-ui
 http self-host POST /_executor/api/subscribe  apps.app-ui
 http self-host POST /_executor/api/telemetry/logs  not a feature, telemetry: Browser telemetry an app's page sends.
 http self-host POST /_executor/api/telemetry/traces  not a feature, telemetry: Browser telemetry an app's page sends.
+http self-host POST /api/context/revoke  apps.app-ui
 http self-host POST /api/dashboard/batch  not a feature, internal: The dashboard batches its reads into one request here.
 http self-host POST /api/events/relay/:subscriptionId  automation.webhooks
 http self-host POST /api/mcp/approvals/:requestId  approvals.agent-approvals
@@ -729,6 +732,7 @@ http self-host POST /api/organizations/:organization/accounts/:account/health  a
 http self-host POST /api/organizations/:organization/app-packages/labels  publishing.signed-packages
 http self-host POST /api/organizations/:organization/app-packages/publisher/domain  publishing.signed-packages
 http self-host POST /api/organizations/:organization/app-publications/unpublish  publishing.publish
+http self-host POST /api/organizations/:organization/app-sign-ins  apps.app-ui
 http self-host POST /api/organizations/:organization/apps  apps.create-app
 http self-host POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  accounts.connect-account
 http self-host POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/connections  accounts.connect-account

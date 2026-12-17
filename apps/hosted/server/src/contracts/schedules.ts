@@ -11,7 +11,7 @@ import {
   ScheduleErrors,
   ScheduleId,
   type ScheduleAuthority,
-} from "@executor-js/sdk/core";
+} from "@executor-js/sdk/contracts";
 import {
   BrowserApprovalView,
   BrowserApprovalAcknowledgement,

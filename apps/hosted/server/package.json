@@ -21,6 +21,7 @@
     "./events": "./src/implementation/events.ts",
     "./app-ui": "./src/app-ui.ts",
     "./app-ui/contracts": "./src/contracts/app-ui.ts",
+    "./mobile/contracts": "./src/contracts/mobile.ts",
     "./provisioning": "./src/implementation/provisioning.ts",
     "./migrations": "./src/implementation/migrations.ts",
     "./organization-icon": "./src/contracts/organization-icon.ts",

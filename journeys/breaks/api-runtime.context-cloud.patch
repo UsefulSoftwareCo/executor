@@ -1,13 +1,13 @@
 diff --git a/apps/hosted/server/src/implementation/api.ts b/apps/hosted/server/src/implementation/api.ts
-index 8a6725ba7c..d4191c5217 100644
+index 37be9122e7..b77cb1f2cb 100644
 --- a/apps/hosted/server/src/implementation/api.ts
 +++ b/apps/hosted/server/src/implementation/api.ts
-@@ -60,7 +60,7 @@ const apiContext = HttpApiBuilder.group(HostedApi, "context", (handlers) =>
-         return {
-           organization: grant.access.organization,
-           slug: grant.organizationSlug,
--          role: grant.access.role,
-+          role: "member" as const,
-           gitOrigins: (yield* AppGitOrigins)(request),
-         };
-       }),
+@@ -68,7 +68,7 @@ const apiContext = HttpApiBuilder.group(HostedApi, "context", (handlers) =>
+           return {
+             organization: grant.access.organization,
+             slug: grant.organizationSlug,
+-            role: grant.access.role,
++            role: "member" as const,
+             gitOrigins: (yield* AppGitOrigins)(request),
+           };
+         }),

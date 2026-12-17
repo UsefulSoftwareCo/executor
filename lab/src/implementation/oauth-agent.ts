@@ -4,7 +4,7 @@ import type {
   OAuthClientInformationMixed,
   OAuthTokens,
 } from "@modelcontextprotocol/sdk/shared/auth.js";
-import { Deferred, Effect, Ref } from "effect";
+import { Deferred, Effect, Redacted, Ref } from "effect";
 import type { FileSystem, Path, Scope } from "effect";
 import {
   JourneyStepFailed,
@@ -12,6 +12,7 @@ import {
   type McpDriver,
   type OAuthAgent,
   type OAuthAgentReturn,
+  type OAuthAgentToken,
 } from "../contracts/journey.ts";
 import { scaled, scaledText } from "../contracts/time-scale.ts";
 import { openAgent } from "./agent.ts";
@@ -132,9 +133,9 @@ export const openOAuthAgent = (options: {
       return response;
     };
 
-    const authorizationUrl = (at?: string) =>
+    const authorizationUrl = (resourceUrl?: string) =>
       Effect.gen(function* () {
-        serverUrl = at ?? options.mcpUrl;
+        serverUrl = resourceUrl ?? options.mcpUrl;
         const started = yield* promise("register with Executor and ask to sign in", () =>
           auth(provider, { serverUrl, fetchFn: recordingFetch }),
         );
@@ -159,14 +160,10 @@ export const openOAuthAgent = (options: {
       }),
     );
 
-    const connect: Effect.Effect<
-      McpDriver,
-      JourneyStepFailed,
-      Scope.Scope | FileSystem.FileSystem | Path.Path
-    > = Effect.gen(function* () {
+    const exchanged = Effect.gen(function* () {
       const came = yield* answer;
       if (came.kind !== "code")
-        return yield* failed("connect with the code", `Executor refused: ${came.error}`);
+        return yield* failed("exchange the code for a token", `Executor refused: ${came.error}`);
       const finished = yield* promise("exchange the code for a token", () =>
         auth(provider, {
           serverUrl,
@@ -176,12 +173,33 @@ export const openOAuthAgent = (options: {
       );
       if (finished !== "AUTHORIZED")
         return yield* failed("exchange the code for a token", `the exchange ended ${finished}`);
+    });
+
+    const connect: Effect.Effect<
+      McpDriver,
+      JourneyStepFailed,
+      Scope.Scope | FileSystem.FileSystem | Path.Path
+    > = Effect.gen(function* () {
+      yield* exchanged;
       return yield* openAgent({
         mcpUrl: serverUrl,
         authProvider: provider,
         directory: options.directory,
         normaliser: options.normaliser,
       });
+    });
+
+    const token: Effect.Effect<OAuthAgentToken, JourneyStepFailed> = Effect.gen(function* () {
+      yield* exchanged;
+      if (tokens === undefined || client === undefined)
+        return yield* failed("exchange the code for a token", "Executor returned no token");
+      return {
+        credential: {
+          label: "the client's OAuth access token",
+          value: Redacted.make(tokens.access_token),
+        },
+        clientId: client.client_id,
+      };
     });
 
     const unauthorized = promise("try the MCP server without signing in", () =>
@@ -199,6 +217,7 @@ export const openOAuthAgent = (options: {
       authorizationUrl,
       returned: answer,
       connect,
+      token,
       unauthorized,
       exchanges: Ref.get(exchanges),
     };

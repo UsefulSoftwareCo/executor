@@ -22,7 +22,7 @@ import {
   HttpUrl,
   StorageError,
   publishingDomain,
-} from "@executor-js/sdk/core";
+} from "@executor-js/sdk/contracts";
 import {
   OrganizationIconUrl,
   OrganizationIconKey,

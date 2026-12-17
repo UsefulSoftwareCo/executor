@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 386
+- behaviors: 389
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -37,8 +37,8 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - claimed docs routes: 2
 - claimed marketing routes: 7
 - claimed local HTTP endpoints: 221
-- claimed Cloud HTTP endpoints: 199
-- claimed self-host HTTP endpoints: 151
+- claimed Cloud HTTP endpoints: 201
+- claimed self-host HTTP endpoints: 153
 - claimed CLI commands: 42
 - claimed MCP tools: 6
 - claimed IPC channels: 9
@@ -737,11 +737,17 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `cloud-api` 1 http: `POST /api/organizations/:organization/apps/:app/data/mutate`
 - reach `cloud-api` 1 http: `POST /api/organizations/:organization/apps/:app/data/query`
 - reach `cloud-api` 1 http: `POST /api/organizations/:organization/apps/:app/data/subscribe`
+- reach `cloud-api` 2: Open an app page in a native client's web view › Approve its sign-in with the client's OAuth token
+- reach `cloud-api` 2 http: `POST /api/context/revoke`
+- reach `cloud-api` 2 http: `POST /api/organizations/:organization/app-sign-ins`
 - reach `self-host-api` 1: Call the organization's HTTP API with a token
 - reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/ui`
 - reach `self-host-api` 1 http: `POST /api/organizations/:organization/apps/:app/data/mutate`
 - reach `self-host-api` 1 http: `POST /api/organizations/:organization/apps/:app/data/query`
 - reach `self-host-api` 1 http: `POST /api/organizations/:organization/apps/:app/data/subscribe`
+- reach `self-host-api` 2: Open an app page in a native client's web view › Approve its sign-in with the client's OAuth token
+- reach `self-host-api` 2 http: `POST /api/context/revoke`
+- reach `self-host-api` 2 http: `POST /api/organizations/:organization/app-sign-ins`
 - behavior `open-page` works: Open app opens the app's page in a new tab, signed in as you.
 - behavior `open-page` proof: The app's page loads and shows data from your linked accounts.
 - behavior `open-page` only on: `local-web`, `cloud-web`, `self-host-web`
@@ -763,6 +769,15 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `api-app-data` works: The app data endpoints run an app's own queries and mutations for a caller with access to the app.
 - behavior `api-app-data` proof: A mutation's change is returned by the next query.
 - behavior `api-app-data` only on: `local-api`, `cloud-api`, `self-host-api`
+- behavior `native-open` works: A native client approves an app page's sign-in with its OAuth token and loads the answer in the web view that asked.
+- behavior `native-open` proof: That web view shows the app page signed in, and another web view cannot use the answer.
+- behavior `native-open` only on: `cloud-api`, `self-host-api`
+- behavior `native-refused` refuses: An app sign-in approved with a browser session, an API key, a grant narrowed below full access, or a request already used is refused.
+- behavior `native-refused` proof: The approval answers 403 and the web view stays signed out of the app page.
+- behavior `native-refused` only on: `cloud-api`, `self-host-api`
+- behavior `native-sign-out` works: A native client signs out by revoking its own OAuth grant.
+- behavior `native-sign-out` proof: The revoked token can no longer approve an app sign-in.
+- behavior `native-sign-out` only on: `cloud-api`, `self-host-api`
 
 ## apps.browse-apps
 

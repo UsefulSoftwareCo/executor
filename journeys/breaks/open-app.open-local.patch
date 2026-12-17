@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/app-ui.ts b/apps/local/server/src/implementation/app-ui.ts
+index 0bb6aedbb5..029ad09f15 100644
+--- a/apps/local/server/src/implementation/app-ui.ts
++++ b/apps/local/server/src/implementation/app-ui.ts
+@@ -139,7 +139,7 @@ export const appUi = (
+       return {
+         app: app.id,
+         version: pinned,
+-        accounts,
++        accounts: {},
+         name: payload.name,
+         input: payload.input,
+       };

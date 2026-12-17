@@ -184,8 +184,19 @@ export type JourneyServices =
 
 type CheckpointId<J extends Journey> = J["checkpoints"][number]["id"];
 
-export interface JourneyWeb<J extends Journey> extends Omit<BrowserDriver, "checkpoint"> {
+export interface JourneyWebView<J extends Journey> extends Omit<BrowserDriver, "checkpoint"> {
   readonly checkpoint: (id: CheckpointId<J>) => Effect.Effect<string, unknown>;
+}
+
+export interface WebViewOptions {
+  readonly name: string;
+  readonly hands: (url: URL) => boolean;
+}
+
+export interface JourneyWeb<J extends Journey> extends JourneyWebView<J> {
+  readonly webView: (
+    options: WebViewOptions,
+  ) => Effect.Effect<JourneyWebView<J>, JourneyStepFailed, Scope.Scope>;
 }
 
 export interface JourneyContext<J extends Journey> {
@@ -718,25 +729,26 @@ const run = <J extends Journey>(
         declaration.personIn !== undefined
           ? yield* Effect.gen(function* () {
               const browser = yield* launchBrowser;
+              const reachable = besideProvider.map((started) => started.origin);
               const driver = yield* openBrowser({
                 browser,
                 directory,
                 stamp,
                 normaliser,
-                reachable: besideProvider.map((started) => started.origin),
+                reachable,
                 ...(hosted === undefined || declaration.provider === undefined
                   ? {}
                   : { product: hosted.url }),
               });
-              networkChanged = driver.networkChanged;
-              const checkpoint = (id: string) =>
+              const views: Array<Effect.Effect<ReadonlyArray<string>>> = [];
+              const checkpointOn = (shownOn: BrowserDriver) => (id: string) =>
                 Effect.gen(function* () {
                   const declared = declaration.checkpoints.find((entry) => entry.id === id);
                   if (declared === undefined)
                     return yield* Effect.die(
                       new Error(`${declaration.id} declares no checkpoint ${id}`),
                     );
-                  const shown = yield* driver.checkpoint(
+                  const shown = yield* shownOn.checkpoint(
                     id,
                     declared.behavior,
                     declared.unordered?.items,
@@ -760,7 +772,42 @@ const run = <J extends Journey>(
                   );
                   return shown.tree;
                 });
-              return { ...driver, checkpoint } satisfies JourneyWeb<J>;
+              const product = local?.url ?? hosted?.url;
+              const webView = (options: WebViewOptions) =>
+                Effect.gen(function* () {
+                  const view = yield* openBrowser({
+                    browser,
+                    directory: path.join(directory, "web-views", options.name),
+                    checkpoints: path.join(directory, evidenceFiles.checkpoints),
+                    stamp,
+                    normaliser,
+                    reachable,
+                    hands: options.hands,
+                    ...(product === undefined ? {} : { product }),
+                  });
+                  views.push(view.networkChanged);
+                  return {
+                    ...view,
+                    get page() {
+                      return view.page;
+                    },
+                    checkpoint: checkpointOn(view),
+                  } satisfies JourneyWebView<J>;
+                }).pipe(
+                  Effect.provideService(FileSystem.FileSystem, fs),
+                  Effect.provideService(Path.Path, path),
+                );
+              networkChanged = Effect.suspend(() =>
+                Effect.all([driver.networkChanged, ...views]).pipe(Effect.map((all) => all.flat())),
+              );
+              return {
+                ...driver,
+                get page() {
+                  return driver.page;
+                },
+                checkpoint: checkpointOn(driver),
+                webView,
+              } satisfies JourneyWeb<J>;
             })
           : undefined;
       const clientMcpUrl =
