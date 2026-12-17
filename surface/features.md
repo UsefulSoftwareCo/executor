@@ -18,14 +18,14 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 
 ## Counts
 
-- features: 81
-- behaviors: 434
+- features: 82
+- behaviors: 436
 - features on `local-web`: 35
 - features on `cloud-web`: 60
 - features on `self-host-web`: 54
 - features on `local-api`: 29
-- features on `cloud-api`: 28
-- features on `self-host-api`: 29
+- features on `cloud-api`: 29
+- features on `self-host-api`: 30
 - features on `desktop`: 10
 - features on `cli`: 20
 - features on `mcp`: 8
@@ -1662,6 +1662,26 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `server-not-running` fails: When the local server is not running, the page says to start it with executor or executor service start.
 - behavior `server-not-running` proof: The steps work once the server runs.
 - behavior `server-not-running` only on: `local-web`
+
+## connections.fork-archived-organization
+
+- title: Archived organization agent access
+- summary: An archived organization refuses agent connections, new and existing, until an owner unarchives it.
+- surfaces: `cloud-api`, `self-host-api`
+- reach `cloud-api` 1: Call the organization's HTTP API or MCP endpoint with a key, token or sign-in code
+- reach `cloud-api` 1 http: `* /api/auth/*`
+- reach `cloud-api` 1 http: `* /mcp`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/mcp-connections`
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/mcp-connections`
+- reach `self-host-api` 1: Call the organization's HTTP API or MCP endpoint with a key, token or sign-in code
+- reach `self-host-api` 1 http: `* /api/auth/*`
+- reach `self-host-api` 1 http: `* /mcp`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/mcp-connections`
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/mcp-connections`
+- behavior `refuses-agents` refuses: While an organization is archived, its API keys and MCP sign-ins stop working, and a new API key, saved MCP connection or CLI sign-in for it is refused, each saying the organization is archived.
+- behavior `refuses-agents` proof: The refusal names the organization as archived, and a signed-in browser still opens the organization.
+- behavior `unarchive-restores-agents` works: After an owner unarchives the organization, the same API keys and MCP sign-ins work again, and new keys, connections and CLI sign-ins are accepted.
+- behavior `unarchive-restores-agents` proof: The calls refused while archived now succeed.
 
 ## connections.legacy-urls
 

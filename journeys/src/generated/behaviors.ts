@@ -191,6 +191,8 @@ export const behaviorIds = [
   "connections.connect-assistant/custom-client",
   "connections.connect-assistant/per-assistant-steps",
   "connections.connect-assistant/server-not-running",
+  "connections.fork-archived-organization/refuses-agents",
+  "connections.fork-archived-organization/unarchive-restores-agents",
   "connections.legacy-urls/toolkit-url",
   "connections.legacy-urls/v1-url-connects",
   "connections.manage-connections/app-not-deployed",

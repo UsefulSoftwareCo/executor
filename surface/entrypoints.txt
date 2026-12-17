@@ -62,7 +62,7 @@ http cloud * /*  not a feature, internal: The edge host's fallback, which redire
 http cloud * /:selector/mcp  connections.legacy-urls
 http cloud * /:selector/mcp/toolkits/:toolkit  connections.legacy-urls
 http cloud * /api/:channel/*  not a feature, telemetry: The analytics proxy and the browser error tunnel of the website and dashboard.
-http cloud * /api/auth/*  connections.authorize-client, organizations.join-organization, organizations.members, organizations.organization-settings, profile.passkeys, profile.profile, profile.sessions, profile.tokens, sign-in.web-sign-in
+http cloud * /api/auth/*  connections.authorize-client, connections.fork-archived-organization, organizations.join-organization, organizations.members, organizations.organization-settings, profile.passkeys, profile.profile, profile.sessions, profile.tokens, sign-in.web-sign-in
 http cloud * /api/auth/callback  connections.legacy-urls
 http cloud * /api/auth/login  connections.legacy-urls
 http cloud * /api/auth/logout  connections.legacy-urls
@@ -78,7 +78,7 @@ http cloud * /api/file-links/*  not a feature, protocol: The signed download and
 http cloud * /api/organizations/:organization/:first/*  not a feature, internal: Hands a request for a path today's API does not serve to the new-format twin when the caller acts for an organisation named in EXECUTOR_APPS_PLATFORM_ORGANIZATIONS; every other request is answered not found, as before.
 http cloud * /api/webhooks/:appId/:subscriptionId  automation.webhooks
 http cloud * /dashboard/api/apps-host/*  not a feature, internal: Hands a request for a path today's API does not serve to the new-format twin when the caller acts for an organisation named in EXECUTOR_APPS_PLATFORM_ORGANIZATIONS; every other request is answered not found, as before.
-http cloud * /mcp  connections.authorize-client
+http cloud * /mcp  connections.authorize-client, connections.fork-archived-organization
 http cloud * /mcp/toolkits/:toolkit  connections.legacy-urls
 http cloud * /org/:organization/mcp  connections.authorize-client
 http cloud DELETE /api/organizations/:organization  organizations.delete-organization
@@ -191,7 +191,7 @@ http cloud GET /api/organizations/:organization/groups/:group  organizations.gro
 http cloud GET /api/organizations/:organization/icons/:key  organizations.organization-settings
 http cloud GET /api/organizations/:organization/inventory  accounts.browse-accounts, apps.browse-apps, organizations.setup
 http cloud GET /api/organizations/:organization/mcp-agents  connections.manage-connections
-http cloud GET /api/organizations/:organization/mcp-connections  connections.manage-connections, organizations.setup
+http cloud GET /api/organizations/:organization/mcp-connections  connections.fork-archived-organization, connections.manage-connections, organizations.setup
 http cloud GET /api/organizations/:organization/oauth-clients  accounts.oauth-clients
 http cloud GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  accounts.connect-oauth
 http cloud GET /api/organizations/:organization/removal  organizations.delete-organization
@@ -321,7 +321,7 @@ http cloud POST /api/organizations/:organization/files/upload-url  apps.fork-fil
 http cloud POST /api/organizations/:organization/groups  organizations.groups
 http cloud POST /api/organizations/:organization/icon  organizations.organization-settings
 http cloud POST /api/organizations/:organization/mcp-agents/:agent/revoke  connections.manage-connections
-http cloud POST /api/organizations/:organization/mcp-connections  connections.manage-connections
+http cloud POST /api/organizations/:organization/mcp-connections  connections.fork-archived-organization, connections.manage-connections
 http cloud POST /api/organizations/:organization/mcp-connections/:connection/revoke  connections.manage-connections
 http cloud POST /api/organizations/:organization/oauth-clients  accounts.oauth-clients
 http cloud POST /api/organizations/:organization/scheduled-runs/:run/approval  approvals.scheduled-run-approvals
@@ -629,10 +629,10 @@ http local PUT /dashboard/api/apps/:app/accounts/user/:requirement/:account  acc
 http local PUT /dashboard/api/apps/:app/webhook-sources/:account/config  automation.webhooks
 http local PUT /dashboard/api/mcp/connections/:connection  connections.manage-connections
 http local PUT /v1/apps/:app/webhook-sources/:account  automation.webhooks
-http self-host * /api/auth/*  connections.authorize-client, organizations.join-organization, organizations.members, organizations.organization-settings, profile.profile, profile.sessions, profile.tokens, sign-in.first-run-setup, sign-in.web-sign-in
+http self-host * /api/auth/*  connections.authorize-client, connections.fork-archived-organization, organizations.join-organization, organizations.members, organizations.organization-settings, profile.profile, profile.sessions, profile.tokens, sign-in.first-run-setup, sign-in.web-sign-in
 http self-host * /api/file-links/*  not a feature, protocol: The signed download and upload links a file's link endpoint mints, answered without any other credential; apps.fork-files is the feature.
 http self-host * /api/webhooks/:appId/:subscriptionId  automation.webhooks
-http self-host * /mcp  connections.authorize-client
+http self-host * /mcp  connections.authorize-client, connections.fork-archived-organization
 http self-host * /org/:organization/mcp  connections.authorize-client
 http self-host DELETE /api/organizations/:organization/accounts/:account  accounts.manage-account
 http self-host DELETE /api/organizations/:organization/app-packages/publisher/domain  publishing.signed-packages
@@ -729,7 +729,7 @@ http self-host GET /api/organizations/:organization/groups/:group  organizations
 http self-host GET /api/organizations/:organization/icons/:key  organizations.organization-settings
 http self-host GET /api/organizations/:organization/inventory  accounts.browse-accounts, apps.browse-apps, organizations.setup
 http self-host GET /api/organizations/:organization/mcp-agents  connections.manage-connections
-http self-host GET /api/organizations/:organization/mcp-connections  connections.manage-connections, organizations.setup
+http self-host GET /api/organizations/:organization/mcp-connections  connections.fork-archived-organization, connections.manage-connections, organizations.setup
 http self-host GET /api/organizations/:organization/oauth-clients  accounts.oauth-clients
 http self-host GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  accounts.connect-oauth
 http self-host GET /api/organizations/:organization/resources  apps.app-access
@@ -811,7 +811,7 @@ http self-host POST /api/organizations/:organization/files/upload-url  apps.fork
 http self-host POST /api/organizations/:organization/groups  organizations.groups
 http self-host POST /api/organizations/:organization/icon  organizations.organization-settings
 http self-host POST /api/organizations/:organization/mcp-agents/:agent/revoke  connections.manage-connections
-http self-host POST /api/organizations/:organization/mcp-connections  connections.manage-connections
+http self-host POST /api/organizations/:organization/mcp-connections  connections.fork-archived-organization, connections.manage-connections
 http self-host POST /api/organizations/:organization/mcp-connections/:connection/revoke  connections.manage-connections
 http self-host POST /api/organizations/:organization/oauth-clients  accounts.oauth-clients
 http self-host POST /api/organizations/:organization/scheduled-runs/:run/approval  approvals.scheduled-run-approvals

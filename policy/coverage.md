@@ -21,10 +21,10 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `skills`        | 14        | 2    | 11           | 0         | 1       |
 | `automation`    | 25        | 0    | 22           | 0         | 3       |
 | `approvals`     | 13        | 0    | 11           | 0         | 2       |
-| `connections`   | 21        | 0    | 16           | 0         | 5       |
+| `connections`   | 23        | 0    | 16           | 2         | 5       |
 | `activity`      | 24        | 0    | 21           | 0         | 3       |
 | `desktop`       | 33        | 0    | 0            | 0         | 33      |
-| all             | 434       | 12   | 283          | 13        | 126     |
+| all             | 436       | 12   | 283          | 15        | 126     |
 
 ## Entrypoints
 
@@ -792,6 +792,8 @@ The green result stands on 7 known defects. A test answers each one's smallest c
 - `connections.connect-assistant/copy-setup` (works; local-web, cloud-web, self-host-web): journey `connect-assistant.copy-setup (local-web)`, `hosted-connect-assistant.copy-cloud (cloud-web)`, `hosted-connect-assistant.copy-self-host (self-host-web)`
 - `connections.connect-assistant/custom-client` (works; local-web, cloud-web, self-host-web): journey `connect-assistant.steps (local-web)`, `hosted-connect-assistant.steps-cloud (cloud-web)`, `hosted-connect-assistant.steps-self-host (self-host-web)`
 - `connections.connect-assistant/server-not-running` (fails; local-web): neither
+- `connections.fork-archived-organization/refuses-agents` (refuses; cloud-api, self-host-api): test `hosted-archived-organization.refuses-agents-until-unarchived`
+- `connections.fork-archived-organization/unarchive-restores-agents` (works; cloud-api, self-host-api): test `hosted-archived-organization.refuses-agents-until-unarchived`
 - `connections.legacy-urls/v1-url-connects` (works; cloud-web): neither
 - `connections.legacy-urls/toolkit-url` (works; cloud-web): neither
 - `connections.manage-connections/create-connection` (works; local-web, cloud-web, self-host-web): journey `hosted-manage-connections.create-self-host (self-host-web)`, `manage-connections.create (local-web)`

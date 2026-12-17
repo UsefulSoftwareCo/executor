@@ -79,6 +79,7 @@ import { feature as forkTaskInsights } from "./activity/fork-task-insights.ts";
 import { feature as forkUsageInsights } from "./activity/fork-usage-insights.ts";
 import { feature as forkOwnCatalog } from "./publishing/fork-own-catalog.ts";
 import { feature as forkAppsSkills } from "./skills/fork-apps-skills.ts";
+import { feature as forkArchivedOrganization } from "./connections/fork-archived-organization.ts";
 import { feature as forkAccountMenu } from "./profile/fork-account-menu.ts";
 
 export const featureMap: FeatureMap = {
@@ -152,6 +153,7 @@ export const featureMap: FeatureMap = {
     connectionsLegacyUrls,
     connectionsManageConnections,
     connectionsStdio,
+    forkArchivedOrganization,
   ],
   activity: [activityToolCalls, forkTaskInsights, forkUsageInsights],
   desktop: [

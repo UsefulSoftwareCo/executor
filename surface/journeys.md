@@ -8,8 +8,8 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | `cloud-web`     | 251       | 152            | 93      | 6       |
 | `self-host-web` | 223       | 139            | 78      | 6       |
 | `local-api`     | 32        | 22             | 9       | 1       |
-| `cloud-api`     | 52        | 30             | 10      | 12      |
-| `self-host-api` | 40        | 30             | 9       | 1       |
+| `cloud-api`     | 54        | 30             | 10      | 14      |
+| `self-host-api` | 42        | 30             | 9       | 3       |
 | `desktop`       | 36        | 0              | 1       | 35      |
 | `cli`           | 86        | 69             | 14      | 3       |
 | `mcp`           | 27        | 25             | 2       | 0       |
@@ -704,6 +704,8 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `automation.schedules/api-run-now` (works): blocked: a client can only learn of the run by polling: on Cloud and self-host, run now answers with the schedule (activeRun null, nextAt moved) and no run id, and GET /scheduled-runs straight after lists nothing; the run is started later by the scheduler with no signal the API gives
 - `automation.webhooks/api-subscribe` (works): blocked: map and product disagree: the map says the API subscribes an app to a webhook and removes the subscription; on Cloud, POST /apps/:app/webhooks answers the subscription active at once and the app's Webhooks tab lists it (issues, active), and DELETE /apps/:app/webhooks/:subscription unregisters the hook at the service (the GitHub stand-in received DELETE /repos/admin/notes/hooks/1 and answered 204), but the subscription is kept: the DELETE answers it with status stopped and GET /apps/:app/webhooks still lists it as stopped. This is the same disagreement as automation.webhook-setup/remove, where after Confirm removal the Webhooks tab still lists the subscription as stopped; whether stopped counts as removed is the owner's to say
 - `automation.workflows/api-start` (works): journey `api-runtime.workflows-cloud`
+- `connections.fork-archived-organization/refuses-agents` (refuses): none
+- `connections.fork-archived-organization/unarchive-restores-agents` (works): none
 - `publishing.publish/api-publish` (works): journey `api-runtime.publish-cloud`
 - `publishing.signed-packages/atproto-reads` (works): none
 - `publishing.signed-packages/claim-custom-domain` (works): blocked: needs a public HTTPS domain whose /.well-known/atproto-did the Cloud under test fetches; Cloud fetches only public HTTPS origins and the lab has no stand-in domain it reaches, so verifying, refusing and removing a claimed domain are proven by the package registry's custom-domain invariants, which serve each domain's /.well-known/atproto-did from a stand-in HTTP client
@@ -759,6 +761,8 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `automation.schedules/api-run-now` (works): blocked: a client can only learn of the run by polling: on Cloud and self-host, run now answers with the schedule (activeRun null, nextAt moved) and no run id, and GET /scheduled-runs straight after lists nothing; the run is started later by the scheduler with no signal the API gives
 - `automation.webhooks/api-subscribe` (works): blocked: product gap: on self-host an app's own requests reach only public addresses, so the app cannot register a hook with, or call, a stand-in service; the only setting that lets them admits every private address. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does
 - `automation.workflows/api-start` (works): journey `api-runtime.workflows-self-host`
+- `connections.fork-archived-organization/refuses-agents` (refuses): none
+- `connections.fork-archived-organization/unarchive-restores-agents` (works): none
 - `publishing.fork-own-catalog/own-listings-only` (works): blocked: harness cannot reach it: the proof is a listing that exists only in the upstream registry and is not in the self-host server's own public registry, so a journey must make the upstream serve one. Self-host reads its upstream from EXECUTOR_REGISTRY_URL (apps/hosted/self-host/src/implementation/executor-services.ts), by default the public Executor registry, and journeys have no network beyond loopback: the container's lookup fails with a name-resolution error (logged as The upstream app catalog could not be checked for this name), so no upstream listing can exist. The lab has no stand-in for an upstream registry (lab/README.md lists the catalog feed for Local, an npm registry and OAuth providers), and the harness hands a self-host instance no EXECUTOR_REGISTRY_URL. Unblock with a registry stand-in the harness points a self-host instance at; the registry's own answers are already recorded in fork-catalog-skills.public-registry and fork-catalog-skills.unknown-listing
 - `publishing.fork-own-catalog/public-registry` (works): journey `fork-catalog-skills.public-registry`
 - `publishing.fork-own-catalog/unknown-listing` (refuses): journey `fork-catalog-skills.unknown-listing`

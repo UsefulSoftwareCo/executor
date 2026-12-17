@@ -9,6 +9,8 @@ export default {
       title:
         "an archived organization refuses its API key, its OAuth token, new API keys, new saved MCP connections and new CLI sign-ins by name, still opens in the browser, and accepts them all again once unarchived",
       verifies: [
+        "connections.fork-archived-organization/refuses-agents",
+        "connections.fork-archived-organization/unarchive-restores-agents",
         "http cloud GET /api/organizations/:organization/mcp-connections",
         "http cloud POST /api/organizations/:organization/mcp-connections",
         "http cloud * /api/auth/*",
