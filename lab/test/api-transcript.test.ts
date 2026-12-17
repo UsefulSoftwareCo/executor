@@ -59,7 +59,7 @@ tests(declarations, {
           const exchange = {
             method: "GET",
             path: at === "path" ? `/v1/apps?key=${key}` : "/v1/apps",
-            credential: "the server's API key",
+            credential: { label: "the server's API key", scheme: "bearer" as const },
             headers: at === "header" ? { "x-echo": key } : {},
             requestText: at === "request" ? JSON.stringify({ token: key, keep: key }) : undefined,
             status: 200,

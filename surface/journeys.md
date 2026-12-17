@@ -4,12 +4,12 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 
 | Surface         | Behaviors | With a journey | Blocked | Without |
 | --------------- | --------- | -------------- | ------- | ------- |
-| `local-web`     | 137       | 107            | 23      | 7       |
-| `cloud-web`     | 224       | 130            | 88      | 6       |
-| `self-host-web` | 196       | 115            | 75      | 6       |
+| `local-web`     | 137       | 109            | 21      | 7       |
+| `cloud-web`     | 224       | 132            | 86      | 6       |
+| `self-host-web` | 196       | 117            | 73      | 6       |
 | `local-api`     | 27        | 19             | 7       | 1       |
-| `cloud-api`     | 40        | 19             | 9       | 12      |
-| `self-host-api` | 25        | 17             | 7       | 1       |
+| `cloud-api`     | 43        | 22             | 9       | 12      |
+| `self-host-api` | 28        | 20             | 7       | 1       |
 | `desktop`       | 36        | 0              | 1       | 35      |
 | `cli`           | 78        | 62             | 13      | 3       |
 | `mcp`           | 26        | 23             | 2       | 1       |
@@ -67,10 +67,10 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.app-page/no-version-yet` (works): journey `app-page.no-version`
 - `apps.app-page/overview` (works): journey `app-page.overview`
 - `apps.app-page/unknown-app` (refuses): journey `app-page.unknown`
-- `apps.app-ui/ended-sign-in` (refuses): blocked: needs an app with a page: an authored ui/ page is built and served on the app's own *.localhost origin with its own sign-in; lab has no app with a page and the browser driver does not yet follow Open app into a new tab on another origin
-- `apps.app-ui/not-deployed` (refuses): blocked: needs an app with a page: an authored ui/ page is built and served on the app's own *.localhost origin with its own sign-in; lab has no app with a page and the browser driver does not yet follow Open app into a new tab on another origin
-- `apps.app-ui/open-page` (works): blocked: needs an app with a page: an authored ui/ page is built and served on the app's own *.localhost origin with its own sign-in; lab has no app with a page and the browser driver does not yet follow Open app into a new tab on another origin
-- `apps.app-ui/page-follows-deploys` (works): blocked: needs an app with a page: an authored ui/ page is built and served on the app's own *.localhost origin with its own sign-in; lab has no app with a page and the browser driver does not yet follow Open app into a new tab on another origin
+- `apps.app-ui/ended-sign-in` (refuses): journey `open-app.ended-local`
+- `apps.app-ui/not-deployed` (refuses): blocked: map and product disagree: in a browser on Local, an app whose active version has no ui/ page shows no Open app and says nothing; the app page passes This app's active version has no page. only as the reason on the desktop app's disabled Open app button (DesktopAppActions in packages/ui/src/implementation/dashboard/desktop-app.tsx), which a browser without the desktop app never draws
+- `apps.app-ui/open-page` (works): journey `open-app.open-local`
+- `apps.app-ui/page-follows-deploys` (works): blocked: needs a signal for when an open app page has taken a deploy: the page learns of a new version only from a push on /_executor/version and then reloads itself, and no settle mark covers that push, so a journey can only wait for the new version's own text, and a change that stops the push leaves it waiting until the driver's hang detection instead of showing a different page
 - `apps.browse-apps/empty` (works): blocked: map and product disagree: Local always installs the built-in Executor app and refuses to delete it, so a person never sees an empty Apps page on Local; a lab switch to start without it would prove a state the product cannot reach
 - `apps.browse-apps/list` (works): journey `browse-apps.web`
 - `apps.browse-apps/search` (works): journey `browse-apps.web`
@@ -219,10 +219,10 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.app-page/source-hidden-without-access` (refuses): journey `hosted-app.hidden-cloud`
 - `apps.app-page/unknown-app` (refuses): blocked: map and product disagree: opening an app id that does not exist in your own organisation shows Organization access denied (Your current membership or role does not allow this action) under a heading that stays Loading app, not that the app was not found
 - `apps.app-ui/domain-being-prepared` (fails): blocked: needs control of Cloud's app domain while it is still being prepared; the lab's Cloud has no stand-in for the step that prepares an app's domain
-- `apps.app-ui/ended-sign-in` (refuses): blocked: needs an app with an authored ui/ page, opened with Open app in a new tab on the app's own origin with its own sign-in; the browser driver does not follow Open app into a new tab on another origin
-- `apps.app-ui/not-deployed` (refuses): blocked: needs an app with an authored ui/ page, opened with Open app in a new tab on the app's own origin with its own sign-in; the browser driver does not follow Open app into a new tab on another origin
-- `apps.app-ui/open-page` (works): blocked: needs an app with an authored ui/ page, opened with Open app in a new tab on the app's own origin with its own sign-in; the browser driver does not follow Open app into a new tab on another origin
-- `apps.app-ui/page-follows-deploys` (works): blocked: needs an app with an authored ui/ page, opened with Open app in a new tab on the app's own origin with its own sign-in; the browser driver does not follow Open app into a new tab on another origin
+- `apps.app-ui/ended-sign-in` (refuses): journey `open-app.ended-cloud`
+- `apps.app-ui/not-deployed` (refuses): blocked: map and product disagree: in a browser on Cloud and self-host, an app with no active version, or whose active version has no ui/ page, shows no Open app and says nothing; OpenAppAction (apps/hosted/web/src/implementation/pages/app-sign-in.tsx) passes Deploy this app before opening its page. and This app's active version has no page. only as the reason on the desktop app's disabled Open app button (DesktopAppActions in packages/ui/src/implementation/dashboard/desktop-app.tsx), which a browser without the desktop app never draws
+- `apps.app-ui/open-page` (works): journey `open-app.open-cloud`
+- `apps.app-ui/page-follows-deploys` (works): blocked: needs a signal for when an open app page has taken a deploy: the page learns of a new version only from a push on /_executor/version and then reloads itself, and no settle mark covers that push, so a journey can only wait for the new version's own text, and a change that stops the push leaves it waiting until the driver's hang detection instead of showing a different page
 - `apps.browse-apps/empty` (works): blocked: product defect: a new Cloud organisation's Apps page reads as settled while its default Executor app is still waiting for its account, listing it as Needs account and later as Your Executor access (2 of 10 shuffled runs); the installing flag clears when the app exists, before its account lands
 - `apps.browse-apps/list` (works): blocked: product defect: a new Cloud organisation's Apps page reads as settled while its default Executor app is still waiting for its account, listing it as Needs account and later as Your Executor access (2 of 10 shuffled runs); the installing flag clears when the app exists, before its account lands
 - `apps.browse-apps/search` (works): blocked: product defect: a new Cloud organisation's Apps page reads as settled while its default Executor app is still waiting for its account, listing it as Needs account and later as Your Executor access (2 of 10 shuffled runs); the installing flag clears when the app exists, before its account lands
@@ -445,11 +445,11 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.app-page/overview` (works): journey `hosted-app.overview-self-host`
 - `apps.app-page/source-hidden-without-access` (refuses): journey `hosted-app.hidden-self-host`
 - `apps.app-page/unknown-app` (refuses): blocked: map and product disagree: opening an app id that does not exist in your own organisation shows Organization access denied (Your current membership or role does not allow this action) under a heading that stays Loading app, not that the app was not found
-- `apps.app-ui/ended-sign-in` (refuses): blocked: needs an app with an authored ui/ page, opened with Open app in a new tab on the app's own origin with its own sign-in; the browser driver does not follow Open app into a new tab on another origin
+- `apps.app-ui/ended-sign-in` (refuses): journey `open-app.ended-self-host`
 - `apps.app-ui/no-app-domain` (refuses): blocked: needs a self-host server on an origin that is not localhost and has no EXECUTOR_APP_UI_BASE_URL; the journeys serve self-host on localhost, where it always derives an app domain
-- `apps.app-ui/not-deployed` (refuses): blocked: needs an app with an authored ui/ page, opened with Open app in a new tab on the app's own origin with its own sign-in; the browser driver does not follow Open app into a new tab on another origin
-- `apps.app-ui/open-page` (works): blocked: needs an app with an authored ui/ page, opened with Open app in a new tab on the app's own origin with its own sign-in; the browser driver does not follow Open app into a new tab on another origin
-- `apps.app-ui/page-follows-deploys` (works): blocked: needs an app with an authored ui/ page, opened with Open app in a new tab on the app's own origin with its own sign-in; the browser driver does not follow Open app into a new tab on another origin
+- `apps.app-ui/not-deployed` (refuses): blocked: map and product disagree: in a browser on Cloud and self-host, an app with no active version, or whose active version has no ui/ page, shows no Open app and says nothing; OpenAppAction (apps/hosted/web/src/implementation/pages/app-sign-in.tsx) passes Deploy this app before opening its page. and This app's active version has no page. only as the reason on the desktop app's disabled Open app button (DesktopAppActions in packages/ui/src/implementation/dashboard/desktop-app.tsx), which a browser without the desktop app never draws
+- `apps.app-ui/open-page` (works): journey `open-app.open-self-host`
+- `apps.app-ui/page-follows-deploys` (works): blocked: needs a signal for when an open app page has taken a deploy: the page learns of a new version only from a push on /_executor/version and then reloads itself, and no settle mark covers that push, so a journey can only wait for the new version's own text, and a change that stops the push leaves it waiting until the driver's hang detection instead of showing a different page
 - `apps.browse-apps/empty` (works): blocked: product defect: right after first-run setup, self-host's Apps page can load and read as settled with No apps available and no Installing app status while the organisation's default Executor app is still being installed (the app exists before its access record, and the install flag is false once it exists), and the page does not update when it lands (1 of 10 shuffled runs); its list and search are the default app's card, so they need the npm registry stand-in and meet this window
 - `apps.browse-apps/list` (works): blocked: product defect: right after first-run setup, self-host's Apps page can load and read as settled with No apps available and no Installing app status while the organisation's default Executor app is still being installed (the app exists before its access record, and the install flag is false once it exists), and the page does not update when it lands (1 of 10 shuffled runs); its list and search are the default app's card, so they need the npm registry stand-in and meet this window
 - `apps.browse-apps/search` (works): blocked: product defect: right after first-run setup, self-host's Apps page can load and read as settled with No apps available and no Installing app status while the organisation's default Executor app is still being installed (the app exists before its access record, and the install flag is false once it exists), and the page does not update when it lands (1 of 10 shuffled runs); its list and search are the default app's card, so they need the npm registry stand-in and meet this window
@@ -624,6 +624,9 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `approvals.scheduled-run-approvals/api-answer` (works): blocked: a client can only learn of the run by polling: on Cloud and self-host, run now answers with the schedule (activeRun null, nextAt moved) and no run id, and GET /scheduled-runs straight after lists nothing; the run is started later by the scheduler with no signal the API gives
 - `apps.app-page/api-get` (works): blocked: map and product disagree: the map says an unknown app id answers AppNotFound, but Cloud and self-host answer 403 OrganizationForbidden (Your current membership or role does not allow this action in this organization) for an app id that is not in the token's own organization, the same answer as for an organization the person does not belong to; the web page shows the same refusal
 - `apps.app-ui/api-app-data` (works): journey `api-runtime.data-cloud`
+- `apps.app-ui/native-open` (works): journey `native-app-page.open-cloud`
+- `apps.app-ui/native-refused` (refuses): journey `native-app-page.refused-cloud`
+- `apps.app-ui/native-sign-out` (works): journey `native-app-page.sign-out-cloud`
 - `apps.browse-apps/api-list` (works): journey `api-apps.list-cloud`
 - `apps.create-app/api-create` (works): journey `api-apps.create-cloud`
 - `apps.delete-app/api-delete` (works): journey `api-apps.delete-cloud`
@@ -667,6 +670,9 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `approvals.scheduled-run-approvals/api-answer` (works): blocked: a client can only learn of the run by polling: on Cloud and self-host, run now answers with the schedule (activeRun null, nextAt moved) and no run id, and GET /scheduled-runs straight after lists nothing; the run is started later by the scheduler with no signal the API gives
 - `apps.app-page/api-get` (works): blocked: map and product disagree: the map says an unknown app id answers AppNotFound, but Cloud and self-host answer 403 OrganizationForbidden (Your current membership or role does not allow this action in this organization) for an app id that is not in the token's own organization, the same answer as for an organization the person does not belong to; the web page shows the same refusal
 - `apps.app-ui/api-app-data` (works): journey `api-runtime.data-self-host`
+- `apps.app-ui/native-open` (works): journey `native-app-page.open-self-host`
+- `apps.app-ui/native-refused` (refuses): journey `native-app-page.refused-self-host`
+- `apps.app-ui/native-sign-out` (works): journey `native-app-page.sign-out-self-host`
 - `apps.browse-apps/api-list` (works): journey `api-apps.list-self-host`
 - `apps.create-app/api-create` (works): journey `api-apps.create-self-host`
 - `apps.delete-app/api-delete` (works): journey `api-apps.delete-self-host`

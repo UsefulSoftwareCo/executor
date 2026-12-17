@@ -137,10 +137,13 @@ export const checkJourneys = (
       journey.client !== undefined &&
       !(
         (journey.instance === "local" && journey.surface === "local-web") ||
-        (hosted && isWebSurface(journey.surface))
+        (hosted && isWebSurface(journey.surface)) ||
+        (hosted && isApiSurface(journey.surface) && journey.browser !== undefined)
       )
     )
-      problem("an OAuth MCP client signs in through the Local or a hosted dashboard");
+      problem(
+        "an OAuth client signs in through the Local or a hosted dashboard, so it needs a browser journey or a hosted API journey that names its dashboard",
+      );
     if (journey.limits !== undefined && journey.instance !== "local")
       problem("lower execute limits are settings of a Local instance");
     if (journey.catalog !== undefined && journey.instance !== "local")

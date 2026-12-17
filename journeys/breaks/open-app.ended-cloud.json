@@ -1,0 +1,4 @@
+{
+  "fails": "ended",
+  "why": "An ended sign-in attempt is reported as an unavailable app page, so the page no longer says to open the app URL again."
+}

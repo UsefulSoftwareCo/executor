@@ -5,7 +5,7 @@ import {
   ApprovalRequestId,
   ToolName,
   ToolPending,
-} from "@executor-js/sdk/core";
+} from "@executor-js/sdk/contracts";
 import { FormElicitation } from "apps/contracts";
 export const ElicitationRequestId = Schema.String.pipe(
   Schema.check(Schema.isPattern(/^elc_[\s\S]+$/u)),

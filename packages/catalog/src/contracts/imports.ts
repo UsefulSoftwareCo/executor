@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { AppName, HttpUrl } from "@executor-js/sdk";
+import { AppName, HttpUrl } from "@executor-js/sdk/contracts";
 
 export const ImportUrl = HttpUrl.check(
   Schema.makeFilter(

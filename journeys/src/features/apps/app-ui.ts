@@ -37,6 +37,13 @@ export const feature: Feature = {
         orgApi("POST", "/apps/:app/data/subscribe"),
       ],
     ),
+    ...hostedApi(
+      [
+        "Open an app page in a native client's web view",
+        "Approve its sign-in with the client's OAuth token",
+      ],
+      [orgApi("POST", "/app-sign-ins"), http("POST", "/api/context/revoke")],
+    ),
     reach(
       "local-web",
       ["Open app", "The app's page loads and reads its data"],
@@ -114,6 +121,30 @@ export const feature: Feature = {
         "The app data endpoints run an app's own queries and mutations for a caller with access to the app.",
       proof: "A mutation's change is returned by the next query.",
       surfaces: ["local-api", "cloud-api", "self-host-api"],
+    },
+    {
+      id: "native-open",
+      outcome: "works",
+      observed:
+        "A native client approves an app page's sign-in with its OAuth token and loads the answer in the web view that asked.",
+      proof:
+        "That web view shows the app page signed in, and another web view cannot use the answer.",
+      surfaces: ["cloud-api", "self-host-api"],
+    },
+    {
+      id: "native-refused",
+      outcome: "refuses",
+      observed:
+        "An app sign-in approved with a browser session, an API key, a grant narrowed below full access, or a request already used is refused.",
+      proof: "The approval answers 403 and the web view stays signed out of the app page.",
+      surfaces: ["cloud-api", "self-host-api"],
+    },
+    {
+      id: "native-sign-out",
+      outcome: "works",
+      observed: "A native client signs out by revoking its own OAuth grant.",
+      proof: "The revoked token can no longer approve an app sign-in.",
+      surfaces: ["cloud-api", "self-host-api"],
     },
   ],
 };

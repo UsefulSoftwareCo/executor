@@ -1,4 +1,4 @@
-import { AccountId, AppId, ToolName, type ToolSearchScope } from "@executor-js/sdk/core";
+import { AccountId, AppId, ToolName, type ToolSearchScope } from "@executor-js/sdk/contracts";
 import { Match, Schema } from "effect";
 
 export const Action = Schema.Literals(["discover", "read", "run", "manage", "data"]);

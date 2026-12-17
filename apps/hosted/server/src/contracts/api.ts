@@ -2,6 +2,7 @@ import { HostedAppAccounts } from "./app-accounts.ts";
 import { HostedResourceAccess } from "./resource-access.ts";
 import { HostedOAuthClients } from "./oauth-clients.ts";
 import { HostedSchedules } from "./schedules.ts";
+import { HostedContext } from "./context.ts";
 import { HostedAppAccess, HostedAppManagementApi, HostedFrameworkApi } from "./app-management.ts";
 export { HostedAppManagementApi } from "./app-management.ts";
 import { CatalogListing, CatalogQuery } from "@executor-js/catalog/contracts";
@@ -10,20 +11,8 @@ import { Context, Schema } from "effect";
 import { HostedGroups } from "./groups.ts";
 import { HostedMcpConnections } from "./mcp-connections.ts";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
-import {
-  AuthenticationUnavailable,
-  BrowserSessionOnly,
-  RequireBrowserSession,
-  Unauthorized,
-  Viewer,
-} from "./auth.ts";
-import {
-  HostedOrganization,
-  OrganizationForbidden,
-  OrganizationId,
-  OrganizationRole,
-  RequireOrganization,
-} from "./organization.ts";
+import { BrowserSessionOnly, RequireBrowserSession, Viewer } from "./auth.ts";
+import { HostedOrganization, RequireOrganization } from "./organization.ts";
 import { HostedApps } from "./apps.ts";
 import { HostedAccounts, HostedOAuthCallbacks } from "./accounts.ts";
 import { HostedAppData } from "./app-data.ts";
@@ -182,19 +171,7 @@ export const HostedApi = HttpApi.make("executor-hosted")
     HostedFeedback,
     HostedToolCalls,
   )
-  .add(
-    HttpApiGroup.make("context").add(
-      HttpApiEndpoint.get("get", "/api/context", {
-        success: Schema.Struct({
-          organization: OrganizationId,
-          slug: Schema.NonEmptyString,
-          role: OrganizationRole,
-          gitOrigins: Schema.NonEmptyArray(Schema.String),
-        }),
-        error: [Unauthorized, OrganizationForbidden, AuthenticationUnavailable],
-      }).annotate(OpenApi.Override, { security: [{ oauth: ["executor"] }] }),
-    ),
-  )
+  .add(HostedContext)
   .add(HttpApiGroup.make("health").add(HttpApiEndpoint.get("get", "/health", { success: Health })))
   .add(
     HttpApiGroup.make("viewer")

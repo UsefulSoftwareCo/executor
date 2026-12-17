@@ -22,6 +22,7 @@
     "apps/marketing",
     "apps/docs",
     "apps/cli",
+    "apps/mobile",
     "ci",
     "journeys",
     "lab",

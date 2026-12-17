@@ -7,7 +7,7 @@ import type {
   OrganizationMemberId,
   OrganizationReference,
 } from "./organization.ts";
-import { CurrentActor } from "@executor-js/sdk/core";
+import { CurrentActor } from "@executor-js/sdk/contracts";
 import { Context, Effect, Schema } from "effect";
 import { HttpApiMiddleware } from "effect/http-api";
 import type { OrganizationId, OrganizationRole, OrganizationForbidden } from "./organization.ts";

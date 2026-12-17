@@ -56,6 +56,7 @@ const projects: ReadonlyArray<Project> = [
   { path: "apps/marketing" },
   { path: "scripts/releases" },
   { path: "apps/docs" },
+  { path: "apps/mobile" },
 ];
 
 const override = process.env.TYPECHECK_CONCURRENCY;

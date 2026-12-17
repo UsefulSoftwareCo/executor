@@ -101,7 +101,8 @@
         "PackageRegistryErrorEncoded": "the 400 PackageRegistryError the signed package version operations answer, including skill listing and version record size refusals",
         "RegistryErrorEncoded": "the existing registry error, now including skill listing and version record size refusals",
         "PublicationIssueEncoded": "the existing publication readiness issue, now including the skill file, path or metadata budget to repair",
-        "FullListingNameRequiredEncoded": "the 400 FullListingNameRequired is gone with wire revision 0: every supported client states full package names, so unpublish no longer refuses a short name"
+        "FullListingNameRequiredEncoded": "the 400 FullListingNameRequired is gone with wire revision 0: every supported client states full package names, so unpublish no longer refuses a short name",
+        "AppSignInRefusedEncoded": "the 403 AppSignInRefused a native client's app sign-in answers when its request has ended, its token cannot sign in to the app page, or the sign-in cannot finish"
       },
       "operations": [
         "delete /api/organizations/{organization}/apps/{app}/accounts/app/{requirement}/{account}",
@@ -156,7 +157,9 @@
         "get /api/organizations/{organization}/app-packages/resolve",
         "post /api/organizations/{organization}/app-packages/labels",
         "post /api/organizations/{organization}/app-packages/publisher/domain",
-        "post /api/organizations/{organization}/apps/{app}/package-versions"
+        "post /api/organizations/{organization}/apps/{app}/package-versions",
+        "post /api/context/revoke",
+        "post /api/organizations/{organization}/app-sign-ins"
       ],
       "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base",
       "fields": [
@@ -205,7 +208,8 @@
         "PackageRegistryErrorEncoded": "the 400 PackageRegistryError the signed package version operations answer, including skill listing and version record size refusals",
         "RegistryErrorEncoded": "the existing registry error, now including skill listing and version record size refusals",
         "PublicationIssueEncoded": "the existing publication readiness issue, now including the skill file, path or metadata budget to repair",
-        "FullListingNameRequiredEncoded": "the 400 FullListingNameRequired is gone with wire revision 0: every supported client states full package names, so unpublish no longer refuses a short name"
+        "FullListingNameRequiredEncoded": "the 400 FullListingNameRequired is gone with wire revision 0: every supported client states full package names, so unpublish no longer refuses a short name",
+        "AppSignInRefusedEncoded": "the 403 AppSignInRefused a native client's app sign-in answers when its request has ended, its token cannot sign in to the app page, or the sign-in cannot finish"
       },
       "operations": [
         "delete /api/organizations/{organization}/apps/{app}/accounts/app/{requirement}/{account}",
@@ -262,7 +266,9 @@
         "post /api/organizations/{organization}/apps/{app}/package-versions",
         "get /api/organizations/{organization}/setup",
         "get /api/organizations/{organization}/setup/gate",
-        "post /api/onboarding/create"
+        "post /api/onboarding/create",
+        "post /api/context/revoke",
+        "post /api/organizations/{organization}/app-sign-ins"
       ],
       "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base",
       "fields": [
@@ -1272,6 +1278,7 @@
         "get /api/organizations/{organization}/tool-calls": "de7d7074f31f90966d8b3a9a0000acfae5e1e70af5af0652ea6cbfa4b7b91e06",
         "get /api/organizations/{organization}/tool-calls/filters": "e889e91d7e2f938f708fac6b3804db7c7470214339d69e1ab4faaa08217a7b9c",
         "get /api/context": "521766f071bff8d0a92e48e49c8d3c007a5553f141fdf6adf549c537032d1688",
+        "post /api/context/revoke": "6a0c6beee10d1b68e4db58147fc7de5cc0b38ff96f5f7339cd62907739a0cdf7",
         "get /health": "4e6a21db70504ce4da40109f12604732d24ddf028d824138eabaf3e71a407cd6",
         "get /api/viewer": "0d69ff551818325184c7178db0f686efbaa6282bdbcf68e2bc82f71f65ff7933",
         "get /api/catalog": "f2b7f9990c730051b329f720b09a7674da394fcd86418a066fdbc07e73c882cf",
@@ -1302,20 +1309,22 @@
         "get /api/organizations/{organization}/framework/search": "44e4ffe237b5feb36c72200c673227fafd7066013f74f17d4940f82ad4687b75",
         "get /api/organizations/{organization}/framework/describe": "e96493c6186e28004443a2ce69867b85fa9efe98c26866fb3202d0f2e47b7a22",
         "get /api/organizations/{organization}/apps/{app}/ui": "f27a95491e0d0b43b6f2bd0ee65179e3c915e8673ecc5027911bfb2bc63e5fb5",
-        "get /api/organizations/{organization}/apps/{app}/icon": "448a1161be46ac2192e49e4190b354f91b0939e450c137e6452c41ab9e890138"
+        "get /api/organizations/{organization}/apps/{app}/icon": "448a1161be46ac2192e49e4190b354f91b0939e450c137e6452c41ab9e890138",
+        "post /api/organizations/{organization}/app-sign-ins": "2fe1fb00db42d1da0c4c6b76189afbaa2768460adae72563201d23401aa0c69f"
       },
       "schemas": {
         "RequestInvalidEncoded": "5f245edadc1d4055dad90bddd275608a45d144ed23982b2a7cdc27510ec37430",
-        "UnauthorizedEncoded": "a2ac46de848fd1077f6fe21c6d6ab02defe3a35ee67a0875f5df50b4e7f81ca2",
         "AuthenticationUnavailableEncoded": "7480dc07de1e41bccbdd76d42b4ccc2a834d7c3bfa2983f62f0be05f4cfcebb2",
+        "UnauthorizedEncoded": "a2ac46de848fd1077f6fe21c6d6ab02defe3a35ee67a0875f5df50b4e7f81ca2",
+        "ForbiddenEncoded": "3510398b178862d784705bf272c677139c4f22c81a0828fbbb2cb0db86ce7c65",
+        "AppSignInRefusedEncoded": "57393962b92782e814999bc62c223f9bc06fa0a0c6013bc16ce3b1d8d7460542",
+        "OrganizationForbiddenEncoded": "3093f71eb6ed0cee5589da2c895aac0892a0a75c54aa8cc9bb7647c82d8671cc",
         "AppUiUnavailableEncoded": "9df6545a80ba3bf7e4e529be4910ea29f78c6eec488058420b557f6366a8602c",
         "AppUiAddressInvalidEncoded": "7035db5a8717023dee6e445ae437d3681effbc0571bc4a8d29eea4834158c9b0",
         "AppNotDeployedEncoded": "8c5997e638571039ad935611281c636d869f7f7f7a609f8c427dd6944e97056a",
         "VersionNotFoundEncoded": "d63ecea33b4bc2f64aaa041e3f7b7762d2cc875737f8f48cf9f8f63e9d0f7f57",
         "AppNotFoundEncoded": "5c6a78083c64ac368f9470f3513e2750d222552ccb7be2fee7705f4ab87c673d",
         "StorageErrorEncoded": "334e3b39f7e1bb1aecc52060fd2dad2c8fe769d23ef9409abf5ac974982715cf",
-        "ForbiddenEncoded": "3510398b178862d784705bf272c677139c4f22c81a0828fbbb2cb0db86ce7c65",
-        "OrganizationForbiddenEncoded": "3093f71eb6ed0cee5589da2c895aac0892a0a75c54aa8cc9bb7647c82d8671cc",
         "FrameworkVersionMismatchEncoded": "426a064afd94ccd772837f2b55cddfe445fd5aed5d834457eeb067d5df2cda4c",
         "BuildMemoryExceededEncoded": "e4df3b172de97f6b9020628e99b0d85b08106855f2f6de86f1cb5619b835c8ac",
         "VersionBuildFailedEncoded": "a4998d8378a9816fe47040c993937f65dab56b62d95832ad89db22194857fbe0",
@@ -1543,6 +1552,7 @@
         "get /api/organizations/{organization}/tool-calls": "de7d7074f31f90966d8b3a9a0000acfae5e1e70af5af0652ea6cbfa4b7b91e06",
         "get /api/organizations/{organization}/tool-calls/filters": "e889e91d7e2f938f708fac6b3804db7c7470214339d69e1ab4faaa08217a7b9c",
         "get /api/context": "521766f071bff8d0a92e48e49c8d3c007a5553f141fdf6adf549c537032d1688",
+        "post /api/context/revoke": "6a0c6beee10d1b68e4db58147fc7de5cc0b38ff96f5f7339cd62907739a0cdf7",
         "get /health": "4e6a21db70504ce4da40109f12604732d24ddf028d824138eabaf3e71a407cd6",
         "get /api/viewer": "0d69ff551818325184c7178db0f686efbaa6282bdbcf68e2bc82f71f65ff7933",
         "get /api/catalog": "f2b7f9990c730051b329f720b09a7674da394fcd86418a066fdbc07e73c882cf",
@@ -1574,6 +1584,7 @@
         "get /api/organizations/{organization}/framework/describe": "e96493c6186e28004443a2ce69867b85fa9efe98c26866fb3202d0f2e47b7a22",
         "get /api/organizations/{organization}/apps/{app}/ui": "f27a95491e0d0b43b6f2bd0ee65179e3c915e8673ecc5027911bfb2bc63e5fb5",
         "get /api/organizations/{organization}/apps/{app}/icon": "448a1161be46ac2192e49e4190b354f91b0939e450c137e6452c41ab9e890138",
+        "post /api/organizations/{organization}/app-sign-ins": "2fe1fb00db42d1da0c4c6b76189afbaa2768460adae72563201d23401aa0c69f",
         "get /api/organizations/{organization}/billing": "b612c6591b92a5c823e5d1aba2d8702df3d1abe8ba7d1c785069a775356fc29d",
         "get /api/organizations/{organization}/billing/member-limit": "1c4c92fb6480ad468ae2ad7d14d37b0589ae0474de153a615db371154f3705c6",
         "post /api/organizations/{organization}/billing/checkout": "2a05f06cc05455e5911afdae6d2cdd349145d734a5a3c3473bdf05572d57b9d7",
@@ -1604,6 +1615,7 @@
         "TeamDetailsInvalidEncoded": "14b90c35a3d822f4d1892ddbea4a0ebca28f0c095ad00147c9be3db6e51acc0a",
         "BillingUnavailableEncoded": "b4efce14a47efcc0be0559f3473f351151a518d31535c0c5cea17d6bfb68dc90",
         "BillingPlanUnavailableEncoded": "572559d4156538ef030f5676842ae32ce39b6a4812896838d408a2b44a90bbfd",
+        "AppSignInRefusedEncoded": "57393962b92782e814999bc62c223f9bc06fa0a0c6013bc16ce3b1d8d7460542",
         "AppUiUnavailableEncoded": "9df6545a80ba3bf7e4e529be4910ea29f78c6eec488058420b557f6366a8602c",
         "AppUiAddressInvalidEncoded": "7035db5a8717023dee6e445ae437d3681effbc0571bc4a8d29eea4834158c9b0",
         "AppNotDeployedEncoded": "8c5997e638571039ad935611281c636d869f7f7f7a609f8c427dd6944e97056a",

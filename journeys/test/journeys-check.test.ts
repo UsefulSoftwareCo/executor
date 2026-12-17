@@ -14,6 +14,7 @@ const baseIds = [
   "cli-sign-in.approved-cloud",
   "groups.manage-cloud",
   "api-apps.create-cloud",
+  "api-runtime.context-cloud",
 ] as const;
 type BaseId = (typeof baseIds)[number];
 
@@ -148,7 +149,13 @@ const rows: ReadonlyArray<Row> = [
     rule: "an OAuth client off a Local or hosted dashboard",
     journey: "browse-apps.cli",
     change: (journey) => ({ ...journey, client: "oauth" }),
-    refusal: "an OAuth MCP client signs in through the Local or a hosted dashboard",
+    refusal: "an OAuth client signs in through the Local or a hosted dashboard",
+  },
+  {
+    rule: "an OAuth client on a hosted API journey that names no dashboard",
+    journey: "api-runtime.context-cloud",
+    change: (journey) => ({ ...journey, client: "oauth" }),
+    refusal: "an OAuth client signs in through the Local or a hosted dashboard",
   },
   {
     rule: "execute limits outside Local",

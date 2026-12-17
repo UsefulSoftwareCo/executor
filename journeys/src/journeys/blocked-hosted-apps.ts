@@ -12,8 +12,10 @@ const mcpServerEgress =
   "product gap: on self-host an MCP server app's tools are listed by the app's own request to the server, and an app on self-host may reach only public addresses: creating an app from the MCP server stand-in's address makes its Tools tab say Tools could not be loaded, with The app threw NetworkRefused (private_address): Executor refused a request to the stand-in: apps on this instance can reach only public addresses, and it is a private, loopback or internal address. The request was not sent. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does";
 const copyPrompt =
   "map and product disagree: on Cloud and self-host no skill has a Copy prompt; the only Copy prompt is on the No skills yet panel of an app with no skills, where it copies a prompt to add skills to the app (and is disabled for someone who cannot edit it), not one that points an agent at a skill (evidence: the No skills yet panel in packages/ui/src/implementation/dashboard/app-skills.tsx, the only Copy prompt in the Skills tab)";
-const appPage =
-  "needs an app with an authored ui/ page, opened with Open app in a new tab on the app's own origin with its own sign-in; the browser driver does not follow Open app into a new tab on another origin";
+const notDeployed =
+  "map and product disagree: in a browser on Cloud and self-host, an app with no active version, or whose active version has no ui/ page, shows no Open app and says nothing; OpenAppAction (apps/hosted/web/src/implementation/pages/app-sign-in.tsx) passes Deploy this app before opening its page. and This app's active version has no page. only as the reason on the desktop app's disabled Open app button (DesktopAppActions in packages/ui/src/implementation/dashboard/desktop-app.tsx), which a browser without the desktop app never draws";
+const followsDeploys =
+  "needs a signal for when an open app page has taken a deploy: the page learns of a new version only from a push on /_executor/version and then reloads itself, and no settle mark covers that push, so a journey can only wait for the new version's own text, and a change that stops the push leaves it waiting until the driver's hang detection instead of showing a different page";
 const cloudAppDomain =
   "needs control of Cloud's app domain while it is still being prepared; the lab's Cloud has no stand-in for the step that prepares an app's domain";
 const selfHostAppDomain =
@@ -97,12 +99,8 @@ export const hostedAppsBlocked: ReadonlyArray<Blocked> = [
     "apps.add-from-mcp-server/server-sign-in",
   ]),
   ...both(copyPrompt, ["skills.read-skills/copy-prompt"]),
-  ...both(appPage, [
-    "apps.app-ui/open-page",
-    "apps.app-ui/page-follows-deploys",
-    "apps.app-ui/not-deployed",
-    "apps.app-ui/ended-sign-in",
-  ]),
+  ...both(notDeployed, ["apps.app-ui/not-deployed"]),
+  ...both(followsDeploys, ["apps.app-ui/page-follows-deploys"]),
   ...on("cloud-web", cloudAppDomain, ["apps.app-ui/domain-being-prepared"]),
   ...on("self-host-web", selfHostAppDomain, ["apps.app-ui/no-app-domain"]),
   ...on("cloud-web", backgroundRegistration, [

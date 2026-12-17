@@ -37,6 +37,9 @@ export const isLoopbackHost = (host: string) => {
   );
 };
 
+const loopbackName = (host: string) =>
+  host.toLowerCase().endsWith(".localhost") ? "localhost" : host;
+
 export const egressAdmits = (host: string, port: string | number, sockets: ReadonlySet<string>) =>
   isLoopbackHost(host) || sockets.has(`${host.replace(/^\[|\]$/g, "")}:${String(port)}`);
 
@@ -92,7 +95,8 @@ export const installEgressGuard = () => {
   } as typeof net.Socket.prototype.connect;
   const realLookup = dns.lookup;
   const guardedLookup = function (hostname: string, ...rest: Array<unknown>) {
-    if (isLoopbackHost(hostname)) return Reflect.apply(realLookup, dns, [hostname, ...rest]);
+    if (isLoopbackHost(hostname))
+      return Reflect.apply(realLookup, dns, [loopbackName(hostname), ...rest]);
     record(`dns://${hostname}`, "dns", new Error().stack);
     const callback = rest.at(-1);
     if (typeof callback === "function")
@@ -102,7 +106,7 @@ export const installEgressGuard = () => {
   const realPromisesLookup = dns.promises.lookup;
   dns.promises.lookup = ((hostname: string, ...rest: Array<unknown>) => {
     if (isLoopbackHost(hostname))
-      return Reflect.apply(realPromisesLookup, dns.promises, [hostname, ...rest]);
+      return Reflect.apply(realPromisesLookup, dns.promises, [loopbackName(hostname), ...rest]);
     record(`dns://${hostname}`, "dns", new Error().stack);
     return Promise.reject(new EgressDenied(`dns://${hostname}`));
   }) as typeof dns.promises.lookup;
