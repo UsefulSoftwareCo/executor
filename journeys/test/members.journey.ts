@@ -8,7 +8,7 @@ import { organizationAccess } from "./support/people.ts";
 for (const declaration of [invite.selfHost])
   journey(declaration, ({ web, hosted }) =>
     Effect.gen(function* () {
-      yield* openOrganizationSettings(web, hosted);
+      yield* openOrganizationSettings(web, hosted, "members");
       yield* web.act("invite ada@example.com as an Admin", async (page) => {
         await page.getByRole("button", { name: "Add member" }).click();
         const dialog = page.getByRole("dialog", { name: "Add member" });
@@ -44,7 +44,7 @@ for (const declaration of [invite.selfHost])
 journey(removeSelfHost, ({ web, hosted }) =>
   Effect.gen(function* () {
     const member = yield* hosted.invitee(yield* hosted.invite("member"), { join: true });
-    yield* openOrganizationSettings(web, hosted);
+    yield* openOrganizationSettings(web, hosted, "members");
     yield* web.act("see the member", (page) =>
       page.getByRole("row", { name: /Lab Member/u }).waitFor(),
     );

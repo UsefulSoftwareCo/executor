@@ -99,7 +99,7 @@ Personal workspace  -> Deleted, with everything in it
 Team workspace      -> You leave; your personal accounts there are deleted
 ```
 
-If that user is instead the only owner of a team workspace with two members, the **Delete account** button stays disabled with a **Settings** link to `/org/<slug>/organization`, and direct removal requests fail with `UserRemovalBlocked`.
+If that user is instead the only owner of a team workspace with two members, the **Delete account** button stays disabled with a **Settings** link to `/org/<slug>/settings`, and direct removal requests fail with `UserRemovalBlocked`.
 
 ## Limits
 

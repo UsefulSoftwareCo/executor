@@ -3,7 +3,7 @@ title: Members and roles
 description: "Invite people to an Executor organization, assign Member or Admin roles, remove members, and understand the Free plan's three-member limit."
 ---
 
-An organization's **Members** list controls who belongs to your workspace and what they can manage. From **Settings** (`/org/<slug>/organization`), owners and admins click **Add member** to invite teammates, change a member's role between **Member** and **Admin**, or remove people who no longer need access.
+An organization's **Members** list controls who belongs to your workspace and what they can manage. From **Settings** (`/org/<slug>/settings`), owners and admins click **Add member** to invite teammates, change a member's role between **Member** and **Admin**, or remove people who no longer need access.
 
 Available on **Self-host** and **Cloud**. Local Executor runs for one person on one machine and has no organizations or members.
 
@@ -42,7 +42,7 @@ Link metadata includes saved health when available. App editors can also see any
 
 ## Invite a member
 
-Open **Settings** (`/org/<slug>/organization`) and go to the **Members** card. Owners and admins can use **Add member** and see pending invitations. Regular members see **Add member** disabled and do not see pending invitations.
+Open **Settings** (`/org/<slug>/settings`) and go to the **Members** card. Owners and admins can use **Add member** and see pending invitations. Regular members see **Add member** disabled and do not see pending invitations.
 
 ### Cloud
 

@@ -2,8 +2,11 @@
   - /url: "#main"
 - complementary:
   - link "executor":
-    - /url: /org/no-such-organization/apps
+    - /url: /org/no-such-organization
+  - button "Search"
   - navigation "Main navigation":
+    - link "Home":
+      - /url: /org/no-such-organization
     - link "Apps":
       - /url: /org/no-such-organization/apps
     - link "Connections":
@@ -12,18 +15,20 @@
       - /url: /org/no-such-organization/accounts
     - link "Approvals":
       - /url: /org/no-such-organization/approvals
+    - link "Files":
+      - /url: /org/no-such-organization/files
     - link "Groups":
       - /url: /org/no-such-organization/groups
     - link "Activity":
       - /url: /org/no-such-organization/activity
     - link "Settings":
-      - /url: /org/no-such-organization/organization
+      - /url: /org/no-such-organization/settings
   - link "Docs":
-    - /url: https://executor.sh/docs/
-  - link "Feedback":
-    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+    - /url: https://github.com/ashutoshpw/executor/tree/v2/apps/docs/
+  - link "Source repository":
+    - /url: https://github.com/ashutoshpw/executor
   - link "Star on GitHub":
-    - /url: https://github.com/UsefulSoftwareCo/executor
+    - /url: https://github.com/ashutoshpw/executor
   - button "Retry organization"
   - 'button "Account: Lab Administrator"': Lab Administrator
 - main:

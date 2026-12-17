@@ -24,7 +24,7 @@
     - link "Tasks":
       - /url: /org/executor/tasks
     - link "Settings":
-      - /url: /org/executor/organization
+      - /url: /org/executor/settings
   - link "Docs":
     - /url: https://github.com/ashutoshpw/executor/tree/v2/apps/docs/
   - link "Source repository":

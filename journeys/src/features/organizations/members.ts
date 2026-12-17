@@ -9,7 +9,7 @@ export const feature: Feature = {
   reaches: [
     ...hosted(
       ["Sidebar", "Settings", "Members", "Add member"],
-      [orgRoute("/organization"), http("*", "/api/auth/*")],
+      [orgRoute("/settings"), http("*", "/api/auth/*")],
     ),
     reach(
       "cloud-web",

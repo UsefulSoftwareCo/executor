@@ -25,7 +25,7 @@ export const feature: Feature = {
     reach(
       "cloud-web",
       ["Sidebar", "Settings", "Publishing identity"],
-      [orgRoute("/organization"), ...publisherEndpoints],
+      [orgRoute("/settings"), ...publisherEndpoints],
     ),
     reach(
       "cli",

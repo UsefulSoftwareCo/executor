@@ -38,7 +38,7 @@ table. On Executor Cloud, a bare `/apps` is the marketing site, not the
 dashboard.
 
 The slug is the organization's `slug`, shown on the organization page
-(`/org/<slug>/organization`) and as the segment after `/org/` in any dashboard
+(`/org/<slug>/settings`) and as the segment after `/org/` in any dashboard
 URL you are already on. For an app's own page, the `appUi.location` tool returns
 `https://<app>.<org-slug>.executor.website` on upstream Executor Cloud, which is the app's UI and
 not its dashboard page.
@@ -57,7 +57,7 @@ not its dashboard page.
 | Files | `/files` |
 | Groups | `/groups`, and `/groups/<groupId>` for one group |
 | API keys | `/api-keys` |
-| Members and settings | `/organization` |
+| Members and settings | `/settings` |
 | A webhook subscription | `/webhooks/<appId>/<subscriptionId>` |
 | Billing (Cloud only) | `/billing` |
 

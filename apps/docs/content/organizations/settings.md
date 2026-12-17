@@ -3,13 +3,13 @@ title: Organization settings
 description: "Rename an organization, change its URL slug or icon, switch between organizations, create another on Cloud, or permanently delete one."
 ---
 
-**Organization settings** (`/org/<slug>/organization`, opened from **Settings** in the sidebar) lets owners and admins update an organization's **Organization name**, **Organization icon**, and **Organization URL** (slug), and lets Cloud owners permanently **Delete organization**. You can switch organizations from the sidebar switcher without affecting active MCP connections.
+**Organization settings** (`/org/<slug>/settings`, opened from **Settings** in the sidebar) lets owners and admins update an organization's **Organization name**, **Organization icon**, and **Organization URL** (slug), and lets Cloud owners permanently **Delete organization**. You can switch organizations from the sidebar switcher without affecting active MCP connections.
 
 Available on **Self-host** and **Cloud**. Creating additional organizations and deleting an organization are available on **Cloud** only. Local Executor has no organizations.
 
 **Prerequisites:** Updating the organization name, icon, or URL requires the **owner** or **admin** role. Deleting an organization on **Cloud** requires the **owner** role in a signed-in browser session (API keys cannot delete an organization).
 
-**You'll know it worked when:** After clicking **Save** on a setting card, the updated name or icon appears in the sidebar switcher, or your browser navigates to the new `/org/<new-slug>/organization` URL.
+**You'll know it worked when:** After clicking **Save** on a setting card, the updated name or icon appears in the sidebar switcher, or your browser navigates to the new `/org/<new-slug>/settings` URL.
 
 ## Update name, icon, or URL slug
 
@@ -17,7 +17,7 @@ These steps are the same on **Cloud** and **Self-host**. Regular **members** see
 
 ### Organization name
 
-1. Open **Settings** (`/org/<slug>/organization`).
+1. Open **Settings** (`/org/<slug>/settings`).
 2. Edit the **Organization name** field (non-blank, up to 120 characters).
 3. Click **Save**.
 
@@ -55,7 +55,7 @@ On Cloud, creating your first team opens **Connect your assistant**, followed by
 
 On Cloud, only an organization **Owner** can preview deletion. To start deletion directly, the owner must also be signed in through a browser.
 
-1. Open **Settings** (`/org/<slug>/organization`) and scroll to the **Delete organization** card. Review the app and account counts shown there.
+1. Open **Settings** (`/org/<slug>/settings`) and scroll to the **Delete organization** card. Review the app and account counts shown there.
 2. Click **Delete organization**.
 3. In the confirmation dialog, type the organization's exact slug into **Confirm organization URL**.
 4. Click **Delete organization** to confirm.

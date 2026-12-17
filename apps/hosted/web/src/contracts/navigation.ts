@@ -161,7 +161,7 @@ export function hostedPageTitle(
   if (root !== "org" || page === undefined) return "Organizations";
   if (extraPages[page] !== undefined) return extraPages[page];
   if (page === "setup") return item === "assistant" ? "Continue in your agent" : "Connect accounts";
-  if (page === "organization") return "Settings";
+  if (page === "settings") return "Settings";
   if (page === "approvals") return item ? "Review request" : "Approvals";
   if (page === "groups") return item ? "Group" : "Groups";
   if (page === "activity") return "Activity";

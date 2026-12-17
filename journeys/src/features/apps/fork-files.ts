@@ -40,7 +40,7 @@ export const feature: Feature = {
         orgApi("DELETE", "/files/:handle"),
       ],
     ),
-    ...hosted(["Sidebar", "Settings", "Files", "Blob"], [orgRoute("/organization"), ...lifetime]),
+    ...hosted(["Sidebar", "Settings", "Files", "Blob"], [orgRoute("/settings"), ...lifetime]),
     ...hostedApi(
       ["Call the organization's HTTP API with a token"],
       [...hostedFileTransfer, ...hostedFileList, ...lifetime],

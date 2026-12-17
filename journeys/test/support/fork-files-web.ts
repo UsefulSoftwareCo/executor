@@ -179,9 +179,5 @@ export const openFiles = (web: Web, person: HostedVisitor, search = "") =>
 
 export const openOrganizationTab = (web: Web, person: HostedVisitor, tab: string) =>
   Effect.gen(function* () {
-    yield* openSignedIn(
-      web,
-      person,
-      `/org/${person.organization?.slug ?? ""}/organization?tab=${tab}`,
-    );
+    yield* openSignedIn(web, person, `/org/${person.organization?.slug ?? ""}/settings?tab=${tab}`);
   });

@@ -127,7 +127,7 @@ export function FilesPage({
       <p className="mt-4 text-[13px] text-muted-foreground">
         Files expire after the lifetime set in{" "}
         <Link
-          to="/org/$organizationSlug/organization"
+          to="/org/$organizationSlug/settings"
           params={{ organizationSlug: slug }}
           search={{ tab: "files" }}
           className="underline underline-offset-2"

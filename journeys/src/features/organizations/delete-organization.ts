@@ -9,7 +9,7 @@ export const feature: Feature = {
     reach(
       "cloud-web",
       ["Sidebar", "Settings", "Delete organization", "Confirm organization URL"],
-      [orgRoute("/organization"), orgApi("GET", "/removal"), orgApi("DELETE", "")],
+      [orgRoute("/settings"), orgApi("GET", "/removal"), orgApi("DELETE", "")],
     ),
   ],
   behaviors: [

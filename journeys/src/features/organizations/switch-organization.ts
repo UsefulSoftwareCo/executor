@@ -17,7 +17,7 @@ export const feature: Feature = {
     {
       id: "switch",
       outcome: "works",
-      observed: "Choosing another organization opens its Apps page.",
+      observed: "Choosing another organization opens its Home page.",
       proof: "The address names the chosen organization and its apps are listed.",
     },
     {

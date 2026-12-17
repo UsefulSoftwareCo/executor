@@ -21,7 +21,7 @@ export const switchCloud = {
   id: "switch-organization.switch-cloud",
   feature: "organizations.switch-organization",
   surface: "cloud-web",
-  title: "On Cloud, choosing another organization in the switcher opens its Apps page",
+  title: "On Cloud, choosing another organization in the switcher opens its Home page",
   instance: "cloud",
   person: "signed-in",
   proves: ["organizations.switch-organization/switch"],

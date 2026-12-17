@@ -144,7 +144,7 @@ export function PagePending({
       />
     );
   if (page === "accounts" && item === undefined) return <InventoryPageSkeleton kind="accounts" />;
-  if (page === "organization")
+  if (page === "settings")
     return (
       <OrganizationSettingsPending
         tab={parseOrganizationSearch(search).tab}

@@ -22,7 +22,7 @@
     - link "Activity":
       - /url: /org/executor/activity
     - link "Settings":
-      - /url: /org/executor/organization
+      - /url: /org/executor/settings
   - link "Docs":
     - /url: https://github.com/ashutoshpw/executor/tree/v2/apps/docs/
   - link "Source repository":
@@ -44,5 +44,5 @@
   - paragraph:
     - text: Files expire after the lifetime set in
     - link "organization settings":
-      - /url: /org/executor/organization?tab=files
+      - /url: /org/executor/settings?tab=files
     - text: .

@@ -447,7 +447,7 @@ function InsightsSettingsLink() {
   const { slug } = useOrganizationRoute();
   return (
     <Link
-      to="/org/$organizationSlug/organization"
+      to="/org/$organizationSlug/settings"
       params={{ organizationSlug: slug }}
       search={{ tab: "task-insights" }}
       className="underline underline-offset-2"

@@ -2,8 +2,11 @@
   - /url: "#main"
 - complementary:
   - link "executor":
-    - /url: /org/second-<unique>/apps
+    - /url: /org/second-<unique>
+  - button "Search"
   - navigation "Main navigation":
+    - link "Home":
+      - /url: /org/second-<unique>
     - link "Apps":
       - /url: /org/second-<unique>/apps
     - link "Connections":
@@ -12,20 +15,24 @@
       - /url: /org/second-<unique>/accounts
     - link "Approvals":
       - /url: /org/second-<unique>/approvals
+    - link "Files":
+      - /url: /org/second-<unique>/files
     - link "Groups":
       - /url: /org/second-<unique>/groups
     - link "Activity":
       - /url: /org/second-<unique>/activity
+    - link "Tasks":
+      - /url: /org/second-<unique>/tasks
     - link "Billing":
       - /url: /org/second-<unique>/billing
     - link "Settings":
-      - /url: /org/second-<unique>/organization
+      - /url: /org/second-<unique>/settings
   - link "Docs":
     - /url: http://<loopback>/docs/
-  - link "Feedback":
-    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Source repository":
+    - /url: https://github.com/ashutoshpw/executor
   - link "Star on GitHub":
-    - /url: https://github.com/UsefulSoftwareCo/executor
+    - /url: https://github.com/ashutoshpw/executor
   - button "Get support"
   - 'button "Organization: Second <unique>"': Second <unique>
   - 'button "Account: <person>"': <person>

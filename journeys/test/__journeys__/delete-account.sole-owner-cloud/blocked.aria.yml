@@ -46,7 +46,7 @@
     - listitem:
       - text: <team> You are its only owner. Delete it first
       - link "Settings":
-        - /url: /org/<team-slug>/organization
+        - /url: /org/<team-slug>/settings
   - button "Delete account" [disabled]
   - paragraph: This cannot be undone.
 - tooltip "Delete the organizations you are the only owner of first.":

@@ -72,7 +72,7 @@ function Consequences({ preview }: { readonly preview: UserRemovalPreview }) {
           {organization.outcome === "blocked" && (
             <Button variant="outline" size="sm" asChild>
               <Link
-                to="/org/$organizationSlug/organization"
+                to="/org/$organizationSlug/settings"
                 params={{ organizationSlug: organization.slug }}
               >
                 Settings

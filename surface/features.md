@@ -442,7 +442,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `cloud-web` 1 http: `GET /api/organizations/:organization/tasks`
 - reach `cloud-web` 1 http: `GET /api/organizations/:organization/tasks/detail`
 - reach `cloud-web` 2: Sidebar › Settings › Task insights
-- reach `cloud-web` 2 web-route: `/org/$organizationSlug/organization`
+- reach `cloud-web` 2 web-route: `/org/$organizationSlug/settings`
 - reach `cloud-web` 2 http: `GET /api/organizations/:organization/task-insights-settings`
 - reach `cloud-web` 2 http: `PUT /api/organizations/:organization/task-insights-settings`
 - reach `self-host-web` 1: Sidebar › Tasks › A task
@@ -450,7 +450,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `self-host-web` 1 http: `GET /api/organizations/:organization/tasks`
 - reach `self-host-web` 1 http: `GET /api/organizations/:organization/tasks/detail`
 - reach `self-host-web` 2: Sidebar › Settings › Task insights
-- reach `self-host-web` 2 web-route: `/org/$organizationSlug/organization`
+- reach `self-host-web` 2 web-route: `/org/$organizationSlug/settings`
 - reach `self-host-web` 2 http: `GET /api/organizations/:organization/task-insights-settings`
 - reach `self-host-web` 2 http: `PUT /api/organizations/:organization/task-insights-settings`
 - reach `cloud-api` 1: Call the organization's HTTP API with a token
@@ -1095,7 +1095,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `cloud-web` 1 http: `GET /api/organizations/:organization/files/:handle/details`
 - reach `cloud-web` 1 http: `POST /api/organizations/:organization/files/:handle/download-url`
 - reach `cloud-web` 2: Sidebar › Settings › Files › Blob
-- reach `cloud-web` 2 web-route: `/org/$organizationSlug/organization`
+- reach `cloud-web` 2 web-route: `/org/$organizationSlug/settings`
 - reach `cloud-web` 2 http: `GET /api/organizations/:organization/blob-settings`
 - reach `cloud-web` 2 http: `PUT /api/organizations/:organization/blob-settings`
 - reach `self-host-web` 1: Sidebar › Files › A file › Preview, Download, Delete
@@ -1105,7 +1105,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `self-host-web` 1 http: `GET /api/organizations/:organization/files/:handle/details`
 - reach `self-host-web` 1 http: `POST /api/organizations/:organization/files/:handle/download-url`
 - reach `self-host-web` 2: Sidebar › Settings › Files › Blob
-- reach `self-host-web` 2 web-route: `/org/$organizationSlug/organization`
+- reach `self-host-web` 2 web-route: `/org/$organizationSlug/settings`
 - reach `self-host-web` 2 http: `GET /api/organizations/:organization/blob-settings`
 - reach `self-host-web` 2 http: `PUT /api/organizations/:organization/blob-settings`
 - reach `local-api` 1: Call the local HTTP API with the server's API key
@@ -1578,7 +1578,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - summary: See the organization's plan, change it, and manage payment, on Executor Cloud only.
 - surfaces: `cloud-web`
 - reach `cloud-web` 1: Sidebar › Settings › Open billing
-- reach `cloud-web` 1 web-route: `/org/$organizationSlug/organization`
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/settings`
 - reach `cloud-web` 2: Sidebar › Billing › Change plan, Manage billing, Contact sales
 - reach `cloud-web` 2 web-route: `/org/$organizationSlug/billing`
 - reach `cloud-web` 2 http: `GET /api/organizations/:organization/billing`
@@ -2105,7 +2105,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - summary: An owner deletes the organization and everything it owns.
 - surfaces: `cloud-web`
 - reach `cloud-web` 1: Sidebar › Settings › Delete organization › Confirm organization URL
-- reach `cloud-web` 1 web-route: `/org/$organizationSlug/organization`
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/settings`
 - reach `cloud-web` 1 http: `DELETE /api/organizations/:organization`
 - reach `cloud-web` 1 http: `GET /api/organizations/:organization/removal`
 - behavior `delete-after-confirming-url` works: Typing the organization URL to confirm deletes the organization, after a warning that this cannot be undone.
@@ -2176,12 +2176,12 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - summary: See the organization's members and their roles, invite people with a link, and remove members.
 - surfaces: `cloud-web`, `self-host-web`
 - reach `cloud-web` 1: Sidebar › Settings › Members › Add member
-- reach `cloud-web` 1 web-route: `/org/$organizationSlug/organization`
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/settings`
 - reach `cloud-web` 1 http: `* /api/auth/*`
 - reach `cloud-web` 2: Sidebar › Settings › Members › Member limit reached
 - reach `cloud-web` 2 http: `GET /api/organizations/:organization/billing/member-limit`
 - reach `self-host-web` 1: Sidebar › Settings › Members › Add member
-- reach `self-host-web` 1 web-route: `/org/$organizationSlug/organization`
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/settings`
 - reach `self-host-web` 1 http: `* /api/auth/*`
 - behavior `invite-by-link` works: Add member creates an invitation link for a chosen role, Member or Admin.
 - behavior `invite-by-link` proof: The invitation is listed as pending until someone accepts it.
@@ -2201,12 +2201,12 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - summary: Change the organization's name, the handle in its URL, and its icon.
 - surfaces: `cloud-web`, `self-host-web`
 - reach `cloud-web` 1: Sidebar › Settings › Organization name, Organization URL, Organization icon
-- reach `cloud-web` 1 web-route: `/org/$organizationSlug/organization`
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/settings`
 - reach `cloud-web` 1 http: `* /api/auth/*`
 - reach `cloud-web` 1 http: `GET /api/organizations/:organization/icons/:key`
 - reach `cloud-web` 1 http: `POST /api/organizations/:organization/icon`
 - reach `self-host-web` 1: Sidebar › Settings › Organization name, Organization URL, Organization icon
-- reach `self-host-web` 1 web-route: `/org/$organizationSlug/organization`
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/settings`
 - reach `self-host-web` 1 http: `* /api/auth/*`
 - reach `self-host-web` 1 http: `GET /api/organizations/:organization/icons/:key`
 - reach `self-host-web` 1 http: `POST /api/organizations/:organization/icon`
@@ -2266,7 +2266,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `self-host-web` 1 web-route: `/org/$organizationSlug`
 - reach `self-host-web` 1 http: `GET /api/organizations/:organization/access`
 - reach `self-host-web` 1 http: `GET /api/viewer`
-- behavior `switch` works: Choosing another organization opens its Apps page.
+- behavior `switch` works: Choosing another organization opens its Home page.
 - behavior `switch` proof: The address names the chosen organization and its apps are listed.
 - behavior `no-access` refuses: Opening an organization that does not exist, or that you are not a member of, says that it does not exist or you do not have access.
 - behavior `no-access` proof: None of that organization's apps or accounts are shown.
@@ -2561,7 +2561,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - summary: Publish immutable, signed package versions under the organization's DID and its executor.community handle or a custom domain it verified, label them, and resolve and verify them from Executor's registry, ATProto clients or another registry.
 - surfaces: `cloud-web`, `local-api`, `cloud-api`, `self-host-api`, `cli`
 - reach `cloud-web` 1: Sidebar › Settings › Publishing identity
-- reach `cloud-web` 1 web-route: `/org/$organizationSlug/organization`
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/settings`
 - reach `cloud-web` 1 http: `DELETE /api/organizations/:organization/app-packages/publisher/domain`
 - reach `cloud-web` 1 http: `GET /api/organizations/:organization/app-packages/publisher`
 - reach `cloud-web` 1 http: `POST /api/organizations/:organization/app-packages/publisher/domain`

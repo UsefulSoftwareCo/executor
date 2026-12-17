@@ -68,7 +68,7 @@ function CloudOrganizationPage() {
   );
 }
 
-export const Route = createFileRoute("/org/$organizationSlug/organization")({
+export const Route = createFileRoute("/org/$organizationSlug/settings")({
   validateSearch: parseOrganizationSearch,
   component: CloudOrganizationPage,
 });

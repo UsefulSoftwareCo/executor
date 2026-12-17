@@ -872,7 +872,7 @@ web cloud /org/$organizationSlug/connections/$connectionId  accounts.connect-fro
 web cloud /org/$organizationSlug/files  apps.fork-files
 web cloud /org/$organizationSlug/groups  organizations.groups
 web cloud /org/$organizationSlug/groups/$groupId  organizations.groups
-web cloud /org/$organizationSlug/organization  activity.fork-task-insights, apps.fork-files, billing.plans, organizations.delete-organization, organizations.members, organizations.organization-settings, publishing.signed-packages
+web cloud /org/$organizationSlug/settings  activity.fork-task-insights, apps.fork-files, billing.plans, organizations.delete-organization, organizations.members, organizations.organization-settings, publishing.signed-packages
 web cloud /org/$organizationSlug/setup  organizations.setup
 web cloud /org/$organizationSlug/setup/accounts  organizations.setup
 web cloud /org/$organizationSlug/setup/assistant  organizations.setup
@@ -1048,7 +1048,7 @@ web self-host /org/$organizationSlug/connections/$connectionId  accounts.connect
 web self-host /org/$organizationSlug/files  apps.fork-files
 web self-host /org/$organizationSlug/groups  organizations.groups
 web self-host /org/$organizationSlug/groups/$groupId  organizations.groups
-web self-host /org/$organizationSlug/organization  activity.fork-task-insights, apps.fork-files, organizations.members, organizations.organization-settings
+web self-host /org/$organizationSlug/settings  activity.fork-task-insights, apps.fork-files, organizations.members, organizations.organization-settings
 web self-host /org/$organizationSlug/setup  organizations.setup
 web self-host /org/$organizationSlug/setup/accounts  organizations.setup
 web self-host /org/$organizationSlug/setup/assistant  organizations.setup

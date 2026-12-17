@@ -19,7 +19,7 @@
     - link "Billing":
       - /url: /org/<team-slug>/billing
     - link "Settings":
-      - /url: /org/<team-slug>/organization
+      - /url: /org/<team-slug>/settings
   - link "Docs":
     - /url: http://<loopback>/docs/
   - link "Feedback":

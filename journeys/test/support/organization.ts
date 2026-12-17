@@ -11,8 +11,12 @@ interface Web {
   ) => Effect.Effect<void, JourneyStepFailed>;
 }
 
-export const openOrganizationSettings = (web: Web, person: HostedPerson) =>
-  openSignedIn(web, person, `/org/${person.organization?.slug ?? ""}/organization`);
+export const openOrganizationSettings = (web: Web, person: HostedPerson, tab?: string) =>
+  openSignedIn(
+    web,
+    person,
+    `/org/${person.organization?.slug ?? ""}/settings${tab === undefined ? "" : `?tab=${tab}`}`,
+  );
 
 export const openGroups = (web: Web, person: HostedPerson) =>
   openSignedIn(web, person, `/org/${person.organization?.slug ?? ""}/groups`);

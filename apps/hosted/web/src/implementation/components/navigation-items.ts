@@ -30,7 +30,7 @@ export const adminItems = [
 ] as const;
 
 export const settings = {
-  to: "/org/$organizationSlug/organization",
+  to: "/org/$organizationSlug/settings",
   label: "Settings",
   icon: Settings05Icon,
 } as const;

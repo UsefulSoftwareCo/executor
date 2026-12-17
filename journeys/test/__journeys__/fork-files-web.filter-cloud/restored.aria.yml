@@ -26,7 +26,7 @@
     - link "Billing":
       - /url: /org/<team-slug>/billing
     - link "Settings":
-      - /url: /org/<team-slug>/organization
+      - /url: /org/<team-slug>/settings
   - link "Docs":
     - /url: http://<loopback>/docs/
   - link "Source repository":
@@ -83,5 +83,5 @@
   - paragraph:
     - text: Files expire after the lifetime set in
     - link "organization settings":
-      - /url: /org/<team-slug>/organization?tab=files
+      - /url: /org/<team-slug>/settings?tab=files
     - text: .

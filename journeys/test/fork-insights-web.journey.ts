@@ -120,7 +120,7 @@ for (const declaration of [ownUsagePage.selfHost, ownUsagePage.cloud])
   );
 
 const tabPath = (organization: string | undefined) =>
-  orgPath(organization, "/organization?tab=task-insights");
+  orgPath(organization, "/settings?tab=task-insights");
 
 for (const declaration of [insightsSettings.selfHost, insightsSettings.cloud])
   journey(declaration, ({ web, hosted }) =>

@@ -3,7 +3,7 @@ title: Single sign-on (SSO) on Executor Cloud
 description: "Configure OpenID Connect or SAML 2.0 single sign-on with DNS domain verification on Executor Cloud Enterprise organizations."
 ---
 
-Executor Cloud Enterprise supports organization single sign-on (SSO) with **OpenID Connect** or **SAML** 2.0. Verify the email domain in DNS before members use the connection. Organization owners and admins manage it from the **Single sign-on** card in **Settings** (`/org/<slug>/organization`, using **Add SSO connection**, **Show DNS record**, **Verify domain**, and **Test sign-in**); members sign in at `/login` or `/login/sso` (**Continue with SSO**). Organization-managed SSO is **Cloud** only (**Self-host** uses operator-configured OIDC environment variables—`SSO_DISCOVERY_URL`, `SSO_CLIENT_ID`, `SSO_CLIENT_SECRET`, and `SSO_ALLOWED_DOMAINS`—and **Local** has no SSO).
+Executor Cloud Enterprise supports organization single sign-on (SSO) with **OpenID Connect** or **SAML** 2.0. Verify the email domain in DNS before members use the connection. Organization owners and admins manage it from the **Single sign-on** card in **Settings** (`/org/<slug>/settings`, using **Add SSO connection**, **Show DNS record**, **Verify domain**, and **Test sign-in**); members sign in at `/login` or `/login/sso` (**Continue with SSO**). Organization-managed SSO is **Cloud** only (**Self-host** uses operator-configured OIDC environment variables—`SSO_DISCOVERY_URL`, `SSO_CLIENT_ID`, `SSO_CLIENT_SECRET`, and `SSO_ALLOWED_DOMAINS`—and **Local** has no SSO).
 
 **Key step:** save your connection, publish the TXT record from **Show DNS record**, and click **Verify domain**—members cannot sign in through the connection until the domain is verified.
 
@@ -15,7 +15,7 @@ Executor Cloud Enterprise supports organization single sign-on (SSO) with **Open
 
 ### 1. Register an OpenID Connect or SAML connection
 
-1. In the Cloud dashboard, open **Settings** (`/org/<slug>/organization`) as an owner or admin and click **Add SSO connection** in the **Single sign-on** card.
+1. In the Cloud dashboard, open **Settings** (`/org/<slug>/settings`) as an owner or admin and click **Add SSO connection** in the **Single sign-on** card.
 2. Choose **OpenID Connect** or **SAML**. Each setup form generates a unique provider ID and displays the callback values to register in your identity provider:
    - **OpenID Connect:** register the displayed **Sign-in redirect URI** (`https://app.executor.sh/api/auth/sso/callback/<providerId>`) in your identity provider. Fill in **Email domain**, **Issuer URL**, **Client ID**, and **Client secret**. The connection uses PKCE and requests the `openid`, `email`, and `profile` scopes.
    - **SAML:** register the displayed **Identifier (Entity ID)** (`https://app.executor.sh/api/auth/sso/saml2/sp/metadata?providerId=<providerId>`) and **Reply URL (ACS)** (`https://app.executor.sh/api/auth/sso/saml2/sp/acs/<providerId>`). Fill in **Email domain** and paste your identity provider's **Federation metadata XML** (it must include an HTTP-Redirect `SingleSignOnService` endpoint). Configure your identity provider to send signed assertions (with SHA-256 or stronger) containing a `NameID` for the user. Send an email address on the verified domain in `http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress`. If you omit that claim, use the verified-domain email as the `NameID`.

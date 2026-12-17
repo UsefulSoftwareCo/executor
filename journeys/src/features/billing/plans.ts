@@ -6,7 +6,7 @@ export const feature: Feature = {
   title: "Billing",
   summary: "See the organization's plan, change it, and manage payment, on Executor Cloud only.",
   reaches: [
-    reach("cloud-web", ["Sidebar", "Settings", "Open billing"], [orgRoute("/organization")]),
+    reach("cloud-web", ["Sidebar", "Settings", "Open billing"], [orgRoute("/settings")]),
     reach(
       "cloud-web",
       ["Sidebar", "Billing", "Change plan, Manage billing, Contact sales"],

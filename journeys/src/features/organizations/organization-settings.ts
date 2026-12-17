@@ -9,7 +9,7 @@ export const feature: Feature = {
     ...hosted(
       ["Sidebar", "Settings", "Organization name, Organization URL, Organization icon"],
       [
-        orgRoute("/organization"),
+        orgRoute("/settings"),
         orgApi("POST", "/icon"),
         orgApi("GET", "/icons/:key"),
         http("*", "/api/auth/*"),

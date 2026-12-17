@@ -28,19 +28,19 @@ journey(switchCloud, ({ web, hosted }) =>
     yield* web.act("choose the second organization in the switcher", async (page) => {
       await page.getByRole("button", { name: /^Organization: /u }).click();
       await page.getByRole("menuitemradio", { name: `Second ${hosted.unique}` }).click();
-      await page.getByRole("heading", { level: 1, name: /^Apps/u }).waitFor();
+      await page.getByRole("heading", { level: 1, name: "Home" }).waitFor();
     });
     const address = yield* web.read("read the address", async (page) => new URL(page.url()));
     yield* web.act(
       "open the chosen organization's Groups, which lists nothing provisioned",
       async (page) => {
-        await page.goto(`${hosted.url}${address.pathname.replace(/\/apps$/u, "/groups")}`);
+        await page.goto(`${hosted.url}${address.pathname}/groups`);
         await page.getByRole("heading", { level: 1, name: "Groups" }).waitFor();
       },
     );
     const switched = yield* web.checkpoint("switched");
     expect(switched).toContain('button "Organization: Second <unique>"');
-    expect(address.pathname).toBe(`/org/second-${hosted.unique}/apps`);
+    expect(address.pathname).toBe(`/org/second-${hosted.unique}`);
   }),
 );
 

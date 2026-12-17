@@ -103,9 +103,9 @@
 /org/$organizationSlug/groups/$groupId  file org.$organizationSlug.groups.$groupId.tsx
 /org/$organizationSlug/groups/$groupId  kind static
 /org/$organizationSlug/groups/$groupId  url /org/$organizationSlug/groups/$groupId
-/org/$organizationSlug/organization  file org.$organizationSlug.organization.tsx
-/org/$organizationSlug/organization  kind static
-/org/$organizationSlug/organization  url /org/$organizationSlug/organization
+/org/$organizationSlug/settings  file org.$organizationSlug.settings.tsx
+/org/$organizationSlug/settings  kind static
+/org/$organizationSlug/settings  url /org/$organizationSlug/settings
 /org/$organizationSlug/tasks/  file org.$organizationSlug.tasks.index.tsx
 /org/$organizationSlug/tasks/  kind static
 /org/$organizationSlug/tasks/  url /org/$organizationSlug/tasks/

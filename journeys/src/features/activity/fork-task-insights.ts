@@ -16,7 +16,7 @@ export const feature: Feature = {
       ["Sidebar", "Tasks", "A task"],
       [orgRoute("/tasks"), orgApi("GET", "/tasks"), orgApi("GET", "/tasks/detail")],
     ),
-    ...hosted(["Sidebar", "Settings", "Task insights"], [orgRoute("/organization"), ...settings]),
+    ...hosted(["Sidebar", "Settings", "Task insights"], [orgRoute("/settings"), ...settings]),
     ...hostedApi(
       ["Call the organization's HTTP API with a token"],
       [orgApi("GET", "/tasks"), orgApi("GET", "/tasks/detail"), ...settings],

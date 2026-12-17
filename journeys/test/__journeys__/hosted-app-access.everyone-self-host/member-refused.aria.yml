@@ -17,7 +17,7 @@
     - link "Activity":
       - /url: /org/executor/activity
     - link "Settings":
-      - /url: /org/executor/organization
+      - /url: /org/executor/settings
   - link "Docs":
     - /url: https://executor.sh/docs/
   - link "Feedback":

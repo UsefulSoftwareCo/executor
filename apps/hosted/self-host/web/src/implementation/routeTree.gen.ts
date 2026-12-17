@@ -27,7 +27,7 @@ import { Route as OrgOrganizationSlugIndexRouteImport } from './routes/org.$orga
 import { Route as OrgOrganizationSlugActivityRouteImport } from './routes/org.$organizationSlug.activity'
 import { Route as OrgOrganizationSlugApiKeysRouteImport } from './routes/org.$organizationSlug.api-keys'
 import { Route as OrgOrganizationSlugConnectRouteImport } from './routes/org.$organizationSlug.connect'
-import { Route as OrgOrganizationSlugOrganizationRouteImport } from './routes/org.$organizationSlug.organization'
+import { Route as OrgOrganizationSlugSettingsRouteImport } from './routes/org.$organizationSlug.settings'
 import { Route as OrgOrganizationSlugSetupRouteImport } from './routes/org.$organizationSlug_.setup'
 import { Route as OrgOrganizationSlugAccountsIndexRouteImport } from './routes/org.$organizationSlug.accounts.index'
 import { Route as OrgOrganizationSlugApprovalsIndexRouteImport } from './routes/org.$organizationSlug.approvals.index'
@@ -140,10 +140,10 @@ const OrgOrganizationSlugConnectRoute =
     path: '/connect',
     getParentRoute: () => OrgOrganizationSlugRoute,
   } as any)
-const OrgOrganizationSlugOrganizationRoute =
-  OrgOrganizationSlugOrganizationRouteImport.update({
-    id: '/organization',
-    path: '/organization',
+const OrgOrganizationSlugSettingsRoute =
+  OrgOrganizationSlugSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
     getParentRoute: () => OrgOrganizationSlugRoute,
   } as any)
 const OrgOrganizationSlugSetupRoute =
@@ -267,7 +267,7 @@ export interface FileRoutesByFullPath {
   '/org/$organizationSlug/activity': typeof OrgOrganizationSlugActivityRoute
   '/org/$organizationSlug/api-keys': typeof OrgOrganizationSlugApiKeysRoute
   '/org/$organizationSlug/connect': typeof OrgOrganizationSlugConnectRoute
-  '/org/$organizationSlug/organization': typeof OrgOrganizationSlugOrganizationRoute
+  '/org/$organizationSlug/settings': typeof OrgOrganizationSlugSettingsRoute
   '/org/$organizationSlug/setup': typeof OrgOrganizationSlugSetupRouteWithChildren
   '/org/$organizationSlug/': typeof OrgOrganizationSlugIndexRoute
   '/org/$organizationSlug/approvals/$runId': typeof OrgOrganizationSlugApprovalsRunIdRoute
@@ -303,7 +303,7 @@ export interface FileRoutesByTo {
   '/org/$organizationSlug/activity': typeof OrgOrganizationSlugActivityRoute
   '/org/$organizationSlug/api-keys': typeof OrgOrganizationSlugApiKeysRoute
   '/org/$organizationSlug/connect': typeof OrgOrganizationSlugConnectRoute
-  '/org/$organizationSlug/organization': typeof OrgOrganizationSlugOrganizationRoute
+  '/org/$organizationSlug/settings': typeof OrgOrganizationSlugSettingsRoute
   '/org/$organizationSlug/setup': typeof OrgOrganizationSlugSetupRouteWithChildren
   '/org/$organizationSlug': typeof OrgOrganizationSlugIndexRoute
   '/org/$organizationSlug/approvals/$runId': typeof OrgOrganizationSlugApprovalsRunIdRoute
@@ -342,7 +342,7 @@ export interface FileRoutesById {
   '/org/$organizationSlug/activity': typeof OrgOrganizationSlugActivityRoute
   '/org/$organizationSlug/api-keys': typeof OrgOrganizationSlugApiKeysRoute
   '/org/$organizationSlug/connect': typeof OrgOrganizationSlugConnectRoute
-  '/org/$organizationSlug/organization': typeof OrgOrganizationSlugOrganizationRoute
+  '/org/$organizationSlug/settings': typeof OrgOrganizationSlugSettingsRoute
   '/org/$organizationSlug_/setup': typeof OrgOrganizationSlugSetupRouteWithChildren
   '/org/$organizationSlug/': typeof OrgOrganizationSlugIndexRoute
   '/org/$organizationSlug/approvals/$runId': typeof OrgOrganizationSlugApprovalsRunIdRoute
@@ -382,7 +382,7 @@ export interface FileRouteTypes {
     | '/org/$organizationSlug/activity'
     | '/org/$organizationSlug/api-keys'
     | '/org/$organizationSlug/connect'
-    | '/org/$organizationSlug/organization'
+    | '/org/$organizationSlug/settings'
     | '/org/$organizationSlug/setup'
     | '/org/$organizationSlug/'
     | '/org/$organizationSlug/approvals/$runId'
@@ -418,7 +418,7 @@ export interface FileRouteTypes {
     | '/org/$organizationSlug/activity'
     | '/org/$organizationSlug/api-keys'
     | '/org/$organizationSlug/connect'
-    | '/org/$organizationSlug/organization'
+    | '/org/$organizationSlug/settings'
     | '/org/$organizationSlug/setup'
     | '/org/$organizationSlug'
     | '/org/$organizationSlug/approvals/$runId'
@@ -456,7 +456,7 @@ export interface FileRouteTypes {
     | '/org/$organizationSlug/activity'
     | '/org/$organizationSlug/api-keys'
     | '/org/$organizationSlug/connect'
-    | '/org/$organizationSlug/organization'
+    | '/org/$organizationSlug/settings'
     | '/org/$organizationSlug_/setup'
     | '/org/$organizationSlug/'
     | '/org/$organizationSlug/approvals/$runId'
@@ -619,11 +619,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrgOrganizationSlugConnectRouteImport
       parentRoute: typeof OrgOrganizationSlugRoute
     }
-    '/org/$organizationSlug/organization': {
-      id: '/org/$organizationSlug/organization'
-      path: '/organization'
-      fullPath: '/org/$organizationSlug/organization'
-      preLoaderRoute: typeof OrgOrganizationSlugOrganizationRouteImport
+    '/org/$organizationSlug/settings': {
+      id: '/org/$organizationSlug/settings'
+      path: '/settings'
+      fullPath: '/org/$organizationSlug/settings'
+      preLoaderRoute: typeof OrgOrganizationSlugSettingsRouteImport
       parentRoute: typeof OrgOrganizationSlugRoute
     }
     '/org/$organizationSlug_/setup': {
@@ -769,7 +769,7 @@ interface OrgOrganizationSlugRouteChildren {
   OrgOrganizationSlugActivityRoute: typeof OrgOrganizationSlugActivityRoute
   OrgOrganizationSlugApiKeysRoute: typeof OrgOrganizationSlugApiKeysRoute
   OrgOrganizationSlugConnectRoute: typeof OrgOrganizationSlugConnectRoute
-  OrgOrganizationSlugOrganizationRoute: typeof OrgOrganizationSlugOrganizationRoute
+  OrgOrganizationSlugSettingsRoute: typeof OrgOrganizationSlugSettingsRoute
   OrgOrganizationSlugIndexRoute: typeof OrgOrganizationSlugIndexRoute
   OrgOrganizationSlugApprovalsRunIdRoute: typeof OrgOrganizationSlugApprovalsRunIdRoute
   OrgOrganizationSlugAppsAppIdRoute: typeof OrgOrganizationSlugAppsAppIdRoute
@@ -791,7 +791,7 @@ const OrgOrganizationSlugRouteChildren: OrgOrganizationSlugRouteChildren = {
   OrgOrganizationSlugActivityRoute: OrgOrganizationSlugActivityRoute,
   OrgOrganizationSlugApiKeysRoute: OrgOrganizationSlugApiKeysRoute,
   OrgOrganizationSlugConnectRoute: OrgOrganizationSlugConnectRoute,
-  OrgOrganizationSlugOrganizationRoute: OrgOrganizationSlugOrganizationRoute,
+  OrgOrganizationSlugSettingsRoute: OrgOrganizationSlugSettingsRoute,
   OrgOrganizationSlugIndexRoute: OrgOrganizationSlugIndexRoute,
   OrgOrganizationSlugApprovalsRunIdRoute:
     OrgOrganizationSlugApprovalsRunIdRoute,
