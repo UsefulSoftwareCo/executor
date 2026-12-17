@@ -265,18 +265,26 @@ function ResumeOrganization({
 }) {
   const saved = useAtomValue(lastOrganizationAtom);
   const organizations = useAtomValue(organizationsAtom);
+  const registry = useContext(RegistryContext);
   const [remembered] = useState(() => (saved?.user === userId ? saved.organization : undefined));
   const archived =
+    remembered !== undefined &&
     AsyncResult.isSuccess(organizations) &&
     organizations.value.some((item) => item.id === remembered && organizationArchived(item));
-  const organization = archived ? undefined : remembered;
-  return organization === undefined ? (
-    children
-  ) : (
+  useEffect(() => {
+    if (!archived || remembered === undefined) return;
+    forgetOrganization(userId, remembered);
+    const current = registry.get(lastOrganizationAtom);
+    if (current?.user === userId && current.organization === remembered)
+      registry.set(lastOrganizationAtom, null);
+  }, [archived, remembered, userId, registry]);
+  if (remembered === undefined || archived || !AsyncResult.isSuccess(organizations))
+    return children;
+  return (
     <Navigate
       to="/org/$organizationSlug"
-      params={{ organizationSlug: organization }}
-      state={{ organizationResume: { organization, reference: organization, userId } }}
+      params={{ organizationSlug: remembered }}
+      state={{ organizationResume: { organization: remembered, reference: remembered, userId } }}
       replace
     />
   );

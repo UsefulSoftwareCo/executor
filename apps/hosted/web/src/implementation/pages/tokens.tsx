@@ -46,7 +46,7 @@ import {
   revokeApiKeyAtom,
   ApiKeyFailed,
 } from "../../contracts/api-keys.ts";
-import { organizationsAtom } from "../../contracts/organization.ts";
+import { organizationArchived, organizationsAtom } from "../../contracts/organization.ts";
 import { OrganizationAvatar } from "../components/organization.tsx";
 import { useAccountOrganization } from "../components/account.tsx";
 import { useDocumentationUrl } from "../documentation.ts";
@@ -90,9 +90,10 @@ export function TokensPage({
   const [name, setName] = useState("");
   const [expiry, setExpiry] = useState("");
   const [selectedScope, setScope] = useState<string>();
+  const scopeChoices = memberships.filter((item) => !organizationArchived(item));
   const scope =
     selectedScope ??
-    selected?.id ??
+    scopeChoices.find((item) => item.id === selected?.id)?.id ??
     (AsyncResult.isSuccess(organizations) ? fullAccount : undefined);
   const [created, setCreated] = useState<typeof CreatedApiKey.Type>();
   const [target, setTarget] = useState<ApiKeySummary>();
@@ -360,7 +361,7 @@ export function TokensPage({
                   <SelectValue placeholder="Select a scope" />
                 </SelectTrigger>
                 <SelectContent>
-                  {memberships.map((item) => (
+                  {scopeChoices.map((item) => (
                     <SelectItem key={item.id} value={item.id} textValue={item.name}>
                       <OrganizationAvatar name={item.name} logo={item.logo} />
                       <span className="truncate">{item.name}</span>

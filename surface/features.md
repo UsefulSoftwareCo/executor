@@ -19,10 +19,10 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 82
-- behaviors: 436
+- behaviors: 440
 - features on `local-web`: 35
-- features on `cloud-web`: 60
-- features on `self-host-web`: 54
+- features on `cloud-web`: 61
+- features on `self-host-web`: 55
 - features on `local-api`: 29
 - features on `cloud-api`: 29
 - features on `self-host-api`: 30
@@ -1666,8 +1666,16 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## connections.fork-archived-organization
 
 - title: Archived organization agent access
-- summary: An archived organization refuses agent connections, new and existing, until an owner unarchives it.
-- surfaces: `cloud-api`, `self-host-api`
+- summary: An archived organization refuses agent connections, new and existing, until an owner unarchives it, and the pages that choose an organization for an agent or the front page never offer it.
+- surfaces: `cloud-web`, `self-host-web`, `cloud-api`, `self-host-api`
+- reach `cloud-web` 1: Add Executor in an MCP client that signs in with OAuth › Connect to Executor
+- reach `cloud-web` 1 web-route: `/mcp/authorize`
+- reach `cloud-web` 2: Account menu › Account settings › Tokens › Create token
+- reach `cloud-web` 2 web-route: `/account/tokens`
+- reach `self-host-web` 1: Add Executor in an MCP client that signs in with OAuth › Connect to Executor
+- reach `self-host-web` 1 web-route: `/mcp/authorize`
+- reach `self-host-web` 2: Account menu › Account settings › Tokens › Create token
+- reach `self-host-web` 2 web-route: `/account/tokens`
 - reach `cloud-api` 1: Call the organization's HTTP API or MCP endpoint with a key, token or sign-in code
 - reach `cloud-api` 1 http: `* /api/auth/*`
 - reach `cloud-api` 1 http: `* /mcp`
@@ -1682,6 +1690,15 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `refuses-agents` proof: The refusal names the organization as archived, and a signed-in browser still opens the organization.
 - behavior `unarchive-restores-agents` works: After an owner unarchives the organization, the same API keys and MCP sign-ins work again, and new keys, connections and CLI sign-ins are accepted.
 - behavior `unarchive-restores-agents` proof: The calls refused while archived now succeed.
+- behavior `consent-skips-archived` works: When an MCP client asks to connect, the sign-in offers only the organizations that are not archived. With none left it says there are no active organizations and offers no Connect.
+- behavior `consent-skips-archived` proof: The organization the person belongs to that is archived is absent from the sign-in, and the active one is named.
+- behavior `consent-skips-archived` only on: `cloud-web`, `self-host-web`
+- behavior `token-scope-skips-archived` works: Create token offers the organizations that are not archived, and Full account, as the token's scope.
+- behavior `token-scope-skips-archived` proof: The scope choices list the active organization and Full account, not the archived one.
+- behavior `token-scope-skips-archived` only on: `cloud-web`, `self-host-web`
+- behavior `front-page-skips-archived` works: Going to the front page from inside the dashboard opens the last active organization, not an archived one that was remembered.
+- behavior `front-page-skips-archived` proof: The address is the active organization's, and the archived one's banner is not shown.
+- behavior `front-page-skips-archived` only on: `cloud-web`, `self-host-web`
 
 ## connections.legacy-urls
 
@@ -2738,6 +2755,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `wrong-code` refuses: A code that does not match a waiting request cannot be checked, and the page asks to try again.
 - behavior `wrong-code` proof: No device is connected.
 - behavior `wrong-code` only on: `cloud-web`, `self-host-web`
+- behavior `device-skips-archived` works: When approving executor login, the request offers only the organizations that are not archived. With none left it says there are no active organizations and offers no Connect.
+- behavior `device-skips-archived` proof: With every organization archived the page says there are no active organizations and the CLI is not signed in.
+- behavior `device-skips-archived` only on: `cli`, `cloud-web`, `self-host-web`
 - behavior `denied-code` refuses: Denying the request in the browser says Request denied and the CLI is not signed in.
 - behavior `denied-code` proof: executor whoami does not show a sign-in for that host.
 - behavior `denied-code` only on: `cli`, `cloud-web`, `self-host-web`

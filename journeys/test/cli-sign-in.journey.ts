@@ -2,6 +2,8 @@ import { expect } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { journey, type HostedPerson, type JourneyContext } from "../src/implementation/harness.ts";
 import {
+  archivedCloud,
+  archivedSelfHost,
   appsLoginCloud,
   appsLoginInvalidHost,
   appsLoginSelfHost,
@@ -26,11 +28,11 @@ import {
   publishRefusedCloud,
   signedPackageCloud,
 } from "../src/journeys/cli-sign-in-publish.ts";
-import { openRequest, printedLink } from "./support/device.ts";
+import { builtInAppInstalling, openRequest, printedLink } from "./support/device.ts";
 import { openAppTab, openSignedIn } from "./support/hosted.ts";
 import { createNotebook, createSource, greeter, publisherDid } from "./support/hosted-apps.ts";
 import { answer, Linked } from "./support/approvals.ts";
-import { approveDevice } from "./support/people.ts";
+import { approveDevice, setOrganizationArchived } from "./support/people.ts";
 
 journey(appsNoSignInHost, ({ cli, local }) =>
   Effect.gen(function* () {
@@ -152,6 +154,34 @@ for (const declaration of [deniedSelfHost, deniedCloud])
       const listing = yield* cli.run(["apps", "list"]);
       expect(listing.exitCode).toBe(1);
       expect(listing.stderr).toContain("Run executor login");
+    }),
+  );
+
+for (const declaration of [archivedSelfHost, archivedCloud])
+  journey(declaration, ({ cli, web, hosted }) =>
+    Effect.gen(function* () {
+      yield* setOrganizationArchived(hosted, true);
+      yield* openSignedIn(web, hosted);
+      const login = yield* cli.start(["login"]);
+      const link = (yield* login.stderrUntil(printedLink))?.[1] ?? "";
+      expect(link).not.toBe("");
+      yield* web.actWhileLoading(
+        "open the link the command printed",
+        builtInAppInstalling,
+        async (page) => {
+          await page.goto(link);
+          await page.getByRole("heading", { level: 1, name: "Connect to Executor" }).waitFor();
+        },
+      );
+      const none = yield* web.checkpoint("none");
+      expect(none).not.toContain('button "Connect"');
+      expect(none).toContain('button "Deny"');
+      yield* web.act("deny", (page) => page.getByRole("button", { name: "Deny" }).click());
+      yield* web.act("see the answer", (page) =>
+        page.getByRole("button", { name: "Deny" }).waitFor({ state: "detached" }),
+      );
+      expect((yield* login.result).exitCode).toBe(1);
+      expect((yield* cli.run(["whoami"])).exitCode).toBe(1);
     }),
   );
 

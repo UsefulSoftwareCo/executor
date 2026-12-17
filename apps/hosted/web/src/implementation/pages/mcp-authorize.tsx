@@ -21,7 +21,11 @@ import {
   desktopSignInNote,
 } from "@executor-js/ui/dashboard/mcp-consent";
 import { McpConnectionFailed, mcpClientAtom, mcpConsentAtom } from "../../contracts/mcp.ts";
-import { organizationsAtom, type OrganizationSummary } from "../../contracts/organization.ts";
+import {
+  organizationArchived,
+  organizationsAtom,
+  type OrganizationSummary,
+} from "../../contracts/organization.ts";
 import { useResourceOrigins } from "../resource-origin.ts";
 import { useGrantChoices } from "../components/grant-choices.tsx";
 import { useSettled, leaveDocument } from "@executor-js/ui/hooks/settle";
@@ -71,7 +75,7 @@ function McpConsent({
   legacy,
   client,
   destination,
-  organizations,
+  organizations: all,
 }: {
   readonly query: string;
   readonly target: GrantTarget;
@@ -83,6 +87,7 @@ function McpConsent({
   const consent = useSettled(useAtomSet(mcpConsentAtom, { mode: "promiseExit" }));
   const state = useAtomValue(mcpConsentAtom);
   const [error, setError] = useState<string | null>(null);
+  const organizations = all.filter((organization) => !organizationArchived(organization));
   const choices = useGrantChoices({ target, legacy, organizations, disabled: state.waiting });
   useEffect(() => reportBrowserUsage({ area: "mcp", action: "consent", outcome: "viewed" }), []);
   const decide = async (accept: boolean) => {
@@ -116,8 +121,13 @@ function McpConsent({
       }
     >
       {organizations.length === 0 && !choices.organizationMissing ? (
-        <EmptyState size="compact" title="No organizations">
-          Ask an organization admin for an invitation, then return here to connect.
+        <EmptyState
+          size="compact"
+          title={all.length > 0 ? "No active organizations" : "No organizations"}
+        >
+          {all.length > 0
+            ? "Your organizations are archived. An owner can unarchive one in its settings, then return here to connect."
+            : "Ask an organization admin for an invitation, then return here to connect."}
         </EmptyState>
       ) : (
         <McpConsentSummary

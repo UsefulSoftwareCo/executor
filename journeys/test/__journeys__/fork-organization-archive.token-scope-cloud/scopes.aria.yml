@@ -1,0 +1,3 @@
+- listbox:
+  - option "Second <unique>"
+  - option "Full account" [selected]

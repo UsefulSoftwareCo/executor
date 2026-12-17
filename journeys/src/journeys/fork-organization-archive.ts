@@ -70,3 +70,55 @@ export const list = onBoth({
     },
   ],
 });
+
+const consentPair = onBoth({
+  prefix: "fork-organization-archive",
+  name: "consent",
+  feature: "connections.fork-archived-organization",
+  title: (product) =>
+    `On ${product}, an MCP client's sign-in names only the organization that is not archived`,
+  proves: ["connections.fork-archived-organization/consent-skips-archived"],
+  checkpoints: [
+    {
+      id: "consent",
+      behavior: "connections.fork-archived-organization/consent-skips-archived",
+      caption: "The archived organization is absent from the sign-in, and the active one is named",
+    },
+  ],
+});
+export const consent = {
+  selfHost: { ...consentPair.selfHost, client: "oauth" },
+  cloud: { ...consentPair.cloud, client: "oauth" },
+} as const;
+
+export const tokenScope = onBoth({
+  prefix: "fork-organization-archive",
+  name: "token-scope",
+  feature: "connections.fork-archived-organization",
+  title: (product) =>
+    `On ${product}, Create token offers the organization that is not archived and Full account, not the archived one`,
+  proves: ["connections.fork-archived-organization/token-scope-skips-archived"],
+  checkpoints: [
+    {
+      id: "scopes",
+      behavior: "connections.fork-archived-organization/token-scope-skips-archived",
+      caption: "The scope choices are the active organization and Full account",
+    },
+  ],
+});
+
+export const frontPage = onBoth({
+  prefix: "fork-organization-archive",
+  name: "front-page",
+  feature: "connections.fork-archived-organization",
+  title: (product) =>
+    `On ${product}, the brand link on an account page opens the active organization, not the archived one remembered last`,
+  proves: ["connections.fork-archived-organization/front-page-skips-archived"],
+  checkpoints: [
+    {
+      id: "opened",
+      behavior: "connections.fork-archived-organization/front-page-skips-archived",
+      caption: "The active organization opens without an archived banner",
+    },
+  ],
+});

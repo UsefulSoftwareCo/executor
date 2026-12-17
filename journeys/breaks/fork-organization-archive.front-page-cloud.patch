@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/web/src/implementation/components/organization.tsx b/apps/hosted/web/src/implementation/components/organization.tsx
+--- a/apps/hosted/web/src/implementation/components/organization.tsx
++++ b/apps/hosted/web/src/implementation/components/organization.tsx
+@@ -270,7 +270,7 @@
+   const archived =
+     remembered !== undefined &&
+     AsyncResult.isSuccess(organizations) &&
+-    organizations.value.some((item) => item.id === remembered && organizationArchived(item));
++    organizations.value.some((item) => item.id === remembered && !organizationArchived(item));
+   useEffect(() => {
+     if (!archived || remembered === undefined) return;
+     forgetOrganization(userId, remembered);

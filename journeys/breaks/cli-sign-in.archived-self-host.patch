@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/web/src/implementation/pages/device.tsx b/apps/hosted/web/src/implementation/pages/device.tsx
+--- a/apps/hosted/web/src/implementation/pages/device.tsx
++++ b/apps/hosted/web/src/implementation/pages/device.tsx
+@@ -184,7 +184,7 @@
+   const decide = useSettled(useAtomSet(deviceDecisionAtom, { mode: "promiseExit" }));
+   const state = useAtomValue(deviceDecisionAtom);
+   const [error, setError] = useState<string | null>(null);
+-  const organizations = all.filter((organization) => !organizationArchived(organization));
++  const organizations = all;
+   const choices = useGrantChoices({ target, organizations, disabled: state.waiting });
+   const submit = async (accept: boolean) => {
+     const action = accept ? "approve_device" : "deny_device";

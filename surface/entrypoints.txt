@@ -849,7 +849,7 @@ web cloud /  organizations.switch-organization
 web cloud /account  profile.profile
 web cloud /account/profile  profile.delete-account, profile.fork-account-menu, profile.profile
 web cloud /account/security  profile.passkeys, profile.sessions
-web cloud /account/tokens  profile.tokens
+web cloud /account/tokens  connections.fork-archived-organization, profile.tokens
 web cloud /app-auth  apps.app-ui
 web cloud /create  organizations.create-organization
 web cloud /device  sign-in.cli-sign-in
@@ -858,7 +858,7 @@ web cloud /invite  organizations.join-organization
 web cloud /login  sign-in.web-sign-in
 web cloud /login/sso  sign-in.web-sign-in
 web cloud /mcp/approve/$requestId  approvals.agent-approvals
-web cloud /mcp/authorize  connections.authorize-client, connections.legacy-urls
+web cloud /mcp/authorize  connections.authorize-client, connections.fork-archived-organization, connections.legacy-urls
 web cloud /oauth/callback  accounts.connect-oauth
 web cloud /org  organizations.organizations-list
 web cloud /org/$organizationSlug  activity.fork-usage-insights, apps.browse-apps, organizations.switch-organization
@@ -1030,13 +1030,13 @@ web self-host /  organizations.switch-organization
 web self-host /account  profile.profile
 web self-host /account/profile  profile.fork-account-menu, profile.profile
 web self-host /account/security  profile.sessions
-web self-host /account/tokens  profile.tokens
+web self-host /account/tokens  connections.fork-archived-organization, profile.tokens
 web self-host /app-auth  apps.app-ui
 web self-host /device  sign-in.cli-sign-in
 web self-host /invite  organizations.join-organization
 web self-host /login  organizations.join-organization, sign-in.first-run-setup, sign-in.web-sign-in
 web self-host /mcp/approve/$requestId  approvals.agent-approvals
-web self-host /mcp/authorize  connections.authorize-client
+web self-host /mcp/authorize  connections.authorize-client, connections.fork-archived-organization
 web self-host /oauth/callback  accounts.connect-oauth
 web self-host /org  organizations.organizations-list
 web self-host /org/$organizationSlug  activity.fork-usage-insights, apps.browse-apps, organizations.switch-organization

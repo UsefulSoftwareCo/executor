@@ -1,0 +1,48 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "executor":
+    - /url: /org/second
+  - button "Search"
+  - navigation "Main navigation":
+    - link "Home":
+      - /url: /org/second
+    - link "Apps":
+      - /url: /org/second/apps
+    - link "Connections":
+      - /url: /org/second/connect
+    - link "Accounts":
+      - /url: /org/second/accounts
+    - link "Approvals":
+      - /url: /org/second/approvals
+    - link "Files":
+      - /url: /org/second/files
+    - link "Groups":
+      - /url: /org/second/groups
+    - link "Activity":
+      - /url: /org/second/activity
+    - link "Tasks":
+      - /url: /org/second/tasks
+    - link "Settings":
+      - /url: /org/second/settings
+  - link "Docs":
+    - /url: https://github.com/ashutoshpw/executor/tree/v2/apps/docs/
+  - link "Source repository":
+    - /url: https://github.com/ashutoshpw/executor
+  - link "Star on GitHub":
+    - /url: https://github.com/ashutoshpw/executor
+  - 'button "Organization: Second"': Second
+  - 'button "Account: Lab Administrator"': Lab Administrator
+- main:
+  - heading "Home" [level=1]
+  - paragraph: Tool calls made by your connected agents, schedules and workflows.
+  - link "Tasks":
+    - /url: /org/second/tasks
+  - group "Time range":
+    - button "24 hours"
+    - button "7 days" [pressed]
+    - button "30 days"
+  - heading "No tool calls yet" [level=2]
+  - text: Once a connected agent calls a tool, its usage appears here.
+  - link "Connect an agent":
+    - /url: /org/second/connect

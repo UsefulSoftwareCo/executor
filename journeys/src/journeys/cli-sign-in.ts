@@ -158,3 +158,24 @@ const appsLogin = <I extends "self-host" | "cloud">(instance: I) =>
 
 export const appsLoginSelfHost = appsLogin("self-host");
 export const appsLoginCloud = appsLogin("cloud");
+
+const archived = <I extends "self-host" | "cloud">(instance: I) =>
+  ({
+    id: `cli-sign-in.archived-${instance}`,
+    feature: "sign-in.cli-sign-in",
+    surface: "cli",
+    browser: web[instance],
+    title: `executor login against ${products[instance]} with every organization archived is offered no organization to connect to`,
+    instance,
+    person: "signed-in",
+    proves: ["sign-in.cli-sign-in/device-skips-archived"],
+    checkpoints: [
+      {
+        id: "none",
+        behavior: "sign-in.cli-sign-in/device-skips-archived",
+        caption: "The request says there are no active organizations and offers Deny, not Connect",
+      },
+    ],
+  }) as const satisfies Journey;
+export const archivedSelfHost = archived("self-host");
+export const archivedCloud = archived("cloud");

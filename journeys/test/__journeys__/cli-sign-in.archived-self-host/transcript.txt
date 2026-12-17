@@ -1,0 +1,35 @@
+$ executor login
+stdout:
+  {
+    "error": {
+      "code": "LoginFailed",
+      "message": "Sign-in was cancelled or denied in the browser. Run executor login to try again.",
+      "details": {
+        "reason": "denied"
+      }
+    }
+  }
+stderr:
+  
+  To sign in, open http://<loopback>/device?user_code=<user-code>
+  and check that it shows the code <user-code>
+  
+  Waiting for approval...
+  Error: Sign-in was cancelled or denied in the browser. Run executor login to try again.
+  Code: LoginFailed
+exit 1
+
+$ executor whoami
+stdout:
+  {
+    "error": {
+      "code": "NotSignedIn",
+      "status": 401,
+      "message": "Not signed in to http://<loopback> for tools. Run executor login --host http://<loopback>. For a local server at --host, set EXECUTOR_API_KEY to its API key; EXECUTOR_ACCESS_TOKEN sends a pasted access token instead."
+    }
+  }
+stderr:
+  Error: Not signed in to http://<loopback> for tools. Run executor login --host http://<loopback>. For a local server at --host, set EXECUTOR_API_KEY to its API key; EXECUTOR_ACCESS_TOKEN sends a pasted access token instead.
+  Code: NotSignedIn (HTTP 401)
+exit 1
+

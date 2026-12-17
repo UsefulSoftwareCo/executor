@@ -27,7 +27,11 @@ import {
   deviceRequestAtom,
   mcpClientAtom,
 } from "../../contracts/mcp.ts";
-import { organizationsAtom, type OrganizationSummary } from "../../contracts/organization.ts";
+import {
+  organizationArchived,
+  organizationsAtom,
+  type OrganizationSummary,
+} from "../../contracts/organization.ts";
 import { useResourceOrigins } from "../resource-origin.ts";
 import { useGrantChoices } from "../components/grant-choices.tsx";
 import { useSettled } from "@executor-js/ui/hooks/settle";
@@ -168,7 +172,7 @@ function DeviceDecision({
   code,
   target,
   client,
-  organizations,
+  organizations: all,
   onDecided,
 }: {
   readonly code: string;
@@ -180,6 +184,7 @@ function DeviceDecision({
   const decide = useSettled(useAtomSet(deviceDecisionAtom, { mode: "promiseExit" }));
   const state = useAtomValue(deviceDecisionAtom);
   const [error, setError] = useState<string | null>(null);
+  const organizations = all.filter((organization) => !organizationArchived(organization));
   const choices = useGrantChoices({ target, organizations, disabled: state.waiting });
   const submit = async (accept: boolean) => {
     const action = accept ? "approve_device" : "deny_device";
@@ -212,8 +217,13 @@ function DeviceDecision({
       }
     >
       {organizations.length === 0 && !choices.organizationMissing ? (
-        <EmptyState size="compact" title="No organizations">
-          Ask an organization admin for an invitation, then return here to connect.
+        <EmptyState
+          size="compact"
+          title={all.length > 0 ? "No active organizations" : "No organizations"}
+        >
+          {all.length > 0
+            ? "Your organizations are archived. An owner can unarchive one in its settings, then return here to connect."
+            : "Ask an organization admin for an invitation, then return here to connect."}
         </EmptyState>
       ) : (
         <McpConsentSummary note="Only continue if your device shows this code.">

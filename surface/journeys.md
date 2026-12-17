@@ -5,13 +5,13 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | Surface         | Behaviors | With a journey | Blocked | Without |
 | --------------- | --------- | -------------- | ------- | ------- |
 | `local-web`     | 137       | 107            | 23      | 7       |
-| `cloud-web`     | 251       | 152            | 93      | 6       |
-| `self-host-web` | 223       | 139            | 78      | 6       |
+| `cloud-web`     | 257       | 156            | 93      | 8       |
+| `self-host-web` | 229       | 143            | 78      | 8       |
 | `local-api`     | 32        | 22             | 9       | 1       |
 | `cloud-api`     | 54        | 30             | 10      | 14      |
 | `self-host-api` | 42        | 30             | 9       | 3       |
 | `desktop`       | 36        | 0              | 1       | 35      |
-| `cli`           | 86        | 69             | 14      | 3       |
+| `cli`           | 87        | 70             | 14      | 3       |
 | `mcp`           | 27        | 25             | 2       | 0       |
 | `docs`          | 4         | 0              | 0       | 4       |
 | `marketing`     | 11        | 0              | 1       | 10      |
@@ -298,6 +298,11 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `connections.connect-assistant/copy-setup` (works): journey `hosted-connect-assistant.copy-cloud`
 - `connections.connect-assistant/custom-client` (works): journey `hosted-connect-assistant.steps-cloud`
 - `connections.connect-assistant/per-assistant-steps` (works): journey `hosted-connect-assistant.steps-cloud`
+- `connections.fork-archived-organization/consent-skips-archived` (works): journey `fork-organization-archive.consent-cloud`
+- `connections.fork-archived-organization/front-page-skips-archived` (works): journey `fork-organization-archive.front-page-cloud`
+- `connections.fork-archived-organization/refuses-agents` (refuses): none
+- `connections.fork-archived-organization/token-scope-skips-archived` (works): journey `fork-organization-archive.token-scope-cloud`
+- `connections.fork-archived-organization/unarchive-restores-agents` (works): none
 - `connections.legacy-urls/toolkit-url` (works): blocked: needs a Cloud whose database holds organizations and toolkits migrated from Executor v1: a v1 URL (/<v1 slug or org_ id>/mcp, /mcp/toolkits/<toolkit>) resolves only through the private_v1_legacy_org and private_v1_legacy_toolkit rows the v1 shutdown migration wrote (apps/hosted/cloud/src/implementation/v1-legacy-mcp.ts); no current product path creates them, and the lab's Cloud starts with none
 - `connections.legacy-urls/v1-url-connects` (works): blocked: needs a Cloud whose database holds organizations and toolkits migrated from Executor v1: a v1 URL (/<v1 slug or org_ id>/mcp, /mcp/toolkits/<toolkit>) resolves only through the private_v1_legacy_org and private_v1_legacy_toolkit rows the v1 shutdown migration wrote (apps/hosted/cloud/src/implementation/v1-legacy-mcp.ts); no current product path creates them, and the lab's Cloud starts with none
 - `connections.manage-connections/app-not-deployed` (refuses): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
@@ -381,6 +386,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `sign-in.cli-sign-in/choose-apps-and-approvals` (works): journey `cli-sign-in.approved-cloud`
 - `sign-in.cli-sign-in/code-approved-in-browser` (works): journey `cli-sign-in.approved-cloud`
 - `sign-in.cli-sign-in/denied-code` (refuses): journey `cli-sign-in.denied-cloud`
+- `sign-in.cli-sign-in/device-skips-archived` (works): journey `cli-sign-in.archived-cloud`
 - `sign-in.cli-sign-in/wrong-code` (refuses): journey `cli-sign-in.wrong-code-cloud`
 - `sign-in.web-sign-in/cancelled-sign-in` (refuses): journey `web-sign-in.cancelled-cloud`
 - `sign-in.web-sign-in/email-code-sign-in` (works): journey `web-sign-in.email-code-cloud`
@@ -547,6 +553,11 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `connections.connect-assistant/copy-setup` (works): journey `hosted-connect-assistant.copy-self-host`
 - `connections.connect-assistant/custom-client` (works): journey `hosted-connect-assistant.steps-self-host`
 - `connections.connect-assistant/per-assistant-steps` (works): journey `hosted-connect-assistant.steps-self-host`
+- `connections.fork-archived-organization/consent-skips-archived` (works): journey `fork-organization-archive.consent-self-host`
+- `connections.fork-archived-organization/front-page-skips-archived` (works): journey `fork-organization-archive.front-page-self-host`
+- `connections.fork-archived-organization/refuses-agents` (refuses): none
+- `connections.fork-archived-organization/token-scope-skips-archived` (works): journey `fork-organization-archive.token-scope-self-host`
+- `connections.fork-archived-organization/unarchive-restores-agents` (works): none
 - `connections.manage-connections/app-not-deployed` (refuses): journey `hosted-manage-connections.undeployed-self-host`
 - `connections.manage-connections/approval-permissions` (works): blocked: map and product disagree: the map says a connection can require approval in Executor or let its client approve, but the hosted New connection and connection pages have no approval setting (the recorded tree of hosted-manage-connections.create-self-host at its created checkpoint); approvals are chosen per client on the consent page, as on Local
 - `connections.manage-connections/choose-tools` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on self-host the proof needs a deployed app, so the journey must use the npm registry stand-in, and then the default app installs in the background and these pages show it or its account (Accounts lists the managed account, Tokens its key, New connection and a group's page the app) before or after they read as settled
@@ -609,6 +620,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `sign-in.cli-sign-in/choose-apps-and-approvals` (works): journey `cli-sign-in.approved-self-host`
 - `sign-in.cli-sign-in/code-approved-in-browser` (works): journey `cli-sign-in.approved-self-host`
 - `sign-in.cli-sign-in/denied-code` (refuses): journey `cli-sign-in.denied-self-host`
+- `sign-in.cli-sign-in/device-skips-archived` (works): journey `cli-sign-in.archived-self-host`
 - `sign-in.cli-sign-in/wrong-code` (refuses): journey `cli-sign-in.wrong-code-self-host`
 - `sign-in.first-run-setup/create-administrator` (works): journey `first-run-setup.create`
 - `sign-in.first-run-setup/setup-only-once` (refuses): journey `first-run-setup.only-once`
@@ -879,6 +891,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `sign-in.cli-sign-in/choose-apps-and-approvals` (works): journey `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`
 - `sign-in.cli-sign-in/code-approved-in-browser` (works): journey `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`
 - `sign-in.cli-sign-in/denied-code` (refuses): journey `cli-sign-in.denied-cloud`, `cli-sign-in.denied-self-host`
+- `sign-in.cli-sign-in/device-skips-archived` (works): journey `cli-sign-in.archived-cloud`, `cli-sign-in.archived-self-host`
 - `sign-in.cli-sign-in/logout` (works): journey `cli-sign-in.logout-cloud`, `cli-sign-in.logout-self-host`
 - `sign-in.cli-sign-in/renewal-host-failed` (fails): none
 - `sign-in.cli-sign-in/renewal-refused` (refuses): none

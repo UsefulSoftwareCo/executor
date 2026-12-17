@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/web/src/implementation/pages/mcp-authorize.tsx b/apps/hosted/web/src/implementation/pages/mcp-authorize.tsx
+--- a/apps/hosted/web/src/implementation/pages/mcp-authorize.tsx
++++ b/apps/hosted/web/src/implementation/pages/mcp-authorize.tsx
+@@ -87,7 +87,7 @@
+   const consent = useSettled(useAtomSet(mcpConsentAtom, { mode: "promiseExit" }));
+   const state = useAtomValue(mcpConsentAtom);
+   const [error, setError] = useState<string | null>(null);
+-  const organizations = all.filter((organization) => !organizationArchived(organization));
++  const organizations = all;
+   const choices = useGrantChoices({ target, legacy, organizations, disabled: state.waiting });
+   useEffect(() => reportBrowserUsage({ area: "mcp", action: "consent", outcome: "viewed" }), []);
+   const decide = async (accept: boolean) => {

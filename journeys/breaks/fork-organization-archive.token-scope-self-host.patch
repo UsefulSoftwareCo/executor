@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/web/src/implementation/pages/tokens.tsx b/apps/hosted/web/src/implementation/pages/tokens.tsx
+--- a/apps/hosted/web/src/implementation/pages/tokens.tsx
++++ b/apps/hosted/web/src/implementation/pages/tokens.tsx
+@@ -90,7 +90,7 @@
+   const [name, setName] = useState("");
+   const [expiry, setExpiry] = useState("");
+   const [selectedScope, setScope] = useState<string>();
+-  const scopeChoices = memberships.filter((item) => !organizationArchived(item));
++  const scopeChoices = memberships;
+   const scope =
+     selectedScope ??
+     scopeChoices.find((item) => item.id === selected?.id)?.id ??

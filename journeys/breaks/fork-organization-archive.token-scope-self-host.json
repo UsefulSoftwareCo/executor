@@ -1,0 +1,4 @@
+{
+  "fails": "scopes",
+  "why": "The scope choices list the archived organization again."
+}

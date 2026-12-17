@@ -1,0 +1,51 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "executor":
+    - /url: /org/second-<unique>
+  - button "Search"
+  - navigation "Main navigation":
+    - link "Home":
+      - /url: /org/second-<unique>
+    - link "Apps":
+      - /url: /org/second-<unique>/apps
+    - link "Connections":
+      - /url: /org/second-<unique>/connect
+    - link "Accounts":
+      - /url: /org/second-<unique>/accounts
+    - link "Approvals":
+      - /url: /org/second-<unique>/approvals
+    - link "Files":
+      - /url: /org/second-<unique>/files
+    - link "Groups":
+      - /url: /org/second-<unique>/groups
+    - link "Activity":
+      - /url: /org/second-<unique>/activity
+    - link "Tasks":
+      - /url: /org/second-<unique>/tasks
+    - link "Billing":
+      - /url: /org/second-<unique>/billing
+    - link "Settings":
+      - /url: /org/second-<unique>/settings
+  - link "Docs":
+    - /url: http://<loopback>/docs/
+  - link "Source repository":
+    - /url: https://github.com/ashutoshpw/executor
+  - link "Star on GitHub":
+    - /url: https://github.com/ashutoshpw/executor
+  - button "Get support"
+  - 'button "Organization: Second <unique>"': Second <unique>
+  - 'button "Account: <person>"': <person>
+- main:
+  - heading "Home" [level=1]
+  - paragraph: Tool calls made by your connected agents, schedules and workflows.
+  - link "Tasks":
+    - /url: /org/second-<unique>/tasks
+  - group "Time range":
+    - button "24 hours"
+    - button "7 days" [pressed]
+    - button "30 days"
+  - heading "No tool calls yet" [level=2]
+  - text: Once a connected agent calls a tool, its usage appears here.
+  - link "Connect an agent":
+    - /url: /org/second-<unique>/connect

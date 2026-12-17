@@ -55,6 +55,15 @@ export const feature: Feature = {
       surfaces: ["cloud-web", "self-host-web"],
     },
     {
+      id: "device-skips-archived",
+      outcome: "works",
+      observed:
+        "When approving executor login, the request offers only the organizations that are not archived. With none left it says there are no active organizations and offers no Connect.",
+      proof:
+        "With every organization archived the page says there are no active organizations and the CLI is not signed in.",
+      surfaces: ["cli", "cloud-web", "self-host-web"],
+    },
+    {
       id: "denied-code",
       outcome: "refuses",
       observed:
