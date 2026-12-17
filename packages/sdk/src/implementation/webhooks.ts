@@ -859,6 +859,7 @@ export const makeWebhooks = (
           const row = yield* read(input);
           if (row.status === "stopped") return yield* metadata(row);
           if (row.status !== "disabled") return yield* new WebhookConflict();
+          yield* lockApp(db, { app: row.app });
           const revision = yield* next;
           yield* query(() =>
             db.updateMany("webhooks", {
@@ -871,6 +872,8 @@ export const makeWebhooks = (
           yield* query(() =>
             db.deleteMany("webhookAccounts", { where: (b) => b("subscription", "=", row.id) }),
           );
+          if (current.key.startsWith("setup-"))
+            yield* setupCompleted(db, { app: current.app, account: current.sourceAccount }, true);
           return yield* metadata(current);
         }),
       ),

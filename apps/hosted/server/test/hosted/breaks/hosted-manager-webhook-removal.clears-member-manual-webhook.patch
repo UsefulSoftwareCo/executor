@@ -1,0 +1,246 @@
+diff --git b/apps/hosted/server/src/implementation/webhook-setup.ts a/apps/hosted/server/src/implementation/webhook-setup.ts
+index 618f4580..085f4825 100644
+--- b/apps/hosted/server/src/implementation/webhook-setup.ts
++++ a/apps/hosted/server/src/implementation/webhook-setup.ts
+@@ -16,7 +16,6 @@ import { ScheduleWakeup } from "../contracts/schedules.ts";
+ const authorized = (
+   auth: typeof SessionAuthentication.Service,
+   input: { organization: OrganizationReference; app: AppId; subscription: WebhookId },
+-  ownerOnly: "always" | "setup" | "never",
+ ) =>
+   Effect.gen(function* () {
+     const resolved = yield* auth.organization(input.organization);
+@@ -34,12 +33,7 @@ const authorized = (
+     yield* Effect.gen(function* () {
+       const subscription = yield* executor.webhooks.get(input);
+       yield* actorManagerOwner(input.app, subscription.actor);
+-      if (
+-        subscription.actor !== null &&
+-        (ownerOnly === "always" ||
+-          (ownerOnly === "setup" && subscription.status === "setup-required"))
+-      )
+-        yield* requireAccountOwner(subscription.sourceAccount);
++      if (subscription.actor !== null) yield* requireAccountOwner(subscription.sourceAccount);
+     }).pipe(
+       Effect.provideService(CurrentOrganization, access),
+       Effect.provideService(CurrentUserId, principal.userId),
+@@ -54,24 +48,22 @@ export const hostedWebhookSetupHandlers = HttpApiBuilder.group(
+       const auth = yield* SessionAuthentication;
+       return handlers
+         .handle("read", ({ params }) =>
+-          Effect.flatMap(authorized(auth, params, "setup"), (executor) =>
++          Effect.flatMap(authorized(auth, params), (executor) =>
+             executor.webhookSetup.read(params),
+           ),
+         )
+         .handle("complete", ({ params, payload }) =>
+-          Effect.flatMap(authorized(auth, params, "always"), (executor) =>
++          Effect.flatMap(authorized(auth, params), (executor) =>
+             executor.webhookSetup.complete({ ...params, ...payload }),
+           ).pipe(Effect.tap(() => Effect.flatten(ScheduleWakeup))),
+         )
+         .handle("remove", ({ params }) =>
+-          Effect.flatMap(authorized(auth, params, "never"), (executor) =>
+-            executor.webhooks.remove(params),
+-          ),
++          Effect.flatMap(authorized(auth, params), (executor) => executor.webhooks.remove(params)),
+         )
+         .handle("confirmRemoval", ({ params }) =>
+-          Effect.flatMap(authorized(auth, params, "never"), (executor) =>
++          Effect.flatMap(authorized(auth, params), (executor) =>
+             executor.webhooks.confirmRemoval(params),
+-          ).pipe(Effect.tap(() => Effect.flatten(ScheduleWakeup))),
++          ),
+         );
+     }),
+ );
+diff --git b/apps/hosted/server/src/implementation/webhooks.ts a/apps/hosted/server/src/implementation/webhooks.ts
+index 214b888e..3eb56f27 100644
+--- b/apps/hosted/server/src/implementation/webhooks.ts
++++ a/apps/hosted/server/src/implementation/webhooks.ts
+@@ -45,20 +45,10 @@ export const hostedEventRelayCallback = Effect.flatMap(
+ ).pipe(
+   Effect.catchTag("StorageError", () => Effect.succeed(HttpServerResponse.empty({ status: 503 }))),
+ );
+-const checkSubscriptionAccounts = (
+-  owner: OwnerId,
+-  subscription: WebhookSubscription,
+-  ownOnly = false,
+-) =>
++const checkSubscriptionAccounts = (owner: OwnerId, subscription: WebhookSubscription) =>
+   subscription.actor === null
+     ? Effect.void
+-    : ownOnly
+-      ? checkAccounts(owner, { source: subscription.sourceAccount })
+-      : requireAppAccess(subscription.app, "manage").pipe(
+-          Effect.catchTag("OrganizationForbidden", () =>
+-            checkAccounts(owner, { source: subscription.sourceAccount }),
+-          ),
+-        );
++    : checkAccounts(owner, { source: subscription.sourceAccount });
+ interface AccountChecks {
+   readonly manages: boolean;
+   readonly sameOwner: boolean;
+@@ -72,13 +62,13 @@ const accountChecks = (
+   Effect.gen(function* () {
+     if (input.accounts.length === 0 && !input.manage)
+       return {
+-        manages: false,
++        manages: true,
+         sameOwner: true,
+         owned: new Set<AccountId>(),
+       } satisfies AccountChecks;
+     const actor = yield* currentResourceAuthority;
+     const manages = !input.manage
+-      ? false
++      ? true
+       : yield* requireAppAccess(app, "manage").pipe(
+           Effect.as(true),
+           Effect.catchTag("OrganizationForbidden", () => Effect.succeed(false)),
+@@ -100,14 +90,6 @@ const actorVisible = (
+ ) =>
+   ((actor !== null && actor === caller) || checks.manages) &&
+   (actor === null || accountVisible(checks, account));
+-const subscriptionVisible = (
+-  checks: AccountChecks,
+-  caller: string | undefined,
+-  actor: string | null,
+-  account: AccountId,
+-) =>
+-  checks.sameOwner &&
+-  (checks.manages || (actor !== null && actor === caller && checks.owned.has(account)));
+ const listedSubscriptions = (
+   owner: OwnerId,
+   app: AppId,
+@@ -116,13 +98,15 @@ const listedSubscriptions = (
+   Effect.gen(function* () {
+     const caller = yield* CurrentUserId;
+     const checks = yield* accountChecks(owner, app, {
+-      manage: subscriptions.length > 0,
++      manage: subscriptions.some(
++        (subscription) => subscription.actor === null || subscription.actor !== caller,
++      ),
+       accounts: subscriptions.flatMap((subscription) =>
+         subscription.actor === null ? [] : [subscription.sourceAccount],
+       ),
+     });
+     return subscriptions.filter((subscription) =>
+-      subscriptionVisible(checks, caller, subscription.actor, subscription.sourceAccount),
++      actorVisible(checks, caller, subscription.actor, subscription.sourceAccount),
+     );
+   });
+ const visibleSources = <S extends WebhookSource>(
+@@ -178,13 +162,12 @@ export const visibleAccountRefusal = (executor: Executor, refusal: AccountWebhoo
+ const managedSubscription = (
+   executor: Executor,
+   params: Parameters<Executor["webhooks"]["get"]>[0],
+-  ownOnly = false,
+ ) =>
+   Effect.gen(function* () {
+     const subscription = yield* executor.webhooks.get(params);
+     const owner = yield* actorManagerOwner(params.app, subscription.actor);
+     yield* executor.apps.get({ owner, app: params.app });
+-    yield* checkSubscriptionAccounts(owner, subscription, ownOnly);
++    yield* checkSubscriptionAccounts(owner, subscription);
+     return subscription;
+   });
+ const visibleSource = (owner: OwnerId, app: AppId, source: WebhookSource) =>
+@@ -220,17 +203,13 @@ export const hostedWebhookHandlers = HttpApiBuilder.group(HostedApi, "webhooks",
+           const saved = yield* executor.webhooks.get(params);
+           const owner = yield* actorManagerOwner(params.app, saved.actor);
+           yield* executor.apps.get({ owner, app: params.app });
+-          const removed = yield* executor.webhooks.confirmRemoval(params);
+-          yield* Effect.flatten(ScheduleWakeup);
+-          return removed;
++          return yield* executor.webhooks.confirmRemoval(params);
+         }),
+       )
+       .handle("setupLink", ({ params }) =>
+         Effect.gen(function* () {
+           const executor = yield* Effect.flatten(HostedExecutor);
+-          const subscription = yield* managedSubscription(executor, params);
+-          if (subscription.status === "setup-required")
+-            yield* checkSubscriptionAccounts(yield* currentOwner, subscription, true);
++          yield* managedSubscription(executor, params);
+           yield* executor.webhookSetup.read(params);
+           const slug = yield* currentOrganizationSlug(auth, api);
+           return {
+diff --git b/packages/sdk/src/implementation/webhook-sources.ts a/packages/sdk/src/implementation/webhook-sources.ts
+index 7a3962b3..683f7f30 100644
+--- b/packages/sdk/src/implementation/webhook-sources.ts
++++ a/packages/sdk/src/implementation/webhook-sources.ts
+@@ -59,7 +59,6 @@ const retryDelay = (retries: number) => Math.min(30_000 * 2 ** (retries - 1), 3_
+ export const setupCompleted = (
+   tx: Query,
+   input: { readonly app: AppId; readonly account: AccountId },
+-  removing = false,
+ ) =>
+   Effect.gen(function* () {
+     const row = yield* query(() =>
+@@ -67,14 +66,14 @@ export const setupCompleted = (
+         where: (b) => b.and(b("app", "=", input.app), b("account", "=", input.account)),
+       }),
+     );
+-    if (row === null || (!removing && row.status === "removing")) return;
++    if (row === null || row.status === "removing") return;
+     const joining =
+       row.lease === null ? { leaseUntil: new Date(yield* Clock.currentTimeMillis) } : {};
+     yield* query(() =>
+       tx.updateMany("webhookSources", {
+         where: (b) => b("id", "=", row.id),
+         set: {
+-          status: row.status === "removing" ? "removing" : "pending",
++          status: "pending",
+           failure: null,
+           retries: 0,
+           revision: row.revision + 1,
+@@ -285,13 +284,8 @@ export const makeWebhookSources = (
+                     activation,
+                   );
+                   if (stopped.status !== "stopped") {
+-                    status =
+-                      stopped.status === "disabled" && status === "ready"
+-                        ? "needs-setup"
+-                        : stopped.status === "disabled"
+-                          ? status
+-                          : "failed";
+-                    failure = stopped.status === "disabled" ? (failure ?? "cleanup") : "cleanup";
++                    status = "failed";
++                    failure = "cleanup";
+                   }
+                 }
+             }).pipe(
+@@ -578,12 +572,6 @@ export const makeWebhookSources = (
+                       b("status", "!=", "ready"),
+                       b("leaseUntil", "<=", time),
+                       b.or(b("status", "!=", "pending"), b("lease", "is not", null)),
+-                      b.or(
+-                        b("status", "!=", "needs-setup"),
+-                        b("failure", "is", null),
+-                        b("failure", "!=", "cleanup"),
+-                        b("lease", "is not", null),
+-                      ),
+                     ),
+                   orderBy: ["leaseUntil", "asc"],
+                   limit: limit - intent.length,
+diff --git b/packages/sdk/src/implementation/webhooks.ts a/packages/sdk/src/implementation/webhooks.ts
+index 708526d9..d7c22ef1 100644
+--- b/packages/sdk/src/implementation/webhooks.ts
++++ a/packages/sdk/src/implementation/webhooks.ts
+@@ -859,7 +859,6 @@ export const makeWebhooks = (
+           const row = yield* read(input);
+           if (row.status === "stopped") return yield* metadata(row);
+           if (row.status !== "disabled") return yield* new WebhookConflict();
+-          yield* lockApp(db, { app: row.app });
+           const revision = yield* next;
+           yield* query(() =>
+             db.updateMany("webhooks", {
+@@ -872,8 +871,6 @@ export const makeWebhooks = (
+           yield* query(() =>
+             db.deleteMany("webhookAccounts", { where: (b) => b("subscription", "=", row.id) }),
+           );
+-          if (current.key.startsWith("setup-"))
+-            yield* setupCompleted(db, { app: current.app, account: current.sourceAccount }, true);
+           return yield* metadata(current);
+         }),
+       ),

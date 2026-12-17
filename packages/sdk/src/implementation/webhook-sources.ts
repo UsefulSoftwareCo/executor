@@ -59,6 +59,7 @@ const retryDelay = (retries: number) => Math.min(30_000 * 2 ** (retries - 1), 3_
 export const setupCompleted = (
   tx: Query,
   input: { readonly app: AppId; readonly account: AccountId },
+  removing = false,
 ) =>
   Effect.gen(function* () {
     const row = yield* query(() =>
@@ -66,14 +67,14 @@ export const setupCompleted = (
         where: (b) => b.and(b("app", "=", input.app), b("account", "=", input.account)),
       }),
     );
-    if (row === null || row.status === "removing") return;
+    if (row === null || (!removing && row.status === "removing")) return;
     const joining =
       row.lease === null ? { leaseUntil: new Date(yield* Clock.currentTimeMillis) } : {};
     yield* query(() =>
       tx.updateMany("webhookSources", {
         where: (b) => b("id", "=", row.id),
         set: {
-          status: "pending",
+          status: row.status === "removing" ? "removing" : "pending",
           failure: null,
           retries: 0,
           revision: row.revision + 1,
@@ -284,8 +285,13 @@ export const makeWebhookSources = (
                     activation,
                   );
                   if (stopped.status !== "stopped") {
-                    status = "failed";
-                    failure = "cleanup";
+                    status =
+                      stopped.status === "disabled" && status === "ready"
+                        ? "needs-setup"
+                        : stopped.status === "disabled"
+                          ? status
+                          : "failed";
+                    failure = stopped.status === "disabled" ? (failure ?? "cleanup") : "cleanup";
                   }
                 }
             }).pipe(
@@ -572,6 +578,12 @@ export const makeWebhookSources = (
                       b("status", "!=", "ready"),
                       b("leaseUntil", "<=", time),
                       b.or(b("status", "!=", "pending"), b("lease", "is not", null)),
+                      b.or(
+                        b("status", "!=", "needs-setup"),
+                        b("failure", "is", null),
+                        b("failure", "!=", "cleanup"),
+                        b("lease", "is not", null),
+                      ),
                     ),
                   orderBy: ["leaseUntil", "asc"],
                   limit: limit - intent.length,
