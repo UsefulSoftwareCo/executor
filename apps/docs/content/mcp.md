@@ -68,6 +68,8 @@ Use `execute` when one tool's output feeds the next call or when a large payload
 
 Hosted MCP requests check the OAuth token, grant, and current membership. A revoked grant can return HTTP `401`. An otherwise valid grant without the required organization membership can return HTTP `403`. Switching organizations in the dashboard never retargets an existing MCP grant—connect again to authorize a second organization.
 
+An [archived organization](/docs/organizations/settings#archive-or-unarchive-an-organization) refuses new and existing grants alike with a message that names the organization and asks an owner to unarchive it. Unarchiving restores access.
+
 You'll know it worked when `GET /mcp/whoami` with the bearer token returns your organization, scope, and approval mode, or when your agent runs `search` and receives matching tool paths.
 ## Files
 

@@ -1,13 +1,13 @@
 ---
 title: Organization settings
-description: "Rename an organization, change its URL slug or icon, switch between organizations, create another on Cloud, or permanently delete one."
+description: "Rename an organization, change its URL slug or icon, archive or unarchive it, switch between organizations, create another on Cloud, or permanently delete one."
 ---
 
-**Organization settings** (`/org/<slug>/settings`, opened from **Settings** in the sidebar) lets owners and admins update an organization's **Organization name**, **Organization icon**, and **Organization URL** (slug), and lets Cloud owners permanently **Delete organization**. You can switch organizations from the sidebar switcher without affecting active MCP connections.
+**Organization settings** (`/org/<slug>/settings`, opened from **Settings** in the sidebar) lets owners and admins update an organization's **Organization name**, **Organization icon**, and **Organization URL** (slug), lets owners **Archive organization** (and unarchive it again), and lets Cloud owners permanently **Delete organization**. You can switch organizations from the sidebar switcher without affecting active MCP connections.
 
 Available on **Self-host** and **Cloud**. Creating additional organizations and deleting an organization are available on **Cloud** only. Local Executor has no organizations.
 
-**Prerequisites:** Updating the organization name, icon, or URL requires the **owner** or **admin** role. Deleting an organization on **Cloud** requires the **owner** role in a signed-in browser session (API keys cannot delete an organization).
+**Prerequisites:** Updating the organization name, icon, or URL requires the **owner** or **admin** role. Archiving or unarchiving requires the **owner** role in a signed-in browser session. Deleting an organization on **Cloud** requires the **owner** role in a signed-in browser session (API keys cannot delete an organization).
 
 **You'll know it worked when:** After clicking **Save** on a setting card, the updated name or icon appears in the sidebar switcher, or your browser navigates to the new `/org/<new-slug>/settings` URL.
 
@@ -37,7 +37,7 @@ Changing the slug updates dashboard URLs (`/org/<slug>/...`) immediately and lea
 
 ### Switch organizations
 
-Click the organization switcher in the sidebar footer to open the **Switch organization** menu and pick another organization you belong to. Executor opens `/org/<slug>/apps` and remembers your last active organization in that browser.
+Click the organization switcher in the sidebar footer to open the **Switch organization** menu and pick another organization you belong to. Executor opens `/org/<slug>/apps` and remembers your last active organization in that browser. Archived organizations do not appear in the menu, the command bar's organization entries, or the last-organization restore. Choose **All organizations** in the menu (or visit `/org`) to see every organization you belong to.
 
 Switching organizations in the dashboard is a display preference only. It never retargets existing MCP connections or personal access tokens — each MCP grant stays bound to the organization you approved when you connected.
 
@@ -50,6 +50,29 @@ Switching organizations in the dashboard is a display preference only. It never 
 Self-host first-run setup creates a single organization named by the installer with initial slug `executor`, then opens organization setup (**Connect your assistant** and **Connect your accounts**), where each step offers **Skip for now**. Organization creation and deletion endpoints are disabled on Self-host.
 
 On Cloud, creating your first team opens **Connect your assistant**, followed by **Connect your accounts**.
+
+## All organizations
+
+**All organizations** (`/org`) lists every organization you belong to in two groups: **Active** and **Archived**. Each row has an **Open** link, so you can reach an archived organization to unarchive it. A group with nothing in it shows a short empty message. The organization chooser also links to it (**See all organizations**) when some of your organizations are archived.
+
+## Archive or unarchive an organization
+
+Archiving suspends agent access to an organization without deleting anything. It is available on **Self-host** and **Cloud**, and only an organization **owner** can do it. Other members see the **Archive organization** button disabled with a note that only an owner can archive or unarchive.
+
+1. Open **Settings** (`/org/<slug>/settings`) and stay on the **General** tab.
+2. In the **Archive organization** card, click **Archive organization**.
+3. Review the dialog, then click **Archive organization** to confirm.
+
+To undo it, open the same page, where the card now reads **Unarchive organization**, and click **Unarchive organization**. An owner can unarchive at any time.
+
+**You'll know it worked when:** An archived banner appears at the top of every dashboard page for that organization, and the organization is gone from the switcher.
+
+While an organization is archived:
+
+- **Agent connections are refused.** New OAuth/MCP sign-ins, CLI logins, and new API keys for it are rejected, and so are requests on existing OAuth/MCP grants, API keys, and saved MCP connections. The refusal message tells the agent that the organization is archived and to ask an owner to unarchive it.
+- **Browser sessions keep working.** Members can still open the dashboard, so an owner can unarchive.
+- **It is hidden from the organization switcher, the command bar, and last-organization restore.** It still appears under **Archived** on the **All organizations** page.
+- **Nothing is removed.** Apps, accounts, members, and settings are untouched, and the suspended connections work again after unarchiving without reconnecting.
 
 ## Delete an organization (Cloud)
 
@@ -78,6 +101,7 @@ When you rename `acme` to `acme-ops`, open `/org/acme-ops/apps` to confirm it lo
 - **Slug rules:** Lowercase letters (`a–z`), digits (`0–9`), and single hyphens between segments (`^[a-z0-9]+(?:-[a-z0-9]+)*$`), maximum **45 characters**. No automatic redirect is created for old slugs.
 - **Name length:** Up to **120 characters** when renaming in Settings; up to **100 characters** in the Cloud **Create organization** dialog.
 - **Icon format and size:** `image/png`, `image/jpeg`, or `image/webp` only, maximum **2 MiB** (`2 * 1024 * 1024` bytes).
+- **Archiving:** Owners only, from a signed-in browser. It does not end browser sessions, remove members, or delete data, and it is not a substitute for deletion on **Cloud**.
 - **Desktop pinned windows:** A desktop window authorized for a single pinned organization cannot switch to or create another organization; use the browser to create another.
 - **Self-host restrictions:** Self-hosted servers have one organization (initial slug `executor`) and disable organization creation and deletion.
 - For management and billing handoff, see [Organization ownership cannot be transferred](/docs/organizations/members#organization-ownership-cannot-be-transferred).

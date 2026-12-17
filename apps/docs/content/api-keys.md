@@ -23,6 +23,8 @@ A token limited to one organization only works there. Executor refuses requests 
 
 Use a separate token for each script so you can revoke access independently. Keep tokens out of browser code and source control.
 
+An [archived organization](/docs/organizations/settings#archive-or-unarchive-an-organization) refuses API keys: you cannot create a key for it, and existing tokens are refused for that organization until an owner unarchives it.
+
 ## Use a token
 
 Each organization's **Connections** page has a **Personal access token** tab with the MCP and HTTP addresses for that organization. Set `EXECUTOR_API_ORIGIN` to `https://api.executor.sh` on Cloud or your deployment's origin on Self-host, set `ORG_ID` to your organization ID, and set `EXECUTOR_API_KEY` to your active token:

@@ -61,6 +61,8 @@ not its dashboard page.
 | A webhook subscription | `/webhooks/<appId>/<subscriptionId>` |
 | Billing (Cloud only) | `/billing` |
 
+The **All organizations** page lists every organization you belong to, active and archived. It lives at `/org`, with no slug.
+
 Pages outside an organization have no prefix: `/account/*` (profile, security,
 tokens), `/login`, `/invite` and `/device`.
 
@@ -78,6 +80,10 @@ A login is not an account. Signing in with Google does not create a Google accou
 ## Slugs
 
 Organization slugs use up to 45 lowercase letters or digits, with single hyphens between segments. Dashboard URLs are built from the slug as `/org/<slug>/...`. On **Cloud**, an automatically generated onboarding slug can receive a short random suffix if taken (a manually requested taken slug is rejected rather than renamed); **Self-host** setup starts with `executor`. Changing a slug does not leave a redirect behind, so update your links.
+
+## Archived organizations
+
+An organization **owner** can archive an organization from **Settings** (`/org/<slug>/settings`). An archived organization is hidden from the organization switcher, the command bar, and last-organization restore, and shows an archived banner. It refuses every agent connection: new and existing OAuth/MCP sign-ins, CLI logins, API keys, and saved MCP connections. Browser sessions keep working so an owner can unarchive it. It stays listed under **Archived** on the **All organizations** page (`/org`). See [Archive or unarchive an organization](/docs/organizations/settings#archive-or-unarchive-an-organization).
 
 ## Access is never implicit
 
