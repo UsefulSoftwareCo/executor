@@ -31,7 +31,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | Scope            | Entrypoints | both | journey only | test only | neither |
 | ---------------- | ----------- | ---- | ------------ | --------- | ------- |
 | `cli`            | 43          | 2    | 40           | 0         | 1       |
-| `http cloud`     | 264         | 142  | 37           | 6         | 79      |
+| `http cloud`     | 265         | 142  | 37           | 6         | 80      |
 | `http local`     | 284         | 102  | 119          | 1         | 62      |
 | `http self-host` | 179         | 132  | 20           | 2         | 25      |
 | `ipc`            | 10          | 0    | 0            | 0         | 10      |
@@ -39,9 +39,9 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `web cloud`      | 36          | 0    | 33           | 0         | 3       |
 | `web docs`       | 106         | 0    | 0            | 0         | 106     |
 | `web local`      | 19          | 0    | 18           | 0         | 1       |
-| `web marketing`  | 17          | 0    | 0            | 0         | 17      |
+| `web marketing`  | 18          | 0    | 0            | 0         | 18      |
 | `web self-host`  | 32          | 0    | 29           | 0         | 3       |
-| all              | 996         | 380  | 300          | 9         | 307     |
+| all              | 998         | 380  | 300          | 9         | 309     |
 
 ## Invariants
 
@@ -1052,6 +1052,7 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `http cloud GET /setup-prompt.md`: neither
 - `http cloud GET /sign-up`: neither
 - `http cloud GET /signup`: neither
+- `http cloud GET /support`: neither
 - `http cloud GET /terms`: neither
 - `http cloud GET /xrpc/com.atproto.identity.resolveHandle`: feature journey `cli-sign-in.signed-package-cloud`; test `hosted-package-registry.publish-verify-and-read-over-atproto`, `hosted-package-registry.removed-organization-packages-not-found`
 - `http cloud GET /xrpc/com.atproto.repo.describeRepo`: feature journey `cli-sign-in.signed-package-cloud`; test `hosted-package-registry.publish-verify-and-read-over-atproto`, `hosted-package-registry.removed-organization-packages-not-found`
@@ -1812,6 +1813,7 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `web marketing /pricing.md`: neither
 - `web marketing /privacy`: neither
 - `web marketing /setup-prompt.md`: neither
+- `web marketing /support`: neither
 - `web marketing /terms`: neither
 
 ### `web self-host`
