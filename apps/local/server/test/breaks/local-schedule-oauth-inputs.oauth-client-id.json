@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Accepting NUL in the public client ID lets an invalid registration reach storage."
+}

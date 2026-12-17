@@ -66,7 +66,8 @@ export const feature: Feature = {
       outcome: "works",
       observed:
         "Listing skills with no app returns every visible skill; with an app, that app's skills.",
-      proof: "A skill shown on an app's Skills tab is in the list for that app.",
+      proof:
+        "A skill shown on an app's Skills tab is in the list for that app. When MCP skills/list requests overlap, each caller sees their own skills.",
       surfaces: ["mcp", "cli", "local-web", "cloud-web", "self-host-web"],
     },
     {
@@ -77,6 +78,14 @@ export const feature: Feature = {
       proof:
         "Reading a listed file with that version and revision returns the same copy each time.",
       surfaces: ["mcp", "cli", "local-web", "cloud-web", "self-host-web"],
+    },
+    {
+      id: "local-catalog-instructions",
+      outcome: "works",
+      observed: "Local MCP instructions direct agents to the dashboard to add apps.",
+      proof:
+        "The entry skill and server instructions give the Local menu choices and identify catalog tools as exclusive to Cloud and Self-host.",
+      surfaces: ["mcp"],
     },
     {
       id: "copy-prompt",

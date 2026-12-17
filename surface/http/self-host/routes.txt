@@ -176,34 +176,34 @@ GET /api/organizations/:organization/apps  router middleware layers 7
 GET /api/organizations/:organization/apps  signed-in member: admitted 200
 GET /api/organizations/:organization/apps/:app  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app  endpoint apps.get
-GET /api/organizations/:organization/apps/:app  organization API key: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app  router middleware layers 7
-GET /api/organizations/:organization/apps/:app  signed-in member: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/access  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/access  endpoint resourceAccess.app
-GET /api/organizations/:organization/apps/:app/access  organization API key: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/access  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/access  router middleware layers 7
-GET /api/organizations/:organization/apps/:app/access  signed-in member: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/access  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/accounts/app  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/accounts/app  endpoint appAccounts.appList
-GET /api/organizations/:organization/apps/:app/accounts/app  organization API key: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/accounts/app  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/accounts/app  router middleware layers 7
-GET /api/organizations/:organization/apps/:app/accounts/app  signed-in member: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/accounts/app  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/accounts/app/:requirement  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/accounts/app/:requirement  endpoint appAccounts.appGet
-GET /api/organizations/:organization/apps/:app/accounts/app/:requirement  organization API key: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/accounts/app/:requirement  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/accounts/app/:requirement  router middleware layers 7
-GET /api/organizations/:organization/apps/:app/accounts/app/:requirement  signed-in member: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/accounts/app/:requirement  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/accounts/user  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/accounts/user  endpoint appAccounts.userList
-GET /api/organizations/:organization/apps/:app/accounts/user  organization API key: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/accounts/user  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/accounts/user  router middleware layers 7
-GET /api/organizations/:organization/apps/:app/accounts/user  signed-in member: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/accounts/user  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/accounts/user/:requirement  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/accounts/user/:requirement  endpoint appAccounts.userGet
-GET /api/organizations/:organization/apps/:app/accounts/user/:requirement  organization API key: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/accounts/user/:requirement  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/accounts/user/:requirement  router middleware layers 7
-GET /api/organizations/:organization/apps/:app/accounts/user/:requirement  signed-in member: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/accounts/user/:requirement  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/authoring  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/authoring  endpoint appManagement.authoring
 GET /api/organizations/:organization/apps/:app/authoring  organization API key: admitted 404 AppNotFound
@@ -216,9 +216,9 @@ GET /api/organizations/:organization/apps/:app/commits/:commit/display/file  rou
 GET /api/organizations/:organization/apps/:app/commits/:commit/display/file  signed-in member: admitted 400 RequestInvalid
 GET /api/organizations/:organization/apps/:app/deployments  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/deployments  endpoint apps.deployments
-GET /api/organizations/:organization/apps/:app/deployments  organization API key: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/deployments  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/deployments  router middleware layers 7
-GET /api/organizations/:organization/apps/:app/deployments  signed-in member: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/deployments  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/deployments/:version/display/file  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/deployments/:version/display/file  endpoint apps.legacySourceDisplayFile
 GET /api/organizations/:organization/apps/:app/deployments/:version/display/file  organization API key: admitted 400 RequestInvalid
@@ -236,54 +236,54 @@ GET /api/organizations/:organization/apps/:app/history  router middleware layers
 GET /api/organizations/:organization/apps/:app/history  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/icon  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/icon  endpoint appUi.icon
-GET /api/organizations/:organization/apps/:app/icon  organization API key: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/icon  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/icon  router middleware layers 7
-GET /api/organizations/:organization/apps/:app/icon  signed-in member: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/icon  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/schedules  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/schedules  endpoint schedules.list
-GET /api/organizations/:organization/apps/:app/schedules  organization API key: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/schedules  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/schedules  router middleware layers 7
-GET /api/organizations/:organization/apps/:app/schedules  signed-in member: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/schedules  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/schedules/definitions  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/schedules/definitions  endpoint schedules.definitions
-GET /api/organizations/:organization/apps/:app/schedules/definitions  organization API key: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/schedules/definitions  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/schedules/definitions  router middleware layers 7
-GET /api/organizations/:organization/apps/:app/schedules/definitions  signed-in member: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/schedules/definitions  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/skill-bundle  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/skill-bundle  endpoint skills.bundle
-GET /api/organizations/:organization/apps/:app/skill-bundle  organization API key: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/skill-bundle  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/skill-bundle  router middleware layers 7
-GET /api/organizations/:organization/apps/:app/skill-bundle  signed-in member: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/skill-bundle  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/skills  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/skills  endpoint skills.list
-GET /api/organizations/:organization/apps/:app/skills  organization API key: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/skills  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/skills  router middleware layers 7
-GET /api/organizations/:organization/apps/:app/skills  signed-in member: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/skills  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/skills/:name  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/skills/:name  endpoint skills.read
-GET /api/organizations/:organization/apps/:app/skills/:name  organization API key: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/skills/:name  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/skills/:name  router middleware layers 7
-GET /api/organizations/:organization/apps/:app/skills/:name  signed-in member: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/skills/:name  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/source  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/source  endpoint apps.source
-GET /api/organizations/:organization/apps/:app/source  organization API key: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/source  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/source  router middleware layers 7
-GET /api/organizations/:organization/apps/:app/source  signed-in member: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/source  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/source/display  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/source/display  endpoint apps.sourceDisplay
-GET /api/organizations/:organization/apps/:app/source/display  organization API key: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/source/display  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/source/display  router middleware layers 7
-GET /api/organizations/:organization/apps/:app/source/display  signed-in member: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/source/display  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/tools  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/tools  endpoint tools.list
-GET /api/organizations/:organization/apps/:app/tools  organization API key: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/tools  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/tools  router middleware layers 7
-GET /api/organizations/:organization/apps/:app/tools  signed-in member: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/tools  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/tools/:tool  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/tools/:tool  endpoint tools.get
-GET /api/organizations/:organization/apps/:app/tools/:tool  organization API key: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/tools/:tool  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/tools/:tool  router middleware layers 7
-GET /api/organizations/:organization/apps/:app/tools/:tool  signed-in member: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/tools/:tool  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  endpoint tools.approval
 GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  organization API key: rejected 403 Forbidden
@@ -291,19 +291,19 @@ GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  route
 GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  signed-in member: admitted 200
 GET /api/organizations/:organization/apps/:app/tools/index  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/tools/index  endpoint tools.index
-GET /api/organizations/:organization/apps/:app/tools/index  organization API key: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/tools/index  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/tools/index  router middleware layers 7
-GET /api/organizations/:organization/apps/:app/tools/index  signed-in member: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/tools/index  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/ui  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/ui  endpoint appUi.location
-GET /api/organizations/:organization/apps/:app/ui  organization API key: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/ui  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/ui  router middleware layers 7
-GET /api/organizations/:organization/apps/:app/ui  signed-in member: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/ui  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/versions  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/versions  endpoint apps.versions
-GET /api/organizations/:organization/apps/:app/versions  organization API key: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/versions  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/versions  router middleware layers 7
-GET /api/organizations/:organization/apps/:app/versions  signed-in member: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/versions  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/versions/:version/display/file  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/versions/:version/display/file  endpoint apps.sourceDisplayFile
 GET /api/organizations/:organization/apps/:app/versions/:version/display/file  organization API key: admitted 400 RequestInvalid
@@ -311,24 +311,24 @@ GET /api/organizations/:organization/apps/:app/versions/:version/display/file  r
 GET /api/organizations/:organization/apps/:app/versions/:version/display/file  signed-in member: admitted 400 RequestInvalid
 GET /api/organizations/:organization/apps/:app/webhook-definitions  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/webhook-definitions  endpoint webhooks.definitions
-GET /api/organizations/:organization/apps/:app/webhook-definitions  organization API key: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/webhook-definitions  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/webhook-definitions  router middleware layers 7
-GET /api/organizations/:organization/apps/:app/webhook-definitions  signed-in member: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/webhook-definitions  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/webhook-sources  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/webhook-sources  endpoint webhooks.sources
-GET /api/organizations/:organization/apps/:app/webhook-sources  organization API key: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/webhook-sources  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/webhook-sources  router middleware layers 7
-GET /api/organizations/:organization/apps/:app/webhook-sources  signed-in member: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/webhook-sources  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/webhooks  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/webhooks  endpoint webhooks.list
-GET /api/organizations/:organization/apps/:app/webhooks  organization API key: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/webhooks  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/webhooks  router middleware layers 7
-GET /api/organizations/:organization/apps/:app/webhooks  signed-in member: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/webhooks  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/webhooks/:subscription  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/webhooks/:subscription  endpoint webhooks.get
-GET /api/organizations/:organization/apps/:app/webhooks/:subscription  organization API key: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/webhooks/:subscription  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/webhooks/:subscription  router middleware layers 7
-GET /api/organizations/:organization/apps/:app/webhooks/:subscription  signed-in member: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/webhooks/:subscription  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/webhooks/:subscription/setup-link  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/webhooks/:subscription/setup-link  endpoint webhooks.setupLink
 GET /api/organizations/:organization/apps/:app/webhooks/:subscription/setup-link  organization API key: admitted 404 WebhookNotFound
@@ -336,19 +336,19 @@ GET /api/organizations/:organization/apps/:app/webhooks/:subscription/setup-link
 GET /api/organizations/:organization/apps/:app/webhooks/:subscription/setup-link  signed-in member: admitted 404 WebhookNotFound
 GET /api/organizations/:organization/apps/:app/workflow-runs  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/workflow-runs  endpoint workflows.list
-GET /api/organizations/:organization/apps/:app/workflow-runs  organization API key: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/workflow-runs  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/workflow-runs  router middleware layers 7
-GET /api/organizations/:organization/apps/:app/workflow-runs  signed-in member: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/workflow-runs  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/workflow-runs/:run  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/workflow-runs/:run  endpoint workflows.get
-GET /api/organizations/:organization/apps/:app/workflow-runs/:run  organization API key: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/workflow-runs/:run  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/workflow-runs/:run  router middleware layers 7
-GET /api/organizations/:organization/apps/:app/workflow-runs/:run  signed-in member: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/workflow-runs/:run  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/workflows  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/workflows  endpoint workflows.definitions
-GET /api/organizations/:organization/apps/:app/workflows  organization API key: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/workflows  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/workflows  router middleware layers 7
-GET /api/organizations/:organization/apps/:app/workflows  signed-in member: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/workflows  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/workspace  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/workspace  endpoint appManagement.source
 GET /api/organizations/:organization/apps/:app/workspace  organization API key: admitted 404 AppNotFound

@@ -83,9 +83,11 @@ export const cli = executorCommand.pipe(
           if (service && stdio)
             return yield* new CliError.UserError({ cause: "Use --service or --stdio, not both." });
           if (!service && !stdio) processOutput.last(exitLine);
+          const cliMs = Math.round(process.uptime() * 1_000);
           return yield* loaded(serverProcess, ({ serveProcess }) =>
             processOutput.serve(
               serveProcess({
+                cliMs,
                 mode: service ? "service" : stdio ? "stdio" : "foreground",
                 platform: process.platform,
                 ...(entry === undefined ? {} : { entry }),

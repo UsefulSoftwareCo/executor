@@ -11,6 +11,7 @@ DELETE /api/organizations/:organization/apps/:app  endpoint apps.remove
 DELETE /api/organizations/:organization/apps/:app  error 400: RequestInvalid
 DELETE /api/organizations/:organization/apps/:app  error 401: Unauthorized
 DELETE /api/organizations/:organization/apps/:app  error 403: Forbidden | OrganizationForbidden
+DELETE /api/organizations/:organization/apps/:app  error 404: AppNotFound
 DELETE /api/organizations/:organization/apps/:app  error 409: AppWebhooksActive | AppWorkflowsActive | NewFormatAppsOff
 DELETE /api/organizations/:organization/apps/:app  error 500: StorageError
 DELETE /api/organizations/:organization/apps/:app  error 503: AuthenticationUnavailable

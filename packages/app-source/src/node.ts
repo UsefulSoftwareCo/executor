@@ -38,17 +38,13 @@ const run = (
     Effect.gen(function* () {
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
       const process = yield* spawner.spawn(
-        ChildProcess.make(
-          git.executable,
-          ["-c", "core.hooksPath=/dev/null", "-c", "core.longpaths=true", ...args],
-          {
-            stdin: input === undefined ? "ignore" : Stream.succeed(input),
-            stdout: "pipe",
-            stderr: "ignore",
-            extendEnv: true,
-            env: { ...gitEnvironment, ...git.environment, ...environment },
-          },
-        ),
+        ChildProcess.make(git.executable, [...safeConfig, ...args], {
+          stdin: input === undefined ? "ignore" : Stream.succeed(input),
+          stdout: "pipe",
+          stderr: "ignore",
+          extendEnv: false,
+          env: processEnvironment(git, environment),
+        }),
       );
       const chunks: Uint8Array[] = [];
       let length = 0;
@@ -70,10 +66,30 @@ const run = (
     }),
   ).pipe(Effect.mapError(() => new SourceError({ reason: "git" })));
 
-const gitEnvironment = {
-  GIT_TERMINAL_PROMPT: "0",
-  GIT_CONFIG_NOSYSTEM: "1",
-  GIT_CONFIG_GLOBAL: "/dev/null",
+// external: Git reads configuration, helpers and hooks from -c and GIT_* variables.
+const safeConfig = [
+  "-c",
+  "core.hooksPath=/dev/null",
+  "-c",
+  "core.fsmonitor=false",
+  "-c",
+  "protocol.allow=never",
+  "-c",
+  "core.longpaths=true",
+];
+
+const processEnvironment = (git: NativeGit, environment: Record<string, string> | undefined) => {
+  const inherited: Record<string, string> = {};
+  for (const [name, value] of Object.entries(globalThis.process.env))
+    if (value !== undefined && !name.toUpperCase().startsWith("GIT_")) inherited[name] = value;
+  return {
+    ...inherited,
+    ...git.environment,
+    ...environment,
+    GIT_TERMINAL_PROMPT: "0",
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_CONFIG_GLOBAL: "/dev/null",
+  };
 };
 
 const httpBackend = (
@@ -86,30 +102,26 @@ const httpBackend = (
     const scope = yield* Scope.make();
     const process = yield* spawner
       .spawn(
-        ChildProcess.make(
-          git.executable,
-          ["-c", "core.hooksPath=/dev/null", "-c", "core.longpaths=true", "http-backend"],
-          {
-            stdin:
-              body === null
-                ? "ignore"
-                : Stream.fromReadableStream({
-                    evaluate: () => body,
-                    onError: (cause) =>
-                      PlatformError.systemError({
-                        _tag: "Unknown",
-                        module: "Stream",
-                        method: "read",
-                        description: "The Git request body failed",
-                        cause,
-                      }),
-                  }),
-            stdout: "pipe",
-            stderr: "ignore",
-            extendEnv: true,
-            env: { ...gitEnvironment, ...git.environment, ...environment },
-          },
-        ),
+        ChildProcess.make(git.executable, [...safeConfig, "http-backend"], {
+          stdin:
+            body === null
+              ? "ignore"
+              : Stream.fromReadableStream({
+                  evaluate: () => body,
+                  onError: (cause) =>
+                    PlatformError.systemError({
+                      _tag: "Unknown",
+                      module: "Stream",
+                      method: "read",
+                      description: "The Git request body failed",
+                      cause,
+                    }),
+                }),
+          stdout: "pipe",
+          stderr: "ignore",
+          extendEnv: false,
+          env: processEnvironment(git, environment),
+        }),
       )
       .pipe(
         Scope.provide(scope),

@@ -3,7 +3,7 @@ import { Exit, Match, type Cause } from "effect";
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { UserCircleIcon } from "@hugeicons/core-free-icons";
-import type { AccountDetail, FailureProps } from "../../contracts/dashboard.ts";
+import type { AccountAppStatus, AccountDetail, FailureProps } from "../../contracts/dashboard.ts";
 import { Avatar, AvatarFallback, AvatarImage } from "../components/avatar.tsx";
 import { Button } from "../components/button.tsx";
 import { LocalTime, shortMoment } from "../components/local-time.tsx";
@@ -34,10 +34,28 @@ const tones = {
   muted: "bg-muted-foreground/50",
 };
 
-export function AccountCheckDot({ health }: { readonly health: AccountAppHealth | undefined }) {
+export const signInLabels = {
+  reconnect: "Needs sign-in",
+  unavailable: "Account unavailable",
+};
+
+export function AccountCheckDot({ status }: { readonly status: AccountAppStatus }) {
   const format = useDisplayFormat();
-  const check = health?.check;
-  if (check === null || check === undefined || health?.checkable !== true) return null;
+  if (status.kind === "unchecked") return null;
+  if (status.kind === "sign-in") {
+    const text = signInLabels[status.state];
+    return (
+      <span
+        className="size-1.5 shrink-0 rounded-full bg-sign-in-warning"
+        data-sign-in-status={status.state}
+        role="img"
+        aria-label={text}
+        title={text}
+      />
+    );
+  }
+  const check = status.health.check;
+  if (check === null) return null;
   const { label, tone } = describeAccountCheck(check.status);
   const text = `${check.current ? label : `${label} (outdated)`}${check.message === undefined ? "" : `: ${check.message}`}`;
   return (

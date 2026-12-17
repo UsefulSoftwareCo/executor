@@ -182,7 +182,7 @@ http cloud GET /api/organizations/:organization/mcp-connections  connections.man
 http cloud GET /api/organizations/:organization/oauth-clients  accounts.oauth-clients
 http cloud GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  accounts.connect-oauth
 http cloud GET /api/organizations/:organization/removal  organizations.delete-organization
-http cloud GET /api/organizations/:organization/resources  apps.app-access
+http cloud GET /api/organizations/:organization/resources  accounts.browse-accounts, apps.app-access
 http cloud GET /api/organizations/:organization/scheduled-runs  approvals.scheduled-run-approvals
 http cloud GET /api/organizations/:organization/scheduled-runs/:run/approval  approvals.scheduled-run-approvals
 http cloud GET /api/organizations/:organization/tool-calls  activity.tool-calls
@@ -237,6 +237,7 @@ http cloud GET /publishers/:id/did.json  publishing.signed-packages
 http cloud GET /setup-prompt.md  install.agent-readable-site
 http cloud GET /sign-up  connections.legacy-urls
 http cloud GET /signup  connections.legacy-urls
+http cloud GET /support  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
 http cloud GET /terms  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
 http cloud GET /xrpc/com.atproto.identity.resolveHandle  publishing.signed-packages
 http cloud GET /xrpc/com.atproto.repo.describeRepo  publishing.signed-packages
@@ -696,7 +697,7 @@ http self-host GET /api/organizations/:organization/mcp-agents  connections.mana
 http self-host GET /api/organizations/:organization/mcp-connections  connections.manage-connections, organizations.setup
 http self-host GET /api/organizations/:organization/oauth-clients  accounts.oauth-clients
 http self-host GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  accounts.connect-oauth
-http self-host GET /api/organizations/:organization/resources  apps.app-access
+http self-host GET /api/organizations/:organization/resources  accounts.browse-accounts, apps.app-access
 http self-host GET /api/organizations/:organization/scheduled-runs  approvals.scheduled-run-approvals
 http self-host GET /api/organizations/:organization/scheduled-runs/:run/approval  approvals.scheduled-run-approvals
 http self-host GET /api/organizations/:organization/tool-calls  activity.tool-calls
@@ -973,6 +974,7 @@ web marketing /pricing  not a feature, content: Marketing pages that present Exe
 web marketing /pricing.md  install.agent-readable-site
 web marketing /privacy  not a feature, content: Marketing pages that present Executor with no product behavior.
 web marketing /setup-prompt.md  install.agent-readable-site
+web marketing /support  not a feature, content: Marketing pages that present Executor with no product behavior.
 web marketing /terms  not a feature, content: Marketing pages that present Executor with no product behavior.
 web self-host /  organizations.switch-organization
 web self-host /account  profile.profile

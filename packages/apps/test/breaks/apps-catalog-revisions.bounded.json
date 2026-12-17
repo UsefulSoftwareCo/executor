@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without eviction the third distinct publication leaves a third complete set of parts in the store."
+}

@@ -135,7 +135,7 @@ import {
   organizationRoot,
 } from "./implementation/dashboard.ts";
 import { withHostPipeline } from "@executor-js/dashboard-start/in-process";
-import { dashboardBatchPath } from "@executor-js/dashboard-start/batch";
+import { dashboardBatchRoute } from "./infrastructure/batch-execution.ts";
 import { workerFirstRoutes } from "./contracts/worker-first-routes.ts";
 import { postHogBindings } from "./infrastructure/posthog.ts";
 import { cloudAnalytics } from "./implementation/product-analytics.ts";
@@ -460,7 +460,7 @@ export const apiRuntime = Effect.suspend(() =>
       authDecision(withSql)(named).pipe(Effect.provide(auth.identity));
     const apiRoutes = HttpRouter.addAll([
       HttpRouter.route("GET", "/openapi.json", apiRequest),
-      HttpRouter.route("POST", dashboardBatchPath, apiRequest),
+      dashboardBatchRoute(apiRequest),
       HttpRouter.route("*", "/dashboard/api/apps-host/*", apiRequest),
       ...Object.values(HostedRecordsApi.groups).flatMap((group) =>
         Object.values(group.endpoints).map((endpoint) =>

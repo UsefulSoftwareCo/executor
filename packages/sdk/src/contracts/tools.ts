@@ -633,13 +633,25 @@ const fieldsText = (fields: FailureFields | undefined) =>
         .map(([name, value]) => `${name}: ${JSON.stringify(value)}`)
         .join("; ")}.`;
 
+const openapiSourceFailure = ({ source, errorName, code }: AppFailure) =>
+  source === "service" && errorName === "OpenapiError" && code === "source_fetch";
+
+const openapiSourceRecovery = {
+  action: "Check the app’s OpenAPI document URL.",
+  instructions:
+    "Check that the source URL serves a public OpenAPI document and redirects at most three times on the same origin.",
+};
+
 /** One line naming who raised the failure, its code, its own message and its fields. */
-export const appFailureText = ({ source, errorName, code, message, fields }: AppFailure) =>
-  source === "storage"
+export const appFailureText = (failure: AppFailure) => {
+  const { source, errorName, code, message, fields } = failure;
+  if (openapiSourceFailure(failure)) return message;
+  return source === "storage"
     ? `${errorName === "CacheError" ? "App cache" : "App data"} failed (${code ?? errorName}): ${message}`
     : source === "service"
       ? `The app's API call failed: ${message}`
       : `The app threw ${errorName}${code === undefined ? "" : ` (${code})`}: ${message}${fieldsText(fields)}`;
+};
 
 /** Whether the app reported Executor refusing it a host API document of another revision. */
 export const refusedHostApi = (failure: AppFailure | undefined) =>
@@ -1229,10 +1241,13 @@ export const AppEvaluationFailed = UserFacingError.define({
           ? (hostApiChanging(failure) ?? {
               title: "Tools could not be loaded",
               description: `Executor could not load this app’s tool definitions. ${appFailureText(failure)}`,
-              recovery: {
-                action: "Try again. If this continues, investigate this error and fix its cause.",
-                instructions: `The app's factory or dynamic tool loader failed with this error. It does not show whether the cause is the app's code, a service the app calls, or Executor, such as its storage or network. A transient cause, such as an unavailable upstream, may clear on retry. Otherwise find where the error is raised and what caused it, fix the cause, and verify that the app's tools load. Error: ${appFailureText(failure)}`,
-              },
+              recovery: openapiSourceFailure(failure)
+                ? openapiSourceRecovery
+                : {
+                    action:
+                      "Try again. If this continues, investigate this error and fix its cause.",
+                    instructions: `The app's factory or dynamic tool loader failed with this error. It does not show whether the cause is the app's code, a service the app calls, or Executor, such as its storage or network. A transient cause, such as an unavailable upstream, may clear on retry. Otherwise find where the error is raised and what caused it, fix the cause, and verify that the app's tools load. Error: ${appFailureText(failure)}`,
+                  },
               retryable: true,
             })
           : skills === undefined
@@ -1963,6 +1978,13 @@ export const ToolCallFailed = UserFacingError.define({
         };
       switch (failure.source) {
         case "service":
+          if (openapiSourceFailure(failure))
+            return {
+              title: "The app could not download its OpenAPI document",
+              description: reason,
+              recovery: openapiSourceRecovery,
+              retryable: false,
+            };
           return {
             title: "The app’s service integration failed",
             description: reason,

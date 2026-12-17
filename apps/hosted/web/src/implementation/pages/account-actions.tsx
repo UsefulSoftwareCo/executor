@@ -13,8 +13,8 @@ import { QueryView } from "@executor-js/ui/dashboard/context";
 import { AccountHealthPanel } from "@executor-js/ui/dashboard/account-health";
 import { Button } from "@executor-js/ui/components/button";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@executor-js/ui/components/dropdown-menu";
+import { accountAtom } from "../../contracts/account-detail.ts";
 import {
-  accountAtom,
   checkAccountAtom,
   disconnectAccountAtom,
   updateAccountAtom,

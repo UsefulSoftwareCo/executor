@@ -5,14 +5,14 @@ import LegalLayout from "../components/LegalLayout.astro";
 
 <LegalLayout
   title="Privacy Policy"
-  description="How Executor collects, uses, stores, and shares information across the hosted service, website, and app."
-  lastUpdated="April 14, 2026"
+  description="How Executor collects, uses, stores, and shares information across the hosted service, website, and apps."
+  lastUpdated="December 16, 2026"
 >
   <p>
     This Privacy Policy explains how Executor, a product operated by Useful Software Company
     (&quot;Executor,&quot; &quot;we,&quot; &quot;our,&quot; or &quot;us&quot;), handles information when you use our website, hosted cloud
-    service, desktop application, command-line tools, and related APIs and support channels (collectively, the
-    &quot;Services&quot;).
+    service, desktop application, iPhone application, command-line tools, and related APIs and support channels
+    (collectively, the &quot;Services&quot;).
   </p>
 
   <p>
@@ -76,14 +76,44 @@ import LegalLayout from "../components/LegalLayout.astro";
     the Services, comply with law, or as otherwise described in this Policy with the user&apos;s consent.
   </p>
   <p>
-    Executor&apos;s use and transfer of information received from Google Workspace APIs adheres to the
-    <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>,
+    Executor&apos;s use and transfer of information received from Google Workspace APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>,
     including its Limited Use requirements.
   </p>
   <p>
     You can stop Executor&apos;s access by deleting the Google connection in Executor or revoking Executor from your
     Google Account permissions. To request deletion of your Executor account, stored OAuth credentials, connection
     metadata, or other personal information, email <a href="mailto:rhys@executor.sh">rhys@executor.sh</a>.
+  </p>
+
+  <h3>Executor for iPhone</h3>
+  <p>
+    The Executor iPhone app signs in to Executor Cloud. When you sign in, the app registers itself with Executor Cloud
+    as an OAuth client and receives access and refresh tokens for the workspace you choose. The app stores those tokens,
+    its client identifier, and the list of workspaces you have signed in to (each workspace&apos;s identifier, name, and
+    your role) in the iOS keychain on your device. Information you enter or act on in the app, such as connected
+    accounts, imported MCP server addresses, app settings, and approval decisions, is sent to Executor Cloud and handled
+    as described elsewhere in this Policy.
+  </p>
+  <p>The app also keeps the following information on your device, and does not send it to us:</p>
+  <ul>
+    <li>
+      the names, identifiers, and tile colors of your apps, stored in an app group shared with the Executor widget so
+      the widget, Home Screen quick actions, Spotlight, Siri, and Shortcuts can list and open them;
+    </li>
+    <li>the apps you pin, the apps you opened recently, and how often you open them, used to order your apps; and</li>
+    <li>your progress through the app&apos;s setup checklist.</li>
+  </ul>
+  <p>
+    Signing out of a workspace in the app revokes the app&apos;s access to it and removes its tokens from the keychain.
+    Signing out of the workspace you are using also removes your apps from the widget, quick actions, and Spotlight.
+  </p>
+  <p>
+    The iPhone app does not include third-party analytics, advertising, or crash-reporting software. Some screens, such
+    as approval review and account settings, open Executor&apos;s dashboard in an in-app browser; those pages collect
+    usage information, including session replay, as described under &ldquo;Usage, device, and diagnostic
+    information&rdquo; below. If you choose to
+    share analytics with app developers in your iPhone&apos;s settings, Apple may provide us with crash reports and
+    usage statistics under Apple&apos;s terms.
   </p>
 
   <h3>Website inputs and support communications</h3>
@@ -97,6 +127,11 @@ import LegalLayout from "../components/LegalLayout.astro";
     We automatically collect technical information such as IP address, browser and device data, request metadata,
     session cookies, product interactions, operational logs, crash reports, traces, and other diagnostics needed to
     secure, maintain, and improve the Services.
+  </p>
+  <p>
+    On some Executor Cloud dashboard pages, after you sign in, we use product analytics that record how the page is
+    used (session replay), linked to your account, to understand and improve the dashboard. Recordings mask what you
+    type into form fields and exclude password fields and pages for credentials, secrets, API keys, and connections.
   </p>
 
   <h3>Payment and subscription information</h3>
@@ -189,8 +224,8 @@ import LegalLayout from "../components/LegalLayout.astro";
 
   <p>
     You can also manage certain information directly in the product, such as organizations, memberships,
-    secrets, policies, and integrations. To exercise privacy rights or request account deletion, email
-    <a href="mailto:rhys@executor.sh">rhys@executor.sh</a>.
+    secrets, policies, and integrations. You can delete your Executor Cloud account from <strong>Account settings → Profile</strong> in the dashboard, or from <strong>Settings → Delete Account</strong> in
+    the iPhone app. To exercise other privacy rights or request deletion help, email <a href="mailto:rhys@executor.sh">rhys@executor.sh</a>.
   </p>
 
   <p>
@@ -216,8 +251,7 @@ import LegalLayout from "../components/LegalLayout.astro";
 
   <p>
     California residents may have rights to know, access, correct, or delete certain personal information and to limit
-    certain uses of sensitive personal information, subject to exceptions. To submit a request, contact
-    <a href="mailto:rhys@executor.sh">rhys@executor.sh</a>.
+    certain uses of sensitive personal information, subject to exceptions. To submit a request, contact <a href="mailto:rhys@executor.sh">rhys@executor.sh</a>.
   </p>
   <p>
     The Services are not directed to children under 13, and we do not knowingly collect personal information from
@@ -234,8 +268,7 @@ import LegalLayout from "../components/LegalLayout.astro";
 
   <h2>12. Contact</h2>
   <p>
-    Questions or requests about this Privacy Policy can be sent to Useful Software Company at
-    <a href="mailto:rhys@executor.sh">rhys@executor.sh</a>.
+    Questions or requests about this Privacy Policy can be sent to Useful Software Company at <a href="mailto:rhys@executor.sh">rhys@executor.sh</a>.
   </p>
   <p>
     Useful Software Company

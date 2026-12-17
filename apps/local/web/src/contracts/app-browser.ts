@@ -1,15 +1,15 @@
-import { activeId } from "@executor-js/sdk";
-import { settles } from "@executor-js/ui/hooks/settle";
-import { hydrated } from "@executor-js/ui/contracts/http";
 import { revalidated } from "@executor-js/ui/contracts/refresh";
-import { workflowBindings } from "./resources.ts";
+import { settles } from "@executor-js/ui/hooks/settle";
+import { activeId, type App } from "@executor-js/sdk";
+import {
+  makeSkillAtoms,
+  type SkillBindings,
+  type WorkflowBindings,
+} from "@executor-js/ui/contracts/app-browser";
+import { resources, type ResourceTarget } from "./resources.ts";
+import { Cause, Match, Option } from "effect";
 import type { DashboardError } from "./errors.ts";
-import type { SkillBindings, WorkflowBindings } from "@executor-js/ui/contracts/app-browser";
-import type { App, AppId, VersionId } from "@executor-js/sdk";
-import { Cause, Data, Match, Option } from "effect";
-import { Atom, AsyncResult } from "effect/reactivity";
 import { DashboardClient } from "./api.ts";
-import { acknowledgedQuery } from "@executor-js/ui/contracts/mutations";
 
 const denied = Match.type<DashboardError>().pipe(
   Match.tags({
@@ -21,56 +21,25 @@ const denied = Match.type<DashboardError>().pipe(
   }),
   Match.orElse(() => false),
 );
-const protectedQuery = <A, E extends DashboardError>(
-  source: Atom.Atom<AsyncResult.AsyncResult<A, E>>,
-) =>
-  acknowledgedQuery(source, (cause) => {
+
+export const appSkills = makeSkillAtoms<ResourceTarget, DashboardError>({
+  skills: (request) =>
+    DashboardClient.query("appBrowser", "skills", request).pipe(revalidated, settles),
+  bundle: (request) =>
+    DashboardClient.query("appBrowser", "skillBundle", request).pipe(revalidated, settles),
+  retainFailure: (cause) => {
     const error = Cause.findErrorOption(cause);
     return Option.isNone(error) || !denied(error.value);
-  });
+  },
+});
 
-class AppKey extends Data.Class<{
-  readonly app: AppId;
-  readonly version: VersionId | null;
-}> {}
-const query = (key: AppKey) => ({ version: key.version ?? undefined });
-const skills = Atom.family((key: AppKey) =>
-  DashboardClient.query(
-    "appBrowser",
-    "skills",
-    hydrated({
-      params: { app: key.app },
-      query: query(key),
-    }),
-  ).pipe(revalidated, settles, protectedQuery),
-);
-const bundle = Atom.family((key: AppKey) =>
-  DashboardClient.query(
-    "appBrowser",
-    "skillBundle",
-    hydrated({
-      params: { app: key.app },
-      query: query(key),
-    }),
-  ).pipe(revalidated, settles, protectedQuery),
-);
 export function appBrowserBindings(
   app: App,
 ): SkillBindings<DashboardError> & WorkflowBindings<DashboardError> {
-  const key = new AppKey({ app: app.id, version: activeId(app) });
+  const target = { app: app.id };
+  const version = activeId(app) ?? undefined;
   return {
-    skills: skills(key),
-    ...workflowBindings({
-      app: app.id,
-      version: activeId(app) ?? undefined,
-    }),
-    bundle: bundle(key),
+    ...appSkills.bindings(target, version),
+    ...resources.workflowBindings(target, version),
   };
 }
-export const refreshSkillDiscovery = (
-  get: Atom.FnContext,
-  key: ConstructorParameters<typeof AppKey>[0],
-) => {
-  get.refresh(skills(new AppKey(key)));
-  get.refresh(bundle(new AppKey(key)));
-};

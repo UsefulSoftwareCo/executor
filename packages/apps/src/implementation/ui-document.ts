@@ -145,6 +145,12 @@ export const versionDocument = (html: string, version: string) => {
   };
   const document = parse(html);
   for (const element of elements(document)) {
+    if (
+      element.tagName === "script" &&
+      element.attrs.some(({ name, value }) => name === "src" && /^\/(?!\/)/u.test(value.trim())) &&
+      !element.attrs.some(({ name }) => name === "data-executor-app-script")
+    )
+      element.attrs.push({ name: "data-executor-app-script", value: "" });
     if (element.tagName === "style")
       for (const node of element.childNodes)
         if (node.nodeName === "#text" && "value" in node)

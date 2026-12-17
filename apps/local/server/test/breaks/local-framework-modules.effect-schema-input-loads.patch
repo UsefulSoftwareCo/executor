@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/worker-build.ts b/packages/sdk/src/implementation/worker-build.ts
+index a4991806f7..ffda63de99 100644
+--- a/packages/sdk/src/implementation/worker-build.ts
++++ b/packages/sdk/src/implementation/worker-build.ts
+@@ -35,7 +35,6 @@ const frameworkExports = [
+   "apps/host",
+   "apps/storage/facet",
+   "apps/contracts",
+-  "apps/effect",
+   "apps/mcp",
+   "apps/graphql",
+   "apps/openapi",

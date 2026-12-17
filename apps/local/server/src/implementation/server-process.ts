@@ -295,8 +295,18 @@ const holderUrl = (directory: string) =>
       : undefined;
   });
 
+const uptimeMs = () => Math.round(process.uptime() * 1_000);
+
+interface ServeOptions {
+  readonly mode: ServeMode;
+  readonly platform: string;
+  readonly entry?: string;
+  readonly cliMs?: number;
+}
+
 const serve = (
-  options: { readonly mode: ServeMode; readonly platform: string; readonly entry?: string },
+  options: ServeOptions,
+  loadedMs: number,
   directory: string,
   listening: Listening,
   password: Redacted.Redacted<string>,
@@ -304,6 +314,7 @@ const serve = (
   Effect.gen(function* () {
     yield* Effect.forkScoped(ownProcess);
     yield* keyStorageSetting.pipe(reportRefusal(options.mode));
+    const settingsMs = uptimeMs();
     const locked = yield* Deferred.make<Scope.Scope>();
     const services = yield* Layer.build(
       localServices(directory, {
@@ -312,6 +323,16 @@ const serve = (
       }),
     );
     return yield* Effect.gen(function* () {
+      const servicesMs = uptimeMs();
+      yield* Effect.logInfo("Local server diagnostics ready").pipe(
+        Effect.annotateLogs({
+          ...(options.cliMs === undefined ? {} : { "startup.cli_ms": options.cliMs }),
+          "startup.server_load_ms": loadedMs - (options.cliMs ?? 0),
+          "startup.settings_ms": settingsMs - loadedMs,
+          "startup.services_ms": servicesMs - settingsMs,
+          "startup.elapsed_ms": servicesMs,
+        }),
+      );
       yield* ownProcessUnread.pipe(
         Effect.flatMap(
           Option.match({
@@ -338,12 +359,14 @@ const serve = (
           ),
         );
       yield* refuseEarlierServer(directory).pipe(reportRefusal(options.mode));
+      const checkedMs = uptimeMs();
       const listener =
         options.mode === "service"
           ? yield* listenService(directory, listening, password)
           : yield* listenOwn(directory, listening, password);
       if (listener === undefined)
         return yield* Effect.logInfo("This directory's background server is already running");
+      const listeningMs = uptimeMs();
       const held = yield* lockDataDirectory(directory, { port: listener.port }).pipe(
         Effect.catchIf(
           (error) => Schema.is(ServiceFailed)(error) && error.reason === "directory-in-use",
@@ -360,6 +383,15 @@ const serve = (
         ),
         reportRefusal(options.mode),
       );
+      const lockedMs = uptimeMs();
+      yield* Effect.logInfo("Local server data directory locked").pipe(
+        Effect.annotateLogs({
+          "startup.server_check_ms": checkedMs - servicesMs,
+          "startup.listen_ms": listeningMs - checkedMs,
+          "startup.lock_ms": lockedMs - listeningMs,
+          "startup.elapsed_ms": lockedMs,
+        }),
+      );
       yield* Deferred.succeed(locked, yield* Effect.scope);
       yield* held.lost.pipe(
         Effect.andThen(listener.stop("data directory lock lost")),
@@ -373,8 +405,19 @@ const serve = (
           password,
           options.mode === "service",
         );
+      const registeredMs = uptimeMs();
       const settings = yield* localConfiguration(options.platform).pipe(
         reportRefusal(options.mode),
+      );
+      const configuredMs = uptimeMs();
+      yield* Effect.logInfo("Local server configuration ready").pipe(
+        Effect.annotateLogs({
+          ...(options.mode === "stdio"
+            ? {}
+            : { "startup.registration_ms": registeredMs - lockedMs }),
+          "startup.configuration_ms": configuredMs - registeredMs,
+          "startup.elapsed_ms": configuredMs,
+        }),
       );
       const web =
         process.env.EXECUTOR_DESKTOP_DEV === "1"
@@ -421,12 +464,9 @@ const serve = (
     }).pipe(reportStartupFailure, Effect.provideContext(services));
   });
 
-export const serveProcess = (options: {
-  readonly mode: ServeMode;
-  readonly platform: string;
-  readonly entry?: string;
-}) =>
+export const serveProcess = (options: ServeOptions) =>
   Effect.gen(function* () {
+    const loadedMs = uptimeMs();
     const directory = yield* serviceDirectory;
     const settings = yield* readSettings(directory);
     const variable = Option.isSome(yield* Config.String("EXECUTOR_PORT").pipe(Config.option));
@@ -453,7 +493,9 @@ export const serveProcess = (options: {
       process.stdout.on("error", () => {});
       process.stderr.on("error", () => {});
     });
-    return yield* Effect.scoped(serve(options, directory, { port, variable }, password)).pipe(
+    return yield* Effect.scoped(
+      serve(options, loadedMs, directory, { port, variable }, password),
+    ).pipe(
       Effect.provideServiceEffect(
         ConfigProvider.ConfigProvider,
         Effect.sync(() => ConfigProvider.fromEnv()),

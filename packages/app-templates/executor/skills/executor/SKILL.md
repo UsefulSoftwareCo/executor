@@ -33,9 +33,9 @@ user and resume it; never repeat the call or run the program again.
 
 ## Build an app
 
-Build an app when no existing app provides the tools, data, UI or automation
-the user needs. For a known service, search the catalog first:
-`organization.catalog({ query: { search: "gmail", limit: "20" } })`, then
+Try the catalog before building. In the Local dashboard, open Apps → Add app
+and choose Browse app catalog or From an MCP server. On Cloud and Self-host only,
+use `organization.catalog({ query: { search: "gmail", limit: "20" } })`, then
 `apps.install` a match or `apps.importCustom` a remote MCP URL. With a shell,
 use the `executor apps` CLI, else `execute`; read the `app-authoring` skill
 first, and `app-publishing` before you polish or publish an app for Explore.

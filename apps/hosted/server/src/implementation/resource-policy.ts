@@ -1,6 +1,7 @@
 import {
   AccountId,
   AppId,
+  AppNotFound,
   OAuthClientId,
   ProviderId,
   StorageError,
@@ -174,7 +175,7 @@ export const resourceAuthorityForApp = (
   Effect.gen(function* () {
     const { actor, access } = yield* resourceAuthorityForApps(organization, user, [app]);
     const [policy] = access;
-    if (policy === undefined) return yield* new OrganizationForbidden();
+    if (policy === undefined) return yield* new AppNotFound({ app });
     return { actor, access: policy };
   });
 
@@ -261,7 +262,7 @@ export const resourceAuthorityForLinks = (
     if (found.length !== 1 || row === undefined) return yield* new OrganizationForbidden();
     const actor = { organization, user, member: row.id, role: row.role };
     if (row.app === null || row.audience === null || row.revision === null || row.groups === null)
-      return yield* new OrganizationForbidden();
+      return yield* new AppNotFound({ app });
     return {
       actor,
       access: appAccessOf(

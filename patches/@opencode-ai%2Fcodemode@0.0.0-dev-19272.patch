@@ -65,11 +65,48 @@ index e94b56b..8064157 100644
 +        signaturesRendered: prepared.signaturesRendered,
      };
  };
+diff --git a/dist/interpreter/errors.d.ts b/dist/interpreter/errors.d.ts
+index 042df32..9c7ebad 100644
+--- a/dist/interpreter/errors.d.ts
++++ b/dist/interpreter/errors.d.ts
+@@ -3,7 +3,7 @@ import type { Diagnostic } from "../codemode.js";
+ import { type SafeObject } from "../tool-runtime.js";
+ import { type AstNode } from "./model.js";
+ import { type SyncIteratorRunner } from "./iterator.js";
+-export declare const normalizeError: (error: unknown) => Diagnostic;
++export declare const normalizeError: (error: unknown, locate?: import("./model.js").Locate) => Diagnostic;
+ export declare const caughtErrorValue: (thrown: unknown) => unknown;
+ export declare const constructErrorValue: (name: string, args: Array<unknown>) => SafeObject;
+ export declare const constructAggregateErrorValue: <R>(runner: SyncIteratorRunner<R>, args: Array<unknown>, node: AstNode) => Effect.Effect<SafeObject, unknown, R>;
 diff --git a/dist/interpreter/errors.js b/dist/interpreter/errors.js
-index 78e59e5..078dab7 100644
+index 78e59e5..dd1b218 100644
 --- a/dist/interpreter/errors.js
 +++ b/dist/interpreter/errors.js
-@@ -22,7 +22,11 @@ export const normalizeError = (error) => {
+@@ -1,16 +1,19 @@
+ import { Effect } from "effect";
+ import { ToolError } from "../tool-error.js";
+ import { copyOut, ToolRuntimeError } from "../tool-runtime.js";
+-import { formatLocation, InterpreterRuntimeError, ProgramThrow, sourceLocation } from "./model.js";
++import { InterpreterRuntimeError, ProgramThrow } from "./model.js";
+ import { containsRuntimeReference } from "./references.js";
+ import {} from "./iterator.js";
+ import { coerceToString, createAggregateErrorValue, createErrorValue, errorConstructors } from "../stdlib/value.js";
+-export const normalizeError = (error) => {
++const located = (message, location) => location === undefined ? { message } : {
++    message: `${message} (line ${location.line}, col ${location.column})`,
++    location,
++};
++export const normalizeError = (error, locate) => {
+     if (error instanceof InterpreterRuntimeError) {
+         return {
+             kind: error.kind,
+-            message: `${error.message}${formatLocation(error.node)}`,
+-            ...(error.node?.loc ? { location: sourceLocation(error.node) } : {}),
++            ...located(error.message, error.node?.loc && locate?.(error.node.loc.start)),
+             ...(error.suggestions ? { suggestions: error.suggestions } : {}),
+         };
+     }
+@@ -22,7 +25,11 @@ export const normalizeError = (error) => {
          };
      }
      if (error instanceof ToolError) {
@@ -82,7 +119,19 @@ index 78e59e5..078dab7 100644
      }
      if (error instanceof ProgramThrow) {
          const value = error.value;
-@@ -72,7 +76,15 @@ export const caughtErrorValue = (thrown) => {
+@@ -55,6 +62,11 @@ export const normalizeError = (error) => {
+             message: "Execution exceeded the maximum nesting depth.",
+         };
+     }
++    if (error instanceof SyntaxError && error.loc) {
++        // Acorn includes its generated position in the message as well.
++        const message = error.message.replace(/ \(\d+:\d+\)$/, "");
++        return { kind: "ParseError", ...located(message, locate?.(error.loc)) };
++    }
+     if (error instanceof Error) {
+         return {
+             kind: error.name === "SyntaxError" ? "ParseError" : "ExecutionFailure",
+@@ -72,7 +84,15 @@ export const caughtErrorValue = (thrown) => {
      if (thrown instanceof InterpreterRuntimeError)
          return createErrorValue(thrown.errorName, thrown.message);
      const name = thrown instanceof Error && errorConstructors.has(thrown.name) ? thrown.name : "Error";
@@ -110,10 +159,10 @@ index e17d584..aeb1771 100644
 -export declare const executeWithLimits: <const Provided extends Record<string, unknown>>(options: ExecuteOptions<Provided>, limits: ResolvedExecutionLimits, searchIndex: ToolRuntime.DiscoveryPlan["searchIndex"]) => Effect.Effect<Result, never, Services<Provided>>;
 +export declare const executeWithLimits: <const Provided extends Record<string, unknown>>(options: ExecuteOptions<Provided>, limits: ResolvedExecutionLimits, searchIndex: ToolRuntime.DiscoveryPlan["searchIndexOnUse"]) => Effect.Effect<Result, never, Services<Provided>>;
 diff --git a/dist/interpreter/execute.js b/dist/interpreter/execute.js
-index 3d7f507..41edd0a 100644
+index 3d7f507..b450261 100644
 --- a/dist/interpreter/execute.js
 +++ b/dist/interpreter/execute.js
-@@ -21,7 +21,7 @@ export const executeWithLimits = (options, limits, searchIndex) => {
+@@ -21,26 +21,33 @@ export const executeWithLimits = (options, limits, searchIndex) => {
          const tools = ToolRuntime.make((options.tools ?? {}), limits.maxToolCalls, searchIndex, {
              onToolCallStart: options.onToolCallStart,
              onToolCallEnd: options.onToolCallEnd,
@@ -122,9 +171,15 @@ index 3d7f507..41edd0a 100644
          const logs = [];
          const logged = () => (logs.length > 0 ? { logs: [...logs] } : {});
          // Set only after copy-out so timeouts cannot report invalid values as completed.
-@@ -30,17 +30,21 @@ export const executeWithLimits = (options, limits, searchIndex) => {
-             const program = parseProgram(options.code);
-             const promises = new PromiseRuntime(scope);
+         let returned;
++        let locate;
+         const base = Effect.acquireUseRelease(Scope.make("parallel"), (scope) => Effect.gen(function* () {
+-            const program = parseProgram(options.code);
+-            const promises = new PromiseRuntime(scope);
++            const transpiled = transpile(`async function __codemode__() {\n${options.code}\n}`);
++            locate = transpiled.locate;
++            const program = parseProgram(transpiled);
++            const promises = new PromiseRuntime(scope, locate);
              const interpreter = new Interpreter(tools.execute, tools.search, tools.keys, promises, logs);
 -            const value = yield* interpreter.run(program);
 -            const result = copyOut(copyIn(value, "Execution result"), "nullify");
@@ -155,6 +210,23 @@ index 3d7f507..41edd0a 100644
          }), (scope, exit) => Scope.close(scope, exit));
          const timeoutMs = limits.timeoutMs;
          const operation = timeoutMs === undefined
+@@ -76,14 +83,13 @@ export const executeWithLimits = (options, limits, searchIndex) => {
+             ? Effect.interrupt
+             : Effect.succeed({
+                 ok: false,
+-                error: normalizeError(Cause.squash(cause)),
++                error: normalizeError(Cause.squash(cause), locate),
+                 ...logged(),
+                 toolCalls: tools.calls,
+             })), Effect.map((result) => limits.maxOutputBytes === undefined ? result : boundOutput(result, limits.maxOutputBytes)));
+     });
+ };
+-const parseProgram = (code) => {
+-    const transpiled = transpile(`async function __codemode__() {\n${code}\n}`);
++const parseProgram = (transpiled) => {
+     if (transpiled.error !== undefined) {
+         throw new InterpreterRuntimeError(`Failed to parse TypeScript: ${transpiled.error}`, undefined, "ParseError");
+     }
 diff --git a/dist/interpreter/methods.d.ts b/dist/interpreter/methods.d.ts
 index db276e3..d5b7dfc 100644
 --- a/dist/interpreter/methods.d.ts
@@ -168,11 +240,43 @@ index db276e3..d5b7dfc 100644
  };
  export type SupportedCallback = CodeModeFunction | CoercionFunction | UriFunction | PromiseCapabilityFunction | GlobalMethodReference | JsonMethodReference | IntrinsicReference | ErrorConstructorReference | GlobalNamespace | PromiseNamespace;
  export declare const isSupportedCallback: (value: unknown) => value is SupportedCallback;
+diff --git a/dist/interpreter/model.d.ts b/dist/interpreter/model.d.ts
+index ed2accf..25c406b 100644
+--- a/dist/interpreter/model.d.ts
++++ b/dist/interpreter/model.d.ts
+@@ -144,8 +144,4 @@ export declare const getString: (node: AstNode, key: string) => string;
+ export declare const getBoolean: (node: AstNode, key: string) => boolean;
+ export declare const getOptionalNode: (node: AstNode, key: string) => AstNode | undefined;
+ export declare const getNode: (node: AstNode, key: string) => AstNode;
+-export declare const sourceLocation: (node: AstNode) => {
+-    readonly line: number;
+-    readonly column: number;
+-};
+-export declare const formatLocation: (node?: AstNode) => string;
++export type Locate = (position: SourcePosition) => SourcePosition | undefined;
+diff --git a/dist/interpreter/model.js b/dist/interpreter/model.js
+index d3a203d..0f141dd 100644
+--- a/dist/interpreter/model.js
++++ b/dist/interpreter/model.js
+@@ -174,13 +174,3 @@ export const getOptionalNode = (node, key) => {
+     return asNode(value, key);
+ };
+ export const getNode = (node, key) => asNode(node[key], key);
+-export const sourceLocation = (node) => ({
+-    line: Math.max(1, (node.loc?.start.line ?? 2) - 1),
+-    column: Math.max(1, (node.loc?.start.column ?? 4) - 3),
+-});
+-export const formatLocation = (node) => {
+-    if (!node?.loc)
+-        return "";
+-    const location = sourceLocation(node);
+-    return ` (line ${location.line}, col ${location.column})`;
+-};
 diff --git a/dist/interpreter/promises.d.ts b/dist/interpreter/promises.d.ts
-index 3c4016c..51e2419 100644
+index 3c4016c..1e89bea 100644
 --- a/dist/interpreter/promises.d.ts
 +++ b/dist/interpreter/promises.d.ts
-@@ -1,21 +1,44 @@
+@@ -1,21 +1,45 @@
 -import { Effect, Exit, Scope } from "effect";
 +import { Effect, Exit, Fiber, Scope } from "effect";
  import type { Diagnostic } from "../codemode.js";
@@ -208,8 +312,10 @@ index 3c4016c..51e2419 100644
      private readonly observed;
      private readonly failures;
      private nextID;
-     constructor(scope: Scope.Scope);
+-    constructor(scope: Scope.Scope);
 -    create(effect: Effect.Effect<unknown, unknown, R>): Effect.Effect<CodeModePromise, never, R>;
++    private readonly locate;
++    constructor(scope: Scope.Scope, locate?: import("./model.js").Locate);
 +    create(effect: Effect.Effect<unknown, unknown, R>, call?: boolean): Effect.Effect<CodeModePromise, never, R>;
 +    createHost(effect: Effect.Effect<unknown, unknown, R>): Effect.Effect<CodeModePromise, never, R>;
 +    private register;
@@ -221,10 +327,10 @@ index 3c4016c..51e2419 100644
      interrupt(): Effect.Effect<Array<Diagnostic>>;
  }
 diff --git a/dist/interpreter/promises.js b/dist/interpreter/promises.js
-index 996f9a5..55843d5 100644
+index 996f9a5..94c6f44 100644
 --- a/dist/interpreter/promises.js
 +++ b/dist/interpreter/promises.js
-@@ -5,9 +5,212 @@ import { applyCollectionCallback, isSupportedCallback } from "./methods.js";
+@@ -5,22 +5,234 @@ import { applyCollectionCallback, isSupportedCallback } from "./methods.js";
  import { typeofValue } from "./references.js";
  import { createAggregateErrorValue } from "../stdlib/value.js";
  import { CodeModePromise } from "../values.js";
@@ -437,16 +543,19 @@ index 996f9a5..55843d5 100644
      active = new Set();
      ids = new WeakMap();
      observed = new WeakSet();
-@@ -16,11 +219,19 @@ export class PromiseRuntime {
-     constructor(scope) {
+     failures = new Map();
+     nextID = 0;
+-    constructor(scope) {
++    constructor(scope, locate) {
          this.scope = scope;
-     }
--    create(effect) {
++        this.locate = locate;
++    }
 +    // Promises whose work runs program code. Host work, such as a tool call, uses `createHost`. A
 +    // `call` (an async function call or a combinator) counts toward the call depth limit.
 +    create(effect, call = false) {
 +        return this.register((effect) => this.turn.fork(effect, this.scope, call), effect);
-+    }
+     }
+-    create(effect) {
 +    createHost(effect) {
 +        return this.register((effect) => Effect.forkIn(effect, this.scope, { startImmediately: true }), effect);
 +    }
@@ -459,7 +568,16 @@ index 996f9a5..55843d5 100644
                  const promise = new CodeModePromise(fiber);
                  this.active.add(promise);
                  this.ids.set(promise, id);
-@@ -51,8 +262,8 @@ export class PromiseRuntime {
+@@ -30,7 +242,7 @@ export class PromiseRuntime {
+                         this.ids.delete(promise);
+                         return;
+                     }
+-                    const failure = normalizeError(Cause.squash(exit.cause));
++                    const failure = normalizeError(Cause.squash(exit.cause), this.locate);
+                     this.failures.set(id, {
+                         ...failure,
+                         message: `Unhandled rejection from an un-awaited promise: ${failure.message}`,
+@@ -51,8 +263,8 @@ export class PromiseRuntime {
      await(promise) {
          return Fiber.await(promise.fiber);
      }
@@ -470,7 +588,7 @@ index 996f9a5..55843d5 100644
      }
      diagnostics() {
          return [...this.failures].sort(([left], [right]) => left - right).map(([, failure]) => failure);
-@@ -81,7 +292,7 @@ export const resolvePromiseValue = (runner, value, node, own) => {
+@@ -81,7 +293,7 @@ export const resolvePromiseValue = (runner, value, node, own) => {
          return Effect.succeed(value);
      return Effect.gen(function* () {
          // Promise resolution invokes a thenable's method in a later job.
@@ -479,7 +597,7 @@ index 996f9a5..55843d5 100644
          const deferred = Deferred.makeUnsafe();
          const resolve = new PromiseCapabilityFunction((result) => {
              Deferred.doneUnsafe(deferred, Exit.succeed(result));
-@@ -95,7 +306,7 @@ export const resolvePromiseValue = (runner, value, node, own) => {
+@@ -95,7 +307,7 @@ export const resolvePromiseValue = (runner, value, node, own) => {
                  return yield* Effect.failCause(executed.cause);
              Deferred.doneUnsafe(deferred, Exit.fail(Cause.squash(executed.cause)));
          }
@@ -488,7 +606,7 @@ index 996f9a5..55843d5 100644
      });
  };
  export const resolvePromise = (runner, promises, value, node) => {
-@@ -114,6 +325,7 @@ export const invokePromiseMethod = (runner, promises, ref, args, node) => {
+@@ -114,6 +326,7 @@ export const invokePromiseMethod = (runner, promises, ref, args, node) => {
      if (ref.name === "reject") {
          return promises.create(Effect.fail(new ProgramThrow(args[0])));
      }
@@ -496,7 +614,7 @@ index 996f9a5..55843d5 100644
      return promises.create(Effect.gen(function* () {
          const cursor = yield* runner.syncIterator(args[0], node);
          if (cursor === undefined) {
-@@ -129,31 +341,33 @@ export const invokePromiseMethod = (runner, promises, ref, args, node) => {
+@@ -129,31 +342,33 @@ export const invokePromiseMethod = (runner, promises, ref, args, node) => {
              items.push(item);
          }
          if (ref.name === "all") {
@@ -547,7 +665,7 @@ index 996f9a5..55843d5 100644
          }
          const flipped = items.map((item) => Effect.flatMap(promises.await(item), (exit) => {
              if (Exit.isSuccess(exit))
-@@ -162,8 +376,8 @@ export const invokePromiseMethod = (runner, promises, ref, args, node) => {
+@@ -162,8 +377,8 @@ export const invokePromiseMethod = (runner, promises, ref, args, node) => {
                  return Effect.failCause(exit.cause);
              return Effect.succeed(caughtErrorValue(Cause.squash(exit.cause)));
          }));
@@ -558,7 +676,7 @@ index 996f9a5..55843d5 100644
  };
  export const invokePromiseInstanceMethod = (runner, promises, ref, args, node) => {
      const method = `Promise.prototype.${ref.name}`;
-@@ -182,7 +396,7 @@ export const constructPromise = (runner, promises, executor, node) => {
+@@ -182,7 +397,7 @@ export const constructPromise = (runner, promises, executor, node) => {
      return Effect.gen(function* () {
          const deferred = Deferred.makeUnsafe();
          const box = {};
@@ -567,7 +685,7 @@ index 996f9a5..55843d5 100644
          box.promise = promise;
          const resolve = new PromiseCapabilityFunction((value) => {
              Deferred.doneUnsafe(deferred, Exit.succeed(value));
-@@ -200,7 +414,8 @@ export const constructPromise = (runner, promises, executor, node) => {
+@@ -200,7 +415,8 @@ export const constructPromise = (runner, promises, executor, node) => {
      });
  };
  // Settle one reaction turn after the deciding member, after its existing reactions.
@@ -577,7 +695,7 @@ index 996f9a5..55843d5 100644
  class PromiseAnyFulfilled {
      value;
      constructor(value) {
-@@ -216,13 +431,13 @@ const reactionHandler = (value, method, node) => {
+@@ -216,13 +432,13 @@ const reactionHandler = (value, method, node) => {
      return undefined;
  };
  // Teardown bypasses handlers; settled reactions yield once so handlers never run inline.
@@ -844,6 +962,91 @@ index 8c1b549..3575409 100644
      }
      dequeueGeneratorRequest(state) {
          const request = state.pending[state.pendingIndex];
+diff --git a/dist/interpreter/transpile.node.d.ts b/dist/interpreter/transpile.node.d.ts
+index 043fc57..1398797 100644
+--- a/dist/interpreter/transpile.node.d.ts
++++ b/dist/interpreter/transpile.node.d.ts
+@@ -1,5 +1,6 @@
+ export interface TranspileResult {
+     readonly outputText: string;
++    readonly locate?: import("./model.js").Locate;
+     readonly error?: string;
+ }
+ export declare const transpile: (source: string) => TranspileResult;
+diff --git a/dist/interpreter/transpile.node.js b/dist/interpreter/transpile.node.js
+index fabb150..ea9c8be 100644
+--- a/dist/interpreter/transpile.node.js
++++ b/dist/interpreter/transpile.node.js
+@@ -1,4 +1,4 @@
+-import { DiagnosticCategory, ModuleKind, ScriptTarget, flattenDiagnosticMessageText, transpileModule } from "typescript";
++import { DiagnosticCategory, ModuleKind, ScriptTarget, decodeMappings, flattenDiagnosticMessageText, transpileModule } from "typescript";
+ // Full TypeScript transpilation on node/bun runtimes.
+ export const transpile = (source) => {
+     const transpiled = transpileModule(source, {
+@@ -6,6 +6,7 @@ export const transpile = (source) => {
+         compilerOptions: {
+             target: ScriptTarget.ESNext,
+             module: ModuleKind.ESNext,
++            sourceMap: true,
+         },
+     });
+     const diagnostic = transpiled.diagnostics?.find((item) => item.category === DiagnosticCategory.Error);
+@@ -15,5 +16,24 @@ export const transpile = (source) => {
+             error: flattenDiagnosticMessageText(diagnostic.messageText, "\n"),
+         };
+     }
+-    return { outputText: transpiled.outputText };
++    // Decode only on the first diagnostic. Use exact mappings, never a nearby token
++    // that could belong to a different statement in the submitted program.
++    let positions;
++    const locate = ({ line, column }) => {
++        if (!positions) {
++            const closingLine = source.split(/\r\n?|[\n\u2028\u2029]/).length - 1;
++            positions = new Map();
++            for (const entry of decodeMappings(JSON.parse(transpiled.sourceMapText).mappings)) {
++                // Both the generated and original files include the wrapper's first line.
++                // Its newline remains in the body Acorn parses. The map is zero-based.
++                if (entry.sourceLine > 0 && entry.sourceLine < closingLine)
++                    positions.set(`${entry.generatedLine + 1}:${entry.generatedCharacter}`, {
++                        line: entry.sourceLine,
++                        column: entry.sourceCharacter + 1,
++                    });
++            }
++        }
++        return positions.get(`${line}:${column}`);
++    };
++    return { outputText: transpiled.outputText, locate };
+ };
+diff --git a/dist/interpreter/transpile.workerd.d.ts b/dist/interpreter/transpile.workerd.d.ts
+index 043fc57..1398797 100644
+--- a/dist/interpreter/transpile.workerd.d.ts
++++ b/dist/interpreter/transpile.workerd.d.ts
+@@ -1,5 +1,6 @@
+ export interface TranspileResult {
+     readonly outputText: string;
++    readonly locate?: import("./model.js").Locate;
+     readonly error?: string;
+ }
+ export declare const transpile: (source: string) => TranspileResult;
+diff --git a/dist/interpreter/transpile.workerd.js b/dist/interpreter/transpile.workerd.js
+index 415c59d..abdc94d 100644
+--- a/dist/interpreter/transpile.workerd.js
++++ b/dist/interpreter/transpile.workerd.js
+@@ -3,4 +3,13 @@
+ // untranspiled. Plain-JS programs (the overwhelmingly common case) parse
+ // fine downstream via acorn; TypeScript-only syntax surfaces as a parse
+ // error from the interpreter instead of a transpile diagnostic.
+-export const transpile = (source) => ({ outputText: source });
++export const transpile = (source) => {
++    let closingLine;
++    const locate = ({ line, column }) => {
++        closingLine ??= source.split(/\r\n?|[\n\u2028\u2029]/).length;
++        if (line <= 1 || line >= closingLine)
++            return undefined;
++        return { line: line - 1, column: column + 1 };
++    };
++    return { outputText: source, locate };
++};
 diff --git a/dist/namespace.d.ts b/dist/namespace.d.ts
 index e464076..220d157 100644
 --- a/dist/namespace.d.ts

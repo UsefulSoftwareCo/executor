@@ -1,0 +1,10 @@
+diff --git a/packages/apps/src/implementation/schema.ts b/packages/apps/src/implementation/schema.ts
+--- a/packages/apps/src/implementation/schema.ts
++++ b/packages/apps/src/implementation/schema.ts
+@@ -152,5 +152,5 @@
+             decoder
+               .annotate({ default: parsed })
+-              .pipe(EffectSchema.withDecodingDefaultKey(Effect.succeed(parsed))),
++              .pipe(EffectSchema.withDecodingDefault(Effect.succeed(parsed))),
+             parsed,
+           ),

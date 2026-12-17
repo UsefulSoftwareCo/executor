@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the app compiler no longer serves apps/effect to an app's Worker, an app importing it fails to load with No such module \"apps/effect\"."
+}

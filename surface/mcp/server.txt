@@ -46,9 +46,9 @@ instructions 027: user and resume it; never repeat the call or run the program a
 instructions 028: 
 instructions 029: ## Build an app
 instructions 030: 
-instructions 031: Build an app when no existing app provides the tools, data, UI or automation
-instructions 032: the user needs. For a known service, search the catalog first:
-instructions 033: `organization.catalog({ query: { search: "gmail", limit: "20" } })`, then
+instructions 031: Try the catalog before building. In the Local dashboard, open Apps → Add app
+instructions 032: and choose Browse app catalog or From an MCP server. On Cloud and Self-host only,
+instructions 033: use `organization.catalog({ query: { search: "gmail", limit: "20" } })`, then
 instructions 034: `apps.install` a match or `apps.importCustom` a remote MCP URL. With a shell,
 instructions 035: use the `executor apps` CLI, else `execute`; read the `app-authoring` skill
 instructions 036: first, and `app-publishing` before you polish or publish an app for Explore.
@@ -319,6 +319,7 @@ tool describe  output.missing[]: object  [not model at 2025-03-26; browser at 20
 tool describe  output.namespaces: Array<object>  [not model at 2025-03-26; browser at 2025-03-26; automatic at 2025-03-26]
 tool describe  output.namespaces[].accounts?: string  [not model at 2025-03-26; browser at 2025-03-26; automatic at 2025-03-26]
 tool describe  output.namespaces[].app: string  [not model at 2025-03-26; browser at 2025-03-26; automatic at 2025-03-26]
+tool describe  output.namespaces[].description?: string  [not model at 2025-03-26; browser at 2025-03-26; automatic at 2025-03-26]
 tool describe  output.namespaces[].path: string  [not model at 2025-03-26; browser at 2025-03-26; automatic at 2025-03-26]
 tool describe  output.namespaces[].router?: string  [not model at 2025-03-26; browser at 2025-03-26; automatic at 2025-03-26]
 tool describe  output.namespaces[]: object  [not model at 2025-03-26; browser at 2025-03-26; automatic at 2025-03-26]
@@ -797,6 +798,7 @@ tool search  output.items[]: object  [not model at 2025-03-26; browser at 2025-0
 tool search  output.namespaces: Array<object>  [not model at 2025-03-26; browser at 2025-03-26; automatic at 2025-03-26]
 tool search  output.namespaces[].accounts?: string  [not model at 2025-03-26; browser at 2025-03-26; automatic at 2025-03-26]
 tool search  output.namespaces[].app: string  [not model at 2025-03-26; browser at 2025-03-26; automatic at 2025-03-26]
+tool search  output.namespaces[].description?: string  [not model at 2025-03-26; browser at 2025-03-26; automatic at 2025-03-26]
 tool search  output.namespaces[].path: string  [not model at 2025-03-26; browser at 2025-03-26; automatic at 2025-03-26]
 tool search  output.namespaces[].router?: string  [not model at 2025-03-26; browser at 2025-03-26; automatic at 2025-03-26]
 tool search  output.namespaces[]: object  [not model at 2025-03-26; browser at 2025-03-26; automatic at 2025-03-26]

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the desktop app accepts a nonzero verification exit code, it can install a damaged bundle in place of a working launcher."
+}

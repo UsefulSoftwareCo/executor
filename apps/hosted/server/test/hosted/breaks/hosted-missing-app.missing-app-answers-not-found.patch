@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/resource-policy.ts b/apps/hosted/server/src/implementation/resource-policy.ts
+index 6c7a75d730..10a0a0500a 100644
+--- a/apps/hosted/server/src/implementation/resource-policy.ts
++++ b/apps/hosted/server/src/implementation/resource-policy.ts
+@@ -175,6 +175,6 @@ export const resourceAuthorityForApp = (
+   Effect.gen(function* () {
+     const { actor, access } = yield* resourceAuthorityForApps(organization, user, [app]);
+     const [policy] = access;
+-    if (policy === undefined) return yield* new AppNotFound({ app });
++    if (policy === undefined) return yield* new OrganizationForbidden();
+     return { actor, access: policy };
+   });

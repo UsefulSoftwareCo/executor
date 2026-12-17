@@ -76,7 +76,8 @@ export const feature: Feature = {
       id: "api-get",
       outcome: "works",
       observed: "Reading one app through the API returns its requirements and active version.",
-      proof: "An unknown app id answers AppNotFound.",
+      proof:
+        "An unknown app id answers AppNotFound. On Cloud and self-host, a removed id also answers AppNotFound and a slug in place of the id answers RequestInvalid.",
       surfaces: ["local-api", "cloud-api", "self-host-api"],
     },
   ],

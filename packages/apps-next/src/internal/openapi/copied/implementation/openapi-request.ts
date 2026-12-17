@@ -103,6 +103,16 @@ function scalar(value: unknown): string {
     return String(value);
   throw new Error("This parameter requires scalar values");
 }
+/**
+ * Swagger requests every success type with equal weight. GitHub can then return a diff
+ * for a commit. Prefer one JSON representation when the caller leaves Accept unset.
+ */
+function answerType(responses: OpenapiOperation["request"]["responses"]) {
+  const types = Object.entries(responses)
+    .filter(([status]) => /^2(?:[0-9]{2}|XX)$/i.test(status))
+    .flatMap(([, response]) => Object.keys(object(response.content ?? {})));
+  return types.find(isOpenapiJsonMedia) ?? types[0];
+}
 const swaggerRequest = Schema.decodeUnknownSync(
   Schema.Struct({
     url: Schema.String,
@@ -253,12 +263,11 @@ export function createRequest(config: {
       }
     }
     const security = op.request.security;
-    const keys =
-      security.length === 0
-        ? []
-        : security
-            .map(Object.keys)
-            .find((keys) => keys.every((key) => Object.hasOwn(authorized, key)));
+    const met = security
+      .map(Object.keys)
+      .filter((keys) => keys.every((key) => Object.hasOwn(authorized, key)));
+    const credentialed = met.find((keys) => keys.length > 0);
+    const keys = security.length === 0 ? [] : (credentialed ?? met[0]);
     return keys === undefined
       ? undefined
       : Object.fromEntries(keys.map((key) => [key, authorized[key]]));
@@ -285,9 +294,14 @@ export function createRequest(config: {
             let path = declared.route;
             let fixedQuery = declared.query;
             const querystrings: string[] = [];
+            let accept: string | undefined;
             const swaggerParameters = op.request.parameters.filter((p) => {
               const group = args[p.in === "header" ? "headers" : p.in];
               const value = group === undefined ? undefined : object(group)[p.name];
+              if (p.in === "header" && p.name.toLowerCase() === "accept") {
+                if (value !== undefined && value !== "") accept = scalar(value);
+                return false;
+              }
               if (p.in === "path" && value !== undefined && fixedQuery.includes(`{${p.name}}`))
                 fixedQuery = fixedQuery.replaceAll(
                   `{${p.name}}`,
@@ -327,6 +341,7 @@ export function createRequest(config: {
                 body = fields;
               }
             }
+            const responseContentType = accept ?? answerType(op.request.responses);
             const prepared = swaggerRequest(
               swagger.buildRequest({
                 spec: {
@@ -349,12 +364,15 @@ export function createRequest(config: {
                 parameters,
                 securities: { authorized },
                 ...(contentType === undefined ? {} : { requestContentType: contentType }),
+                ...(responseContentType === undefined ? {} : { responseContentType }),
                 ...(body === undefined ? {} : { requestBody: body }),
               }),
             );
             const pathname = prepared.url.replace(/^[^:]+:\/\/[^/]*/, "").split(/[?#]/)[0] ?? "";
             if (pathname.split("/").some((segment) => /^(?:\.|%2e){1,2}$/i.test(segment)))
               throw new Error("This path value would change the request path");
+            if (prepared.url.includes("#"))
+              throw new Error("A query value contains #, which would end the query");
             const url = new URL(prepared.url);
             if (fixedQuery !== "" || querystrings.length > 0)
               url.search = [fixedQuery, url.search.slice(1), ...querystrings]
@@ -377,14 +395,21 @@ export function createRequest(config: {
         });
         const client = yield* HttpClient.HttpClient;
         const request = yield* Effect.try({
-          try: () =>
-            HttpClientRequest.fromWeb(
-              new Request(prepared.url, {
+          try: () => {
+            const url = new URL(prepared.url);
+            const query = url.search.replace(
+              /%(?![0-9A-Fa-f]{2})|[[\]{}|^`\\]/g,
+              encodeURIComponent,
+            );
+            url.search = "";
+            return HttpClientRequest.fromWeb(
+              new Request(url, {
                 method: prepared.method,
                 headers: prepared.headers,
                 ...(prepared.body === undefined ? {} : { body: prepared.body }),
               }),
-            ),
+            ).pipe(HttpClientRequest.setUrl(url.href + query));
+          },
           catch: () => new OpenapiError({ reason: "invalid_input", operation }),
         });
         const response = yield* HttpClient.withScope(client).execute(request);

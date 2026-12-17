@@ -30,6 +30,20 @@ export const feature: Feature = {
       proof: "Opening the link shows the Connect account page for that app.",
     },
     {
+      id: "check-own-account",
+      outcome: "works",
+      observed:
+        "An agent checks the Executor app's own built-in account with accounts.check and gets the account's health report.",
+      proof: "The report lists the Executor app, which defines no check for that account.",
+    },
+    {
+      id: "own-account-kept",
+      outcome: "refuses",
+      observed:
+        "Renaming or deleting the Executor app's own built-in account through accounts.update or accounts.remove is refused.",
+      proof: "The account keeps its Local Executor name and stays linked to the Executor app.",
+    },
+    {
       id: "send-feedback",
       outcome: "works",
       observed:

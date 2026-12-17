@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Returning a stream in the RPC result violates the plain document head contract and can keep the render open until workerd cancels the request."
+}

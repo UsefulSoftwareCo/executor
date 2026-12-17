@@ -44,7 +44,7 @@ export const feature: Feature = {
       id: "search-by-words",
       outcome: "works",
       observed:
-        "search returns matching tools with exact paths, one-line descriptions and input types, listing each app and its linked accounts once.",
+        "search returns matching tools with exact paths, one-line descriptions and input types, listing each app and its linked accounts once. Router namespaces include the title and first line of the description when provided.",
       proof: "A tool listed on an app's Tools tab is found by a word from its description.",
       surfaces: ["mcp", "cli"],
     },
@@ -60,8 +60,9 @@ export const feature: Feature = {
       id: "describe",
       outcome: "works",
       observed:
-        "describe returns the whole description and TypeScript signature of tools at exact paths.",
-      proof: "The signature's input matches the inputs shown on the Tools tab.",
+        "describe returns the whole description and TypeScript signature of tools at exact paths. It shows the type encoded by JSON string inputs and the same router summaries as search.",
+      proof:
+        "The signature matches the Tools tab and preserves nested choices. Optional and defaulted strings can be omitted and accept a string when supplied.",
       surfaces: ["mcp", "cli"],
     },
     {
@@ -80,6 +81,24 @@ export const feature: Feature = {
       surfaces: ["mcp", "cli"],
     },
     {
+      id: "call-rejected-input",
+      outcome: "refuses",
+      observed:
+        "A call rejected by the tool’s input schema explains how to correct the input, including when the tool can write.",
+      proof:
+        "A rejected query and mutation both identify the missing field. A mutation with invalid output still warns against repeating the change.",
+      surfaces: ["mcp"],
+    },
+    {
+      id: "call-result-undefined",
+      outcome: "works",
+      observed:
+        "Tool results omit undefined properties and return null for undefined or missing array elements.",
+      proof:
+        "A mutation that returns an undefined property completes and records exactly one write.",
+      surfaces: ["local-api"],
+    },
+    {
       id: "call-needs-approval",
       outcome: "works",
       observed: "A call that needs approval returns approval-required instead of running.",
@@ -91,8 +110,17 @@ export const feature: Feature = {
       outcome: "fails",
       observed:
         "search reports apps that cannot list tools right now, such as one whose account needs reconnecting.",
-      proof: "The reported app's tools are absent from the results rather than stale.",
+      proof:
+        "The app's tools are absent, and a failed OpenAPI download identifies the source origin and HTTP status when available.",
       surfaces: ["mcp"],
+    },
+    {
+      id: "outbound-websocket",
+      outcome: "works",
+      observed: "A tool running on Cloud can exchange WebSocket messages with an upstream service.",
+      proof:
+        "The tool returns the service’s replies through a WebSocket constructor, a fetch upgrade, and an upgrade authenticated with a linked account.",
+      surfaces: ["cloud-api"],
     },
     {
       id: "api-call",

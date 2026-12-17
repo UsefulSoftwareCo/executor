@@ -1,5 +1,5 @@
 import { AppProviderFailed } from "../contracts/tools.ts";
-import { Clock, Effect, Exit, Result, Schema } from "effect";
+import { Cause, Clock, Effect, Exit, Result, Schema } from "effect";
 import type { HostCrypto } from "./host-crypto.ts";
 import { Digest } from "effect/crypto";
 import { AccountRequired, AccountSelectionInvalid } from "../contracts/apps.ts";
@@ -27,7 +27,7 @@ import {
   type Json,
 } from "../contracts/shared.ts";
 import { query, transaction, type Query } from "./database.ts";
-import { lockApp, storedApp } from "./apps.ts";
+import { lockApp, storedApp } from "./stored-apps.ts";
 import { storedAccount } from "./accounts.ts";
 import { backgroundAccounts } from "./background-accounts.ts";
 import { snapshot, type InvocationSnapshot } from "./tools.ts";
@@ -382,7 +382,10 @@ export const makeWebhookSources = (
                     }),
                   );
                 }),
-              ).pipe(Effect.orDie),
+              ).pipe(
+                Effect.catchTag("AppNotFound", () => Effect.void),
+                Effect.orDie,
+              ),
       );
     }).pipe(
       Effect.withSpan("sdk.webhooks.reconcileSource", {
@@ -618,8 +621,12 @@ export const makeWebhookSources = (
           (row) =>
             reconcile({ app: row.app, account: row.account }, true).pipe(
               Effect.as(true),
-              Effect.catch(() =>
-                Effect.logError("Webhook source reconciliation failed").pipe(Effect.as(false)),
+              Effect.catchCause((cause) =>
+                Effect.logError(
+                  Cause.hasDies(cause)
+                    ? "Webhook source reconciliation encountered a defect"
+                    : "Webhook source reconciliation failed",
+                ).pipe(Effect.as(false)),
               ),
             ),
           { concurrency: 4 },

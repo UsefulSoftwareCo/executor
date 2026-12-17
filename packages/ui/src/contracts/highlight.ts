@@ -1,18 +1,11 @@
-import { Schema } from "effect";
 import { settles } from "../implementation/hooks/settle.ts";
-export class HighlightUnavailable extends Schema.TaggedError<HighlightUnavailable>()(
-  "HighlightUnavailable",
-  {},
-) {}
 import { Effect } from "effect";
+import { HighlightUnavailable } from "./highlight-engine.ts";
 import { Atom } from "effect/reactivity";
 import type { HighlighterCore } from "shiki/core";
 import type { CodeLanguage } from "./code-language.ts";
 
-export interface HighlightEngine {
-  readonly highlighter: HighlighterCore;
-  readonly load: (language: CodeLanguage) => Promise<void>;
-}
+export { HighlightUnavailable, type HighlightEngine } from "./highlight-engine.ts";
 
 export const highlighterAtom = settles(
   Atom.make(

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Slicing the description between the halves of an emoji leaves a lone surrogate in tools/list that strict Unicode decoders reject."
+}

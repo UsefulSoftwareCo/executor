@@ -5,87 +5,9 @@
  * cancellation, and a 2025-11-25 server that asks mid-call. See `docs/remote-proxy-parity.md`.
  */
 import { expect, it } from "@effect/vitest";
-import { McpServer, RemoteMcp } from "apps";
-import * as Testing from "apps/testing";
-import { Effect, Fiber, Layer } from "effect";
-import { McpProtocol } from "effect/ai";
-import {
-  archive,
-  confirm,
-  echo,
-  failing,
-  numbered,
-  stalled,
-  type Transport,
-  upstream,
-  type UpstreamOptions,
-} from "./upstream.ts";
-
-const server = McpServer.layerHttpRequestScoped({
-  name: "remote-parity",
-  version: "1.0.0",
-  path: "/mcp",
-  protocols: [McpProtocol.v2026_07_28],
-});
-
-const proxied = (options: Partial<Parameters<typeof RemoteMcp.proxy>[0]> = {}) =>
-  RemoteMcp.proxy({
-    url: "https://remote.example.test/mcp",
-    prefix: "notes",
-    description: "A notes server.",
-    ...options,
-  }).pipe(Layer.provide(server));
-
-const started = (
-  options: UpstreamOptions,
-  part: Partial<Parameters<typeof RemoteMcp.proxy>[0]> = {},
-) =>
-  Effect.gen(function* () {
-    const remote = upstream(options);
-    const test = yield* Testing.make(proxied(part), { http: remote.http, print: "none" });
-    return { remote, test };
-  });
-
-interface Reply {
-  readonly result?: Record<string, unknown>;
-  readonly error?: { readonly code: number; readonly message: string };
-}
-
-/** One JSON-RPC request to the app's MCP server, as Executor sends it, answered whole. */
-const rpc = (
-  test: Testing.TestApp,
-  method: string,
-  params: Record<string, unknown> = {},
-  name?: string,
-) =>
-  Effect.gen(function* () {
-    const response = yield* test.fetch(
-      new Request("http://app.test/mcp", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          accept: "application/json, text/event-stream",
-          "mcp-protocol-version": "2026-07-28",
-          "mcp-method": method,
-          ...(name === undefined ? {} : { "mcp-name": name }),
-        },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: 1,
-          method,
-          params: {
-            ...params,
-            _meta: {
-              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-              "io.modelcontextprotocol/clientCapabilities": {},
-            },
-          },
-        }),
-      }),
-      { as: "u1" },
-    );
-    return (yield* Effect.promise(() => response.json())) as Reply;
-  });
+import { Effect, Fiber } from "effect";
+import { rpc, started } from "./proxy.ts";
+import { archive, confirm, echo, failing, numbered, stalled, type Transport } from "./upstream.ts";
 
 const transports: ReadonlyArray<Transport> = ["2026-07-28", "2025-11-25", "sse"];
 

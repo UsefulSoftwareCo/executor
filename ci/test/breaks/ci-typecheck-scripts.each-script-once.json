@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Limiting the root project to the lint plugins leaves other CI scripts unchecked."
+}

@@ -1,0 +1,75 @@
+→ initialize
+← {"name":"Executor","version":"0.1.0"}
+
+→ tools/call execute
+  {
+    "code": "const app = (await tools.executor.apps.list({})).find((item) => item.name === 'Executor');\nconst links = await tools.executor.appAccounts.userList({ path: { app: app.id } });\nconst account = links.find((link) => link.requirement === 'executor').account.id;\nconst health = await tools.executor.accounts.check({ path: { account }, body: { apps: [app.id] } });\nconst succeeds = (call) => call().then(() => true, () => false);\nconst renamed = await succeeds(() => tools.executor.accounts.update({ path: { account }, body: { label: 'Renamed' } }));\nconst removed = await succeeds(() => tools.executor.accounts.remove({ path: { account } }));\nconst kept = (await tools.executor.appAccounts.userList({ path: { app: app.id } })).find((link) => link.requirement === 'executor').account;\nreturn { app: app.id, account, health, renamed, removed, kept };"
+  }
+← ok
+  {
+    "status": "completed",
+    "execution": {
+      "ok": true,
+      "value": {
+        "app": "<id:1>",
+        "account": "<id:2>",
+        "health": {
+          "account": "<id:2>",
+          "info": null,
+          "infoCheckedAt": null,
+          "apps": [
+            {
+              "app": "<id:1>",
+              "checkable": false,
+              "check": null
+            }
+          ]
+        },
+        "renamed": false,
+        "removed": false,
+        "kept": {
+          "id": "<id:2>",
+          "provider": "<id:3>",
+          "method": "apiKey",
+          "label": "Local Executor",
+          "description": null,
+          "owner": "executor-local",
+          "createdAt": "<time>"
+        }
+      },
+      "toolCalls": [
+        {
+          "name": "executor.apps.list",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        },
+        {
+          "name": "executor.appAccounts.userList",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        },
+        {
+          "name": "executor.accounts.check",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        },
+        {
+          "name": "executor.accounts.update",
+          "outcome": "failure",
+          "durationMs": "<duration>"
+        },
+        {
+          "name": "executor.accounts.remove",
+          "outcome": "failure",
+          "durationMs": "<duration>"
+        },
+        {
+          "name": "executor.appAccounts.userList",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        }
+      ]
+    },
+    "unavailableApps": []
+  }
+

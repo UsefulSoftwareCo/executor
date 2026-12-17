@@ -1,0 +1,11 @@
+diff --git a/packages/apps/src/contracts/openapi.ts b/packages/apps/src/contracts/openapi.ts
+--- a/packages/apps/src/contracts/openapi.ts
++++ b/packages/apps/src/contracts/openapi.ts
+@@ -207,7 +207,6 @@
+ /** YAML (RFC 9512) and JSON sequences are plain text, preserving comments and record boundaries. */
+ export const isOpenapiTextMedia = (type: string): boolean =>
+   isOpenapiJsonSequence(type) ||
+-  yamlMedia.test(type) ||
+   /^(?:text\/|application\/(?:[\w.-]+\+)?(?:json|xml)|application\/(?:hujson|javascript|x-www-form-urlencoded))/i.test(
+     type,
+   );

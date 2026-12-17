@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Passing the host's GIT_* variables to Git lets them name a program for the Git that serves an app's repository to run."
+}

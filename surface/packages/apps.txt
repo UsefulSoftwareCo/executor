@@ -2459,7 +2459,7 @@ apps  RouterOptions  interface
 apps  RouterOptions.description?: string | undefined
 apps  RouterOptions.icons?: ReadonlyArray<RouterIcon> | undefined
 apps  RouterOptions.instructions?: string | undefined
-apps  RouterOptions.tags?: typeof contentTypes | undefined
+apps  RouterOptions.tags?: typeof characterReferences | undefined
 apps  RouterOptions.title?: string | undefined
 apps  RunsAsApp  declared in packages/apps/src/implementation/schedules.ts, not exported
 apps  RunsAsApp  type: RunsAsApp<Context>
@@ -2483,7 +2483,7 @@ apps  Schema.[Decoder]: Decoder<T, never>
 apps  Schema.default: (value: T) => Schema<T, false> & {1}
 apps  Schema.default{1}.hasDefault: true
 apps  Schema.default{1}.inputOptional: Optional
-apps  Schema.optional: () => Schema<T | undefined, true>
+apps  Schema.optional: () => Schema<T, true>
 apps  Schema.optionalValue: Optional
 apps  Schema.parse: (input: unknown) => T
 apps  ScopeSlots  declared in packages/apps/src/contracts/context.ts, not exported
@@ -2934,9 +2934,9 @@ apps  bearer  const
 apps  bearer  signature: (token: FieldRef<string>) => Placement
 apps  boolean  const
 apps  boolean  signature: (options?: FieldHelp) => Schema<boolean, false>
-apps  contentTypes  declared in packages/sdk/src/contracts/public-files.ts, not exported
-apps  contentTypes  value: object
-apps  contentTypes  value[string]: string
+apps  characterReferences  declared in packages/sdk/src/implementation/oauth-protocol.ts, not exported
+apps  characterReferences  value: object
+apps  characterReferences  value[string]: string
 apps  decodeJson  const
 apps  decodeJson  signature: <T>(response: JsonResponse, schema: Schema<T, boolean>) => Promise<T>
 apps  defineApp  const
@@ -4864,7 +4864,7 @@ apps/graphql  GraphqlCatalogOptions  type: {1}
 apps/graphql  GraphqlCatalogOptions  type{1}|1: Omit<GraphqlToolsOptions, "accountId" | "headers"> & CatalogCacheOptions & {1} & {2}
 apps/graphql  GraphqlCatalogOptions  type{1}|1{1}.account.id: string
 apps/graphql  GraphqlCatalogOptions  type{1}|1{1}.account: object
-apps/graphql  GraphqlCatalogOptions  type{1}|1{2}.headers?: typeof contentTypes | undefined
+apps/graphql  GraphqlCatalogOptions  type{1}|1{2}.headers?: typeof characterReferences | undefined
 apps/graphql  GraphqlCatalogOptions  type{1}|2: Omit<GraphqlToolsOptions, "accountId" | "headers"> & CatalogCacheOptions & {1} & {2}
 apps/graphql  GraphqlCatalogOptions  type{1}|2{1}.account?: undefined
 apps/graphql  GraphqlCatalogOptions  type{1}|2{2}.headers?: undefined
@@ -4940,7 +4940,7 @@ apps/mcp  McpCatalogOptions  type: {1}
 apps/mcp  McpCatalogOptions  type{1}|1: Omit<McpToolsOptions, "accountId" | "headers"> & CatalogCacheOptions & {1} & {2}
 apps/mcp  McpCatalogOptions  type{1}|1{1}.account.id: string
 apps/mcp  McpCatalogOptions  type{1}|1{1}.account: object
-apps/mcp  McpCatalogOptions  type{1}|1{2}.headers?: typeof contentTypes | undefined
+apps/mcp  McpCatalogOptions  type{1}|1{2}.headers?: typeof characterReferences | undefined
 apps/mcp  McpCatalogOptions  type{1}|2: Omit<McpToolsOptions, "accountId" | "headers"> & CatalogCacheOptions & {1} & {2}
 apps/mcp  McpCatalogOptions  type{1}|2{1}.account?: undefined
 apps/mcp  McpCatalogOptions  type{1}|2{2}.headers?: undefined
@@ -5163,7 +5163,9 @@ apps/openapi  OpenapiError  extends{1}.contentType?: string | undefined
 apps/openapi  OpenapiError  extends{1}.operation?: undefined | {1}
 apps/openapi  OpenapiError  extends{1}.operation?{1}.method: "DELETE" | "GET" | "HEAD" | "OPTIONS" | "PATCH" | "POST" | "PUT" | "QUERY"
 apps/openapi  OpenapiError  extends{1}.operation?{1}.path: string
-apps/openapi  OpenapiError  extends{1}.reason: "invalid_definition" | "invalid_input" | "request"
+apps/openapi  OpenapiError  extends{1}.reason: "invalid_definition" | "invalid_input" | "request" | "source_fetch"
+apps/openapi  OpenapiError  extends{1}.sourceOrigin?: string | undefined
+apps/openapi  OpenapiError  extends{1}.sourceProblem?: "redirect" | "redirect_limit" | "too_large" | undefined
 apps/openapi  OpenapiError  extends{1}.status?: number | undefined
 apps/openapi  OpenapiError  static new: (...args: [{1}, MakeOptions | undefined?]) => OpenapiError
 apps/openapi  OpenapiError  static{1}._tag?: "OpenapiError" | undefined
@@ -5172,14 +5174,18 @@ apps/openapi  OpenapiError  static{1}.contentType?: string | undefined
 apps/openapi  OpenapiError  static{1}.operation?: undefined | {1}
 apps/openapi  OpenapiError  static{1}.operation?{1}.method: "DELETE" | "GET" | "HEAD" | "OPTIONS" | "PATCH" | "POST" | "PUT" | "QUERY"
 apps/openapi  OpenapiError  static{1}.operation?{1}.path: string
-apps/openapi  OpenapiError  static{1}.reason: "invalid_definition" | "invalid_input" | "request"
+apps/openapi  OpenapiError  static{1}.reason: "invalid_definition" | "invalid_input" | "request" | "source_fetch"
+apps/openapi  OpenapiError  static{1}.sourceOrigin?: string | undefined
+apps/openapi  OpenapiError  static{1}.sourceProblem?: "redirect" | "redirect_limit" | "too_large" | undefined
 apps/openapi  OpenapiError  static{1}.status?: number | undefined
 apps/openapi  OpenapiError.bytes?: number | undefined
 apps/openapi  OpenapiError.contentType?: string | undefined
 apps/openapi  OpenapiError.operation?: undefined | {1}
 apps/openapi  OpenapiError.operation?{1}.method: "DELETE" | "GET" | "HEAD" | "OPTIONS" | "PATCH" | "POST" | "PUT" | "QUERY"
 apps/openapi  OpenapiError.operation?{1}.path: string
-apps/openapi  OpenapiError.reason: "invalid_definition" | "invalid_input" | "request"
+apps/openapi  OpenapiError.reason: "invalid_definition" | "invalid_input" | "request" | "source_fetch"
+apps/openapi  OpenapiError.sourceOrigin?: string | undefined
+apps/openapi  OpenapiError.sourceProblem?: "redirect" | "redirect_limit" | "too_large" | undefined
 apps/openapi  OpenapiError.status?: number | undefined
 apps/openapi  OpenapiErrorResponse  const, type
 apps/openapi  OpenapiErrorResponse  type: (typeof OpenapiErrorResponse)["Type"]

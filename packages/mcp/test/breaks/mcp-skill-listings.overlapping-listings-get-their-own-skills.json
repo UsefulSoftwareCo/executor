@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a running skills load is keyed by app and version alone, a listing by another caller joins it and answers with the first caller's skills instead of its own."
+}

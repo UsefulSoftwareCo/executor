@@ -77,6 +77,24 @@ journey(errorMcp, ({ cli, mcp }) =>
     expect(ran.execution.error?.message).toContain("The tally ran out of paper.");
     const counted = yield* mcp.call("call", { calls: [{ path: "tools.tally.count", input: {} }] });
     expect(totalOf(counted.raw)).toBe(1);
+
+    for (const [code, line, column] of [
+      ["const left = 1; const right = 2; return left + missingName;", 1, 48],
+      ["const left = 1;\nconst right = 2;\nreturn left + missingName;", 3, 15],
+      ["const left: number = 1; return left + missingName;", 1, 39],
+    ] as const) {
+      const result = yield* mcp.call("execute", { code });
+      expect(result.raw).toMatchObject({
+        execution: {
+          ok: false,
+          error: {
+            kind: "ExecutionFailure",
+            message: `Unknown identifier 'missingName'. (line ${line}, col ${column})`,
+            location: { line, column },
+          },
+        },
+      });
+    }
   }),
 );
 

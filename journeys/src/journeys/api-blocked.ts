@@ -10,9 +10,6 @@ const on = (
 ): ReadonlyArray<Blocked> =>
   surfaces.flatMap((surface) => behaviors.map((behavior) => ({ behavior, surface, seam })));
 
-const unknownAppForbidden =
-  "map and product disagree: the map says an unknown app id answers AppNotFound, but Cloud and self-host answer 403 OrganizationForbidden (Your current membership or role does not allow this action in this organization) for an app id that is not in the token's own organization, the same answer as for an organization the person does not belong to; the web page shows the same refusal";
-
 const cloudWebhookSubscribe =
   "map and product disagree: the map says the API subscribes an app to a webhook and removes the subscription; on Cloud, POST /apps/:app/webhooks answers the subscription active at once and the app's Webhooks tab lists it (issues, active), and DELETE /apps/:app/webhooks/:subscription unregisters the hook at the service (the GitHub stand-in received DELETE /repos/admin/notes/hooks/1 and answered 204), but the subscription is kept: the DELETE answers it with status stopped and GET /apps/:app/webhooks still lists it as stopped. This is the same disagreement as automation.webhook-setup/remove, where after Confirm removal the Webhooks tab still lists the subscription as stopped; whether stopped counts as removed is the owner's to say";
 
@@ -48,7 +45,6 @@ const appRepositoryRace =
 
 export const apiBlocked: ReadonlyArray<Blocked> = [
   ...on(["self-host-api"], appRepositoryRace, ["accounts.manage-account/api-manage"]),
-  ...on(["cloud-api", "self-host-api"], unknownAppForbidden, ["apps.app-page/api-get"]),
   ...on(["cloud-api"], cloudWebhookSubscribe, ["automation.webhooks/api-subscribe"]),
   ...on(["self-host-api"], selfHostAppEgress, ["automation.webhooks/api-subscribe"]),
   ...on(["local-api"], localWebhookTab, ["automation.webhooks/api-subscribe"]),

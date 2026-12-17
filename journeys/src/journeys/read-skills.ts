@@ -10,9 +10,9 @@ export const mcp = {
   id: "read-skills.mcp",
   feature: "skills.read-skills",
   surface: "mcp",
-  title: "An agent lists and reads skills over MCP",
+  title: "An agent reads Local catalog instructions and lists and reads skills over MCP",
   instance: "local",
-  proves: behaviors,
+  proves: [...behaviors, "skills.read-skills/local-catalog-instructions"],
   checkpoints: [],
 } as const satisfies Journey;
 

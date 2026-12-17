@@ -441,7 +441,7 @@ POST /account-connect/api/oauth/start  body application/json.client?|1.id: strin
 POST /account-connect/api/oauth/start  body application/json.client?|1: closed object
 POST /account-connect/api/oauth/start  body application/json.client?|2.automatic: true
 POST /account-connect/api/oauth/start  body application/json.client?|2: closed object
-POST /account-connect/api/oauth/start  body application/json.client?|3.clientId: string (minLength 1)
+POST /account-connect/api/oauth/start  body application/json.client?|3.clientId: string (pattern "^[^\\u0000]*$", minLength 1)
 POST /account-connect/api/oauth/start  body application/json.client?|3.clientSecret?: string (minLength 1) | null
 POST /account-connect/api/oauth/start  body application/json.client?|3: closed object
 POST /account-connect/api/oauth/start  body application/json.connection: string (pattern "^con_[\\s\\S]+$")

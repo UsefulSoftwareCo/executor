@@ -33,7 +33,7 @@ import {
   type AppSourceStorage,
 } from "../contracts/source.ts";
 import type { Query } from "./database.ts";
-import { storedApp } from "./apps.ts";
+import { storedApp } from "./stored-apps.ts";
 import { initializeAppRepository } from "./initial-source.ts";
 import { listingIcon } from "./listing-icon.ts";
 import type { BlobStorage } from "../contracts/blobs.ts";

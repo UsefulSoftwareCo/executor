@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The shared query ignores the host denial policy and retains a previous webhook list after access is denied."
+}

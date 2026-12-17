@@ -46,6 +46,7 @@ import {
   LoginFailed,
   SignInStateInvalid,
   SignOutUnconfirmed,
+  SourceOutputNotEmpty,
   SourceRejected,
   PageNotBuiltLocally,
   ToolCallRefused,
@@ -538,6 +539,12 @@ const describeLoaded = (
       message: `${error.detail} Nothing was uploaded.`,
       details: { reason: error.reason },
     };
+  if (Schema.is(SourceOutputNotEmpty)(error))
+    return {
+      code: "SourceRejected",
+      message: `${error.directory} is not empty.`,
+      details: { reason: "invalid", paths: [] },
+    };
   if (Schema.is(SourceRejected)(error))
     return {
       code: "SourceRejected",
@@ -796,11 +803,7 @@ export const appsCommand = <E = never, R = never>(
                   const fs = yield* FileSystem.FileSystem;
                   const path = yield* Path.Path;
                   if ((yield* fs.exists(out)) && (yield* fs.readDirectory(out)).length > 0)
-                    return yield* new SourceRejected({
-                      reason: "invalid",
-                      detail: `${out} is not empty.`,
-                      paths: [],
-                    });
+                    return yield* new SourceOutputNotEmpty({ directory: out });
                   const source = yield* workingSource(host, args.organization, args.app);
                   const write = (file: string, bytes: Uint8Array) =>
                     Effect.gen(function* () {

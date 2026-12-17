@@ -233,6 +233,7 @@ export const journeys: ReadonlyArray<Journey> = [
   execute.pauseMcp,
   execute.pauseCli,
   executorApp.manage,
+  executorApp.checkOwnAccount,
   executorApp.feedbackOff,
   findAndCall.callMcp,
   findAndCall.callCli,

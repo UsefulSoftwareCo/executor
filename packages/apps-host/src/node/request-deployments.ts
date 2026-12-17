@@ -34,6 +34,11 @@ export const withRequestLookups = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     ),
   );
 
+export const withRequestLookupsUnlessScoped = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.flatMap(RequestDeployments, (outer) =>
+    outer === undefined ? withRequestLookups(effect) : effect,
+  );
+
 export const activeForRequest = <E>(
   apps: ReadonlyArray<string>,
   read: (apps: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<ActiveDeployment>, E>,

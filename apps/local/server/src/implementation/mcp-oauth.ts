@@ -5,6 +5,7 @@ import { getSchema } from "better-auth/db";
 import { getMigrations } from "better-auth/db/migration";
 import { authEndpointTemplates, grantExpiry, grantOAuthPlugins } from "@executor-js/mcp-auth/oauth";
 import {
+  ConnectionId,
   GrantId,
   mcpOAuthResources,
   requestedMcpAddress,
@@ -14,9 +15,10 @@ import {
 } from "@executor-js/mcp-auth";
 import { makeAuthDatabase } from "@executor-js/mcp-auth/node-database";
 import { ConnectedAgent } from "@executor-js/mcp-auth/agents";
-import type { ConnectionId, ConnectionPolicy, ToolMode } from "@executor-js/mcp-auth/connections";
+import type { ConnectionPolicy, ToolMode } from "@executor-js/mcp-auth/connections";
 import { localDatabase } from "./local-database.ts";
 import {
+  Context,
   Effect,
   Layer,
   FileSystem,
@@ -28,6 +30,7 @@ import {
   Option,
 } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
+import { SqlClient } from "effect/sql";
 import { routeTemplates } from "@executor-js/telemetry";
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import type { ServerConfig } from "../contracts/config.ts";
@@ -167,6 +170,17 @@ export const makeLocalMcpOAuth = (config: ServerConfig, pairing: LocalAuth, cryp
       },
       catch: () => new LocalMcpAuthUnavailable(),
     });
+    const connectionOwner = { userId: user.id, resource: "local" };
+    const sql = Context.get(databaseContext, SqlClient.SqlClient);
+    const active = yield* sql`select id from "mcpConnection"
+      where "userId" = ${connectionOwner.userId} and resource = ${connectionOwner.resource}
+        and revoked = false`.pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ id: ConnectionId })))),
+      Effect.mapError(() => new LocalMcpAuthUnavailable()),
+    );
+    yield* Effect.forEach(active, ({ id }) => oauth.provisionConnectionResources(context, id), {
+      discard: true,
+    }).pipe(Effect.mapError(() => new LocalMcpAuthUnavailable()));
     const makeSession = () =>
       Effect.tryPromise({
         try: () => context.internalAdapter.createSession(user.id),
@@ -291,7 +305,6 @@ export const makeLocalMcpOAuth = (config: ServerConfig, pairing: LocalAuth, cryp
             }),
       ),
     );
-    const connectionOwner = { userId: user.id, resource: "local" };
     const connectionCall = <A>(run: () => Promise<A>) =>
       Effect.tryPromise({
         try: run,

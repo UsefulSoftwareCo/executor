@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If lease cleanup turns a deleted app into a defect, the server reports a reconciliation defect even when the sweep recovers and sets up the next app."
+}

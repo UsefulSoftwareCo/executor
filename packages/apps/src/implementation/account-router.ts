@@ -1,4 +1,5 @@
 import { accountProviderError } from "./provider-error.ts";
+import { decodeToolOutput } from "./tool-output.ts";
 /** Combine account-bound protocol operations without changing their upstream inputs. */
 import { Context, Effect, Result, Schema } from "effect";
 import { HostedTool, HostedToolSummary } from "../contracts/host.ts";
@@ -170,7 +171,7 @@ const combineOperation = (
         Effect.flatMap((output) =>
           operation.output === undefined
             ? Effect.succeed(output)
-            : Schema.decodeUnknownEffect(operation.output)(output),
+            : decodeToolOutput(operation.output, output),
         ),
       );
     },

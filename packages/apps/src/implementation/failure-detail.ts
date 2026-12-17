@@ -1,6 +1,6 @@
 import { Match, Option, Predicate, Redacted, Schema } from "effect";
 import { CacheError, cacheLimits } from "@executor-js/app-cache/contracts";
-import { OpenapiError } from "../contracts/openapi.ts";
+import { OpenapiError, openapiDocumentLimits } from "../contracts/openapi.ts";
 import { OpenapiCompileError } from "../contracts/openapi-compile.ts";
 import { defaultOpenapiErrorLimits } from "../contracts/api-response-error.ts";
 import { FetchOptionUnsupported, NetworkRefused } from "../contracts/network.ts";
@@ -324,6 +324,21 @@ const openapiFailureMessage = (error: OpenapiError) => {
     error.operation === undefined
       ? "The API request"
       : `${error.operation.method} ${error.operation.path}`;
+  if (error.reason === "source_fetch") {
+    const from = error.sourceOrigin === undefined ? "" : ` from ${error.sourceOrigin}`;
+    const failed = `Executor could not download the OpenAPI document${from}.`;
+    if (error.status === undefined) return `${failed} No response arrived.`;
+    const answered = `${failed} The server returned HTTP ${error.status}.`;
+    if (error.sourceProblem === "redirect")
+      return `${answered} Redirects require a valid same-origin URL without credentials.`;
+    if (error.sourceProblem === "redirect_limit")
+      return `${answered} The document exceeded the limit of ${openapiDocumentLimits.maxRedirects} redirects.`;
+    if (error.sourceProblem === "too_large")
+      return `${answered} The document exceeded ${openapiDocumentLimits.maxBodyBytes / 1_000_000} MB.`;
+    return error.status >= 200 && error.status < 300
+      ? `${answered} The response body could not be read.`
+      : answered;
+  }
   if (error.reason === "invalid_definition")
     return "The API's OpenAPI definition for this operation is invalid.";
   if (error.reason === "invalid_input")

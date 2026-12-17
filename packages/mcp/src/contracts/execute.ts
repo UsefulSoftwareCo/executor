@@ -311,6 +311,7 @@ export const SearchNamespace = Schema.Struct({
   app: Schema.String,
   accounts: Schema.optionalKey(Schema.String),
   router: Schema.optionalKey(Schema.String),
+  description: Schema.optionalKey(Schema.String),
 });
 export type SearchNamespace = typeof SearchNamespace.Type;
 export const SearchItem = Schema.Struct({

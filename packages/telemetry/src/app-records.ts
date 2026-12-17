@@ -161,6 +161,7 @@ const failureCodes: ReadonlySet<string> = new Set([
   "closed",
   "replay",
   "invalid_definition",
+  "source_fetch",
   "invalid_input",
   "request",
   "unauthorized",

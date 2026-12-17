@@ -90,7 +90,10 @@ function ([accounts.md](accounts.md#check-an-account)). Keys start with a
 letter or `_` and contain no dots; `__proto__`, `constructor` and `prototype` are
 reserved. Mount each mutation at one path. Router options are `title`,
 `description`, `instructions`, `icons` and `tags` (tag name to description).
-Agents see each router's title and description beside its tools.
+MCP `search` and `describe` show the router's title and the first non-empty line
+of its description in `namespaces`. Lead each tool description with the sentence
+agents need to choose it. `search` shows only its first non-empty line. Both
+summaries are limited to 200 characters. `describe` shows the full tool description.
 
 `instructions` become a skill read through the MCP `skills` tool. Router skills
 have their own names: `tools` for the root router and `tools-<path>` below it,

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If YAML is left out of the text media types, application/yaml, application/x-yaml and +yaml bodies classify as binary and a tool takes and returns them as base64."
+}

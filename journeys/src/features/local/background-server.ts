@@ -73,6 +73,15 @@ export const feature: Feature = {
       surfaces: ["cli"],
     },
     {
+      id: "startup-timings",
+      outcome: "works",
+      observed:
+        "executor serve logs how long startup takes before the local telemetry collector starts.",
+      proof:
+        "The diagnostics show elapsed time since process start and separate times for loading the CLI and server, reading settings, starting services, checking for a previous server, listening and locking the data directory.",
+      surfaces: ["cli"],
+    },
+    {
       id: "desktop-changes-port",
       outcome: "works",
       observed:

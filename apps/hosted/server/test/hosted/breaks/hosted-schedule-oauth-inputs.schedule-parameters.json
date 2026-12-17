@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Accepting a NUL in the schedule name lets the request reach a lookup and hides the invalid path field."
+}

@@ -54,7 +54,8 @@ export const feature: Feature = {
       outcome: "works",
       observed:
         "Tools lists the app's tools, each marked Only reads data, Makes changes or Can delete data.",
-      proof: "The list matches what an agent finds with search for the app.",
+      proof:
+        "The list matches what an agent finds with search for the app. The first read after a redeploy shows the new version's tools and schemas without restarting Executor.",
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {

@@ -1,0 +1,12 @@
+diff --git a/packages/ui/src/implementation/dashboard/apps.tsx b/packages/ui/src/implementation/dashboard/apps.tsx
+--- a/packages/ui/src/implementation/dashboard/apps.tsx
++++ b/packages/ui/src/implementation/dashboard/apps.tsx
+@@ -34,7 +34,7 @@
+   const { result, data, refresh } = useQuery(query);
+   const [search, setSearch] = useState("");
+   const showControls =
+-    !Option.isSome(data) || data.value.apps.length > 0 || Boolean(pending) || filtered;
++    !Option.isSome(data) || data.value.apps.length > 0 || Boolean(pending);
+   return (
+     <PageFrame>
+       <PageHeader

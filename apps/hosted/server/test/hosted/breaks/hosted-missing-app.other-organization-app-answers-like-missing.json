@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an app id that exists in another organization answers OrganizationForbidden while a missing one answers AppNotFound, a member can learn which app ids other organizations hold."
+}

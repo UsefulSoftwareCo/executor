@@ -13,6 +13,7 @@ export const sitePages: ReadonlyArray<SitePattern> = [
   "/google-workspace",
   "/google-oauth",
   "/privacy",
+  "/support",
   "/terms",
   "/blog",
   "/blog/*",

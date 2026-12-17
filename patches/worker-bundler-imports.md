@@ -14,6 +14,13 @@ transitive dependencies and binary assets. The existing resolver still handles
 package exports and build conditions. Installation is serialized per build;
 there is no cross-request dependency or credential cache.
 
+The virtual filesystem resolves package exports with each esbuild entry's
+conditions. The app compiler sets `workerd` and `worker` for runtime code and
+overrides them with `browser` for UI entries. The resolver supplies `import` for
+scripts and `style` for CSS imports. The `unsafe` option in `resolve.exports`
+keeps the resolver from adding `node` implicitly. The `default` export remains
+available on both targets.
+
 The installer receives a narrow view of the root manifest for the selected
 package. The compiler and retained source receive the original manifest, so an
 app that imports its own package.json sees its original declarations. Framework

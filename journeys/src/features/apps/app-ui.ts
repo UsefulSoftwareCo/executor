@@ -77,6 +77,15 @@ export const feature: Feature = {
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {
+      id: "script-load-failure",
+      outcome: "fails",
+      observed:
+        "If the browser cannot load one of the app's scripts, the page says This app could not load.",
+      proof:
+        "The dialog offers Reload page and stays closed when only an unrelated script is blocked.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
       id: "page-follows-deploys",
       outcome: "works",
       observed: "An open app page reloads when the app's active version changes.",

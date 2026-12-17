@@ -16,11 +16,7 @@ import {
   desktopReleaseSource,
   handheldDevice,
 } from "../../contracts/desktop-download.ts";
-import {
-  DesktopDownload,
-  dashboardDownloadOther,
-  dashboardDownloadOtherList,
-} from "./desktop-download.tsx";
+import { DesktopDownload } from "./desktop-download.tsx";
 import {
   currentDesktopHost,
   desktopDownloadPage,
@@ -38,7 +34,12 @@ import {
   type DesktopPermissionChoice,
 } from "../../contracts/desktop.ts";
 import { Button } from "../components/button.tsx";
-import { cn } from "../lib/utils.ts";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../components/dropdown-menu.tsx";
 import { Skeleton } from "../components/skeleton.tsx";
 import {
   Dialog,
@@ -168,8 +169,20 @@ function BrowserInstallDialog({
             fallback={desktopDownloadPage}
             source={desktopReleaseSource("2")}
             className="shrink-0 flex-col items-start gap-3 whitespace-nowrap"
-            otherClassName={cn(dashboardDownloadOther, "self-start")}
-            otherListClassName={cn(dashboardDownloadOtherList, "left-0 translate-x-0")}
+            renderOther={(others) => (
+              <DropdownMenu>
+                <DropdownMenuTrigger className="cursor-pointer text-[13px] text-muted-foreground select-none hover:text-foreground data-[state=open]:text-foreground">
+                  Other platforms ▾
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="min-w-[16rem]">
+                  {others.map((other) => (
+                    <DropdownMenuItem key={other.os} asChild className="cursor-pointer">
+                      <a href={other.href}>{other.label}</a>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           />
           {supported && link !== undefined && (
             <div className="flex shrink-0 flex-col items-end gap-3 whitespace-nowrap">

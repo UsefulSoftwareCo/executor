@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a tool's fetch hands its Request to HttpClientRequest.fromWeb unchanged, Effect reads the query into parameters and appends them again with form encoding, so tags=red,blue reaches the upstream as tags=red%2Cblue."
+}
