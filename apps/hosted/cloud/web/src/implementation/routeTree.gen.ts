@@ -24,6 +24,7 @@ import { Route as EmailUnsubscribeRouteImport } from './routes/email.unsubscribe
 import { Route as LoginSsoRouteImport } from './routes/login_.sso'
 import { Route as McpAuthorizeRouteImport } from './routes/mcp.authorize'
 import { Route as OauthCallbackRouteImport } from './routes/oauth.callback'
+import { Route as OrgIndexRouteImport } from './routes/org.index'
 import { Route as OrgOrganizationSlugRouteImport } from './routes/org.$organizationSlug'
 import { Route as McpApproveRequestIdRouteImport } from './routes/mcp.approve.$requestId'
 import { Route as OrgOrganizationSlugIndexRouteImport } from './routes/org.$organizationSlug.index'
@@ -124,6 +125,11 @@ const McpAuthorizeRoute = McpAuthorizeRouteImport.update({
 const OauthCallbackRoute = OauthCallbackRouteImport.update({
   id: '/oauth/callback',
   path: '/oauth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OrgIndexRoute = OrgIndexRouteImport.update({
+  id: '/org/',
+  path: '/org/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OrgOrganizationSlugRoute = OrgOrganizationSlugRouteImport.update({
@@ -298,6 +304,7 @@ export interface FileRoutesByFullPath {
   '/oauth/callback': typeof OauthCallbackRoute
   '/org/$organizationSlug': typeof OrgOrganizationSlugRouteWithChildren
   '/account/': typeof AccountIndexRoute
+  '/org/': typeof OrgIndexRoute
   '/mcp/approve/$requestId': typeof McpApproveRequestIdRoute
   '/org/$organizationSlug/activity': typeof OrgOrganizationSlugActivityRoute
   '/org/$organizationSlug/api-keys': typeof OrgOrganizationSlugApiKeysRoute
@@ -339,6 +346,7 @@ export interface FileRoutesByTo {
   '/mcp/authorize': typeof McpAuthorizeRoute
   '/oauth/callback': typeof OauthCallbackRoute
   '/account': typeof AccountIndexRoute
+  '/org': typeof OrgIndexRoute
   '/mcp/approve/$requestId': typeof McpApproveRequestIdRoute
   '/org/$organizationSlug/activity': typeof OrgOrganizationSlugActivityRoute
   '/org/$organizationSlug/api-keys': typeof OrgOrganizationSlugApiKeysRoute
@@ -382,6 +390,7 @@ export interface FileRoutesById {
   '/oauth/callback': typeof OauthCallbackRoute
   '/org/$organizationSlug': typeof OrgOrganizationSlugRouteWithChildren
   '/account/': typeof AccountIndexRoute
+  '/org/': typeof OrgIndexRoute
   '/mcp/approve/$requestId': typeof McpApproveRequestIdRoute
   '/org/$organizationSlug/activity': typeof OrgOrganizationSlugActivityRoute
   '/org/$organizationSlug/api-keys': typeof OrgOrganizationSlugApiKeysRoute
@@ -427,6 +436,7 @@ export interface FileRouteTypes {
     | '/oauth/callback'
     | '/org/$organizationSlug'
     | '/account/'
+    | '/org/'
     | '/mcp/approve/$requestId'
     | '/org/$organizationSlug/activity'
     | '/org/$organizationSlug/api-keys'
@@ -468,6 +478,7 @@ export interface FileRouteTypes {
     | '/mcp/authorize'
     | '/oauth/callback'
     | '/account'
+    | '/org'
     | '/mcp/approve/$requestId'
     | '/org/$organizationSlug/activity'
     | '/org/$organizationSlug/api-keys'
@@ -510,6 +521,7 @@ export interface FileRouteTypes {
     | '/oauth/callback'
     | '/org/$organizationSlug'
     | '/account/'
+    | '/org/'
     | '/mcp/approve/$requestId'
     | '/org/$organizationSlug/activity'
     | '/org/$organizationSlug/api-keys'
@@ -550,6 +562,7 @@ export interface RootRouteChildren {
   McpAuthorizeRoute: typeof McpAuthorizeRoute
   OauthCallbackRoute: typeof OauthCallbackRoute
   OrgOrganizationSlugRoute: typeof OrgOrganizationSlugRouteWithChildren
+  OrgIndexRoute: typeof OrgIndexRoute
   McpApproveRequestIdRoute: typeof McpApproveRequestIdRoute
   OrgOrganizationSlugSetupRoute: typeof OrgOrganizationSlugSetupRouteWithChildren
 }
@@ -659,6 +672,13 @@ declare module '@tanstack/react-router' {
       path: '/oauth/callback'
       fullPath: '/oauth/callback'
       preLoaderRoute: typeof OauthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/org/': {
+      id: '/org/'
+      path: '/org'
+      fullPath: '/org/'
+      preLoaderRoute: typeof OrgIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/org/$organizationSlug': {
@@ -951,6 +971,7 @@ const rootRouteChildren: RootRouteChildren = {
   McpAuthorizeRoute: McpAuthorizeRoute,
   OauthCallbackRoute: OauthCallbackRoute,
   OrgOrganizationSlugRoute: OrgOrganizationSlugRouteWithChildren,
+  OrgIndexRoute: OrgIndexRoute,
   McpApproveRequestIdRoute: McpApproveRequestIdRoute,
   OrgOrganizationSlugSetupRoute: OrgOrganizationSlugSetupRouteWithChildren,
 }

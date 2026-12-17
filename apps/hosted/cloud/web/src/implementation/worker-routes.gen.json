@@ -26,5 +26,6 @@
   "/mcp/authorize/",
   "/oauth/callback",
   "/oauth/callback/",
+  "/org",
   "/org/*"
 ]

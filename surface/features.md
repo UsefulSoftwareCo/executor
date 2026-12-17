@@ -18,11 +18,11 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 
 ## Counts
 
-- features: 80
-- behaviors: 430
+- features: 81
+- behaviors: 434
 - features on `local-web`: 35
-- features on `cloud-web`: 59
-- features on `self-host-web`: 53
+- features on `cloud-web`: 60
+- features on `self-host-web`: 54
 - features on `local-api`: 29
 - features on `cloud-api`: 28
 - features on `self-host-api`: 29
@@ -32,8 +32,8 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - features on `docs`: 1
 - features on `marketing`: 2
 - claimed local web routes: 18
-- claimed Cloud web routes: 38
-- claimed self-host web routes: 34
+- claimed Cloud web routes: 39
+- claimed self-host web routes: 35
 - claimed docs routes: 2
 - claimed marketing routes: 7
 - claimed local HTTP endpoints: 226
@@ -2198,16 +2198,16 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## organizations.organization-settings
 
 - title: Organization settings
-- summary: Change the organization's name, the handle in its URL, and its icon.
+- summary: Change the organization's name, the handle in its URL, and its icon, or archive the organization.
 - surfaces: `cloud-web`, `self-host-web`
-- reach `cloud-web` 1: Sidebar › Settings › Organization name, Organization URL, Organization icon
+- reach `cloud-web` 1: Sidebar › Settings › Organization name, Organization URL, Organization icon, Archive organization
 - reach `cloud-web` 1 web-route: `/org/$organizationSlug/settings`
 - reach `cloud-web` 1 http: `* /api/auth/*`
 - reach `cloud-web` 1 http: `DELETE /api/organizations/:organization/archive`
 - reach `cloud-web` 1 http: `GET /api/organizations/:organization/icons/:key`
 - reach `cloud-web` 1 http: `POST /api/organizations/:organization/icon`
 - reach `cloud-web` 1 http: `PUT /api/organizations/:organization/archive`
-- reach `self-host-web` 1: Sidebar › Settings › Organization name, Organization URL, Organization icon
+- reach `self-host-web` 1: Sidebar › Settings › Organization name, Organization URL, Organization icon, Archive organization
 - reach `self-host-web` 1 web-route: `/org/$organizationSlug/settings`
 - reach `self-host-web` 1 http: `* /api/auth/*`
 - reach `self-host-web` 1 http: `DELETE /api/organizations/:organization/archive`
@@ -2222,6 +2222,25 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `invalid-handle-refused` proof: The organization's address does not change.
 - behavior `upload-icon` works: Uploading an image sets the organization icon, and Remove icon clears it.
 - behavior `upload-icon` proof: The organization menu shows the new icon after a reload.
+- behavior `archive` works: An owner archiving the organization, after confirming, sees an archived banner on every page; the organization leaves the organization menu and the command bar.
+- behavior `archive` proof: The banner names the organization as archived and the menu no longer lists it.
+- behavior `unarchive` works: An owner unarchiving an archived organization removes the banner and the organization returns to the organization menu.
+- behavior `unarchive` proof: The banner is gone and the menu lists the organization again.
+- behavior `archive-owner-only` refuses: Someone who is not an owner is told that only an organization owner can archive or unarchive the organization.
+- behavior `archive-owner-only` proof: The organization stays as it was, with no archived banner.
+
+## organizations.organizations-list
+
+- title: All organizations
+- summary: See every organization you belong to, split into Active and Archived, from the organization menu.
+- surfaces: `cloud-web`, `self-host-web`
+- reach `cloud-web` 1: Sidebar › Organization switcher › All organizations
+- reach `cloud-web` 1 web-route: `/org`
+- reach `cloud-web` 1 http: `GET /api/auth/organization/list`
+- reach `self-host-web` 1: Sidebar › Organization switcher › All organizations
+- reach `self-host-web` 1 web-route: `/org`
+- behavior `list-active-and-archived` works: The All organizations page lists your active organizations under Active and your archived organizations under Archived, each with an Open link to the organization.
+- behavior `list-active-and-archived` proof: An archived organization appears under Archived, not Active, and its Open link goes to the organization.
 
 ## organizations.setup
 

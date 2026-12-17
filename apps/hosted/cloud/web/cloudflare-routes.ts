@@ -54,7 +54,14 @@ export const cloudflareRoutes = (): Plugin => ({
       patterns.add(pattern);
       if (!pattern.endsWith("*")) patterns.add(`${pattern}/`);
     }
-    const source = JSON.stringify([...patterns].sort(), null, 2) + "\n";
+    // external: Cloudflare refuses a run_worker_first rule that another rule already covers ("/org/" beside "/org/*").
+    const wildcards = [...patterns].filter((pattern) => pattern.endsWith("/*"));
+    const covered = (pattern: string) =>
+      wildcards.some(
+        (wildcard) => pattern !== wildcard && pattern.startsWith(wildcard.slice(0, -1)),
+      );
+    const source =
+      JSON.stringify([...patterns].filter((pattern) => !covered(pattern)).sort(), null, 2) + "\n";
     if (!existsSync(dashboardRoutesFile) || readFileSync(dashboardRoutesFile, "utf8") !== source)
       writeFileSync(dashboardRoutesFile, source);
   },

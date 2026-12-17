@@ -1,0 +1,23 @@
+- main:
+  - region "Organizations":
+    - text: executor
+    - heading "Organizations" [level=1]
+    - paragraph: Every organization you belong to. Archived organizations refuse agent connections until an owner unarchives them.
+    - region "Active":
+      - heading "Active" [level=2]
+      - list "Active organizations":
+        - listitem:
+          - text: Second
+          - link "Open Second":
+            - /url: /org/second
+            - text: Open
+    - region "Archived":
+      - heading "Archived" [level=2]
+      - list "Archived organizations":
+        - listitem:
+          - text: Lab
+          - link "Open Lab":
+            - /url: /org/executor
+            - text: Open
+  - text: Lab Administrator
+  - button "Sign out"

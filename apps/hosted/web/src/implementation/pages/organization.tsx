@@ -35,6 +35,7 @@ import {
   useOrganization,
   OrganizationDetailsBoundary,
 } from "../components/organization.tsx";
+import { ArchiveOrganization } from "../components/organization-archive.tsx";
 import { OrganizationMembers, type MemberLimit } from "../components/organization-members.tsx";
 import { OrganizationBlobSettings } from "../components/organization-blob-settings.tsx";
 import { OrganizationTaskInsightsSettings } from "../components/organization-task-insights-settings.tsx";
@@ -116,6 +117,7 @@ function OrganizationSettings({
             <OrganizationName disabled={pending} />
             <OrganizationIcon disabled={pending} />
             <OrganizationUrl disabled={pending} />
+            <ArchiveOrganization />
             {generalFooter && <div className="mt-3">{generalFooter}</div>}
           </>
         );

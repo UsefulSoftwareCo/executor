@@ -186,14 +186,24 @@ export const savedPasskeyUserNames = (web: Web, device: PasskeyDevice) =>
     return names;
   });
 
-const asPerson = (person: HostedVisitor, path: string, body: unknown) =>
+const asPerson = (
+  person: HostedVisitor,
+  path: string,
+  body: unknown,
+  method: "POST" | "PUT" | "DELETE" = "POST",
+) =>
   Effect.gen(function* () {
     const client = yield* HttpClient.HttpClient;
+    const headers = { cookie: cookieHeader(person), origin: person.url };
     const response = yield* client.execute(
-      HttpClientRequest.post(`${person.url}${path}`).pipe(
-        HttpClientRequest.setHeaders({ cookie: cookieHeader(person), origin: person.url }),
-        HttpClientRequest.bodyJsonUnsafe(body),
-      ),
+      method === "POST"
+        ? HttpClientRequest.post(`${person.url}${path}`).pipe(
+            HttpClientRequest.setHeaders(headers),
+            HttpClientRequest.bodyJsonUnsafe(body),
+          )
+        : (method === "PUT" ? HttpClientRequest.put : HttpClientRequest.delete)(
+            `${person.url}${path}`,
+          ).pipe(HttpClientRequest.setHeaders(headers)),
     );
     if (response.status !== 200)
       return yield* Effect.die(
@@ -213,3 +223,11 @@ export const createOrganization = (person: HostedVisitor, name: string, slug: st
     slug,
     keepCurrentActiveOrganization: true,
   });
+
+export const setOrganizationArchived = (person: HostedVisitor, archived: boolean) =>
+  asPerson(
+    person,
+    `/api/organizations/${person.organization?.id ?? ""}/archive`,
+    undefined,
+    archived ? "PUT" : "DELETE",
+  );

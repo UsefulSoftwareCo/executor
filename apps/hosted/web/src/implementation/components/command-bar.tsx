@@ -16,7 +16,7 @@ import {
   CommandPalette,
   type CommandPaletteGroup,
 } from "@executor-js/ui/components/command-palette";
-import { organizationsAtom } from "../../contracts/organization.ts";
+import { organizationArchived, organizationsAtom } from "../../contracts/organization.ts";
 import { parseAccountSearch } from "../../contracts/navigation.ts";
 import { resourceInventoryAtom } from "../../contracts/resource-access.ts";
 import { signOutAtom } from "../../contracts/auth.ts";
@@ -169,7 +169,7 @@ function OrganizationCommandBar({
       : [];
     const others = AsyncResult.isSuccess(organizations)
       ? organizations.value
-          .filter((item) => item.slug !== organizationSlug)
+          .filter((item) => item.slug !== organizationSlug && !organizationArchived(item))
           .map((item) => ({
             id: `organization-${item.id}`,
             label: `Switch to ${item.name}`,

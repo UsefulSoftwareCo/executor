@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/implementation/pages/organizations.tsx b/apps/hosted/web/src/implementation/pages/organizations.tsx
+index ced6b7aad..1235e2833 100644
+--- a/apps/hosted/web/src/implementation/pages/organizations.tsx
++++ b/apps/hosted/web/src/implementation/pages/organizations.tsx
+@@ -63,7 +63,7 @@ export function OrganizationsPage() {
+       </HostedEntry>
+     );
+   const archived = organizations.value.filter(organizationArchived);
+-  const active = organizations.value.filter((organization) => !organizationArchived(organization));
++  const active = organizations.value;
+   return (
+     <HostedEntry
+       title="Organizations"

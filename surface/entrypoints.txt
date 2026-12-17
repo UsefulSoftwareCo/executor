@@ -120,7 +120,7 @@ http cloud GET /account/security  not a feature, document: The server renders th
 http cloud GET /account/tokens  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http cloud GET /api  not a feature, discovery: OAuth metadata an MCP or API client reads before signing in; connections.authorize-client is the feature.
 http cloud GET /api/auth/callback/:provider  not a feature, protocol: The edge host forwards social sign-in callbacks to the dashboard origin; sign-in.web-sign-in is the feature.
-http cloud GET /api/auth/organization/list  organizations.switch-organization
+http cloud GET /api/auth/organization/list  organizations.organizations-list, organizations.switch-organization
 http cloud GET /api/catalog  apps.add-from-catalog
 http cloud GET /api/context  sign-in.cli-sign-in
 http cloud GET /api/entry  sign-in.web-sign-in
@@ -245,6 +245,7 @@ http cloud GET /mcp/whoami  not a feature, protocol: An MCP client asks who it i
 http cloud GET /oauth/callback  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http cloud GET /oauth/client-metadata.json  not a feature, discovery: OAuth metadata an MCP or API client reads before signing in; connections.authorize-client is the feature.
 http cloud GET /openapi.json  not a feature, discovery: The OpenAPI document of the HTTP API; the API's endpoints are claimed by the features they serve.
+http cloud GET /org  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http cloud GET /org/*  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http cloud GET /org/:organizationSlug  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http cloud GET /pricing  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
@@ -859,6 +860,7 @@ web cloud /login/sso  sign-in.web-sign-in
 web cloud /mcp/approve/$requestId  approvals.agent-approvals
 web cloud /mcp/authorize  connections.authorize-client, connections.legacy-urls
 web cloud /oauth/callback  accounts.connect-oauth
+web cloud /org  organizations.organizations-list
 web cloud /org/$organizationSlug  activity.fork-usage-insights, apps.browse-apps, organizations.switch-organization
 web cloud /org/$organizationSlug/accounts  accounts.browse-accounts, accounts.manage-account, accounts.oauth-clients
 web cloud /org/$organizationSlug/activity  activity.tool-calls
@@ -1036,6 +1038,7 @@ web self-host /login  organizations.join-organization, sign-in.first-run-setup, 
 web self-host /mcp/approve/$requestId  approvals.agent-approvals
 web self-host /mcp/authorize  connections.authorize-client
 web self-host /oauth/callback  accounts.connect-oauth
+web self-host /org  organizations.organizations-list
 web self-host /org/$organizationSlug  activity.fork-usage-insights, apps.browse-apps, organizations.switch-organization
 web self-host /org/$organizationSlug/accounts  accounts.browse-accounts, accounts.manage-account, accounts.oauth-clients
 web self-host /org/$organizationSlug/activity  activity.tool-calls

@@ -19,7 +19,7 @@ import { lastOrganizationAtom, sessionAtom } from "../../contracts/auth.ts";
 import { OrganizationResume } from "../../contracts/navigation.ts";
 import { rememberOrganization, forgetOrganization } from "../last-organization.ts";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, ArrowUp01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowUp01Icon, Building03Icon } from "@hugeicons/core-free-icons";
 import { Dialog, DialogContent, DialogTitle } from "@executor-js/ui/components/dialog";
 import {
   DropdownMenu,
@@ -45,6 +45,7 @@ import {
   accessAtom,
   organizationPresentation,
   createOrganizationAtom,
+  organizationArchived,
   organizationsAtom,
   OrganizationFailed,
   type OrganizationSummary,
@@ -69,6 +70,7 @@ const OrganizationContext = createContext<
       readonly name: string;
       readonly slug: string;
       readonly logo: string | null;
+      readonly archived: boolean;
       readonly checking: boolean;
     })
   | null
@@ -262,7 +264,12 @@ function ResumeOrganization({
   readonly children: ReactNode;
 }) {
   const saved = useAtomValue(lastOrganizationAtom);
-  const [organization] = useState(() => (saved?.user === userId ? saved.organization : undefined));
+  const organizations = useAtomValue(organizationsAtom);
+  const [remembered] = useState(() => (saved?.user === userId ? saved.organization : undefined));
+  const archived =
+    AsyncResult.isSuccess(organizations) &&
+    organizations.value.some((item) => item.id === remembered && organizationArchived(item));
+  const organization = archived ? undefined : remembered;
   return organization === undefined ? (
     children
   ) : (
@@ -366,6 +373,11 @@ export function OrganizationBoundary({
       return;
     const organization = access.value.organization;
     const user = session.value.user.id;
+    const known = registry.get(organizationsAtom);
+    const summary = AsyncResult.isSuccess(known)
+      ? known.value.find((item) => item.id === organization)
+      : undefined;
+    if (summary !== undefined && organizationArchived(summary)) return;
     const remember = () => {
       if (document.visibilityState === "visible" && document.hasFocus())
         rememberOrganization(user, organization);
@@ -377,7 +389,7 @@ export function OrganizationBoundary({
       window.removeEventListener("focus", remember);
       document.removeEventListener("visibilitychange", remember);
     };
-  }, [access, session]);
+  }, [access, session, registry, organizations]);
   const routeId = target ?? (AsyncResult.isSuccess(access) ? access.value.organization : undefined);
   const organization =
     AsyncResult.isSuccess(organizations) && routeId !== undefined
@@ -437,6 +449,7 @@ export function OrganizationBoundary({
               name: organization.name,
               slug: organization.slug,
               logo: organization.logo ?? null,
+              archived: organizationArchived(organization),
             }
           : null,
       [organization, checked, checking],
@@ -497,19 +510,19 @@ export function OrganizationEntry({ allowCreate = true }: { readonly allowCreate
         <OrganizationLookupError retry={refresh} />
       </DashboardEntryPending>
     );
-  const only = organizations.value.length === 1 ? organizations.value[0] : undefined;
+  const active = organizations.value.filter((item) => !organizationArchived(item));
+  const archived = organizations.value.length - active.length;
+  const only = active.length === 1 ? active[0] : undefined;
   if (only)
     return (
       <Navigate to="/org/$organizationSlug" params={{ organizationSlug: only.slug }} replace />
     );
   return (
-    <HostedEntry
-      title={organizations.value.length > 0 ? "Choose an organization" : "Your organizations"}
-    >
+    <HostedEntry title={active.length > 0 ? "Choose an organization" : "Your organizations"}>
       <div className="organization-entry flex flex-col gap-6">
-        {organizations.value.length > 0 && (
+        {active.length > 0 && (
           <div className="flex flex-col gap-2">
-            {organizations.value.map((organization) => (
+            {active.map((organization) => (
               <Button key={organization.id} variant="outline" asChild>
                 <Link to="/org/$organizationSlug" params={{ organizationSlug: organization.slug }}>
                   {organization.name}
@@ -518,7 +531,18 @@ export function OrganizationEntry({ allowCreate = true }: { readonly allowCreate
             ))}
           </div>
         )}
-        {organizations.value.length === 0 &&
+        {archived > 0 && (
+          <p className="text-[13px] text-muted-foreground">
+            {active.length === 0
+              ? "Your organizations are archived. "
+              : `${archived} archived ${archived === 1 ? "organization is" : "organizations are"} hidden. `}
+            <Link to="/org" className="underline underline-offset-2">
+              See all organizations
+            </Link>
+            .
+          </p>
+        )}
+        {active.length === 0 &&
           (allowCreate ? (
             <CreateOrganization
               onCreated={({ slug }) =>
@@ -584,6 +608,8 @@ export function OrganizationAvatar({
   );
 }
 
+const visibleInSwitcher = (item: OrganizationSummary) => !organizationArchived(item);
+
 export function OrganizationSwitcher({ allowCreate = true }: { readonly allowCreate?: boolean }) {
   const organizations = useAtomValue(organizationsAtom);
   const organization = useContext(OrganizationContext);
@@ -633,7 +659,7 @@ export function OrganizationSwitcher({ allowCreate = true }: { readonly allowCre
             className="max-h-[260px] overflow-y-auto scroll-p-1 p-[5px]"
             value={organization.organization}
           >
-            {organizations.value.map((item) => (
+            {organizations.value.filter(visibleInSwitcher).map((item) => (
               <DropdownMenuRadioItem
                 className="min-h-[38px] cursor-pointer py-1.5 pr-8 pl-2 text-[13px] [&>[data-slot=dropdown-menu-item-indicator]]:right-2 [&>[data-slot=dropdown-menu-item-indicator]]:left-auto"
                 key={item.id}
@@ -657,6 +683,14 @@ export function OrganizationSwitcher({ allowCreate = true }: { readonly allowCre
             ))}
           </DropdownMenuRadioGroup>
           <DropdownMenuSeparator className="m-0" />
+          <div className="p-[5px]">
+            <DropdownMenuItem asChild className="min-h-9 cursor-pointer p-2 text-xs">
+              <Link to="/org">
+                <HugeiconsIcon icon={Building03Icon} strokeWidth={2} size={16} aria-hidden />
+                All organizations
+              </Link>
+            </DropdownMenuItem>
+          </div>
           {allowCreate && (
             <div className="p-[5px]">
               <DropdownMenuItem

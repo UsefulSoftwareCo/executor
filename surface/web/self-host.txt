@@ -1,4 +1,4 @@
-# Routes of the self-host dashboard (apps/hosted/self-host/web): 36 route files.
+# Routes of the self-host dashboard (apps/hosted/self-host/web): 37 route files.
 # Read with TanStack Router's own generator over its routes directory, the way the dashboard build reads it.
 # Each line is `ROUTE ID  fact`. Search parameters, loaders and components live in route code and are not listed.
 /  file index.tsx
@@ -40,6 +40,9 @@
 /oauth/callback  file oauth.callback.tsx
 /oauth/callback  kind static
 /oauth/callback  url /oauth/callback
+/org/  file org.index.tsx
+/org/  kind static
+/org/  url /org/
 /org/$organizationSlug  file org.$organizationSlug.tsx
 /org/$organizationSlug  kind static
 /org/$organizationSlug  url /org/$organizationSlug

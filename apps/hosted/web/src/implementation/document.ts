@@ -5,7 +5,7 @@ import { redirect } from "@tanstack/react-router";
 import { lastOrganizationAtom, sessionInitialValues } from "../contracts/auth.ts";
 import { Atom } from "effect/reactivity";
 import { Option, Schema } from "effect";
-import { OrganizationSummary } from "../contracts/organization.ts";
+import { OrganizationSummary, organizationArchived } from "../contracts/organization.ts";
 import { resourceOriginsAtom } from "../contracts/mcp.ts";
 
 export type HostedDocument = HostedDocumentContext & DocumentApi;
@@ -35,7 +35,9 @@ export const restoreLastOrganization = async (document: HostedDocument, pathname
     await response.json(),
   );
   const organization = Option.flatMap(memberships, (list) =>
-    Option.fromNullishOr(list.find((item) => item.id === saved.organization)),
+    Option.fromNullishOr(
+      list.find((item) => item.id === saved.organization && !organizationArchived(item)),
+    ),
   );
   if (Option.isSome(organization))
     throw redirect({ href: `/org/${encodeURIComponent(organization.value.slug)}` });

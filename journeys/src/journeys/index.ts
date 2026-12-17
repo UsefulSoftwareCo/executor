@@ -25,6 +25,7 @@ import * as forkFiles from "./fork-files.ts";
 import * as forkFilesWeb from "./fork-files-web.ts";
 import * as forkInsights from "./fork-insights.ts";
 import * as forkInsightsWeb from "./fork-insights-web.ts";
+import * as forkOrganizationArchive from "./fork-organization-archive.ts";
 import * as groups from "./groups.ts";
 import * as hostedApp from "./hosted-app.ts";
 import * as hostedStandIns from "./hosted-stand-ins.ts";
@@ -253,6 +254,12 @@ export const journeys: ReadonlyArray<Journey> = [
   ...Object.values(forkFilesWeb).flatMap((pair) => [pair.selfHost, pair.cloud]),
   ...Object.values(forkInsightsWeb).flatMap((pair) => [pair.selfHost, pair.cloud]),
   ...Object.values(forkAccountMenu).flatMap((pair) => [pair.selfHost, pair.cloud]),
+  forkOrganizationArchive.archive.selfHost,
+  forkOrganizationArchive.unarchive.selfHost,
+  forkOrganizationArchive.ownerOnly.selfHost,
+  forkOrganizationArchive.ownerOnly.cloud,
+  forkOrganizationArchive.list.selfHost,
+  forkOrganizationArchive.list.cloud,
   ...seamJourneys,
   ...apiJourneys,
   ...hostedPeopleJourneys,

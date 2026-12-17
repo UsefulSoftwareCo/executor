@@ -58,3 +58,7 @@
     - textbox "Organization URL": executor
     - paragraph: Lowercase letters, numbers, hyphens · 45 characters max
     - button "Save" [disabled]
+    - heading "Archive organization" [level=2]
+    - text: Archiving hides this organization from the organization menu and refuses every agent connection to it.
+    - button "Archive organization"
+    - paragraph: Owners can unarchive an organization at any time.

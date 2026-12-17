@@ -14,6 +14,7 @@ import { feature as organizationsDeleteOrganization } from "./organizations/dele
 import { feature as organizationsGroups } from "./organizations/groups.ts";
 import { feature as organizationsJoinOrganization } from "./organizations/join-organization.ts";
 import { feature as organizationsMembers } from "./organizations/members.ts";
+import { feature as organizationsOrganizationsList } from "./organizations/organizations-list.ts";
 import { feature as organizationsOrganizationSettings } from "./organizations/organization-settings.ts";
 import { feature as organizationsSetup } from "./organizations/setup.ts";
 import { feature as organizationsSwitchOrganization } from "./organizations/switch-organization.ts";
@@ -91,6 +92,7 @@ export const featureMap: FeatureMap = {
     organizationsJoinOrganization,
     organizationsMembers,
     organizationsOrganizationSettings,
+    organizationsOrganizationsList,
     organizationsSetup,
     organizationsSwitchOrganization,
   ],

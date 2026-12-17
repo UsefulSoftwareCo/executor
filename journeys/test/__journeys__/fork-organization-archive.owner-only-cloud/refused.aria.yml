@@ -1,0 +1,72 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "executor":
+    - /url: /org/<team-slug>
+  - button "Search"
+  - navigation "Main navigation":
+    - link "Home":
+      - /url: /org/<team-slug>
+    - link "Apps":
+      - /url: /org/<team-slug>/apps
+    - link "Connections":
+      - /url: /org/<team-slug>/connect
+    - link "Accounts":
+      - /url: /org/<team-slug>/accounts
+    - link "Approvals":
+      - /url: /org/<team-slug>/approvals
+    - link "Files":
+      - /url: /org/<team-slug>/files
+    - link "Groups":
+      - /url: /org/<team-slug>/groups
+    - link "Activity":
+      - /url: /org/<team-slug>/activity
+    - link "Billing":
+      - /url: /org/<team-slug>/billing
+    - link "Settings":
+      - /url: /org/<team-slug>/settings
+  - link "Docs":
+    - /url: http://<loopback>/docs/
+  - link "Source repository":
+    - /url: https://github.com/ashutoshpw/executor
+  - link "Star on GitHub":
+    - /url: https://github.com/ashutoshpw/executor
+  - button "Get support"
+  - 'button "Organization: <team>"': <team>
+  - 'button "Account: <member>"': <member>
+- main:
+  - heading "<team>" [level=1]
+  - tablist "Organization settings":
+    - tab "General" [selected]
+    - tab "Members"
+    - tab "Files"
+    - tab "Billing"
+    - tab "Security"
+  - tabpanel "General":
+    - heading "Organization name" [level=2]
+    - text: Shown across Executor.
+    - textbox "Organization name" [disabled]: <team>
+    - paragraph: Up to 120 characters
+    - button "Save" [disabled]
+    - heading "Organization icon" [level=2]
+    - text: Shown in the organization menu.
+    - button "Upload organization icon" [disabled]: L
+    - button "Choose image file" [disabled]
+    - paragraph: PNG, JPG, or WebP · up to 2 MB
+    - button "Save" [disabled]
+    - heading "Organization URL" [level=2]
+    - text: Changing this replaces your organization’s URL.
+    - textbox "Organization URL" [disabled]: <team-slug>
+    - paragraph: Lowercase letters, numbers, hyphens · 45 characters max
+    - button "Save" [disabled]
+    - heading "Archive organization" [level=2]
+    - text: Archiving hides this organization from the organization menu and refuses every agent connection to it.
+    - button "Archive organization" [disabled]
+    - paragraph: Owners can unarchive an organization at any time.
+    - heading "Delete organization" [level=2]
+    - text: Everything this organization owns is deleted with it.
+    - button "Delete organization" [disabled]
+    - paragraph: This cannot be undone.
+- tooltip "Only an organization owner can archive or unarchive the organization.":
+  - text: Only an organization owner can archive or unarchive the organization.
+  - img

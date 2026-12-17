@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/implementation/components/organization-archive.tsx b/apps/hosted/web/src/implementation/components/organization-archive.tsx
+index 09cc8f2f3..f138514ba 100644
+--- a/apps/hosted/web/src/implementation/components/organization-archive.tsx
++++ b/apps/hosted/web/src/implementation/components/organization-archive.tsx
+@@ -33,7 +33,7 @@ export function ArchiveOrganization() {
+   const disabledReason =
+     organization.role === "owner"
+       ? undefined
+-      : "Only an organization owner can archive or unarchive the organization.";
++      : "Only an organization admin can archive or unarchive the organization.";
+   const close = () => {
+     setOpen(false);
+     setError(undefined);

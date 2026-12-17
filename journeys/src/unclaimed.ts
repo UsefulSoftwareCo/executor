@@ -314,6 +314,7 @@ export const unclaimedEntrypoints: ReadonlyArray<Unclaimed> = [
     "GET /mcp/approve/*",
     "GET /mcp/authorize",
     "GET /oauth/callback",
+    "GET /org",
     "GET /org/*",
     "GET /org/:organizationSlug",
   ]),

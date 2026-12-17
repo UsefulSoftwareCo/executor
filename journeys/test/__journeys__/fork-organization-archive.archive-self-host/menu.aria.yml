@@ -1,0 +1,6 @@
+- 'menu "Organization: Lab"':
+  - group:
+    - menuitemradio "Second"
+  - separator
+  - menuitem "All organizations"
+  - menuitem "Create organization"

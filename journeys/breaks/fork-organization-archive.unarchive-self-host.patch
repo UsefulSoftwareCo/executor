@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/implementation/components/organization-archive.tsx b/apps/hosted/web/src/implementation/components/organization-archive.tsx
+index 09cc8f2f3..30ced55b5 100644
+--- a/apps/hosted/web/src/implementation/components/organization-archive.tsx
++++ b/apps/hosted/web/src/implementation/components/organization-archive.tsx
+@@ -57,7 +57,7 @@ export function ArchiveOrganization() {
+         <CardDescription>
+           {archived
+             ? "This organization is archived. Agents cannot connect to it until it is unarchived."
+-            : "Archiving hides this organization from the organization menu and refuses every agent connection to it."}
++            : "Archiving deletes this organization and refuses every agent connection to it."}
+         </CardDescription>
+       </CardHeader>
+       <CardContent className="px-4 pb-4">

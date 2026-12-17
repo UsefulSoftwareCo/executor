@@ -30,6 +30,9 @@ const filesNeverExpired =
 const cliHasNoTerminal =
   "harness cannot reach it: executor files get refuses to write bytes to stdout only when process.stdout.isTTY, and the CLI driver (lab/src/implementation/cli.ts) runs every command with piped stdout and stdin ignored, so a command never sees a terminal and fork-files.cli-put prints the bytes instead (the refusal's exit 1 cannot happen). Unblock with a CLI driver option that runs a command on a pseudo-terminal";
 
+const archiveSettingsNotSettled =
+  "product defect: an owner's Settings page on Cloud, where Archive organization and Unarchive organization are, reads as settled while the organisation's default app and account are still being provisioned: its Delete organization card says how many apps and accounts are deleted with it, first 0 apps and 0 accounts, then 1 app and 0 accounts, then 1 app and 1 account, and nothing on the page reads provisioning state. The same seam blocks organization-settings/rename on Cloud. The behavior is proven on self-host by fork-organization-archive.archive-self-host and fork-organization-archive.unarchive-self-host, and the list, the All organizations menu item and the archived banner on Cloud by fork-organization-archive.list-cloud";
+
 const insightsBlocked = (
   surfaces: ReadonlyArray<Surface>,
   behaviors: ReadonlyArray<BehaviorId>,
@@ -63,4 +66,12 @@ export const forkBlocked: ReadonlyArray<Blocked> = [
     noUpstreamRegistry,
   ),
   ...on(["local-api"], ["publishing.fork-own-catalog/layered-catalog"]),
+  ...insightsBlocked(
+    ["cloud-web"],
+    [
+      "organizations.organization-settings/archive",
+      "organizations.organization-settings/unarchive",
+    ],
+    archiveSettingsNotSettled,
+  ),
 ];

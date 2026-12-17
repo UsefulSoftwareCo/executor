@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/implementation/components/organization.tsx b/apps/hosted/web/src/implementation/components/organization.tsx
+index 3cc5f8062..578c09e06 100644
+--- a/apps/hosted/web/src/implementation/components/organization.tsx
++++ b/apps/hosted/web/src/implementation/components/organization.tsx
+@@ -659,7 +659,7 @@ export function OrganizationSwitcher({ allowCreate = true }: { readonly allowCre
+             className="max-h-[260px] overflow-y-auto scroll-p-1 p-[5px]"
+             value={organization.organization}
+           >
+-            {organizations.value.filter(visibleInSwitcher).map((item) => (
++            {organizations.value.map((item) => (
+               <DropdownMenuRadioItem
+                 className="min-h-[38px] cursor-pointer py-1.5 pr-8 pl-2 text-[13px] [&>[data-slot=dropdown-menu-item-indicator]]:right-2 [&>[data-slot=dropdown-menu-item-indicator]]:left-auto"
+                 key={item.id}
