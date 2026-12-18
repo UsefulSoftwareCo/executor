@@ -34,7 +34,7 @@ To create an additional user-scoped subscription, call `webhooks.create` in the 
 
 Open the app and select the **Webhooks** tab:
 
-1. **Configure:** if a webhook defines required `config` fields, open **Webhook configuration for `<label>`**, enter a JSON object keyed by webhook name (for example `{"issueEvents":{"project":"demo"}}`), and click **Save webhook configuration**.
+1. **Configure:** if a webhook defines required `config` fields, open **Webhook configuration for `<account> (<provider>)`**, enter a JSON object keyed by webhook name (for example `{"issueEvents":{"project":"demo"}}`), and click **Save webhook configuration**.
 2. **Complete manual setup:** once the subscription appears with `setup required`, click **Complete setup** (opens `/webhooks/<app>/<subscriptionId>` locally or `/org/<slug>/webhooks/<app>/<subscriptionId>` on hosted—keep this setup URL if you need to remove the active subscription later).
    - Copy **Callback URL**.
    - If `signingSecret` is `"executor"`, click **Show**/**Hide** or copy **Signing secret** and paste it into your provider. If `"provider"`, paste the secret from your provider into **Provider signing secret**.

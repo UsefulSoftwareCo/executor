@@ -55,8 +55,8 @@
   - button "Retry webhook"
   - alert: Registration failed.
   - group:
-    - text: Webhook configuration for Vault as admin
-    - textbox "Webhook configuration for Vault as admin": "{\"issues\":{\"repository\":\"garden\"}}"
+    - text: Webhook configuration for Vault as admin (Vault)
+    - textbox "Webhook configuration for Vault as admin (Vault)": "{\"issues\":{\"repository\":\"garden\"}}"
     - paragraph: Enter a JSON object with one configuration per webhook name.
     - button "Save webhook configuration"
   - status

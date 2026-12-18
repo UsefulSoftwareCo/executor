@@ -55,8 +55,8 @@
   - link "Finish removal":
     - /url: /webhooks/<id:1>/<id:7>
   - group:
-    - text: Webhook configuration for Signals token
-    - textbox "Webhook configuration for Signals token": "{ \"pushes\": { \"repository\": \"notes\" } }"
+    - text: Webhook configuration for Signals token (Signal service)
+    - textbox "Webhook configuration for Signals token (Signal service)": "{ \"pushes\": { \"repository\": \"notes\" } }"
     - paragraph: Enter a JSON object with one configuration per webhook name.
     - button "Save webhook configuration"
   - status
