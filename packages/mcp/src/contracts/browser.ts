@@ -109,6 +109,10 @@ export interface BrowserDelivery {
   readonly pollMs?: number;
 }
 export interface BrowserApprovals {
+  /** The product's pending browser requests, each with the session its approval link names. */
+  readonly pending: (product: string) => Effect.Effect<
+    ReadonlyArray<{ readonly sessionId: string; readonly request: PendingInteraction }>
+  >;
   readonly get: (
     product: string,
     address: BrowserApprovalAddress,

@@ -691,6 +691,20 @@ export const makeExecutions = (
         Effect.sync(() => unavailable(caller, id)),
       pendingInteraction: (caller: string, id: InteractionId) =>
         current(caller, id).pipe(Effect.map((pending) => pending?.request)),
+      /** Unanswered, unexpired browser requests whose caller matches, newest first. */
+      browserPending: (caller: (key: string) => boolean) =>
+        Effect.gen(function* () {
+          const now = yield* Clock.currentTimeMillis;
+          const open: Array<{ readonly caller: string; readonly request: Pending["request"] }> = [];
+          for (const pending of requests.values())
+            if (
+              caller(pending.run.caller) &&
+              pending.request.expiresAt > now &&
+              !(yield* Deferred.isDone(pending.browserAnswer))
+            )
+              open.push({ caller: pending.run.caller, request: pending.request });
+          return open.reverse();
+        }),
       browserView: (caller: string, id: InteractionId): Effect.Effect<BrowserApprovalView> =>
         Effect.gen(function* () {
           const pending = yield* current(caller, id);
