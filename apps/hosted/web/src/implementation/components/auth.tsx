@@ -10,7 +10,10 @@ import { OrganizationResume } from "../../contracts/navigation.ts";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Logout01Icon, Settings05Icon, UnfoldMoreIcon } from "@hugeicons/core-free-icons";
 import { useEffect, useState, type ReactNode } from "react";
-import { AuthFailed, sessionAtom, signOutAtom } from "../../contracts/auth.ts";
+import { bindDashboardViewer } from "@executor-js/ui/contracts/http";
+import { AccountPicker, SavedAccountItems, useAccountChange } from "./saved-accounts.tsx";
+import { accountChannel, AuthFailed, sessionAtom, signOutAtom } from "../../contracts/auth.ts";
+import { cn } from "@executor-js/ui/lib/utils";
 import { Button } from "@executor-js/ui/components/button";
 import { DesktopAccountMenu } from "@executor-js/ui/dashboard/desktop-accounts";
 import {
@@ -23,6 +26,8 @@ import {
 } from "@executor-js/ui/components/dropdown-menu";
 import { useSettled, leaveDocument } from "@executor-js/ui/hooks/settle";
 
+const reload = () => leaveDocument((here) => here.reload());
+
 export function AuthBoundary({ children }: { readonly children: ReactNode }) {
   const session = useAtomValue(sessionAtom);
   const refresh = useAtomRefresh(sessionAtom);
@@ -30,14 +35,16 @@ export function AuthBoundary({ children }: { readonly children: ReactNode }) {
   const page = usePageUrl();
   const pathname = location.pathname;
   const current = Option.getOrUndefined(AsyncResult.value(session));
+  if (current) bindDashboardViewer(current.user.id, reload);
+  useEffect(() => {
+    accountChannel?.addEventListener("message", reload);
+    return () => accountChannel?.removeEventListener("message", reload);
+  }, []);
   const [firstUser, setFirstUser] = useState(current?.user.id);
   const changedUser =
-    firstUser !== undefined &&
-    current !== undefined &&
-    current !== null &&
-    firstUser !== current.user.id;
+    firstUser !== undefined && current !== undefined && firstUser !== current?.user.id;
   if (firstUser === undefined && current) setFirstUser(current.user.id);
-  else if (firstUser !== undefined && current === null) setFirstUser(undefined);
+
   useEffect(() => {
     if (!changedUser) return;
     if (
@@ -46,7 +53,7 @@ export function AuthBoundary({ children }: { readonly children: ReactNode }) {
       )
     )
       leaveDocument((here) => here.replace("/"));
-    else leaveDocument((here) => here.reload());
+    else reload();
   }, [changedUser, location.state.organizationResume]);
   if (pathname === "/login") return children;
   if (changedUser) return null;
@@ -94,24 +101,47 @@ export function AuthBoundary({ children }: { readonly children: ReactNode }) {
   );
 }
 
+interface SessionMenuProps {
+  readonly signOutLabel?: string;
+  readonly organization?: string | undefined;
+  readonly onSignOut?: (() => void) | undefined;
+  readonly consent?: boolean;
+  readonly disabled?: boolean;
+}
+
+export function CornerSessionMenu(props: SessionMenuProps) {
+  return (
+    <div
+      className={cn(
+        "max-w-full bg-background lg:fixed lg:bottom-[max(12px,_env(safe-area-inset-bottom))] lg:left-[max(12px,_env(safe-area-inset-left))] lg:z-10 lg:mb-0",
+        props.consent
+          ? "w-fit self-start lg:max-w-[calc(50vw-220px)]"
+          : "mb-6 w-[200px] self-end lg:max-w-[calc(100%-88px)]",
+      )}
+    >
+      <SessionMenu {...props} />
+    </div>
+  );
+}
+
 export function SessionMenu({
   signOutLabel,
   organization,
   onSignOut,
-}: {
-  readonly signOutLabel?: string;
-  readonly organization?: string | undefined;
-  readonly onSignOut?: (() => void) | undefined;
-} = {}) {
+  consent = false,
+  disabled = false,
+}: SessionMenuProps = {}) {
   const session = AsyncResult.value(useAtomValue(sessionAtom));
   const signOut = useSettled(useAtomSet(signOutAtom, { mode: "promiseExit" }));
   const state = useAtomValue(signOutAtom);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
+  const page = usePageUrl();
+  const change = useAccountChange(consent ? page.pathname + page.search + page.hash : "/");
   if (Option.isNone(session) || session.value === null) return null;
   const name = session.value.user.name.trim();
   const email = session.value.user.email;
-  const identity = name.length > 0 ? name : email;
+  const identity = !consent && name.length > 0 ? name : email;
   const image = session.value.user.image;
   const avatar = <MemberAvatar name={identity} image={image ?? null} className="size-7" />;
   const leave = async () => {
@@ -126,7 +156,7 @@ export function SessionMenu({
   if (signOutLabel !== undefined)
     return (
       <div className="session-menu [&_p]:text-destructive [&_p]:text-[13px] flex flex-wrap items-center gap-2 [padding:10px_4px_0] text-[12px] [&_>_button]:text-muted-foreground [&_>_button:hover]:text-foreground [&_>_p]:basis-[100%] max-[640px]:[&_>_button]:min-w-10 max-[640px]:[&_>_button]:min-h-10">
-        {avatar}
+        <AccountPicker resume={false} />
         <span
           className="session-name flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap"
           title={identity}
@@ -138,7 +168,7 @@ export function SessionMenu({
           size="sm"
           aria-label="Sign out"
           title="Sign out"
-          disabled={state.waiting}
+          disabled={disabled || state.waiting || change.pending}
           onClick={leave}
         >
           <HugeiconsIcon icon={Logout01Icon} strokeWidth={2} aria-hidden size={15} />
@@ -161,7 +191,7 @@ export function SessionMenu({
         <DropdownMenuTrigger
           className="flex min-h-10 w-full min-w-0 items-center gap-2 rounded-[6px] p-[6px] text-left text-[12px] hover:bg-accent [&[data-state='open']]:bg-accent disabled:cursor-wait disabled:opacity-60"
           aria-label={`Account: ${identity}`}
-          disabled={state.waiting}
+          disabled={disabled || state.waiting || change.pending}
         >
           {avatar}
           <span
@@ -175,7 +205,7 @@ export function SessionMenu({
           </span>
         </DropdownMenuTrigger>
         <DropdownMenuContent
-          className="w-[248px] max-w-[calc(100vw-24px)] rounded-lg p-[5px] shadow-[0_8px_24px_#0003]"
+          className="w-76 max-w-[calc(100vw-24px)] rounded-lg p-[5px] shadow-[0_8px_24px_#0003]"
           side="top"
           sideOffset={6}
           align="start"
@@ -185,11 +215,20 @@ export function SessionMenu({
         >
           <DropdownMenuLabel className="min-w-0 py-2 font-normal">
             {name.length > 0 && <div className="truncate text-[13px] font-medium">{name}</div>}
-            <div className="truncate text-xs text-muted-foreground" title={email}>
+            <div
+              className="wrap-anywhere whitespace-normal text-xs text-muted-foreground"
+              title={email}
+            >
               {email}
             </div>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
+          {!session.value.session?.impersonatedBy && (
+            <>
+              <SavedAccountItems select={change.select} includeSignOut />
+              <DropdownMenuSeparator />
+            </>
+          )}
           {settings}
           <DropdownMenuItem className="min-h-9 cursor-pointer p-2 text-[13px]" onSelect={leave}>
             <HugeiconsIcon icon={Logout01Icon} strokeWidth={2} size={16} aria-hidden />
@@ -197,7 +236,7 @@ export function SessionMenu({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      {error && <p role="alert">{error}</p>}
+      {(error || change.error) && <p role="alert">{error || change.error}</p>}
     </div>
   );
   return (

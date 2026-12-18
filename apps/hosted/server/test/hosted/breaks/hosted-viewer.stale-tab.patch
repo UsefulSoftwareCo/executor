@@ -1,0 +1,11 @@
+--- a/apps/hosted/server/src/implementation/auth.ts
++++ b/apps/hosted/server/src/implementation/auth.ts
+@@ -68,7 +68,7 @@
+       disableCookieCache: true,
+       disableRefresh: true,
+     });
+-    if (session?.user.id !== viewer)
++    if (session === null)
+       throw new APIError(
+         "FORBIDDEN",
+         { code: "VIEWER_CHANGED", message: "Your signed-in account changed. Reload this page." },

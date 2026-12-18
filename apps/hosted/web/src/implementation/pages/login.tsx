@@ -1,3 +1,5 @@
+import { SavedSignIns } from "../components/saved-accounts.tsx";
+export { SavedSignIns } from "../components/saved-accounts.tsx";
 import { ContinueAfterSignIn } from "../components/sign-in.tsx";
 export { ContinueAfterSignIn, ContinueToSetup } from "../components/sign-in.tsx";
 import { browserReturnTo } from "@executor-js/hosted-server/browser/contracts";
@@ -133,6 +135,7 @@ export function LoginPage({
   return (
     <LoginFrame title={title} footer={footer}>
       <div className="space-y-6">
+        <SavedSignIns redirect={redirect} />
         {children}
         <div className="flex items-center gap-3 text-xs text-muted-foreground" aria-hidden="true">
           <span className="h-px flex-1 bg-border" />

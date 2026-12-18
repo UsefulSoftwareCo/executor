@@ -148,7 +148,10 @@ export class HostedAppSessions extends Context.Service<
     >;
     readonly pending: (
       request: AppSignInId,
-    ) => Effect.Effect<AppUiTarget, UiUnauthorized | UiFailed>;
+    ) => Effect.Effect<
+      Pick<typeof AppUiAttempt.Type, "target" | "returnTo">,
+      UiUnauthorized | UiFailed
+    >;
     readonly grant: (
       request: AppSignInId,
       target: AppUiTarget,

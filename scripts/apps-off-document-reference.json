@@ -110,6 +110,7 @@
         "AppSignInRefusedEncoded": "the 403 AppSignInRefused a native client's app sign-in answers when its request has ended, its token cannot sign in to the app page, or the sign-in cannot finish"
       },
       "operations": [
+        "get /api/context/identity",
         "delete /api/organizations/{organization}/apps/{app}/accounts/app/{requirement}/{account}",
         "delete /api/organizations/{organization}/apps/{app}/accounts/user/{requirement}/{account}",
         "get /api/organizations/{organization}/accounts/{account}",
@@ -178,7 +179,7 @@
         "post /api/organizations/{organization}/oauth-clients",
         "patch /api/organizations/{organization}/oauth-clients/{client}"
       ],
-      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs.",
+      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys.",
       "fields": [
         {
           "name": "check on a completed connection's state",
@@ -229,6 +230,7 @@
         "AppSignInRefusedEncoded": "the 403 AppSignInRefused a native client's app sign-in answers when its request has ended, its token cannot sign in to the app page, or the sign-in cannot finish"
       },
       "operations": [
+        "get /api/context/identity",
         "delete /api/organizations/{organization}/apps/{app}/accounts/app/{requirement}/{account}",
         "delete /api/organizations/{organization}/apps/{app}/accounts/user/{requirement}/{account}",
         "get /api/organizations/{organization}/accounts/{account}",
@@ -300,7 +302,7 @@
         "post /api/organizations/{organization}/oauth-clients",
         "patch /api/organizations/{organization}/oauth-clients/{client}"
       ],
-      "operationsWhy": "Each operation names one of the schemas above in its responses or the optional hostDeployment field (part 1). Descriptions are unchanged. Deleting a missing or removed app now declares 404 AppNotFound, as reading that app already does. Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs.",
+      "operationsWhy": "Each operation names one of the schemas above in its responses or the optional hostDeployment field (part 1). Descriptions are unchanged. Deleting a missing or removed app now declares 404 AppNotFound, as reading that app already does. Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys.",
       "fields": [
         {
           "name": "check on a completed connection's state",
@@ -1308,6 +1310,7 @@
         "get /api/organizations/{organization}/tool-calls": "de7d7074f31f90966d8b3a9a0000acfae5e1e70af5af0652ea6cbfa4b7b91e06",
         "get /api/organizations/{organization}/tool-calls/filters": "e889e91d7e2f938f708fac6b3804db7c7470214339d69e1ab4faaa08217a7b9c",
         "get /api/context": "521766f071bff8d0a92e48e49c8d3c007a5553f141fdf6adf549c537032d1688",
+        "get /api/context/identity": "b720996343f020bf4f1df8d6a89264c18a4aa2ec077e99fb090eec453db556dc",
         "post /api/context/revoke": "6a0c6beee10d1b68e4db58147fc7de5cc0b38ff96f5f7339cd62907739a0cdf7",
         "get /health": "4e6a21db70504ce4da40109f12604732d24ddf028d824138eabaf3e71a407cd6",
         "get /api/viewer": "0d69ff551818325184c7178db0f686efbaa6282bdbcf68e2bc82f71f65ff7933",
@@ -1582,6 +1585,7 @@
         "get /api/organizations/{organization}/tool-calls": "de7d7074f31f90966d8b3a9a0000acfae5e1e70af5af0652ea6cbfa4b7b91e06",
         "get /api/organizations/{organization}/tool-calls/filters": "e889e91d7e2f938f708fac6b3804db7c7470214339d69e1ab4faaa08217a7b9c",
         "get /api/context": "521766f071bff8d0a92e48e49c8d3c007a5553f141fdf6adf549c537032d1688",
+        "get /api/context/identity": "b720996343f020bf4f1df8d6a89264c18a4aa2ec077e99fb090eec453db556dc",
         "post /api/context/revoke": "6a0c6beee10d1b68e4db58147fc7de5cc0b38ff96f5f7339cd62907739a0cdf7",
         "get /health": "4e6a21db70504ce4da40109f12604732d24ddf028d824138eabaf3e71a407cd6",
         "get /api/viewer": "0d69ff551818325184c7178db0f686efbaa6282bdbcf68e2bc82f71f65ff7933",

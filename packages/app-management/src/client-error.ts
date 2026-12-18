@@ -61,7 +61,7 @@ export class LoginFailed extends Schema.TaggedError<LoginFailed>()("LoginFailed"
 
 export class SignOutUnconfirmed extends Schema.TaggedError<SignOutUnconfirmed>()(
   "SignOutUnconfirmed",
-  { host: Schema.String },
+  { host: Schema.String, profile: Schema.String },
 ) {}
 
 export class SignInStateInvalid extends Schema.TaggedError<SignInStateInvalid>()(
@@ -71,7 +71,7 @@ export class SignInStateInvalid extends Schema.TaggedError<SignInStateInvalid>()
 
 export class ToolsSignInRequired extends Schema.TaggedError<ToolsSignInRequired>()(
   "ToolsSignInRequired",
-  { host: Schema.optional(Schema.String) },
+  { host: Schema.optional(Schema.String), profile: Schema.optional(Schema.String) },
 ) {}
 
 export class ToolCallRefused extends Schema.TaggedError<ToolCallRefused>()("ToolCallRefused", {

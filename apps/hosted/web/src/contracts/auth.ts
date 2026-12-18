@@ -13,7 +13,7 @@ import { createAuthClient } from "better-auth/client";
 import { organizationClient } from "better-auth/client/plugins";
 import { Effect, Option, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
-import { dashboardAuthClientOptions } from "@executor-js/ui/contracts/http";
+import { browserOnly, dashboardAuthClientOptions } from "@executor-js/ui/contracts/http";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { acknowledgedQuery } from "@executor-js/ui/contracts/mutations";
 
@@ -33,6 +33,9 @@ export const invalidEmailMessage = "Enter a valid email address, such as name@ex
 export const plausibleEmail = (email: string) => /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/u.test(email);
 
 const authMessage = (code: string | undefined, status: number): string => {
+  if (code === "ACCOUNT_LIMIT")
+    return "Sign out of an account before adding another. You can keep five accounts signed in.";
+  if (code === "VIEWER_CHANGED") return "The active account changed. Reload this page to continue.";
   if (status === 429 || code === "TOO_MANY_ATTEMPTS")
     return "Too many attempts. Wait a minute and try again.";
   if (code === "OTP_EXPIRED") return "This code has expired. Request a new code.";
@@ -146,8 +149,9 @@ export const signOutAtom = BrowserAtoms.fn(() =>
     Effect.withSpan("ui.auth.signOut"),
     Effect.tap(() =>
       Effect.sync(() => {
+        announceAccountChange();
         clearLastOrganization();
-        leaveDocument((here) => here.replace("/"));
+        leaveDocument((here) => here.replace("/login"));
       }),
     ),
     Effect.asVoid,
@@ -261,3 +265,72 @@ export const mcpAuthorization = (options: AuthCallOptions) => ({
 });
 
 export const clearSessionDisplay = clearLastOrganization;
+
+// external: oauthProviderClient adds the consent query to every POST, which resumes
+// authorization inside the switch under the old viewer header. Resume on the new page instead.
+const deviceAccounts = createAuthClient(dashboardAuthClientOptions);
+
+const SavedAccount = Schema.Struct({
+  id: Schema.NonEmptyString,
+  email: Schema.String,
+  name: Schema.String,
+  image: Schema.NullOr(Schema.String),
+});
+export type SavedAccount = typeof SavedAccount.Type;
+export const savedAccountsAtom = browserOnly(
+  settles(
+    BrowserAtoms.atom(
+      authRequest((options) =>
+        deviceAccounts.$fetch<unknown>("/device-accounts/list", {
+          ...options,
+          method: "GET",
+        }),
+      ).pipe(
+        Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(SavedAccount))),
+        Effect.withSpan("ui.auth.savedAccounts"),
+      ),
+    ),
+  ),
+);
+
+export type AccountAction =
+  | { readonly kind: "add" }
+  | { readonly kind: "switch"; readonly userId: string }
+  | { readonly kind: "sign-out" };
+
+export const changeAccountAtom = BrowserAtoms.fn(
+  ({ action, redirect }: { readonly action: AccountAction; readonly redirect: string }) =>
+    authRequest<unknown>((options) =>
+      action.kind === "sign-out"
+        ? authClient.signOut(
+            {},
+            {
+              ...options,
+              headers: { ...options.headers, "x-executor-sign-out-all": "1" },
+            },
+          )
+        : deviceAccounts.$fetch<unknown>(`/device-accounts/${action.kind}`, {
+            ...options,
+            method: "POST",
+            body: action.kind === "switch" ? { userId: action.userId } : {},
+          }),
+    ).pipe(
+      Effect.tap(() =>
+        Effect.sync(() => {
+          clearLastOrganization();
+          announceAccountChange();
+          leaveDocument((here) =>
+            here.replace(action.kind === "add" ? signInCallback(redirect) : redirect),
+          );
+        }),
+      ),
+      Effect.withSpan("ui.auth.changeAccount"),
+    ),
+);
+
+// external: BroadcastChannel delivers messages to other channel objects, including those in the same tab.
+export const accountChannel =
+  typeof window !== "undefined" && typeof BroadcastChannel !== "undefined"
+    ? new BroadcastChannel("executor-account-change")
+    : undefined;
+const announceAccountChange = () => accountChannel?.postMessage("changed");

@@ -248,7 +248,7 @@ export const appAuthDecision: Decision<HttpServerRequest.HttpServerRequest | Hos
     );
     if (Option.isNone(attempt)) return false;
     const sessions = yield* HostedAppSessions;
-    const target = yield* sessions.pending(attempt.value);
+    const { target } = yield* sessions.pending(attempt.value);
     return isNamedOrganization(named, target.organization);
   });
 

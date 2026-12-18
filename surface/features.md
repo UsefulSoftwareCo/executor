@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 406
+- behaviors: 411
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -37,9 +37,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - claimed docs routes: 2
 - claimed marketing routes: 7
 - claimed local HTTP endpoints: 221
-- claimed Cloud HTTP endpoints: 201
-- claimed self-host HTTP endpoints: 153
-- claimed CLI commands: 42
+- claimed Cloud HTTP endpoints: 202
+- claimed self-host HTTP endpoints: 154
+- claimed CLI commands: 44
 - claimed MCP tools: 6
 - claimed IPC channels: 9
 
@@ -746,6 +746,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `cloud-api` 1 http: `POST /api/organizations/:organization/apps/:app/data/query`
 - reach `cloud-api` 1 http: `POST /api/organizations/:organization/apps/:app/data/subscribe`
 - reach `cloud-api` 2: Open an app page in a native client's web view › Approve its sign-in with the client's OAuth token
+- reach `cloud-api` 2 http: `GET /api/context/identity`
 - reach `cloud-api` 2 http: `POST /api/context/revoke`
 - reach `cloud-api` 2 http: `POST /api/organizations/:organization/app-sign-ins`
 - reach `self-host-api` 1: Call the organization's HTTP API with a token
@@ -754,10 +755,11 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `self-host-api` 1 http: `POST /api/organizations/:organization/apps/:app/data/query`
 - reach `self-host-api` 1 http: `POST /api/organizations/:organization/apps/:app/data/subscribe`
 - reach `self-host-api` 2: Open an app page in a native client's web view › Approve its sign-in with the client's OAuth token
+- reach `self-host-api` 2 http: `GET /api/context/identity`
 - reach `self-host-api` 2 http: `POST /api/context/revoke`
 - reach `self-host-api` 2 http: `POST /api/organizations/:organization/app-sign-ins`
 - behavior `open-page` works: Open app opens the app's page in a new tab, signed in as you.
-- behavior `open-page` proof: The app's page loads and shows data from your linked accounts.
+- behavior `open-page` proof: The app shows data from your linked accounts, including after switching sign-ins on Cloud or self-host.
 - behavior `open-page` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `script-load-failure` fails: If the browser cannot load one of the app's scripts, the page says This app could not load.
 - behavior `script-load-failure` proof: The dialog offers Reload page and stays closed when only an unrelated script is blocked.
@@ -781,7 +783,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `api-app-data` proof: A mutation's change is returned by the next query.
 - behavior `api-app-data` only on: `local-api`, `cloud-api`, `self-host-api`
 - behavior `native-open` works: A native client approves an app page's sign-in with its OAuth token and loads the answer in the web view that asked.
-- behavior `native-open` proof: That web view shows the app page signed in, and another web view cannot use the answer.
+- behavior `native-open` proof: The phone sees the authorizing user and team. Its web view shows the app page signed in, and another web view cannot use the answer.
 - behavior `native-open` only on: `cloud-api`, `self-host-api`
 - behavior `native-refused` refuses: An app sign-in approved with a browser session, an API key, a grant narrowed below full access, or a request already used is refused.
 - behavior `native-refused` proof: The approval answers 403 and the web view stays signed out of the app page.
@@ -1597,6 +1599,10 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `desktop` 3 ipc: `executor-menu:choice`
 - behavior `sign-in-to-cloud` works: Sign in to Executor Cloud signs in through the browser and says Executor is signed in.
 - behavior `sign-in-to-cloud` proof: The account menu lists the Cloud organization, and choosing it shows its dashboard.
+- behavior `switch-people-in-one-team` works: Adding another person in the same team keeps both accounts in the menu, each with its email address.
+- behavior `switch-people-in-one-team` proof: Each row opens that person's dashboard. Signing out or removing one leaves the other signed in with their own installed apps.
+- behavior `wrong-person-signing-in-again` refuses: Signing in again with another person's account asks for the original person and team.
+- behavior `wrong-person-signing-in-again` proof: The original account still needs sign-in and neither person's apps change hands.
 - behavior `add-self-hosted` works: Self-hosted server… asks for the server's address and signs in to it.
 - behavior `add-self-hosted` proof: The account menu lists the server's organization.
 - behavior `invalid-address` refuses: An address that is not a server address asks for one such as https://executor.example.com.
@@ -1681,6 +1687,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `other-platforms-over-dialog` works: On Mac and Windows, Other platforms opens a menu over the Install as app dialog without making the dialog scroll.
 - behavior `other-platforms-over-dialog` proof: Both other downloads are fully visible and each opens that platform's download.
 - behavior `other-platforms-over-dialog` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `choose-account-for-link` works: An install link for a team with several accounts on this computer asks which email to use.
+- behavior `choose-account-for-link` proof: Choosing an account installs or opens the app only for that person. Cancelling opens nothing.
+- behavior `choose-account-for-link` only on: `desktop`
 - behavior `link-needs-sign-in` works: An install link for a server the desktop app is not signed in to says to sign in and it opens as an app here.
 - behavior `link-needs-sign-in` proof: After signing in, the app is installed.
 - behavior `link-needs-sign-in` only on: `desktop`
@@ -2483,6 +2492,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `cli` 3: Run executor whoami or executor logout
 - reach `cli` 3 cli: `executor logout`
 - reach `cli` 3 cli: `executor whoami`
+- reach `cli` 4: List saved sign-ins › Choose which profile to use
+- reach `cli` 4 cli: `executor profiles`
+- reach `cli` 4 cli: `executor switch`
 - behavior `code-approved-in-browser` works: executor login prints a link and a code, and waits until the code is approved in a browser.
 - behavior `code-approved-in-browser` proof: The browser says your device is connected and the command finishes signed in.
 - behavior `code-approved-in-browser` only on: `cli`, `cloud-web`, `self-host-web`
@@ -2507,8 +2519,11 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `whoami` works: executor whoami prints the host, its organization, and what the sign-in reaches, as JSON.
 - behavior `whoami` proof: The printed organization matches the one chosen in the browser.
 - behavior `whoami` only on: `cli`
-- behavior `logout` works: executor logout removes the CLI's sign-ins for a host and stops using it by default.
-- behavior `logout` proof: Later commands use the local Executor until the CLI signs in again.
+- behavior `profiles` works: One host can have several saved CLI profiles. A command can select a profile by flag or environment variable, or use the active profile.
+- behavior `profiles` proof: Each profile renews its own sign-in. Switching changes the default and signing out of one profile leaves the others available only by explicit choice.
+- behavior `profiles` only on: `cli`
+- behavior `logout` works: executor logout removes only the selected profile on this host.
+- behavior `logout` proof: After the last profile signs out, later commands without a named host use the local Executor.
 - behavior `logout` only on: `cli`
 - behavior `stays-signed-in` works: When the CLI's access expires, the next command renews it without asking, and every later command, from any shell or process, uses the renewed sign-in.
 - behavior `stays-signed-in` proof: Commands keep working without running executor login again.
@@ -2547,15 +2562,21 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `cloud-web` 2: Sign in › Continue with SSO › Work email
 - reach `cloud-web` 2 web-route: `/login/sso`
 - reach `cloud-web` 2 http: `* /api/auth/*`
-- reach `cloud-web` 3: Account menu › Sign out
+- reach `cloud-web` 3: Account menu › Add account › Switch account
 - reach `cloud-web` 3 http: `* /api/auth/*`
-- reach `cloud-web` 4: Sign in
-- reach `cloud-web` 4 http: `GET /api/entry`
+- reach `cloud-web` 4: Account menu › Sign out
+- reach `cloud-web` 4 http: `* /api/auth/*`
+- reach `cloud-web` 5: Sign in
+- reach `cloud-web` 5 http: `GET /api/entry`
 - reach `self-host-web` 1: Sign in to Executor › Email and password, or Continue with SSO
 - reach `self-host-web` 1 web-route: `/login`
 - reach `self-host-web` 1 http: `* /api/auth/*`
-- reach `self-host-web` 2: Account menu › Sign out
+- reach `self-host-web` 2: Account menu › Add account › Switch account
 - reach `self-host-web` 2 http: `* /api/auth/*`
+- reach `self-host-web` 3: Account menu › Sign out
+- reach `self-host-web` 3 http: `* /api/auth/*`
+- behavior `switch-account` works: Add a second sign-in, switch between saved identities, and sign out of just one identity.
+- behavior `switch-account` proof: The account menu shows the other email. After signing out, the remaining account opens without credentials.
 - behavior `social-sign-in` works: Continue with Google, GitHub or ChatGPT returns to Executor signed in.
 - behavior `social-sign-in` proof: An organization's dashboard, or creating the first organization, loads instead of the sign-in page.
 - behavior `social-sign-in` only on: `cloud-web`

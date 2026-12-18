@@ -1,6 +1,13 @@
 import type { Invariant } from "./contracts/test.ts";
 
 export const invariants = {
+  "mobile-identity-isolation": {
+    file: "apps/mobile/test/identities.test.ts",
+    rule: "Mobile retains existing grants, isolates refresh and sign-out by grant, and binds approvals, app opens and notification taps to the selected user and organization.",
+    whyNoSurface:
+      "No journey drives Expo's native keychain, OAuth browser, or notification responses.",
+    imports: ["../src/implementation/identities.ts", "../src/contracts/cloud.ts"],
+  },
   "cloud-dashboard-batch-resources": {
     file: "apps/hosted/cloud/test/batch-execution.test.ts",
     rule: "Cloud shares SQL pool and executor initialization across reads in a dashboard batch. Concurrent requests have distinct resources. Each read keeps its own scope, which closes before the request releases its executor and then its pool.",
@@ -1380,6 +1387,19 @@ export const invariants = {
       "Data steps run only from the deployed Cloud's per-minute cron against its production journal, with CLOUD_DATA_STEPS set to apply; lab runs one Api with no twin and no apply-through setting, so no journey can see which steps a worker applies.",
     imports: ["../src/contracts/data-steps-through.ts"],
   },
+  "desktop-hosted-identity-isolation": {
+    file: "apps/local/desktop/test/hosted-identity.test.ts",
+    rule: "Each hosted user in a team has a separate desktop account, menu entry, app links and permissions. Existing account keys survive upgrades, and signing in again restores only the requested user on the same team and server.",
+    whyNoSurface:
+      "No journey driver runs Electron with a saved profile, switches between two people in the same team or opens installed app links in that profile.",
+    imports: [
+      "../src/contracts/installed-apps.ts",
+      "../src/contracts/servers.ts",
+      "../src/implementation/installed-store.ts",
+      "../src/implementation/pages.ts",
+      "@effect/platform-node",
+    ],
+  },
   "desktop-sign-in-endpoints-on-the-auth-origin": {
     file: "apps/local/desktop/test/sign-in-endpoints.test.ts",
     rule: "The desktop app accepts a server's authorization-server metadata for sign-in exactly when every endpoint it sends to (authorize, token, register and, when listed, revoke) is a URL on the auth origin the server declares, whether the server's dashboard and API are on that origin or on others.",
@@ -2274,6 +2294,24 @@ export const invariants = {
     whyNoSurface:
       "A surface sees an invalid document fail to load either way; only the collected text shows whether escaping turned it into JSON that parses to something the document does not say.",
     imports: ["../src/implementation/document-text.ts"],
+  },
+  "hosted-app-browser-origins": {
+    file: "apps/hosted/server/test/app-browser-session.test.ts",
+    rule: "After account switching, each hosted browser account has a distinct app origin under the same team wildcard. A grant can only be issued on its intended origin. Single-account and native launches keep the canonical origin.",
+    whyNoSurface:
+      "The hosted journeys observe a signed-in page. They cannot inspect the intermediate sign-in decision for an attempt started in one origin and approved after switching accounts, including the separate native grant path.",
+    imports: [
+      "@executor-js/sdk/core",
+      "apps/ui/auth/contracts",
+      "../src/contracts/app-ui.ts",
+      "../src/contracts/auth.ts",
+      "../src/contracts/executor.ts",
+      "../src/contracts/groups.ts",
+      "../src/contracts/organization.ts",
+      "../src/implementation/app-addresses.ts",
+      "../src/implementation/app-sessions.ts",
+      "../src/implementation/app-ui.ts",
+    ],
   },
   "api-key-hash-matches-better-auth": {
     file: "apps/hosted/server/test/api-key-hash.test.ts",

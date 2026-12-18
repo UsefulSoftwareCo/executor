@@ -91,7 +91,8 @@ const toolFailure =
     const path = URL.parse(target.url)?.pathname ?? "/mcp";
     const status = httpStatus(error);
     if (status !== undefined && status > 0) {
-      if (status === 401) return new ToolsSignInRequired({ host: target.host });
+      if (status === 401)
+        return new ToolsSignInRequired({ host: target.host, profile: target.profile });
       if (status === 403) return new AppClientError({ reason: "forbidden" });
       return new HostRequestFailed({ reason: "status", method: "POST", path, status });
     }
@@ -198,7 +199,8 @@ export const whoami = <E>(target: ToolsTarget<E>) =>
       ),
     );
     if (response.status === 404) return yield* new WhoamiUnavailable({ host: target.host });
-    if (response.status === 401) return yield* new ToolsSignInRequired({ host: target.host });
+    if (response.status === 401)
+      return yield* new ToolsSignInRequired({ host: target.host, profile: target.profile });
     if (response.status === 403) return yield* new AppClientError({ reason: "forbidden" });
     if (response.status !== 200)
       return yield* new HostRequestFailed({
@@ -224,10 +226,16 @@ const InitializeResult = Schema.Struct({
 });
 const DiscoverResult = Schema.Struct({ instructions: Schema.optional(Schema.String) });
 
-const withRelayInstructions = (instructions: string | undefined) =>
-  instructions === undefined || instructions === ""
-    ? relayInstructions
-    : `${instructions}\n\n${relayInstructions}`;
+const withRelayInstructions = (instructions: string | undefined, profile: string | undefined) =>
+  [
+    instructions,
+    relayInstructions,
+    ...(profile === undefined
+      ? []
+      : [`Pass --profile ${profile} to these CLI commands to use this MCP server's sign-in.`]),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 
 const Stateless = Schema.Struct({
   params: Schema.Struct({
@@ -252,8 +260,10 @@ const hostAnswer = (error: unknown, id: string | number) => {
 };
 
 const relayRefusal = (failure: unknown) => {
-  if (Schema.is(ToolsSignInRequired)(failure))
-    return "Executor refused this CLI's sign-in. Run `executor login` in a terminal, then restart this MCP server.";
+  if (Schema.is(ToolsSignInRequired)(failure)) {
+    const profile = failure.profile === undefined ? "" : ` --profile ${failure.profile}`;
+    return `Executor refused this CLI's sign-in. Run \`executor login${profile}\` in a terminal, then restart this MCP server.`;
+  }
   if (Schema.is(AppClientError)(failure)) return "Executor refused this request (HTTP 403).";
   if (Schema.is(HostRequestFailed)(failure))
     return failure.reason === "network"
@@ -331,7 +341,7 @@ export const relay = <E>(target: ToolsTarget<E>) =>
                 ...message,
                 result: {
                   ...message.result,
-                  instructions: withRelayInstructions(instructions.value),
+                  instructions: withRelayInstructions(instructions.value, target.profile),
                 },
               };
           }

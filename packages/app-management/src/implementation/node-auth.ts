@@ -22,6 +22,7 @@ import {
   LoginFailed,
   SignInStateInvalid,
   SignOutUnconfirmed,
+  ToolInputInvalid,
 } from "../client-error.ts";
 
 /**
@@ -296,8 +297,8 @@ export const sessionRefreshMarginMs = 60_000;
 const sessionCacheMs = 10_000;
 const sessions = new Map<string, { readonly session: ToolsSession; readonly cachedAt: number }>();
 
-const liveSession = (host: string) => {
-  const cached = sessions.get(host);
+const liveSession = (key: string) => {
+  const cached = sessions.get(key);
   const now = Date.now();
   return cached !== undefined &&
     now - cached.cachedAt < sessionCacheMs &&
@@ -306,14 +307,14 @@ const liveSession = (host: string) => {
     : undefined;
 };
 
-const rememberSession = (host: string, session: ToolsSession) => {
-  sessions.set(host, { session, cachedAt: Date.now() });
+const rememberSession = (key: string, session: ToolsSession) => {
+  sessions.set(key, { session, cachedAt: Date.now() });
   return session;
 };
 
-export const forgetSession = (host: string) =>
+export const forgetSession = (key: string) =>
   Effect.sync(() => {
-    sessions.delete(host);
+    sessions.delete(key);
   });
 
 const refusedRefresh = new Set(["invalid_grant", "invalid_client", "unauthorized_client"]);
@@ -378,34 +379,34 @@ const lastSaved = (saved: ReadonlyArray<Option.Option<ToolsSession>>) =>
       ),
   );
 
-const readToolsSession = (host: string) =>
+const readToolsSession = (key: string) =>
   Effect.gen(function* () {
     return lastSaved([
-      decodeSession(yield* readFileCredential(toolsService, host)),
-      decodeSession(yield* readOsCredential(toolsService, host)),
+      decodeSession(yield* readFileCredential(toolsService, key)),
+      decodeSession(yield* readOsCredential(toolsService, key)),
     ]);
   }).pipe(Effect.catchTag("PlatformError", authError));
 
-const writeToolsSession = (host: string, session: ToolsSession) =>
-  writeCredential(toolsService, host, JSON.stringify({ ...session, savedAt: Date.now() }));
+const writeToolsSession = (key: string, session: ToolsSession) =>
+  writeCredential(toolsService, key, JSON.stringify({ ...session, savedAt: Date.now() }));
 
-export const toolsSession = (host: string) =>
+export const toolsSession = (host: string, key: string) =>
   Effect.gen(function* () {
     yield* Schema.decodeUnknownEffect(RegistryOrigin)(host).pipe(Effect.mapError(authError));
-    const cached = liveSession(host);
+    const cached = liveSession(key);
     if (cached !== undefined) return Redacted.make(cached);
     return yield* withSessionLock(
       host,
       Effect.gen(function* () {
-        const saved = yield* readToolsSession(host);
+        const saved = yield* readToolsSession(key);
         if (Option.isNone(saved)) return yield* authError();
         const fresh = yield* refreshDue(host, saved.value);
         const current = Option.getOrElse(fresh, () => saved.value);
-        if (Option.isSome(fresh)) yield* writeToolsSession(host, current);
-        return Redacted.make(rememberSession(host, current));
+        if (Option.isSome(fresh)) yield* writeToolsSession(key, current);
+        return Redacted.make(rememberSession(key, current));
       }),
     );
-  }).pipe(Effect.tapError(() => Effect.sync(() => sessions.delete(host))));
+  }).pipe(Effect.tapError(() => Effect.sync(() => sessions.delete(key))));
 
 const contextRequest = { method: "GET", path: "/api/context" };
 const ContextAnswer = Schema.Struct({
@@ -443,18 +444,18 @@ const readAppManagement = (host: string, accessToken: string) =>
     Effect.provide(FetchHttpClient.layer),
   );
 
-const saveWithAppManagement = (host: string, session: ToolsSession) =>
+const saveWithAppManagement = (host: string, key: string, session: ToolsSession) =>
   Effect.gen(function* () {
-    const file = yield* writeToolsSession(host, session);
+    const file = yield* writeToolsSession(key, session);
     for (const origin of session.appManagement?.gitOrigins ?? [])
       yield* writeCredential(gitService, origin, host);
     return file;
   });
 
-export const appManagementSession = (host: string) =>
+export const appManagementSession = (host: string, key: string) =>
   Effect.gen(function* () {
     yield* Schema.decodeUnknownEffect(RegistryOrigin)(host).pipe(Effect.mapError(authError));
-    const cached = liveSession(host);
+    const cached = liveSession(key);
     if (cached?.appManagement !== undefined)
       return Redacted.make({
         accessToken: cached.accessToken,
@@ -464,15 +465,15 @@ export const appManagementSession = (host: string) =>
     return yield* withSessionLock(
       host,
       Effect.gen(function* () {
-        const saved = cached ?? Option.getOrUndefined(yield* readToolsSession(host));
+        const saved = cached ?? Option.getOrUndefined(yield* readToolsSession(key));
         if (saved === undefined) return yield* authError();
         const refreshed = yield* refreshDue(host, saved);
         const current = Option.getOrElse(refreshed, () => saved);
-        if (Option.isSome(refreshed)) yield* writeToolsSession(host, current);
+        if (Option.isSome(refreshed)) yield* writeToolsSession(key, current);
         const appManagement =
           current.appManagement ?? (yield* readAppManagement(host, current.accessToken));
-        const session = rememberSession(host, { ...current, appManagement });
-        if (current.appManagement === undefined) yield* saveWithAppManagement(host, session);
+        const session = rememberSession(key, { ...current, appManagement });
+        if (current.appManagement === undefined) yield* saveWithAppManagement(host, key, session);
         return Redacted.make({
           accessToken: session.accessToken,
           expiresAt: session.expiresAt,
@@ -480,18 +481,30 @@ export const appManagementSession = (host: string) =>
         });
       }),
     );
-  }).pipe(Effect.tapError(() => Effect.sync(() => sessions.delete(host))));
+  }).pipe(Effect.tapError(() => Effect.sync(() => sessions.delete(key))));
 
-export const gitSession = (origin: string) =>
+export const gitSession = (
+  origin: string,
+  requestedHost: Option.Option<string>,
+  profile: Option.Option<string>,
+) =>
   Effect.gen(function* () {
-    const named = yield* readCredential(gitService, origin);
-    const signedInAtOrigin = (yield* readCredential(toolsService, origin)) !== undefined;
-    const lastSignedIn = yield* rememberedHost.pipe(
-      Effect.orElseSucceed(() => Option.none<string>()),
-    );
-    const host =
-      named ?? (signedInAtOrigin ? origin : Option.getOrElse(lastSignedIn, () => origin));
-    const session = yield* appManagementSession(host);
+    const host = yield* Option.match(requestedHost, {
+      onSome: Effect.succeed,
+      onNone: () =>
+        Effect.gen(function* () {
+          const named = yield* readCredential(gitService, origin);
+          if (named !== undefined) return named;
+          if (
+            Option.isSome(yield* readProfileIndex(origin)) ||
+            (yield* readCredential(toolsService, origin)) !== undefined
+          )
+            return origin;
+          return Option.getOrElse(yield* rememberedHost, () => origin);
+        }),
+    });
+    const selected = yield* selectProfile(host, profile);
+    const session = yield* appManagementSession(host, selected.key);
     return host === origin || Redacted.value(session).gitOrigins.includes(origin)
       ? Option.some(session)
       : Option.none();
@@ -640,16 +653,121 @@ export const rememberedHost = Effect.gen(function* () {
   );
   return Option.some(host);
 });
-const remember = (host: string) =>
+const saveState = (file: string, value: object) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    const directory = yield* authDirectory;
-    yield* fs.makeDirectory(directory, { recursive: true, mode: 0o700 });
-    const file = yield* rememberedFile;
     const temporary = `${file}.${crypto.randomUUID()}.tmp`;
-    yield* fs.writeFileString(temporary, JSON.stringify({ host }), { mode: 0o600 });
+    yield* fs.writeFileString(temporary, JSON.stringify(value), { mode: 0o600 });
     yield* fs.rename(temporary, file);
   });
+const remember = (host: string) =>
+  Effect.flatMap(rememberedFile, (file) => saveState(file, { host }));
+
+export const ProfileName = Schema.String.check(
+  Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/u, {
+    expected:
+      "a profile name of up to 64 letters, digits, dots, underscores or dashes, starting with a letter or digit",
+  }),
+);
+const ProfileIndex = Schema.Struct({
+  names: Schema.Array(ProfileName),
+  active: Schema.NullOr(ProfileName),
+}).check(
+  Schema.makeFilter(
+    ({ names, active }) =>
+      new Set(names).size === names.length && (active === null || names.includes(active)),
+  ),
+);
+type ProfileIndex = typeof ProfileIndex.Type;
+
+const profileKey = (host: string, name: string) => (name === "default" ? host : `${host}#${name}`);
+const profileFile = (host: string) =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    return path.join(yield* authDirectory, `profiles-${yield* digest(host)}.json`);
+  });
+const readProfileIndex = (host: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const file = yield* profileFile(host);
+    if (!(yield* fs.exists(file))) return Option.none<ProfileIndex>();
+    const text = yield* fs.readFileString(file);
+    return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(ProfileIndex))(text).pipe(
+      Effect.map(Option.some),
+      Effect.mapError(() => new SignInStateInvalid({ file })),
+    );
+  });
+const profilesFor = (host: string) =>
+  Effect.gen(function* () {
+    const index = yield* readProfileIndex(host);
+    if (Option.isSome(index)) return index.value;
+    const legacy = Option.isSome(yield* readToolsSession(host));
+    return { names: legacy ? ["default"] : [], active: legacy ? "default" : null };
+  });
+const missingProfile = (host: string, name: string) =>
+  new ToolInputInvalid({
+    message: `No saved profile "${name}" on ${host}. Run executor login --host ${host} --profile ${name}.`,
+  });
+export const selectProfile = (host: string, requested: Option.Option<string>) =>
+  Effect.gen(function* () {
+    const index = yield* readProfileIndex(host);
+    const name = Option.getOrElse(requested, () =>
+      Option.isSome(index) ? index.value.active : "default",
+    );
+    if (name === null)
+      return yield* new ToolInputInvalid({
+        message: `No active profile on ${host}. Run executor profiles, then executor switch <name>.`,
+      });
+    if (Option.isSome(index) ? !index.value.names.includes(name) : name !== "default")
+      return yield* missingProfile(host, name);
+    return {
+      name,
+      key: profileKey(host, name),
+      showProfile:
+        Option.isSome(requested) ||
+        name !== "default" ||
+        (Option.isSome(index) && index.value.names.length > 1),
+    };
+  });
+export const listProfiles = (host: string) =>
+  withSessionLock(
+    host,
+    Effect.gen(function* () {
+      const { names, active } = yield* profilesFor(host);
+      return yield* Effect.forEach(names, (name) =>
+        Effect.gen(function* () {
+          const session = yield* readToolsSession(profileKey(host, name));
+          if (Option.isNone(session)) return yield* missingProfile(host, name);
+          return {
+            host,
+            name,
+            active: name === active,
+            organization: session.value.appManagement?.organization ?? null,
+          };
+        }),
+      );
+    }),
+  );
+
+const activate = (host: string, name: string, index: ProfileIndex) =>
+  Effect.gen(function* () {
+    const names = index.names.includes(name) ? index.names : [...index.names, name];
+    yield* saveState(yield* profileFile(host), { names, active: name });
+    yield* remember(host);
+  });
+export const switchProfile = (host: string, name: string) =>
+  withSessionLock(
+    host,
+    Effect.gen(function* () {
+      const index = yield* profilesFor(host);
+      if (
+        !index.names.includes(name) ||
+        Option.isNone(yield* readToolsSession(profileKey(host, name)))
+      )
+        return yield* missingProfile(host, name);
+      yield* activate(host, name, index);
+    }),
+  );
 
 const reportFileFallback = (saved: Option.Option<string>) =>
   Option.isSome(saved)
@@ -658,7 +776,7 @@ const reportFileFallback = (saved: Option.Option<string>) =>
       )
     : Effect.void;
 
-export const toolsLogin = (host: string, platform: string) =>
+export const toolsLogin = (host: string, platform: string, name: string) =>
   Effect.scoped(
     Effect.gen(function* () {
       yield* Schema.decodeUnknownEffect(RegistryOrigin)(host).pipe(Effect.mapError(fail("host")));
@@ -673,49 +791,58 @@ export const toolsLogin = (host: string, platform: string) =>
         resource: endpoints.resource,
         ...(Option.isSome(appManagement) ? { appManagement: appManagement.value } : {}),
       };
+      const key = profileKey(host, name);
       const saved = yield* withSessionLock(
         host,
         Effect.gen(function* () {
-          const file = yield* saveWithAppManagement(host, session);
-          yield* deleteCredential(retiredAppSignInService, host);
-          yield* remember(host);
+          const index = yield* profilesFor(host);
+          const file = yield* saveWithAppManagement(host, key, session);
+          if (name === "default") yield* deleteCredential(retiredAppSignInService, host);
+          yield* activate(host, name, index);
           return file;
         }),
       ).pipe(Effect.mapError(fail("storage")));
-      rememberSession(host, session);
+      rememberSession(key, session);
       yield* reportFileFallback(saved);
       return session;
     }),
   );
 
-export const logout = (host: string) =>
+export const logout = (host: string, profile: Option.Option<string>) =>
   withSessionLock(
     host,
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
-      const retired = yield* readCredential(retiredAppSignInService, host);
-      const tools = yield* readCredential(toolsService, host);
-      const signIn =
-        tools === undefined
-          ? undefined
-          : Schema.decodeUnknownOption(Schema.fromJsonString(ToolsSession))(tools).pipe(
-              Option.getOrUndefined,
-            );
-      for (const origin of signIn?.appManagement?.gitOrigins ?? [])
-        if ((yield* readCredential(gitService, origin)) === host)
-          yield* deleteCredential(gitService, origin);
-      yield* deleteCredential(retiredAppSignInService, host);
-      yield* deleteCredential(toolsService, host);
-      const held = yield* osStoreHolds(toolsService, host).pipe(
-        Effect.mapError(() => new SignOutUnconfirmed({ host })),
+      const { name, key } = yield* selectProfile(host, profile);
+      const index = yield* profilesFor(host);
+      const names = index.names.filter((other) => other !== name);
+      const retired =
+        name === "default" ? yield* readCredential(retiredAppSignInService, host) : undefined;
+      const signIn = yield* readToolsSession(key);
+      if (names.length === 0 && Option.isSome(signIn))
+        for (const origin of signIn.value.appManagement?.gitOrigins ?? [])
+          if ((yield* readCredential(gitService, origin)) === host)
+            yield* deleteCredential(gitService, origin);
+      if (name === "default") yield* deleteCredential(retiredAppSignInService, host);
+      yield* deleteCredential(toolsService, key);
+      sessions.delete(key);
+      const held = yield* osStoreHolds(toolsService, key).pipe(
+        Effect.mapError(() => new SignOutUnconfirmed({ host, profile: name })),
       );
-      if (held) return yield* new SignOutUnconfirmed({ host });
-      sessions.delete(host);
-      const remembered = yield* rememberedHost.pipe(
-        Effect.catchTag("SignInStateInvalid", () => Effect.succeed(Option.some(host))),
-      );
-      if (Option.isSome(remembered) && remembered.value === host)
-        yield* fs.remove(yield* rememberedFile, { force: true });
-      return retired !== undefined || tools !== undefined;
+      if (held) return yield* new SignOutUnconfirmed({ host, profile: name });
+      if (names.length > 0) {
+        yield* saveState(yield* profileFile(host), {
+          names,
+          active: index.active === name ? null : index.active,
+        });
+      } else {
+        yield* fs.remove(yield* profileFile(host), { force: true });
+        const remembered = yield* rememberedHost.pipe(
+          Effect.catchTag("SignInStateInvalid", () => Effect.succeed(Option.some(host))),
+        );
+        if (Option.isSome(remembered) && remembered.value === host)
+          yield* fs.remove(yield* rememberedFile, { force: true });
+      }
+      return { name, removed: retired !== undefined || Option.isSome(signIn) };
     }),
   );

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If dashboard launches ignore the account switch, the new tab opens on the canonical origin and sends the old account's app cookie."
+}

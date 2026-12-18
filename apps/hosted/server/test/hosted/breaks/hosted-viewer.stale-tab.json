@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the viewer check, a stale tab can change the newly signed-in user's profile and approve connections as that user."
+}

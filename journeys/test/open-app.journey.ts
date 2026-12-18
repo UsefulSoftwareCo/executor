@@ -7,7 +7,7 @@ import { endedSignIn, endedSignInLocal, open, openLocal } from "../src/journeys/
 import { connectionLink } from "./support/accounts.ts";
 import { addAppWithPage, addLocalAppWithPage } from "./support/app-page.ts";
 import { accountLink } from "./support/hosted-account-links.ts";
-import { appsPath, openSignedIn } from "./support/hosted.ts";
+import { appsPath, openSignedIn, saveSignIn } from "./support/hosted.ts";
 
 interface Dashboard {
   readonly origin: string;
@@ -86,7 +86,27 @@ for (const declaration of [open.selfHost, open.cloud])
       const app = yield* addAppWithPage(hosted, "Notes", { account: true });
       const dashboard = hostedDashboard(web, hosted);
       yield* linkKitchen(web, dashboard, yield* accountLink(hosted, app.id, "notebook"));
-      yield* opensSignedIn(web, dashboard, app.id);
+      const member = yield* hosted.invitee(yield* hosted.invite("member"), { join: true });
+      yield* saveSignIn(web, hosted);
+      yield* openSignedIn(web, member, appsPath(hosted));
+      yield* web.act("switch back to the notebook owner", async (page) => {
+        await page.getByRole("button", { name: /^Account: /u }).click();
+        await Promise.all([
+          page.waitForEvent("domcontentloaded"),
+          page.getByRole("menuitem", { name: hosted.email, exact: true }).click(),
+        ]);
+      });
+      yield* opensSignedIn(
+        web,
+        {
+          ...dashboard,
+          open: (path) =>
+            web.act("visit the app with the selected sign-in", (page) =>
+              page.goto(hosted.url + path),
+            ),
+        },
+        app.id,
+      );
     }),
   );
 

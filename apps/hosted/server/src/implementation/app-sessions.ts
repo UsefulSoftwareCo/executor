@@ -265,7 +265,7 @@ export const hostedAppSessions = (
       read(key("attempt", request)).pipe(
         Effect.flatMap((attempt) =>
           Schema.is(AppUiAttempt)(attempt)
-            ? Effect.succeed(attempt.target)
+            ? Effect.succeed({ target: attempt.target, returnTo: attempt.returnTo })
             : Effect.fail(unavailable()),
         ),
       ),

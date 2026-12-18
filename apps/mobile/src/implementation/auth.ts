@@ -1,19 +1,18 @@
+import Constants from "expo-constants";
 import * as AuthSession from "expo-auth-session";
 import * as SecureStore from "expo-secure-store";
-import { Clock, Effect, Option, Schema, Semaphore } from "effect";
+import { Clock, Effect, Option, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
-import {
-  cloud,
-  CloudUnavailable,
-  redirectUri,
-  Session,
-  SignedOut,
-  SignInFailed,
-} from "../contracts/cloud.ts";
+import { cloud, CloudUnavailable, Session, SignedOut, SignInFailed } from "../contracts/cloud.ts";
 
-const sessionKey = "executor.session";
+// external: Cloud accepts native OAuth redirects only on a reverse-domain private-use scheme without an authority, so the scheme is the bundle identifier.
+const redirectUri = () => {
+  const scheme = Constants.expoConfig?.scheme;
+  if (typeof scheme !== "string") throw new Error("The app config has no URL scheme.");
+  return `${scheme}:/auth/callback`;
+};
+
 const scope = "executor offline_access";
-const refreshMarginMs = 60_000;
 
 const Token = Schema.Struct({
   access_token: Schema.NonEmptyString,
@@ -137,6 +136,7 @@ export const signIn = Effect.gen(function* () {
     redirectUri: redirect,
     scopes: scope.split(" "),
     usePKCE: true,
+    prompt: AuthSession.Prompt.Consent,
     extraParams: { resource: endpoints.resource },
   });
   const result = yield* Effect.promise(() =>
@@ -167,30 +167,10 @@ export const signIn = Effect.gen(function* () {
     refreshToken: token.refresh_token,
     expiresAt: now + token.expires_in * 1000,
   };
-  yield* save(session);
   return session;
 });
 
-const save = (session: Session) =>
-  Effect.promise(() => SecureStore.setItemAsync(sessionKey, JSON.stringify(session)));
-
-export const savedSession = Effect.promise(() => SecureStore.getItemAsync(sessionKey)).pipe(
-  Effect.flatMap((raw) =>
-    raw === null
-      ? Effect.succeed(Option.none<Session>())
-      : Schema.decodeUnknownEffect(Schema.fromJsonString(Session))(raw).pipe(
-          Effect.map(Option.some),
-          Effect.orElseSucceed(() => Option.none<Session>()),
-        ),
-  ),
-);
-
-const forgetSession = Effect.promise(() => SecureStore.deleteItemAsync(sessionKey));
-
-// external: the refresh token rotates, so a second concurrent refresh would send a spent token and lose the session.
-const sessionLock = Semaphore.makeUnsafe(1);
-
-const refresh = (saved: Session) =>
+export const refresh = (saved: Session) =>
   Effect.gen(function* () {
     const endpoints = yield* discover.pipe(Effect.mapError(() => new CloudUnavailable()));
     const response = yield* HttpClient.execute(
@@ -215,29 +195,12 @@ const refresh = (saved: Session) =>
       refreshToken: token.refresh_token,
       expiresAt: now + token.expires_in * 1000,
     };
-    yield* save(session);
     return session;
   });
 
-const freshSession = Effect.gen(function* () {
-  const saved = yield* savedSession;
-  if (Option.isNone(saved)) return yield* new SignedOut();
-  const now = yield* Clock.currentTimeMillis;
-  if (saved.value.expiresAt > now + refreshMarginMs) return saved.value;
-  return yield* refresh(saved.value);
-});
-
-export const currentSession = freshSession.pipe(Semaphore.withPermits(sessionLock, 1));
-
-const revokeGrant = (session: Session) =>
+export const revokeGrant = (session: Session) =>
   HttpClient.execute(
     HttpClientRequest.post(`${cloud.api}/api/context/revoke`).pipe(
       HttpClientRequest.bearerToken(session.accessToken),
     ),
-  ).pipe(Effect.provide(FetchHttpClient.layer));
-
-export const signOut = Effect.gen(function* () {
-  const session = yield* Effect.option(freshSession);
-  if (Option.isSome(session)) yield* Effect.ignore(revokeGrant(session.value));
-  yield* forgetSession;
-}).pipe(Semaphore.withPermits(sessionLock, 1));
+  ).pipe(Effect.provide(FetchHttpClient.layer), Effect.ignore);

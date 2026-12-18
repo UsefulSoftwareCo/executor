@@ -1,4 +1,5 @@
 import type { Journey } from "../contracts/journey.ts";
+import { onBoth } from "./hosted-pair.ts";
 
 export const passwordSelfHost = {
   id: "web-sign-in.password-self-host",
@@ -126,3 +127,27 @@ export const cancelledCloud = {
     },
   ],
 } as const satisfies Journey;
+
+const switchAccount = onBoth({
+  prefix: "web-sign-in",
+  name: "switch",
+  feature: "sign-in.web-sign-in",
+  title: (product) => `On ${product}, switch between two members of one team and sign just one out`,
+  selfHostBuildsApps: true,
+  proves: ["sign-in.web-sign-in/switch-account"],
+  checkpoints: [
+    {
+      id: "switched",
+      behavior: "sign-in.web-sign-in/switch-account",
+      caption: "The original account is active and the second sign-in remains available",
+    },
+    {
+      id: "remaining",
+      behavior: "sign-in.web-sign-in/switch-account",
+      caption: "The second member can return without signing in again",
+    },
+  ],
+});
+
+export const switchSelfHost = switchAccount.selfHost;
+export const switchCloud = switchAccount.cloud;

@@ -7,9 +7,21 @@ On **Cloud** or **Self-host**, open your account menu in the sidebar footer (sho
 
 Changing your email, managing passkeys, deleting your account, unsubscribing from optional emails, and the **Get support** dialog are **Cloud** only. Changing a password and linking an OIDC identity provider from Security are **Self-host** only.
 
+## Switch between work and personal sign-ins
+
+In a Cloud or Self-host dashboard, open your name in the sidebar and select **Add account**. Sign in with your other email, then select either email under **Switch to**. Both people can belong to the same team. If you cancel sign-in, select your saved email on the sign-in page to return.
+
+You can keep up to five accounts signed in per server in this browser. Switching changes the active account across dashboard tabs. Check the email and team before approving a new desktop, phone, CLI or MCP connection. Use the email menu on the approval page to switch accounts without starting the connection over. Existing connections stay with the account that approved them.
+
+App tabs you already opened keep their original identity. After switching, use **Open app** in the dashboard to open the app as the new account. The browser keeps separate storage for each account, so local preferences may start fresh.
+
+On [desktop](/docs/desktop), use **Add account** in the sidebar. On iPhone, open **Accounts**, then choose **Add account** or select an existing sign-in. Each sign-in shows the team and email together.
+
 ## Sign out
 
 On **Cloud** and **Self-host**, open your account menu in the sidebar footer and select **Sign out** to end your current browser session. On hosted entry screens, select **Sign out** below the card. On organization setup screens, open the account menu and select **Sign out**. Signing out ends the current browser session. Personal access tokens and MCP OAuth grants follow their own expiry and revocation rules.
+
+**Sign out** leaves the other saved accounts available on the sign-in page. **Sign out of all accounts** ends all saved sign-ins for this server in this browser.
 
 To revoke other browser sessions, open **Account settings → Security** (`/account/security`) and select **Sign out** on an individual session or **Sign out other sessions**.
 

@@ -53,9 +53,13 @@ import {
   ServerRefused,
   ServersFile,
   serversFileName,
+  serversForSave,
   ServerOrigins,
   SessionLink,
   SignInAgain,
+  type SignInExpectation,
+  signInTarget,
+  storedAccounts,
   TokenResponse,
 } from "../contracts/servers.ts";
 import type { InstalledApps } from "./installed-apps.ts";
@@ -70,6 +74,10 @@ const unreachable = (origin: string) =>
   refused(`Executor could not reach ${origin}. Check the address and your connection.`);
 
 export const hostOf = (origin: string) => new URL(origin).host;
+const appHost = (record: HostedServer) => ({
+  label: `${record.label} · ${record.account.email}`,
+  host: hostOf(record.origin),
+});
 const partitionName = (record: HostedServer) => `executor-account-${record.partition}`;
 
 export const plainHttpWarning =
@@ -310,12 +318,6 @@ export const impersonation = (
   return undefined;
 };
 
-export interface SignInExpectation {
-  readonly serverId: string;
-  readonly organizationId: string;
-  readonly userId: string;
-}
-
 export type SignInOutcome =
   | { readonly kind: "signed-in"; readonly account: string }
   | { readonly kind: "failed"; readonly message: string }
@@ -393,7 +395,7 @@ export const makeHostedServers = (options: {
         Option.match({
           onNone: () => Effect.succeed<ReadonlyArray<HostedServer>>([]),
           onSome: (text) =>
-            Schema.decodeUnknownEffect(FileJson)(text).pipe(Effect.map((value) => value.accounts)),
+            Schema.decodeUnknownEffect(FileJson)(text).pipe(Effect.map(storedAccounts)),
         }),
       ),
       Effect.result,
@@ -401,7 +403,7 @@ export const makeHostedServers = (options: {
     if (Result.isFailure(loaded))
       yield* Effect.logError(
         "Hosted accounts are unreadable; adding accounts stays off until the file is fixed or removed",
-        loaded.failure,
+        loaded.failure._tag,
       ).pipe(Effect.annotateLogs({ detail: file }));
     const usable = Result.isSuccess(loaded);
     const records = new Map<string, HostedServer>(
@@ -418,7 +420,9 @@ export const makeHostedServers = (options: {
         process.platform,
         options.profile,
         file,
-        yield* Schema.encodeEffect(FileJson)({ version: 2, accounts: [...records.values()] }),
+        yield* Schema.encodeEffect(FileJson)(serversForSave([...records.values()])).pipe(
+          Effect.mapError(() => refused("The hosted account records conflict or are invalid.")),
+        ),
       );
     }).pipe(
       Effect.provideContext(services),
@@ -536,7 +540,7 @@ export const makeHostedServers = (options: {
         if (marked === undefined || marked.before?.state !== "signed-in") return;
         access.delete(key);
         closeDashboard(key);
-        options.installedApps.disconnect(key, "signed-out");
+        options.installedApps.disconnect(key, appHost(record));
         yield* clearPartition(record);
         options.changed();
         yield* Effect.logWarning("A hosted server ended this computer's sign-in").pipe(
@@ -766,8 +770,7 @@ export const makeHostedServers = (options: {
         server: key,
         origin: record.origin,
         session: sessionOf(record),
-        label: record.label,
-        host: hostOf(record.origin),
+        ...appHost(record),
         details: details(key),
         signedIn: signedIn(key),
         allows: (url) => url.pathname === "/app-auth",
@@ -776,7 +779,7 @@ export const makeHostedServers = (options: {
 
     for (const record of records.values())
       if (record.state === "signed-in") connect(record);
-      else options.installedApps.disconnect(accountKey(record), "signed-out");
+      else options.installedApps.disconnect(accountKey(record), appHost(record));
 
     const probe = (record: HostedServer) =>
       identify(record.origin).pipe(
@@ -827,7 +830,7 @@ export const makeHostedServers = (options: {
         ...(bounds === undefined ? {} : { x: bounds.x, y: bounds.y }),
         minWidth: 760,
         minHeight: 540,
-        title: `Executor — ${record.label}`,
+        title: `Executor — ${appHost(record).label}`,
         show: false,
         backgroundColor: nativeTheme.shouldUseDarkColors ? "#0a0a0a" : "#ffffff",
         webPreferences: {
@@ -976,14 +979,6 @@ export const makeHostedServers = (options: {
         access.delete(key);
       });
 
-    const sameIdentity = (
-      record: { readonly userId: string; readonly organizationId: string },
-      account: {
-        readonly user: { readonly id: string };
-        readonly organization: { readonly id: string };
-      },
-    ) => record.userId === account.user.id && record.organizationId === account.organization.id;
-
     const trusted = (identity: typeof HostedIdentity.Type, origin: string) =>
       Effect.suspend(() => {
         const problem = impersonation(identity, origin, options.cloudOrigin, records.values());
@@ -1081,10 +1076,18 @@ export const makeHostedServers = (options: {
             { url: `${origin}/api/auth/desktop/account`, bearer: tokens.access_token },
             `${hostOf(origin)} did not say which account signed in.`,
           );
-          if (expected !== undefined && !sameIdentity(expected, account)) {
-            const previous = records.get(
-              accountKey({ serverId: expected.serverId, organizationId: expected.organizationId }),
-            );
+          yield* trusted(identity, origin);
+          const target = signInTarget(
+            records.values(),
+            {
+              serverId: identity.serverId,
+              organizationId: account.organization.id,
+              userId: account.user.id,
+            },
+            expected,
+          );
+          if (target === "refused") {
+            const previous = expected === undefined ? undefined : records.get(expected.key);
             yield* revokeToken(
               found.metadata.revocation_endpoint ?? null,
               tokens.refresh_token,
@@ -1096,14 +1099,8 @@ export const makeHostedServers = (options: {
                 : `You signed in as ${account.user.email} to ${account.organization.name}. Sign in as ${previous.account.email} to ${previous.label} instead.`,
             );
           }
-          const key = accountKey({
-            serverId: identity.serverId,
-            organizationId: account.organization.id,
-          });
           const sealed = yield* seal(tokens.refresh_token);
-          yield* trusted(identity, origin);
-          const previous = records.get(key);
-          const sameAccount = previous !== undefined && previous.account.id === account.user.id;
+          const previous = target === "new" ? undefined : target;
           const record: HostedServer = {
             serverId: identity.serverId,
             kind: identity.kind,
@@ -1112,7 +1109,8 @@ export const makeHostedServers = (options: {
             organizationSlug: account.organization.slug,
             label: account.organization.name,
             account: account.user,
-            partition: sameAccount ? previous.partition : randomUUID(),
+            keyScope: previous?.keyScope ?? "account",
+            partition: previous?.partition ?? randomUUID(),
             state: "signed-in",
             endpoints: {
               resource: found.resource,
@@ -1123,23 +1121,23 @@ export const makeHostedServers = (options: {
             },
             sealedRefreshToken: sealed,
           };
-          yield* update(key, previous?.partition, () => record).pipe(
+          const key = accountKey(record);
+          yield* refreshLock(key)(
+            Effect.gen(function* () {
+              if (removing.has(key)) return yield* new RecordChanged();
+              yield* update(key, previous?.partition, () => record);
+              unreachableAccounts.delete(key);
+              yield* remember(key, tokens.access_token, tokens.expires_in);
+              connect(record);
+              options.changed();
+            }),
+          ).pipe(
             Effect.catchIf(Schema.is(RecordChanged), () =>
               Effect.fail(
                 refused("This account changed on this computer while you signed in. Try again."),
               ),
             ),
           );
-          access.delete(key);
-          unreachableAccounts.delete(key);
-          yield* remember(key, tokens.access_token, tokens.expires_in);
-          if (previous !== undefined && !sameAccount) yield* stopUsing(previous);
-          connect(record);
-          options.changed();
-          if (previous !== undefined && !sameAccount) {
-            if (previous.state === "signed-in") yield* revoke(previous);
-            yield* clearPartition(previous);
-          }
           yield* Effect.logInfo("Signed in to a hosted account").pipe(
             Effect.annotateLogs({ server: record.serverId, kind: record.kind }),
           );
@@ -1212,7 +1210,7 @@ export const makeHostedServers = (options: {
         );
         if (signedOutNow === undefined) return;
         yield* stopUsing(signedOutNow.record);
-        options.installedApps.disconnect(key, "signed-out");
+        options.installedApps.disconnect(key, appHost(signedOutNow.record));
         yield* clearPartition(signedOutNow.record);
         options.changed();
         yield* Effect.logInfo("Signed out of a hosted account").pipe(
@@ -1307,6 +1305,7 @@ export const makeHostedServers = (options: {
       return record === undefined
         ? undefined
         : {
+            key,
             serverId: record.serverId,
             organizationId: record.organizationId,
             userId: record.account.id,

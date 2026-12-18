@@ -1,0 +1,13 @@
+diff --git a/apps/local/desktop/src/contracts/servers.ts b/apps/local/desktop/src/contracts/servers.ts
+--- a/apps/local/desktop/src/contracts/servers.ts
++++ b/apps/local/desktop/src/contracts/servers.ts
+@@ -57,8 +57,7 @@
+
+ const matches = (record: HostedServer, user: HostedUser) =>
+   record.serverId === user.serverId &&
+-  record.organizationId === user.organizationId &&
+-  record.account.id === user.userId;
++  record.organizationId === user.organizationId;
+
+ export const signInTarget = (
+   records: Iterable<HostedServer>,

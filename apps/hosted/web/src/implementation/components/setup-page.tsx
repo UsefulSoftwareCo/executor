@@ -3,7 +3,7 @@ import { ArrowRight02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Button } from "@executor-js/ui/components/button";
 import { cn } from "@executor-js/ui/lib/utils";
-import { SessionMenu } from "./auth.tsx";
+import { CornerSessionMenu } from "./auth.tsx";
 
 export function SetupPage({
   className,
@@ -21,9 +21,7 @@ export function SetupPage({
         className,
       )}
     >
-      <div className="mb-6 w-[200px] max-w-full self-end bg-background lg:fixed lg:bottom-[max(12px,_env(safe-area-inset-bottom))] lg:left-[max(12px,_env(safe-area-inset-left))] lg:z-10 lg:mb-0 lg:max-w-[calc(100%-88px)]">
-        <SessionMenu organization={organization} onSignOut={onSignOut} />
-      </div>
+      <CornerSessionMenu organization={organization} onSignOut={onSignOut} />
       <div className="flex min-h-0 w-full max-w-[600px] flex-1 flex-col">
         <div className="mb-8 flex items-center gap-2 font-mono text-[15px] max-sm:mb-6">
           <img src="/favicon.png" alt="" width={20} height={20} className="size-5" />

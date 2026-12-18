@@ -1,6 +1,7 @@
 import { Effect, Layer, type Schema } from "effect";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import { viewerChangedHeader, viewerHeader } from "./viewer.ts";
 
 export const inProcessOrigin = "http://executor.internal";
 
@@ -58,5 +59,37 @@ export const browserOnly = <A, E>(
     ? Atom.make<AsyncResult.AsyncResult<A, E>>(notLoaded)
     : Atom.withServerValue(atom, () => notLoaded);
 
-export const dashboardAuthClientOptions: { readonly baseURL?: string } =
-  typeof window === "undefined" ? { baseURL: `${inProcessOrigin}/api/auth` } : {};
+const documentViewers = new WeakMap<
+  Document,
+  { readonly userId: string; readonly reload: () => void }
+>();
+
+export const bindDashboardViewer = (userId: string, reload: () => void) => {
+  if (typeof document !== "undefined" && !documentViewers.has(document))
+    documentViewers.set(document, { userId, reload });
+};
+
+export const dashboardFetch: typeof globalThis.fetch = async (input, init) => {
+  const viewer = typeof document === "undefined" ? undefined : documentViewers.get(document);
+  if (viewer === undefined) return globalThis.fetch(input, init);
+  const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+  if (
+    url.origin !== window.location.origin ||
+    (!url.pathname.startsWith("/api/") && !url.pathname.startsWith("/dashboard/api/")) ||
+    url.pathname === "/api/auth/get-session"
+  )
+    return globalThis.fetch(input, init);
+
+  const headers = new Headers(
+    init?.headers ?? (input instanceof Request ? input.headers : undefined),
+  );
+  headers.set(viewerHeader, viewer.userId);
+  const response = await globalThis.fetch(input, { ...init, headers, mode: "same-origin" });
+  if (response.headers.has(viewerChangedHeader)) viewer.reload();
+  return response;
+};
+
+export const dashboardAuthClientOptions =
+  typeof window === "undefined"
+    ? { baseURL: `${inProcessOrigin}/api/auth` }
+    : { fetchOptions: { customFetchImpl: dashboardFetch } };

@@ -21,3 +21,8 @@ alone is not the source artifact.
 
 The additional MinGit components still need a source/license review before public
 Windows distribution. See [source archive contents](git-sources.md).
+
+MSYS2 retired `libcbor-0.11.0-1.src.tar.zst` from its rolling repository. The copy in
+`windows/` is the unmodified source package from the
+[beta.94 Git source archive](https://github.com/UsefulSoftwareCo/executor/releases/download/executor%402.0.0-beta.94/executor-git-sources-dugite-3.2.3.tar.gz).
+The build checks it against the original SHA-256 in `windows-git-sources.json`.

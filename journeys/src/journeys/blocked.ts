@@ -8,6 +8,21 @@ import { localAppsBlocked } from "./blocked-local-apps.ts";
 
 export const blocked: ReadonlyArray<Blocked> = [
   {
+    behavior: "desktop.accounts/switch-people-in-one-team",
+    surface: "desktop",
+    seam: "No journey driver switches between Electron dashboard sessions through the desktop account menu.",
+  },
+  {
+    behavior: "desktop.accounts/wrong-person-signing-in-again",
+    surface: "desktop",
+    seam: "No journey driver starts reauthentication from a signed-out Electron account and completes it in the system browser.",
+  },
+  {
+    behavior: "desktop.installed-apps/choose-account-for-link",
+    surface: "desktop",
+    seam: "No journey driver opens a browser install link in Electron and chooses a desktop account.",
+  },
+  {
     behavior: "desktop.installed-apps/install-in-desktop",
     surface: "desktop",
     seam: "No journey driver runs packaged Executor on macOS and opens the installed app through Finder with Gatekeeper enabled.",

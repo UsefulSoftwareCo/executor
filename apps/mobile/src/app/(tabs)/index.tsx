@@ -1,18 +1,16 @@
-import { useCallback } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
-import { approvalPage, pendingApprovals } from "../../implementation/api.ts";
-import { useSession, type Workspace } from "../../implementation/session.tsx";
+import { approvalPage } from "../../implementation/identities.ts";
+import { pendingApprovals } from "../../implementation/api.ts";
+import { useSession } from "../../implementation/session.tsx";
 import { useCloud } from "../../implementation/use-cloud.ts";
 import { Placeholder } from "../../implementation/placeholder.tsx";
 import { colors } from "../../implementation/colors.ts";
 
 export default function Approvals() {
-  const { state } = useSession();
-  const read = useCallback((workspace: Workspace) => pendingApprovals(workspace.organization), []);
-  const { loaded, refreshing, refresh } = useCloud(read);
-  const slug = state.kind === "signed-in" ? state.workspace.slug : "";
-
+  const { workspace } = useSession();
+  const { loaded, refreshing, refresh } = useCloud(pendingApprovals);
+  if (!workspace) return null;
   if (loaded.kind !== "ready")
     return <Placeholder loading={loaded.kind === "loading"} onRetry={() => void refresh()} />;
   return (
@@ -32,7 +30,7 @@ export default function Approvals() {
         <Pressable
           accessibilityRole="button"
           style={styles.row}
-          onPress={() => void WebBrowser.openBrowserAsync(approvalPage(slug, run.id))}
+          onPress={() => void WebBrowser.openBrowserAsync(approvalPage(workspace, run.id))}
         >
           <View style={styles.rowText}>
             <Text style={styles.name}>{run.name}</Text>
