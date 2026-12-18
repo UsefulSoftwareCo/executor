@@ -6,6 +6,7 @@ import {
   OAuthClientNotFound,
   oauthClientEntryReasons,
   type Account,
+  type AccountShownFields,
   type AppId,
   type HttpUrl,
   type OAuthClientId,
@@ -121,6 +122,7 @@ export function ConnectionFields({
 export function HostedAccountForm<A extends HostedOAuthSignIn>({
   provider,
   account,
+  shownFields,
   redirectUri,
   initialMethod,
   manualClient,
@@ -135,6 +137,7 @@ export function HostedAccountForm<A extends HostedOAuthSignIn>({
   readonly provider: Provider;
   readonly app?: AppId | null | undefined;
   readonly account?: Account;
+  readonly shownFields?: AccountShownFields;
   readonly redirectUri: string;
   readonly initialMethod?: string | undefined;
   readonly manualClient?: boolean | undefined;
@@ -224,6 +227,7 @@ export function HostedAccountForm<A extends HostedOAuthSignIn>({
     <AccountForm
       provider={provider}
       {...(account ? { account } : {})}
+      {...(shownFields ? { shownFields } : {})}
       initialMethod={initialMethod}
       Failure={HostedFailure}
       submitLabel={account ? "Save credentials" : "Connect account"}

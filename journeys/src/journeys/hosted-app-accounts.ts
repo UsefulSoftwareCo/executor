@@ -15,3 +15,20 @@ export const editors = onBoth({
     },
   ],
 });
+
+export const credentials = onBoth({
+  prefix: "hosted-app-accounts",
+  name: "credentials",
+  feature: "accounts.app-accounts",
+  selfHostBuildsApps: true,
+  title: (product) =>
+    `On ${product}, Update credentials on a linked account starts from its saved URL and an empty secret`,
+  proves: ["accounts.app-accounts/update-credentials-keeps-plain-fields"],
+  checkpoints: [
+    {
+      id: "prefilled",
+      behavior: "accounts.app-accounts/update-credentials-keeps-plain-fields",
+      caption: "The form shows the saved deployment URL and leaves the deploy key empty",
+    },
+  ],
+});

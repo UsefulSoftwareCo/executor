@@ -94,6 +94,14 @@ export const feature: Feature = {
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {
+      id: "update-credentials-keeps-plain-fields",
+      outcome: "works",
+      observed:
+        "Update credentials in a linked account's menu on the app's Accounts tab opens a form that already holds the account's saved values that are not secret, such as a URL, and leaves its secret fields empty.",
+      proof: "The form's non-secret field shows the saved value and its secret field is empty.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
       id: "replace-link",
       outcome: "works",
       observed:

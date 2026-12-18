@@ -93,11 +93,12 @@ const linkedApps = (owner: OwnerId, account: AccountId) =>
 export const getAccount = Effect.gen(function* () {
   const { owner, account } = yield* AccountGrants.inspect;
   const executor = yield* Effect.flatten(HostedExecutor);
-  const [metadata, provider, apps] = yield* Effect.all(
+  const [metadata, provider, apps, shownFields] = yield* Effect.all(
     [
       executor.accounts.get({ owner, account }),
       executor.accounts.provider({ owner, account }),
       linkedApps(owner, account),
+      executor.accounts.shownFields({ owner, account }),
     ],
     { concurrency: "unbounded" },
   );
@@ -123,6 +124,7 @@ export const getAccount = Effect.gen(function* () {
     health: visibleHealth(health, apps),
     revocation,
     canManage: true,
+    shownFields,
   };
 });
 const visibleHealth = (health: AccountHealth, apps: readonly App[]): AccountHealth => {

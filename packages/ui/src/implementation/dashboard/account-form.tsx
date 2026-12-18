@@ -3,6 +3,7 @@ import { Exit, Match, Option, Redacted, type Cause } from "effect";
 import type {
   Account,
   AccountCheckStatus,
+  AccountShownFields,
   AppId,
   CredentialCheck,
   Provider,
@@ -41,6 +42,7 @@ import { CredentialHosts } from "./credential-hosts.tsx";
 export function AccountForm<A, E>({
   provider,
   account,
+  shownFields,
   header,
   actions,
   submitLabel,
@@ -59,6 +61,7 @@ export function AccountForm<A, E>({
   };
   readonly provider: Provider;
   readonly account?: Pick<Account, "method">;
+  readonly shownFields?: AccountShownFields;
   readonly header?: ReactNode;
   readonly actions?: ReactNode;
   readonly submitLabel: string;
@@ -72,7 +75,11 @@ export function AccountForm<A, E>({
 }) {
   const methods = accountMethodOptions(provider.definition);
   const [method, setMethod] = useState(account?.method ?? initialMethod ?? methods[0]?.name ?? "");
-  const [values, setValues] = useState<Readonly<Record<string, string>>>({});
+  const [values, setValues] = useState<Readonly<Record<string, string>>>(() =>
+    Object.fromEntries(
+      Object.entries(shownFields ?? {}).map(([name, value]) => [name, String(value)]),
+    ),
+  );
   const [submitting, setPending] = useState(false);
   const pending = submitting || disabled;
   const [error, setError] = useState<Cause.Cause<E>>();

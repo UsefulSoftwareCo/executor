@@ -3,9 +3,15 @@ import { use, useContext, useState } from "react";
 import { RegistryContext, useAtomSet, useAtomMount } from "@effect/atom-react";
 import { AtomRegistry } from "effect/reactivity";
 import { Option } from "effect";
-import { useQuery } from "@executor-js/ui/dashboard/context";
+import { QueryView, useQuery } from "@executor-js/ui/dashboard/context";
 import { appAccessAtom } from "../../contracts/resource-access.ts";
-import type { Provider, AccountRequirement, AccountScope, App } from "@executor-js/sdk";
+import type {
+  Provider,
+  AccountRequirement,
+  AccountScope,
+  AccountShownFields,
+  App,
+} from "@executor-js/sdk";
 import {
   AppAccounts as SharedAccounts,
   LinkedAccountMenu,
@@ -36,6 +42,7 @@ import {
 } from "../../contracts/accounts.ts";
 import type { HostedError } from "../../contracts/errors.ts";
 import { HostedAccountDialog } from "./account-actions.tsx";
+import { freshAccountAtom } from "../../contracts/account-detail.ts";
 import { runSettled, useSettled } from "@executor-js/ui/hooks/settle";
 
 export const methodsOf = (requirement: AccountRequirement) =>
@@ -255,11 +262,30 @@ export function AppConnectionDialogContent({
   readonly onPendingChange: (pending: boolean) => void;
   readonly onSaved: () => void;
 }) {
+  const { organization } = useOrganizationRoute();
   const [form] = useState<ConnectionDialog>(() => ({
     method,
     provider: { id: requirement.provider, definition: requirement.definition },
     redirectUri,
   }));
+  const [detail] = useState(() =>
+    account && form.provider.definition.auth[account.method]?.type === "secrets"
+      ? freshAccountAtom({ organization, account: account.id })
+      : undefined,
+  );
+  const fields = (shownFields?: AccountShownFields) => (
+    <AppConnectionFields
+      app={app}
+      account={account}
+      shownFields={shownFields}
+      scope={scope}
+      slot={slot}
+      form={form}
+      checks={requirement.health === true}
+      onPendingChange={onPendingChange}
+      onSaved={onSaved}
+    />
+  );
   return (
     <>
       <ConnectionDialogHeader
@@ -267,16 +293,13 @@ export function AppConnectionDialogContent({
         action={account ? "Reconnect" : "Connect"}
         notice={account ? `Apps using ${account.label} will use the new credentials.` : undefined}
       />
-      <AppConnectionFields
-        app={app}
-        account={account}
-        scope={scope}
-        slot={slot}
-        form={form}
-        checks={requirement.health === true}
-        onPendingChange={onPendingChange}
-        onSaved={onSaved}
-      />
+      {detail ? (
+        <QueryView query={detail} Failure={HostedFailure}>
+          {(loaded) => fields(loaded.shownFields)}
+        </QueryView>
+      ) : (
+        fields()
+      )}
     </>
   );
 }
@@ -290,8 +313,10 @@ function AppConnectionFields({
   onSaved,
   checks,
   account,
+  shownFields,
 }: {
   readonly account?: AccountSummary | undefined;
+  readonly shownFields?: AccountShownFields | undefined;
   readonly checks: boolean;
   readonly app: App;
   readonly scope: AccountScope;
@@ -322,6 +347,7 @@ function AppConnectionFields({
       provider={form.provider}
       app={checks ? app : undefined}
       {...(account ? { account } : {})}
+      {...(shownFields ? { shownFields } : {})}
       redirectUri={form.redirectUri}
       initialMethod={form.method}
       submit={submit}

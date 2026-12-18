@@ -61,6 +61,8 @@ export const hostedPeopleJourneys: ReadonlyArray<Journey> = [
   hostedConnectAccount.name.cloud,
   hostedAppAccounts.editors.selfHost,
   hostedAppAccounts.editors.cloud,
+  hostedAppAccounts.credentials.selfHost,
+  hostedAppAccounts.credentials.cloud,
   hostedManageConnections.create.selfHost,
   hostedManageConnections.revoke.selfHost,
   hostedManageConnections.undeployed.selfHost,

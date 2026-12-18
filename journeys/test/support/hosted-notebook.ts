@@ -55,6 +55,7 @@ export const addNotebook = (
     readonly name: string;
     readonly deploy: boolean;
     readonly accounts: "user" | "app" | "none";
+    readonly index?: string;
   },
 ) =>
   Effect.gen(function* () {
@@ -66,7 +67,9 @@ export const addNotebook = (
     const files = [
       {
         path: "index.ts",
-        content: options.accounts === "none" ? approvalIndex : notebookIndex(options.accounts),
+        content:
+          options.index ??
+          (options.accounts === "none" ? approvalIndex : notebookIndex(options.accounts)),
       },
       {
         path: "package.json",

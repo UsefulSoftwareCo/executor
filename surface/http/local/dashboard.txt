@@ -626,6 +626,7 @@ GET /dashboard/api/accounts/:account  200 application/json.provider.definition: 
 GET /dashboard/api/accounts/:account  200 application/json.provider.id: string (pattern "^prv_[\\s\\S]+$")
 GET /dashboard/api/accounts/:account  200 application/json.provider: closed object
 GET /dashboard/api/accounts/:account  200 application/json.revocation: "automatic" | "manual"
+GET /dashboard/api/accounts/:account  200 application/json.shownFields: Record<string, string | number | boolean>
 GET /dashboard/api/accounts/:account  200 application/json: closed object
 GET /dashboard/api/accounts/:account  api middleware DashboardAccess
 GET /dashboard/api/accounts/:account  api middleware executor/RequestRejection

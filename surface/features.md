@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 406
+- behaviors: 407
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -104,6 +104,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `reconnect-refused-account` works: Reconnect in a linked OAuth account's menu on the app's Accounts tab opens the service's sign-in, and approving there makes the same saved account work again.
 - behavior `reconnect-refused-account` proof: After reconnecting, the app's Accounts tab shows the account as Working again.
 - behavior `reconnect-refused-account` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `update-credentials-keeps-plain-fields` works: Update credentials in a linked account's menu on the app's Accounts tab opens a form that already holds the account's saved values that are not secret, such as a URL, and leaves its secret fields empty.
+- behavior `update-credentials-keeps-plain-fields` proof: The form's non-secret field shows the saved value and its secret field is empty.
+- behavior `update-credentials-keeps-plain-fields` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `replace-link` works: Linking another account to a requirement that takes one replaces the previous link.
 - behavior `replace-link` proof: Only the new account is shown under the requirement.
 - behavior `replace-link` only on: `local-web`, `cloud-web`, `self-host-web`

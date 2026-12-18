@@ -43,3 +43,19 @@ export const reconnect = {
     },
   ],
 } as const satisfies Journey;
+
+export const updateCredentials = {
+  id: "app-accounts.update-credentials",
+  feature: "accounts.app-accounts",
+  surface: "local-web",
+  title: "Update credentials on a linked account starts from its saved URL and an empty secret",
+  instance: "local",
+  proves: ["accounts.app-accounts/update-credentials-keeps-plain-fields"],
+  checkpoints: [
+    {
+      id: "prefilled",
+      behavior: "accounts.app-accounts/update-credentials-keeps-plain-fields",
+      caption: "The form shows the saved deployment URL and leaves the deploy key empty",
+    },
+  ],
+} as const satisfies Journey;

@@ -39,7 +39,7 @@ import type {
   BuildUnanswered,
   VersionBuildFailed,
 } from "./version.ts";
-import type { Account } from "./account.ts";
+import type { Account, AccountNotFound, AccountShownFields } from "./account.ts";
 import type {
   AccountConnectionRefused,
   AccountConnectionTargetChanged,
@@ -433,8 +433,14 @@ type FlatExecutor = {
 /** App-related namespaces remain beneath apps, including workflow execution management. */
 export type Executor = Omit<
   FlatExecutor,
-  "apps" | "appWorkflows" | "appWorkflowRuns" | "tools" | "publications"
+  "accounts" | "apps" | "appWorkflows" | "appWorkflowRuns" | "tools" | "publications"
 > & {
+  readonly accounts: FlatExecutor["accounts"] & {
+    /** Host-only: the account's `AccountShownFields`. The product authorizes the caller. */
+    readonly shownFields: (
+      input: Parameters<FlatExecutor["accounts"]["get"]>[0],
+    ) => Effect.Effect<AccountShownFields, StorageError | AccountNotFound>;
+  };
   readonly publications: FlatExecutor["publications"] & {
     /**
      * Host-only: `publish`, calling `beforeWrite` with the app it read before it reads or retains
@@ -609,10 +615,12 @@ export type PromiseExecutor = Promisify<
     | "events"
     | "managedAccounts"
     | "brokeredAccounts"
+    | "accounts"
     | "tools"
     | "apps"
     | "publications"
   > & {
+    readonly accounts: Omit<Executor["accounts"], "shownFields">;
     readonly tools: Omit<Executor["tools"], "approval" | "searchable" | "search">;
     readonly publications: Omit<Executor["publications"], "publishChecked">;
     readonly apps: Omit<

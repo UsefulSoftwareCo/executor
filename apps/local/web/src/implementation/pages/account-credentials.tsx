@@ -6,7 +6,7 @@ import { ProviderIcon } from "../components/common.tsx";
 import { AppAccountForm } from "./account-form.tsx";
 
 export function ReplaceCredentials({
-  data: { account },
+  data: { account, shownFields },
   app,
   scope,
   slot,
@@ -30,6 +30,7 @@ export function ReplaceCredentials({
       requirement={slot}
       provider={{ id: requirement.provider, definition: requirement.definition }}
       account={account}
+      shownFields={shownFields}
       {...(onPendingChange ? { onPendingChange } : {})}
       header={
         <>
