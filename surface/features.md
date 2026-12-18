@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 82
-- behaviors: 440
+- behaviors: 442
 - features on `local-web`: 35
 - features on `cloud-web`: 61
 - features on `self-host-web`: 55
@@ -1147,6 +1147,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `preview` works: Choosing a file opens a preview of it, such as a PDF, Markdown, an image, a table, HTML or a media player, with its Executor URI and Download.
 - behavior `preview` proof: The preview shows the contents of the stored file.
 - behavior `preview` only on: `cloud-web`, `self-host-web`
+- behavior `preview-structured` works: A JSON, YAML or TOML file previews as highlighted text. JSON is indented, and Raw shows it as it was stored.
+- behavior `preview-structured` proof: Formatted puts each JSON field on its own line and Raw shows the stored line; the YAML and TOML files show their lines.
+- behavior `preview-structured` only on: `cloud-web`, `self-host-web`
 - behavior `download` works: Download on a file downloads its bytes through a short-lived link.
 - behavior `download` proof: The downloaded bytes match the stored file's SHA-256.
 - behavior `download` only on: `cloud-web`, `self-host-web`
@@ -1186,6 +1189,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `cli-put` works: executor files put uploads a file and prints its handle, SHA-256, size, type and expiry as JSON.
 - behavior `cli-put` proof: executor files get with that handle returns the same bytes.
 - behavior `cli-put` only on: `cli`
+- behavior `cli-put-type` works: executor files put without --content-type stores the type the file's extension names, such as application/yaml for config.yml.
+- behavior `cli-put-type` proof: The printed handle names that content type.
+- behavior `cli-put-type` only on: `cli`
 - behavior `cli-get` works: executor files get saves a file and checks it against its SHA-256, and --resume finishes an interrupted download.
 - behavior `cli-get` proof: The saved file's SHA-256 matches the one printed.
 - behavior `cli-get` only on: `cli`

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Printing the parsed value rounds long numbers and drops repeated keys, so the preview shows JSON the file does not hold."
+}

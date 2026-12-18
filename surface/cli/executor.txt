@@ -273,9 +273,9 @@ executor files put  argument 1 <path>  description: The file to upload
 executor files put  argument 1 <path>: path, required
 executor files put  command
 executor files put  description: Upload a file and print its handle as JSON {id, sha256, size, contentType, expiresAt}. Uploading bytes the organization already holds returns that file's handle
-executor files put  example 1: executor files put ./report.pdf --content-type application/pdf — Store a file and print its handle
-executor files put  flag --content-type  description: The file's content type; defaults to application/octet-stream
-executor files put  flag --content-type: string, optional, default "application/octet-stream"
+executor files put  example 1: executor files put ./report.pdf — Store a file and print its handle
+executor files put  flag --content-type  description: The file's content type; defaults to the one its extension names, or application/octet-stream
+executor files put  flag --content-type: string, optional
 executor files put  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
 executor files put  flag --host: string, optional, Config
 executor files put  flag --organization  description: Hosted organization. Required with EXECUTOR_ACCESS_TOKEN; after executor login it defaults to the organization that sign-in was approved for

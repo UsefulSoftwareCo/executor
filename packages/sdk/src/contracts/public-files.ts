@@ -101,5 +101,8 @@ const contentTypes: Readonly<Record<string, string>> = {
 export const publicFileContentType = (path: string, fallback = "application/octet-stream") => {
   const name = path.slice(path.lastIndexOf("/") + 1);
   const dot = name.lastIndexOf(".");
-  return (dot <= 0 ? undefined : contentTypes[name.slice(dot + 1).toLowerCase()]) ?? fallback;
+  const extension = name.slice(dot + 1).toLowerCase();
+  return dot > 0 && Object.hasOwn(contentTypes, extension)
+    ? (contentTypes[extension] ?? fallback)
+    : fallback;
 };

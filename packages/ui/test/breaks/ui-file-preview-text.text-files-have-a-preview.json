@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A JSON, YAML or TOML file stored with its registered type says it cannot be previewed."
+}

@@ -1,0 +1,10 @@
+diff --git a/packages/ui/src/implementation/dashboard/json-text.ts b/packages/ui/src/implementation/dashboard/json-text.ts
+--- a/packages/ui/src/implementation/dashboard/json-text.ts
++++ b/packages/ui/src/implementation/dashboard/json-text.ts
+@@ -28,5 +28,5 @@
+     if (part === ":") add(" ");
+     if (part === ",") add(`\n${"  ".repeat(depth)}`);
+   }
+-  return parts.join("");
++  return JSON.stringify(JSON.parse(text), null, 2);
+ };

@@ -55,6 +55,37 @@ export const preview = onBoth({
   ],
 });
 
+export const previewStructured = onBoth({
+  prefix: "fork-files-web",
+  name: "structured",
+  feature: "apps.fork-files",
+  title: (product) =>
+    `On ${product}, JSON, YAML and TOML files preview as text, with JSON indented`,
+  proves: ["apps.fork-files/preview-structured"],
+  checkpoints: [
+    {
+      id: "json-formatted",
+      behavior: "apps.fork-files/preview-structured",
+      caption: "A JSON file stored on one line opens indented, one field to a line",
+    },
+    {
+      id: "json-raw",
+      behavior: "apps.fork-files/preview-structured",
+      caption: "Raw shows the JSON on the one line it was stored on",
+    },
+    {
+      id: "yaml",
+      behavior: "apps.fork-files/preview-structured",
+      caption: "A YAML file opens as text",
+    },
+    {
+      id: "toml",
+      behavior: "apps.fork-files/preview-structured",
+      caption: "A TOML file opens as text",
+    },
+  ],
+});
+
 export const remove = onBoth({
   prefix: "fork-files-web",
   name: "delete",

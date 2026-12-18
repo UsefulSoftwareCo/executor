@@ -4,6 +4,7 @@ import { Console, Effect, FileSystem, Option, Schema, Stdio, Stream } from "effe
 import { Argument, Command, Flag } from "effect/cli";
 import { HttpBody, HttpClientError, HttpClientRequest, HttpClientResponse } from "effect/http";
 import type { PlatformError } from "effect/PlatformError";
+import { uploadedFileContentType } from "@executor-js/sdk/upload-content-type";
 import { FilesFailed } from "./client-error.ts";
 import {
   access,
@@ -180,8 +181,10 @@ const put = <E, R>(localServer?: Effect.Effect<LocalServer, E, R>) =>
       Argument.withDescription("The file to upload"),
     ),
     contentType: Flag.String("content-type").pipe(
-      Flag.withDescription("The file's content type; defaults to application/octet-stream"),
-      Flag.withDefault("application/octet-stream"),
+      Flag.withDescription(
+        "The file's content type; defaults to the one its extension names, or application/octet-stream",
+      ),
+      Flag.optional,
     ),
   }).pipe(
     Command.withDescription(
@@ -189,7 +192,7 @@ const put = <E, R>(localServer?: Effect.Effect<LocalServer, E, R>) =>
     ),
     Command.withExamples([
       {
-        command: "executor files put ./report.pdf --content-type application/pdf",
+        command: "executor files put ./report.pdf",
         description: "Store a file and print its handle",
       },
     ]),
@@ -206,7 +209,11 @@ const put = <E, R>(localServer?: Effect.Effect<LocalServer, E, R>) =>
             catch: () => new FilesFailed({ reason: "not-a-file" }),
           });
           const request = HttpClientRequest.put(files, {
-            headers: { "x-executor-content-type": args.contentType },
+            headers: {
+              "x-executor-content-type": Option.getOrElse(args.contentType, () =>
+                uploadedFileContentType(args.path),
+              ),
+            },
           }).pipe(HttpClientRequest.setBody(HttpBody.raw(file, { contentLength: file.size })));
           const response = yield* client
             .execute(request)

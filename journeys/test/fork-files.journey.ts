@@ -9,6 +9,7 @@ import {
   cliGet,
   cliPut,
   cliPutSelfHost,
+  cliPutType,
   lifetimeCloud,
   lifetimeSelfHost,
   linksCloud,
@@ -242,6 +243,22 @@ journey(cliPut, ({ cli }) =>
     const get = yield* cli.run(["files", "get", handle.id]);
     expect(get.exitCode).toBe(0);
     expect(get.rawStdout).toBe(note);
+  }),
+);
+
+journey(cliPutType, ({ cli }) =>
+  Effect.gen(function* () {
+    const stored = [
+      ["config.yml", "name: executor\n", "application/yaml"],
+      ["config.toml", 'name = "executor"\n', "application/toml"],
+      ["config.json", '{"name":"executor"}\n', "application/json"],
+      ["config.unknown", "executor\n", "application/octet-stream"],
+    ] as const;
+    for (const [name, text, contentType] of stored) {
+      const put = yield* cli.run(["files", "put", yield* sourceFile(cli.directory, name, text)]);
+      expect(put.exitCode).toBe(0);
+      expect(yield* Schema.decodeUnknownEffect(Put)(put.rawStdout)).toMatchObject({ contentType });
+    }
   }),
 );
 

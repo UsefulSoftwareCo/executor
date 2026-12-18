@@ -1545,6 +1545,34 @@ export const invariants = {
       "A stored row restores only after a session object loses its memory, on eviction or deploy, and only rows written by the previous Effect release show whether the upgrade still reads them; a surface run writes its rows with the release under test.",
     imports: ["../src/infrastructure/mcp-session-store.ts", "effect/ai", "effect/http"],
   },
+  "file-structured-text-reads-as-text": {
+    file: "packages/sdk/test/file-content-types.test.ts",
+    rule: "A stored file whose content type names JSON, YAML or TOML, under text/ or application/, with or without x-, in any case and with any parameters, decodes to its UTF-8 text; the same type over invalid UTF-8, a type that only begins with the format's name, and application/octet-stream decode to nothing; text/*, XML, JavaScript and the +xml and +json suffixes still decode.",
+    whyNoSurface:
+      "The spellings of a content type form a product no handful of uploads samples, and a resource read shows only the answer for the one type its file was stored with.",
+    imports: ["../src/contracts/text-content.ts", "../src/implementation/file-transfer.ts"],
+  },
+  "file-upload-type-follows-extension": {
+    file: "packages/sdk/test/file-content-types.test.ts",
+    rule: "A file uploaded without a content type takes the one its extension names, whatever its folder or letter case; no extension, a dot file and an unknown extension give application/octet-stream; and YAML and TOML files an app serves keep the plain-text fallback.",
+    whyNoSurface:
+      "The CLI journey uploads one file, so it cannot sample folders, separators, letter case and unknown extensions, or show that the separate map apps are served from did not change with it.",
+    imports: ["../src/contracts/public-files.ts", "../src/contracts/upload-content-type.ts"],
+  },
+  "file-preview-covers-text": {
+    file: "packages/ui/test/file-preview-text.test.ts",
+    rule: "Every content type an agent's resource read returns as text has a preview on the Files page, JSON, YAML and TOML included; Markdown, CSV and images keep their own previews, and bytes of no known type have none.",
+    whyNoSurface:
+      "That the page and the resource read agree is a statement about every content type, and a journey previews one file of one type.",
+    imports: ["../src/implementation/dashboard/file-preview-kind.ts"],
+  },
+  "file-preview-json-keeps-tokens": {
+    file: "packages/ui/test/file-preview-text.test.ts",
+    rule: "Formatting any JSON text gives the two-space indentation JSON.stringify prints while keeping every token as written, so long numbers, repeated keys and escapes survive; text that is not JSON, or that would format past the size limit, is not formatted.",
+    whyNoSurface:
+      "The rule covers arbitrary JSON, and the page shows the formatting of the one file it opened.",
+    imports: ["../src/implementation/dashboard/json-text.ts"],
+  },
   "mcp-media-content-copy-on-write": {
     file: "packages/mcp/test/media-content.test.ts",
     rule: "executionResultContent returns the original object untouched without cloning when no media block is present, lifts and deduplicates valid media blocks without mutating the input, and preserves own `__proto__` properties safely.",

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A .yml file uploaded without a content type is stored as opaque bytes, so it has no preview."
+}

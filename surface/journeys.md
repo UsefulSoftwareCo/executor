@@ -5,13 +5,13 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | Surface         | Behaviors | With a journey | Blocked | Without |
 | --------------- | --------- | -------------- | ------- | ------- |
 | `local-web`     | 137       | 107            | 23      | 7       |
-| `cloud-web`     | 257       | 156            | 93      | 8       |
-| `self-host-web` | 229       | 143            | 78      | 8       |
+| `cloud-web`     | 258       | 157            | 93      | 8       |
+| `self-host-web` | 230       | 144            | 78      | 8       |
 | `local-api`     | 32        | 22             | 9       | 1       |
 | `cloud-api`     | 54        | 30             | 10      | 14      |
 | `self-host-api` | 42        | 30             | 9       | 3       |
 | `desktop`       | 36        | 0              | 1       | 35      |
-| `cli`           | 87        | 70             | 14      | 3       |
+| `cli`           | 88        | 71             | 14      | 3       |
 | `mcp`           | 27        | 25             | 2       | 0       |
 | `docs`          | 4         | 0              | 0       | 4       |
 | `marketing`     | 11        | 0              | 1       | 10      |
@@ -256,6 +256,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.fork-files/list` (works): journey `fork-files-web.list-cloud`
 - `apps.fork-files/missing-file` (refuses): journey `fork-files-web.missing-cloud`
 - `apps.fork-files/preview` (works): journey `fork-files-web.preview-cloud`
+- `apps.fork-files/preview-structured` (works): journey `fork-files-web.structured-cloud`
 - `apps.rename-app/name-taken` (refuses): journey `hosted-manage-app.name-taken-cloud`
 - `apps.rename-app/rename` (works): blocked: product defect: the checkpoint is the Apps page, which also shows the organisation's default Executor app; on self-host without the npm registry stand-in that app never installs and the page shows Installing app and never settles, and with the stand-in its card is missing until provisioning writes its access record (the page reads as settled without it, 1 of 10 runs); on Cloud the card reads Needs account until its account lands (2 of 10 runs)
 - `apps.source/browse-files` (works): journey `hosted-app.source-cloud`
@@ -516,6 +517,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.fork-files/list` (works): journey `fork-files-web.list-self-host`
 - `apps.fork-files/missing-file` (refuses): journey `fork-files-web.missing-self-host`
 - `apps.fork-files/preview` (works): journey `fork-files-web.preview-self-host`
+- `apps.fork-files/preview-structured` (works): journey `fork-files-web.structured-self-host`
 - `apps.rename-app/name-taken` (refuses): journey `hosted-manage-app.name-taken-self-host`
 - `apps.rename-app/rename` (works): blocked: product defect: the checkpoint is the Apps page, which also shows the organisation's default Executor app; on self-host without the npm registry stand-in that app never installs and the page shows Installing app and never settles, and with the stand-in its card is missing until provisioning writes its access record (the page reads as settled without it, 1 of 10 runs); on Cloud the card reads Needs account until its account lands (2 of 10 runs)
 - `apps.source/browse-files` (works): journey `hosted-app.source-self-host`
@@ -844,6 +846,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.fork-files/cli-get` (works): journey `fork-files.cli-get`
 - `apps.fork-files/cli-get-terminal` (refuses): blocked: harness cannot reach it: executor files get refuses to write bytes to stdout only when process.stdout.isTTY, and the CLI driver (lab/src/implementation/cli.ts) runs every command with piped stdout and stdin ignored, so a command never sees a terminal and fork-files.cli-put prints the bytes instead (the refusal's exit 1 cannot happen). Unblock with a CLI driver option that runs a command on a pseudo-terminal
 - `apps.fork-files/cli-put` (works): journey `fork-files.cli-put`, `fork-files.cli-put-self-host`
+- `apps.fork-files/cli-put-type` (works): journey `fork-files.cli-put-type`
 - `apps.source/browse-files` (works): journey `source.cli-files`
 - `apps.source/clone-with-git` (works): blocked: product defect: on Local, executor apps credential (the helper the Clone dialog and executor apps git tell you to configure) answers NotSignedIn, because it only knows hosted sign-ins; cloning works only with the API key as the password
 - `apps.source/commit-without-deploy` (works): journey `source.commit`

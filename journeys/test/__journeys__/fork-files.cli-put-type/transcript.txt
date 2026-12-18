@@ -1,0 +1,44 @@
+$ executor files put <journey>/work/config.yml
+stdout:
+  {
+    "id": "<id:1>",
+    "sha256": "<id:2>",
+    "size": 15,
+    "contentType": "application/yaml",
+    "expiresAt": "<time>"
+  }
+exit 0
+
+$ executor files put <journey>/work/config.toml
+stdout:
+  {
+    "id": "<id:3>",
+    "sha256": "<id:4>",
+    "size": 18,
+    "contentType": "application/toml",
+    "expiresAt": "<time>"
+  }
+exit 0
+
+$ executor files put <journey>/work/config.json
+stdout:
+  {
+    "id": "<id:5>",
+    "sha256": "<id:6>",
+    "size": 20,
+    "contentType": "application/json",
+    "expiresAt": "<time>"
+  }
+exit 0
+
+$ executor files put <journey>/work/config.unknown
+stdout:
+  {
+    "id": "<id:7>",
+    "sha256": "<id:8>",
+    "size": 9,
+    "contentType": "application/octet-stream",
+    "expiresAt": "<time>"
+  }
+exit 0
+

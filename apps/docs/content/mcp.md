@@ -81,13 +81,19 @@ unchanged. Clients on MCP 2025-03-26 or older have no `resource_link` and get th
 result as before.
 
 Read the file with `resources/read` on that URI. The server returns the whole
-file as `text` when its type is text and it is valid UTF-8, and as a base64
-`blob` otherwise, up to a limit of 4 MiB on Cloud and 8 MiB on self-host and
+file as `text` when its type is text, including JSON, YAML and TOML, and it is
+valid UTF-8, and as a base64 `blob` otherwise, up to a limit of 4 MiB on Cloud and 8 MiB on self-host and
 local. A larger file fails with a typed error whose `data` names `FileTooLarge`,
 the size and limit, and a signed HTTPS link that downloads the exact bytes
 without another credential; the message repeats the link and the
 `executor files get <id>` command that fetches the file. Executor still imposes
 no tool-result size cap; resource reads have their own limit.
+
+How a file is read and previewed follows the content type it was stored with.
+`executor files put <path>` takes it from the file's extension, such as
+`application/yaml` for `config.yml`, unless you pass `--content-type`. Uploading
+bytes the organization already holds returns the existing handle and keeps its
+type; to change the type, delete the file on the Files page and upload it again.
 
 `resources/list` is empty by design, and the server advertises one template,
 `executor-file://{org}/{id}`. A file is reachable only by the organization that

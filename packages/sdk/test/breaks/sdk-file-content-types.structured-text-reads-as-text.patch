@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/contracts/text-content.ts b/packages/sdk/src/contracts/text-content.ts
+--- a/packages/sdk/src/contracts/text-content.ts
++++ b/packages/sdk/src/contracts/text-content.ts
+@@ -4,7 +4,7 @@
+ 
+ /** The structured format a content type names, from its registered type, its older `x-` spelling or its suffix. */
+ export const textFormat = (contentType: string): TextFormat | undefined => {
+-  const subtype = /^(?:text|application)\/(?:x-)?(json|yaml|toml)$/u.exec(mediaType(contentType));
++  const subtype = /^(?:text|application)\/(?:x-)?(json|yaml)$/u.exec(mediaType(contentType));
+   const suffix = /\+(json|yaml)$/u.exec(mediaType(contentType));
+   return (subtype?.[1] ?? suffix?.[1]) as TextFormat | undefined;
+ };

@@ -1,13 +1,18 @@
 "use client";
 
+import { useAtomValue } from "@effect/atom-react";
+import { textFormat, type TextFormat } from "@executor-js/sdk/text-content";
+import { AsyncResult } from "effect/reactivity";
 import { useEffect, useMemo, useState } from "react";
+import { highlightedAtom } from "../../contracts/highlight.ts";
 import { Skeleton } from "../components/skeleton.tsx";
 import { Spinner } from "../components/spinner.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/tabs.tsx";
 import { parseDelimited, type Delimiter } from "./delimited-text.ts";
 import { Notice, PreviewToolbar, ViewSwitch } from "./file-preview-controls.tsx";
 import { columnName, PreviewTable } from "./file-preview-table.tsx";
-import { decodeText, TextView, TruncationNote } from "./file-preview-text.tsx";
+import { decodeText, splitLines, TextView, TruncationNote } from "./file-preview-text.tsx";
+import { formatJson } from "./json-text.ts";
 import type { Sheet, Workbook } from "./xlsx-reader.ts";
 
 type ImageFit = "fit" | "actual";
@@ -159,6 +164,62 @@ export function DelimitedViewer({
   );
 }
 
+const jsonViews = [
+  { value: "formatted", label: "Formatted" },
+  { value: "raw", label: "Raw" },
+] as const;
+
+const maxHighlightedCharacters = 200_000;
+
+function HighlightedTextView({
+  format,
+  ...view
+}: React.ComponentProps<typeof TextView> & { readonly format: TextFormat }) {
+  const { text } = view;
+  const highlighted = useMemo(
+    () => highlightedAtom({ code: splitLines(text).join("\n"), language: format }),
+    [text, format],
+  );
+  const result = useAtomValue(highlighted);
+  return <TextView {...view} tokens={AsyncResult.isSuccess(result) ? result.value : undefined} />;
+}
+
+function TextViewer({
+  bytes,
+  contentType,
+  truncation,
+}: {
+  readonly bytes: ArrayBuffer;
+  readonly contentType: string;
+
+  readonly truncation: string | undefined;
+}) {
+  const [view, setView] = useState<"formatted" | "raw">("formatted");
+  const format = textFormat(contentType);
+  const raw = useMemo(
+    () => decodeText(bytes, contentType, truncation !== undefined),
+    [bytes, contentType, truncation],
+  );
+  const formatted = useMemo(
+    () => (format === "json" && truncation === undefined ? formatJson(raw) : undefined),
+    [format, raw, truncation],
+  );
+  const text = view === "formatted" ? (formatted ?? raw) : raw;
+  const shown = {
+    text,
+    note: truncation === undefined ? undefined : <TruncationNote>{truncation}</TruncationNote>,
+    controls:
+      formatted === undefined ? undefined : (
+        <ViewSwitch label="JSON view" options={jsonViews} value={view} onChange={setView} />
+      ),
+  };
+  return format === undefined || text.length > maxHighlightedCharacters ? (
+    <TextView {...shown} />
+  ) : (
+    <HighlightedTextView {...shown} format={format} />
+  );
+}
+
 type Opened =
   | { readonly status: "loading" }
   | { readonly status: "ready"; readonly workbook: Workbook }
@@ -276,13 +337,10 @@ export function ExtraPreview(props: ExtraPreviewProps) {
   if (props.kind === "xlsx") return <XlsxViewer bytes={props.bytes} />;
   if (props.kind === "text")
     return (
-      <TextView
-        text={decodeText(props.bytes, props.contentType, props.truncation !== undefined)}
-        note={
-          props.truncation === undefined ? undefined : (
-            <TruncationNote>{props.truncation}</TruncationNote>
-          )
-        }
+      <TextViewer
+        bytes={props.bytes}
+        contentType={props.contentType}
+        truncation={props.truncation}
       />
     );
   return (

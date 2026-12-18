@@ -5,6 +5,8 @@ export type CodeLanguage =
   | "markdown"
   | "html"
   | "json"
+  | "yaml"
+  | "toml"
   | "shellscript"
   | "text";
 

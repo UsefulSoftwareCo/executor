@@ -84,6 +84,15 @@ export const feature: Feature = {
       surfaces: ["cloud-web", "self-host-web"],
     },
     {
+      id: "preview-structured",
+      outcome: "works",
+      observed:
+        "A JSON, YAML or TOML file previews as highlighted text. JSON is indented, and Raw shows it as it was stored.",
+      proof:
+        "Formatted puts each JSON field on its own line and Raw shows the stored line; the YAML and TOML files show their lines.",
+      surfaces: ["cloud-web", "self-host-web"],
+    },
+    {
       id: "download",
       outcome: "works",
       observed: "Download on a file downloads its bytes through a short-lived link.",
@@ -184,6 +193,14 @@ export const feature: Feature = {
       observed:
         "executor files put uploads a file and prints its handle, SHA-256, size, type and expiry as JSON.",
       proof: "executor files get with that handle returns the same bytes.",
+      surfaces: ["cli"],
+    },
+    {
+      id: "cli-put-type",
+      outcome: "works",
+      observed:
+        "executor files put without --content-type stores the type the file's extension names, such as application/yaml for config.yml.",
+      proof: "The printed handle names that content type.",
       surfaces: ["cli"],
     },
     {

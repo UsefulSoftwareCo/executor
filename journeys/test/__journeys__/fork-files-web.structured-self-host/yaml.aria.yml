@@ -1,0 +1,12 @@
+- dialog "<id:4>":
+  - separator "Resize preview"
+  - heading "<id:4>" [level=2]
+  - paragraph: application/yaml · 27 bytes
+  - text: Executor URI
+  - code: executor-file://<organization>/<id:3>
+  - button "Copy Executor URI": Copy
+  - button "Download"
+  - text: 2 lines
+  - button "Wrap"
+  - region "File text": "name: executor replicas: 3"
+  - button "Close"

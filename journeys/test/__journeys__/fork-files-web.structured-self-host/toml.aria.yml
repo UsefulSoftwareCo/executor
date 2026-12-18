@@ -1,0 +1,12 @@
+- dialog "<id:6>":
+  - separator "Resize preview"
+  - heading "<id:6>" [level=2]
+  - paragraph: application/toml · 39 bytes
+  - text: Executor URI
+  - code: executor-file://<organization>/<id:5>
+  - button "Copy Executor URI": Copy
+  - button "Download"
+  - text: 3 lines
+  - button "Wrap"
+  - region "File text": "[server] name = \"executor\" port = 4312"
+  - button "Close"

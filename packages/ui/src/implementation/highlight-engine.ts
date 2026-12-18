@@ -13,6 +13,8 @@ const grammars = {
   markdown: () => import("shiki/langs/markdown.mjs"),
   html: () => import("shiki/langs/html.mjs"),
   json: () => import("shiki/langs/json.mjs"),
+  yaml: () => import("shiki/langs/yaml.mjs"),
+  toml: () => import("shiki/langs/toml.mjs"),
   shellscript: () => import("shiki/langs/shellscript.mjs"),
 } as const;
 

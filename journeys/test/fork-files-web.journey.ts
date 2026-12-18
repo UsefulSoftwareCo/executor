@@ -11,6 +11,7 @@ import {
   list,
   missingFile,
   preview,
+  previewStructured,
   remove,
 } from "../src/journeys/fork-files-web.ts";
 import {
@@ -122,6 +123,56 @@ for (const declaration of [preview.selfHost, preview.cloud])
       expect(previewed).toContain("Quarterly notes");
       expect(previewed).toContain("Download");
       expect(previewed).toContain("executor-file://<organization>/<id:1>");
+    }),
+  );
+
+const jsonConfig = '{"name":"executor","id":12345678901234567890,"tags":["a","b"]}';
+const yamlConfig = "name: executor\nreplicas: 3\n";
+const tomlConfig = '[server]\nname = "executor"\nport = 4312\n';
+
+for (const declaration of [previewStructured.selfHost, previewStructured.cloud])
+  journey(declaration, ({ web, hosted }) =>
+    Effect.gen(function* () {
+      yield* putOverApi(hosted, jsonConfig, "application/json");
+      yield* putOverApi(hosted, yamlConfig, "application/yaml");
+      yield* putOverApi(hosted, tomlConfig, "application/toml");
+      const show = (text: string, lines: number) =>
+        Effect.gen(function* () {
+          const stored = yield* fileOf(hosted, text);
+          yield* web.act("choose the file and see its highlighted text", async (page) => {
+            await page.getByRole("button", { name: `Preview ${stored.id}` }).click();
+            const preview = page.getByRole("dialog");
+            await preview.getByText(`${lines} lines`).waitFor();
+            await preview
+              .getByRole("region", { name: "File text" })
+              .locator("[style*='--shiki-dark']")
+              .first()
+              .waitFor();
+          });
+        });
+      const close = web.act("close the preview", async (page) => {
+        await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+        await page.getByRole("dialog").waitFor({ state: "detached" });
+      });
+      yield* openFiles(web, hosted);
+      yield* show(jsonConfig, 8);
+      const formatted = yield* web.checkpoint("json-formatted");
+      expect(formatted).toContain("12345678901234567890");
+      expect(formatted).not.toContain(jsonConfig);
+      yield* web.act("choose Raw", async (page) => {
+        await page.getByRole("radio", { name: "Raw" }).click();
+        await page.getByRole("dialog").getByText("1 line", { exact: true }).waitFor();
+        expect(await page.getByRole("region", { name: "File text" }).textContent()).toContain(
+          jsonConfig,
+        );
+      });
+      yield* web.checkpoint("json-raw");
+      yield* close;
+      yield* show(yamlConfig, 2);
+      expect(yield* web.checkpoint("yaml")).toContain("replicas: 3");
+      yield* close;
+      yield* show(tomlConfig, 3);
+      expect(yield* web.checkpoint("toml")).toContain("port = 4312");
     }),
   );
 

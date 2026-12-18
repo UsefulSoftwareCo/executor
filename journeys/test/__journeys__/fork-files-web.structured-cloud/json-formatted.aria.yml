@@ -1,0 +1,15 @@
+- dialog "<id:2>":
+  - separator "Resize preview"
+  - heading "<id:2>" [level=2]
+  - paragraph: application/json · 62 bytes
+  - text: Executor URI
+  - code: executor-file://<organization>/<id:1>
+  - button "Copy Executor URI": Copy
+  - button "Download"
+  - radiogroup "JSON view":
+    - radio "Formatted" [checked]
+    - radio "Raw"
+  - text: 8 lines
+  - button "Wrap"
+  - region "File text": "{ \"name\": \"executor\", \"id\": 12345678901234567890, \"tags\": [ \"a\", \"b\" ] }"
+  - button "Close"

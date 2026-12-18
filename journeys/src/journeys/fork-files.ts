@@ -139,6 +139,16 @@ export const cliPutSelfHost = {
   checkpoints: [],
 } as const satisfies Journey;
 
+export const cliPutType = {
+  id: "fork-files.cli-put-type",
+  feature: "apps.fork-files",
+  surface: "cli",
+  title: "executor files put names a file's content type from its extension",
+  instance: "local",
+  proves: ["apps.fork-files/cli-put-type"],
+  checkpoints: [],
+} as const satisfies Journey;
+
 export const cliGet = {
   id: "fork-files.cli-get",
   feature: "apps.fork-files",

@@ -21,17 +21,27 @@ export function decodeText(bytes: ArrayBuffer, contentType: string, partial: boo
 
 const linesPerPage = 2000;
 
-const splitLines = (text: string) => {
+export const splitLines = (text: string) => {
   const lines = text.split(/\r\n|\r|\n/u);
   if (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
   return lines;
 };
 
+export interface TextToken {
+  readonly content: string;
+  readonly htmlStyle?: React.CSSProperties;
+}
+
 export function TextView({
   text,
   note,
+  controls,
+  tokens,
 }: {
   readonly text: string;
+
+  readonly controls?: React.ReactNode;
+  readonly tokens?: readonly (readonly TextToken[])[] | undefined;
 
   readonly note?: React.ReactNode;
 }) {
@@ -42,6 +52,7 @@ export function TextView({
   return (
     <>
       <PreviewToolbar>
+        {controls}
         <span data-line-count>
           {lines.length.toLocaleString("en-US")} {lines.length === 1 ? "line" : "lines"}
         </span>
@@ -73,8 +84,18 @@ export function TextView({
               >
                 {index + 1}
               </span>
-              <span className={wrap ? "min-w-0 break-words whitespace-pre-wrap" : "whitespace-pre"}>
-                {line === "" ? " " : line}
+              <span
+                className={`dark:[&_span[style]]:text-[color:var(--shiki-dark)]! ${
+                  wrap ? "min-w-0 break-words whitespace-pre-wrap" : "whitespace-pre"
+                }`}
+              >
+                {line === ""
+                  ? " "
+                  : (tokens?.[index]?.map((token, position) => (
+                      <span key={position} style={token.htmlStyle}>
+                        {token.content}
+                      </span>
+                    )) ?? line)}
               </span>
             </div>
           ))}

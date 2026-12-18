@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "executor files put ignores the file extension, so a config file is stored as an opaque download."
+}

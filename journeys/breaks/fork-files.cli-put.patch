@@ -1,11 +1,15 @@
 diff --git a/packages/app-management/src/files-cli.ts b/packages/app-management/src/files-cli.ts
 --- a/packages/app-management/src/files-cli.ts
 +++ b/packages/app-management/src/files-cli.ts
-@@ -206,7 +206,7 @@
+@@ -209,11 +209,7 @@
              catch: () => new FilesFailed({ reason: "not-a-file" }),
            });
            const request = HttpClientRequest.put(files, {
--            headers: { "x-executor-content-type": args.contentType },
+-            headers: {
+-              "x-executor-content-type": Option.getOrElse(args.contentType, () =>
+-                uploadedFileContentType(args.path),
+-              ),
+-            },
 +            headers: {},
            }).pipe(HttpClientRequest.setBody(HttpBody.raw(file, { contentLength: file.size })));
            const response = yield* client

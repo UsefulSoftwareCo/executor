@@ -16,6 +16,7 @@ import {
   type FileTransfer,
   type UserContentOptions,
 } from "../contracts/file-handles.ts";
+import { isTextContent } from "../contracts/text-content.ts";
 import { FileLinkInvalid, type FileLinkClaims } from "./file-links.ts";
 import { storeTransfer } from "./stored-transfer.ts";
 
@@ -400,11 +401,8 @@ export const readHandleBytes = (options: {
   });
 };
 
-const textTypes =
-  /^(?:text\/|application\/(?:json|xml|javascript)(?:;|$)|[^;]+\+(?:json|xml)(?:;|$))/iu;
-
 export const decodeUtf8Text = (contentType: string, bytes: Uint8Array): string | undefined => {
-  if (!textTypes.test(contentType.trim())) return undefined;
+  if (!isTextContent(contentType)) return undefined;
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   } catch {

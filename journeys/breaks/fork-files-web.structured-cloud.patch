@@ -1,0 +1,12 @@
+diff --git a/packages/ui/src/implementation/dashboard/file-preview-viewers.tsx b/packages/ui/src/implementation/dashboard/file-preview-viewers.tsx
+--- a/packages/ui/src/implementation/dashboard/file-preview-viewers.tsx
++++ b/packages/ui/src/implementation/dashboard/file-preview-viewers.tsx
+@@ -210,7 +210,7 @@
+     note: truncation === undefined ? undefined : <TruncationNote>{truncation}</TruncationNote>,
+     controls:
+       formatted === undefined ? undefined : (
+-        <ViewSwitch label="JSON view" options={jsonViews} value={view} onChange={setView} />
++        <ViewSwitch label="JSON view" options={[]} value={view} onChange={setView} />
+       ),
+   };
+   return format === undefined || text.length > maxHighlightedCharacters ? (

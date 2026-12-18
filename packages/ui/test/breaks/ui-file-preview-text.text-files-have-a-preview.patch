@@ -1,0 +1,12 @@
+diff --git a/packages/ui/src/implementation/dashboard/file-preview-kind.ts b/packages/ui/src/implementation/dashboard/file-preview-kind.ts
+--- a/packages/ui/src/implementation/dashboard/file-preview-kind.ts
++++ b/packages/ui/src/implementation/dashboard/file-preview-kind.ts
+@@ -21,7 +21,7 @@
+   if (type === "text/tab-separated-values" || type === "text/tsv") return "tsv";
+   if (type === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") return "xlsx";
+   if (type?.startsWith("image/")) return "image";
+-  if (isTextContent(contentType)) return "text";
++  if (type?.startsWith("text/")) return "text";
+   if (type === "video/mp4" || type === "video/webm" || type === "video/quicktime") return "video";
+   if (type === "video/ogg") return "video";
+   if (

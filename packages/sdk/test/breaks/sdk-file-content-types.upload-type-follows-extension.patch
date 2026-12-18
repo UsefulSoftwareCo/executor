@@ -1,0 +1,11 @@
+diff --git a/packages/sdk/src/contracts/upload-content-type.ts b/packages/sdk/src/contracts/upload-content-type.ts
+--- a/packages/sdk/src/contracts/upload-content-type.ts
++++ b/packages/sdk/src/contracts/upload-content-type.ts
+@@ -3,7 +3,6 @@
+ // external: browsers download `application/yaml` instead of showing it, so the public-file map apps are served from leaves these out.
+ const uploadOnly: Readonly<Record<string, string>> = {
+   yaml: "application/yaml",
+-  yml: "application/yaml",
+   toml: "application/toml",
+ };
+ 

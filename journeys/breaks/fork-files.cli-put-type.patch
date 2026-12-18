@@ -1,0 +1,12 @@
+diff --git a/packages/app-management/src/files-cli.ts b/packages/app-management/src/files-cli.ts
+--- a/packages/app-management/src/files-cli.ts
++++ b/packages/app-management/src/files-cli.ts
+@@ -211,7 +211,7 @@
+           const request = HttpClientRequest.put(files, {
+             headers: {
+               "x-executor-content-type": Option.getOrElse(args.contentType, () =>
+-                uploadedFileContentType(args.path),
++                "application/octet-stream",
+               ),
+             },
+           }).pipe(HttpClientRequest.setBody(HttpBody.raw(file, { contentLength: file.size })));

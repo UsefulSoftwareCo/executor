@@ -14,6 +14,8 @@
     "./markdown": "./src/markdown.ts",
     "./blobs": "./src/blobs.ts",
     "./file-transfer": "./src/file-transfer.ts",
+    "./text-content": "./src/contracts/text-content.ts",
+    "./upload-content-type": "./src/contracts/upload-content-type.ts",
     "./ui-build": "./src/ui-build.ts",
     "./skill-source": "./src/skill-source.ts",
     "./workerd": "./src/workerd.ts",

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An agent that reads a stored TOML file gets base64 bytes instead of its text."
+}

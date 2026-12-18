@@ -36,7 +36,7 @@ Last reviewed: 2026-12-12, sync of upstream export `39fbe4c1b` (betas 84–89).
 
 ## Product features only in the fork
 
-- **File handles / user content**: `ctx.blobs`, signed upload/download links, `/api/file-links/*`, `executor files get|put`, MCP file resources (`executor-file://`), Files page and preview drawer (PDF, Markdown, images, CSV/TSV, Excel, HTML, audio/video), retention settings, hosted `file-handle-expiry` job (every 10 min).
+- **File handles / user content**: `ctx.blobs`, signed upload/download links, `/api/file-links/*`, `executor files get|put`, MCP file resources (`executor-file://`), Files page and preview drawer (PDF, Markdown, images, CSV/TSV, Excel, HTML, audio/video, highlighted JSON/YAML/TOML with indented JSON; `sdk/text-content` decides what both the preview and `resources/read` treat as text, and `sdk/upload-content-type` what `files put` infers), retention settings, hosted `file-handle-expiry` job (every 10 min).
 - **Task insights**: task and run IDs through MCP calls, argument/response recording with credential masking, admin Tasks view, Home usage insights. Kept (decided 2026-12-09): upstream's tool-call log and Activity page run side by side but lack task IDs, arguments, responses and schedule or workflow calls. See "Task and usage insights store" below.
 - **Organization MCP URLs**: `/org/<handle>/mcp` with OAuth discovery, grants and pinned-organization consent. Upstream retired per-app MCP pass-through; the fork followed that on 2026-12-09.
 - **Self-host**: multiple organizations, ownership transfer, publishing apps to the host's own catalog beside the upstream registry, serving the checkout's built apps framework, update notices from fork releases.

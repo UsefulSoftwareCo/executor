@@ -1,0 +1,4 @@
+{
+  "fails": "json-formatted",
+  "why": "The JSON preview offers no Raw view, so the file cannot be seen as it was stored."
+}

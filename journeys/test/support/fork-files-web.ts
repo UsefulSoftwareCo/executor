@@ -111,11 +111,11 @@ export const fileOf = (person: HostedVisitor, text: string) =>
     }),
   );
 
-export const putOverApi = (person: HostedVisitor, text: string) =>
+export const putOverApi = (person: HostedVisitor, text: string, contentType = "text/plain") =>
   call(
     person,
     HttpClientRequest.put(`${organizationUrl(person)}/files`).pipe(
-      HttpClientRequest.setHeader("x-executor-content-type", "text/plain"),
+      HttpClientRequest.setHeader("x-executor-content-type", contentType),
       HttpClientRequest.bodyText(text, "application/octet-stream"),
     ),
   ).pipe(
