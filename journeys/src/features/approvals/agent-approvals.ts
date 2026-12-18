@@ -80,6 +80,13 @@ export const feature: Feature = {
       surfaces: ["mcp"],
     },
     {
+      id: "client-approvals-keep-events",
+      outcome: "works",
+      observed: "With approvals in the client, the client can still list the events its apps emit.",
+      proof: "The event list answers instead of refusing the protocol version.",
+      surfaces: ["mcp"],
+    },
+    {
       id: "resume-unavailable",
       outcome: "refuses",
       observed:

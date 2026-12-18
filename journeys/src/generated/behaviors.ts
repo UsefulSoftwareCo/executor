@@ -53,6 +53,7 @@ export const behaviorIds = [
   "approvals.agent-approvals/api-resume",
   "approvals.agent-approvals/approve-in-browser",
   "approvals.agent-approvals/cannot-open",
+  "approvals.agent-approvals/client-approvals-keep-events",
   "approvals.agent-approvals/client-confirms",
   "approvals.agent-approvals/decline",
   "approvals.agent-approvals/remember-approval",

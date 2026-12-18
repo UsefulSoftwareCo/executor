@@ -20,11 +20,11 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `tools`         | 33        | 2    | 26           | 4         | 1       |
 | `skills`        | 12        | 2    | 9            | 0         | 1       |
 | `automation`    | 28        | 0    | 22           | 3         | 3       |
-| `approvals`     | 13        | 0    | 11           | 0         | 2       |
+| `approvals`     | 14        | 0    | 11           | 1         | 2       |
 | `connections`   | 21        | 0    | 16           | 0         | 5       |
 | `activity`      | 8         | 0    | 7            | 0         | 1       |
 | `desktop`       | 34        | 0    | 0            | 0         | 34      |
-| all             | 406       | 14   | 247          | 24        | 121     |
+| all             | 407       | 14   | 247          | 25        | 121     |
 
 ## Entrypoints
 
@@ -796,6 +796,7 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `approvals.agent-approvals/decline` (works; local-web, cloud-web, self-host-web, cli, mcp): journey `agent-approvals.answer-cli (cli)`, `agent-approvals.answer-mcp (mcp)`, `agent-approvals.browser-decline (local-web)`, `hosted-agent-approvals.decline-cloud (cloud-web)`, `hosted-agent-approvals.decline-self-host (self-host-web)`
 - `approvals.agent-approvals/answer-through-agent` (works; cli, mcp): journey `agent-approvals.answer-cli (cli)`, `agent-approvals.answer-mcp (mcp)`
 - `approvals.agent-approvals/client-confirms` (works; mcp): journey `agent-approvals.client-confirms (mcp)`
+- `approvals.agent-approvals/client-approvals-keep-events` (works; mcp): test `local-mcp-native-events.client-approvals-list-events`
 - `approvals.agent-approvals/resume-unavailable` (refuses; cli, mcp): journey `agent-approvals.resume-refused-cli (cli)`, `agent-approvals.resume-refused-mcp (mcp)`
 - `approvals.agent-approvals/cannot-open` (refuses; local-web, cloud-web, self-host-web): journey `agent-approvals.cannot-open (local-web)`, `hosted-agent-approvals.unknown-cloud (cloud-web)`, `hosted-agent-approvals.unknown-self-host (self-host-web)`
 - `approvals.agent-approvals/api-resume` (works; local-api): journey `api-runtime.resume-local (local-api)`

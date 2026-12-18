@@ -163,6 +163,10 @@ const protocols = [
   McpProtocol.v2025_03_26,
 ] as const;
 const nativeProtocols = [McpProtocol.v2025_11_25, McpProtocol.v2025_06_18] as const;
+const eventsMethods = new Set(["events/list", "events/subscribe", "events/unsubscribe"]);
+const answersEventsApart = (request: HttpServerRequest.HttpServerRequest) =>
+  request.headers["mcp-protocol-version"] === "2026-07-28" &&
+  eventsMethods.has(request.headers["mcp-method"] ?? "");
 
 const callerIdentity = (product: string, mode: Exclude<ElicitationMode, "browser">) =>
   JSON.stringify([product, mode]);
@@ -547,6 +551,9 @@ export const makeMcp = (options: McpOptions) =>
       return toolModeOf.pipe(
         Effect.flatMap((mode) => Effect.annotateCurrentSpan("executor.mcp.tool_mode", mode)),
         Effect.andThen(options.mode),
+        Effect.map((mode) =>
+          mode === "native" && answersEventsApart(request) ? ("automatic" as const) : mode,
+        ),
         Effect.flatMap((mode) =>
           partition === undefined
             ? Match.value(mode).pipe(
