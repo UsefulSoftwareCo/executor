@@ -12,9 +12,23 @@ import {
 import { Argument, Command, Flag } from "effect/cli";
 import { McpWhoami } from "@executor-js/mcp-auth/grants";
 import { hostedExecutorOrigin } from "@executor-js/sdk/core";
-import { ToolInputInvalid, ToolsSignInRequired } from "./client-error.ts";
-import { hostFlag, namedHost, toolsTarget, type LocalServer } from "./implementation/hosts.ts";
-import { logout, toolsLogin } from "./implementation/node-auth.ts";
+import { ToolInputInvalid } from "./client-error.ts";
+import {
+  hostFlag,
+  profileFlag,
+  requiredHost,
+  targetFlags,
+  toolsTarget,
+  type LocalServer,
+  type TargetFlags,
+} from "./implementation/hosts.ts";
+import {
+  listProfiles,
+  logout,
+  ProfileName,
+  switchProfile,
+  toolsLogin,
+} from "./implementation/node-auth.ts";
 import { saveContentFiles } from "./implementation/tool-files.ts";
 
 const toolsClient = Effect.promise(() => import("./implementation/tools-client.ts"));
@@ -71,7 +85,7 @@ export const toolCommands = <E, R>(
   localServer?: Effect.Effect<LocalServer, E, R>,
 ) => {
   const run = (
-    host: Option.Option<string>,
+    host: TargetFlags,
     tool: string,
     input: Record<string, unknown>,
     options: { readonly resumed?: string; readonly files?: Option.Option<string> } = {},
@@ -81,10 +95,10 @@ export const toolCommands = <E, R>(
       const { callTool, printJson } = yield* toolsClient;
       const { pausedSession, recordPause } = yield* pausedCalls;
       const { resumed, files = Option.none() } = options;
-      const session =
-        resumed === undefined ? Option.none() : yield* pausedSession(target.host, resumed);
+      const key = target.sessionKey ?? target.host;
+      const session = resumed === undefined ? Option.none() : yield* pausedSession(key, resumed);
       const result = yield* callTool(target, tool, input, Option.getOrUndefined(session));
-      yield* recordPause(target.host, result.value, result.session, resumed);
+      yield* recordPause(key, result.value, result.session, resumed);
       yield* printJson(yield* saveContentFiles(result.value, result.content, files));
     });
   const loginHost = Flag.String("host").pipe(
@@ -95,20 +109,33 @@ export const toolCommands = <E, R>(
     Flag.withDefault(hostedExecutorOrigin),
   );
   return [
-    Command.make("login", { host: loginHost }).pipe(
+    Command.make("login", {
+      host: loginHost,
+      profile: profileFlag.pipe(
+        Flag.withDescription(
+          "Profile to save and activate. Defaults to EXECUTOR_PROFILE, then default. Signing in again replaces only this profile.",
+        ),
+      ),
+    }).pipe(
       Command.withDescription(
         "Sign in to a host, with a code approved in any browser. The tool commands, executor mcp and executor apps all use this sign-in. Choose which apps it reaches and how approvals are answered on the approval page; creating, changing and deploying apps needs All apps. Later commands use this host by default",
       ),
       Command.withExamples([
         { command: "executor login", description: "Sign in to hosted Executor" },
         {
+          command: "executor login --profile work",
+          description: "Save a second sign-in on this host",
+        },
+        {
           command: "executor login --host https://executor.example.com",
           description: "Sign in to a self-hosted Executor",
         },
       ]),
-      Command.withHandler(({ host }) =>
+      Command.withHandler(({ host, profile }) =>
         Effect.gen(function* () {
-          const session = yield* toolsLogin(host, platform);
+          const name = Option.getOrElse(profile, () => "default");
+          const session = yield* toolsLogin(host, platform, name);
+          const destination = name === "default" ? host : `${host} (profile ${name})`;
           const { describeAccess, whoami } = yield* toolsClient;
           const target = {
             host,
@@ -121,40 +148,63 @@ export const toolCommands = <E, R>(
             Effect.catchTag("WhoamiUnavailable", () => Effect.succeedNone),
           );
           yield* Option.match(known, {
-            onNone: () => Console.log(`Connected to ${host}.`),
+            onNone: () => Console.log(`Connected to ${destination}.`),
             onSome: ({ organization, access, mode }) =>
               Console.log(
-                `Connected to ${host}${organization === null ? "" : ` as @${organization.slug}`}: ${describeAccess(access)}, approvals in ${mode} mode.`,
+                `Connected to ${destination}${organization === null ? "" : ` as @${organization.slug}`}: ${describeAccess(access)}, approvals in ${mode} mode.`,
               ),
           });
         }),
       ),
     ),
-    Command.make("logout", { host: hostFlag }).pipe(
-      Command.withDescription("Remove this CLI's sign-in for a host and stop using it by default"),
+    Command.make("profiles", { host: hostFlag }).pipe(
+      Command.withDescription(
+        "List saved profiles for this host and show which one is active, as JSON",
+      ),
       Command.withHandler(({ host }) =>
         Effect.gen(function* () {
-          const named = yield* namedHost(host);
-          if (Option.isNone(named)) return yield* new ToolsSignInRequired({});
-          const held = yield* logout(named.value);
+          const profiles = yield* listProfiles(yield* requiredHost(host));
+          yield* Console.log(JSON.stringify(profiles, null, 2));
+        }),
+      ),
+    ),
+    Command.make("switch", {
+      host: hostFlag,
+      name: Argument.String("name").pipe(Argument.withSchema(ProfileName)),
+    }).pipe(
+      Command.withDescription("Make a saved profile and its host the default for later commands"),
+      Command.withHandler(({ host, name }) =>
+        Effect.gen(function* () {
+          const origin = yield* requiredHost(host);
+          yield* switchProfile(origin, name);
+          yield* Console.log(`Using profile ${name} on ${origin}.`);
+        }),
+      ),
+    ),
+    Command.make("logout", targetFlags).pipe(
+      Command.withDescription("Remove only the selected profile's saved sign-in"),
+      Command.withHandler(({ origin, profile }) =>
+        Effect.gen(function* () {
+          const host = yield* requiredHost(origin);
+          const { name, removed } = yield* logout(host, profile);
+          const destination = name === "default" ? host : `${host} (profile ${name})`;
           yield* Console.log(
-            held ? `Signed out of ${named.value}.` : `Not signed in to ${named.value}.`,
+            removed ? `Signed out of ${destination}.` : `Not signed in to ${destination}.`,
           );
         }),
       ),
     ),
-    Command.make("whoami", { host: hostFlag }).pipe(
+    Command.make("whoami", { host: targetFlags }).pipe(
       Command.withDescription(
         "Print the host, its organization, what the sign-in reaches and how its approvals are answered, as JSON",
       ),
       Command.withHandler(({ host }) =>
         Effect.gen(function* () {
-          const named = yield* namedHost(host);
-          if (Option.isNone(named)) return yield* new ToolsSignInRequired({});
-          const target = yield* toolsTarget<never, never>(named, undefined, { fresh: false });
+          const target = yield* toolsTarget<never, never>(host, undefined, { fresh: false });
           const { printJson, whoami } = yield* toolsClient;
           const known = yield* whoami(target);
           yield* printJson({
+            ...(target.profile === undefined ? {} : { profile: target.profile }),
             host: target.host,
             mcp: target.url,
             ...Schema.encodeSync(McpWhoami)(known),
@@ -163,7 +213,7 @@ export const toolCommands = <E, R>(
       ),
     ),
     Command.make("search", {
-      host: hostFlag,
+      host: targetFlags,
       query: Argument.String("query").pipe(
         Argument.withDescription(
           "Words matched against tool paths, descriptions, input names, and app, account and router labels. Omit it to list a namespace",
@@ -203,7 +253,7 @@ export const toolCommands = <E, R>(
       ),
     ),
     Command.make("describe", {
-      host: hostFlag,
+      host: targetFlags,
       paths: Argument.String("path").pipe(
         Argument.withDescription("Exact tool paths from executor search, at most 20"),
         Argument.atLeast(1),
@@ -215,7 +265,7 @@ export const toolCommands = <E, R>(
       Command.withHandler(({ host, paths }) => run(host, "describe", { paths })),
     ),
     Command.make("call", {
-      host: hostFlag,
+      host: targetFlags,
       path: Argument.String("path").pipe(
         Argument.withDescription(
           "Exact tool path from executor search. Omit it to pass a JSON array of {path, input} calls as the input, which run concurrently",
@@ -271,7 +321,7 @@ export const toolCommands = <E, R>(
       ),
     ),
     Command.make("execute", {
-      host: hostFlag,
+      host: targetFlags,
       code: Flag.String("code").pipe(
         Flag.withDescription("The JavaScript program to run"),
         Flag.optional,
@@ -304,7 +354,7 @@ export const toolCommands = <E, R>(
       ),
     ),
     Command.make("resume", {
-      host: hostFlag,
+      host: targetFlags,
       requestId: Argument.String("request-id").pipe(
         Argument.withDescription("The requestId of the paused call or program"),
       ),
@@ -363,7 +413,7 @@ export const toolCommands = <E, R>(
       ),
     ),
     Command.make("skills", {
-      host: hostFlag,
+      host: targetFlags,
       app: Flag.String("app").pipe(
         Flag.withDescription("App slug. Omit it to list every visible skill"),
         Flag.optional,
@@ -400,7 +450,7 @@ export const toolCommands = <E, R>(
         ),
       ),
     ),
-    Command.make("mcp", { host: hostFlag }).pipe(
+    Command.make("mcp", { host: targetFlags }).pipe(
       Command.withDescription(
         "Serve the resolved host's MCP endpoint over stdio, with this CLI's sign-in, for MCP clients such as `claude mcp add executor -- executor mcp`",
       ),

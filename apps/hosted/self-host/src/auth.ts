@@ -81,7 +81,7 @@ export const selfHostAuth = Effect.gen(function* () {
           }),
         catch: () => new AuthenticationUnavailable(),
       })
-        .pipe(Effect.flatMap(sessionPrincipal))
+        .pipe(Effect.flatMap((session) => sessionPrincipal(session, headers)))
         .pipe(Effect.withSpan("auth.current")),
     organization: (reference) => lookupOrganization(context.adapter, reference),
     organizationSlug: (headers, organizationId) =>

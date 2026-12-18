@@ -1,15 +1,14 @@
-import { useCallback } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text } from "react-native";
 import { router } from "expo-router";
 import { apps } from "../../implementation/api.ts";
-import { type Workspace } from "../../implementation/session.tsx";
+import { useSession } from "../../implementation/session.tsx";
 import { useCloud } from "../../implementation/use-cloud.ts";
 import { Placeholder } from "../../implementation/placeholder.tsx";
 import { colors } from "../../implementation/colors.ts";
 
 export default function Apps() {
-  const read = useCallback((workspace: Workspace) => apps(workspace.organization), []);
-  const { loaded, refreshing, refresh } = useCloud(read);
+  const { workspace } = useSession();
+  const { loaded, refreshing, refresh } = useCloud(apps);
 
   if (loaded.kind !== "ready")
     return <Placeholder loading={loaded.kind === "loading"} onRetry={() => void refresh()} />;
@@ -31,10 +30,10 @@ export default function Apps() {
           disabled={url === null}
           style={styles.row}
           onPress={() => {
-            if (url !== null)
+            if (url !== null && workspace)
               router.push({
                 pathname: "/open/[app]",
-                params: { app: app.id, url, name: app.name },
+                params: { app: app.id, grant: workspace.id },
               });
           }}
         >

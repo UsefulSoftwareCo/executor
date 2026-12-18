@@ -313,6 +313,7 @@ const desktop = Effect.gen(function* () {
       hostedServers,
       localRunning: () => localRunning,
       prompt: accounts.prompt,
+      chooseAccount: accounts.chooseAccount,
       askToRunLocally: accounts.askToRunLocally,
       signIn: accounts.signInForLink,
     });

@@ -333,7 +333,7 @@ export const makeInstalledApps = (options: {
     const appPreload = path.join(__dirname, "preload-app.cjs");
 
     const connections = new Map<string, Connected>();
-    const problems = new Map<string, "signed-out">();
+    const signedOut = new Set<string>();
     const hosts = new Map<string, { readonly label: string | undefined; readonly host: string }>();
     const stateWindows = new Map<string, BrowserWindow>();
     const showing = new WeakSet<BrowserWindow>();
@@ -367,7 +367,7 @@ export const makeInstalledApps = (options: {
     const connectedTo = (server: string) =>
       Effect.suspend(() => {
         const found = connections.get(server);
-        if (problems.has(server)) return Effect.fail(new AppUnavailable({ reason: "signed-out" }));
+        if (signedOut.has(server)) return Effect.fail(new AppUnavailable({ reason: "signed-out" }));
         return found === undefined
           ? Effect.fail(new AppUnavailable({ reason: "offline" }))
           : Effect.succeed(found);
@@ -1322,7 +1322,7 @@ export const makeInstalledApps = (options: {
       Effect.gen(function* () {
         const { server, app } = target;
         const show = target.hidden !== true;
-        if (!connections.has(server) && !problems.has(server) && local === undefined) {
+        if (!connections.has(server) && !signedOut.has(server) && local === undefined) {
           const record = yield* store.get(server, app);
           if (Option.isNone(record)) return yield* new DesktopUnavailable();
           if (server === lastLocal) return yield* new AppUnavailable({ reason: "offline" });
@@ -2196,15 +2196,20 @@ export const makeInstalledApps = (options: {
       if (previous !== undefined) endServerApps(connection.server);
       connections.set(connection.server, connected);
       hosts.set(connection.server, { label: connection.label, host: connection.host });
-      problems.delete(connection.server);
+      signedOut.delete(connection.server);
       options.changed();
       return connected;
     };
 
-    const disconnect = (server: string, problem?: "signed-out") => {
+    const disconnect = (server: string, account?: Pick<ServerConnection, "label" | "host">) => {
       connections.delete(server);
-      if (problem === undefined) problems.delete(server);
-      else problems.set(server, problem);
+      if (account === undefined) {
+        signedOut.delete(server);
+        hosts.delete(server);
+      } else {
+        signedOut.add(server);
+        hosts.set(server, account);
+      }
       const apps = endServerApps(server);
       if (apps.length > 0)
         fork(

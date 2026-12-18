@@ -23,8 +23,15 @@ phone. The URL scheme is the bundle identifier: Executor Cloud accepts native OA
 
 The app registers a public OAuth client for each install and signs in with the authorization code
 flow and PKCE in a browser sheet, asking for `executor offline_access` on the `https://api.executor.sh/api`
-resource. The grant is bound to the organization chosen on the consent page. Tokens stay in the
-keychain; the refresh token rotates.
+resource. In **Accounts**, add another sign-in, switch, or sign out of an individual account.
+Each user and organization pair has a separate grant in the keychain. Refresh tokens rotate.
+The first launch after upgrading keeps the original sign-in. Signing out of the current account
+returns to the account list so you can explicitly choose the next one.
+
+App pages open only for the grant that launched them. Approval links include the expected user
+and organization IDs for the dashboard to check before showing the review. Notification taps
+must include `userId` and `organization` matching the active account and either `kind: "app"` with
+an `app` ID or `kind: "approval"` with a `run` ID. Other payloads are ignored.
 
 ## Personal team builds
 

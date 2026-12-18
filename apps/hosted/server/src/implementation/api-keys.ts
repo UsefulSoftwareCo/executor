@@ -2,7 +2,7 @@ import { apiKey } from "@better-auth/api-key";
 import type { GenericEndpointContext } from "@better-auth/core";
 import { fullAuthority } from "@executor-js/authorization";
 import { authCall } from "@executor-js/mcp-auth/oauth";
-import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import { APIError, getSessionFromCtx } from "better-auth/api";
 import { Effect, Option, Redacted, Schema } from "effect";
 import { ApiKeyId, ApiKeyMetadata, CreateApiKey, managedKeyName } from "../contracts/api-keys.ts";
 import { OrganizationId } from "../contracts/organization.ts";
@@ -18,7 +18,7 @@ export const apiKeys = apiKey({
 });
 
 const KeyMetadata = Schema.NullOr(ApiKeyMetadata);
-export const apiKeyManagement = createAuthMiddleware(async (ctx) => {
+export const apiKeyManagement = async (ctx: GenericEndpointContext) => {
   if (!ctx.path?.startsWith("/api-key/") || ctx.request === undefined) return;
   if (ctx.headers?.has("authorization")) throw new APIError("FORBIDDEN");
   if (ctx.method !== "GET" && ctx.headers?.get("origin") !== new URL(ctx.context.baseURL).origin)
@@ -50,7 +50,7 @@ export const apiKeyManagement = createAuthMiddleware(async (ctx) => {
   }
   if (!["/api-key/create", "/api-key/list", "/api-key/get", "/api-key/delete"].includes(ctx.path))
     throw new APIError("NOT_FOUND");
-});
+};
 
 const identity = (
   ctx: GenericEndpointContext,

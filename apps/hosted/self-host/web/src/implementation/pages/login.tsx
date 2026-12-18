@@ -3,6 +3,7 @@ import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
 import { AuthFailed, sessionAtom } from "@executor-js/hosted-web/contracts/auth";
 import {
   ContinueAfterSignIn,
+  SavedSignIns,
   ContinueToSetup,
   LoginLegalFooter,
   type LoginProps,
@@ -93,6 +94,7 @@ export function SelfHostLoginPage({ redirect, error: callbackError }: LoginProps
         <h1 className="text-[22px] font-semibold tracking-[-0.035em] leading-[1.35] [&>span]:text-muted-foreground [&>span]:text-[13px] [&>span]:font-mono [&>span]:font-normal [&>span]:ml-[8px] [&>span]:align-middle">
           {setup ? "Set up Executor" : registration ? "Join Executor" : "Sign in to Executor"}
         </h1>
+        {!setup && <SavedSignIns redirect={redirect} />}
         {setup && <p>Create your administrator account and organization.</p>}
         <form
           className="settings-form [&_h2]:text-[15px] [&_h2]:font-medium flex flex-col gap-4 w-full max-w-100 mt-7 [&_label]:flex [&_label]:flex-col [&_label]:gap-1.5 [&_label]:text-[13px]"

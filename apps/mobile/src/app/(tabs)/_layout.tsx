@@ -1,26 +1,31 @@
 import { Tabs } from "expo-router";
-import { Pressable, Text } from "react-native";
+import { Text, View } from "react-native";
 import { useSession } from "../../implementation/session.tsx";
 import { colors } from "../../implementation/colors.ts";
 
 export default function TabsLayout() {
-  const { signOut } = useSession();
+  const { workspace } = useSession();
+  if (!workspace) return null;
   return (
     <Tabs
+      key={workspace.id}
       screenOptions={{
-        headerRight: () => (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => void signOut()}
-            style={{ paddingHorizontal: 16 }}
-          >
-            <Text style={{ fontSize: 17, color: colors.link }}>Sign out</Text>
-          </Pressable>
+        headerTitle: ({ children }) => (
+          <View style={{ alignItems: "center" }}>
+            <Text style={{ fontSize: 17, fontWeight: "600", color: colors.text }}>{children}</Text>
+            <Text numberOfLines={1} style={{ fontSize: 13, color: colors.secondaryText }}>
+              {workspace.email || workspace.userId} · {workspace.slug}
+            </Text>
+          </View>
         ),
       }}
     >
-      <Tabs.Screen name="index" options={{ title: "Scheduled approvals" }} />
+      <Tabs.Screen
+        name="index"
+        options={{ title: "Scheduled approvals", tabBarLabel: "Approvals" }}
+      />
       <Tabs.Screen name="apps" options={{ title: "Apps" }} />
+      <Tabs.Screen name="accounts" options={{ title: "Accounts" }} />
     </Tabs>
   );
 }

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Matching only the organization replaces one user's grant when a second member of the same organization signs in. The first member must still be listed and selectable."
+}

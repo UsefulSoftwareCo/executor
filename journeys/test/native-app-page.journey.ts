@@ -104,6 +104,25 @@ for (const declaration of [open.selfHost, open.cloud])
     Effect.gen(function* () {
       const app = yield* addAppWithPage(hosted, "Notes");
       const token = yield* signInClient(web, hosted, client);
+      const identity = yield* api.request("GET", "/api/context/identity", {
+        credential: token.credential,
+        opaqueIds: [{ field: "userId", because: "The account has a unique ID on each run." }],
+      });
+      yield* answers(identity, 200);
+      const person = yield* decoded(
+        identity,
+        Schema.Struct({
+          userId: Schema.NonEmptyString,
+          email: Schema.String,
+          organization: Schema.String,
+        }),
+      );
+      expect(person.email).toBe(hosted.email);
+      expect(person.organization).toBe(hosted.organization?.id);
+      yield* answers(
+        yield* api.request("GET", "/api/context/identity", { credential: "journey" }),
+        403,
+      );
       const bookmark = yield* appAddress(api, app.id, token.credential);
       const hands = signInRequest(hosted);
       const phone = yield* web.webView({ name: "phone", hands });

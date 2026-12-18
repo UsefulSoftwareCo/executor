@@ -125,6 +125,8 @@ export const journeys: ReadonlyArray<Journey> = [
   cliSignIn.logoutCloud,
   cliSignIn.wrongCodeSelfHost,
   cliSignIn.wrongCodeCloud,
+  webSignIn.switchSelfHost,
+  webSignIn.switchCloud,
   webSignIn.passwordSelfHost,
   webSignIn.emailCodeCloud,
   webSignIn.signOutSelfHost,

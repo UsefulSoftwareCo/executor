@@ -37,6 +37,7 @@ cli executor execute  tools.execute
 cli executor login  sign-in.cli-sign-in
 cli executor logout  sign-in.cli-sign-in
 cli executor mcp  connections.stdio
+cli executor profiles  sign-in.cli-sign-in
 cli executor resume  approvals.agent-approvals
 cli executor search  tools.find-and-call
 cli executor serve  local.background-server
@@ -51,6 +52,7 @@ cli executor service status  local.background-server
 cli executor service stop  local.background-server
 cli executor service unset  local.background-server
 cli executor skills  skills.read-skills
+cli executor switch  sign-in.cli-sign-in
 cli executor upgrade  install.upgrade
 cli executor whoami  sign-in.cli-sign-in
 http cloud * /*  not a feature, internal: The edge host's fallback, which redirects Executor v1 addresses to their new place or answers not found.
@@ -114,6 +116,7 @@ http cloud GET /api/auth/callback/:provider  not a feature, protocol: The edge h
 http cloud GET /api/auth/organization/list  organizations.switch-organization
 http cloud GET /api/catalog  apps.add-from-catalog
 http cloud GET /api/context  sign-in.cli-sign-in
+http cloud GET /api/context/identity  apps.app-ui
 http cloud GET /api/entry  sign-in.web-sign-in
 http cloud GET /api/mcp/approvals/:requestId  approvals.agent-approvals
 http cloud GET /api/oauth/callback  accounts.connect-oauth
@@ -636,6 +639,7 @@ http self-host GET /api  not a feature, discovery: OAuth metadata an MCP or API 
 http self-host GET /api/*  not a feature, internal: An app's own host refuses Executor's paths so an app page cannot reach the product's API.
 http self-host GET /api/catalog  apps.add-from-catalog
 http self-host GET /api/context  sign-in.cli-sign-in
+http self-host GET /api/context/identity  apps.app-ui
 http self-host GET /api/mcp/approvals/:requestId  approvals.agent-approvals
 http self-host GET /api/oauth/callback  accounts.connect-oauth
 http self-host GET /api/organizations/:organization/access  organizations.switch-organization

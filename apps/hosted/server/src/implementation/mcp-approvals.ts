@@ -1,3 +1,4 @@
+import { viewerChangedHeader, viewerHeader } from "@executor-js/dashboard-start/document-api";
 import { CurrentPolicy } from "../contracts/authorization.ts";
 import { grantAuthorization } from "@executor-js/mcp-auth";
 import { checkInvocationAccounts } from "./access.ts";
@@ -38,6 +39,9 @@ const browserAccess = Effect.gen(function* () {
   );
   headers.set("origin", auth.origin);
   const access = yield* auth.browserGrant(headers, query.grantId);
+  const viewer = headers.get(viewerHeader);
+  if (viewer !== null && viewer !== access.userId)
+    return HttpServerResponse.empty({ status: 403, headers: { [viewerChangedHeader]: "1" } });
   const address = yield* Schema.decodeUnknownEffect(BrowserApprovalAddress)({
     sessionId: query.sessionId,
     requestId: url.pathname.split("/").at(-1),

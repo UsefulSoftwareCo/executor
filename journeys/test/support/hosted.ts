@@ -21,6 +21,16 @@ export const openSignedIn = (web: Web, person: HostedPerson, path = appsPath(per
     await page.goto(`${person.url}${path}`);
   });
 
+export const saveSignIn = (web: Web, person: HostedPerson) =>
+  Effect.gen(function* () {
+    yield* openSignedIn(web, person);
+    yield* web.act("save this sign-in and add another account", async (page) => {
+      await page.getByRole("button", { name: /^Account: /u }).click();
+      await page.getByRole("menuitem", { name: "Add account" }).click();
+      await page.getByRole("button", { name: person.email, exact: true }).waitFor();
+    });
+  });
+
 export const signInWithPassword = (web: Web, person: HostedPerson) =>
   Effect.gen(function* () {
     yield* web.act("open the sign-in page", (page) => page.goto(person.url));

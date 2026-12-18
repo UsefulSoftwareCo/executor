@@ -15,7 +15,7 @@ import { Linked } from "./support/approvals.ts";
 import { answerConsent } from "./support/authorize.ts";
 import { chooseTools } from "./support/connections.ts";
 import { storedConnections } from "./support/hosted-connections.ts";
-import { openSignedIn } from "./support/hosted.ts";
+import { openSignedIn, saveSignIn } from "./support/hosted.ts";
 import { createOrganization } from "./support/people.ts";
 import { addNotebook } from "./support/hosted-notebook.ts";
 
@@ -28,10 +28,14 @@ journey(connectCloud, ({ client, hosted, web }) =>
   Effect.gen(function* () {
     yield* addNotebook(hosted, { name: "Notebook", deploy: true, accounts: "none" });
     yield* createOrganization(hosted, `Second ${hosted.unique}`, `second-${hosted.unique}`);
-    yield* openSignedIn(web, hosted, pathOf(yield* client.authorizationUrl()));
-    yield* web.act("see the client's sign-in", (page) =>
-      page.getByRole("heading", { level: 1, name: "Connect to Executor" }).waitFor(),
-    );
+    const member = yield* hosted.invitee(yield* hosted.invite("member"), { join: true });
+    yield* saveSignIn(web, hosted);
+    yield* openSignedIn(web, member, pathOf(yield* client.authorizationUrl()));
+    yield* web.act("choose the owner on the client's sign-in", async (page) => {
+      await page.getByRole("button", { name: `Account: ${member.email}`, exact: true }).click();
+      await page.getByRole("menuitem", { name: hosted.email, exact: true }).click();
+      await page.getByRole("button", { name: `Account: ${hosted.email}`, exact: true }).waitFor();
+    });
     yield* web.act("choose the team that has Notebook", async (page) => {
       await page.getByRole("combobox", { name: "Organization" }).click();
       await page.getByRole("option", { name: `Lab ${hosted.unique}` }).click();

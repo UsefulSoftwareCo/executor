@@ -2,11 +2,12 @@ diff --git a/scripts/typecheck.ts b/scripts/typecheck.ts
 index a45afe3990..ab67d5a95e 100644
 --- a/scripts/typecheck.ts
 +++ b/scripts/typecheck.ts
-@@ -55,7 +55,6 @@ const projects: ReadonlyArray<Project> = [
+@@ -55,8 +55,7 @@ const projects: ReadonlyArray<Project> = [
    { path: "apps/local/web" },
    { path: "apps/marketing" },
    { path: "scripts/releases" },
 -  { path: "apps/docs" },
    { path: "apps/mobile" },
+   { path: "apps/mobile/test" },
  ];
  

@@ -69,6 +69,7 @@ const checkAgain = (message: string, refresh: () => void) => (
 );
 
 const appUi = (
+  app: App["id"],
   result: Atom.Type<ReturnType<typeof appUiLocationAtom>>,
   refresh: () => void,
 ): DesktopAppUi => {
@@ -85,7 +86,11 @@ const appUi = (
       status: "ready",
       browserOpen: (
         <Button variant="outline" asChild>
-          <a href={location.url} target="_blank" rel="noopener noreferrer">
+          <a
+            href={`/app-auth?${new URLSearchParams({ app, open: location.url })}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             Open app
           </a>
         </Button>
@@ -141,7 +146,7 @@ function DeployedOpenAppAction({
           ? undefined
           : { name: app.name, organization: id, ...(name === undefined ? {} : { team: name }) }
       }
-      ui={appUi(result, refresh)}
+      ui={appUi(app.id, result, refresh)}
     />
   );
 }

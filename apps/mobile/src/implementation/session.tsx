@@ -1,58 +1,59 @@
-import type { OrganizationId } from "@executor-js/hosted-server/organization";
-import { Effect, Option } from "effect";
-import { createContext, type ReactNode, use, useCallback, useEffect, useState } from "react";
-import { context } from "./api.ts";
-import { savedSession, signIn, signOut } from "./auth.ts";
-
-export type Workspace = { readonly organization: OrganizationId; readonly slug: string };
+import { Effect } from "effect";
+import {
+  createContext,
+  type ReactNode,
+  use,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { accounts } from "./api.ts";
+import { signIn } from "./auth.ts";
+import type { Accounts, Workspace } from "./identities.ts";
 
 type State =
-  | { readonly kind: "loading" }
-  | { readonly kind: "signed-out"; readonly failed: boolean }
-  | { readonly kind: "signed-in"; readonly workspace: Workspace }
-  | { readonly kind: "unavailable" }
-  | { readonly kind: "broken" };
+  | { readonly kind: "loading" | "unavailable" | "broken" }
+  | { readonly kind: "ready"; readonly accounts: Accounts };
 
 type Session = {
   readonly state: State;
-  readonly signIn: () => Promise<void>;
-  readonly signOut: () => Promise<void>;
-  readonly expired: () => void;
+  readonly workspace: Workspace | null;
+  readonly busy: boolean;
+  readonly error: string | null;
+  readonly signIn: () => void;
+  readonly select: (id: string) => void;
+  readonly signOut: (id: string) => void;
+  readonly expired: (id: string) => void;
   readonly retry: () => void;
 };
 
 const SessionContext = createContext<Session | null>(null);
 
-const broken: State = { kind: "broken" };
-
-const load = Effect.gen(function* () {
-  const saved = yield* savedSession;
-  if (Option.isNone(saved)) return { kind: "signed-out", failed: false } as const;
-  const found = yield* context.pipe(
-    Effect.map((value) => ({
-      kind: "signed-in" as const,
-      workspace: { organization: value.organization, slug: value.slug },
-    })),
-    Effect.catchTag("SignedOut", () =>
-      signOut.pipe(Effect.as({ kind: "signed-out" as const, failed: false })),
-    ),
-    Effect.orElseSucceed(() => ({ kind: "unavailable" as const })),
-  );
-  return found;
-}).pipe(Effect.catchCause(() => Effect.succeed(broken)));
-
-const forget = signOut.pipe(
-  Effect.as<State>({ kind: "signed-out", failed: false }),
-  Effect.catchCause(() => Effect.succeed(broken)),
+const restore = accounts.restore.pipe(
+  Effect.map((accounts): State => ({ kind: "ready", accounts })),
+  Effect.catchTag("CloudUnavailable", () => Effect.succeed<State>({ kind: "unavailable" })),
+  Effect.catchCause(() => Effect.succeed<State>({ kind: "broken" })),
 );
+
+const add = signIn.pipe(Effect.flatMap(accounts.add));
+type Operation = typeof add;
 
 export const SessionProvider = ({ children }: { readonly children: ReactNode }) => {
   const [state, setState] = useState<State>({ kind: "loading" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const pending = useRef(false);
+  const workspace = state.kind === "ready" ? state.accounts.active : null;
   const [attempt, setAttempt] = useState(0);
-
+  const retry = useCallback(() => {
+    setState({ kind: "loading" });
+    setError(null);
+    setAttempt((value) => value + 1);
+  }, []);
   useEffect(() => {
     let current = true;
-    void Effect.runPromise(load).then((next) => {
+    void Effect.runPromise(restore).then((next) => {
       if (current) setState(next);
     });
     return () => {
@@ -60,45 +61,70 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
     };
   }, [attempt]);
 
-  const start = useCallback(async () => {
-    const outcome = await Effect.runPromise(
-      signIn.pipe(
-        Effect.as("signed-in" as const),
-        Effect.catchTag("SignInFailed", (error) =>
-          Effect.succeed(
-            error.reason === "cancelled" ? ("cancelled" as const) : ("failed" as const),
-          ),
-        ),
-        Effect.catchCause(() => Effect.succeed("broken" as const)),
+  const run = useCallback((operation: Operation, selected?: string) => {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setError(null);
+    void Effect.runPromise(
+      operation.pipe(
+        Effect.match({
+          onSuccess: (accounts) => {
+            setState({ kind: "ready", accounts });
+            if (selected && accounts.active?.id !== selected)
+              setError("This sign-in expired. Add the account again.");
+          },
+          onFailure: (error) => {
+            switch (error._tag) {
+              case "StorageFailure":
+                setState({ kind: "broken" });
+                return;
+              case "CloudUnavailable":
+                setError("Executor Cloud can't be reached right now.");
+                return;
+              case "SignInFailed":
+                if (error.reason === "cancelled") return;
+                break;
+            }
+            setError("Sign-in didn't finish. Try again.");
+          },
+        }),
       ),
+    )
+      .catch(() => setState({ kind: "broken" }))
+      .finally(() => {
+        pending.current = false;
+        setBusy(false);
+      });
+  }, []);
+
+  const expired = useCallback((id: string) => {
+    void Effect.runPromise(accounts.forget(id)).then(
+      (accounts) => {
+        setState((current) =>
+          current.kind === "ready" && current.accounts.active?.id === id
+            ? { kind: "ready", accounts }
+            : current,
+        );
+      },
+      () => setState({ kind: "broken" }),
     );
-    if (outcome === "broken") {
-      setState(broken);
-      return;
-    }
-    if (outcome !== "signed-in") {
-      setState({ kind: "signed-out", failed: outcome === "failed" });
-      return;
-    }
-    setState({ kind: "loading" });
-    setAttempt((value) => value + 1);
-  }, []);
-
-  const end = useCallback(async () => {
-    setState(await Effect.runPromise(forget));
-  }, []);
-
-  const expired = useCallback(() => {
-    void Effect.runPromise(forget).then(setState);
-  }, []);
-
-  const retry = useCallback(() => {
-    setState({ kind: "loading" });
-    setAttempt((value) => value + 1);
   }, []);
 
   return (
-    <SessionContext value={{ state, signIn: start, signOut: end, expired, retry }}>
+    <SessionContext
+      value={{
+        state,
+        workspace,
+        busy,
+        error,
+        signIn: () => run(add),
+        signOut: (id) => run(accounts.signOut(id)),
+        select: (id) => run(accounts.select(id), id),
+        expired,
+        retry,
+      }}
+    >
       {children}
     </SessionContext>
   );

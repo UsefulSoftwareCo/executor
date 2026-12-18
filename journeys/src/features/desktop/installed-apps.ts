@@ -47,6 +47,15 @@ export const feature: Feature = {
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {
+      id: "choose-account-for-link",
+      outcome: "works",
+      observed:
+        "An install link for a team with several accounts on this computer asks which email to use.",
+      proof:
+        "Choosing an account installs or opens the app only for that person. Cancelling opens nothing.",
+      surfaces: ["desktop"],
+    },
+    {
       id: "link-needs-sign-in",
       outcome: "works",
       observed:

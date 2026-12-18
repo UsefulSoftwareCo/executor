@@ -5,13 +5,13 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | Surface         | Behaviors | With a journey | Blocked | Without |
 | --------------- | --------- | -------------- | ------- | ------- |
 | `local-web`     | 140       | 109            | 25      | 6       |
-| `cloud-web`     | 228       | 132            | 91      | 5       |
-| `self-host-web` | 200       | 117            | 78      | 5       |
+| `cloud-web`     | 229       | 133            | 91      | 5       |
+| `self-host-web` | 201       | 118            | 78      | 5       |
 | `local-api`     | 34        | 19             | 7       | 8       |
 | `cloud-api`     | 46        | 22             | 8       | 16      |
 | `self-host-api` | 30        | 20             | 6       | 4       |
-| `desktop`       | 36        | 0              | 2       | 34      |
-| `cli`           | 79        | 62             | 13      | 4       |
+| `desktop`       | 39        | 0              | 5       | 34      |
+| `cli`           | 80        | 62             | 13      | 5       |
 | `mcp`           | 30        | 26             | 2       | 2       |
 | `docs`          | 4         | 0              | 0       | 4       |
 | `marketing`     | 11        | 0              | 1       | 10      |
@@ -369,6 +369,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `sign-in.web-sign-in/sign-out` (works): blocked: Cloud's Sign out lands on the marketing front page, whose desktop download button reads GitHub's releases API (api.github.com) from the browser; journeys refuse every request outside loopback, so the page after sign-out cannot load offline
 - `sign-in.web-sign-in/social-sign-in` (works): journey `web-sign-in.social-cloud`
 - `sign-in.web-sign-in/sso-sign-in` (works): blocked: needs a verified domain a no-network journey cannot publish: Continue with SSO finds the company's provider by the work email's domain, and Cloud accepts only a provider whose domain Better Auth has verified by a DNS TXT record on that domain (domainVerified, with domainVerification enabled, in apps/hosted/cloud/src/implementation/sso.ts); the lab's Cloud also starts no identity provider for SSO (its workos stand-in serves the v1 captured API keys, not sign-in)
+- `sign-in.web-sign-in/switch-account` (works): journey `web-sign-in.switch-cloud`
 - `skills.edit-skills/deploy-fails-after-save` (fails): journey `hosted-skills.not-live-cloud`
 - `skills.edit-skills/discard` (works): journey `hosted-skills.discard-cloud`
 - `skills.edit-skills/first-skill` (works): journey `hosted-skills.first-cloud`
@@ -572,6 +573,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `sign-in.web-sign-in/password-sign-in` (works): journey `web-sign-in.password-self-host`
 - `sign-in.web-sign-in/sign-out` (works): journey `web-sign-in.sign-out-self-host`
 - `sign-in.web-sign-in/sso-sign-in` (works): blocked: needs a stand-in SSO identity provider for self-host
+- `sign-in.web-sign-in/switch-account` (works): journey `web-sign-in.switch-self-host`
 - `skills.edit-skills/deploy-fails-after-save` (fails): journey `hosted-skills.not-live-self-host`
 - `skills.edit-skills/discard` (works): journey `hosted-skills.discard-self-host`
 - `skills.edit-skills/first-skill` (works): journey `hosted-skills.first-self-host`
@@ -721,7 +723,9 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `desktop.accounts/sign-in-times-out` (fails): none
 - `desktop.accounts/sign-in-to-cloud` (works): none
 - `desktop.accounts/sign-out-and-remove` (works): none
+- `desktop.accounts/switch-people-in-one-team` (works): blocked: No journey driver switches between Electron dashboard sessions through the desktop account menu.
 - `desktop.accounts/unencrypted-server-warning` (refuses): none
+- `desktop.accounts/wrong-person-signing-in-again` (refuses): blocked: No journey driver starts reauthentication from a signed-out Electron account and completes it in the system browser.
 - `desktop.app-permissions/grant-and-deny` (works): none
 - `desktop.app-permissions/shortcuts-in-use` (works): none
 - `desktop.app-permissions/start-at-login` (works): none
@@ -731,6 +735,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `desktop.diagnostics/export-fails` (fails): none
 - `desktop.diagnostics/show-folder` (works): none
 - `desktop.installed-apps/bad-link-refused` (refuses): none
+- `desktop.installed-apps/choose-account-for-link` (works): blocked: No journey driver opens a browser install link in Electron and chooses a desktop account.
 - `desktop.installed-apps/install-from-browser` (works): none
 - `desktop.installed-apps/install-in-desktop` (works): blocked: No journey driver runs packaged Executor on macOS and opens the installed app through Finder with Gatekeeper enabled.
 - `desktop.installed-apps/link-needs-sign-in` (works): none
@@ -815,6 +820,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `sign-in.cli-sign-in/code-approved-in-browser` (works): journey `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`
 - `sign-in.cli-sign-in/denied-code` (refuses): journey `cli-sign-in.denied-cloud`, `cli-sign-in.denied-self-host`
 - `sign-in.cli-sign-in/logout` (works): journey `cli-sign-in.logout-cloud`, `cli-sign-in.logout-self-host`
+- `sign-in.cli-sign-in/profiles` (works): none
 - `sign-in.cli-sign-in/renewal-host-failed` (fails): none
 - `sign-in.cli-sign-in/renewal-refused` (refuses): none
 - `sign-in.cli-sign-in/stays-signed-in` (works): none

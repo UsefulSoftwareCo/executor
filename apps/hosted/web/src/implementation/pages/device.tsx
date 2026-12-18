@@ -1,3 +1,4 @@
+import { CornerSessionMenu } from "../components/auth.tsx";
 import { EmptyState } from "@executor-js/ui/dashboard/empty-state";
 import { reportBrowserUsage } from "../../contracts/product-analytics.ts";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
@@ -237,6 +238,7 @@ function DeviceDecision({
         connectDisabled={!choices.ready}
         waiting={state.waiting}
       />
+      <CornerSessionMenu consent disabled={state.waiting} />
     </McpConsentLayout>
   );
 }

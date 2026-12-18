@@ -42,7 +42,11 @@ export const feature: Feature = {
         "Open an app page in a native client's web view",
         "Approve its sign-in with the client's OAuth token",
       ],
-      [orgApi("POST", "/app-sign-ins"), http("POST", "/api/context/revoke")],
+      [
+        http("GET", "/api/context/identity"),
+        orgApi("POST", "/app-sign-ins"),
+        http("POST", "/api/context/revoke"),
+      ],
     ),
     reach(
       "local-web",
@@ -73,7 +77,8 @@ export const feature: Feature = {
       id: "open-page",
       outcome: "works",
       observed: "Open app opens the app's page in a new tab, signed in as you.",
-      proof: "The app's page loads and shows data from your linked accounts.",
+      proof:
+        "The app shows data from your linked accounts, including after switching sign-ins on Cloud or self-host.",
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {
@@ -137,7 +142,7 @@ export const feature: Feature = {
       observed:
         "A native client approves an app page's sign-in with its OAuth token and loads the answer in the web view that asked.",
       proof:
-        "That web view shows the app page signed in, and another web view cannot use the answer.",
+        "The phone sees the authorizing user and team. Its web view shows the app page signed in, and another web view cannot use the answer.",
       surfaces: ["cloud-api", "self-host-api"],
     },
     {

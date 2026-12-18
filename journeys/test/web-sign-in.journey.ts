@@ -3,6 +3,8 @@ import { expect } from "@effect/vitest";
 import { Effect, Redacted } from "effect";
 import { journey, type JourneyWeb } from "../src/implementation/harness.ts";
 import {
+  switchSelfHost,
+  switchCloud,
   emailCodeCloud,
   cancelledCloud,
   socialCloud,
@@ -10,8 +12,8 @@ import {
   passwordSelfHost,
   signOutSelfHost,
 } from "../src/journeys/web-sign-in.ts";
-import { appsPath, openSignedIn } from "./support/hosted.ts";
-import { virtualAuthenticator } from "./support/people.ts";
+import { appsPath, openSignedIn, saveSignIn } from "./support/hosted.ts";
+import { signInInBrowser, virtualAuthenticator } from "./support/people.ts";
 import { denyAtGoogle, signUpAsGoogleStandInUser } from "./support/google-stand-in.ts";
 
 type JourneyAct = JourneyWeb<typeof signOutSelfHost>["act"];
@@ -164,3 +166,32 @@ journey(cancelledCloud, ({ web, hosted }) =>
     expect(still).toContain('button "Continue with Google"');
   }),
 );
+
+for (const declaration of [switchSelfHost, switchCloud])
+  journey(declaration, ({ web, hosted }) =>
+    Effect.gen(function* () {
+      const member = yield* hosted.invitee(yield* hosted.invite("member"), { join: true });
+      yield* saveSignIn(web, hosted);
+      yield* signInInBrowser(web, member, 2, appsPath(hosted));
+      yield* web.act("switch back to the original person", async (page) => {
+        await page.getByRole("button", { name: /^Account: /u }).click();
+        await Promise.all([
+          page.waitForEvent("domcontentloaded"),
+          page.getByRole("menuitem", { name: hosted.email, exact: true }).click(),
+        ]);
+        await page.getByRole("button", { name: /^Account: /u }).click();
+        await page.getByRole("menuitem", { name: member.email, exact: true }).waitFor();
+      });
+      const switched = yield* web.checkpoint("switched");
+      expect(switched).toContain("Sign out of all accounts");
+      yield* web.act("sign out of only this account and choose the second person", async (page) => {
+        await page.getByRole("menuitem", { name: "Sign out", exact: true }).click();
+        await page.getByRole("button", { name: member.email, exact: true }).click();
+        await page.getByRole("button", { name: /^Account: /u }).click();
+        await page.getByRole("menuitem", { name: "Sign out", exact: true }).waitFor();
+      });
+      const remaining = yield* web.checkpoint("remaining");
+      expect(remaining).not.toContain("Sign out of all accounts");
+      expect(remaining).not.toContain("Sign in to Executor");
+    }),
+  );

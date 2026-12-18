@@ -63,6 +63,24 @@ Pick one target (`https://api.executor.sh` for **Cloud**, or replace `https://ex
 
   `executor logout` removes **both** saved local CLI sign-ins (tools and app commands) for that host and clears the remembered default host only if it matches that target. Server-side personal access tokens stay active until revoked or expired.
 
+### Keep work and personal profiles on one host
+
+On a CLI with `executor profiles`, give each sign-in a name. Check the email in the browser before you approve each code.
+
+```sh
+executor login --profile personal
+executor login --profile work
+executor profiles
+executor switch personal
+executor whoami --profile work
+executor apps list --profile work
+executor mcp --profile work
+```
+
+An existing unnamed sign-in is called `default`. Login activates the named profile. Reusing that name replaces its sign-in. Use `executor switch work` to change the default for subsequent commands, or pass `--profile work` for one command. `EXECUTOR_PROFILE` also selects a profile for a shell or Git process. The command flag takes precedence. Unset `EXECUTOR_ACCESS_TOKEN` and `EXECUTOR_API_KEY` when selecting a profile.
+
+An MCP process keeps the profile it started with. Resume a paused command with the same profile. `executor logout --profile work` removes only that sign-in. If you remove the active profile, choose another explicitly with `executor switch personal`.
+
 ### Where sign-ins live and how the host is chosen
 
 Tool and app-management operations select a host in this order:
