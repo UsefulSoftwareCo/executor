@@ -1,12 +1,13 @@
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { failure, noCheck, type Recipe } from "../recipe.ts";
 import { pins, productId } from "../targets.ts";
-import { download, type NativePins } from "./natives.ts";
+import { download, type NativePins, sha256 } from "./natives.ts";
 
 const recipeFile = "ci/src/implementation/recipes/sources.ts";
 
 export const gitSources = productId("git-sources");
 
+const archivedLibcbor = "libcbor-0.11.0-1.src.tar.zst";
 const dugiteVersion = "3.2.3";
 const nativeVersion = "v2.53.0-4";
 export const gitSourcesArchive = `executor-git-sources-dugite-${dugiteVersion}.tar.gz`;
@@ -83,6 +84,7 @@ export const gitSourcesRecipe = (pinned: NativePins): Recipe => ({
   sources: [
     recipeFile,
     "scripts/releases/licenses/windows-git-sources.json",
+    `scripts/releases/licenses/windows/${archivedLibcbor}`,
     "scripts/releases/licenses/git-lfs-sources.json",
     "scripts/releases/licenses/git-sources.md",
     "scripts/releases/licenses/git-lfs-notices.txt",
@@ -152,10 +154,19 @@ export const gitSourcesRecipe = (pinned: NativePins): Recipe => ({
           ),
         { concurrency: 4, discard: true },
       );
-      yield* fs.makeDirectory(path.join(stage, "windows"));
+      const windowsDir = path.join(stage, "windows");
+      yield* fs.makeDirectory(windowsDir);
       yield* Effect.forEach(
         windows.sources,
-        (source) => fetch(source, path.join(stage, "windows")),
+        (source) => {
+          if (source.file !== archivedLibcbor) return fetch(source, windowsDir);
+          return Effect.gen(function* () {
+            const bytes = yield* fs.readFile(path.join(licenses, "windows", archivedLibcbor));
+            if (sha256(bytes) !== source.sha256)
+              return yield* context.fail(`${archivedLibcbor} does not match its pinned SHA-256`);
+            yield* fs.writeFile(path.join(windowsDir, archivedLibcbor), bytes);
+          });
+        },
         {
           concurrency: 6,
           discard: true,
