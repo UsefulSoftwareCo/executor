@@ -761,7 +761,7 @@ function FilePreviewContent({
                   <code className="min-w-0 flex-1 truncate font-mono text-[11px]" title={uri}>
                     {uri}
                   </code>
-                  <CopyButton code={uri} label="Copy Executor URI" />
+                  <CopyButton code={uri} label="Copy Executor URI" inline />
                 </div>
               </TooltipTrigger>
               <TooltipContent className="max-w-xs">
