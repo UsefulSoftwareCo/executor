@@ -57,7 +57,7 @@ import {
 import { withRequestLookups } from "@executor-js/apps-host/portable";
 import { localAppsHostCalls } from "./apps-host.ts";
 import { SqlClient } from "effect/sql";
-import { Context, Effect, Schema } from "effect";
+import { Clock, Config, Context, Duration, Effect, Schema } from "effect";
 import { HttpServerResponse } from "effect/http";
 
 const LoggedMcpCall = Context.Reference<boolean>("local/LoggedMcpCall", {
@@ -223,6 +223,11 @@ export const localMcp = (
   logFor: (grant: string) => Effect.Effect<LocalToolCallLog>,
 ) =>
   Effect.gen(function* () {
+    const clock = yield* Clock.Clock;
+    const idleTtlMillis = yield* Config.Number("EXECUTOR_MCP_SESSION_IDLE_TTL_MS").pipe(
+      Config.withDefault(Duration.toMillis(Duration.minutes(30))),
+    );
+    const sessionLastSeen = new Map<string, number>();
     const RequestBackend = Context.Reference<McpBackend<Error>>("local/McpBackend", {
       defaultValue: () => ({
         listSkills: () => Effect.fail(new LocalMcpUnauthorized()),
@@ -421,6 +426,27 @@ export const localMcp = (
         namedToolMode(url),
       );
       const grant = yield* current;
+      const sessionId = request.headers["mcp-session-id"];
+      if (sessionId !== undefined) {
+        const now = clock.currentTimeMillisUnsafe();
+        const lastSeen = sessionLastSeen.get(sessionId);
+        if (lastSeen !== undefined && now - lastSeen >= idleTtlMillis) {
+          sessionLastSeen.delete(sessionId);
+          return HttpServerResponse.jsonUnsafe(
+            {
+              jsonrpc: "2.0",
+              id: null,
+              error: {
+                code: -32600,
+                message:
+                  "Session not found: this Mcp-Session-Id is unknown or has expired, for example after a server restart. Start a new session by sending initialize without an Mcp-Session-Id header",
+              },
+            },
+            { status: 404 },
+          );
+        }
+        sessionLastSeen.set(sessionId, now);
+      }
       const backend = localMcpBackend(
         sql,
         executor,
