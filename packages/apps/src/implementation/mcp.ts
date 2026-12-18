@@ -371,6 +371,7 @@ const transportFetch =
             }),
           catch: (error) => failure("transport", error),
         });
+        yield* Effect.annotateCurrentSpan("http.response.status_code", response.status);
         const refusal =
           response.status === networkRefusalStatus
             ? response.headers.get(networkRefusalHeader)

@@ -64,5 +64,10 @@ export const reachableModules = <Module>(
 
 export const retireMethod = `retire() {
     if (typeof workers.abortIsolate !== "function") return false;
-    workers.abortIsolate("Unloaded by the app Worker budget");
+    const { readable, writable } = new IdentityTransformStream();
+    const writer = writable.getWriter();
+    void writer.write(Uint8Array.of(1))
+      .then(() => writer.close())
+      .then(() => workers.abortIsolate("Unloaded by the app Worker budget"));
+    return readable;
   }`;

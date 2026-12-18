@@ -112,6 +112,20 @@ export const feature: Feature = {
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {
+      id: "registration-handshake",
+      outcome: "works",
+      observed: "A service can verify a callback URL while the app is registering the webhook.",
+      proof: "The callback returns the X-Hook-Secret header the app echoes and drops Set-Cookie.",
+      surfaces: ["local-api"],
+    },
+    {
+      id: "setup-after-deletion",
+      outcome: "works",
+      observed: "Deleting an app during webhook setup leaves other apps able to register webhooks.",
+      proof: "A webhook source linked to another app after the deletion becomes ready.",
+      surfaces: ["local-api"],
+    },
+    {
       id: "api-subscribe",
       outcome: "works",
       observed:

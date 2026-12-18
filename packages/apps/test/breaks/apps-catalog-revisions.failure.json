@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Removing the published parts before their replacement succeeds breaks the next read of the retained publication."
+}

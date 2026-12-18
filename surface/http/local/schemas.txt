@@ -926,7 +926,13 @@ PackageRegistryErrorEncoded._tag: "PackageRegistryError"
 PackageRegistryErrorEncoded.actualDid?: string | null
 PackageRegistryErrorEncoded.expectedDid?: string | null
 PackageRegistryErrorEncoded.message: string
-PackageRegistryErrorEncoded.reason: "not-found" | "forbidden" | "version-exists" | "visibility-changed" | "invalid-manifest" | "invalid-source" | "yanked" | "identity-changed" | "integrity-mismatch" | "signature-invalid" | "handle-mismatch" | "invalid-handle" | "network" | "invalid-response" | "storage" | "unsupported"
+PackageRegistryErrorEncoded.reason: "not-found" | "forbidden" | "version-exists" | "visibility-changed" | "invalid-manifest" | "invalid-source" | "skill-listing-limit" | "version-record-too-large" | "yanked" | "identity-changed" | "integrity-mismatch" | "signature-invalid" | "handle-mismatch" | "invalid-handle" | "network" | "invalid-response" | "storage" | "unsupported"
+PackageRegistryErrorEncoded.skillLimit?: closed object | closed object | null
+PackageRegistryErrorEncoded.skillLimit?|1.kind: "file-bytes" | "path-length"
+PackageRegistryErrorEncoded.skillLimit?|1.path: string
+PackageRegistryErrorEncoded.skillLimit?|1: closed object
+PackageRegistryErrorEncoded.skillLimit?|2.kind: "metadata-bytes"
+PackageRegistryErrorEncoded.skillLimit?|2: closed object
 PackageRegistryErrorEncoded: closed object
 PairingRejectedEncoded._tag: "PairingRejected"
 PairingRejectedEncoded: closed object
@@ -954,7 +960,13 @@ ProviderNotFoundEncoded.recovery: closed object
 ProviderNotFoundEncoded: closed object
 PublicationIssueEncoded._tag: "PublicationIssue"
 PublicationIssueEncoded.name: string | null
-PublicationIssueEncoded.reason: "missing-manifest" | "invalid-json" | "missing-name" | "unscoped-name" | "invalid-name" | "invalid-metadata" | "invalid-source" | "limit" | "forbidden-scope" | "name-taken"
+PublicationIssueEncoded.reason: "missing-manifest" | "invalid-json" | "missing-name" | "unscoped-name" | "invalid-name" | "invalid-metadata" | "invalid-source" | "skill-listing-limit" | "limit" | "forbidden-scope" | "name-taken"
+PublicationIssueEncoded.skillLimit?: closed object | closed object | null
+PublicationIssueEncoded.skillLimit?|1.kind: "file-bytes" | "path-length"
+PublicationIssueEncoded.skillLimit?|1.path: string
+PublicationIssueEncoded.skillLimit?|1: closed object
+PublicationIssueEncoded.skillLimit?|2.kind: "metadata-bytes"
+PublicationIssueEncoded.skillLimit?|2: closed object
 PublicationIssueEncoded: closed object
 QueryRejectedEncoded._tag: "QueryRejected"
 QueryRejectedEncoded.message: string
@@ -969,7 +981,13 @@ RecordsNotKeptEncoded.message: string
 RecordsNotKeptEncoded: closed object
 RegistryErrorEncoded._tag: "RegistryError"
 RegistryErrorEncoded.message: string
-RegistryErrorEncoded.reason: "not-found" | "forbidden" | "conflict" | "changed" | "invalid-source" | "invalid-manifest" | "storage" | "network" | "status" | "invalid-response" | "limit" | "unsupported"
+RegistryErrorEncoded.reason: "not-found" | "forbidden" | "conflict" | "changed" | "invalid-source" | "skill-listing-limit" | "version-record-too-large" | "invalid-manifest" | "storage" | "network" | "status" | "invalid-response" | "limit" | "unsupported"
+RegistryErrorEncoded.skillLimit?: closed object | closed object | null
+RegistryErrorEncoded.skillLimit?|1.kind: "file-bytes" | "path-length"
+RegistryErrorEncoded.skillLimit?|1.path: string
+RegistryErrorEncoded.skillLimit?|1: closed object
+RegistryErrorEncoded.skillLimit?|2.kind: "metadata-bytes"
+RegistryErrorEncoded.skillLimit?|2: closed object
 RegistryErrorEncoded.status?: integer (minimum -9007199254740991, maximum 9007199254740991) | null
 RegistryErrorEncoded: closed object
 RequestInvalidEncoded._tag: "RequestInvalid"

@@ -927,36 +927,27 @@ export const makeControlPlane = (options: {
       caller: CallerIdentity | undefined,
     ) => {
       let ttlMs: number | null = null;
+      let serverIcons: ReadonlyArray<ListedIcon> = [];
       const listing = (via: string) =>
         mcp(
           app,
           mcpPath,
           caller,
-          (client) =>
-            Effect.map(client.listTools(), (listed) => ({
-              mcpPath,
-              ttlMs,
-              serverIcons: (client.serverInfo?.icons ?? []).map((icon) => ({
-                src: icon.src,
-                ...(icon.mimeType === undefined ? {} : { mimeType: icon.mimeType }),
-                ...(icon.sizes === undefined ? {} : { sizes: icon.sizes }),
-                ...(icon.theme === undefined ? {} : { theme: icon.theme }),
-              })),
-              listedIcons: listed
-                .filter((tool) => partMarker(tool) === undefined)
-                .map((tool) => ({
-                  tool: tool.name,
-                  icons: (tool.icons ?? []).map((icon) => ({
-                    src: icon.src,
-                    ...(icon.mimeType === undefined ? {} : { mimeType: icon.mimeType }),
-                    ...(icon.sizes === undefined ? {} : { sizes: icon.sizes }),
-                    ...(icon.theme === undefined ? {} : { theme: icon.theme }),
-                  })),
-                })),
-              instructions: client.instructions ?? declared,
-              unavailable: unavailableOf(listed),
-              tools: listed.filter((tool) => partMarker(tool) === undefined).map(storedToolOf),
-            })),
+          (client) => {
+            serverIcons = client.serverInfo?.icons ?? [];
+            return Effect.map(client.listTools(), (listed) => {
+              const tools = listed.filter((tool) => partMarker(tool) === undefined);
+              return {
+                mcpPath,
+                ttlMs,
+                serverIcons,
+                listedIcons: tools.map((tool) => ({ tool: tool.name, icons: tool.icons ?? [] })),
+                instructions: client.instructions ?? declared,
+                unavailable: unavailableOf(listed),
+                tools: tools.map(storedToolOf),
+              };
+            });
+          },
           (message) => {
             const result = recordOf(recordOf(message)?.result);
             if (
@@ -1000,6 +991,7 @@ export const makeControlPlane = (options: {
             Effect.succeed({
               mcpPath,
               ttlMs: null,
+              serverIcons,
               listedIcons: [] as ReadonlyArray<ListedToolIcons>,
               instructions: declared,
               unavailable: null,
@@ -1022,6 +1014,7 @@ export const makeControlPlane = (options: {
       {
         readonly mcpPath: string | null;
         readonly ttlMs: number | null;
+        readonly serverIcons: ReadonlyArray<ListedIcon>;
         readonly listedIcons: ReadonlyArray<ListedToolIcons>;
         readonly tools: ReadonlyArray<McpTool>;
         readonly instructions: string | null;
@@ -1037,6 +1030,7 @@ export const makeControlPlane = (options: {
         return Effect.succeed({
           mcpPath,
           ttlMs: null,
+          serverIcons: [],
           listedIcons: [] as ReadonlyArray<ListedToolIcons>,
           tools: [] as ReadonlyArray<McpTool>,
           instructions: null,
@@ -1058,7 +1052,7 @@ export const makeControlPlane = (options: {
       listed: {
         readonly tools: ReadonlyArray<McpTool>;
         readonly listedIcons: ReadonlyArray<ListedToolIcons>;
-        readonly serverIcons?: ReadonlyArray<ListedIcon> | undefined;
+        readonly serverIcons: ReadonlyArray<ListedIcon>;
       },
     ) =>
       Effect.gen(function* () {
@@ -1067,7 +1061,7 @@ export const makeControlPlane = (options: {
         for (const byte of built ?? []) binary += String.fromCharCode(byte);
         const builtIcons =
           built === undefined ? [] : [{ src: `data:image/svg+xml;base64,${btoa(binary)}` }];
-        const appIcons: ReadonlyArray<ListedIcon> = [...builtIcons, ...(listed.serverIcons ?? [])];
+        const appIcons: ReadonlyArray<ListedIcon> = [...builtIcons, ...listed.serverIcons];
         const kept = yield* keptIcons(
           [...appIcons, ...listed.listedIcons.flatMap((entry) => entry.icons)],
           (src) =>
@@ -1281,6 +1275,7 @@ export const makeControlPlane = (options: {
         const unlisted = {
           mcpPath: row.description.mcp === "unknown" ? "/mcp" : (row.description.mcp?.path ?? null),
           ttlMs: null,
+          serverIcons: [],
           listedIcons: [] as ReadonlyArray<ListedToolIcons>,
           tools: [] as ReadonlyArray<McpTool>,
           instructions: null,

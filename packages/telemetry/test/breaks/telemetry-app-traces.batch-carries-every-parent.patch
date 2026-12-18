@@ -1,0 +1,11 @@
+diff --git a/packages/telemetry/src/relay.ts b/packages/telemetry/src/relay.ts
+--- a/packages/telemetry/src/relay.ts
++++ b/packages/telemetry/src/relay.ts
+@@ -325,7 +325,6 @@
+             parent.push(entry);
+           },
+         };
+-        if (options.sampled && !batchFinished) pending.set(span.spanId, []);
+         return span;
+       },
+     });

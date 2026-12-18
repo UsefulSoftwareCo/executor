@@ -20,9 +20,10 @@ import {
   OwnerId,
   ProviderId,
   HttpUrl,
+  RequestInvalid,
   StorageError,
   publishingDomain,
-} from "@executor-js/sdk/core";
+} from "@executor-js/sdk/contracts";
 import {
   OrganizationIconUrl,
   OrganizationIconKey,
@@ -122,11 +123,19 @@ export class CurrentOrganizationNamespace extends Context.Service<
   Effect.Effect<string, AuthenticationUnavailable | OrganizationForbidden>
 >()("hosted/CurrentOrganizationNamespace") {}
 
+export const organizationRequestErrors = [
+  Unauthorized,
+  Forbidden,
+  AuthenticationUnavailable,
+  OrganizationForbidden,
+  RequestInvalid,
+] as const;
+
 export class RequireOrganization extends HttpApiMiddleware.Service<
   RequireOrganization,
   { provides: CurrentOrganization | CurrentOrganizationNamespace }
 >()("hosted/RequireOrganization", {
-  error: [Unauthorized, Forbidden, AuthenticationUnavailable, OrganizationForbidden],
+  error: organizationRequestErrors,
 }) {}
 
 export type OrganizationRouting = (

@@ -19,6 +19,7 @@ export const captureTelemetry: Effect.Effect<InvocationTelemetry> = Effect.gen(f
     Context.add(Logger.CurrentLoggers, yield* Logger.CurrentLoggers),
     Context.add(Metric.MetricRegistry, yield* Metric.MetricRegistry),
     Context.add(Scheduler.Scheduler, yield* Scheduler.Scheduler),
+    Context.add(HttpClient.SpanNameGenerator, yield* HttpClient.SpanNameGenerator),
   );
   const span = yield* Effect.currentSpan.pipe(Effect.option);
   if (Option.isSome(span)) context = Context.add(context, Tracer.ParentSpan, span.value);
@@ -45,6 +46,17 @@ export const withRemoteSpan =
       }),
     );
 
+const asWritten = (request: Request) => {
+  const url = new URL(request.url);
+  url.hash = "";
+  const written = url.href;
+  url.search = "";
+  return HttpClientRequest.fromWeb(request).pipe(
+    HttpClientRequest.setUrl(url),
+    HttpClientRequest.setUrl(written),
+  );
+};
+
 export const invocationFetch = (signal: AbortSignal) =>
   Effect.gen(function* () {
     const { context } = yield* captureTelemetry;
@@ -53,7 +65,7 @@ export const invocationFetch = (signal: AbortSignal) =>
         Effect.gen(function* () {
           const request = yield* Effect.try(() => new Request(input, init));
           const client = yield* HttpClient.HttpClient;
-          const response = yield* client.execute(HttpClientRequest.fromWeb(request)).pipe(
+          const response = yield* client.execute(asWritten(request)).pipe(
             Effect.withSpan(
               "provider.http.request",
               ownedBy("upstream", { attributes: { "http.request.method": request.method } }),
@@ -68,9 +80,13 @@ export const invocationFetch = (signal: AbortSignal) =>
               referrer: request.referrer,
               referrerPolicy: request.referrerPolicy,
             }),
-            Effect.provideService(FetchHttpClient.Fetch, (url, options) =>
+            Effect.provideService(FetchHttpClient.Fetch, async (url, options) =>
               globalThis.fetch(url, {
                 ...options,
+                ...(request.keepalive && request.body !== null
+                  ? // oxlint-disable-next-line executor/authored-code-through-adapter -- the native Request body cannot stream through keepalive fetch
+                    { body: await request.arrayBuffer() }
+                  : {}),
                 signal: AbortSignal.any([
                   signal,
                   request.signal,

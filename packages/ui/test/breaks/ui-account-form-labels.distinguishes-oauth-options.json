@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Giving every OAuth method the same label leaves people guessing which site they will sign in to."
+}

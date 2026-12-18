@@ -1,6 +1,6 @@
 # MCP events in the Effect MCP server
 
-`effect@4.1.4.patch` also adds the draft MCP events extension's webhook methods to
+`effect@4.2.1.patch` also adds the draft MCP events extension's webhook methods to
 the `2026-07-28` adapter, in source and distributed JavaScript:
 
 - `McpSchema` gains the public event schemas (`EventDefinition`,
@@ -25,5 +25,7 @@ delivery, `notifications/events/*` and `gap`/`terminated` envelopes are not.
 The delivery itself is the application's: Executor signs and sends it.
 
 The declarations of the internal modules are left as released; only
-`McpSchema.d.ts` and `McpServer.d.ts` describe the additions. The patch is meant
-for upstream. Remove this part when an Effect release serves events.
+`McpSchema.d.ts` and `McpServer.d.ts` describe the additions. Effect 4.2.1 serves no
+events. The change is the `McpServer: serve the draft MCP events extension` commit of
+the local Effect branch the patch is built from. Remove this part when an Effect
+release serves events.

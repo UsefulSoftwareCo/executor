@@ -107,10 +107,10 @@ interface Machine {
 }
 
 const say = (line: string) => process.stderr.write(`remote: ${line}\n`);
-const fail = (line: string, code = 2): never => {
+function fail(line: string, code = 2): never {
   say(line);
   process.exit(code);
-};
+}
 const started = Date.now();
 const seconds = (from = started) => ((Date.now() - from) / 1000).toFixed(1);
 

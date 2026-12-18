@@ -1,0 +1,12 @@
+diff --git a/packages/ui/src/contracts/resources.ts b/packages/ui/src/contracts/resources.ts
+--- a/packages/ui/src/contracts/resources.ts
++++ b/packages/ui/src/contracts/resources.ts
+@@ -72,7 +72,7 @@
+         const api = yield* client;
+         const payload = { ...input, version };
+         const saved = yield* api.workflows.start({ params: target, payload });
+-        for (const workflow of [undefined, saved.workflow]) {
++        for (const workflow of [saved.workflow]) {
+           const page = { target, workflow, cursor: undefined };
+           acknowledge(get, runsSource(page), (current) => ({
+             ...current,

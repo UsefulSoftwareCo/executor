@@ -5,10 +5,9 @@ import { isNewFormatFailure } from "./new-format-failure.ts";
 
 /**
  * Present on the failure of an operation that may change data, such as a mutation or a tool of
- * unknown kind, once the host handed its work to the app's code: it may already have made its
- * change, or may still make it, whatever failed. It is recorded from the host's own facts where the
- * operation's failure is reported, as in `tools.call`, never from what the failure says; without it
- * the operation only read, or failed before the app's code received it.
+ * unknown kind, once the host hands its work to the app. The initial tool input check precedes
+ * the handler, so a rejection there keeps its correction advice. An upstream error after the
+ * handler starts cannot establish that nothing changed, even when it reports invalid input.
  */
 export const MayHaveWritten = Schema.optional(Schema.Literal(true));
 

@@ -1,0 +1,10 @@
+diff --git a/packages/apps/src/implementation/openapi-source.ts b/packages/apps/src/implementation/openapi-source.ts
+--- a/packages/apps/src/implementation/openapi-source.ts
++++ b/packages/apps/src/implementation/openapi-source.ts
+@@ -455,5 +455,5 @@
+ };
+
+-const documentRedirects = new Set([301, 302, 303, 307, 308]);
++const documentRedirects = new Set([301, 302, 303, 307]);
+
+ /** Only public schema downloads follow redirects. Each hop uses the loader's fetch and lifetime. */

@@ -8,9 +8,9 @@
     "build": "vp build"
   },
   "dependencies": {
-    "@effect/atom-react": "4.1.4",
+    "@effect/atom-react": "4.2.1",
     "@tanstack/react-virtual": "3.14.3",
-    "effect": "4.1.4",
+    "effect": "4.2.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-router-dom": "7.18.0",
@@ -22,7 +22,7 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.1.1",
     "tailwindcss": "4.3.3",
-    "vite": "npm:@voidzero-dev/vite-plus-core@0.3.3",
-    "vite-plus": "0.3.3"
+    "vite": "npm:@voidzero-dev/vite-plus-core@1.5.0",
+    "vite-plus": "1.5.0"
   }
 }

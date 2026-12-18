@@ -2,7 +2,13 @@ import { expect } from "@effect/vitest";
 import { HostedApi } from "@executor-js/hosted-server/contracts";
 import { Effect } from "effect";
 import { journey, type HostedPerson } from "../src/implementation/harness.ts";
-import { fix, membersRefused, otherScope, publish } from "../src/journeys/hosted-publish.ts";
+import {
+  fix,
+  membersRefused,
+  otherScope,
+  publish,
+  reopenAfterFix,
+} from "../src/journeys/hosted-publish.ts";
 import { hoverDisabled, openSignedIn, seeApp } from "./support/hosted.ts";
 import { shareApp } from "./support/hosted-notebook.ts";
 import { appPath, createSource, greeter } from "./support/hosted-apps.ts";
@@ -86,6 +92,40 @@ journey(fix, ({ web, hosted }) =>
     const tree = yield* web.checkpoint("fix");
     expect(tree).toContain("Add a package name");
     expect(tree).not.toContain('button "Publish" [');
+  }),
+);
+
+journey(reopenAfterFix, ({ web, hosted }) =>
+  Effect.gen(function* () {
+    const app = yield* named(hosted, undefined);
+    yield* openPublish(web, hosted, app);
+    expect(yield* web.checkpoint("before")).toContain("Add a package name");
+    yield* web.act("close Publish", (page) =>
+      page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click(),
+    );
+    const name = `${scope(hosted)}/greeter`;
+    const files = yield* app.files;
+    yield* app.commit(
+      {
+        ...files,
+        "package.json": JSON.stringify({ ...JSON.parse(files["package.json"] ?? "{}"), name }),
+      },
+      "Add a package name",
+    );
+    yield* web.act("choose Publish again", (page) =>
+      page.getByRole("main").getByRole("button", { name: "Publish" }).click(),
+    );
+    yield* web.act("see the publication details", (page) =>
+      page
+        .getByRole("dialog", { name: "Publish Greeter" })
+        .getByRole("button", { name: /^(Publish|OK|Rename and continue)$/u })
+        .first()
+        .waitFor(),
+    );
+    const after = yield* web.checkpoint("after");
+    expect(after).toContain("Your app’s listing");
+    expect(after).toContain('region "Explore preview"');
+    expect(after).not.toContain("Add a package name");
   }),
 );
 

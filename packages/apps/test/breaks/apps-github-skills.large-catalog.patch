@@ -1,0 +1,12 @@
+diff --git a/packages/apps/src/contracts/skills.ts b/packages/apps/src/contracts/skills.ts
+--- a/packages/apps/src/contracts/skills.ts
++++ b/packages/apps/src/contracts/skills.ts
+@@ -141,7 +141,7 @@
+ } as const;
+ /** GitHub catalogs bound both the retained text and the data read from GitHub. */
+ export const githubSkillLoadLimits = {
+-  files: 5000,
++  files: 1000,
+   transferBytes: 40_000_000,
+ } as const;
+ /** Invocation-owned transport and cancellation, supplied by the app context. */

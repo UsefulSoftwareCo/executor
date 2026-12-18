@@ -33,7 +33,7 @@
   },
   "dependencies": {
     "@paralleldrive/cuid2": "3.3.0",
-    "effect": "4.1.4"
+    "effect": "4.2.1"
   },
   "devDependencies": {
     "@effect/sql-pg": "4.1.4",

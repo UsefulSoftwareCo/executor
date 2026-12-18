@@ -30,7 +30,8 @@ export const feature: Feature = {
       outcome: "fails",
       observed:
         "A program that throws returns the error; calls that already completed are not rolled back.",
-      proof: "The completed calls' effects remain at the service.",
+      proof:
+        "The completed calls' effects remain at the service. When an error includes a location, its line and column point into the submitted program.",
     },
     {
       id: "limits",

@@ -96,7 +96,11 @@ export const hostedEventAuthority =
         standing.value.organization,
         standing.value.userId,
         source,
-      ).pipe(Effect.catchTag("OrganizationForbidden", () => Effect.fail(new EventAccessRevoked())));
+      ).pipe(
+        Effect.catchTag(["OrganizationForbidden", "AppNotFound"], () =>
+          Effect.fail(new EventAccessRevoked()),
+        ),
+      );
       if (!app.canUse) return yield* refused();
       const owned = yield* ownedAccountIds([...new Set(accounts)], actor);
       for (const account of accounts) if (!owned.has(account)) return yield* new EventNotVisible();

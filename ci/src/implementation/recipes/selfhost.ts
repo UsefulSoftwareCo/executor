@@ -162,6 +162,9 @@ const hostRecipe = (arch: ImageArchitecture): Recipe => ({
         "sh",
         "-ec",
         [
+          // external: a test binary built for another architecture cannot run here.
+          "env -u GOARCH go vet ./...",
+          "env -u GOARCH go test -count=1 ./...",
           "go build -trimpath -ldflags='-s -w' -o /out/executor-host .",
           `go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Dir}}{{end}}{{end}}' . | sort -u | while read -r module directory; do mkdir -p "/out/licenses/$module" && cp "$directory"/LICENSE* "/out/licenses/$module/"; done`,
           "mkdir -p /out/usr/local/go && cp /usr/local/go/LICENSE /out/usr/local/go/LICENSE",

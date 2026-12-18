@@ -5,8 +5,8 @@ diff --git a/packages/sdk/src/implementation/registry.ts b/packages/sdk/src/impl
              const icon = yield* listingIcon(db, blobs, app.code, commit, files, 1).pipe(
                Effect.catchTag("StorageError", () => Effect.succeed(undefined)),
              );
--            const listed = publicationListing(files, icon);
-+            const listed = publicationListing(files, undefined);
+-            const listed = publicationListing(files, icon, checked.success.skills);
++            const listed = publicationListing(files, undefined, checked.success.skills);
              const version =
                storage.nextVersion === undefined
                  ? listed.version

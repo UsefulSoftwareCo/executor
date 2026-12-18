@@ -23,6 +23,13 @@ export default {
         "http cloud GET /.well-known/did.json",
       ],
     },
+    "publish-version-reports-skill-limit": {
+      title: "signed publishing returns the offending skill file and budget over HTTP",
+      verifies: [
+        "publishing.signed-packages/skill-listing-limit",
+        "http cloud POST /api/organizations/:organization/apps/:app/package-versions",
+      ],
+    },
     "new-format-icon-over-atproto": {
       title:
         "a new-format app's published version carries its ui/icon.svg as the package icon, listed by Explore and read back byte for byte over ATProto",

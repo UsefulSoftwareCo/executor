@@ -25,6 +25,11 @@ export class HostRequestFailed extends Schema.TaggedError<HostRequestFailed>()(
   },
 ) {}
 
+export class SourceOutputNotEmpty extends Schema.TaggedError<SourceOutputNotEmpty>()(
+  "SourceOutputNotEmpty",
+  { directory: Schema.String },
+) {}
+
 export class SourceRejected extends Schema.TaggedError<SourceRejected>()("SourceRejected", {
   reason: Schema.Literals(["files", "bytes", "binary", "invalid"]),
   detail: Schema.String,

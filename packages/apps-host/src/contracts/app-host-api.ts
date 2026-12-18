@@ -1,7 +1,12 @@
 import { Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 import { AppAddress, AppId, AppNotFound, StorageError } from "@executor-js/sdk/core";
-import { RecordsAccessDenied, tenantFields, type RecordsPrefix } from "./records-api.ts";
+import {
+  prefixedPath,
+  RecordsAccessDenied,
+  tenantFields,
+  type RecordsPrefix,
+} from "./records-api.ts";
 
 export const AppSetupNeeded = Schema.Struct({
   app: AppId,
@@ -36,7 +41,7 @@ export const appHostGroup = <P extends RecordsPrefix>(prefix: P) => {
   const tenant = { fields: tenantFields(prefix) };
   return HttpApiGroup.make("appHost")
     .add(
-      HttpApiEndpoint.get("facts", "/apps/:app/host", {
+      HttpApiEndpoint.get("facts", prefixedPath("/apps/:app/host"), {
         params: Schema.Struct({ ...tenant.fields, app: AppId }),
         success: AppHostFacts,
         error: [StorageError, AppNotFound, RecordsAccessDenied],
@@ -46,7 +51,7 @@ export const appHostGroup = <P extends RecordsPrefix>(prefix: P) => {
       ),
     )
     .add(
-      HttpApiEndpoint.get("platform", "/apps-platform", {
+      HttpApiEndpoint.get("platform", prefixedPath("/apps-platform"), {
         params: Schema.Struct(tenant.fields),
         success: Schema.Struct({ appsPlatform: Schema.Literal(true) }),
       }).annotate(
@@ -55,7 +60,7 @@ export const appHostGroup = <P extends RecordsPrefix>(prefix: P) => {
       ),
     )
     .add(
-      HttpApiEndpoint.get("setup", "/apps-host/setup", {
+      HttpApiEndpoint.get("setup", prefixedPath("/apps-host/setup"), {
         params: Schema.Struct(tenant.fields),
         success: Schema.Struct({ apps: Schema.Array(AppSetupNeeded) }),
         error: [StorageError, RecordsAccessDenied],

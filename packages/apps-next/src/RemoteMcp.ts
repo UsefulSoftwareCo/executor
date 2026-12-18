@@ -4,7 +4,7 @@
  * completions, skills and events (see `docs/remote-proxy-parity.md`). Each request asks the remote
  * server with the HTTP client the author gives for the caller, so every member
  * sees their own tools, and a tool that appeared upstream a moment ago can be
- * called at once: a call never lists first.
+ * called at once. Only a call carrying a revision the proxy cannot confirm needs a new listing.
  *
  * ```ts
  * import { RemoteMcp } from "apps"
@@ -38,6 +38,7 @@ import {
   Stream,
 } from "effect";
 import { McpClient, McpProtocol, McpSchema } from "effect/ai";
+import { Base64 } from "effect/encoding";
 import { KeyValueStore } from "effect/persistence";
 import {
   HttpClient,
@@ -50,6 +51,7 @@ import * as Accounts from "./Accounts.ts";
 import * as Parts from "./Parts.ts";
 import * as Provider from "./Provider.ts";
 import * as McpServer from "./McpServer.ts";
+import { calledRevision, changedSinceListed, definitionRevision } from "./internal/mcp-revision.ts";
 import * as CatalogStore from "./internal/catalog-store.ts";
 import { maxNesting, nestsWithin } from "./internal/nesting.ts";
 import * as RemoteSkills from "./internal/remote-skills.ts";
@@ -808,6 +810,98 @@ type CallerCapabilities = {
   readonly extensions?: Readonly<Record<string, unknown>>;
 };
 
+/** MCP 2026-07-28 encodes values that HTTP would reject, trim or mistake for Base64. */
+const headerValue = (value: string) =>
+  /^[\x20-\x7e]*$/u.test(value) &&
+  value.trim() === value &&
+  !(value.startsWith("=?base64?") && value.endsWith("?="))
+    ? value
+    : `=?base64?${Base64.encode(value)}?=`;
+
+const schemaMaps = new Set([
+  "patternProperties",
+  "$defs",
+  "definitions",
+  "dependentSchemas",
+  "dependencies",
+]);
+const schemaLists = new Set(["allOf", "anyOf", "oneOf", "prefixItems", "items"]);
+const schemaChildren = new Set([
+  "additionalProperties",
+  "unevaluatedProperties",
+  "propertyNames",
+  "items",
+  "additionalItems",
+  "unevaluatedItems",
+  "contains",
+  "not",
+  "if",
+  "then",
+  "else",
+  "contentSchema",
+]);
+
+/** Only a listed tool can declare routing parameters, along chains of JSON Schema properties. */
+const routingHeaders = (method: string, params: Readonly<Record<string, unknown>>, tool: unknown) =>
+  Effect.gen(function* () {
+    const headers: Record<string, string> = { "mcp-method": method };
+    const named = method === "resources/read" ? params.uri : params.name;
+    if (
+      typeof named === "string" &&
+      (method === "tools/call" || method === "prompts/get" || method === "resources/read")
+    )
+      headers["mcp-name"] = headerValue(named);
+    if (method !== "tools/call" || !Predicate.isReadonlyObject(tool)) return headers;
+    const names = new Set<string>();
+    const pending: Array<{
+      schema: unknown;
+      value?: unknown;
+      position: "root" | "property" | "other";
+    }> = [{ schema: tool.inputSchema, value: params.arguments, position: "root" }];
+    for (const { schema, value, position } of pending) {
+      if (!Predicate.isReadonlyObject(schema)) continue;
+      const name = schema["x-mcp-header"];
+      if (name !== undefined) {
+        if (
+          position !== "property" ||
+          typeof name !== "string" ||
+          !/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/u.test(name) ||
+          names.has(name.toLowerCase()) ||
+          (schema.type !== "string" && schema.type !== "integer" && schema.type !== "boolean")
+        )
+          return yield* new RemoteRefused({ message: "Invalid x-mcp-header annotation" });
+        names.add(name.toLowerCase());
+        if (value !== undefined && value !== null) {
+          if (
+            schema.type === "integer" ? !Number.isSafeInteger(value) : typeof value !== schema.type
+          )
+            return yield* new RemoteRefused({ message: "Invalid MCP header parameter" });
+          headers[`mcp-param-${name.toLowerCase()}`] = headerValue(String(value));
+        }
+      }
+      for (const [keyword, child] of Object.entries(schema)) {
+        if (keyword === "properties" && Predicate.isReadonlyObject(child)) {
+          for (const [key, field] of Object.entries(child)) {
+            pending.push({
+              schema: field,
+              value:
+                Predicate.isReadonlyObject(value) && Object.hasOwn(value, key)
+                  ? value[key]
+                  : undefined,
+              position: position === "other" ? "other" : "property",
+            });
+          }
+        } else if (schemaMaps.has(keyword) && Predicate.isReadonlyObject(child)) {
+          for (const field of Object.values(child))
+            pending.push({ schema: field, position: "other" });
+        } else if (schemaLists.has(keyword) && Array.isArray(child)) {
+          for (const field of child) pending.push({ schema: field, position: "other" });
+        } else if (schemaChildren.has(keyword)) pending.push({ schema: child, position: "other" });
+      }
+    }
+    return headers;
+  });
+
 /**
  * The extension capabilities the current caller declared, read from Effect's request context
  * inside its dispatch; empty when there is none or the caller declared none.
@@ -824,31 +918,6 @@ const callerCapabilities: Effect.Effect<CallerCapabilities> = Effect.map(
 const decodeCallBuild = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Struct({ build: Schema.optional(Schema.String) })),
 );
-
-const decodeCallRevision = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Struct({ revision: Schema.optional(Schema.String) })),
-);
-
-const definitionRevision = (tool: McpSchema.Tool) =>
-  CatalogStore.revisionOf(
-    JSON.stringify([
-      tool.name,
-      tool.inputSchema,
-      tool.outputSchema ?? null,
-      tool.annotations ?? null,
-    ]),
-  );
-
-const changedSinceListed = (name: string) =>
-  McpSchema.CallToolResult.make({
-    isError: true,
-    content: [
-      McpSchema.TextContent.make({
-        type: "text",
-        text: `The tool ${name} changed since it was listed`,
-      }),
-    ],
-  });
 
 const states = sealedStates("apps/remote-mcp/state-key");
 
@@ -1266,14 +1335,16 @@ const remoteClient = <R>(
     capabilities: CallerCapabilities,
     notice: Notice,
     asked: Asked,
+    tool: unknown,
   ) =>
-    Effect.flatMap(
-      HttpClient.filterStatusOk(given).execute(
+    Effect.gen(function* () {
+      const headers = yield* routingHeaders(method, params, tool);
+      const answered = yield* HttpClient.filterStatusOk(given).execute(
         HttpClientRequest.post(url).pipe(
           HttpClientRequest.setHeaders({
             accept: "application/json, text/event-stream",
             "mcp-protocol-version": "2026-07-28",
-            "mcp-method": method,
+            ...headers,
           }),
           HttpClientRequest.bodyText(
             JSON.stringify({
@@ -1292,21 +1363,20 @@ const remoteClient = <R>(
             "application/json",
           ),
         ),
-      ),
-      (answered) =>
-        readAnswer(
-          method,
-          answered,
-          notice,
-          (request) =>
-            Effect.fail(
-              new RemoteRefused({
-                message: `The remote server sent ${request.method} in the middle of ${method}, which MCP 2026-07-28 does not allow: it asks with input_required`,
-              }),
-            ),
-          asked,
-        ),
-    );
+      );
+      return yield* readAnswer(
+        method,
+        answered,
+        notice,
+        (request) =>
+          Effect.fail(
+            new RemoteRefused({
+              message: `The remote server sent ${request.method} in the middle of ${method}, which MCP 2026-07-28 does not allow: it asks with input_required`,
+            }),
+          ),
+        asked,
+      );
+    });
   /**
    * One session over the HTTP+SSE transport of 2024-11-05: a `GET` whose event stream names the
    * address to post to (on `url`'s origin only), `initialize`, then `method` when one is given,
@@ -1406,9 +1476,10 @@ const remoteClient = <R>(
     notice: Notice,
     asked: Asked = [],
     opened?: (answer: unknown) => Effect.Effect<void>,
+    tool?: unknown,
   ) =>
     (revision === "2026-07-28"
-      ? modernExchange(http, method, params, capabilities, notice, asked)
+      ? modernExchange(http, method, params, capabilities, notice, asked, tool)
       : revision === "2025-11-25"
         ? Effect.flatMap(sessions, (kept) =>
             legacyExchange(http, method, params, capabilities, notice, asked, kept, opened),
@@ -1535,10 +1606,7 @@ const remoteClient = <R>(
         surfaced,
       );
     });
-  const unsupportedVersion = (error: unknown) =>
-    Predicate.isTagged(error, "RemoteRefused") &&
-    Predicate.hasProperty(error, "message") &&
-    String(error.message).includes('"code":-32022');
+  const unsupportedVersion = (error: unknown) => answeredError(error)?.code === -32022;
   /**
    * The revision to speak, agreed afresh: once for every request of the same caller that asks
    * while it runs, when the part keeps sessions.
@@ -1560,6 +1628,7 @@ const remoteClient = <R>(
     notice: Notice = ignoreNotices,
     asked: Asked = [],
     opened?: (answer: unknown) => Effect.Effect<void>,
+    tool?: unknown,
   ) =>
     Effect.flatMap(requested, ({ http, surfaced }) =>
       surfaced(
@@ -1567,30 +1636,19 @@ const remoteClient = <R>(
           const remembered = yield* memory;
           const known = remembered === undefined ? undefined : yield* remembered.recall;
           const revisionNow = known ?? (yield* agreed(http, remembered));
-          return yield* exchangeAt(
-            http,
-            revisionNow,
-            method,
-            params,
-            capabilities,
-            notice,
-            asked,
-            opened,
-          ).pipe(
-            Effect.catchIf(unsupportedVersion, () =>
+          const send = (revision: RemoteTransport) =>
+            exchangeAt(http, revision, method, params, capabilities, notice, asked, opened, tool);
+          return yield* send(revisionNow).pipe(
+            Effect.catchIf(unsupportedVersion, (error) =>
               Effect.gen(function* () {
                 if (remembered !== undefined) yield* remembered.forget;
-                const again = yield* agreed(http, remembered);
-                return yield* exchangeAt(
-                  http,
-                  again,
-                  method,
-                  params,
-                  capabilities,
-                  notice,
-                  asked,
-                  opened,
-                );
+                if (
+                  method === "tools/call" ||
+                  method === "events/subscribe" ||
+                  method === "events/unsubscribe"
+                )
+                  return yield* Effect.fail(error);
+                return yield* send(yield* agreed(http, remembered));
               }),
             ),
           );
@@ -1622,11 +1680,16 @@ const remoteClient = <R>(
  *   tells Executor the app's tools differ per member. A caller who has not
  *   linked the account, or whose account needs reconnecting, sees none of this
  *   part's tools, and the other parts still list.
- * - `tools/call` forwards a name under `prefix` to the remote server without
- *   listing. With no linked account it answers an error result whose
+ * - `tools/call` forwards a name under `prefix` directly. If Executor supplies a
+ *   revision the caller's listing cannot confirm, the proxy refreshes that
+ *   listing once and requires an exact match before calling. With no linked
+ *   account it answers an error result whose
  *   `structuredContent` is `{ _tag: "NotLinked" | "NeedsReconnection",
  *   account, owner, url }`, `url` being the page to link or reconnect the
  *   account when Executor gives one.
+ * - On MCP 2026-07-28, tool calls, prompt gets and resource reads send the
+ *   remote name or URI in `Mcp-Name`. A listed tool's `x-mcp-header` properties
+ *   mirror the arguments sent upstream in `Mcp-Param-*` headers.
  * - A tool is read-only exactly when the remote server says `readOnlyHint: true`,
  *   as in today's format and the MCP specification; `destructiveHint` never
  *   makes a tool read-only or not. A tool without a description is described by
@@ -1799,13 +1862,25 @@ export const proxy = <R = never>(
   });
   const part = `${encodeURIComponent(url)}/${encodeURIComponent(prefix ?? "")}`;
   /** The tools the caller was last listed, with their revisions, kept for describe and calls. */
-  const listedStore = Effect.flatMap(callerScope, (scope) =>
+  const listedStore = (scope: string) =>
     CatalogStore.makeShared(
       `apps/remote-mcp/tools/${part}/${encodeURIComponent(scope)}`,
       `apps/remote-mcp/tools/${part}/content`,
-    ),
-  );
-  const keepListed = (tools: ReadonlyArray<McpSchema.Tool>) =>
+    );
+  /**
+   * Executor can refresh an app account without a caller. An authored HTTP client may still
+   * depend on the member, so that refresh invalidates a member's view but never supplies it.
+   */
+  const appPointer = Effect.flatMap(listedStore("app"), (store) => store.pointer);
+  const listingView = Effect.gen(function* () {
+    const scope = yield* callerScope;
+    const capabilities = yield* callerCapabilities;
+    const shared = scope === "app" ? undefined : (yield* appPointer)?.revision;
+    const key = JSON.stringify([url, prefix ?? null, scope, capabilities, shared]);
+    return { scope, capabilities, shared, key };
+  });
+  type ListingView = Effect.Success<typeof listingView>;
+  const keepListed = (tools: ReadonlyArray<McpSchema.Tool>, { scope, shared }: ListingView) =>
     Effect.gen(function* () {
       const entries = yield* Effect.forEach(tools, (tool) =>
         Effect.gen(function* () {
@@ -1813,25 +1888,22 @@ export const proxy = <R = never>(
           return [tool.name, { tool, revision }] as const;
         }),
       );
-      const store = yield* listedStore;
+      const store = yield* listedStore(scope);
       const revision = yield* CatalogStore.revisionOf(JSON.stringify([LISTED_LAYOUT, entries]));
       const pointer = yield* store.pointer;
-      if (pointer?.revision === revision) yield* store.touch(pointer);
-      else
-        yield* store.publish(revision, {
-          tool: CatalogStore.bucketize(entries),
-        });
+      if (pointer?.revision === revision && pointer.meta === shared) yield* store.touch(pointer);
+      else yield* store.publish(revision, { tool: CatalogStore.bucketize(entries) }, shared);
       return new Map(entries.map(([name, entry]) => [name, entry.revision]));
     });
   /**
    * The entry the caller's stored listing keeps for `remote`, its tool still undecoded so a
    * revision check never validates a whole schema; `listed` says whether a listing is stored.
    */
-  const keptEntry = (remote: string) =>
+  const keptEntry = (remote: string, { scope, shared }: ListingView) =>
     Effect.gen(function* () {
-      const store = yield* listedStore;
+      const store = yield* listedStore(scope);
       const pointer = yield* store.pointer;
-      if (pointer === undefined)
+      if (pointer === undefined || pointer.meta !== shared)
         return { listed: false, entry: Option.none<ListedEntry>() } as const;
       const buckets = pointer.pieces["tool"] ?? 0;
       if (buckets === 0) return { listed: true, entry: Option.none<ListedEntry>() } as const;
@@ -1850,7 +1922,7 @@ export const proxy = <R = never>(
   /** The tool the caller was last listed under its remote name, with its revision. */
   const keptListed = (remote: string) =>
     Effect.gen(function* () {
-      const kept = yield* keptEntry(remote);
+      const kept = yield* keptEntry(remote, yield* listingView);
       if (Option.isNone(kept.entry)) return { listed: kept.listed, found: undefined } as const;
       const tool = yield* Schema.decodeUnknownEffect(McpSchema.Tool)(kept.entry.value.tool);
       return {
@@ -1859,36 +1931,22 @@ export const proxy = <R = never>(
       } as const;
     });
   /**
-   * The revision the caller was listed with for `remote`, as a call checks it: from the listing
-   * this copy of the app answered within {@link LISTING_FRESH_FOR_MS} when it has one, and
-   * otherwise from the stored listing, reading only the revision and never decoding the tool for
-   * it. An older answer in memory is not asked: another copy of the app may have listed the caller
-   * since and stored a newer revision.
+   * Use the same definition for the revision check and routing headers. Once the in-memory
+   * answer expires, another copy of the app may have stored a newer listing for this caller.
    */
-  const listedRevisionOf = (remote: string) =>
+  const listedForCall = (remote: string) =>
     Effect.gen(function* () {
-      const key = yield* callerKey(yield* callerCapabilities);
+      const view = yield* listingView;
       const { listings } = stateOf(yield* KeyValueStore.KeyValueStore);
       const now = yield* Clock.currentTimeMillis;
-      const hit = listings.kept.get(key);
+      const hit = listings.kept.get(view.key);
       const answered =
         hit !== undefined && now - hit.at < LISTING_FRESH_FOR_MS
           ? hit.answer.value.find((entry) => entry.tool.name === remote)
           : undefined;
-      if (answered !== undefined) return answered.revision;
-      const kept = yield* keptEntry(remote);
-      return Option.isNone(kept.entry) ? undefined : kept.entry.value.revision;
+      if (answered !== undefined) return answered;
+      return Option.getOrUndefined((yield* keptEntry(remote, view)).entry);
     }).pipe(Effect.orElseSucceed(() => undefined));
-  const calledRevision = Effect.map(
-    Effect.serviceOption(HttpServerRequest.HttpServerRequest),
-    (request) =>
-      Option.isNone(request)
-        ? undefined
-        : Option.match(decodeCallRevision(request.value.headers[CALL_HEADER] ?? ""), {
-            onNone: () => undefined,
-            onSome: (call) => call.revision,
-          }),
-  );
   const instructionsKey = Effect.map(
     callerScope,
     (scope) => `apps/remote-mcp/instructions/${url}/${prefix ?? ""}/${scope}`,
@@ -1997,14 +2055,17 @@ export const proxy = <R = never>(
    * The remote server's tools for the caller, as kept: each without Executor's own `_meta`, with
    * the revision of its definition.
    */
-  const remoteListing = (capabilities: CallerCapabilities) =>
-    (capabilities.extensions === undefined ? listedKeeping : listedThrough(capabilities)).pipe(
+  const remoteListing = (view: ListingView) =>
+    (view.capabilities.extensions === undefined
+      ? listedKeeping
+      : listedThrough(view.capabilities)
+    ).pipe(
       Effect.map((tools) => tools.filter((tool) => Parts.serves(options.operations, tool.name))),
       Effect.tap(reportProvided),
       Effect.map((tools) => tools.map(withoutExecutorMeta)),
       Effect.flatMap((tools) =>
         Effect.map(
-          keepListed(tools).pipe(Effect.orElseSucceed(() => new Map<string, string>())),
+          keepListed(tools, view).pipe(Effect.orElseSucceed(() => new Map<string, string>())),
           (revisions) => tools.map((tool) => ({ tool, revision: revisions.get(tool.name) })),
         ),
       ),
@@ -2014,32 +2075,33 @@ export const proxy = <R = never>(
    * it runs, and the same answer again for {@link LISTING_FRESH_FOR_MS}. The member accounts the
    * listing read are noted for each caller, so an account unlinked since is still left out.
    */
-  const remoteTools: Effect.Effect<
-    ListingAnswer["value"],
-    Effect.Error<ReturnType<typeof remoteListing>>,
-    Effect.Services<ReturnType<typeof remoteListing>>
-  > = Effect.gen(function* () {
-    const capabilities = yield* callerCapabilities;
-    const key = yield* callerKey(capabilities);
-    const { listings } = stateOf(yield* KeyValueStore.KeyValueStore);
-    const now = yield* Clock.currentTimeMillis;
-    const hit = listings.kept.get(key);
-    const answer =
-      hit !== undefined && now - hit.at < LISTING_FRESH_FOR_MS
-        ? hit.answer
-        : yield* listings.listing.run(
-            key,
-            Accounts.accountsReadBy(remoteListing(capabilities)).pipe(
-              Effect.tap((answer) =>
-                Effect.map(Clock.currentTimeMillis, (at) =>
-                  keepListing(listings.kept, key, { at, answer }),
+  const remoteTools = (refresh = false) =>
+    Effect.gen(function* () {
+      const view = yield* listingView;
+      const { key } = view;
+      const { listings } = stateOf(yield* KeyValueStore.KeyValueStore);
+      const now = yield* Clock.currentTimeMillis;
+      const hit = refresh ? undefined : listings.kept.get(key);
+      const answer =
+        hit !== undefined && now - hit.at < LISTING_FRESH_FOR_MS
+          ? hit.answer
+          : yield* listings.listing.run(
+              key,
+              Accounts.accountsReadBy(remoteListing(view)).pipe(
+                Effect.tap((answer) =>
+                  Effect.map(Clock.currentTimeMillis, (at) =>
+                    keepListing(listings.kept, key, { at, answer }),
+                  ),
                 ),
               ),
-            ),
-          );
-    yield* Accounts.notedRead(answer.accounts);
-    return answer.value;
-  });
+            );
+      yield* Accounts.notedRead(answer.accounts);
+      return answer.value;
+    });
+  const refreshedTool = (remote: string) =>
+    Effect.map(Parts.listedWhenLinked(options.http, remoteTools(true), true), (tools) =>
+      tools.find(({ tool }) => tool.name === remote),
+    );
   const presented = (tool: McpSchema.Tool, revision: string | undefined) =>
     listed(
       prefix,
@@ -2077,6 +2139,7 @@ export const proxy = <R = never>(
     capabilities: CallerCapabilities,
     continuing: Effect.Success<typeof callerContinuing>,
     asked: Asked,
+    tool: unknown,
   ) =>
     Effect.gen(function* () {
       const dropped = { count: 0 };
@@ -2098,6 +2161,8 @@ export const proxy = <R = never>(
         capabilities,
         () => Effect.sync(() => void (dropped.count += 1)),
         asked,
+        undefined,
+        tool,
       ).pipe(
         Effect.ensuring(
           Effect.suspend(() =>
@@ -2163,12 +2228,13 @@ export const proxy = <R = never>(
           );
         }),
       );
-  const remoteCall = (name: string, args: Readonly<Record<string, unknown>>) =>
+  const remoteCall = (name: string, args: Readonly<Record<string, unknown>>, tool: unknown) =>
     Effect.suspend(() => {
       const asked: Asked = [];
       return Effect.flatMap(
         Effect.all([callerCapabilities, callerContinuing]),
-        ([capabilities, continuing]) => exchangedCall(name, args, capabilities, continuing, asked),
+        ([capabilities, continuing]) =>
+          exchangedCall(name, args, capabilities, continuing, asked, tool),
       ).pipe(afterAsking(name, asked));
     });
   const listFailed = (error: {
@@ -2218,7 +2284,7 @@ export const proxy = <R = never>(
               remoteName(name),
               Parts.withoutProvidedValues(options.provided, args),
             ),
-      list: Parts.listedWhenLinked(options.http, remoteTools, true).pipe(
+      list: Parts.listedWhenLinked(options.http, remoteTools(), true).pipe(
         Effect.map((tools) =>
           tools
             .map(({ tool, revision }) => presented(tool, revision))
@@ -2233,8 +2299,7 @@ export const proxy = <R = never>(
           : Effect.gen(function* () {
               const kept = yield* keptListed(remoteName(name));
               if (kept.listed) return kept.found;
-              const tools = yield* Parts.listedWhenLinked(options.http, remoteTools, true);
-              return tools.find((listed) => listed.tool.name === remoteName(name));
+              return yield* refreshedTool(remoteName(name));
             }).pipe(
               Effect.map((found) =>
                 found === undefined ? undefined : presented(found.tool, found.revision),
@@ -2256,13 +2321,15 @@ export const proxy = <R = never>(
         !owns(prefixes, name) || !Parts.serves(options.operations, remoteName(name))
           ? Effect.succeed(undefined)
           : Effect.gen(function* () {
+              const remote = remoteName(name);
               const called = yield* calledRevision;
-              const listedRevision =
-                called === undefined ? undefined : yield* listedRevisionOf(remoteName(name));
-              if (listedRevision !== undefined && listedRevision !== called)
-                return changedSinceListed(name);
+              let entry = yield* listedForCall(remote);
+              if (called !== undefined && entry?.revision !== called) {
+                entry = yield* refreshedTool(remote);
+                if (entry?.revision !== called) return changedSinceListed(name);
+              }
               const sent = yield* Parts.withProvided(options.provided, args);
-              return yield* remoteCall(remoteName(name), sent);
+              return yield* remoteCall(remote, sent, entry?.tool);
             }).pipe(
               Effect.catch(
                 (

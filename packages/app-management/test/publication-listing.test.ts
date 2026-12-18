@@ -1,11 +1,13 @@
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
+import { AppId, PublicationReadiness, RegistryError, SourceCommit } from "@executor-js/sdk/core";
 import {
   appFiles,
   declaredIcon,
   listingName,
   newFormatAppFiles,
+  owner,
   screenshot,
   withListingIconHost,
 } from "../testing/listing-icon.ts";
@@ -138,6 +140,62 @@ tests(declarations, {
             skills: ["triage"],
           });
           expect(host.builds.count).toBe(0);
+        }),
+      ),
+    { runs: 1 },
+  ),
+  "listing-skills-use-full-source-and-block-oversize": property(
+    {},
+    () =>
+      withListingIconHost((host) =>
+        Effect.gen(function* () {
+          const skills = Array.from({ length: 67 }, (_, index) => `skill-${index + 10}`);
+          const skillFiles = skills.map((name) => ({
+            path: `skills/${name}/SKILL.md`,
+            content: `---\nname: ${name}\ndescription: A skill.\n---\n`,
+          }));
+          const name = listingName("skill-pack");
+          const ready = newFormatAppFiles({ name, extra: skillFiles });
+          const created = yield* host.created("skill-pack", ready);
+          expect((yield* host.listing(created.app, created.commit, ready))?.skills).toEqual(skills);
+
+          const path = `skills/${skills.at(-1)}/notes.md`;
+          const oversize = newFormatAppFiles({
+            name,
+            extra: [...skillFiles, { path, content: "é".repeat(32 * 1024) + "!" }],
+          });
+          const commit = SourceCommit.make(
+            yield* host.committed(created.app, created.commit, oversize),
+          );
+          const input = {
+            owner,
+            app: AppId.make(created.app),
+            namespace: "acme.executor.community",
+            commit,
+          };
+          const readiness = yield* host.executor.publications.preview({
+            ...input,
+            files: oversize,
+          });
+          expect(Schema.encodeSync(PublicationReadiness)(readiness)).toEqual({
+            status: "blocked",
+            issue: {
+              _tag: "PublicationIssue",
+              reason: "skill-listing-limit",
+              name: null,
+              skillLimit: { kind: "file-bytes", path },
+            },
+            suggestedName: name,
+          });
+          const error = yield* host.executor.publications.publish(input).pipe(Effect.flip);
+          expect(error).toBeInstanceOf(RegistryError);
+          expect(Schema.encodeSync(RegistryError)(error as RegistryError)).toMatchObject({
+            reason: "skill-listing-limit",
+            skillLimit: { kind: "file-bytes", path },
+          });
+          expect(error.message).toBe(
+            `Reduce ${path} to 64 KiB or less, or move it outside the skill directory.`,
+          );
         }),
       ),
     { runs: 1 },

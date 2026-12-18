@@ -1,6 +1,29 @@
-import type { OAuthClientId, OAuthClientSelection } from "@executor-js/sdk";
+import type { OAuthClientId, OAuthClientSelection, ProviderDefinition } from "@executor-js/sdk";
 import { Option, Schema, type Redacted } from "effect";
 import type { ReactNode } from "react";
+
+export const accountMethodOptions = (definition: Pick<ProviderDefinition, "name" | "auth">) => {
+  const methods = Object.entries(definition.auth);
+  const signIn = `Sign in with ${definition.name}`;
+  const oauthOptions = methods.flatMap(([name, auth]) => {
+    if (auth.type !== "oauth2") return [];
+    const url = auth.discover ?? auth.authorizationUrl ?? auth.tokenUrl;
+    return [{ name, host: new URL(url).host }];
+  });
+  const oauthLabels = oauthOptions.map(({ name, host }) => ({
+    name,
+    label:
+      oauthOptions.length === 1
+        ? signIn
+        : oauthOptions.some((other) => other.name !== name && other.host === host)
+          ? `${signIn} (${host}, ${name})`
+          : `${signIn} (${host})`,
+  }));
+  const secretLabels = methods.flatMap(([name, auth]) =>
+    auth.type === "secrets" ? [{ name, label: auth.label }] : [],
+  );
+  return [...oauthLabels, ...secretLabels];
+};
 
 const Field = Schema.Struct({
   type: Schema.Literals(["string", "number", "integer", "boolean"]),

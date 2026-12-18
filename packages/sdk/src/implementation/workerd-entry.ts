@@ -413,6 +413,13 @@ class AppApi extends RpcTarget {
                 Schema.decodeUnknownSync(Schema.fromJsonString(LoadedWorkerBuild))(
                   await callbacks.load(),
                 ),
+              ...(invocation.command.operation === "skills"
+                ? {
+                    skillChunk: async (text: string) => {
+                      await callbacks.skillChunk(text);
+                    },
+                  }
+                : {}),
               elicit: elicitation
                 ? async (input) =>
                     Schema.decodeUnknownSync(encodedJson)(

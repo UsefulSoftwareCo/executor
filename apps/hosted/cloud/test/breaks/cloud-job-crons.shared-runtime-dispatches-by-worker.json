@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Forcing the shared runtime to use the twin schedule drops nine jobs from the front API, including three on the same minute trigger as the surviving jobs."
+}

@@ -88,6 +88,7 @@ const message = Match.type<AppUiError>().pipe(
         Match.exhaustive,
       ),
     OrganizationForbidden: () => "You do not have access to this app.",
+    AppSignInRefused: () => "Executor could not sign in to this app page. Open the app again.",
     AppNotFound: () => "This app no longer exists.",
     AppNotDeployed: () => "Deploy this app before opening its page.",
     VersionNotFound: () => "This app’s version is no longer available. Reload the app.",

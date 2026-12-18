@@ -70,6 +70,8 @@ export function AppsPage({ appsHost = false }: { readonly appsHost?: boolean } =
   const installing = Option.isSome(data) && data.value.pendingApp;
   useSettling(installing);
   const activeFilters = Number(group !== "all") + Number(view !== "available");
+  const filtered = activeFilters > 0;
+  const clearFilters = () => setFilters({ group: "all", view: "available" });
   return (
     <SharedPage
       query={atoms.query}
@@ -90,19 +92,10 @@ export function AppsPage({ appsHost = false }: { readonly appsHost?: boolean } =
       }
       empty={
         <EmptyState
-          title={
-            group !== "all" || view === "managed"
-              ? "No apps match these filters"
-              : "No apps available"
-          }
+          title={filtered ? "No apps match these filters" : "No apps available"}
           action={
-            group !== "all" || view === "managed" ? (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setFilters({ group: "all", view: "available" });
-                }}
-              >
+            filtered ? (
+              <Button variant="outline" onClick={clearFilters}>
                 Clear filters
               </Button>
             ) : (
@@ -110,19 +103,20 @@ export function AppsPage({ appsHost = false }: { readonly appsHost?: boolean } =
             )
           }
         >
-          {group !== "all" || view === "managed"
+          {filtered
             ? "Choose another view to see your apps."
             : "Add an app or ask a teammate to share one with you."}
         </EmptyState>
       }
       action={<AddAppMenu />}
+      filtered={filtered}
       filters={
         <Popover>
           <PopoverTrigger asChild>
             <Button variant="outline" className="relative w-full max-[600px]:w-11 max-[600px]:px-0">
               <HugeiconsIcon icon={FilterHorizontalIcon} size={16} aria-hidden />
               <span className="max-[600px]:sr-only">Filters</span>
-              {activeFilters > 0 && (
+              {filtered && (
                 <span className="flex size-5 items-center justify-center rounded-full bg-secondary text-xs text-secondary-foreground max-[600px]:absolute max-[600px]:-top-1.5 max-[600px]:-right-1.5 max-[600px]:size-4 max-[600px]:text-[10px]">
                   {activeFilters}
                   <span className="sr-only"> active</span>
@@ -131,16 +125,10 @@ export function AppsPage({ appsHost = false }: { readonly appsHost?: boolean } =
             </Button>
           </PopoverTrigger>
           <PopoverContent aria-label="App filters" className="w-72 space-y-4">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex min-h-8 items-center justify-between gap-3 max-[740px]:min-h-11">
               <h2 className="text-sm font-medium">Filters</h2>
-              {activeFilters > 0 && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setFilters({ group: "all", view: "available" });
-                  }}
-                >
+              {filtered && (
+                <Button variant="ghost" size="sm" onClick={clearFilters}>
                   Reset
                 </Button>
               )}

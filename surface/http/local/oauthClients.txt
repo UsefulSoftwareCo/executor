@@ -69,7 +69,7 @@ PATCH /v1/oauth-clients/:client  200 application/json.owner: string (minLength 1
 PATCH /v1/oauth-clients/:client  200 application/json.source: "registered" | "metadata" | "manual"
 PATCH /v1/oauth-clients/:client  200 application/json: closed object
 PATCH /v1/oauth-clients/:client  api middleware executor/RequestRejection
-PATCH /v1/oauth-clients/:client  body application/json.clientId?: string (minLength 1) | null
+PATCH /v1/oauth-clients/:client  body application/json.clientId?: string (pattern "^[^\\u0000]*$", minLength 1) | null
 PATCH /v1/oauth-clients/:client  body application/json.clientSecret?: string (minLength 1) | null
 PATCH /v1/oauth-clients/:client  body application/json.owner: string (minLength 1)
 PATCH /v1/oauth-clients/:client  body application/json: closed object
@@ -90,7 +90,7 @@ POST /v1/oauth-clients  200 application/json.owner: string (minLength 1)
 POST /v1/oauth-clients  200 application/json.source: "registered" | "metadata" | "manual"
 POST /v1/oauth-clients  200 application/json: closed object
 POST /v1/oauth-clients  api middleware executor/RequestRejection
-POST /v1/oauth-clients  body application/json.clientId: string (minLength 1)
+POST /v1/oauth-clients  body application/json.clientId: string (pattern "^[^\\u0000]*$", minLength 1)
 POST /v1/oauth-clients  body application/json.clientSecret?: string (minLength 1) | null
 POST /v1/oauth-clients  body application/json.issuer: string
 POST /v1/oauth-clients  body application/json.owner: string (minLength 1)

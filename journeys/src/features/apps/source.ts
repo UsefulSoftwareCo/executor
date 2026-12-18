@@ -133,7 +133,8 @@ export const feature: Feature = {
       outcome: "works",
       observed:
         "executor apps source --out writes every working source file, binary files included, into an empty directory.",
-      proof: "The directory holds the same files the Source tab lists.",
+      proof:
+        "The directory holds the same files the Source tab lists. Repeating the command reports the nonempty directory in JSON and on stderr without suggesting an upload.",
       surfaces: ["cli"],
     },
     {

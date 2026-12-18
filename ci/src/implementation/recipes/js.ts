@@ -234,7 +234,7 @@ export const desktopShellRecipe: Recipe = {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const shell = path.join(context.out, "shell");
-      yield* context.run("node", ["apps/local/desktop/scripts/build.mjs", "--release"], {
+      yield* context.run("node", ["apps/local/desktop/scripts/build.ts", "--release"], {
         cwd: context.root,
       });
       yield* fs.makeDirectory(shell);

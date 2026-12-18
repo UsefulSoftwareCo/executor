@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Reading every chunk in one command exceeds the cache's read batch limit."
+}

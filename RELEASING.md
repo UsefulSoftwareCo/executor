@@ -252,6 +252,8 @@ After publishing, `release-verify.yml` runs `bun run ci verify` on Linux x64 and
 and Windows, installing the release the way users do:
 
 - `install.sh`, `install.ps1`, the npm launcher and Homebrew, each followed by `executor --version`;
+- `brew test` on the installed formula. On macOS it checks that the CLI and Keychain module still
+  have valid signatures from the same team after Homebrew relocates libraries;
 - the `.deb`;
 - the macOS archives and DMG under Gatekeeper with the quarantine flag set;
 - the Windows installer;

@@ -53,7 +53,13 @@ export const webhookCallback = (executor: Executor) =>
       Effect.tapError(() => refused("invalid-response-body")),
     );
     const providerHeaders: Record<string, string> = {};
-    for (const name of ["webhook-allowed-origin", "webhook-allowed-rate", "retry-after", "allow"]) {
+    for (const name of [
+      "webhook-allowed-origin",
+      "webhook-allowed-rate",
+      "retry-after",
+      "allow",
+      "x-hook-secret",
+    ]) {
       const value = response.headers[name];
       if (value !== undefined) providerHeaders[name] = value;
     }

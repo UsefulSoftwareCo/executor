@@ -9,9 +9,15 @@ import {
   RequestRejection,
   StorageError,
   type Runtime,
-} from "@executor-js/sdk/core";
-import { AppReturnPath, AppSignInCode, AppSignInId } from "apps/ui/auth/contracts";
+} from "@executor-js/sdk/contracts";
+import {
+  AppReturnPath,
+  AppSignInCode,
+  AppSignInFailure,
+  AppSignInId,
+} from "apps/ui/auth/contracts";
 import { NewFormatReturnPath } from "@executor-js/apps-host/contracts/return-path";
+import { GrantId } from "@executor-js/mcp-auth/grants";
 import { UiFailed, UiForbidden, UiUnauthorized } from "apps/ui/contracts";
 import { Context, type Effect, Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api";
@@ -96,17 +102,22 @@ export const AppUiAttempt = Schema.Struct({
   returnTo: NewFormatReturnPath,
   proof: Schema.String,
 });
+export const AppUiParent = Schema.Union([
+  Principal.fields.sessionId,
+  Schema.Struct({ grant: GrantId }),
+]);
+export type AppUiParent = typeof AppUiParent.Type;
 export const AppUiGrant = Schema.Struct({
   kind: Schema.Literal("grant"),
   request: AppSignInId,
   target: AppUiTarget,
-  parent: Principal.fields.sessionId,
+  parent: AppUiParent,
   user: Principal.fields.userId,
 });
 export const AppUiSession = Schema.Struct({
   kind: Schema.Literal("session"),
   target: AppUiTarget,
-  parent: Principal.fields.sessionId,
+  parent: AppUiParent,
   user: Principal.fields.userId,
 });
 export const AppUiRecord = Schema.Union([AppUiAttempt, AppUiGrant, AppUiSession]);
@@ -124,7 +135,8 @@ export class HostedAppSessions extends Context.Service<
       UiForbidden | UiFailed
     >;
     readonly access: (
-      principal: Principal,
+      parent: AppUiParent,
+      user: Principal["userId"],
       target: Pick<AppUiTarget, "organization">,
     ) => Effect.Effect<OrganizationAccess, UiUnauthorized | UiForbidden | UiFailed>;
     readonly begin: (
@@ -140,7 +152,8 @@ export class HostedAppSessions extends Context.Service<
     readonly grant: (
       request: AppSignInId,
       target: AppUiTarget,
-      principal: Principal,
+      parent: AppUiParent,
+      user: Principal["userId"],
     ) => Effect.Effect<typeof AppSignInCode.Type, UiFailed>;
     readonly complete: (
       target: AppUiTarget,
@@ -168,6 +181,19 @@ export class HostedAppSessions extends Context.Service<
 export class HostedAppRuntime extends Context.Service<HostedAppRuntime, Pick<Runtime, "asset">>()(
   "hosted/AppRuntime",
 ) {}
+
+export const AppSignInRefused = ApiError.define({
+  tag: "AppSignInRefused",
+  status: 403,
+  fields: { reason: AppSignInFailure },
+  message: ({ reason }) =>
+    reason === "ended"
+      ? "This app sign-in request has ended or was already used. Open the app again."
+      : reason === "forbidden"
+        ? "This token cannot sign in to this app page. Use an OAuth grant with full access to the app's organization."
+        : "Executor could not finish the app sign-in right now. Try again.",
+});
+export type AppSignInRefused = typeof AppSignInRefused.Type;
 
 export const HostedAppUi = HttpApiGroup.make("appUi")
   .add(
@@ -209,6 +235,20 @@ export const HostedAppUi = HttpApiGroup.make("appUi")
         OpenApi.Description,
         "Get the active version's ui/icon.svg for an app the caller can use, for dashboards. Answers 404 when the app has no deployed icon.",
       )
+      .middleware(RequireOrganization),
+  )
+  .add(
+    HttpApiEndpoint.post("signIn", "/api/organizations/:organization/app-sign-ins", {
+      params: { organization: OrganizationReference },
+      payload: Schema.Struct({ request: AppSignInId }),
+      success: Schema.Struct({ location: HttpUrl }),
+      error: [OrganizationForbidden, AppSignInRefused],
+    })
+      .annotate(
+        OpenApi.Description,
+        "Approve a pending private app sign-in for a native client. A web view that opens an app page is sent to /app-auth?request=…; the client passes that request here with its OAuth access token and loads the returned location in the same web view, which then holds the app session. Needs an OAuth grant with full access; cookies and API keys are refused.",
+      )
+      .annotate(OpenApi.Override, { security: [{ oauth: ["executor"] }] })
       .middleware(RequireOrganization),
   );
 export const HostedAppUiApi = HttpApi.make("executor-hosted")

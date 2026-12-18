@@ -14,6 +14,11 @@ export default {
         "a ready Apps v2 app reports its checked ui/icon.svg, and an interactive preview only when it has both a page and a root preview.ts",
       invariant: "publication-readiness-reports-a-v2-listing",
     },
+    "listing-skills-use-full-source-and-block-oversize": {
+      title:
+        "publishing readiness shows every listed skill and blocks an oversize skill file with its path",
+      invariant: "publication-readiness-reports-full-skill-listing",
+    },
     "listing-screenshots-follow-the-registry": {
       title:
         "a listing's screenshots are the ones package.json names in order, else the images in ui/public/screenshots/ in path order, at most five and each at most 2 MB",

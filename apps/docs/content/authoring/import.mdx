@@ -28,10 +28,12 @@ The code is the same across **Local**, **Self-host**, and **Cloud**. For authent
 No extra peer dependency is needed beyond `apps`.
 
 1. Call `liveOpenapiRouter({ source, allowedOrigin, securitySchemes, methods, oauth, cache: ctx.cache, fetch: ctx.fetch, signal: ctx.signal, account?, baseUrl?, kinds? })` synchronously.
-2. Pass `source: { url: "https://..." }` for a public OpenAPI document, or `source: { document }` for an inline or imported JSON/YAML object, and set `allowedOrigin` to the API origin (or list of origins).
+2. Pass `source: { url: "https://..." }` for a public OpenAPI document, or `source: { document }` for an inline or imported JSON/YAML object, and set `allowedOrigin` to the API origin (or list of origins). The document loader follows up to three redirects on the same origin and resolves relative server URLs against the final document URL.
 3. For an anonymous API, pass `securitySchemes: {}, methods: {}, oauth: []`. For an authenticated API, also pass the selected `account` and map its fields in `methods`, or list the matching OAuth method names in `oauth`.
 4. `GET`, `HEAD`, `OPTIONS`, and `QUERY` operations become queries; other HTTP methods become mutations unless overridden in `kinds` (keyed by `operationId`, falling back to generated names for operations without an `operationId`).
 5. Use `openapiOperationNames(document)` or `openapiToolNames(options)` when inspecting how operations map to tool names, and `renameTools` to adjust generated names.
+
+If a download fails, `source_fetch` reports the source origin and the HTTP status when available. Check that the URL serves a public document. Executor omits the path, query, redirect target, and response body from the error because they can contain secrets.
 
 ### GraphQL endpoint (`apps/graphql`)
 

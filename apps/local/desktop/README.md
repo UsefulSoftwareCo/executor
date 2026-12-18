@@ -238,7 +238,10 @@ the current grant right before it is applied.
 
 - **Launchers.** macOS gets a generated `.app` in `~/Applications/Executor Apps/` whose
   executable runs `open -b <Executor's bundle ID> executor://app/<server>/<app>`, with an
-  `.icns` drawn from the app's `icon.svg` in a hidden window. Windows gets a Start Menu
+  `.icns` drawn from the app's `icon.svg` in a hidden window. Executor signs the finished
+  bundle locally with an ad hoc signature and verifies it before replacing any launcher.
+  Opening an older installed app from Executor rebuilds its launcher if it lacks the
+  resource seal. Windows gets a Start Menu
   shortcut in `Executor Apps` with the app's own AppUserModelID and `.ico`, which starts
   Executor with the link. Linux gets no launcher. A name another file holds is never replaced:
   the desktop uses the first of `Name`, `Name <6 hex>` and `Name <16 hex>` that is free or
@@ -540,6 +543,26 @@ from this workspace launcher. Windows and Linux have not been verified.
 The background server runs the telemetry collector and persists traces and logs under the
 data directory's `diagnostics/`. The Electron parent records startup, connections,
 recovery and renderer messages in `executor-desktop.jsonl` beside them.
+
+## Check a packaged macOS launcher
+
+Install the signed, notarized build from its downloaded disk image with Gatekeeper
+enabled. In that copy of Executor, choose **Install as app** for a hosted app, confirm
+installation, then close its window and quit Executor. From the repository root,
+substitute the two actual bundle paths in this command.
+
+```sh
+node apps/local/desktop/scripts/check-mac-launcher.ts \
+  "/Applications/Executor 2.app" "$HOME/Applications/Executor Apps/Stamp.app"
+```
+
+The check confirms Gatekeeper is enabled, assesses the packaged desktop app, verifies
+the generated bundle and its identifiers, and asks Finder to open it. macOS may ask
+for permission to control Finder. The check passes only if the installed app appears
+in its own window with the expected page and no damaged-app alert. Close the window
+and double-click the launcher again to check a warm launch. To test an upgrade, use
+**Open app** in the updated desktop app for an installation made by the older build,
+let the page load, then repeat the check without reinstalling.
 
 ## Packaged preview
 

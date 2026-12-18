@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/contracts/oauth.ts b/packages/sdk/src/contracts/oauth.ts
+--- a/packages/sdk/src/contracts/oauth.ts
++++ b/packages/sdk/src/contracts/oauth.ts
+@@ -399,7 +399,7 @@
+
+ /** User-supplied client configuration. A client secret is write-only at API boundaries. */
+ export const OAuthClientInput = Schema.Struct({
+-  clientId: NonEmptyTextInput,
++  clientId: Schema.NonEmptyString,
+   clientSecret: Schema.optional(Schema.RedactedFromValue(Schema.NonEmptyString)),
+ });
+ export type OAuthClientInput = typeof OAuthClientInput.Type;

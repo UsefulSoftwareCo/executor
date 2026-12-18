@@ -56,6 +56,7 @@ const projects: ReadonlyArray<Project> = [
   { path: "apps/marketing" },
   { path: "scripts/releases" },
   { path: "apps/docs" },
+  { path: "apps/mobile" },
 ];
 
 const override = process.env.TYPECHECK_CONCURRENCY;
@@ -147,7 +148,7 @@ const run = (step: Step): Promise<Result> =>
       const seconds = ((performance.now() - started) / 1000).toFixed(1);
       const status = code === 0 ? "ok" : `failed (${signal ?? `exit ${exit}`})`;
       const streams = [Buffer.concat(stdout).toString(), Buffer.concat(stderr).toString()];
-      const split = streams.map(splitWarnings);
+      const split = streams.map((raw) => ({ raw, ...splitWarnings(raw) }));
       const hidden = split.flatMap((stream) => stream.warnings);
       const summarize =
         !allWarnings &&
@@ -156,8 +157,7 @@ const run = (step: Step): Promise<Result> =>
       const counted = summarize ? `, ${hidden.length} warnings counted at the end` : "";
       process.stdout.write(`\n── ${step.name}: ${status} in ${seconds}s${counted}\n`);
       if (summarize) warnings.push(...hidden);
-      for (const [index, stream] of split.entries())
-        process.stdout.write(summarize ? stream.kept : streams[index]);
+      for (const stream of split) process.stdout.write(summarize ? stream.kept : stream.raw);
       resolve({ name: step.name, code });
     });
   });

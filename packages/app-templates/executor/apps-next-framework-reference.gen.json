@@ -1,6 +1,6 @@
 {
  "version": "2.0.0-next.4",
- "digest": "a357018c37b5738214c7cac15dfade893a8994f23cd3b9b2b6f7b927b07e67ff",
+ "digest": "3872b11bef95afc2b78a0f962a4d9981d69ba8d5ff77fac85cd678fac3025734",
  "entries": [
   {
    "symbol": "apps.Access.AccessDeclaration",
@@ -594,6 +594,41 @@
    "docs": "identity.md",
    "source": "packages/apps-next/src/Http.ts",
    "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Mcp.Options",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface Options<\n  R = never,\n  E = McpClientError.McpClientError,\n> extends Parts.PartOptions<R> {\n  readonly prefix: string;\n  readonly client: Layer.Layer<McpClient.McpClient, E, R>;\n}",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/Mcp.ts",
+   "related": [
+    "apps.Parts.PartOptions"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Mcp.proxy",
+   "kind": "function",
+   "summary": "Serve an Effect MCP client's tools as `<prefix>.<name>`. Each listing or call\nowns its client layer, including any stdio process. A call discovers the tool\non that same connection so the transport sees its original schema.",
+   "signatures": [
+    "<R, E>(options: Options<R, E>): Layer.Layer<never, never, McpServer.ToolCatalogs | Exclude<R, RequestServices>>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/Mcp.ts",
+   "related": [
+    "apps.Mcp.Options",
+    "apps.McpServer.McpServer",
+    "apps.McpServer.ToolCatalogs"
+   ],
    "examples": [
     "template"
    ]
@@ -2288,7 +2323,7 @@
   {
    "symbol": "apps.RemoteMcp.proxy",
    "kind": "function",
-   "summary": "A part of the app's MCP server that proxies a remote MCP server, read on each\nrequest as the caller. It forwards tools, resources, prompts and completions.\n\n**Details**\n\n- `tools/list` lists the remote server's tools under `prefix`. With no caller\n  (a member's account and nobody signed in), the listing fails with code\n  {@link CALLER_REQUIRED_CODE} and `data.reason` `\"caller-required\"`, which\n  tells Executor the app's tools differ per member. A caller who has not\n  linked the account, or whose account needs reconnecting, sees none of this\n  part's tools, and the other parts still list.\n- `tools/call` forwards a name under `prefix` to the remote server without\n  listing. With no linked account it answers an error result whose\n  `structuredContent` is `{ _tag: \"NotLinked\" | \"NeedsReconnection\",\n  account, owner, url }`, `url` being the page to link or reconnect the\n  account when Executor gives one.\n- A tool is read-only exactly when the remote server says `readOnlyHint: true`,\n  as in today's format and the MCP specification; `destructiveHint` never\n  makes a tool read-only or not. A tool without a description is described by\n  its title, then its name.\n- Credentials: the part sends what `http` puts on the request. An account's\n  `http` attaches its token and, on a 401, reports it and sends once more\n  with a renewed one. A secret the author places on requests themselves (a\n  header or a query parameter from `account.credential`) gets no such retry:\n  report a refused one with `account.reportRejected(token)`.\n- Redirects: the part follows a 301, 302, 307 or 308 itself, keeping the\n  method and body, when it stays on `url`'s origin, up to three times. One\n  to another origin is not followed: the request fails, and the app's log\n  names the origin it pointed to, so the author can correct `url`. Every\n  request asks Effect's fetch client for `redirect: \"manual\"`, so a member's\n  credential is never sent to another origin. An author's own `http` that\n  does not use Effect's fetch client must keep to that origin itself.\n- Failures: a remote server's failure reaches the caller as a fixed text\n  naming the part and a {@link RemoteFailureKind} read from the HTTP status\n  (`unauthorized`, `forbidden`, `rate_limited`, `unavailable`, `failed`); a\n  failed listing's `data` carries the same `kind`. A JSON-RPC error the\n  remote server answered follows it, as the remote server's own answer to\n  the caller; the HTTP and transport text never does, as it can carry\n  request details.\n- Discovery carries the remote server's instructions, as the caller, after\n  the app's own and only once Effect has answered the discovery: under a\n  `## <prefix>: <title>` heading (`## <prefix>` without a title, `## <title>`\n  or nothing for a part without a prefix). For an open server (no `http`)\n  they are kept once for everyone, nobody signed in included. Otherwise a\n  caller who has not linked the account, or nobody signed in, gets none of\n  them; a remote with no instructions adds nothing. Each part adds at most\n  `McpServer.PART_INSTRUCTIONS_LIMIT` characters, and says what was left out.\n- Listing: listings by the same caller (the member, or anyone for an open\n  server) that arrive while one runs share it, and one that stops waiting\n  does not fail the others. Its answer is given again for\n  {@link LISTING_FRESH_FOR_MS}, each member's apart. The tools a caller was\n  last listed are kept in the app's `KeyValueStore`, once per content, so\n  Executor's own listing gets summaries and `executor/describe` answers a\n  tool's whole record from what was listed.\n- Sessions: a 2025-11-25 remote's session is kept open per caller while the\n  app's copy runs, so a call is one request; a session the remote answers 404\n  is opened again and the call sent once more, and a call the caller stops\n  waiting for is cancelled with `notifications/cancelled`.\n- Deadlines: `timeoutMs` bounds every exchange with the remote server;\n  without it a handshake, discovery or listing may take 30 seconds, and\n  anything else {@link MAX_TIMEOUT_MS}.\n- Revisions: the part asks a remote server for 2026-07-28 first and falls\n  back to 2025-11-25, and remembers which it speaks by its address in the\n  app's `KeyValueStore` for {@link REVISION_LIFETIME_MS}. A handshake that\n  fails as a mismatch (see `mismatched`: Effect refusing the answered version,\n  a JSON-RPC -32022 or -32601, or an HTTP 400, 404, 405, 406 or 415) forgets\n  it and asks again, once; nothing that already reached a tool is sent again.\n  A remote whose 2025-11-25 handshake fails with a 404 or 405 is then spoken\n  to over the HTTP+SSE transport of 2024-11-05 (its event stream at `url`,\n  messages posted to the address it names on `url`'s origin), remembered the\n  same way, for every kind the part forwards.\n- Requests from the remote mid-call (`elicitation/create`,\n  `sampling/createMessage`, `roots/list`): a part declares none of them and\n  answers each at once that it cannot be answered there; only a 2026-07-28\n  remote's `input_required` reaches the caller. When the call then fails, the\n  caller's error says why first.\n- Skills: the remote's skills (the MCP Skills extension) are served by the\n  app's server, every file checked against the remote's digest. Under a\n  prefix each is renamed into the part's namespace, the prefix in the Agent\n  Skills name alphabet: `refunds` under `Acme_Billing` is\n  `acme-billing-refunds`, its directory and its `SKILL.md` frontmatter `name`\n  with it, so two parts that serve one skill name stay apart.\n- Events: a 2026-07-28 remote's webhook events are listed under `prefix`,\n  and `events/subscribe` and `events/unsubscribe` reach it under its own\n  names with the delivery the subscriber (Executor) gives.\n- Names: tools registered the ordinary way (`McpServer.toolkit`) come first\n  and keep their names. A name under a part's prefix belongs to that part. A\n  part without a prefix takes every other name. Two parts without a prefix in\n  one server, or two with the same prefix, cannot be told apart at call\n  time, so the app fails to start, saying so.",
+   "summary": "A part of the app's MCP server that proxies a remote MCP server, read on each\nrequest as the caller. It forwards tools, resources, prompts and completions.\n\n**Details**\n\n- `tools/list` lists the remote server's tools under `prefix`. With no caller\n  (a member's account and nobody signed in), the listing fails with code\n  {@link CALLER_REQUIRED_CODE} and `data.reason` `\"caller-required\"`, which\n  tells Executor the app's tools differ per member. A caller who has not\n  linked the account, or whose account needs reconnecting, sees none of this\n  part's tools, and the other parts still list.\n- `tools/call` forwards a name under `prefix` directly. If Executor supplies a\n  revision the caller's listing cannot confirm, the proxy refreshes that\n  listing once and requires an exact match before calling. With no linked\n  account it answers an error result whose\n  `structuredContent` is `{ _tag: \"NotLinked\" | \"NeedsReconnection\",\n  account, owner, url }`, `url` being the page to link or reconnect the\n  account when Executor gives one.\n- On MCP 2026-07-28, tool calls, prompt gets and resource reads send the\n  remote name or URI in `Mcp-Name`. A listed tool's `x-mcp-header` properties\n  mirror the arguments sent upstream in `Mcp-Param-*` headers.\n- A tool is read-only exactly when the remote server says `readOnlyHint: true`,\n  as in today's format and the MCP specification; `destructiveHint` never\n  makes a tool read-only or not. A tool without a description is described by\n  its title, then its name.\n- Credentials: the part sends what `http` puts on the request. An account's\n  `http` attaches its token and, on a 401, reports it and sends once more\n  with a renewed one. A secret the author places on requests themselves (a\n  header or a query parameter from `account.credential`) gets no such retry:\n  report a refused one with `account.reportRejected(token)`.\n- Redirects: the part follows a 301, 302, 307 or 308 itself, keeping the\n  method and body, when it stays on `url`'s origin, up to three times. One\n  to another origin is not followed: the request fails, and the app's log\n  names the origin it pointed to, so the author can correct `url`. Every\n  request asks Effect's fetch client for `redirect: \"manual\"`, so a member's\n  credential is never sent to another origin. An author's own `http` that\n  does not use Effect's fetch client must keep to that origin itself.\n- Failures: a remote server's failure reaches the caller as a fixed text\n  naming the part and a {@link RemoteFailureKind} read from the HTTP status\n  (`unauthorized`, `forbidden`, `rate_limited`, `unavailable`, `failed`); a\n  failed listing's `data` carries the same `kind`. A JSON-RPC error the\n  remote server answered follows it, as the remote server's own answer to\n  the caller; the HTTP and transport text never does, as it can carry\n  request details.\n- Discovery carries the remote server's instructions, as the caller, after\n  the app's own and only once Effect has answered the discovery: under a\n  `## <prefix>: <title>` heading (`## <prefix>` without a title, `## <title>`\n  or nothing for a part without a prefix). For an open server (no `http`)\n  they are kept once for everyone, nobody signed in included. Otherwise a\n  caller who has not linked the account, or nobody signed in, gets none of\n  them; a remote with no instructions adds nothing. Each part adds at most\n  `McpServer.PART_INSTRUCTIONS_LIMIT` characters, and says what was left out.\n- Listing: listings by the same caller (the member, or anyone for an open\n  server) that arrive while one runs share it, and one that stops waiting\n  does not fail the others. Its answer is given again for\n  {@link LISTING_FRESH_FOR_MS}, each member's apart. The tools a caller was\n  last listed are kept in the app's `KeyValueStore`, once per content, so\n  Executor's own listing gets summaries and `executor/describe` answers a\n  tool's whole record from what was listed.\n- Sessions: a 2025-11-25 remote's session is kept open per caller while the\n  app's copy runs, so a call is one request; a session the remote answers 404\n  is opened again and the call sent once more, and a call the caller stops\n  waiting for is cancelled with `notifications/cancelled`.\n- Deadlines: `timeoutMs` bounds every exchange with the remote server;\n  without it a handshake, discovery or listing may take 30 seconds, and\n  anything else {@link MAX_TIMEOUT_MS}.\n- Revisions: the part asks a remote server for 2026-07-28 first and falls\n  back to 2025-11-25, and remembers which it speaks by its address in the\n  app's `KeyValueStore` for {@link REVISION_LIFETIME_MS}. A handshake that\n  fails as a mismatch (see `mismatched`: Effect refusing the answered version,\n  a JSON-RPC -32022 or -32601, or an HTTP 400, 404, 405, 406 or 415) forgets\n  it and asks again, once; nothing that already reached a tool is sent again.\n  A remote whose 2025-11-25 handshake fails with a 404 or 405 is then spoken\n  to over the HTTP+SSE transport of 2024-11-05 (its event stream at `url`,\n  messages posted to the address it names on `url`'s origin), remembered the\n  same way, for every kind the part forwards.\n- Requests from the remote mid-call (`elicitation/create`,\n  `sampling/createMessage`, `roots/list`): a part declares none of them and\n  answers each at once that it cannot be answered there; only a 2026-07-28\n  remote's `input_required` reaches the caller. When the call then fails, the\n  caller's error says why first.\n- Skills: the remote's skills (the MCP Skills extension) are served by the\n  app's server, every file checked against the remote's digest. Under a\n  prefix each is renamed into the part's namespace, the prefix in the Agent\n  Skills name alphabet: `refunds` under `Acme_Billing` is\n  `acme-billing-refunds`, its directory and its `SKILL.md` frontmatter `name`\n  with it, so two parts that serve one skill name stay apart.\n- Events: a 2026-07-28 remote's webhook events are listed under `prefix`,\n  and `events/subscribe` and `events/unsubscribe` reach it under its own\n  names with the delivery the subscriber (Executor) gives.\n- Names: tools registered the ordinary way (`McpServer.toolkit`) come first\n  and keep their names. A name under a part's prefix belongs to that part. A\n  part without a prefix takes every other name. Two parts without a prefix in\n  one server, or two with the same prefix, cannot be told apart at call\n  time, so the app fails to start, saying so.",
    "signatures": [
     "<R = never>(options: Options<R>): Layer.Layer<never, never, McpServer.ToolCatalogs | HttpClient.HttpClient | KeyValueStore.KeyValueStore | R>"
    ],
@@ -2296,9 +2331,9 @@
    "docs": "mcp.md",
    "source": "packages/apps-next/src/RemoteMcp.ts",
    "related": [
+    "apps.RemoteMcp.Options",
     "apps.McpServer.McpServer",
-    "apps.McpServer.ToolCatalogs",
-    "apps.RemoteMcp.Options"
+    "apps.McpServer.ToolCatalogs"
    ],
    "examples": [
     "template"
@@ -3228,9 +3263,9 @@
    "docs": "mcp.md",
    "source": "packages/apps-next/src/GraphQl.ts",
    "related": [
+    "apps/graphql.GraphQl.Options",
     "apps.McpServer.McpServer",
-    "apps.McpServer.ToolCatalogs",
-    "apps/graphql.GraphQl.Options"
+    "apps.McpServer.ToolCatalogs"
    ],
    "examples": [
     "template"
@@ -3326,9 +3361,9 @@
    "docs": "mcp.md",
    "source": "packages/apps-next/src/internal/openapi/part.ts",
    "related": [
+    "apps/openapi.OpenApi.Options",
     "apps.McpServer.McpServer",
-    "apps.McpServer.ToolCatalogs",
-    "apps/openapi.OpenApi.Options"
+    "apps.McpServer.ToolCatalogs"
    ],
    "examples": [
     "template"

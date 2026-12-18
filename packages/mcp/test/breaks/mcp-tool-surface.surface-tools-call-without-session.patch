@@ -1,0 +1,11 @@
+diff --git a/packages/mcp/src/implementation/surface-tools.ts b/packages/mcp/src/implementation/surface-tools.ts
+--- a/packages/mcp/src/implementation/surface-tools.ts
++++ b/packages/mcp/src/implementation/surface-tools.ts
+@@ -53,6 +53,7 @@
+ ): Effect.Effect<Surface | undefined, Error, McpSchema.McpRequestContext> =>
+   Effect.gen(function* () {
+     if (state === undefined || state.toolMode === "legacy") return undefined;
++    if ((yield* Effect.serviceOption(McpSchema.McpServerClient))._tag === "None") return undefined;
+     const { clientInfo } = yield* McpSchema.McpRequestContext;
+     const family = clientFamilyOfName(clientInfo?.name ?? "");
+     if (layoutOf(state.toolMode, family, 1).kind === "legacy") return undefined;

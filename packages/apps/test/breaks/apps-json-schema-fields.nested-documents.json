@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Using only the native struct exporter hides the enum and reference constraints of imported fields."
+}

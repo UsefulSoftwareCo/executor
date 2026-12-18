@@ -150,13 +150,12 @@ const address = (hex: string) => {
   return { family: 6 as const, bytes, port: portNumber };
 };
 
+const mappedV4 = (bytes: readonly number[]) =>
+  bytes.slice(0, 10).every((byte) => byte === 0) && bytes[10] === 255 && bytes[11] === 255;
+
 const describeAddress = (parsed: NonNullable<ReturnType<typeof address>>) => {
   if (parsed.family === 4) return `${parsed.octets.join(".")}:${parsed.port}`;
-  const mapped =
-    parsed.bytes.slice(0, 10).every((byte) => byte === 0) &&
-    parsed.bytes[10] === 255 &&
-    parsed.bytes[11] === 255;
-  if (mapped) return `${parsed.bytes.slice(12).join(".")}:${parsed.port}`;
+  if (mappedV4(parsed.bytes)) return `${parsed.bytes.slice(12).join(".")}:${parsed.port}`;
   const groups = Array.from({ length: 8 }, (_, index) =>
     ((parsed.bytes[index * 2]! << 8) | parsed.bytes[index * 2 + 1]!).toString(16),
   );
@@ -164,20 +163,13 @@ const describeAddress = (parsed: NonNullable<ReturnType<typeof address>>) => {
 };
 
 const allowedRemote = (parsed: NonNullable<ReturnType<typeof address>>, docker: boolean) => {
-  const octets =
-    parsed.family === 4
-      ? parsed.octets
-      : parsed.bytes.slice(0, 10).every((byte) => byte === 0) &&
-          parsed.bytes[10] === 255 &&
-          parsed.bytes[11] === 255
-        ? parsed.bytes.slice(12)
-        : undefined;
-  if (octets === undefined) {
+  if (parsed.family === 6 && !mappedV4(parsed.bytes)) {
     const zero = parsed.bytes.every((byte) => byte === 0);
     const loopback =
       parsed.bytes.slice(0, 15).every((byte) => byte === 0) && parsed.bytes[15] === 1;
     return zero || loopback;
   }
+  const octets = parsed.family === 4 ? parsed.octets : parsed.bytes.slice(12);
   const value = v4Number(octets);
   if (value === 0 || octets[0] === 127) return true;
   return docker && (value & dockerRange.mask) >>> 0 === dockerRange.base;

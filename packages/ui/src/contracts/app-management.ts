@@ -55,6 +55,10 @@ export const makeAppManagementAtoms = <R, E>(
         acknowledgedQuery(source, retainFailure),
       ),
   );
+  const readSource = (app: AppId) =>
+    runtime
+      .atom(Effect.flatMap(client, (api) => api.sourceDisplay({ params: { ...params, app } })))
+      .pipe(settles);
   const sourceFiles = Atom.family((key: SourceFileKey) =>
     runtime
       .atom(
@@ -193,6 +197,7 @@ export const makeAppManagementAtoms = <R, E>(
     published,
     authoring,
     source,
+    readSource,
     sourceFile: (key: ConstructorParameters<typeof SourceFileKey>[0]) =>
       sourceFiles(new SourceFileKey(key)),
     history,

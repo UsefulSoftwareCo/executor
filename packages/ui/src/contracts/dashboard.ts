@@ -1,6 +1,7 @@
 import { isDeployed } from "@executor-js/sdk";
 import type {
   Account,
+  AccountAppHealth,
   AccountCheckStatus,
   AccountHealth,
   AccountId,
@@ -159,6 +160,28 @@ export const accountNeedsSignIn = (account: AccountSummary, now = Date.now()) =>
   (account.signIn?.state === "saved" &&
     account.signIn.reconnectAt !== null &&
     account.signIn.reconnectAt.getTime() <= now);
+export const accountSignInWarning = (account: AccountSummary, now = Date.now()) =>
+  account.signIn?.state === "unavailable"
+    ? ("unavailable" as const)
+    : accountNeedsSignIn(account, now)
+      ? ("reconnect" as const)
+      : undefined;
+export type AccountAppStatus =
+  | { readonly kind: "sign-in"; readonly state: "reconnect" | "unavailable" }
+  | { readonly kind: "check"; readonly health: AccountAppHealth }
+  | { readonly kind: "unchecked" };
+export const accountAppStatus = (
+  account: AccountSummary,
+  app: AppId,
+  now = Date.now(),
+): AccountAppStatus => {
+  const warning = accountSignInWarning(account, now);
+  if (warning !== undefined) return { kind: "sign-in", state: warning };
+  const health = account.health?.apps.find((entry) => entry.app === app);
+  return health === undefined || !health.checkable
+    ? { kind: "unchecked" }
+    : { kind: "check", health };
+};
 export const currentAccountCheck = (account: AccountSummary, app: AppId) => {
   const check = account.health?.apps.find((entry) => entry.app === app)?.check;
   return check?.current === true ? check : undefined;

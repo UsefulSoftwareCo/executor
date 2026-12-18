@@ -62,3 +62,36 @@ stdout:
   }
 exit 0
 
+$ executor apps history --app <id:3>
+stdout:
+  [
+    {
+      "commit": "<id:4>",
+      "author": "Executor",
+      "message": "Create app",
+      "timestamp": "<time>"
+    }
+  ]
+exit 0
+
+$ executor apps publish-version --app <id:3> --commit <id:4>
+stdout:
+  {
+    "error": {
+      "code": "PackageRegistryError",
+      "status": 400,
+      "message": "Reduce skills/ops/guide.md to 64 KiB or less, or move it outside the skill directory.",
+      "details": {
+        "reason": "skill-listing-limit",
+        "skillLimit": {
+          "kind": "file-bytes",
+          "path": "skills/ops/guide.md"
+        }
+      }
+    }
+  }
+stderr:
+  Error: Reduce skills/ops/guide.md to 64 KiB or less, or move it outside the skill directory.
+  Code: PackageRegistryError (HTTP 400)
+exit 1
+

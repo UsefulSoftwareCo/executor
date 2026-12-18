@@ -40,9 +40,9 @@
     "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
   },
   "dashboard": {
-    "bytes": 3861264,
-    "staticBytes": 395123,
-    "why": "Apps V2's dashboard pages (accounts, settings, runs and calls of a new-format app), shipped off by default behind EXECUTOR_APPS_PLATFORM"
+    "bytes": 3918987,
+    "staticBytes": 420680,
+    "why": "Effect 4.1.4 to 4.2.1: the Effect modules the dashboard bundles grew with the release, as they did in every Worker; the dashboard is the one past 50 KB, and taking the upgrade is worth about 2 ms of its cold start."
   },
   "edge": {
     "bytes": 257893,
@@ -55,9 +55,9 @@
     "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
   },
   "marketing": {
-    "bytes": 263255,
-    "staticBytes": 263255,
-    "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
+    "bytes": 313342,
+    "staticBytes": 313342,
+    "why": "Effect 4.1.4 to 4.2.1: the Effect modules the marketing Worker bundles grew with the release, as they did in every Worker; it is 50,087 bytes past its record, and taking the upgrade is worth about 2 ms of its cold start."
   },
   "mcp-server": {
     "bytes": 2472441,

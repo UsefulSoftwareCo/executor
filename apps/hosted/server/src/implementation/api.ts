@@ -16,7 +16,13 @@ import { HttpServerRequest } from "effect/http";
 import { HostedApi } from "../contracts/api.ts";
 import { filterCatalog } from "@executor-js/catalog/contracts";
 import { HostedCatalog } from "../contracts/catalog.ts";
-import { BearerAuthentication, CurrentPrincipal } from "../contracts/auth.ts";
+import {
+  AuthenticationUnavailable,
+  BearerAuthentication,
+  CurrentPrincipal,
+} from "../contracts/auth.ts";
+import { McpOAuthServer } from "../contracts/mcp.ts";
+import { OrganizationForbidden } from "../contracts/organization.ts";
 import { hostedOrganizationHandlers } from "./organization.ts";
 import { hostedAccountHandlers, hostedOAuthCallbackHandlers } from "./accounts.ts";
 import { hostedAppDataHandlers } from "./app-data.ts";
@@ -46,25 +52,43 @@ const catalog = HttpApiBuilder.group(HostedApi, "catalog", (handlers) =>
 const apiContext = HttpApiBuilder.group(HostedApi, "context", (handlers) =>
   Effect.gen(function* () {
     const auth = yield* BearerAuthentication;
-    return handlers.handle("get", () =>
-      Effect.gen(function* () {
-        const request = yield* HttpServerRequest.HttpServerRequest;
-        const grant = yield* auth.authenticate(new Headers(request.headers), undefined, {
-          tools: true,
-        });
-        if (grant.key !== undefined)
-          yield* Effect.annotateCurrentSpan({
-            "executor.api_key.id": grant.key.id,
-            "executor.user.id": grant.userId,
+    const { connections } = yield* McpOAuthServer;
+    return handlers
+      .handle("get", () =>
+        Effect.gen(function* () {
+          const request = yield* HttpServerRequest.HttpServerRequest;
+          const grant = yield* auth.authenticate(new Headers(request.headers), undefined, {
+            tools: true,
           });
-        return {
-          organization: grant.access.organization,
-          slug: grant.organizationSlug,
-          role: grant.access.role,
-          gitOrigins: (yield* AppGitOrigins)(request),
-        };
-      }),
-    );
+          if (grant.key !== undefined)
+            yield* Effect.annotateCurrentSpan({
+              "executor.api_key.id": grant.key.id,
+              "executor.user.id": grant.userId,
+            });
+          return {
+            organization: grant.access.organization,
+            slug: grant.organizationSlug,
+            role: grant.access.role,
+            gitOrigins: (yield* AppGitOrigins)(request),
+          };
+        }),
+      )
+      .handle("revoke", () =>
+        Effect.gen(function* () {
+          const request = yield* HttpServerRequest.HttpServerRequest;
+          const caller = yield* auth.authenticate(new Headers(request.headers));
+          if (caller.grant === undefined) return yield* new OrganizationForbidden();
+          yield* connections
+            .revokeAgent(
+              { userId: caller.userId, resource: caller.access.organization },
+              caller.grant.id,
+            )
+            .pipe(
+              Effect.catchTag("ConnectedAgentNotFound", () => Effect.void),
+              Effect.mapError(() => new AuthenticationUnavailable()),
+            );
+        }),
+      );
   }),
 );
 

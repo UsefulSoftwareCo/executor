@@ -101,7 +101,7 @@ export default class extends workers.WorkerEntrypoint {
   compatibilityDate: "2026-07-30",
 };
 const Retirable = Schema.declare(
-  (value): value is { retire: () => Promise<unknown> } =>
+  (value): value is { retire: () => Promise<false | ReadableStream<Uint8Array>> } =>
     ((typeof value === "object" && value !== null) || typeof value === "function") &&
     "retire" in value &&
     typeof value.retire === "function",
@@ -114,11 +114,10 @@ export const unloadWorker = (loader: Pick<WorkerLoader, "get">, name: string) =>
 const unloadLoaded = async (loader: Pick<WorkerLoader, "get">, loaded: string) => {
   const worker = loader.get(loaded, async () => unloadedWorker);
   const entry = Schema.decodeUnknownSync(Retirable)(worker.getEntrypoint());
-  try {
-    return (await entry.retire()) !== false;
-  } catch {
-    return true;
-  }
+  const retirement = await entry.retire();
+  if (retirement === false) return false;
+  await retirement.pipeTo(new WritableStream());
+  return true;
 };
 export const failedColdStart = (cause: unknown) =>
   coldStartToken !== undefined && describe(cause).includes(coldStartToken);

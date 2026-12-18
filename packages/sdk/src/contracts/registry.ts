@@ -61,6 +61,34 @@ export const publicPackageName = (namespace: string, name: string) => {
   return Schema.decodeUnknownOption(PackageName)(`@${namespace}/${appSlug(label)}`);
 };
 
+/** File and metadata budgets for Explore's static skill reader. */
+export const listingSkillLimits = {
+  bytes: 64 * 1024,
+  descriptionChars: 240,
+  filePathChars: 120,
+  metadataBytes: 24 * 1024,
+} as const;
+
+export const ListingSkillLimit = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literals(["file-bytes", "path-length"]),
+    path: SourceFilePath,
+  }),
+  Schema.Struct({ kind: Schema.Literal("metadata-bytes") }),
+]);
+export type ListingSkillLimit = typeof ListingSkillLimit.Type;
+
+export const listingSkillLimitMessage = (limit: ListingSkillLimit): string => {
+  switch (limit.kind) {
+    case "file-bytes":
+      return `Reduce ${limit.path} to ${listingSkillLimits.bytes / 1024} KiB or less, or move it outside the skill directory.`;
+    case "path-length":
+      return `Shorten ${limit.path} so its path within the skill is at most ${listingSkillLimits.filePathChars} characters.`;
+    case "metadata-bytes":
+      return `Explore skill metadata exceeds ${listingSkillLimits.metadataBytes / 1024} KiB. Shorten skill descriptions and file paths, or split the skills across packages.`;
+  }
+};
+
 /** A source or ownership issue that the author can repair before publishing. */
 export class PublicationIssue extends Schema.TaggedError<PublicationIssue>()("PublicationIssue", {
   reason: Schema.Literals([
@@ -71,11 +99,13 @@ export class PublicationIssue extends Schema.TaggedError<PublicationIssue>()("Pu
     "invalid-name",
     "invalid-metadata",
     "invalid-source",
+    "skill-listing-limit",
     "limit",
     "forbidden-scope",
     "name-taken",
   ]),
   name: Schema.NullOr(Schema.String),
+  skillLimit: Schema.optional(ListingSkillLimit),
 }) {}
 
 /**
@@ -125,15 +155,6 @@ export const publicationIcon = (
 export const listingScreenshotLimits = { count: 5, bytes: 2 * 1024 * 1024 } as const;
 /** The bytes a listing's README may take. */
 export const listingReadmeMaxBytes = 512 * 1024;
-/** Limits on static skills a listing advertises from `skills/<name>/SKILL.md`. */
-export const listingSkillLimits = {
-  count: 16,
-  files: 12,
-  bytes: 64 * 1024,
-  descriptionChars: 240,
-  filePathChars: 120,
-  metadataBytes: 3072,
-} as const;
 const listingSkillNamePattern = /^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u;
 export const isListingSkillName = (name: string) =>
   name.length > 0 &&
@@ -296,6 +317,9 @@ const parseFrontmatterFields = (
 export const stripSkillFrontmatter = (content: string): string =>
   parseFrontmatterFields(content).body.replace(/^\s*\r?\n/u, "");
 const skillMetadataEncoder = new TextEncoder();
+export const listingSkillMetadataBytes = (skills: ReadonlyArray<ListingSkillSummary>): number =>
+  skillMetadataEncoder.encode(JSON.stringify(skills)).length;
+
 /**
  * Extract static skills from `skills/<name>/SKILL.md` and companion text files under each skill
  * directory, in skill name order with `SKILL.md` first per skill.
@@ -306,29 +330,26 @@ export const listingSkills = (
     readonly content?: string;
     readonly bytes?: number;
   }>,
-): ReadonlyArray<ListingSkillSummary> => {
+): Result.Result<ReadonlyArray<ListingSkillSummary>, ListingSkillLimit> => {
   const byDir = new Map<
     string,
-    Array<{ readonly rel: SourceFilePath; readonly content: string; readonly bytes: number }>
+    Array<{
+      readonly rel: SourceFilePath;
+      readonly content: string;
+      readonly bytes: number | undefined;
+    }>
   >();
   for (const file of files) {
     if (!file.path.startsWith("skills/") || file.content === undefined) continue;
-    const parts = file.path.slice("skills/".length).split("/");
-    const dir = parts[0];
-    const rel = parts.slice(1).join("/");
-    if (
-      dir === undefined ||
-      rel === "" ||
-      rel.length > listingSkillLimits.filePathChars ||
-      !isListingSkillName(dir) ||
-      !Schema.is(SourceFilePath)(rel)
-    )
-      continue;
-    const bytes = file.bytes ?? skillMetadataEncoder.encode(file.content).length;
-    if (bytes <= 0 || bytes > listingSkillLimits.bytes) continue;
+    const slash = file.path.indexOf("/", "skills/".length);
+    if (slash === -1) continue;
+    const dir = file.path.slice("skills/".length, slash);
+    const rel = file.path.slice(slash + 1);
+    if (!isListingSkillName(dir) || !Schema.is(SourceFilePath)(rel)) continue;
+    const entry = { rel, content: file.content, bytes: file.bytes };
     const list = byDir.get(dir);
-    if (list === undefined) byDir.set(dir, [{ rel, content: file.content, bytes }]);
-    else list.push({ rel, content: file.content, bytes });
+    if (list === undefined) byDir.set(dir, [entry]);
+    else list.push(entry);
   }
   const out: Array<ListingSkillSummary> = [];
   for (const [dir, entries] of [...byDir.entries()].toSorted(([a], [b]) =>
@@ -341,26 +362,34 @@ export const listingSkills = (
     const name = parsed.name?.trim();
     const rawDescription = parsed.description?.trim() ?? "";
     if (name !== dir || rawDescription === "" || [...rawDescription].length > 1024) continue;
-    const description = truncateUtf16(rawDescription, listingSkillLimits.descriptionChars).trim();
-    if (description === "") continue;
+    for (const { rel, content, bytes } of entries) {
+      const path = `skills/${dir}/${rel}`;
+      if (rel.length > listingSkillLimits.filePathChars)
+        return Result.fail({ kind: "path-length", path });
+      if ((bytes ?? skillMetadataEncoder.encode(content).length) > listingSkillLimits.bytes)
+        return Result.fail({ kind: "file-bytes", path });
+    }
     const orderedFiles = [
-      "SKILL.md" as SourceFilePath,
+      main.rel,
       ...entries
         .map((entry) => entry.rel)
-        .filter((rel) => rel !== "SKILL.md")
+        .filter((rel) => rel !== main.rel)
         .toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
-    ].slice(0, listingSkillLimits.files);
-    const candidate: ListingSkillSummary = { name, description, files: orderedFiles };
-    if (
-      skillMetadataEncoder.encode(JSON.stringify([...out, candidate])).length >
-      listingSkillLimits.metadataBytes
-    )
-      break;
-    out.push(candidate);
-    if (out.length >= listingSkillLimits.count) break;
+    ];
+    const descriptionExcerpt = truncateUtf16(
+      rawDescription,
+      listingSkillLimits.descriptionChars,
+    ).trim();
+    out.push({ name, description: descriptionExcerpt, files: orderedFiles });
   }
-  return out;
+  return listingSkillMetadataBytes(out) > listingSkillLimits.metadataBytes
+    ? Result.fail({ kind: "metadata-bytes" })
+    : Result.succeed(out);
 };
+
+export const sourceListingSkills = (files: ReadonlyArray<SourceFile>) =>
+  listingSkills(files.filter(isTextFile));
+
 /**
  * What an app's listing shows on Explore, read from the commit being published: its `apps`
  * format, `executor.title`, `version`, icon, whether it has a README, the screenshots it packs,
@@ -456,6 +485,7 @@ const listingWords = (value: string | undefined) => {
 export const publicationListing = (
   files: ReadonlyArray<SourceFile>,
   icon: PublicationIcon | undefined,
+  listedSkills: ReadonlyArray<ListingSkillSummary>,
 ): PublicationListing => {
   const content = files.find((file) => file.path === "package.json");
   const manifest = Option.getOrUndefined(
@@ -492,13 +522,7 @@ export const publicationListing = (
     packedScreenshot(files.find((file) => file.path === path)),
   );
   const readme = files.find((file) => /^readme\.md$/iu.test(file.path));
-  const skills = listingSkills(
-    files.flatMap((file) =>
-      isTextFile(file)
-        ? [{ path: file.path, content: file.content, bytes: sourceFileBytes(file) }]
-        : [],
-    ),
-  ).map((skill) => skill.name);
+  const skills = listedSkills.map((skill) => skill.name);
   const format = isNewFormatMajor(appsMajorOfSource(files)) ? "v2" : "v1";
   const page = format === "v2" && files.some((file) => file.path === appUiDocuments.main.source);
   const previewFile = files.find((file) => file.path === "preview.ts");
@@ -556,6 +580,9 @@ const registryFailures = {
   changed:
     "The public listing changed since its commit was reviewed. Review the current listing before copying it.",
   "invalid-source": "The app source at this commit cannot be read as a public listing.",
+  "skill-listing-limit": "Reduce the size of the skills shown on Explore.",
+  "version-record-too-large":
+    "The signed version metadata is too large. Reduce the metadata in package.json and publish again.",
   "invalid-manifest":
     "The app's package.json needs a valid package name in the publisher's scope and valid metadata.",
   storage: "Executor could not read or write the public app catalog. Try again.",
@@ -576,6 +603,8 @@ export const RegistryError = ApiError.define({
       "conflict",
       "changed",
       "invalid-source",
+      "skill-listing-limit",
+      "version-record-too-large",
       "invalid-manifest",
       "storage",
       "network",
@@ -587,11 +616,15 @@ export const RegistryError = ApiError.define({
     ]),
     /** The remote registry's HTTP status, for a `status` failure. */
     status: Schema.optional(Schema.Int),
+    skillLimit: Schema.optional(ListingSkillLimit),
   },
-  message: ({ reason, status }) =>
-    reason === "status" && status !== undefined
+  message: ({ reason, status, skillLimit }) => {
+    if (reason === "skill-listing-limit" && skillLimit !== undefined)
+      return listingSkillLimitMessage(skillLimit);
+    return reason === "status" && status !== undefined
       ? `The public app registry responded with HTTP ${status}.`
-      : registryFailures[reason],
+      : registryFailures[reason];
+  },
   recorded: ({ reason, status }) =>
     reason === "status" && status !== undefined
       ? `The public app registry responded with HTTP ${status}.`

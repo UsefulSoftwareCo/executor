@@ -90,7 +90,10 @@ function ([accounts.md](accounts.md#check-an-account)). Keys start with a
 letter or `_` and contain no dots; `__proto__`, `constructor` and `prototype` are
 reserved. Mount each mutation at one path. Router options are `title`,
 `description`, `instructions`, `icons` and `tags` (tag name to description).
-Agents see each router's title and description beside its tools.
+MCP `search` and `describe` show the router's title and the first non-empty line
+of its description in `namespaces`. Lead each tool description with the sentence
+agents need to choose it. `search` shows only its first non-empty line. Both
+summaries are limited to 200 characters. `describe` shows the full tool description.
 
 `instructions` become a skill read through the MCP `skills` tool. Router skills
 have their own names: `tools` for the root router and `tools-<path>` below it,
@@ -144,15 +147,20 @@ resolved skills. Dynamic skills and router instructions are added to it.
 Each resolved skill has `name`, `description` and `files: {path, content}[]`.
 Files are relative to the skill directory and include the full `SKILL.md` with
 YAML frontmatter. Optional metadata: `license`, `compatibility`, `metadata`
-(string values) and `allowed-tools`. Other keys are ignored, though they stay
-in the `SKILL.md` text. `fileSkill(files)` parses supplied files.
+(string values) and `allowed-tools`. A YAML list of tool names becomes a
+space-separated string. Nested metadata and other keys stay in the original
+`SKILL.md` text. `fileSkill(files)` parses supplied files.
 An app may ship only skills: `defineApp({}, {})` with packaged skills and no
 `tools` is valid.
 Names match their directories. Names are at most 64 characters, descriptions
 1024, and compatibility 500. Duplicate names or invalid resources fail the read.
 
 `githubSkills` resolves `ref` (default `HEAD`) once per call and reads all files
-from that commit. With `cache: ctx.cache`, it keeps each commit's file list, so
+from that commit. It allows 5,000 files, 2 MB per file, 20 MB of text and
+40 MB of downloads. Binary and oversized files are omitted. An invalid or
+missing document excludes that skill. If every discovered skill is excluded,
+the load fails. Pass `onOmission: ({ path, reason }) => ...` to see omitted
+paths during downloads. With `cache: ctx.cache`, it keeps each commit's file list, so
 later reads of an unchanged commit skip the file listing.
 
 A private repository needs a GitHub account. Pass the account and its token;
@@ -194,8 +202,8 @@ a private repository reads as missing.
 `wellKnownSkills({url, fetch: ctx.fetch, signal: ctx.signal})`
 loads a site's `/.well-known/agent-skills/index.json`. Its directory index is
 `{skills: [{name, version?, files: ["SKILL.md", "references/example.md"]}]}`.
-Files live beneath the named directory beside that index. Helpers return complete
-UTF-8 text bundles and refuse redirects. Limits are
+Files live beneath the named directory beside that index. Both loaders return
+UTF-8 text and refuse redirects. The well-known index allows
 1,000 files, 2 MB per response, and 20 MB total. With `cache: ctx.cache`, a
 catalog older than `freshFor` (default 5 minutes) is never served unchecked: one
 request (the index, or the ref's commit) confirms it or loads the new publication

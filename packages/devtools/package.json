@@ -6,11 +6,11 @@
     ".": "./src/widget.tsx"
   },
   "dependencies": {
-    "@effect/atom-react": "4.1.4",
+    "@effect/atom-react": "4.2.1",
     "@executor-js/ui": "workspace:*",
     "@executor-js/utils": "workspace:*",
     "better-auth": "1.7.20",
-    "effect": "4.1.4",
+    "effect": "4.2.1",
     "radix-ui": "1.6.7"
   },
   "devDependencies": {

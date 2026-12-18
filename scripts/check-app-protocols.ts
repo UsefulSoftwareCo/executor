@@ -19,13 +19,13 @@ const chosen = option("--directory");
 const directory = chosen === undefined ? fromCwd("packages/apps/protocols") : fromCwd(chosen);
 const base = option("--base");
 
-type Json = null | boolean | number | string | Json[] | { readonly [key: string]: Json };
-type Node = { readonly [key: string]: Json };
+type Json = Schema.Json;
+type Node = Schema.JsonObject;
 interface Protocol {
   readonly version: number;
   readonly schemas: Readonly<Record<string, Schema.Top>>;
 }
-const isNode = (value: Json): value is Node =>
+const isNode = (value: Json | undefined): value is Node =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const canonical = (value: Json): string =>
   JSON.stringify(value, (_key, entry: Json) =>
@@ -109,14 +109,6 @@ const resolved = (tree: Json, references: Readonly<Record<string, Json>>) => {
   return { tree: inline(tree, references, kept), references: kept };
 };
 
-interface Snapshot {
-  readonly protocol: number;
-  readonly previous: number | null;
-  readonly messages: Readonly<Record<string, Json>>;
-  readonly unchanged: readonly string[];
-  readonly references: Readonly<Record<string, Json>>;
-  readonly shared: Readonly<Record<string, Json>>;
-}
 const SnapshotSchema = Schema.Struct({
   protocol: Schema.Int,
   previous: Schema.NullOr(Schema.Int),
@@ -125,6 +117,7 @@ const SnapshotSchema = Schema.Struct({
   references: Schema.Record(Schema.String, Schema.Json),
   shared: Schema.Record(Schema.String, Schema.Json),
 });
+type Snapshot = typeof SnapshotSchema.Type;
 const decodeSnapshot = Schema.decodeUnknownSync(Schema.fromJsonString(SnapshotSchema));
 
 const sharedThreshold = 1200;

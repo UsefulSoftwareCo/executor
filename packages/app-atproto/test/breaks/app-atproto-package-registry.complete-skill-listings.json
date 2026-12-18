@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Explore drops the last eight signed skills when the old count cap is restored."
+}

@@ -1,0 +1,10 @@
+diff --git a/packages/apps/src/implementation/openapi-source.ts b/packages/apps/src/implementation/openapi-source.ts
+--- a/packages/apps/src/implementation/openapi-source.ts
++++ b/packages/apps/src/implementation/openapi-source.ts
+@@ -639,5 +639,5 @@
+         format,
+         yield* sourceId,
+-        source.connectUrl ?? null,
++        null,
+         source.document,
+       ]);

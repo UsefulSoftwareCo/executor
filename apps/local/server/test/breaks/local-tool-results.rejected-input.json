@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Treating initial input rejection like a failed write tells agents to ask before correcting a missing field."
+}

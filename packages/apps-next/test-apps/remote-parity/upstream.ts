@@ -2,9 +2,12 @@
  * A remote MCP server for the parity tests, behind an `HttpClient` the test app is given: one
  * catalog of tools (paged), resources, resource templates and prompts, served over 2026-07-28,
  * 2025-11-25 (Streamable HTTP with a session) or the HTTP+SSE transport of 2024-11-05. It
- * records every request it receives, and a tool may ask the client something mid-call.
+ * records every request it receives, and a tool may ask the client something mid-call. Over
+ * 2026-07-28 it refuses a request whose `Mcp-Method` or `Mcp-Name` does not name what its body
+ * names, as spec-strict servers do.
  */
 import { Effect } from "effect";
+import { McpServer } from "effect/ai";
 import { HttpClient, type HttpClientRequest, HttpClientResponse } from "effect/http";
 
 export type Transport = "2026-07-28" | "2025-11-25" | "sse";
@@ -15,6 +18,9 @@ export interface Received {
   /** The JSON-RPC method, or `answer` for the client's answer to the server's own request. */
   readonly rpc: string | undefined;
   readonly authorization: string | undefined;
+  /** The `Mcp-Name` header, as sent. */
+  readonly mcpName: string | undefined;
+  readonly parameters: Readonly<Record<string, string>>;
 }
 
 type Json = Record<string, unknown>;
@@ -178,6 +184,27 @@ const catalogAnswer = (
   }
 };
 
+/** The body parameter `Mcp-Name` must name for `method`, as MCP 2026-07-28 routes requests. */
+const routedBy = (method: unknown) =>
+  method === "tools/call" || method === "prompts/get"
+    ? "name"
+    : method === "resources/read"
+      ? "uri"
+      : undefined;
+
+/** Why a spec-strict 2026-07-28 server refuses the request's routing headers, if it does. */
+const headerMismatch = (request: HttpClientRequest.HttpClientRequest, message: Json) => {
+  if (request.headers["mcp-method"] !== message["method"])
+    return "Mcp-Method header does not match request method";
+  const key = routedBy(message["method"]);
+  if (key === undefined) return undefined;
+  const header = request.headers["mcp-name"];
+  const named = ((message["params"] ?? {}) as Json)[key];
+  return header !== undefined && McpServer.decodeNameHeader(header) === named
+    ? undefined
+    : "Mcp-Name header does not match request parameters";
+};
+
 const bodyOf = (request: HttpClientRequest.HttpClientRequest): Json =>
   request.body._tag === "Uint8Array"
     ? (JSON.parse(new TextDecoder().decode(request.body.body)) as Json)
@@ -303,6 +330,17 @@ export const upstream = (options: UpstreamOptions) => {
   const modern = (request: HttpClientRequest.HttpClientRequest, message: Json) =>
     Effect.promise(async () => {
       const method = String(message["method"]);
+      const mismatch = headerMismatch(request, message);
+      if (mismatch !== undefined)
+        return respond(
+          request,
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: message["id"],
+            error: { code: -32020, message: mismatch },
+          }),
+          { status: 400, headers: { "content-type": "application/json" } },
+        );
       if (method === "server/discover")
         return respond(
           request,
@@ -425,6 +463,10 @@ export const upstream = (options: UpstreamOptions) => {
               ? "answer"
               : undefined,
         authorization: request.headers["authorization"],
+        mcpName: request.headers["mcp-name"],
+        parameters: Object.fromEntries(
+          Object.entries(request.headers).filter(([name]) => name.startsWith("mcp-param-")),
+        ),
       });
       if (options.refuse !== undefined)
         return Effect.succeed(

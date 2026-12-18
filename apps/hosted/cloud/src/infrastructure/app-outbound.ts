@@ -237,7 +237,11 @@ export const appCredentialOutbound = Effect.gen(function* () {
             ),
           );
         if (unsent !== undefined) yield* report(unsent);
-        return HttpServerResponse.fromWeb(response);
+        // external: workerd keeps Response.webSocket only on the native Response. fromWeb's raw option passes through just the body.
+        return HttpServerResponse.raw(response, {
+          status: response.status,
+          statusText: response.statusText,
+        });
       }),
   };
 });

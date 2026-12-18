@@ -132,6 +132,22 @@ export const feature: Feature = {
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {
+      id: "package-conditions",
+      outcome: "works",
+      observed:
+        "An app can import the same package in a tool and its UI. The tool gets the Worker export and the UI gets the browser export.",
+      proof:
+        "The app deploys with browser-only imports in the UI and the tool returns the values from the Worker and default exports.",
+      surfaces: ["local-api"],
+    },
+    {
+      id: "effect-schema",
+      outcome: "works",
+      observed: "An app can import apps/effect to use an Effect Schema as a tool input.",
+      proof: "The app deploys and the tool returns a greeting using the decoded name.",
+      surfaces: ["local-api"],
+    },
+    {
       id: "api-deploy",
       outcome: "works",
       observed:

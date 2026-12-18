@@ -46,6 +46,25 @@ export const fix = {
   ],
 } as const satisfies Journey;
 
+export const reopenAfterFix = {
+  ...cloud,
+  id: "hosted-publish.reopen-after-fix",
+  title: "Publish on Cloud shows an agent's fix when opened again, without reloading the page",
+  proves: ["publishing.publish/reopen-shows-latest-files"],
+  checkpoints: [
+    {
+      id: "before",
+      behavior: "publishing.publish/reopen-shows-latest-files",
+      caption: "Publish first says to add a package name",
+    },
+    {
+      id: "after",
+      behavior: "publishing.publish/reopen-shows-latest-files",
+      caption: "Opened again after the agent adds the name, Publish shows the app's listing",
+    },
+  ],
+} as const satisfies Journey;
+
 export const otherScope = {
   ...cloud,
   id: "hosted-publish.other-scope",

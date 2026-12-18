@@ -41,7 +41,7 @@ import {
   startSignIn,
 } from "./connection-state.ts";
 import { requireTargetProvider } from "./connection-target.ts";
-import { storedApp } from "./apps.ts";
+import { storedApp } from "./stored-apps.ts";
 import {
   AccountNotLinkedToApp,
   type BrokeredAccounts,

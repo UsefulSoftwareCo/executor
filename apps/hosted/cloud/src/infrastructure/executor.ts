@@ -36,6 +36,7 @@ import { cloudBlobs } from "./blobs.ts";
 import { cloudWorkflows } from "./workflow-runtime.ts";
 import { cloudRuntime } from "./runtime.ts";
 import { durableDeclarations } from "./durable-declarations.ts";
+import { makeBatchExecutionMemo } from "./batch-execution.ts";
 import { InvocationDatabase } from "./invocation-database.ts";
 import { backgroundWait, CurrentRequest, ownTelemetryScope } from "./served-request.ts";
 import { TelemetryDrainScope, TelemetryWaitReport } from "@executor-js/telemetry";
@@ -137,7 +138,7 @@ export const cloudExecutor = Effect.fn(function* (
       Effect.catchTag("StorageError", () => Effect.succeed(false)),
     );
   const eventOwners = yield* namedEventOwners;
-  const executor = yield* makeExecutionMemo(
+  const executor = yield* makeBatchExecutionMemo(
     Effect.gen(function* () {
       const key = yield* encryptionKey;
       const services = yield* database;

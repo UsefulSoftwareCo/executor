@@ -14,8 +14,10 @@ import {
 const origin = "https://executor.invalid";
 const documents = {
   cloud: () => executorCloudApiDocument(origin),
-  "self-host": () => executorSelfHostApiDocument(origin),
-  local: () => localManagementDocument(),
+  "self-host": () => executorSelfHostApiDocument(origin, false),
+  "self-host with apps": () => executorSelfHostApiDocument(origin, true),
+  local: () => localManagementDocument(false),
+  "local with apps": () => localManagementDocument(true),
 };
 const methods = ["get", "put", "post", "delete", "options", "head", "patch", "trace"] as const;
 const object = Schema.decodeUnknownSync(JsonObject);

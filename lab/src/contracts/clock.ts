@@ -33,7 +33,7 @@ export interface ClockControl {
   readonly now: Effect.Effect<number>;
   readonly advance: (duration: Duration.Input) => Effect.Effect<void, ClockHang>;
   readonly settle: Effect.Effect<void, ClockHang>;
-  readonly sleeping: (duration: Duration.Input) => Effect.Effect<void, ClockHang>;
+  readonly sleeping: (duration: Duration.Input, count?: number) => Effect.Effect<void, ClockHang>;
   readonly fork: <A, E, R>(
     work: Effect.Effect<A, E, R>,
   ) => Effect.Effect<Fiber.Fiber<A, E>, ClockHang, R>;

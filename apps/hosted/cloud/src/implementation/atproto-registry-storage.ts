@@ -55,6 +55,10 @@ const mapRegistryError = (error: PackageRegistryError): RegistryError => {
       return new RegistryError({ reason: "conflict" });
     case "invalid-manifest":
       return new RegistryError({ reason: "invalid-manifest" });
+    case "skill-listing-limit":
+      return new RegistryError({ reason: error.reason, skillLimit: error.skillLimit });
+    case "version-record-too-large":
+      return new RegistryError({ reason: "version-record-too-large" });
     case "invalid-source":
       return new RegistryError({ reason: "invalid-source" });
     default:

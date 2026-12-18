@@ -49,6 +49,7 @@ export interface RemoteWorkflow {
 }
 
 export interface RemoteCapabilities {
+  readonly skillChunk?: (text: string) => Promise<void>;
   readonly load?: () => Promise<string>;
   readonly elicit: Callback | null;
   readonly controls: Callback | null;
@@ -146,6 +147,7 @@ const release = (value: unknown) => {
 };
 const releaseCapabilities = (remote: RemoteCapabilities) => {
   release(remote.load);
+  release(remote.skillChunk);
   release(remote.elicit);
   release(remote.controls);
   if (remote.workflow !== null)
@@ -243,6 +245,7 @@ export const remoteCapabilities = (capabilities: AppCapabilities, signal: AbortS
           };
     return {
       load: async () => encodeLoadedBuild(await capabilities.load()),
+      ...(capabilities.skillChunk === undefined ? {} : { skillChunk: capabilities.skillChunk }),
       elicit: capabilities.elicit,
       controls: capabilities.controls,
       workflow,
@@ -295,6 +298,7 @@ const localCapabilities = (
           );
     return {
       load,
+      ...(remote.skillChunk === undefined ? {} : { skillChunk: remote.skillChunk }),
       elicit: remote.elicit,
       controls: remote.controls,
       ...(execution === undefined ? {} : { workflow: execution }),

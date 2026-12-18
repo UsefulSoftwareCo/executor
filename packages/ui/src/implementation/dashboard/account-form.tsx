@@ -18,6 +18,7 @@ import type { FailureProps } from "../../contracts/dashboard.ts";
 import {
   type AccountFormFields,
   accountFields,
+  accountMethodOptions,
   credentialsComplete,
   credentialValues,
   type AccountSubmission,
@@ -69,10 +70,8 @@ export function AccountForm<A, E>({
   readonly onPendingChange?: (pending: boolean) => void;
   readonly initialMethod?: string | undefined;
 }) {
-  const methods = Object.entries(provider.definition.auth).sort(
-    ([, a], [, b]) => Number(b.type === "oauth2") - Number(a.type === "oauth2"),
-  );
-  const [method, setMethod] = useState(account?.method ?? initialMethod ?? methods[0]?.[0] ?? "");
+  const methods = accountMethodOptions(provider.definition);
+  const [method, setMethod] = useState(account?.method ?? initialMethod ?? methods[0]?.name ?? "");
   const [values, setValues] = useState<Readonly<Record<string, string>>>({});
   const [submitting, setPending] = useState(false);
   const pending = submitting || disabled;
@@ -162,9 +161,9 @@ export function AccountForm<A, E>({
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="w-(--radix-select-trigger-width)">
-              {methods.map(([name, auth]) => (
+              {methods.map(({ name, label }) => (
                 <SelectItem key={name} value={name}>
-                  {auth.type === "oauth2" ? `Sign in with ${provider.definition.name}` : auth.label}
+                  {label}
                 </SelectItem>
               ))}
             </SelectContent>

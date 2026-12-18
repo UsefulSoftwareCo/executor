@@ -1,0 +1,10 @@
+diff --git a/packages/ui/src/contracts/resources.ts b/packages/ui/src/contracts/resources.ts
+--- a/packages/ui/src/contracts/resources.ts
++++ b/packages/ui/src/contracts/resources.ts
+@@ -74,5 +74,5 @@
+   type SourceKey = { readonly target: T; readonly account: AccountId };
+
+-  const read = <A>(query: Query<A, E>) => acknowledgedQuery(query, options.retainFailure);
++  const read = <A>(query: Query<A, E>) => acknowledgedQuery(query);
+   const definitions = Atom.family(({ target, version }: DefinitionKey) =>
+     read(options.definitions(hydrated({ params: target, query: { version } }))),

@@ -1202,7 +1202,7 @@ POST /v1/account-connections/oauth/start  body application/json.client?|1.id: st
 POST /v1/account-connections/oauth/start  body application/json.client?|1: closed object
 POST /v1/account-connections/oauth/start  body application/json.client?|2.automatic: true
 POST /v1/account-connections/oauth/start  body application/json.client?|2: closed object
-POST /v1/account-connections/oauth/start  body application/json.client?|3.clientId: string (minLength 1)
+POST /v1/account-connections/oauth/start  body application/json.client?|3.clientId: string (pattern "^[^\\u0000]*$", minLength 1)
 POST /v1/account-connections/oauth/start  body application/json.client?|3.clientSecret?: string (minLength 1) | null
 POST /v1/account-connections/oauth/start  body application/json.client?|3.save?: boolean | null
 POST /v1/account-connections/oauth/start  body application/json.client?|3: closed object

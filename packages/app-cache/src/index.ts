@@ -1,4 +1,4 @@
-import { Clock, Duration, Effect, Exit, Option, Schedule, Schema, Scope } from "effect";
+import { Clock, Context, Duration, Effect, Exit, Option, Schedule, Schema, Scope } from "effect";
 import {
   CacheAcquired,
   type CacheCommand,
@@ -44,6 +44,15 @@ export interface CacheGet<A> {
   readonly load: Effect.Effect<A, unknown>;
 }
 
+export const CachePublication = Context.Reference<
+  | {
+      readonly scope: Scope.Scope;
+      readonly retainedValue: Effect.Effect<Schema.Json | undefined, CacheError>;
+      readonly invalidate: (key: Schema.Json) => Effect.Effect<void, CacheError>;
+    }
+  | undefined
+>("@executor-js/app-cache/CachePublication", { defaultValue: () => undefined });
+
 export const makeCache = (
   host: CacheTransport,
   background: (task: Effect.Effect<void, unknown>) => Effect.Effect<void>,
@@ -59,6 +68,11 @@ export const makeCache = (
       }),
     );
   const keyOf = (key: Schema.Json) => cacheKey([scope, key]);
+  const invalidate = (key: Schema.Json) =>
+    keyOf(key).pipe(
+      Effect.flatMap((key) => transport({ operation: "invalidate", key })),
+      Effect.asVoid,
+    );
   const readKeys = (keys: readonly string[]) =>
     transport({ operation: "read", keys }).pipe(
       Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Schema.NullOr(CacheEntry)))),
@@ -98,13 +112,25 @@ export const makeCache = (
       const loaded = (value: A) => ({ value, key, reads: undefined });
       const { fresh, stale } = yield* durations(options.freshFor, options.staleFor);
       const decode = (value: unknown) => Schema.decodeUnknownEffect(options.schema)(value);
-      const load = (lease: string) =>
-        Effect.gen(function* () {
-          const value = yield* options.load.pipe(Effect.flatMap(decode));
+      const load = (lease: string) => {
+        let mayHavePublished = false;
+        let released = false;
+        return Effect.gen(function* () {
+          const scope = yield* Effect.scope;
+          const retainedValue = Effect.suspend(() => {
+            if (!mayHavePublished) return Effect.succeed(undefined);
+            if (!released) return Effect.fail(new CacheError({ reason: "unavailable" }));
+            return readKeys([key]).pipe(Effect.map(([entry]) => entry?.value));
+          });
+          const value = yield* options.load.pipe(
+            Effect.provideService(CachePublication, { scope, retainedValue, invalidate }),
+            Effect.flatMap(decode),
+          );
           const json = yield* Schema.decodeUnknownEffect(Schema.Json)(value).pipe(
             Effect.mapError(() => new CacheError({ reason: "invalid" })),
           );
           const now = yield* Clock.currentTimeMillis;
+          mayHavePublished = true;
           const published = yield* transport({
             operation: "publish",
             key,
@@ -116,6 +142,7 @@ export const makeCache = (
               staleUntil: now + fresh + stale,
             },
           }).pipe(Effect.withSpan("app.cache.publish"));
+          if (published === false) mayHavePublished = false;
           if (published !== true) return yield* new CacheError({ reason: "unavailable" });
           return value;
         }).pipe(
@@ -125,10 +152,15 @@ export const makeCache = (
             Exit.isSuccess(exit)
               ? Effect.void
               : transport({ operation: "release", key, lease }).pipe(
-                  Effect.catch(() => Effect.void),
+                  Effect.map(() => {
+                    released = true;
+                  }),
+                  Effect.ignore,
                 ),
           ),
+          Effect.scoped,
         );
+      };
       const waitUntil = Math.min(
         (yield* Clock.currentTimeMillis) + cacheLimits.waitMs,
         deadline ?? Number.POSITIVE_INFINITY,
@@ -186,6 +218,7 @@ export const makeCache = (
           yield* Effect.annotateCurrentSpan("cache.result", "local");
           return loaded(
             yield* options.load.pipe(
+              Effect.provideService(CachePublication, undefined),
               Effect.flatMap(decode),
               Effect.timeout(cacheLimits.loadTimeoutMs),
               Effect.withSpan("app.cache.load", { attributes: { "cache.load.leased": false } }),
@@ -218,11 +251,7 @@ export const makeCache = (
         );
         yield* transport({ operation: "write", entries: values });
       }),
-    invalidate: (key: Schema.Json) =>
-      keyOf(key).pipe(
-        Effect.flatMap((key) => transport({ operation: "invalidate", key })),
-        Effect.asVoid,
-      ),
+    invalidate,
     get: <A>(options: CacheGet<A>) => get(options, false).pipe(Effect.map(({ value }) => value)),
     getWith: <A>(options: CacheGet<A>, keys: (key: string) => readonly Schema.Json[]) =>
       get(options, false, keys),

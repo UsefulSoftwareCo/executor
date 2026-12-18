@@ -35,6 +35,7 @@ const namespaceDocs = {
   Http: "identity.md",
   Ask: "mcp.md",
   Changes: "page.md",
+  Mcp: "mcp.md",
   McpServer: "mcp.md",
   RemoteMcp: "mcp.md",
   Parts: "mcp.md",

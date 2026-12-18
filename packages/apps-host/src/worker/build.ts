@@ -7,6 +7,7 @@ import { codeTooLarge } from "./code-size.ts";
 import { CompiledFileTooLarge, compiledFileSize } from "./compiled-file-size.ts";
 import type { Plugin } from "esbuild";
 import satisfies from "semver/functions/satisfies.js";
+import { admitsEffect, servesAppsPin } from "./framework-pins.ts";
 import maxSatisfying from "semver/ranges/max-satisfying.js";
 import validRange from "semver/ranges/valid.js";
 import { CONTRACT_VERSION } from "../../../apps-next/src/contract.ts";
@@ -664,11 +665,7 @@ export const buildApp = async (
   const appsDependencies = record(appsManifest?.dependencies) ?? {};
   const askedApps = dependencies.apps;
   const hostApps = appsManifest?.version;
-  if (
-    typeof askedApps === "string" &&
-    typeof hostApps === "string" &&
-    !satisfies(hostApps, askedApps)
-  )
+  if (!servesAppsPin(appsManifest, askedApps))
     return failed(
       `The app asks for apps ${askedApps}, and this host runs apps ${hostApps}. Set "apps": "${hostApps}" in package.json dependencies.`,
     );
@@ -861,7 +858,7 @@ export const buildApp = async (
     if (typeof effectVersion !== "string")
       return failed('The app\'s "effect" dependency did not install.');
     const supported = record(appsManifest?.peerDependencies)?.effect;
-    if (typeof supported === "string" && !satisfies(effectVersion, supported))
+    if (!admitsEffect(appsManifest, effectVersion))
       return failed(
         `The app installs effect ${effectVersion}, but apps ${String(appsManifest?.version)} works with effect ${supported}. Set "effect" in package.json dependencies to a version in that range${locked.kind === "read" && locked.versions.effect === effectVersion ? `, and update ${locked.file}, which pins effect ${effectVersion}` : ""}.`,
       );

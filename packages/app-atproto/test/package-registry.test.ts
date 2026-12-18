@@ -18,7 +18,12 @@ import {
   SemVer,
   type VersionManifest,
 } from "../src/contracts/lexicons.ts";
-import { PackageRegistryError, previewPageUrl, skillBaseUrl } from "../src/contracts/registry.ts";
+import {
+  PackageRegistryError,
+  previewPageUrl,
+  ResolvedVersion,
+  skillBaseUrl,
+} from "../src/contracts/registry.ts";
 import { packBundle, previewFormat, verifyBundle } from "../src/implementation/bundle.ts";
 import { makeMemoryRepository } from "../src/implementation/memory-repository.ts";
 import {
@@ -124,6 +129,7 @@ const publishAs = (
     readonly label: string;
     readonly version: string;
     readonly body: string;
+    readonly dependencies?: VersionManifest["dependencies"];
     readonly readme?: string;
     readonly extraFiles?: ReadonlyArray<{ readonly path: string; readonly bytes: Uint8Array }>;
     readonly icon?: PublishIconInput;
@@ -144,7 +150,11 @@ const publishAs = (
     privateBundleUrl: bundleRoute(input.holder),
     handle: input.handle,
     name,
-    manifest: { name, version: input.version },
+    manifest: {
+      name,
+      version: input.version,
+      ...(input.dependencies === undefined ? {} : { dependencies: input.dependencies }),
+    },
     files,
     ...(input.icon === undefined ? {} : { icon: input.icon }),
     ...(input.preview === undefined ? {} : { preview: input.preview }),
@@ -413,7 +423,31 @@ tests(declarations, {
         const pds = "https://pds.example.test";
         const name = `@example.test/${label}` as VersionManifest["name"];
         const version = `2.${minor}.0`;
-        const bundle = yield* packBundle(sourceFiles(name, version, "export default 'remote'"));
+        const olderVersion = `1.${minor}.0`;
+        const olderBundle = yield* packBundle(
+          sourceFiles(name, olderVersion, "export default 'old'"),
+        );
+        const skills = Array.from({ length: 65 }, (_, index) => ({
+          name: `skill-${index}`,
+          description: "A skill",
+          files:
+            index === 0
+              ? ["SKILL.md", ...Array.from({ length: 64 }, (_, i) => `guide-${i}.md`)]
+              : ["SKILL.md"],
+        }));
+        const bundle = yield* packBundle([
+          ...sourceFiles(name, version, "export default 'remote'"),
+          ...skills.flatMap((skill) =>
+            skill.files.map((file) => ({
+              path: `skills/${skill.name}/${file}`,
+              bytes: text(
+                file === "SKILL.md"
+                  ? `---\nname: ${skill.name}\ndescription: A skill\n---\n`
+                  : file,
+              ),
+            })),
+          ),
+        ]);
         const records = new Map<string, { uri: string; cid: string; value: unknown }>();
         const write = (collection: string, rkey: string, record: Record<string, unknown>) =>
           signRecord(key, record).pipe(
@@ -434,21 +468,25 @@ tests(declarations, {
           handle: "example.test",
           createdAt: "2026-01-01T00:00:00.000Z",
         });
-        yield* write(collections.version, `${label}:${version}`, {
-          $type: collections.version,
-          package: packageRef,
-          publisher: did,
-          version,
-          manifest: { name, version },
-          bundle: {
-            $type: "blob",
-            ref: { $link: bundle.cid.toString() },
-            mimeType: "application/vnd.executor.bundle+cbor",
-            size: bundle.bytes.length,
-          },
-          integrity: bundle.integrity,
-          createdAt: "2026-01-01T00:00:00.000Z",
-        });
+        const writeVersion = (release: string, packed: typeof bundle, listed?: typeof skills) =>
+          write(collections.version, `${label}:${release}`, {
+            $type: collections.version,
+            package: packageRef,
+            publisher: did,
+            version: release,
+            manifest: { name, version: release },
+            bundle: {
+              $type: "blob",
+              ref: { $link: packed.cid.toString() },
+              mimeType: "application/vnd.executor.bundle+cbor",
+              size: packed.bytes.length,
+            },
+            integrity: packed.integrity,
+            ...(listed === undefined ? {} : { skills: listed }),
+            createdAt: "2026-01-01T00:00:00.000Z",
+          });
+        const older = yield* writeVersion(olderVersion, olderBundle);
+        yield* writeVersion(version, bundle, skills);
         if (tamper === "record") {
           const entry = records.get(`${collections.version}/${label}:${version}`);
           const value = entry?.value as Record<string, unknown>;
@@ -495,8 +533,11 @@ tests(declarations, {
                 .filter(([path]) => path.startsWith(`${params.get("collection")}/`))
                 .map(([, record]) => record),
             });
-          if (url.pathname === "/xrpc/com.atproto.sync.getBlob")
-            return params.get("cid") === bundle.cid.toString() ? new Response(served) : undefined;
+          if (url.pathname === "/xrpc/com.atproto.sync.getBlob") {
+            if (params.get("cid") === bundle.cid.toString()) return new Response(served);
+            if (params.get("cid") === olderBundle.cid.toString())
+              return new Response(Uint8Array.from(olderBundle.bytes));
+          }
           return undefined;
         };
         const registry = yield* registryFor({
@@ -508,6 +549,19 @@ tests(declarations, {
             { origin: pds, route: pdsRoute },
           ]),
         });
+        if (tamper === "none") {
+          const pinned = yield* ok(
+            registry.resolve(
+              { name, did, integrity: olderBundle.integrity, version: olderVersion },
+              null,
+            ),
+          );
+          expect(pinned).toMatchObject({
+            cid: older.cid,
+            version: olderVersion,
+            verified: { signature: true, integrity: true },
+          });
+        }
         const resolved = registry.resolve({ name, version: `^2.${minor}.0` }, null);
         const viewed = yield* failure(registry.packageView(name, null));
         expect(viewed).toBe(
@@ -526,6 +580,11 @@ tests(declarations, {
           expect(verified.integrity).toBe(bundle.integrity);
           expect(verified.attestation).toBeNull();
           expect(verified.verified).toEqual({ signature: true, integrity: true });
+          expect(
+            Schema.decodeUnknownSync(ResolvedVersion)(verified).skills?.map(
+              ({ name, description, files }) => ({ name, description, files }),
+            ),
+          ).toEqual(skills);
           const url = new URL(verified.bundle.url);
           expect(url.origin).toBe(pds);
           expect(url.pathname).toBe("/xrpc/com.atproto.sync.getBlob");
@@ -541,6 +600,310 @@ tests(declarations, {
         }
       }),
     { runs: 12 },
+  ),
+  "complete-skill-listings": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const holder = owner("acme");
+        const origin = "https://home.example";
+        const home = yield* registryFor({
+          origin,
+          domain: "home.example",
+          slugs: new Map([["acme", holder]]),
+        });
+        const names = [
+          ...Array.from({ length: 72 }, (_, index) => `skill-${index + 10}`),
+          "𐐨".repeat(40),
+        ];
+        const guides = Array.from({ length: 70 }, (_, index) => `guides/step-${index + 10}.md`);
+        const firstFiles = ["SKILL.md", "empty.txt", ...guides];
+        const main = (name: string, description: string) =>
+          `---\nname: ${name}\ndescription: ${description}\n---\n\n# ${name}\n`;
+        const exactFile = "é".repeat(32 * 1024);
+        const description = "A".repeat(239) + "🚀 Details in the full file.";
+        const pack = yield* publishAs(home, {
+          holder,
+          handle: "acme.home.example",
+          label: "skill-pack",
+          version: "1.0.0",
+          body: "skills only",
+          extraFiles: [
+            ...names.map((name) => ({
+              path: `skills/${name}/SKILL.md`,
+              bytes: text(main(name, description)),
+            })),
+            ...guides.map((path) => ({
+              path: `skills/${names[0]}/${path}`,
+              bytes: text(path === guides.at(-1) ? exactFile : path),
+            })),
+            { path: `skills/${names[0]}/empty.txt`, bytes: text("") },
+            { path: `skills/${names[0]}/binary.dat`, bytes: Uint8Array.of(0xff) },
+          ].reverse(),
+        });
+        const { handler, dispose } = HttpRouter.toWebHandler(
+          packageRegistryRoutes.pipe(
+            HttpRouter.provideRequest(Layer.succeed(PackageRegistryHost, Effect.succeed(home))),
+            Layer.provide(HttpServer.layerServices),
+          ),
+          { disableLogger: true },
+        );
+        yield* Effect.addFinalizer(() => Effect.promise(dispose));
+        const served = yield* Effect.promise(() =>
+          handler(
+            new Request(`${origin}/api/registry/explore?name=${encodeURIComponent(pack.name)}`),
+          ),
+        );
+        expect(served.status).toBe(200);
+        const publicListing = yield* Effect.promise(() => served.json());
+        expect(publicListing).toEqual([
+          expect.objectContaining({ name: pack.name, skills: pack.skills }),
+        ]);
+        expect(pack.skills?.map((skill) => skill.name)).toEqual(names);
+        expect(pack.skills?.[0]?.files).toEqual(firstFiles);
+        expect(pack.skills?.[0]?.description).toBe("A".repeat(239));
+        const first = pack.skills![0]!;
+        const last = pack.skills!.at(-1)!;
+        const documents = [
+          { url: `${first.url}${guides.at(-1)}`, body: exactFile, status: 200 },
+          { url: `${last.url}SKILL.md`, body: main(last.name, description), status: 200 },
+          { url: `${first.url}empty.txt`, body: "", status: 200 },
+          { url: `${first.url}binary.dat`, body: "", status: 404 },
+        ];
+        for (const { url, body, status } of documents) {
+          const fetched = yield* Effect.promise(() => handler(new Request(url)));
+          expect(fetched.status).toBe(status);
+          expect(yield* Effect.promise(() => fetched.text())).toBe(body);
+        }
+        const serve: Route = (request) => {
+          const url = new URL(request.url);
+          return handler(
+            new Request(`${origin}${url.pathname}${url.search}`, {
+              headers: { host: url.host },
+            }),
+          );
+        };
+        const away = yield* registryFor({
+          origin: "https://away.example",
+          domain: "away.example",
+          slugs: new Map(),
+          client: routedClient([
+            { origin, route: serve },
+            { origin: "https://acme.home.example", route: serve },
+          ]),
+        });
+        const federated = yield* ok(away.resolve({ name: pack.name }, null));
+        expect(federated.verified).toEqual({ signature: true, integrity: true });
+        expect(federated.skills).toEqual(pack.skills);
+      }),
+    { runs: 1 },
+  ),
+  "oversize-skills-refused-before-publish": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const holder = owner("acme");
+        const repository = yield* makeMemoryRepository;
+        const home = yield* registryFor({
+          origin: "https://home.example",
+          domain: "home.example",
+          slugs: new Map([["acme", holder]]),
+          repository,
+        });
+        const input = {
+          holder,
+          handle: "acme.home.example",
+          version: "1.0.0",
+          body: "skills only",
+        };
+        const name = "ops";
+        const mainPath = `skills/${name}/SKILL.md`;
+        const companion = `skills/${name}/guide.md`;
+        const main = (skill: string, description: string) =>
+          `---\nname: ${skill}\ndescription: ${description}\n---\n`;
+        const valid = { path: mainPath, bytes: text(main(name, "Operations")) };
+        const oversizeFile = { path: companion, bytes: text("é".repeat(32 * 1024) + "!") };
+        const longPath = `skills/${name}/${"x".repeat(121)}`;
+        const bigMain = {
+          path: mainPath,
+          bytes: text(main(name, "Operations") + "x".repeat(65536)),
+        };
+        const checkRefusal = (
+          label: string,
+          extraFiles: NonNullable<Parameters<typeof publishAs>[1]["extraFiles"]>,
+        ) => refusal(publishAs(home, { ...input, label, extraFiles }));
+        expect(yield* checkRefusal("large-file", [valid, oversizeFile])).toMatchObject({
+          reason: "skill-listing-limit",
+          skillLimit: { kind: "file-bytes", path: companion },
+          message: `Reduce ${companion} to 64 KiB or less, or move it outside the skill directory.`,
+        });
+        expect(yield* checkRefusal("large-main", [bigMain])).toMatchObject({
+          reason: "skill-listing-limit",
+          skillLimit: { kind: "file-bytes", path: mainPath },
+        });
+        expect(
+          yield* checkRefusal("long-path", [valid, { path: longPath, bytes: text("guide") }]),
+        ).toMatchObject({
+          reason: "skill-listing-limit",
+          skillLimit: { kind: "path-length", path: longPath },
+        });
+
+        const summaries = Array.from({ length: 40 }, (_, index) => ({
+          name: `skill-${index + 10}`,
+          description: "x",
+          files: ["SKILL.md"],
+        }));
+        let remaining = 24 * 1024 - text(JSON.stringify(summaries)).length;
+        for (const skill of summaries) {
+          const multibyte = Math.min(238, Math.floor(remaining / 3));
+          const ascii = remaining - multibyte * 3 < 3 ? remaining - multibyte * 3 : 0;
+          skill.description += "界".repeat(multibyte) + "a".repeat(ascii);
+          remaining -= multibyte * 3 + ascii;
+        }
+        expect(text(JSON.stringify(summaries)).length).toBe(24 * 1024);
+        const files = summaries.map((skill) => ({
+          path: `skills/${skill.name}/SKILL.md`,
+          bytes: text(main(skill.name, skill.description)),
+        }));
+        const extra = summaries.at(-1)!;
+        const tooBig = [
+          ...files.slice(0, -1),
+          {
+            path: files.at(-1)!.path,
+            bytes: text(main(extra.name, extra.description + "a")),
+          },
+        ];
+        expect(yield* checkRefusal("large-metadata", tooBig)).toMatchObject({
+          reason: "skill-listing-limit",
+          skillLimit: { kind: "metadata-bytes" },
+          message:
+            "Explore skill metadata exceeds 24 KiB. Shorten skill descriptions and file paths, or split the skills across packages.",
+        });
+        expect(yield* repository.publisher(holder)).toBeNull();
+
+        const oversizedVersion = yield* refusal(
+          publishAs(home, {
+            ...input,
+            label: "large-record",
+            dependencies: { huge: "a".repeat(1024 * 1024) },
+          }),
+        );
+        expect(oversizedVersion.reason).toBe("version-record-too-large");
+        expect(yield* home.explore()).toEqual([]);
+        for (const collection of [
+          collections.package,
+          collections.version,
+          collections.attestation,
+        ])
+          expect(yield* repository.listPublicRecords(collection)).toEqual([]);
+        const publisher = (yield* repository.publisher(holder))!;
+        const rejectedBundle = yield* packBundle(
+          sourceFiles("@acme.home.example/large-record", input.version, input.body),
+        );
+        expect(yield* repository.getBlob(publisher.did, rejectedBundle.cid.toString())).toBeNull();
+
+        const label = "exact-metadata";
+        const exact = yield* publishAs(home, { ...input, label, extraFiles: files });
+        expect(
+          exact.skills?.map(({ name, description, files }) => ({ name, description, files })),
+        ).toEqual(summaries);
+        expect(
+          yield* refusal(
+            publishAs(home, {
+              ...input,
+              label,
+              version: "1.0.1",
+              extraFiles: tooBig,
+            }),
+          ),
+        ).toMatchObject({ reason: "skill-listing-limit" });
+        expect((yield* home.explore()).map(({ name, version }) => ({ name, version }))).toEqual([
+          { name: exact.name, version: input.version },
+        ]);
+        for (const version of ["1.0.1", "1.0.2"]) {
+          yield* publishAs(home, {
+            ...input,
+            label,
+            version,
+            extraFiles: files,
+            dependencies: { large: "a".repeat(480 * 1024) },
+          });
+        }
+        const firstPage = yield* home.xrpc.listRecords(
+          exact.did,
+          collections.version,
+          100,
+          undefined,
+        );
+        expect(firstPage?.records.map((record) => record.uri.split("/").at(-1))).toEqual([
+          `${label}:1.0.0`,
+          `${label}:1.0.1`,
+        ]);
+        expect(firstPage?.cursor).toBe(`${label}:1.0.1`);
+        const nextPage = yield* home.xrpc.listRecords(
+          exact.did,
+          collections.version,
+          100,
+          firstPage?.cursor,
+        );
+        expect(nextPage?.records.map((record) => record.uri.split("/").at(-1))).toEqual([
+          `${label}:1.0.2`,
+        ]);
+        expect(nextPage?.cursor).toBeUndefined();
+        for (const page of [firstPage, nextPage])
+          expect(text(JSON.stringify(page)).length).toBeLessThanOrEqual(1024 * 1024 - 64 * 1024);
+
+        const boundary = { ...input, label: "record-boundary" };
+        const empty = yield* publishAs(home, { ...boundary, dependencies: { large: "" } });
+        const baseline = yield* home.xrpc.getRecord(
+          empty.did,
+          collections.version,
+          `${boundary.label}:${empty.version}`,
+        );
+        const budget = 960 * 1024;
+        const padding = "a".repeat(budget - text(JSON.stringify(baseline!.value)).length);
+        const rejected = yield* refusal(
+          publishAs(home, {
+            ...boundary,
+            version: "1.0.2",
+            dependencies: { large: padding + "!" },
+          }),
+        );
+        expect(rejected.reason).toBe("version-record-too-large");
+        expect(
+          yield* home.xrpc.getRecord(empty.did, collections.version, `${boundary.label}:1.0.2`),
+        ).toBeNull();
+        const atLimit = yield* publishAs(home, {
+          ...boundary,
+          version: "1.0.1",
+          dependencies: { large: padding },
+        });
+        const { handler, dispose } = HttpRouter.toWebHandler(
+          packageRegistryRoutes.pipe(
+            HttpRouter.provideRequest(Layer.succeed(PackageRegistryHost, Effect.succeed(home))),
+            Layer.provide(HttpServer.layerServices),
+          ),
+          { disableLogger: true },
+        );
+        yield* Effect.addFinalizer(() => Effect.promise(dispose));
+        const url = new URL("/xrpc/com.atproto.repo.listRecords", "https://home.example");
+        url.search = new URLSearchParams({
+          repo: atLimit.did,
+          collection: collections.version,
+          cursor: `${boundary.label}:${empty.version}`,
+        }).toString();
+        const response = yield* Effect.promise(() => handler(new Request(url)));
+        expect(response.status).toBe(200);
+        const body = yield* Effect.promise(() => response.text());
+        expect(text(body).length).toBeLessThanOrEqual(1024 * 1024);
+        const page = JSON.parse(body);
+        expect(page.records).toEqual([
+          expect.objectContaining({ uri: atLimit.uri, cid: atLimit.cid }),
+        ]);
+        expect(page.cursor).toBeUndefined();
+        expect(text(JSON.stringify(page.records[0].value)).length).toBe(budget);
+      }),
+    { runs: 1 },
   ),
   "previews-served-while-published": property(
     { label: Label, minor: Minor },

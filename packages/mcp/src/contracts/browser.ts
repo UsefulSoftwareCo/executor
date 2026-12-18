@@ -5,7 +5,7 @@ import {
   Json,
   ToolResumeResult,
   ToolResumeResultReceived,
-} from "@executor-js/sdk/core";
+} from "@executor-js/sdk/contracts";
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import { InteractionId, PendingInteraction, ElicitationResponseInvalid } from "./interactions.ts";
 import { ToolCallReference } from "./call-log.ts";

@@ -1,0 +1,15 @@
+diff --git a/packages/mcp/src/implementation/server.ts b/packages/mcp/src/implementation/server.ts
+--- a/packages/mcp/src/implementation/server.ts
++++ b/packages/mcp/src/implementation/server.ts
+@@ -499,7 +499,10 @@
+         return Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
+           Effect.gen(function* () {
+             const reads = yield* Semaphore.make(surfaceLimits.detailConcurrency);
+-            const read = reads.withPermits(1);
++            const read = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
++              Effect.flatMap(Semaphore.make(surfaceLimits.detailConcurrency), (own) =>
++                own.withPermits(1)(effect),
++              );
+             const surfaced = Effect.provideService(answer, CurrentSurfaceRequest, {
+               toolMode: yield* toolModeOf,
+               apps: yield* Effect.cached(read(surfaceApps(options.backend))),

@@ -116,7 +116,7 @@ export default Marketing.make(
         const response = yield* Effect.promise(() => api.fetch(web));
         if (read && path === buildReportPath)
           return yield* extendBuildReport(response, { Marketing: identity });
-        return HttpServerResponse.fromWeb(response);
+        return HttpServerResponse.fromWeb(response, { raw: true });
       }),
     };
   }),

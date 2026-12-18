@@ -59,7 +59,9 @@ export const runCheck = (check: CheckId, input: CheckInput) =>
       const directory = yield* fs.makeTempDirectoryScoped({
         prefix: `check-${check.replaceAll("/", "-")}-`,
       });
-      for (const link of ["scripts", ...(input.links ?? [])]) {
+      const links = input.links ?? [];
+      const scripts = links.some((link) => link.startsWith("scripts/")) ? [] : ["scripts"];
+      for (const link of [...scripts, ...links]) {
         const target = path.join(directory, link);
         yield* fs.makeDirectory(path.dirname(target), { recursive: true });
         yield* fs.symlink(path.join(repositoryRoot, link), target);

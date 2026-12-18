@@ -1,4 +1,4 @@
-import { Clock, Effect, Option, Redacted, Schema } from "effect";
+import { Clock, Effect, Option, Redacted, Result, Schema } from "effect";
 import {
   isListingSkillName,
   listingSkills,
@@ -100,6 +100,8 @@ import { compareVersions, parseRequest, parseVersion } from "./semver.ts";
 export const maxBundleBytes = 16 * 1024 * 1024;
 const maxListPages = 20;
 const maxRecordPage = 1024 * 1024;
+const maxVersionRecordBytes = 960 * 1024;
+const recordPageBudget = maxRecordPage - 64 * 1024;
 
 const fail = (reason: PackageFailure, dids?: { expectedDid?: string; actualDid?: string }) =>
   Effect.fail(new PackageRegistryError({ reason, ...dids }));
@@ -934,7 +936,7 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
       return { identity, key: yield* keyFor(identity) };
     });
 
-  const put = (input: {
+  const prepareRecord = (input: {
     readonly did: Did;
     readonly collection: Collection;
     readonly rkey: string;
@@ -948,7 +950,12 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
       const signed = yield* signRecord(input.key, input.record).pipe(
         Effect.mapError(() => new PackageRegistryError({ reason: "invalid-manifest" })),
       );
-      return yield* repository.putRecord({
+      if (
+        input.collection === collections.version &&
+        utf8(JSON.stringify(signed.value)).length > maxVersionRecordBytes
+      )
+        return yield* fail("version-record-too-large");
+      return {
         did: input.did,
         collection: input.collection,
         rkey: input.rkey,
@@ -957,8 +964,10 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
         visibility: input.visibility,
         owner: input.owner,
         app: input.app,
-      });
+      } satisfies StoredRecord;
     });
+  const put = (input: Parameters<typeof prepareRecord>[0]) =>
+    Effect.flatMap(prepareRecord(input), repository.putRecord);
 
   const decodeStored = <A>(row: StoredRecord, schema: Schema.Codec<A, unknown>) =>
     decodeRecord(row.bytes).pipe(
@@ -1052,6 +1061,25 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
         Effect.mapError(() => new PackageRegistryError({ reason: "invalid-source" })),
       );
       if (bundle.bytes.length > maxBundleBytes) return yield* fail("invalid-source");
+      const decoder = new TextDecoder("utf-8", { fatal: true });
+      const skills = listingSkills(
+        input.files.flatMap((file) => {
+          if (!file.path.startsWith("skills/")) return [];
+          try {
+            return [
+              { path: file.path, content: decoder.decode(file.bytes), bytes: file.bytes.length },
+            ];
+          } catch {
+            return [];
+          }
+        }),
+      );
+      if (Result.isFailure(skills))
+        return yield* new PackageRegistryError({
+          reason: "skill-listing-limit",
+          skillLimit: skills.failure,
+        });
+      const skillAssets = skills.success;
       const iconAsset = yield* Effect.gen(function* () {
         if (input.icon === undefined) return undefined;
         if (
@@ -1122,22 +1150,6 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
         if (Option.isNone(packed) || packed.value.bytes.length > maxPreviewBytes) return undefined;
         return packed.value;
       });
-      const skillAssets = listingSkills(
-        input.files.flatMap((file) => {
-          if (!file.path.startsWith("skills/")) return [];
-          try {
-            return [
-              {
-                path: file.path,
-                content: new TextDecoder("utf-8", { fatal: true }).decode(file.bytes),
-                bytes: file.bytes.length,
-              },
-            ];
-          } catch {
-            return [];
-          }
-        }),
-      );
       const identity = yield* writeWhileOwnerExists(
         input.owner,
         Effect.gen(function* () {
@@ -1150,7 +1162,7 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
           );
           const packageRow =
             existingPackage ??
-            (yield* put({
+            (yield* prepareRecord({
               did: identity.did,
               collection: collections.package,
               rkey: label,
@@ -1171,7 +1183,7 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
                   : { license: input.manifest.license }),
                 createdAt,
               },
-            })).record;
+            }));
           if (packageRow.app !== null && packageRow.app !== input.app)
             return yield* fail("forbidden");
           if (packageRow.visibility !== input.visibility) return yield* fail("visibility-changed");
@@ -1184,54 +1196,6 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
           const stored =
             existingVersion ??
             (yield* Effect.gen(function* () {
-              yield* repository.putBlob({
-                did: identity.did,
-                cid: bundle.cid.toString(),
-                bytes: bundle.bytes,
-                mimeType: bundleMimeType,
-                visibility: input.visibility,
-                owner: input.owner,
-              });
-              if (iconAsset !== undefined) {
-                yield* repository.putBlob({
-                  did: identity.did,
-                  cid: iconAsset.cid.toString(),
-                  bytes: iconAsset.bytes,
-                  mimeType: iconAsset.mimeType,
-                  visibility: input.visibility,
-                  owner: input.owner,
-                });
-              }
-              if (readmeAsset !== undefined) {
-                yield* repository.putBlob({
-                  did: identity.did,
-                  cid: readmeAsset.cid.toString(),
-                  bytes: readmeAsset.bytes,
-                  mimeType: readmeAsset.mimeType,
-                  visibility: input.visibility,
-                  owner: input.owner,
-                });
-              }
-              if (previewAsset !== undefined) {
-                yield* repository.putBlob({
-                  did: identity.did,
-                  cid: previewAsset.cid.toString(),
-                  bytes: previewAsset.bytes,
-                  mimeType: previewMimeType,
-                  visibility: input.visibility,
-                  owner: input.owner,
-                });
-              }
-              for (const shot of screenshotAssets) {
-                yield* repository.putBlob({
-                  did: identity.did,
-                  cid: shot.cid.toString(),
-                  bytes: shot.bytes,
-                  mimeType: shot.mimeType,
-                  visibility: input.visibility,
-                  owner: input.owner,
-                });
-              }
               const versionPayload = {
                 $type: collections.version,
                 package: {
@@ -1302,12 +1266,8 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
                 ...versionPayload,
                 sig: { $bytes: "AA" },
               });
-              if (
-                Option.isNone(validatedVersion) ||
-                utf8(JSON.stringify(versionPayload)).length > maxRecordPage - 64 * 1024
-              )
-                return yield* fail("invalid-source");
-              const written = yield* put({
+              if (Option.isNone(validatedVersion)) return yield* fail("invalid-source");
+              const prepared = yield* prepareRecord({
                 did: identity.did,
                 collection: collections.version,
                 rkey,
@@ -1317,6 +1277,56 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
                 app: null,
                 record: versionPayload,
               });
+              if (existingPackage === null) yield* repository.putRecord(packageRow);
+              yield* repository.putBlob({
+                did: identity.did,
+                cid: bundle.cid.toString(),
+                bytes: bundle.bytes,
+                mimeType: bundleMimeType,
+                visibility: input.visibility,
+                owner: input.owner,
+              });
+              if (iconAsset !== undefined) {
+                yield* repository.putBlob({
+                  did: identity.did,
+                  cid: iconAsset.cid.toString(),
+                  bytes: iconAsset.bytes,
+                  mimeType: iconAsset.mimeType,
+                  visibility: input.visibility,
+                  owner: input.owner,
+                });
+              }
+              if (readmeAsset !== undefined) {
+                yield* repository.putBlob({
+                  did: identity.did,
+                  cid: readmeAsset.cid.toString(),
+                  bytes: readmeAsset.bytes,
+                  mimeType: readmeAsset.mimeType,
+                  visibility: input.visibility,
+                  owner: input.owner,
+                });
+              }
+              if (previewAsset !== undefined) {
+                yield* repository.putBlob({
+                  did: identity.did,
+                  cid: previewAsset.cid.toString(),
+                  bytes: previewAsset.bytes,
+                  mimeType: previewMimeType,
+                  visibility: input.visibility,
+                  owner: input.owner,
+                });
+              }
+              for (const shot of screenshotAssets) {
+                yield* repository.putBlob({
+                  did: identity.did,
+                  cid: shot.cid.toString(),
+                  bytes: shot.bytes,
+                  mimeType: shot.mimeType,
+                  visibility: input.visibility,
+                  owner: input.owner,
+                });
+              }
+              const written = yield* repository.putRecord(prepared);
               return written.record;
             }));
           const kept = yield* decodeStored(stored, VersionRecord);
@@ -1848,13 +1858,12 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
               readonly cid: string;
               readonly value: JsonValue;
             }> = [];
-            const pageBudget = maxRecordPage - 64 * 1024;
             let bytes = 64;
             for (const row of remaining) {
               if (records.length >= limit) break;
               const item = { uri: row.uri, cid: row.cid, value: row.value };
               const itemBytes = utf8(JSON.stringify(item)).length + 1;
-              if (records.length > 0 && bytes + itemBytes > pageBudget) break;
+              if (records.length > 0 && bytes + itemBytes > recordPageBudget) break;
               records.push(item);
               bytes += itemBytes;
             }

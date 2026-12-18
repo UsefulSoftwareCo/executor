@@ -5,6 +5,7 @@ import { type Browser, chromium, type Page, type Request, type Route } from "pla
 import {
   BrowserEgressDenied,
   type BrowserDriver,
+  type PageOpened,
   type Checkpoint,
   evidenceFiles,
   JourneyStepFailed,
@@ -234,11 +235,14 @@ export const openBrowser = (options: {
   readonly normaliser: Normaliser;
   readonly reachable?: ReadonlyArray<string>;
   readonly product?: string;
+  readonly checkpoints?: string;
+  readonly hands?: (url: URL) => boolean;
 }) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const checkpoints = path.join(options.directory, evidenceFiles.checkpoints);
+    const checkpoints =
+      options.checkpoints ?? path.join(options.directory, evidenceFiles.checkpoints);
     const videos = path.join(options.directory, "video-raw");
     yield* fs.makeDirectory(checkpoints, { recursive: true }).pipe(Effect.orDie);
     const steps = yield* Ref.make<ReadonlyArray<string>>([]);
@@ -253,6 +257,38 @@ export const openBrowser = (options: {
     const poster = yield* Ref.make<string | undefined>(undefined);
     const note = (step: string) => Ref.update(steps, (all) => [...all, step]);
     const requests = yield* pageRequests(options.reachable ?? []);
+    const slipped = yield* Ref.make<ReadonlyArray<string>>([]);
+    let handTo: ((url: string) => void) | undefined;
+    const hands = options.hands;
+    const handOff = async (route: Route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (
+        hands === undefined ||
+        !request.isNavigationRequest() ||
+        request.frame().parentFrame() !== null ||
+        !isLoopbackHost(url.hostname)
+      )
+        return route.fallback();
+      const handed = (to: URL) => {
+        const take = handTo;
+        if (take === undefined) Effect.runSync(Ref.update(slipped, (all) => [...all, to.href]));
+        else take(to.href);
+        return route.abort("aborted");
+      };
+      if (hands(url)) return handed(url);
+      const response = await route.fetch({
+        maxRedirects: 0,
+        headers: { ...request.headers(), ...freshConnectionHeaders },
+      });
+      const location = response.headers()["location"];
+      const target =
+        response.status() >= 300 && response.status() < 400 && location !== undefined
+          ? new URL(location, url)
+          : undefined;
+      if (target !== undefined && hands(target)) return handed(target);
+      return route.fulfill({ response });
+    };
 
     const context = yield* Effect.acquireRelease(
       promise("open a browser context", async () => {
@@ -271,6 +307,7 @@ export const openBrowser = (options: {
         opened.setDefaultNavigationTimeout(scaled(journeyDefaults.actionWithinSeconds) * 1000);
         await opened.addInitScript({ content: installStillness });
         await opened.route("**/*", requests.route);
+        if (hands !== undefined) await opened.route("**/*", handOff);
         await opened.tracing.start({ screenshots: true, snapshots: true, sources: false });
         return opened;
       }),
@@ -305,12 +342,22 @@ export const openBrowser = (options: {
             .pipe(Effect.ignore);
         }),
     );
-    const page: Page = yield* promise("open a page", () => context.newPage());
-    page.on("requestfailed", (request) => {
+    let page: Page = yield* promise("open a page", () => context.newPage());
+    context.on("requestfailed", (request) => {
       const reason = request.failure()?.errorText ?? "";
       if (reason.includes("ERR_NETWORK_CHANGED"))
         Effect.runSync(Ref.update(aborted, (all) => [...all, request.url()]));
     });
+    if (hands !== undefined)
+      context.on("request", (request) => {
+        if (
+          request.redirectedFrom() !== null &&
+          request.isNavigationRequest() &&
+          request.frame().parentFrame() === null &&
+          hands(new URL(request.url()))
+        )
+          Effect.runSync(Ref.update(slipped, (all) => [...all, request.url()]));
+      });
 
     const watched = requests.watched;
 
@@ -323,6 +370,13 @@ export const openBrowser = (options: {
             surface: "browser",
             step: hostNetworkChanged,
             detail: networkChangedDetail(changed),
+          });
+        const loose = yield* Ref.get(slipped);
+        if (loose.length > 0)
+          return yield* new JourneyStepFailed({
+            surface: "browser",
+            step,
+            detail: `The page loaded ${loose.join(", ")}, which this client takes over instead of loading; only a navigation the harness routes, not a redirect after it or one the page starts by itself, is handed to the client`,
           });
         const urls = yield* requests.denied;
         if (urls.length === 0) return;
@@ -428,6 +482,44 @@ export const openBrowser = (options: {
       action: (page: Page) => Promise<unknown>,
     ) => stepOn("actWhileLoading", step, action, because).pipe(Effect.asVoid);
 
+    const opening = async (url: string): Promise<PageOpened> => {
+      let handedTo: string | undefined;
+      const take = (to: string) => {
+        handedTo = to;
+      };
+      handTo = take;
+      try {
+        const response = await page.goto(url).catch((error: unknown) => {
+          if (handedTo === undefined) throw error;
+          return null;
+        });
+        return handedTo === undefined
+          ? { kind: "loaded", status: response?.status() ?? 0 }
+          : { kind: "handed", url: handedTo };
+      } finally {
+        if (handTo === take) handTo = undefined;
+      }
+    };
+
+    const open = (step: string, url: string) =>
+      note(step).pipe(
+        Effect.andThen(
+          watched(
+            step,
+            promise(step, () => opening(url)),
+          ),
+        ),
+        Effect.tap(() => egress(step)),
+        Effect.catchTag("JourneyStepFailed", explain),
+      );
+
+    const followTab = (step: string, action: (page: Page) => Promise<unknown>) =>
+      stepOn("act", step, async (current) => {
+        const [opened] = await Promise.all([context.waitForEvent("page"), action(current)]);
+        await opened.waitForLoadState("domcontentloaded");
+        page = opened;
+      }).pipe(Effect.asVoid);
+
     const signIn = (link: Redacted.Redacted<string>) =>
       note("open the sign-in link").pipe(
         Effect.andThen(
@@ -494,7 +586,11 @@ export const openBrowser = (options: {
     const networkChanged = Ref.get(aborted);
 
     return {
-      page,
+      get page() {
+        return page;
+      },
+      open,
+      followTab,
       act,
       read,
       actWhileLoading,

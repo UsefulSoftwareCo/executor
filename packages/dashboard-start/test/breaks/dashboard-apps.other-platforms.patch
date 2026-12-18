@@ -1,0 +1,37 @@
+diff --git a/packages/ui/src/implementation/dashboard/desktop-app.tsx b/packages/ui/src/implementation/dashboard/desktop-app.tsx
+--- a/packages/ui/src/implementation/dashboard/desktop-app.tsx
++++ b/packages/ui/src/implementation/dashboard/desktop-app.tsx
+@@ -34,12 +34,6 @@
+   type DesktopPermissionChoice,
+ } from "../../contracts/desktop.ts";
+ import { Button } from "../components/button.tsx";
+-import {
+-  DropdownMenu,
+-  DropdownMenuContent,
+-  DropdownMenuItem,
+-  DropdownMenuTrigger,
+-} from "../components/dropdown-menu.tsx";
+ import { Skeleton } from "../components/skeleton.tsx";
+ import {
+   Dialog,
+@@ -169,20 +163,6 @@
+             fallback={desktopDownloadPage}
+             source={desktopReleaseSource("2")}
+             className="shrink-0 flex-col items-start gap-3 whitespace-nowrap"
+-            renderOther={(others) => (
+-              <DropdownMenu>
+-                <DropdownMenuTrigger className="cursor-pointer text-[13px] text-muted-foreground select-none hover:text-foreground data-[state=open]:text-foreground">
+-                  Other platforms ▾
+-                </DropdownMenuTrigger>
+-                <DropdownMenuContent align="start" className="min-w-[16rem]">
+-                  {others.map((other) => (
+-                    <DropdownMenuItem key={other.os} asChild className="cursor-pointer">
+-                      <a href={other.href}>{other.label}</a>
+-                    </DropdownMenuItem>
+-                  ))}
+-                </DropdownMenuContent>
+-              </DropdownMenu>
+-            )}
+           />
+           {supported && link !== undefined && (
+             <div className="flex shrink-0 flex-col items-end gap-3 whitespace-nowrap">

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without router descriptions the Sources namespace loses its guidance and the untitled Skills namespace disappears from discovery."
+}

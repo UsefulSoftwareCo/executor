@@ -1,0 +1,12 @@
+diff --git a/packages/ui/src/implementation/dashboard/publish-app.tsx b/packages/ui/src/implementation/dashboard/publish-app.tsx
+--- a/packages/ui/src/implementation/dashboard/publish-app.tsx
++++ b/packages/ui/src/implementation/dashboard/publish-app.tsx
+@@ -498,7 +498,7 @@
+ }) {
+   const [sourceQuery, setSourceQuery] = useState<ReturnType<typeof atoms.readSource> | null>(null);
+   const publishing = useAtomValue(atoms.publish(app.id));
+-  const read = () => setSourceQuery(atoms.readSource(app.id));
++  const read = () => setSourceQuery(atoms.source(app.id));
+   const close = () => setSourceQuery(null);
+   return (
+     <>

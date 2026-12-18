@@ -82,7 +82,7 @@ const switched = <A, E, R>(handler: Effect.Effect<A, E, R>): Effect.Effect<A, E,
     if (format !== "apps-host") return yield* handler;
     const web = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie);
     const answered = yield* Effect.promise(() => target.fetch(web));
-    return HttpServerResponse.fromWeb(answered) as unknown as A;
+    return HttpServerResponse.fromWeb(answered, { raw: true }) as unknown as A;
   });
 
 export const servedRequest = <A, E, R>(handler: Effect.Effect<A, E, R>) =>

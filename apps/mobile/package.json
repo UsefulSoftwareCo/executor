@@ -1,0 +1,45 @@
+{
+  "name": "@executor-js/mobile",
+  "version": "0.0.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "scripts": {
+    "start": "expo start",
+    "start:dev": "APP_VARIANT=development expo start --dev-client",
+    "config:dev": "APP_VARIANT=development expo config",
+    "config:preview": "APP_VARIANT=preview expo config",
+    "config:prod": "APP_VARIANT=production expo config",
+    "ios:dev": "APP_VARIANT=development EXPO_NO_GIT_STATUS=1 expo prebuild --clean --platform ios && expo run:ios",
+    "eas:ios:dev": "eas build --profile development -p ios",
+    "eas:ios:preview": "eas build --profile preview -p ios",
+    "eas:ios:testflight": "eas build --profile production -p ios --auto-submit"
+  },
+  "dependencies": {
+    "@executor-js/hosted-server": "workspace:*",
+    "effect": "4.1.4",
+    "expo": "58.0.26",
+    "expo-application": "58.1.2",
+    "expo-auth-session": "58.0.19",
+    "expo-build-properties": "58.0.12",
+    "expo-constants": "58.0.16",
+    "expo-crypto": "58.0.8",
+    "expo-dev-client": "58.0.21",
+    "expo-device": "58.0.5",
+    "expo-linking": "58.0.17",
+    "expo-notifications": "58.1.9",
+    "expo-router": "58.0.32",
+    "expo-secure-store": "58.0.3",
+    "expo-status-bar": "58.0.5",
+    "expo-web-browser": "58.1.0",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "5.11.1",
+    "react-native-screens": "4.30.1",
+    "react-native-webview": "14.0.1"
+  },
+  "devDependencies": {
+    "@babel/plugin-transform-flow-strip-types": "7.29.7",
+    "@types/react": "19.3.0",
+    "babel-preset-expo": "58.0.26"
+  }
+}

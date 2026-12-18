@@ -10,6 +10,17 @@ export const manage = {
   checkpoints: [],
 } as const satisfies Journey;
 
+export const checkOwnAccount = {
+  id: "executor-app.check-own-account",
+  feature: "tools.executor-app",
+  surface: "mcp",
+  title:
+    "An agent checks the Executor app's built-in account through the Executor app's tools, and cannot rename or delete it",
+  instance: "local",
+  proves: ["tools.executor-app/check-own-account", "tools.executor-app/own-account-kept"],
+  checkpoints: [],
+} as const satisfies Journey;
+
 export const feedbackOff = {
   id: "executor-app.feedback-off",
   feature: "tools.executor-app",

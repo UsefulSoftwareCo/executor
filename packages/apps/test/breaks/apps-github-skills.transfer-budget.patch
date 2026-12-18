@@ -1,0 +1,12 @@
+diff --git a/packages/apps/src/implementation/skills.ts b/packages/apps/src/implementation/skills.ts
+--- a/packages/apps/src/implementation/skills.ts
++++ b/packages/apps/src/implementation/skills.ts
+@@ -167,7 +167,7 @@
+         const stream = response.stream.pipe(
+           Stream.mapError(() => failed("request")),
+           Stream.tap((chunk) =>
+-            Ref.updateAndGet(budget, (total) => total + chunk.byteLength).pipe(
++            Ref.updateAndGet(budget, (total) => total + (request.body === undefined ? chunk.byteLength : 0)).pipe(
+               Effect.flatMap((total) =>
+                 total > transferBytes ? Effect.fail(failed("limit")) : Effect.void,
+               ),

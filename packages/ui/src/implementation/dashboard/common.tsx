@@ -19,6 +19,7 @@ import { Input } from "@executor-js/ui/components/input";
 import { cn } from "@executor-js/ui/lib/utils";
 import { Skeleton } from "../components/skeleton.tsx";
 const noIcons = Atom.make(noCatalogIcons);
+const executorIcon = "/favicon.png";
 
 const useCatalogIcons = (): CatalogIcons => {
   const dashboard = useOptionalDashboard();
@@ -35,6 +36,8 @@ export function useAppIconSources(app: App | undefined): {
   if (declared !== null) return { sources: declared, pending: false };
   const origin = app.copiedFrom?.name;
   if (origin === undefined) return { sources: null, pending: false };
+  if (origin === "executor")
+    return { sources: { light: executorIcon, dark: executorIcon }, pending: false };
   return {
     sources: catalogIconSources(catalog.byPackage.get(origin)),
     pending: !catalog.settled,
@@ -60,11 +63,14 @@ export function ProviderIcon({
   const [failed, setFailed] = useState<readonly string[]>([]);
   const normalized = name.toLowerCase().trim();
   const fetchSize = 64;
-  const catalog = icons ?? catalogIcons.byName.get(normalized) ?? undefined;
+  const executor = normalized === "executor";
+  const catalog =
+    icons ?? (executor ? undefined : (catalogIcons.byName.get(normalized) ?? undefined));
   const domain = url ?? (/^[a-z\d-]+(?:\.[a-z\d-]+)+$/i.test(normalized) ? normalized : null);
-  const source = normalized === "executor" ? "/favicon.png" : faviconUrl(domain, fetchSize);
+  const source = executor ? executorIcon : faviconUrl(domain, fetchSize);
   const sources = declared ?? catalogIconSources(catalog);
-  const waiting = sources === null && (pending || (icons === undefined && !catalogIcons.settled));
+  const waiting =
+    !executor && sources === null && (pending || (icons === undefined && !catalogIcons.settled));
   const own = sources !== null && !failed.includes(sources.light) ? sources : null;
   const icon =
     own === null && !waiting && source !== null && !failed.includes(source) ? source : null;

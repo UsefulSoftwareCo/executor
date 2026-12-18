@@ -1,0 +1,79 @@
+---
+export const prerender = true;
+import LegalLayout from "../components/LegalLayout.astro";
+
+const dashboard = "https://app.executor.sh";
+---
+
+<LegalLayout
+  title="Support"
+  description="How to get help with Executor, including the Executor app for iPhone."
+  lastUpdated="December 16, 2026"
+>
+  <h2>Get help</h2>
+  <p>
+    Email <a href="mailto:rhys@executor.sh">rhys@executor.sh</a> with what you were trying to do and what happened.
+    If the problem is in the iPhone app, include the version shown at the bottom of the app&apos;s <strong>Settings</strong> tab. Report security issues to <a href="mailto:security@executor.sh">security@executor.sh</a>.
+  </p>
+  <p>
+    The <a href="/docs">Executor documentation</a> covers apps, accounts, connections, approvals, and running Executor on
+    Cloud, on your desktop, or on your own infrastructure.
+  </p>
+
+  <h2>Executor for iPhone</h2>
+
+  <h3>Sign in</h3>
+  <p>
+    The iPhone app signs in to Executor Cloud. If you don&apos;t have an account yet, create one at <a href={dashboard}>app.executor.sh</a>.
+  </p>
+  <ul>
+    <li>Open the app and tap <strong>Sign In</strong>. Executor Cloud opens in a secure browser sheet.</li>
+    <li>Sign in, choose the workspace you want on this iPhone, and approve access.</li>
+    <li>
+      To use another workspace, open <strong>Settings</strong>, tap <strong>Add Workspace</strong>, and sign in again.
+      Tap a workspace at the top of <strong>Settings</strong> to switch to it.
+    </li>
+  </ul>
+
+  <h3>Add apps</h3>
+  <p>In the <strong>Apps</strong> tab, tap <strong>+</strong> to open <strong>Add App</strong>. From there you can:</p>
+  <ul>
+    <li>search the catalog and tap <strong>Add</strong>; if the app needs an account, the app offers to connect it;</li>
+    <li>
+      choose <strong>Import MCP Server</strong> and enter a remote MCP server&apos;s https:// address; or
+    </li>
+    <li>
+      choose <strong>Build with an Agent</strong>, describe what the app should do, and send the prompt to an agent
+      connected to Executor, such as Claude Code, Codex, or Cursor. The new app shows up in <strong>Apps</strong> once
+      it is deployed.
+    </li>
+  </ul>
+  <p>See <a href="/docs/apps/add">Add an app</a> for more.</p>
+
+  <h3>Approvals</h3>
+  <p>
+    A scheduled run can pause until you approve what it is about to do. Paused runs appear in the <strong>Approvals</strong> tab, ordered by when they expire, and the tab shows how many are waiting. Tap a run to
+    open its review page, then approve or decline it. Pull down to refresh the list. See <a href="/docs/approvals">Approvals</a> for how runs are set up to ask.
+  </p>
+
+  <h3>Sign out or remove a device</h3>
+  <ul>
+    <li>
+      On the iPhone, open <strong>Settings</strong> and tap <strong>Sign Out</strong>. If you have more than one
+      workspace on the phone, you can sign out of the current one or tap <strong>Sign Out of All Workspaces</strong>.
+      Signing out revokes this iPhone&apos;s access to the workspace and removes its saved sign-in from the phone.
+    </li>
+    <li>
+      If you no longer have the phone, sign in at <a href={dashboard}>app.executor.sh</a> and open <strong>Connections</strong>. Under <strong>Connected agents</strong>, revoke the <strong>Executor for iPhone</strong> entry. The phone loses access the next time it contacts Executor Cloud.
+    </li>
+  </ul>
+
+  <h3>Delete your account</h3>
+  <p>
+    In the iPhone app, open <strong>Settings</strong> and tap <strong>Delete Account</strong>, or sign in at <a href={dashboard}>app.executor.sh</a> and open <strong>Account settings → Profile</strong>. Under <strong>Delete account</strong>, review what will be removed, type your email address to confirm, and select <strong>Delete account</strong>. This cannot be undone.
+  </p>
+  <p>
+    If you are the only owner of an organization that has other members, delete that organization from its <strong>Settings</strong> page first. See <a href="/docs/account">Account</a> for what happens to each
+    organization you belong to. If you can&apos;t sign in, email <a href="mailto:rhys@executor.sh">rhys@executor.sh</a> to request deletion.
+  </p>
+</LegalLayout>

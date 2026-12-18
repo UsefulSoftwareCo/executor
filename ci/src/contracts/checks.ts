@@ -77,7 +77,7 @@ export const checkSteps: ReadonlyArray<CheckStep> = [
   {
     id: "browser-scripts",
     name: "browser scripts",
-    command: "node packages/apps/scripts/browser-scripts.mjs --check",
+    command: "node packages/apps/scripts/browser-scripts.ts --check",
     needsAppsBuild: false,
   },
   {

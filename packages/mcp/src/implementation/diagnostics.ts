@@ -13,6 +13,7 @@ import {
   ToolSearchUnavailable,
 } from "@executor-js/sdk/core";
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
+import { truncateWholeCharacters as bounded } from "./truncate.ts";
 import { maxApiErrorInstructionsLength, maxApiErrorMessageLength } from "apps/contracts";
 import type { CodeMode } from "@opencode-ai/codemode";
 import {
@@ -23,9 +24,6 @@ import {
 } from "../contracts/execute.ts";
 
 const encodeResponse = Schema.encodeSync(Schema.fromJsonString(McpErrorResponse));
-
-const bounded = (text: string, maximum: number) =>
-  text.length <= maximum ? text : `${text.slice(0, maximum - 1)}…`;
 
 const presentation = (error: Error): Option.Option<McpErrorResponse> => {
   const schema = error.constructor;

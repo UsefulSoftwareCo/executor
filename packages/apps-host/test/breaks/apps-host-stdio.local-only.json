@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the host accepts an explicit false as permission to start processes, the restricted worker can list the same stdio tools as a local worker."
+}

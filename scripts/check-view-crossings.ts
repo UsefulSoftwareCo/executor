@@ -113,8 +113,7 @@ const referenceOf = (checker: ts.TypeChecker, node: ts.Identifier) => {
     return checker.getShorthandAssignmentValueSymbol(parent);
   if (ts.isPropertyAccessExpression(parent) && parent.name !== node) return undefined;
   if (ts.isPropertyAccessExpression(parent)) return checker.getSymbolAtLocation(node);
-  if ((ts.isDeclaration(parent) || ts.isPropertyAssignment(parent)) && parent.name === node)
-    return undefined;
+  if ("name" in parent && parent.name === node) return undefined;
   if (ts.isQualifiedName(parent) || ts.isTypeReferenceNode(parent)) return undefined;
   return checker.getSymbolAtLocation(node);
 };
@@ -124,7 +123,7 @@ const crossingsIn = (
   base: string,
   declaredIn: string,
   name: string,
-): ReadonlyMap<string, number> => {
+): ReadonlyMap<string, ReadonlyArray<string>> => {
   const checker = program.getTypeChecker();
   const declaring = program.getSourceFile(declaredIn);
   const module = declaring === undefined ? undefined : checker.getSymbolAtLocation(declaring);

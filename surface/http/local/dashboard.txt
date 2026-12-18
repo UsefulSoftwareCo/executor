@@ -2498,7 +2498,7 @@ POST /dashboard/api/apps/:app/accounts/app/:requirement/connections/oauth  body 
 POST /dashboard/api/apps/:app/accounts/app/:requirement/connections/oauth  body application/json.client?|1: closed object
 POST /dashboard/api/apps/:app/accounts/app/:requirement/connections/oauth  body application/json.client?|2.automatic: true
 POST /dashboard/api/apps/:app/accounts/app/:requirement/connections/oauth  body application/json.client?|2: closed object
-POST /dashboard/api/apps/:app/accounts/app/:requirement/connections/oauth  body application/json.client?|3.clientId: string (minLength 1)
+POST /dashboard/api/apps/:app/accounts/app/:requirement/connections/oauth  body application/json.client?|3.clientId: string (pattern "^[^\\u0000]*$", minLength 1)
 POST /dashboard/api/apps/:app/accounts/app/:requirement/connections/oauth  body application/json.client?|3.clientSecret?: string (minLength 1) | null
 POST /dashboard/api/apps/:app/accounts/app/:requirement/connections/oauth  body application/json.client?|3: closed object
 POST /dashboard/api/apps/:app/accounts/app/:requirement/connections/oauth  body application/json.label?: string (minLength 1) | null
@@ -2576,7 +2576,7 @@ POST /dashboard/api/apps/:app/accounts/user/:requirement/connections/oauth  body
 POST /dashboard/api/apps/:app/accounts/user/:requirement/connections/oauth  body application/json.client?|1: closed object
 POST /dashboard/api/apps/:app/accounts/user/:requirement/connections/oauth  body application/json.client?|2.automatic: true
 POST /dashboard/api/apps/:app/accounts/user/:requirement/connections/oauth  body application/json.client?|2: closed object
-POST /dashboard/api/apps/:app/accounts/user/:requirement/connections/oauth  body application/json.client?|3.clientId: string (minLength 1)
+POST /dashboard/api/apps/:app/accounts/user/:requirement/connections/oauth  body application/json.client?|3.clientId: string (pattern "^[^\\u0000]*$", minLength 1)
 POST /dashboard/api/apps/:app/accounts/user/:requirement/connections/oauth  body application/json.client?|3.clientSecret?: string (minLength 1) | null
 POST /dashboard/api/apps/:app/accounts/user/:requirement/connections/oauth  body application/json.client?|3: closed object
 POST /dashboard/api/apps/:app/accounts/user/:requirement/connections/oauth  body application/json.label?: string (minLength 1) | null

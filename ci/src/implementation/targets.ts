@@ -110,7 +110,7 @@ export const pins = {
   node: "24.22.1",
   bunRuntimeRelease: "bun-runtime-1.4.4-78515460884d",
   goImage:
-    "golang:1.27.2-bookworm@sha256:5cf287a799e6b94384bad13d16b14904c531f51ba65792237e122ce42b392f61",
+    "golang:1.27.4-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34",
   nodeImage:
     "node:24.22.1-bookworm-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
   debianImage:

@@ -70,7 +70,7 @@ export const feature: Feature = {
       id: "use-a-connection",
       outcome: "works",
       observed:
-        "Choosing One of your connections limits the client to what that connection allows.",
+        "Choosing One of your connections limits the client to what that connection allows. If your local server changes address, you can sign in with the updated URL for the same connection.",
       proof: "The client finds only the tools the connection grants.",
     },
     {

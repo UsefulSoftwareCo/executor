@@ -29,6 +29,7 @@ import {
   type HostStart,
   copyShippedVendorSetsIntoTheInstanceStore,
 } from "./host-client.ts";
+import { localProcesses } from "./local-process.ts";
 import { appsPackage, hostModules, shippedVendor } from "./host-modules.ts";
 import { PAGE_VENDOR_FILE } from "../contracts/page-vendor.ts";
 import { shippedPageFiles } from "./page-vendor-files.ts";
@@ -79,6 +80,7 @@ const ShippedVendorSets = Schema.Array(
 
 export const startAppsHost = (options: {
   readonly directory: string;
+  readonly allowProcesses?: boolean;
   readonly npmRegistry?: string | undefined;
   readonly onOutput?: ((line: string) => void) | undefined;
   readonly onRestart?: HostStart["onRestart"];
@@ -159,6 +161,7 @@ export const startAppsHost = (options: {
       runtimeHome: path.join(options.directory, "runtime"),
       platform: process.platform,
     }).pipe(Effect.annotateLogs("source", "app host"));
+    const processes = options.allowProcesses === true ? yield* localProcesses : undefined;
     const origin = yield* engine
       .start({
         name: "executor-apps-host",
@@ -172,6 +175,15 @@ export const startAppsHost = (options: {
         ],
         bindings: [
           WorkerLoader.local("LOADER"),
+          ...(processes
+            ? [
+                Loopback.local({
+                  binding: "PROCESSES",
+                  name: "executor-local-processes",
+                  handler: processes,
+                }),
+              ]
+            : []),
           DurableObjectNamespace.local({ binding: "APPS", className: "AppHost" }),
           DurableObjectNamespace.local({ binding: "WAKES", className: "WakeBook" }),
           DurableObjectNamespace.local({ binding: "STARTS", className: "StartGate" }),

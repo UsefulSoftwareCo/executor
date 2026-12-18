@@ -1054,7 +1054,7 @@ POST /api/organizations/:organization/connections/:connection/oauth/start  body 
 POST /api/organizations/:organization/connections/:connection/oauth/start  body application/json.client?|1: closed object
 POST /api/organizations/:organization/connections/:connection/oauth/start  body application/json.client?|2.automatic: true
 POST /api/organizations/:organization/connections/:connection/oauth/start  body application/json.client?|2: closed object
-POST /api/organizations/:organization/connections/:connection/oauth/start  body application/json.client?|3.clientId: string (minLength 1)
+POST /api/organizations/:organization/connections/:connection/oauth/start  body application/json.client?|3.clientId: string (pattern "^[^\\u0000]*$", minLength 1)
 POST /api/organizations/:organization/connections/:connection/oauth/start  body application/json.client?|3.clientSecret?: string (minLength 1) | null
 POST /api/organizations/:organization/connections/:connection/oauth/start  body application/json.client?|3: closed object
 POST /api/organizations/:organization/connections/:connection/oauth/start  body application/json.label?: string (minLength 1) | null

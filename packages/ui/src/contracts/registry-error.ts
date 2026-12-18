@@ -8,6 +8,8 @@ export const registryErrorMessage = (error: RegistryError) =>
     changed: "The published app changed. Return to Add app and review the current revision.",
     "invalid-source":
       "Check the source files. Credential files and generated dependencies cannot be published.",
+    "skill-listing-limit": error.message,
+    "version-record-too-large": error.message,
     "invalid-manifest":
       "Publishing needs a scoped name in package.json, such as @team.executor.community/my-app.",
     storage: "The published source could not be read. Try again.",

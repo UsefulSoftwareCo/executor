@@ -1,4 +1,4 @@
-import { generateFrameworkReference } from "../../../../packages/apps/scripts/reference.mjs";
+import { generateFrameworkReference } from "../../../../packages/apps/scripts/reference.ts";
 import {
   readExecutorSkillDocuments,
   readNewFormatReference,

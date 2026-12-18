@@ -33,7 +33,8 @@ export const feature: Feature = {
     {
       id: "server-sign-in",
       outcome: "works",
-      observed: "When the server needs sign-in, the app asks for an account before it lists tools.",
+      observed:
+        "When the server needs sign-in, the app asks for an account before it lists tools. HighLevel sign-in skips the nine permissions its consent page rejects during automatic scope discovery.",
       proof: "After connecting the account, the Tools tab lists the server's tools.",
     },
   ],

@@ -42,7 +42,7 @@ export const feature: Feature = {
       id: "list",
       outcome: "works",
       observed:
-        "The Apps page lists each app with its linked accounts, and the sidebar shows how many apps there are.",
+        "The Apps page lists each app with its linked accounts, and the sidebar shows how many apps there are. The built-in Executor app shows its icon even while the catalog loads. Apps with different tools for each member can show their MCP server's icon.",
       proof: "An app added elsewhere appears in the list after it is added.",
       surfaces: ["local-web", "cloud-web", "self-host-web", "cli"],
     },
@@ -53,6 +53,14 @@ export const feature: Feature = {
         "Typing in Search apps narrows the list to matching apps, and No matching apps when none match.",
       proof: "Clear search restores the full list.",
       surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
+      id: "filter",
+      outcome: "works",
+      observed:
+        "Group and Access narrow the list. Reset appears without moving either filter. When no app matches, the page says No apps match these filters and still shows Search apps and Add app.",
+      proof: "Clear filters and Reset each restore all apps that match the current search.",
+      surfaces: ["cloud-web", "self-host-web"],
     },
     {
       id: "empty",

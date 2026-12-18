@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Reporting every failed script opens the load failure dialog and sends telemetry when the browser blocks an unrelated script."
+}

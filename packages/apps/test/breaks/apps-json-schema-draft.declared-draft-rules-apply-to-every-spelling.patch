@@ -1,0 +1,10 @@
+diff --git a/packages/apps/src/implementation/schema.ts b/packages/apps/src/implementation/schema.ts
+--- a/packages/apps/src/implementation/schema.ts
++++ b/packages/apps/src/implementation/schema.ts
+@@ -1499,5 +1499,5 @@
+     const validator = yield* Effect.try({
+       try: () => {
+-        const draft = declaredDraft(document.$schema);
++        const draft = declaredDraft(undefined);
+         const normalized = interpretedDocument(document);
+         if (normalized === null || typeof normalized !== "object" || Array.isArray(normalized))

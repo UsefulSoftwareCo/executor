@@ -68,6 +68,11 @@
             "items": { "type": "ref", "ref": "#screenshot" },
             "description": "Optional visual screenshots extracted from the package at publish time."
           },
+          "skills": {
+            "type": "array",
+            "items": { "type": "ref", "ref": "#skill" },
+            "description": "Optional index of static skills and their UTF-8 files in the signed bundle. Executor limits the UTF-8 JSON encoding of this array to 24 KiB."
+          },
           "integrity": {
             "type": "string",
             "description": "sha256-<base64> of the bundle bytes, the same digest as the bundle CID."
@@ -104,6 +109,23 @@
       "properties": {
         "width": { "type": "integer", "minimum": 1 },
         "height": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "skill": {
+      "type": "object",
+      "required": ["name", "description", "files"],
+      "properties": {
+        "name": { "type": "string" },
+        "description": {
+          "type": "string",
+          "description": "Explore's excerpt of the description in SKILL.md."
+        },
+        "files": {
+          "type": "array",
+          "minLength": 1,
+          "items": { "type": "string" },
+          "description": "Relative paths under skills/<name>, starting with SKILL.md."
+        }
       }
     },
     "screenshot": {

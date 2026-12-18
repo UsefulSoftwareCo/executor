@@ -45,8 +45,10 @@ export const feature: Feature = {
     {
       id: "read-source",
       outcome: "works",
-      observed: "A published app's page shows its overview and README without showing source code.",
-      proof: "The overview matches the published commit.",
+      observed:
+        "A published app’s page shows its overview and README. For a skill pack it lists all supported skills and companion files from the published version and opens their contents.",
+      proof:
+        "The overview matches the published commit. The last skill and file are readable even in packs with more than 64 skills or companions.",
     },
     {
       id: "canonical-url",

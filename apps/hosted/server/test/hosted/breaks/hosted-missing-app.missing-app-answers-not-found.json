@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a missing app id answers OrganizationForbidden, an API client cannot tell an app that is gone from one it may not use."
+}

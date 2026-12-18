@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@executor-js/app-cache": "workspace:*",
-    "effect": "4.1.4"
+    "effect": "4.2.1"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20260729.1"
