@@ -16,7 +16,7 @@ interface Target {
 interface Environment {
   EXECUTOR_BROWSER_SECRET: string;
   BROWSER_TENANTS?: string;
-  BROWSER_SNAPSHOT_KEY?: string;
+  BROWSER_SNAPSHOT_KEY: string;
   BROWSER_ORIGIN: string;
   BROWSER_TURN_HOST?: string;
   BROWSER_TURN_SECRET?: string;
@@ -91,10 +91,10 @@ const tenants = (env: Environment) => {
 };
 const organizationTenant = async (env: Environment, org: string) => {
   if (!/^[a-zA-Z0-9_-]{1,128}$/u.test(org)) return undefined;
-  const existing = tenants(env).find((t) => t.organization === org);
-  if (existing) return existing;
   if (!env.BROWSER_SNAPSHOT_KEY || !/^[a-f0-9]{64}$/u.test(env.BROWSER_SNAPSHOT_KEY))
     return undefined;
+  const existing = tenants(env).find((t) => t.organization === org);
+  if (existing) return existing;
   return {
     organization: org,
     snapshotKey: await derive(env.BROWSER_SNAPSHOT_KEY, "browser:" + org),
@@ -123,7 +123,7 @@ const route = async (request: Request, env: Environment, storageOwner?: string) 
       !token ||
       !org ||
       storageOwner !== org ||
-      !(await equal(token, await derive(env.EXECUTOR_BROWSER_SECRET, "store:" + org)))
+      !(await equal(token, await derive(env.BROWSER_SNAPSHOT_KEY, "store:" + org)))
     )
       return refused();
     const key = org + "/" + match[2];
@@ -259,7 +259,7 @@ export class BrowserEgress extends WorkerEntrypoint<Environment> {
           target.origin === url.origin ||
           !(await equal(
             request.headers.get("authorization") ?? "",
-            "Bearer " + (await derive(this.env.EXECUTOR_BROWSER_SECRET, "store:" + org)),
+            "Bearer " + (await derive(this.env.BROWSER_SNAPSHOT_KEY, "store:" + org)),
           ))
         )
           return refused();
@@ -282,7 +282,7 @@ export class BrowserEgress extends WorkerEntrypoint<Environment> {
         this.env.BROWSER_TURN_SECRET &&
         (await equal(
           request.headers.get("authorization") ?? "",
-          "Bearer " + (await derive(this.env.EXECUTOR_BROWSER_SECRET, "store:" + org)),
+          "Bearer " + (await derive(this.env.BROWSER_SNAPSHOT_KEY, "store:" + org)),
         ))
       )
         return turn(request, this.env.BROWSER_TURN_HOST, this.env.BROWSER_TURN_SECRET);
@@ -345,12 +345,13 @@ export class OrganizationBrowser {
       this.sites.set(siteKey, grant);
     }
     const { container, storage } = this.state;
-    const secret = await derive(this.env.EXECUTOR_BROWSER_SECRET, "relay:" + org);
+    const secret = await derive(this.env.BROWSER_SNAPSHOT_KEY, "relay:" + org);
     const config = JSON.stringify(tenant);
     const revision = await hash(
       JSON.stringify([
         config,
         secret,
+        this.env.EXECUTOR_BROWSER_SECRET,
         container.images.browse,
         this.env.BROWSER_ORIGIN,
         this.env.BROWSER_PARTITION_PROXIES,
@@ -385,7 +386,7 @@ export class OrganizationBrowser {
             BROWSER_PARTITION_PROXIES: this.env.BROWSER_PARTITION_PROXIES === "1" ? "1" : "0",
             EXECUTOR_BROWSER_SECRET: secret,
             SNAPSHOT_URL: this.env.BROWSER_ORIGIN + "/state/" + org,
-            SNAPSHOT_SECRET: await derive(this.env.EXECUTOR_BROWSER_SECRET, "store:" + org),
+            SNAPSHOT_SECRET: await derive(this.env.BROWSER_SNAPSHOT_KEY, "store:" + org),
           },
         });
       }

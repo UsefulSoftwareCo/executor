@@ -32,7 +32,7 @@ import type {
 import { Atom, AsyncResult } from "effect/reactivity";
 import { Data, Option } from "effect";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowLeft02Icon } from "@hugeicons/core-free-icons";
+import { ArrowLeft02Icon, ArrowUpRight01Icon } from "@hugeicons/core-free-icons";
 import { appAtom, toolsAtom } from "../../contracts/api.ts";
 import { appLinksAtom, userLinksAtom } from "../../contracts/app-accounts.ts";
 import { renameAppAtom, acknowledgeApp } from "../../contracts/apps.ts";
@@ -323,7 +323,13 @@ export function AppDetailPage({
                     browserOpen: (
                       <Button variant="outline" asChild>
                         <a href={query.data.value.uiUrl} target="_blank" rel="noopener noreferrer">
-                          Open app
+                          Open app{" "}
+                          <HugeiconsIcon
+                            icon={ArrowUpRight01Icon}
+                            strokeWidth={2}
+                            aria-hidden
+                            size={14}
+                          />
                         </a>
                       </Button>
                     ),

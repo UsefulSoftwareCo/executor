@@ -90,13 +90,10 @@ access will have access to that session. Leave this unset for a fresh app.
 
 ## Sign in through Local or Cloud Executor
 
-Existing deployments can keep using personal token grants. For new apps, use
-[shared browser profiles](#shared-browser-profiles) with automatic provisioning.
-For personal sessions without shared profiles, use one viewer grant per app locally. On Cloud, set `viewerUser` to the Executor user ID
-on that user's grant. Each app and user pair can have one viewer. Changing the user starts
-a separate snapshot. Rotate the token when reassigning access. A personal grant without a user
-cannot open a Cloud viewer. Operators must provision these grants separately from installation.
-For legacy personal grants, use the app dashboard URL with `/browser` appended.
+Use [shared browser profiles](#shared-browser-profiles) for new apps. Existing personal
+grants can still open the viewer at the app dashboard URL with `/browser` appended.
+Cloud requires a matching `viewerUser` on the grant.
+
 **Open app** and **Install as app** launch the app's custom UI when present.
 
 1. For linked profiles select **Open browser** in App accounts. Verify the site in the window title.
@@ -222,6 +219,10 @@ profile's permissions. Review it before granting access.
    `EXECUTOR_BROWSER_SECRET` (random relay key). Bind the same relay secret and
    `EXECUTOR_BROWSER_URL` (origin plus `/mcp`) when deploying Executor Cloud's API and AppData workers.
    Avoid placing values in source or command arguments. The Worker derives a separate snapshot key for each organization.
+   The snapshot key is required even for static tenants. Before upgrading from the
+   earlier preview, drain any containers using relay-derived storage credentials.
+   Keep the snapshot key stable. Rotating the relay secret drains active profiles
+   on the next authenticated request. Reopen the viewer after rotation.
    The optional legacy `BROWSER_TENANTS` array takes precedence for listed organizations.
    Set `automatic: true` on a legacy tenant to allow new apps alongside its static grants.
 3. Use Docker with Linux amd64 support. From the repository root run
@@ -296,7 +297,7 @@ verified routing. A failed probe refuses the profile before it loads a website.
    Changing the flag drains the previous Container before replacing it. To roll back,
    remove the flag and retain a compatible browser major version.
 
-One organization starts one browser on demand. The browser has eight single-use
+Each organization starts with one browser on demand. Each browser has eight single-use
 partition IDs. Each maps to its own loopback proxy for the browser's lifetime.
 Each proxy starts closed and only accepts the assigned origins once a randomized
 request reaches the expected listener. The default partition has no working proxy.
@@ -319,7 +320,7 @@ With `EXECUTOR_BROWSE_BIN` set, run from the repository root.
 bunx --no-install vitest run --config playground/browser-session/vitest.config.ts managed.test.ts
 ```
 
-The managed tests use example.com and temporary state to check access, interaction,
+The managed tests need access to example.com and, in shared mode, example.org. They use temporary state to check access, interaction,
 encrypted restart recovery and profile isolation. An intercepted HTTPS fixture exercises
 native WebMCP, network metadata, cookie-authenticated JSON, UI controls and file transfers.
 

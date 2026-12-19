@@ -1,12 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { Schema } from "effect";
 import type { Page } from "playwright";
 import type { PartitionDriver } from "./partitions.ts";
 import { captureFiles, type State } from "./state.ts";
 
-const Bucket = Schema.Struct({ identifier: Schema.String, populated: Schema.Boolean });
+const Bucket = Schema.Struct({
+  checkpointId: Schema.String.check(Schema.isUUID(4)),
+  identifier: Schema.String,
+  populated: Schema.Boolean,
+});
 const offline = async (page: Page, origin: string) => {
   const url = origin + "/.executor-local-" + randomUUID();
   await page.route(/.*/, (route) =>
@@ -60,10 +65,13 @@ export const checkpoint = async (
           method: string,
           params: object,
         ) => Promise<unknown>;
-        const checkpointId = randomUUID();
-        const { identifier, populated } = Schema.decodeUnknownSync(Bucket)(
-          await send("Storage.checkpointExecutorBucket", { contextId, origin, checkpointId }),
-        );
+        const snapshot = () => send("Storage.checkpointExecutorBucket", { contextId, origin });
+        const result = await snapshot().catch(async (error: unknown) => {
+          if (!(error instanceof Error) || !error.message.endsWith("Bucket is busy")) throw error;
+          await delay(100);
+          return snapshot();
+        });
+        const { checkpointId, identifier, populated } = Schema.decodeUnknownSync(Bucket)(result);
         if (!populated) continue;
         if (identifier !== "https_" + new URL(origin).hostname + "_0")
           throw new Error("Invalid snapshot origin");

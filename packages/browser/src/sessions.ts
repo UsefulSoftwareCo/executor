@@ -281,7 +281,7 @@ export const sessions = (
           const frame = await bounded(viewer.controller.frame(), 5000);
           if (frame.image.length > 2 * 1024 * 1024 || !allowed(frame.url, [tab.origin]))
             throw new Error("Origin changed");
-          return { ...frame, saveFailed: false, url: tab.origin, tabId };
+          return { ...frame, url: tab.origin, tabId };
         }
         if (method !== "input") throw new Error("Unavailable");
         await bounded(tab.viewer.controller.input(args.event), 10000);
@@ -425,7 +425,6 @@ export const sessions = (
       if (action === "open") return { session: result.tabId, origin };
       if ("image" in result)
         return {
-          saveFailed: result.saveFailed,
           image: result.image,
           width: result.width,
           height: result.height,

@@ -213,7 +213,6 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
   const [phase, setPhase] = useState<Phase>({ kind: "opening" });
   const [frame, setFrame] = useState<Frame | undefined>();
   const [origin, setOrigin] = useState<string | undefined>();
-  const [warning, setWarning] = useState(false);
   const [caret, setCaret] = useState({ left: 0, top: 0 });
 
   const session = useRef<string | undefined>(undefined);
@@ -380,7 +379,6 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
         }
         try {
           const next = await post(base, profile, "frame", { session: id, ...viewport() }, signal);
-          setWarning(record(next).saveFailed === true);
           const src = `data:image/jpeg;base64,${text(next, "image")}`;
           const width = count(next, "width");
           const height = count(next, "height");
@@ -688,14 +686,12 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
           onCompositionEnd={onCompositionEnd}
           onPaste={onPaste}
         />
-        {live && (phase.lagging || warning) && (
+        {live && phase.lagging && (
           <p
             role="status"
             className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-md bg-foreground px-3 py-2 text-sm text-background shadow"
           >
-            {phase.lagging
-              ? "Reconnecting…"
-              : "Executor couldn’t save this session. Keep this window open while it retries."}
+            Reconnecting…
           </p>
         )}
         <Overlay
@@ -728,7 +724,7 @@ function Overlay({
         <Spinner className="size-6 text-muted-foreground" />
         <h1 className="text-base font-semibold">Opening browser…</h1>
         <p className="text-sm text-muted-foreground">
-          Executor saves your sign-in automatically. Close this window to let tools use it.
+          Close this window when you’re done to let tools use this profile.
         </p>
       </>
     ) : (

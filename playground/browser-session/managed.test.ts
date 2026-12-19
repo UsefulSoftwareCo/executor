@@ -202,7 +202,7 @@ const run = async () => {
     await expect(open()).rejects.toThrow("Denied");
     const frame = await pool.view(grant, owner, "frame", { session, width: 970, height: 632 });
     if (!("image" in frame) || !frame.image) throw new Error("Missing frame");
-    expect(frame).toMatchObject({ width: 970, height: 632, saveFailed: false });
+    expect(frame).toMatchObject({ width: 970, height: 632 });
     expect(
       await pool.view(grant, owner, "frame", { session, width: 3840, height: 2160 }),
     ).toMatchObject({ width: 1920, height: 1080 });
