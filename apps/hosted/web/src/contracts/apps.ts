@@ -227,7 +227,7 @@ export function appConnectionAtoms(key: {
   return {
     request,
     submit: HostedClient.runtime.fn(
-      (payload: { method: string; fields: typeof AccountFieldsInput.Type }, get) =>
+      (payload: { method: string; label?: string; fields: typeof AccountFieldsInput.Type }, get) =>
         Effect.gen(function* () {
           const pending = yield* connection(get);
           const client = yield* HostedClient;

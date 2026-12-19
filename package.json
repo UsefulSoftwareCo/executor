@@ -6,6 +6,7 @@
     "!packages/apps-next",
     "packages/telemetry/viewer",
     "apps/local/server",
+    "apps/hosted/cloud/browser",
     "apps/local/web",
     "apps/hosted/server",
     "apps/hosted/web",

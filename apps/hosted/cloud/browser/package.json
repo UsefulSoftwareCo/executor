@@ -1,0 +1,20 @@
+{
+  "name": "@executor-js/hosted-cloud-browser",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "plan": "alchemy deploy --stage shared --dry-run --no-input",
+    "deploy": "alchemy deploy --stage shared"
+  },
+  "dependencies": {
+    "@executor-js/browser": "workspace:*",
+    "effect": "4.2.1"
+  },
+  "devDependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@cloudflare/workers-types": "5.20261117.1",
+    "@effect/platform-bun": "4.2.1",
+    "@effect/platform-node": "4.2.1",
+    "alchemy": "2.0.0-beta.88"
+  }
+}

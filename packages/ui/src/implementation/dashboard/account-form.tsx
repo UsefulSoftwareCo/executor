@@ -1,3 +1,5 @@
+import { leaveDocument } from "../hooks/settle.ts";
+import { Input } from "../components/input.tsx";
 import { useState, type ComponentType, type ReactNode } from "react";
 import { Exit, Match, Option, Redacted, type Cause } from "effect";
 import type {
@@ -452,5 +454,83 @@ function CredentialVerdict({
         </>
       )}
     </div>
+  );
+}
+
+export function BrowserProfileForm<E>({
+  site,
+  url,
+  submit,
+  Failure,
+  onPendingChange,
+  onSaved,
+}: {
+  site: string | undefined;
+  url: string;
+  submit: (input: AccountSubmission & { label: string }) => Promise<Exit.Exit<Account, E>>;
+  Failure: ComponentType<FailureProps<NoInfer<E>>>;
+  onPendingChange?: ((value: boolean) => void) | undefined;
+  onSaved: (account: Account) => void;
+}) {
+  const [label, setLabel] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<Cause.Cause<E>>();
+  const [, start, mode, ...rules] = site?.split(" ") ?? [];
+  const origins = rules.filter((rule) => !rule.startsWith("image:"));
+  const images = rules.filter((rule) => rule.startsWith("image:")).map((rule) => rule.slice(6));
+  return (
+    <form
+      className="grid gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (busy || !label.trim()) return;
+        setBusy(true);
+        onPendingChange?.(true);
+        const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) =>
+          n.toString(16).padStart(2, "0"),
+        ).join("");
+        void submit({
+          method: "token",
+          label: label.trim(),
+          fields: Redacted.make({ token }),
+        }).then((exit) => {
+          setBusy(false);
+          onPendingChange?.(false);
+          if (Exit.isFailure(exit)) return setError(exit.cause);
+          onSaved(exit.value);
+          leaveDocument((here) =>
+            here.assign(url + "#profile=" + encodeURIComponent(exit.value.id)),
+          );
+        });
+      }}
+    >
+      {site && (
+        <div className="grid gap-1 break-all text-sm">
+          <span>Sign in at {start}</span>
+          {origins.length > 0 && <span>Also allows {origins.join(", ")}</span>}
+          {images.length > 0 && <span>Images only from {images.join(", ")}</span>}
+          {mode === "realtime" && <span>Allows secure WebSockets and dedicated workers.</span>}
+        </div>
+      )}
+      <label className="grid gap-2 text-sm font-medium">
+        Profile name
+        <Input
+          required
+          maxLength={120}
+          placeholder="Work"
+          value={label}
+          onChange={(e) => setLabel(e.target.value)}
+          disabled={busy}
+        />
+      </label>
+      <p className="text-sm text-muted-foreground">
+        This opens a fresh browser. Everyone with access to this app can use the account you sign in
+        to, including through its tools.
+      </p>
+      {error && <Failure cause={error} />}
+      <Button type="submit" disabled={busy || !label.trim()}>
+        {busy ? "Creating profile…" : "Create profile and sign in"}
+      </Button>
+    </form>
   );
 }

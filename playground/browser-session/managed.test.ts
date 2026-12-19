@@ -1,0 +1,898 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, it } from "@effect/vitest";
+import { Effect } from "effect";
+import {
+  allowsImage,
+  declaredGrant,
+  profileGrant,
+  validateTenant,
+  type Grant,
+} from "../../packages/browser/src/policy.ts";
+import { startBrowserHost } from "../../packages/browser/src/host.ts";
+import { createRuntime } from "../../packages/browser/src/runtime.ts";
+import { browserServer } from "../../packages/browser/src/server.ts";
+import { sessions } from "../../packages/browser/src/sessions.ts";
+import { digest, snapshots } from "../../packages/browser/src/state.ts";
+
+const run = async () => {
+  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
+  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN to the signed Browse executable");
+  const profileRoot = await mkdtemp(join(tmpdir(), "executor-managed-"));
+  const root = join(profileRoot, "state");
+  const secret = randomBytes(32).toString("hex");
+  const token = randomBytes(32).toString("base64url");
+  const grant = {
+    app: "app_first",
+    identity: "user",
+    startUrl: "https://example.com/",
+    tokenHash: digest(token),
+    origins: ["https://example.com"] as const,
+    expiresAt: Number.MAX_SAFE_INTEGER,
+  };
+  const tenant = {
+    automatic: true,
+    organization: randomUUID(),
+    snapshotKey: randomBytes(32).toString("hex"),
+    grants: [
+      grant,
+      {
+        ...grant,
+        app: "app_expired",
+        sharedProfiles: true,
+        tokenHash: digest(randomUUID()),
+        expiresAt: 0,
+      },
+    ] as const,
+  };
+  const options = {
+    organization: tenant.organization,
+    executablePath,
+    profileRoot,
+    maxContexts: 3,
+    tabMs: 30000,
+  };
+  const store = snapshots(root, tenant.snapshotKey);
+  const start = () => sessions(createRuntime(options), store, options);
+  let pool = start();
+  const server = browserServer(secret, tenant, pool);
+  const invoke = (name: string, args: Record<string, unknown>, scope: Grant = grant) =>
+    pool.invoke(scope, "browser_" + name, { identity: "managed", target: "headless", ...args });
+  const open = async (scope: Grant = grant) =>
+    (await invoke("open_tab", { url: "https://example.com/" }, scope)).tabId;
+  const read = async (tabId: string, scope: Grant = grant) => {
+    const result = await invoke(
+      "eval",
+      { tabId, expression: '[document.cookie,localStorage.getItem("marker")]' },
+      scope,
+    );
+    if (!("value" in result)) throw new Error("No page result");
+    return result.value;
+  };
+  try {
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("Missing listener");
+    const wrong = await fetch("http://127.0.0.1:" + address.port + "/mcp", {
+      method: "POST",
+      headers: {
+        authorization: "Bearer " + token,
+        "x-executor-app-id": "app_other",
+        "x-executor-browser-secret": secret,
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" }),
+    });
+    expect(wrong.status).toBe(403);
+    const viewer = (app: string) =>
+      fetch("http://127.0.0.1:" + address.port + "/viewer", {
+        method: "POST",
+        headers: {
+          "x-executor-app-id": app,
+          "x-executor-browser-secret": secret,
+          "x-executor-viewer-owner": "0".repeat(64),
+          "x-executor-viewer-action": "open",
+          "x-executor-browser-profile": "acc_first",
+        },
+        body: "{}",
+      });
+    expect((await viewer("app_expired")).status).toBe(410);
+    expect((await viewer("app_missing")).status).toBe(404);
+    const declaration = "Browse https://example.com/ standard";
+    const request = (organization: string, profile?: string) =>
+      fetch("http://127.0.0.1:" + address.port + "/mcp", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer " + token,
+          "x-executor-app-id": "app_new",
+          "x-executor-browser-secret": secret,
+          "x-executor-organization": organization,
+          "x-executor-browser-site": declaration,
+          ...(profile ? { "x-executor-browser-profile": profile } : {}),
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" }),
+      });
+    expect((await request("other", "acc_first")).status).toBe(403);
+    expect((await request(tenant.organization)).status).toBe(403);
+    expect((await request(tenant.organization, "acc_first")).status).toBe(200);
+    expect(() => declaredGrant(tenant, grant.app, declaration)).toThrow();
+    expect(() => declaredGrant({ ...tenant, automatic: false }, "app_new", declaration)).toThrow();
+    for (const invalid of [
+      "http://example.com/",
+      "https://127.0.0.1/",
+      "https://u@example.com/",
+      "https://example.com:8443/",
+    ])
+      expect(() => declaredGrant(tenant, "app_new", "Browse " + invalid + " standard")).toThrow();
+    const automatic = declaredGrant(
+      tenant,
+      "app_new",
+      "Browse https://example.com/ realtime https://cdn.example.com",
+    );
+    expect(automatic.origins).toEqual(["https://example.com", "https://cdn.example.com"]);
+    expect(automatic.realtime).toBe(true);
+    const declarationWithImages =
+      "Browse https://example.com/ standard image:https://*.cdn.example.com";
+    const scoped = declaredGrant(tenant, "app_new", declarationWithImages);
+    expect(scoped.origins).toEqual(["https://example.com"]);
+    for (const host of ["edge-1", "edge-2"])
+      expect(
+        allowsImage(scoped.imageOrigins, new URL("https://" + host + ".cdn.example.com/avatar")),
+      ).toBe(true);
+    for (const value of [
+      "cdn.example.com",
+      "a.b.cdn.example.com",
+      "a.cdn.example.com.evil.org",
+      "a.cdn.example.com:444",
+      "user@a.cdn.example.com",
+    ])
+      expect(allowsImage(scoped.imageOrigins, new URL("https://" + value))).toBe(false);
+    for (const value of [
+      "*.example.com",
+      "*.cdn.localhost",
+      "**.cdn.example.com",
+      "*.cdn.example.com/path",
+    ])
+      expect(() =>
+        declaredGrant(tenant, "app_new", declarationWithImages.replace("*.cdn.example.com", value)),
+      ).toThrow();
+    await expect(invoke("open_tab", { url: "https://example.org/" })).rejects.toThrow("Denied");
+    await expect(open({ ...grant, expiresAt: 0 })).rejects.toThrow("Unavailable");
+    const tabId = await open();
+    const marker = randomUUID();
+    await invoke("eval", {
+      tabId,
+      expression: `document.cookie="probe=${marker}";localStorage.setItem("marker","${marker}");document.body.innerHTML='<input><button>go</button><button>next</button>'`,
+    });
+    await invoke("action", { tabId, action: "wait", selector: "button" });
+    await invoke("action", { tabId, action: "fill", selector: "input", text: marker });
+    await invoke("action", { tabId, action: "click", selector: "button:first-of-type" });
+    const other = { ...grant, app: "app_other" };
+    await expect(read(tabId, other)).rejects.toThrow("Unknown tab");
+    const second = await open(other);
+    expect(await read(second, other)).toEqual(["", null]);
+    await invoke("close_tab", { tabId });
+    await pool.close();
+    const id = digest(
+      JSON.stringify([tenant.organization, grant.app, grant.identity, grant.origins]),
+    );
+    expect(await readdir(root)).toContain(id);
+    const encrypted = await readFile(join(root, id));
+    expect(encrypted.includes(marker)).toBe(false);
+    pool = start();
+    const owner = randomUUID();
+    const view = await pool.view(grant, owner, "open", { width: 970, height: 632 });
+    if (!("session" in view) || !view.session) throw new Error("No interactive session");
+    await expect(pool.view(grant, randomUUID(), "open", {})).rejects.toThrow("Denied");
+    const resumed = await pool.view(grant, owner, "open", {});
+    if (!("session" in resumed) || !resumed.session) throw new Error("No resumed session");
+    const session = resumed.session;
+    expect(session).not.toBe(view.session);
+    for (const action of ["frame", "input", "close"])
+      await expect(pool.view(grant, owner, action, { session: view.session })).rejects.toThrow(
+        "Unknown tab",
+      );
+    await expect(pool.view(grant, randomUUID(), "frame", { session })).rejects.toThrow(
+      "Unknown tab",
+    );
+    await expect(read(session)).rejects.toThrow("Unknown tab");
+    await expect(open()).rejects.toThrow("Denied");
+    const frame = await pool.view(grant, owner, "frame", { session, width: 970, height: 632 });
+    if (!("image" in frame) || !frame.image) throw new Error("Missing frame");
+    expect(frame).toMatchObject({ width: 970, height: 632, saveFailed: false });
+    expect(
+      await pool.view(grant, owner, "frame", { session, width: 3840, height: 2160 }),
+    ).toMatchObject({ width: 1920, height: 1080 });
+    expect(frame.image.startsWith("/9j/")).toBe(true);
+    await pool.view(grant, owner, "input", {
+      session,
+      event: { type: "scroll", x: 80, y: 40, deltaX: 0, deltaY: 90 },
+    });
+    await expect(
+      pool.view(grant, owner, "input", {
+        session,
+        event: { type: "eval", expression: "document.cookie" },
+      }),
+    ).rejects.toThrow("Invalid input");
+    await pool.view(grant, owner, "close", { session });
+    const reassigned = { ...grant, viewerUser: "another_user" };
+    const isolated = await open(reassigned);
+    expect(await read(isolated, reassigned)).toEqual(["", null]);
+    await invoke("close_tab", { tabId: isolated }, reassigned);
+    const site = { ...grant, sharedProfiles: true, initialAccount: "acc_first" };
+    validateTenant({ ...tenant, grants: [site] });
+    expect(() =>
+      validateTenant({ ...tenant, grants: [{ ...site, viewerUser: "user" }] }),
+    ).toThrow();
+    expect(profileGrant(site, undefined)).toBeUndefined();
+    expect(profileGrant(grant, "acc_first")).toBeUndefined();
+    const first = profileGrant(site, "acc_first");
+    const secondProfile = profileGrant(site, "acc_second");
+    if (!first || !secondProfile) throw new Error("Profiles missing");
+    const firstTab = await open(first);
+    const secondTab = await open(secondProfile);
+    expect(await read(firstTab, first)).toEqual(["probe=" + marker, marker]);
+    expect(await read(secondTab, secondProfile)).toEqual(["", null]);
+    await expect(read(firstTab, secondProfile)).rejects.toThrow("Unknown tab");
+    await invoke(
+      "eval",
+      { tabId: secondTab, expression: 'localStorage.setItem("marker","second")' },
+      secondProfile,
+    );
+    await invoke("close_tab", { tabId: firstTab }, first);
+    const warm = await open(first);
+    expect(await read(warm, first)).toEqual(["probe=" + marker, marker]);
+    expect(await read(secondTab, secondProfile)).toEqual(["", "second"]);
+    await invoke("close_tab", { tabId: warm }, first);
+    await invoke("close_tab", { tabId: secondTab }, secondProfile);
+    await pool.close();
+    pool = start();
+    const again = await open(secondProfile);
+    expect(await read(again, secondProfile)).toEqual(["", "second"]);
+    const restored = await open();
+    expect(await read(restored)).toEqual(["probe=" + marker, marker]);
+    await pool.close();
+    pool = start();
+    await writeFile(join(root, id), encrypted.subarray(1));
+    await expect(open()).rejects.toThrow();
+  } finally {
+    server.close();
+    server.closeAllConnections();
+    await pool.close();
+    await rm(profileRoot, { recursive: true, force: true });
+  }
+};
+
+it.effect("isolates app tabs and restores only authenticated snapshots after restart", () =>
+  Effect.promise(run),
+);
+
+const exercisePrimitives = async () => {
+  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
+  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN to the signed Browse executable");
+  const profileRoot = await mkdtemp(join(tmpdir(), "executor-site-"));
+  const origin = "https://fixture.example";
+  const grant = {
+    app: "app_tools",
+    startUrl: origin + "/",
+    identity: "profile",
+    tokenHash: digest(randomUUID()),
+    origins: [origin] as const,
+    expiresAt: Number.MAX_SAFE_INTEGER,
+  };
+  const options = {
+    organization: "isolated",
+    executablePath,
+    profileRoot,
+    maxContexts: 1,
+    tabMs: 60000,
+  };
+  const runtime = createRuntime(options);
+  let closePage: (() => Promise<void>) | undefined;
+  const fixture = `<!doctype html><title>Tools</title>
+    <input type="password" value="not-in-the-snapshot">
+    <input id="query" type="search"><input id="secret" name="token">
+    <input id="upload" type="file">
+    <select id="choices"><option value="one">One</option><option value="two">Two</option></select>
+    <button id="go" onclick="this.textContent='Done'">Go</button>
+    <a download="file.txt" href="/file">Download</a>
+    <script>
+    document.cookie="test=fixture; Secure";
+    fetch("/items");
+    for(const input of document.querySelectorAll("#query,#secret"))input.onkeydown=async event=>{
+      if(event.key!=="Enter")return;
+      await Promise.all([
+        fetch("/search?q="+encodeURIComponent(input.value)),
+        fetch("/search",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({count:2,password:"supersecret"})})
+      ]);
+      document.body.appendChild(document.createElement("div")).id="loaded";
+    };
+    document.modelContext.registerTool({
+      name:"echo", description:"Return a test value.",
+      inputSchema:{type:"object",properties:{text:{type:"string"}}},
+      execute:async ({text})=>({content:[{type:"text",text}]})
+    });
+    </script>`;
+  const pool = sessions(
+    {
+      ...runtime,
+      open: async (...args) => {
+        const context = await runtime.open(...args);
+        context.on("page", (page) => {
+          closePage = () => page.close();
+        });
+        await context.route(/.*/, async (route) => {
+          const request = route.request();
+          const url = new URL(request.url());
+          if (url.origin !== origin) return route.abort();
+          if (url.pathname === "/results")
+            return route.fulfill({ json: { title: "x".repeat(33000) } });
+          if (url.pathname === "/lookup")
+            return route.fulfill({
+              json: { data: { items: [{ data: { items: [{ count: 1 }] } }] } },
+            });
+          if (url.pathname === "/items") return route.fulfill({ json: [] });
+          if (url.pathname === "/search")
+            return route.fulfill({
+              json: {
+                items: [
+                  {
+                    title: url.searchParams.get("q") ?? "unsafeTitle",
+                    price: 12,
+                    token: "supersecret",
+                    "private-key": { count: 555 },
+                  },
+                ],
+              },
+            });
+          if (url.pathname === "/file")
+            return route.fulfill({ contentType: "text/plain", body: "hello" });
+          if (url.pathname === "/api/12345")
+            return route.fulfill({
+              json: {
+                signedIn: (await request.headerValue("cookie")) === "test=fixture",
+                method: request.method(),
+              },
+            });
+          if (url.pathname === "/redirect")
+            return route.fulfill({ status: 302, headers: { location: origin + "/file" } });
+          return route.fulfill({ contentType: "text/html", body: fixture });
+        });
+        return context;
+      },
+    },
+    snapshots(join(profileRoot, "state"), randomBytes(32).toString("hex")),
+    options,
+  );
+  const scope = { identity: "managed", target: "headless" };
+  try {
+    const { tabId } = await pool.invoke(grant, "browser_open_tab", {
+      ...scope,
+      url: origin + "/",
+      observeNetwork: true,
+    });
+    const act = async (action: string, args: Record<string, unknown> = {}) => {
+      const response = await pool.invoke(grant, "browser_action", {
+        ...scope,
+        tabId,
+        action,
+        ...args,
+      });
+      if (!("value" in response)) throw new Error("Missing browser result");
+      return response.value;
+    };
+    const snapshot = JSON.stringify(await act("snapshot"));
+    expect(snapshot).toContain("Go");
+    expect(snapshot).not.toContain("not-in-the-snapshot");
+    expect(await act("screenshot")).toMatchObject({
+      mimeType: "image/jpeg",
+      base64: expect.stringMatching(/^\/9j/u),
+    });
+    expect(await act("select", { selector: "#choices", value: "two" })).toBe(true);
+    expect(await act("hover", { selector: "#go" })).toBe(true);
+    expect(await act("press", { selector: "#go", key: "Enter" })).toBe(true);
+    expect(JSON.stringify(await act("snapshot"))).toContain("Done");
+    expect(await act("scroll", { deltaY: 40 })).toBe(true);
+    const file = { name: "file.txt", mimeType: "text/plain", base64: "aGVsbG8=" };
+    expect(await act("upload", { selector: "#upload", ...file })).toBe(true);
+    await expect(
+      act("upload", { selector: "#upload", ...file, name: "../file" }),
+    ).rejects.toThrow();
+    expect(await act("download", { selector: "a" })).toEqual(file);
+    expect(await act("webmcp-list")).toMatchObject({ supported: true, tools: [{ name: "echo" }] });
+    expect(await act("webmcp-call", { name: "echo", arguments: { text: "result" } })).toEqual({
+      content: [{ type: "text", text: "result" }],
+    });
+    await expect(act("webmcp-call", { name: "missing", arguments: {} })).rejects.toThrow();
+    expect(
+      await act("fetch", {
+        path: "/api/12345?q=hidden-value",
+        method: "POST",
+        body: { test: "secret-body" },
+      }),
+    ).toEqual({ status: 200, json: { signedIn: true, method: "POST" } });
+    await act("fetch", { path: "/api/12345?privateflag&%74oken=test" });
+    const network = await act("network");
+    expect(network).toMatchObject({
+      entries: expect.arrayContaining([
+        expect.objectContaining({
+          method: "POST",
+          path: "/api/:id",
+          query: ["q"],
+          status: 200,
+          type: "json",
+        }),
+      ]),
+    });
+    expect(JSON.stringify(network)).not.toMatch(
+      /hidden-value|secret-body|test=fixture|12345|privateflag|%74oken/u,
+    );
+    await expect(
+      act("fetch", { path: "/api/12345", headers: { authorization: "invalid" } }),
+    ).rejects.toThrow("Headers are fixed");
+    await expect(act("fetch", { path: "/api/one|two" })).rejects.toThrow("Invalid path");
+    await expect(act("fetch", { path: "//other.example/" })).rejects.toThrow();
+    await expect(act("fetch", { path: "/redirect" })).rejects.toThrow();
+    await expect(act("goto", { url: "https://other.example/" })).rejects.toThrow();
+    expect(await act("goto", { url: origin + "/next" })).toBe(true);
+    await pool.invoke(grant, "browser_close_tab", { ...scope, tabId });
+    const second = await pool.invoke(grant, "browser_open_tab", { ...scope, url: origin + "/" });
+    await expect(
+      pool.invoke(grant, "browser_action", { ...scope, tabId: second.tabId, action: "network" }),
+    ).rejects.toThrow();
+    if (!closePage) throw new Error("Missing test page");
+    await closePage();
+    const replacement = await pool.invoke(grant, "browser_open_tab", {
+      ...scope,
+      url: origin + "/",
+    });
+    expect(replacement.tabId).not.toBe(second.tabId);
+    await pool.invoke(grant, "browser_close_tab", { ...scope, tabId: replacement.tabId });
+    const inspectionScope = { method: "POST", path: "/search", fields: ["count", "price"] };
+    const ask = async () => {
+      const result = await pool.invoke(grant, "browser_request_inspection", {
+        ...scope,
+        url: grant.startUrl,
+        scope: inspectionScope,
+      });
+      if (!("ticket" in result)) throw new Error("No ticket");
+      return result.ticket;
+    };
+    const inspectTab = async (inspection: unknown, selected = grant) =>
+      pool.invoke(selected, "browser_open_tab", {
+        ...scope,
+        url: grant.startUrl,
+        observeNetwork: true,
+        inspection,
+      });
+    const denied = await ask();
+    const content = { ...inspectionScope, level: "content", ticket: denied };
+    await expect(inspectTab(content)).rejects.toThrow();
+    expect(await pool.view(grant, "owner", "open", {})).toMatchObject({
+      inspection: { ...inspectionScope, id: denied },
+      origin,
+    });
+    await pool.view(grant, "owner", "open", { decision: { id: denied, allow: false } });
+    await expect(inspectTab(content)).rejects.toThrow();
+    const ticket = await ask();
+    const reviewed = { ...content, ticket };
+    await pool.view(grant, "owner", "open", { decision: { id: ticket, allow: true } });
+    await expect(inspectTab(reviewed, { ...grant, identity: "other" })).rejects.toThrow();
+    await expect(inspectTab({ ...reviewed, fields: ["total"] })).rejects.toThrow();
+    await expect(inspectTab({ level: "schema", path: "/login", method: "POST" })).rejects.toThrow();
+    for (const inspection of [reviewed, { level: "schema", method: "POST", path: "/search" }]) {
+      const sampled = await inspectTab(inspection);
+      const action = async (action: string, extra: Record<string, unknown> = {}) => {
+        const result = await pool.invoke(grant, "browser_action", {
+          ...scope,
+          tabId: sampled.tabId,
+          action,
+          ...extra,
+        });
+        if (!("value" in result)) throw new Error("Missing result");
+        return result.value;
+      };
+      await action("fill", { selector: "#query", text: "Blue + green" });
+      await action("press", { selector: "#query", key: "Enter" });
+      await action("wait", { selector: "#loaded" });
+      const result = await action("network");
+      expect(result).toMatchObject({
+        observations: expect.arrayContaining([
+          expect.objectContaining({ timing: "initial" }),
+          expect.objectContaining({
+            step: 2,
+            candidate: {
+              method: "GET",
+              path: "/search",
+              parameters: [{ key: "q", inputFromStep: 1 }],
+            },
+          }),
+        ]),
+        detail:
+          inspection.level === "content"
+            ? { request: { count: 2 }, response: { items: [{ price: 12 }] } }
+            : {
+                request: { count: "number" },
+                response: { items: [{ price: "number", title: "string" }] },
+              },
+      });
+      expect(JSON.stringify(result)).not.toMatch(
+        /blue|green|sensitive|test-cookie|supersecret|private-key|unsafeTitle/iu,
+      );
+      await action("fill", { selector: "#query", text: "Blue + green" });
+      await action("press", { selector: "#query", key: "Enter" });
+      await action("fill", { selector: "#secret", text: "Sensitive" });
+      await action("press", { selector: "#secret", key: "Enter" });
+      const trace = JSON.stringify(await action("network"));
+      expect(trace.match(/inputFromStep/gu)).toHaveLength(1);
+      expect(trace).not.toMatch(/sensitive|supersecret/iu);
+      const search = async (term: string) =>
+        action("fetch", { path: "/search?q=" + encodeURIComponent(term) });
+      expect(await search("Orange")).toMatchObject({
+        status: 200,
+        json: { items: [{ title: "Orange" }] },
+      });
+      await pool.invoke(grant, "browser_close_tab", { ...scope, tabId: sampled.tabId });
+    }
+    await expect(inspectTab(reviewed)).rejects.toThrow();
+    for (const path of ["/results", "/lookup"]) {
+      const { tabId } = await inspectTab({ level: "schema", method: "GET", path });
+      await pool.invoke(grant, "browser_action", { ...scope, tabId, action: "fetch", path });
+      const metadata = await pool.invoke(grant, "browser_action", {
+        ...scope,
+        tabId,
+        action: "network",
+      });
+      expect(metadata).toMatchObject({
+        value: {
+          detail: null,
+          observations: expect.arrayContaining([expect.objectContaining({ timing: "background" })]),
+        },
+      });
+      await pool.invoke(grant, "browser_close_tab", { ...scope, tabId });
+    }
+    const live = { ...grant, app: "app_live", realtime: true, startUrl: origin + "/" };
+    const first = await pool.invoke(live, "browser_open_tab", { ...scope, url: live.startUrl });
+    await pool.invoke(live, "browser_eval", {
+      ...scope,
+      tabId: first.tabId,
+      expression: `(async () => {
+        const key = await crypto.subtle.generateKey({name:"AES-GCM",length:256},false,["encrypt"]);
+        const request = indexedDB.open("fixture",1);
+        request.onupgradeneeded = () => request.result.createObjectStore("data");
+        await new Promise((resolve,reject) => {
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => {
+            const tx = request.result.transaction("data","readwrite");
+            tx.objectStore("data").put({key, blob:new Blob(["preserved"])},1);
+            tx.oncomplete = () => resolve();
+            tx.onabort = () => reject(tx.error);
+          }
+        });
+        localStorage.setItem("marker","saved");
+        document.cookie = "native=restored; Secure";
+        return true;
+      })()`,
+    });
+    await pool.invoke(live, "browser_close_tab", { ...scope, tabId: first.tabId });
+    const reopened = await pool.invoke(live, "browser_open_tab", { ...scope, url: live.startUrl });
+    const result = await pool.invoke(live, "browser_eval", {
+      ...scope,
+      tabId: reopened.tabId,
+      expression: `(async () => {
+        const value=await new Promise((resolve,reject)=>{
+          const request=indexedDB.open("fixture");
+          request.onerror=()=>reject(request.error);
+          request.onsuccess=()=>{
+            const read=request.result.transaction("data").objectStore("data").get(1);
+            read.onsuccess=()=>resolve(read.result);
+            read.onerror=()=>reject(read.error);
+          };
+        });
+        return [value.key instanceof CryptoKey,value.key.extractable,await value.blob.text(),
+          localStorage.getItem("marker"),document.cookie.includes("native=restored")];
+      })()`,
+    });
+    expect(result).toMatchObject({ value: [true, false, "preserved", "saved", true] });
+    await pool.invoke(live, "browser_close_tab", { ...scope, tabId: reopened.tabId });
+  } finally {
+    await pool.close();
+    await rm(profileRoot, { recursive: true, force: true });
+  }
+};
+
+it.effect("drives an isolated page, observes metadata and calls a native WebMCP tool", () =>
+  Effect.promise(exercisePrimitives),
+);
+
+const exercisePartitionPolicies = async () => {
+  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
+  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN");
+  const profileRoot = await mkdtemp(join(tmpdir(), "executor-partition-policies-"));
+  const options = { profileRoot, executablePath, maxContexts: 2, partitionProxies: true };
+  const store = snapshots(join(profileRoot, "state"), randomBytes(32).toString("hex"));
+  const runtime = createRuntime(options);
+  const a = digest("first"),
+    b = digest("second");
+  const first = "https://example.com",
+    second = "https://example.org";
+  try {
+    const opening = runtime.open(a, [first], store);
+    if (process.env.BROWSER_PARTITION_PROXIES !== "1") {
+      await expect(opening).rejects.toThrow("Partition proxy verification failed");
+      return;
+    }
+    const root = await opening;
+    expect(await runtime.open(b, [second], store, true)).toBe(root);
+    const one = await runtime.page(a),
+      two = await runtime.page(b);
+    await Promise.all([one.goto(first), two.goto(second)]);
+    expect(await one.evaluate(() => typeof Worker)).toBe("undefined");
+    expect(await two.evaluate(() => typeof Worker)).toBe("function");
+    await one.evaluate(async () => {
+      document.cookie = "managed=first; Secure";
+      localStorage.setItem("profile", "one");
+      const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, [
+        "encrypt",
+      ]);
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const req = indexedDB.open("managed", 1);
+        req.onupgradeneeded = () => req.result.createObjectStore("data");
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction("data", "readwrite");
+        tx.objectStore("data").put({ key, blob: new Blob(["persisted"]) }, 1);
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => reject(tx.error);
+      });
+      db.close();
+    });
+    await expect(
+      two.evaluate(
+        async (url) =>
+          fetch(url, { mode: "no-cors" })
+            .then(() => true)
+            .catch(() => false),
+        first,
+      ),
+    ).resolves.toBe(false);
+    await runtime.release(a, true);
+    expect(two.isClosed()).toBe(false);
+    expect((await store.load(a))?.nativeFiles?.some((f) => f.path.startsWith("IndexedDB/"))).toBe(
+      true,
+    );
+    await root.close();
+    await runtime.open(a, [first], store);
+    const reopened = await runtime.page(a);
+    await reopened.goto(first);
+    expect(
+      await reopened.evaluate(async () => {
+        const req = indexedDB.open("managed");
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+        const value = await new Promise<{ key: CryptoKey; blob: Blob }>((resolve, reject) => {
+          const read = db.transaction("data").objectStore("data").get(1);
+          read.onsuccess = () => resolve(read.result);
+          read.onerror = () => reject(read.error);
+        });
+        return [
+          localStorage.getItem("profile"),
+          document.cookie.includes("managed=first"),
+          value.key instanceof CryptoKey,
+          value.key.extractable,
+          await value.blob.text(),
+        ];
+      }),
+    ).toEqual(["one", true, true, false, "persisted"]);
+    await runtime.release(a, true);
+  } finally {
+    await runtime.close();
+    await rm(profileRoot, { recursive: true, force: true });
+  }
+};
+
+it.effect("requires verified partition proxies before sharing a process across sites", () =>
+  Effect.promise(exercisePartitionPolicies),
+);
+
+const exerciseOrganizations = async () => {
+  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
+  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN");
+  const stateDirectory = await mkdtemp(join(tmpdir(), "executor-organizations-"));
+  const start = () =>
+    startBrowserHost({
+      executablePath,
+      stateDirectory,
+      partitionProxies: false,
+      scope: { mode: "self-host", snapshotKey },
+    });
+  const snapshotKey = randomBytes(32).toString("hex");
+  let host = await start();
+  const url = "https://example.com/";
+  const token = randomBytes(32).toString("base64url");
+  const call = (organization: string, name: string, args: Record<string, unknown>) =>
+    fetch(host.settings.url, {
+      method: "POST",
+      headers: {
+        authorization: "Bearer " + token,
+        "x-executor-browser-secret": host.settings.secret,
+        "x-executor-app-id": "app_same",
+        "x-executor-browser-profile": "acc_same",
+        "x-executor-browser-site": "Browse " + url + " standard",
+        ...(organization ? { "x-executor-organization": organization } : {}),
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: {
+          name: "browser_" + name,
+          arguments: { identity: "managed", target: "headless", ...args },
+        },
+      }),
+    });
+  const invoke = async (org: string, name: string, args: Record<string, unknown>) => {
+    const response = await call(org, name, args);
+    expect(response.status).toBe(200);
+    const { result } = await response.json();
+    expect(result.isError).toBeUndefined();
+    return result.structuredContent;
+  };
+  try {
+    expect((await call("", "open_tab", { url })).status).toBe(403);
+    expect((await fetch(host.settings.url, { method: "POST" })).status).toBe(401);
+    for (const restore of [false, true]) {
+      for (const org of ["org_one", "org_two"]) {
+        const { tabId } = await invoke(org, "open_tab", { url });
+        const { value } = await invoke(org, "eval", {
+          tabId,
+          expression: 'localStorage.getItem("org")',
+        });
+        expect(value).toBe(restore ? org : null);
+        if (!restore)
+          await invoke(org, "eval", {
+            tabId,
+            expression: 'localStorage.setItem("org",' + JSON.stringify(org) + ")",
+          });
+        await invoke(org, "close_tab", { tabId });
+      }
+      if (!restore) {
+        await host.close();
+        await expect(fetch(host.settings.url)).rejects.toThrow();
+        host = await start();
+      }
+    }
+  } finally {
+    await host.close();
+    await rm(stateDirectory, { recursive: true, force: true });
+  }
+};
+
+it.effect("isolates identical profile IDs across self-host organizations after restart", () =>
+  Effect.promise(exerciseOrganizations),
+);
+
+const exerciseStream = async () => {
+  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
+  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN");
+  const profileRoot = await mkdtemp(join(tmpdir(), "executor-viewer-stream-"));
+  const secret = randomBytes(32).toString("hex");
+  const tenant = {
+    organization: "org_stream",
+    automatic: true,
+    snapshotKey: randomBytes(32).toString("hex"),
+    grants: [],
+  };
+  const settings = {
+    organization: tenant.organization,
+    profileRoot,
+    executablePath,
+    maxContexts: 2,
+    tabMs: 30000,
+  };
+  const runtime = createRuntime(settings);
+  const pool = sessions(
+    {
+      ...runtime,
+      open: async (...args) => {
+        const context = await runtime.open(...args);
+        await context.route("https://stream.example/**", (route) =>
+          route.fulfill({
+            contentType: "text/html",
+            body: `
+      <button style="height:300px;width:400px" onclick="tone()">Play</button>
+      <script>
+      let hue=0;
+      setInterval(()=>document.body.style.background="hsl("+(hue++*7%360)+" 100% 50%)",40);
+      function tone(){
+        const ctx=new AudioContext();
+        const oscillator=ctx.createOscillator();
+        oscillator.connect(ctx.destination);
+        oscillator.start();
+        oscillator.stop(ctx.currentTime+1);
+      }
+      </script>`,
+          }),
+        );
+        return context;
+      },
+    },
+    snapshots(join(profileRoot, "state"), tenant.snapshotKey),
+    settings,
+  );
+  const server = browserServer(secret, tenant, pool);
+  try {
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("Missing listener");
+    const post = (action: string, args: object = {}, owner = "1") =>
+      fetch("http://127.0.0.1:" + address.port + "/viewer", {
+        method: "POST",
+        signal: AbortSignal.timeout(15000),
+        headers: {
+          "x-executor-browser-secret": secret,
+          "x-executor-organization": tenant.organization,
+          "x-executor-app-id": "app_stream",
+          "x-executor-browser-site": "Browse https://stream.example/ standard",
+          "x-executor-browser-profile": "acc_stream",
+          "x-executor-viewer-owner": owner.repeat(64),
+          "x-executor-viewer-action": action,
+        },
+        body: JSON.stringify({ width: 640, height: 480, ...args }),
+      });
+    const { session } = await (await post("open")).json();
+    expect((await post("stream", { session }, "2")).status).toBe(410);
+    const stream = await post("stream", { session, rtc: false });
+    expect(stream.headers.get("content-type")).toBe("application/x-ndjson");
+    const body = stream.body;
+    if (!body) throw new Error("Missing media stream");
+    expect((await post("signal", { session }, "2")).status).toBe(410);
+    expect((await post("input", { session, event: { type: "click", x: 50, y: 50 } })).status).toBe(
+      200,
+    );
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let frames = 0;
+    let sound = false;
+    let replacement: string | undefined;
+    await body.pipeTo(
+      new WritableStream({
+        async write(value) {
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() ?? "";
+          for (const line of lines) {
+            const message = JSON.parse(line);
+            if (message.image) frames++;
+            if (message.audio && Buffer.from(message.audio, "base64").some((x) => x !== 0))
+              sound = true;
+          }
+          if (!replacement && sound && frames >= 4)
+            replacement = (await (await post("open")).json()).session;
+        },
+      }),
+    );
+    expect(sound).toBe(true);
+    expect(frames).toBeGreaterThanOrEqual(4);
+    expect(replacement).toBeTruthy();
+    expect(replacement).not.toBe(session);
+    expect((await post("signal", { session })).status).toBe(410);
+    expect((await post("close", { session: replacement })).status).toBe(200);
+  } finally {
+    server.close();
+    server.closeAllConnections();
+    await pool.close();
+    await rm(profileRoot, { recursive: true, force: true });
+  }
+};
+it.effect("streams moving frames and tab audio only to the current viewer", () =>
+  Effect.promise(exerciseStream),
+);

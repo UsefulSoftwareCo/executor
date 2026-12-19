@@ -33,6 +33,24 @@ export const feature: Feature = {
   ],
   behaviors: [
     {
+      id: "managed-browser-session",
+      outcome: "works",
+      observed:
+        "An app can combine approved browser exploration, same-origin JSON requests and selected WebMCP tools with existing tools across multiple sites. Each site uses its own linked profiles.",
+      proof:
+        "Local starts Browse on demand without a separately configured service. On self-host, organizations with matching app and profile IDs retain separate sessions. An approved tool opens an allowed page in the selected profile, restores its own session after restart and cannot read a different profile or another app’s tab. Two profiles retain separate cookies and local storage when reopened while a sibling tab is live and after restart. Native IndexedDB keys and blobs survive a clean close and reopen. The shared process mode refuses an unverified partition proxy. With the managed Browse build, closing one profile checkpoints its session while another site remains open. Exploration links request metadata to possible steps without query values. A selected endpoint can expose JSON types. Reading selected sample fields requires a separate one-time profile review. Declined, expired, reused and mismatched tickets cannot start inspection. Declining an exploration call leaves the page untouched.",
+      surfaces: ["local-api", "cloud-api", "self-host-api"],
+    },
+    {
+      id: "browser-session",
+      outcome: "works",
+      observed:
+        "A local app can run a site-specific tool in its selected Executor Browse identity.",
+      proof:
+        "An approved call returns validated page data and closes its tab, while declining the call leaves the browser untouched.",
+      surfaces: ["local-api"],
+    },
+    {
       id: "local-stdio",
       outcome: "works",
       observed: "A local app can list and call the tools of a command it starts over MCP stdio.",

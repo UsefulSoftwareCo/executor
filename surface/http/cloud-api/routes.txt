@@ -144,6 +144,7 @@ POST /api/organizations/:organization/apps  endpoint appManagement.create (Execu
 POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  endpoint appAccounts.appConnect (ExecutorCloudApi)
 POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/connections  endpoint appAccounts.userConnect (ExecutorCloudApi)
 POST /api/organizations/:organization/apps/:app/activate  endpoint apps.activate (ExecutorCloudApi)
+POST /api/organizations/:organization/apps/:app/browser/:action  endpoint appUi.browser (ExecutorCloudApi)
 POST /api/organizations/:organization/apps/:app/commits  endpoint appManagement.commit (ExecutorCloudApi)
 POST /api/organizations/:organization/apps/:app/credential-checks  endpoint accounts.checkCredentials (ExecutorCloudApi)
 POST /api/organizations/:organization/apps/:app/data/mutate  endpoint appData.mutate (ExecutorCloudApi)

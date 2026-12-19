@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 411
+- behaviors: 415
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -31,14 +31,14 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - features on `mcp`: 6
 - features on `docs`: 1
 - features on `marketing`: 2
-- claimed local web routes: 18
-- claimed Cloud web routes: 36
-- claimed self-host web routes: 32
+- claimed local web routes: 19
+- claimed Cloud web routes: 37
+- claimed self-host web routes: 33
 - claimed docs routes: 2
 - claimed marketing routes: 7
-- claimed local HTTP endpoints: 221
-- claimed Cloud HTTP endpoints: 202
-- claimed self-host HTTP endpoints: 154
+- claimed local HTTP endpoints: 223
+- claimed Cloud HTTP endpoints: 203
+- claimed self-host HTTP endpoints: 155
 - claimed CLI commands: 44
 - claimed MCP tools: 6
 - claimed IPC channels: 9
@@ -693,6 +693,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `overview` works: Overview shows the app's linked accounts, a preview of its tools, and its source files.
 - behavior `overview` proof: View all and Open source open the Tools and Source tabs of the same app.
 - behavior `overview` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `multiple-tabs` works: Opening more app overviews in other tabs keeps the local dashboard responsive.
+- behavior `multiple-tabs` proof: With three app overviews open in one browser, each shows its tools and a fourth tab can open Accounts.
+- behavior `multiple-tabs` only on: `local-web`
 - behavior `no-version-yet` works: An app that has never been deployed says No version yet and to deploy source to make tools available.
 - behavior `no-version-yet` proof: The tools preview is empty until the first deploy.
 - behavior `no-version-yet` only on: `local-web`, `cloud-web`, `self-host-web`
@@ -711,31 +714,41 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - title: Open app
 - summary: Open an app's own page in the browser, signing in to it through Executor.
 - surfaces: `local-web`, `cloud-web`, `self-host-web`, `local-api`, `cloud-api`, `self-host-api`
-- reach `local-web` 1: An app › Open app
-- reach `local-web` 1 web-route: `/app-auth`
-- reach `local-web` 1 web-route: `/apps/$appId`
-- reach `local-web` 2: Open app › The app's page loads and reads its data
-- reach `local-web` 2 http: `GET /_executor/auth/callback`
-- reach `local-web` 2 http: `GET /app-auth`
-- reach `local-web` 2 http: `POST /_executor/api/mutate`
-- reach `local-web` 2 http: `POST /_executor/api/query`
-- reach `local-web` 2 http: `POST /_executor/api/subscribe`
-- reach `cloud-web` 1: An app › Open app
-- reach `cloud-web` 1 web-route: `/app-auth`
-- reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
-- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/ui`
-- reach `cloud-web` 2: Open app › Sign in to the app
-- reach `cloud-web` 2 http: `GET /app-auth`
-- reach `self-host-web` 1: An app › Open app
-- reach `self-host-web` 1 web-route: `/app-auth`
-- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
-- reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/ui`
-- reach `self-host-web` 2: Open app › The app's page loads and reads its data
-- reach `self-host-web` 2 http: `GET /_executor/auth/callback`
-- reach `self-host-web` 2 http: `GET /app-auth`
-- reach `self-host-web` 2 http: `POST /_executor/api/mutate`
-- reach `self-host-web` 2 http: `POST /_executor/api/query`
-- reach `self-host-web` 2 http: `POST /_executor/api/subscribe`
+- reach `local-web` 1: An app › App accounts › Open browser › Close the window
+- reach `local-web` 1 web-route: `/apps/$appId/browser`
+- reach `local-web` 1 http: `GET /apps/:app/browser`
+- reach `local-web` 1 http: `POST /api/managed-browser/:app/:action`
+- reach `local-web` 2: An app › Open app
+- reach `local-web` 2 web-route: `/app-auth`
+- reach `local-web` 2 web-route: `/apps/$appId`
+- reach `local-web` 3: Open app › The app's page loads and reads its data
+- reach `local-web` 3 http: `GET /_executor/auth/callback`
+- reach `local-web` 3 http: `GET /app-auth`
+- reach `local-web` 3 http: `POST /_executor/api/mutate`
+- reach `local-web` 3 http: `POST /_executor/api/query`
+- reach `local-web` 3 http: `POST /_executor/api/subscribe`
+- reach `cloud-web` 1: An app › App accounts › Open browser › Close the window
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/$appId/browser`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/apps/:app/browser/:action`
+- reach `cloud-web` 2: An app › Open app
+- reach `cloud-web` 2 web-route: `/app-auth`
+- reach `cloud-web` 2 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `cloud-web` 2 http: `GET /api/organizations/:organization/apps/:app/ui`
+- reach `cloud-web` 3: Open app › Sign in to the app
+- reach `cloud-web` 3 http: `GET /app-auth`
+- reach `self-host-web` 1: An app › App accounts › Open browser › Close the window
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/$appId/browser`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/apps/:app/browser/:action`
+- reach `self-host-web` 2: An app › Open app
+- reach `self-host-web` 2 web-route: `/app-auth`
+- reach `self-host-web` 2 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `self-host-web` 2 http: `GET /api/organizations/:organization/apps/:app/ui`
+- reach `self-host-web` 3: Open app › The app's page loads and reads its data
+- reach `self-host-web` 3 http: `GET /_executor/auth/callback`
+- reach `self-host-web` 3 http: `GET /app-auth`
+- reach `self-host-web` 3 http: `POST /_executor/api/mutate`
+- reach `self-host-web` 3 http: `POST /_executor/api/query`
+- reach `self-host-web` 3 http: `POST /_executor/api/subscribe`
 - reach `local-api` 1: Call the local HTTP API with the server's API key
 - reach `local-api` 1 http: `POST /v1/app-data/mutate`
 - reach `local-api` 1 http: `POST /v1/app-data/query`
@@ -758,6 +771,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `self-host-api` 2 http: `GET /api/context/identity`
 - reach `self-host-api` 2 http: `POST /api/context/revoke`
 - reach `self-host-api` 2 http: `POST /api/organizations/:organization/app-sign-ins`
+- behavior `managed-viewer` works: Editors can review the declared site and image-only CDN permissions and add shared profiles from App accounts without a per-app grant. Each linked profile has Open browser. Open app and Install as app launch only a custom app page.
+- behavior `managed-viewer` proof: Connecting a named profile opens an empty session. Checkboxes link profiles for this app only. Each row opens its own site and profile. The chosen site fills the window and accepts input. Local displays screencast frames directly. Scrolling targets the list under the pointer. Moving frames and audio from the selected tab reach the viewer after a click. The viewer keeps streaming over HTTP if WebRTC is unavailable. Reopening from the same dashboard session resumes the tab and invalidates the previous window’s controls. Another dashboard session or tool cannot take over the tab. Closing the window saves the session and restores tool access. Expired access prompts renewal.
+- behavior `managed-viewer` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `open-page` works: Open app opens the app's page in a new tab, signed in as you.
 - behavior `open-page` proof: The app shows data from your linked accounts, including after switching sign-ins on Cloud or self-host.
 - behavior `open-page` only on: `local-web`, `cloud-web`, `self-host-web`
@@ -2798,6 +2814,12 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `mcp` 1 mcp-tool: `call`
 - reach `mcp` 1 mcp-tool: `describe`
 - reach `mcp` 1 mcp-tool: `search`
+- behavior `managed-browser-session` works: An app can combine approved browser exploration, same-origin JSON requests and selected WebMCP tools with existing tools across multiple sites. Each site uses its own linked profiles.
+- behavior `managed-browser-session` proof: Local starts Browse on demand without a separately configured service. On self-host, organizations with matching app and profile IDs retain separate sessions. An approved tool opens an allowed page in the selected profile, restores its own session after restart and cannot read a different profile or another app’s tab. Two profiles retain separate cookies and local storage when reopened while a sibling tab is live and after restart. Native IndexedDB keys and blobs survive a clean close and reopen. The shared process mode refuses an unverified partition proxy. With the managed Browse build, closing one profile checkpoints its session while another site remains open. Exploration links request metadata to possible steps without query values. A selected endpoint can expose JSON types. Reading selected sample fields requires a separate one-time profile review. Declined, expired, reused and mismatched tickets cannot start inspection. Declining an exploration call leaves the page untouched.
+- behavior `managed-browser-session` only on: `local-api`, `cloud-api`, `self-host-api`
+- behavior `browser-session` works: A local app can run a site-specific tool in its selected Executor Browse identity.
+- behavior `browser-session` proof: An approved call returns validated page data and closes its tab, while declining the call leaves the browser untouched.
+- behavior `browser-session` only on: `local-api`
 - behavior `local-stdio` works: A local app can list and call the tools of a command it starts over MCP stdio.
 - behavior `local-stdio` proof: The app lists a prefixed tool and returns the child process's answer to a call, while a host without process access refuses to start it.
 - behavior `local-stdio` only on: `mcp`

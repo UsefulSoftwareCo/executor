@@ -21,7 +21,7 @@ import { GrantId } from "@executor-js/mcp-auth/grants";
 import { UiFailed, UiForbidden, UiUnauthorized } from "apps/ui/contracts";
 import { Context, type Effect, Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api";
-import { Principal } from "./auth.ts";
+import { Principal, RequireBrowserSession } from "./auth.ts";
 import { DesktopReadable } from "./authorization.ts";
 import {
   OrganizationForbidden,
@@ -238,6 +238,32 @@ export const HostedAppUi = HttpApiGroup.make("appUi")
         OpenApi.Description,
         "Get the active version's ui/icon.svg for an app the caller can use, for dashboards. Answers 404 when the app has no deployed icon.",
       )
+      .middleware(RequireOrganization),
+  )
+  .add(
+    HttpApiEndpoint.post("browser", "/api/organizations/:organization/apps/:app/browser/:action", {
+      params: {
+        organization: OrganizationReference,
+        app: AppId,
+        action: Schema.Literals([
+          "profiles",
+          "open",
+          "input",
+          "frame",
+          "stream",
+          "signal",
+          "close",
+        ]),
+      },
+      payload: Schema.Record(Schema.String, Schema.Unknown),
+      success: Schema.Record(Schema.String, Schema.Unknown),
+      error: [OrganizationForbidden, StorageError, AppNotFound, AppNotDeployed, AppUiUnavailable],
+    })
+      .annotate(
+        OpenApi.Description,
+        "Control the signed-in user's managed browser from the dashboard. Requires a browser session.",
+      )
+      .middleware(RequireBrowserSession)
       .middleware(RequireOrganization),
   )
   .add(

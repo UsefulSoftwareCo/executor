@@ -1,3 +1,4 @@
+import { browserViewer } from "./browser-viewer.ts";
 import { appsHostPlane, newFormatDeclared } from "@executor-js/apps-host/portable";
 import { localSourceFormatter } from "@executor-js/app-management/source-format";
 import { mcpWhoamiPath } from "@executor-js/mcp-auth";
@@ -83,6 +84,7 @@ import type { HostEgress } from "@executor-js/utils/url-policy";
 import { HttpApiBuilder } from "effect/http-api";
 import type { LocalServerOptions } from "../contracts/server.ts";
 import type { ServerConfig } from "../contracts/config.ts";
+import { managedBrowserConfig } from "./managed-browser.ts";
 import { StartupFailed } from "../contracts/startup.ts";
 import { openStorage } from "./storage.ts";
 import { installExecutorApp } from "./executor-app.ts";
@@ -236,6 +238,7 @@ export const localApi = (
       const server = yield* Scope.Scope;
       const evaluation = yield* declarationConfig;
       const grants = yield* Deferred.make<LocalMcpOAuth>();
+      const managedBrowser = yield* managedBrowserConfig(directory, config.encryptionKey);
       const booted = yield* Effect.all(
         {
           runtime: workerdApps({
@@ -244,6 +247,7 @@ export const localApi = (
             executor: Deferred.await(ready),
             allowPrivateAppFetch: true,
             encryptionKey: config.encryptionKey,
+            ...(managedBrowser === undefined ? {} : { managedBrowser }),
             ...Option.match(framework, {
               onNone: () => ({}),
               onSome: (shipped) => ({ framework: shipped }),
@@ -604,6 +608,12 @@ export const localApi = (
         booted.newFormatReference,
       );
       const productRoutes = Layer.mergeAll(
+        HttpRouter.add(
+          "POST",
+          "/api/managed-browser/:app/:action",
+          browserViewer(config, auth, executor, managedBrowser, sql),
+        ),
+        HttpRouter.add("GET", "/apps/:app/browser", web.document),
         layerBuildHeader,
         publishedSkillRoutes(Effect.succeed(publicSkills)),
         HttpApiBuilder.layer(LocalWebhookSetupApi).pipe(

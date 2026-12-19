@@ -27,6 +27,29 @@ export const ProviderDefinition = Schema.Struct({
 
 export type ProviderDefinition = typeof ProviderDefinition.Type;
 
+/** The method label participates in provider identity. Changing site permissions requires a new link. */
+export const browserSite = (definition: ProviderDefinition) => {
+  const method = definition.auth.token;
+  if (
+    definition.name !== "Browser profile" ||
+    definition.hosts?.length !== 1 ||
+    definition.hosts[0] !== "browser.executor.invalid" ||
+    method?.type !== "secrets" ||
+    !method.label.startsWith("Browse ") ||
+    !/^[ -~]{1,2048}$/u.test(method.label)
+  )
+    return undefined;
+  return method.label;
+};
+
+export const isBrowserProfile = (app: string, definition: ProviderDefinition) =>
+  browserSite(definition) !== undefined ||
+  (definition.name === "Shared browser profile" &&
+    definition.hosts?.length === 1 &&
+    definition.hosts[0] === "browser.executor.invalid" &&
+    definition.auth.token?.type === "secrets" &&
+    definition.auth.token.label === "Browser profiles for " + app);
+
 /** A provider reference with its definition, as exposed in app requirements. */
 export const Provider = Schema.Struct({
   id: ProviderId,

@@ -5,6 +5,9 @@ description: Build and deploy Executor apps with tools, storage, UI, accounts an
 
 # Build an Executor app
 
+Add a [custom page](ui.md) when the user wants an interface. Tools, automation and
+signing in through **Open browser** in App accounts work without a custom page.
+
 An app is TypeScript source with a default `defineApp` export from `apps`.
 Its `package.json` declares the exact `apps` version it uses, which
 `framework.release` returns. App authors use ordinary async functions; Effect stays inside
@@ -28,7 +31,8 @@ build through `execute`; source then travels as data inside tool calls.
 | Create, save, deploy, publish, update or select dependencies | [deploy.md](deploy.md)                                 |
 | Build a React UI and subscribe to data                       | [ui.md](ui.md)                                         |
 | Store, query or modify app data                              | [storage.md](storage.md)                               |
-| Connect provider accounts and check they work                | [accounts.md](accounts.md)                             |
+| Name providers, connect accounts and check them              | [accounts.md](accounts.md)                             |
+| Explore a website, use WebMCP or build browser tools         | [Browser sessions](integrations.md#browser-sessions)   |
 | Add a service: MCP, OpenAPI, GraphQL or another API          | [integrations.md](integrations.md)                     |
 | Handle webhooks                                              | [webhooks.md](webhooks.md)                             |
 | Emit events that MCP clients such as ChatGPT subscribe to    | [events.md](events.md)                                 |

@@ -1,3 +1,4 @@
+import { browserSettings } from "./infrastructure/managed-browser.ts";
 import { cloudArtifactsTokensLive } from "./infrastructure/artifacts-tokens.ts";
 import {
   Provisioning,
@@ -320,6 +321,8 @@ export const apiRuntime = Effect.suspend(() =>
     const appUi = hostedAppUi(
       appAddresses(auth.origin, yield* cloudAppUiBase.pipe(Effect.orDie)),
       appDomains.status,
+      undefined,
+      yield* browserSettings,
     );
     const mcp = yield* cloudMcp;
     const meter = yield* BillingMeter.pipe(Effect.provide(billing));

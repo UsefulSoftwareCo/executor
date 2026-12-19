@@ -1,0 +1,193 @@
+interface Playback {
+  video: HTMLVideoElement;
+  signal: (answer?: string | false) => Promise<unknown>;
+  image: (image: string, width: number, height: number) => void;
+}
+
+export function browserStream({ video, signal, image }: Playback) {
+  let peer: RTCPeerConnection | undefined;
+  let channel: RTCDataChannel | undefined;
+  let context: AudioContext | undefined;
+  let time = 0;
+  let unlocked = false;
+  let closed = false;
+  let width = 0;
+  let height = 0;
+  let deadline: number | undefined;
+  let ready = false;
+  const enableSound = () => {
+    if (closed) return;
+    unlocked = true;
+    if (!context && typeof AudioContext !== "undefined") context = new AudioContext();
+    if (context?.state === "suspended") void context.resume().catch(() => undefined);
+    if (video.srcObject) {
+      video.muted = false;
+      void video.play().catch(() => {
+        video.muted = true;
+        void video.play().catch(() => undefined);
+      });
+    }
+  };
+  const play = (pcm: string) => {
+    if (!context || context.state !== "running" || pcm.length !== 2732) return;
+    const raw = atob(pcm);
+    const samples = new Int16Array(Uint8Array.from(raw, (c) => c.charCodeAt(0)).buffer);
+    const buffer = context.createBuffer(1, samples.length, 48000);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) data[i] = (samples[i] ?? 0) / 32768;
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(context.destination);
+    const now = context.currentTime;
+    if (time > now + 0.35) return;
+    if (time < now) time = now + 0.06;
+    source.start(time);
+    time += buffer.duration;
+  };
+  const reset = () => {
+    window.clearTimeout(deadline);
+    channel = undefined;
+    const prior = peer;
+    peer = undefined;
+    prior?.close();
+    video.onplaying = null;
+    video.hidden = true;
+    video.srcObject = null;
+  };
+  const fallback = () => {
+    if (!peer || closed) return;
+    reset();
+    void signal(false).catch(() => undefined);
+  };
+  const connect = async (sdp: string, ice?: unknown) => {
+    if (closed || peer) return;
+    const relay =
+      ice &&
+      typeof ice === "object" &&
+      "urls" in ice &&
+      typeof ice.urls === "string" &&
+      ice.urls.startsWith("turns:") &&
+      "username" in ice &&
+      typeof ice.username === "string" &&
+      "credential" in ice &&
+      typeof ice.credential === "string"
+        ? { urls: ice.urls, username: ice.username, credential: ice.credential }
+        : undefined;
+    const connection = new RTCPeerConnection(
+      relay ? { iceTransportPolicy: "relay", iceServers: [relay] } : { iceServers: [] },
+    );
+    peer = connection;
+    const remote = new MediaStream();
+    const failed = () => {
+      if (peer === connection) fallback();
+    };
+    deadline = window.setTimeout(failed, relay ? 12000 : 5000);
+    connection.ondatachannel = (e) => {
+      if (peer !== connection) return;
+      channel = e.channel;
+      channel.onclose = failed;
+      channel.onopen = () => {
+        if (!relay) window.clearTimeout(deadline);
+      };
+    };
+    connection.onconnectionstatechange = () => {
+      if (["failed", "closed", "disconnected"].includes(connection.connectionState)) failed();
+    };
+    connection.ontrack = ({ track }) => {
+      if (peer !== connection) return;
+      remote.addTrack(track);
+      if (relay && track.kind !== "video") return;
+      video.onplaying = () => {
+        if (peer !== connection) return;
+        window.clearTimeout(deadline);
+        video.hidden = track.kind !== "video";
+      };
+      video.muted = !unlocked;
+      video.srcObject = remote;
+      void video.play().catch(() => {
+        if (peer !== connection) return;
+        video.muted = true;
+        void video.play().catch(failed);
+      });
+    };
+    await connection.setRemoteDescription({ type: "offer", sdp });
+    const answer = await connection.createAnswer();
+    await connection.setLocalDescription(answer);
+    if (relay && connection.iceGatheringState !== "complete")
+      await new Promise<void>((resolve) => {
+        const timeout = window.setTimeout(resolve, 4500);
+        connection.onicecandidate = ({ candidate }) => {
+          if (!candidate) {
+            window.clearTimeout(timeout);
+            resolve();
+          }
+        };
+      });
+    if (peer === connection) await signal(relay ? connection.localDescription?.sdp : answer.sdp);
+  };
+  const message = (value: unknown) => {
+    if (!value || typeof value !== "object" || closed) return;
+    if (
+      "width" in value &&
+      "height" in value &&
+      typeof value.width === "number" &&
+      typeof value.height === "number"
+    ) {
+      width = value.width;
+      height = value.height;
+    }
+    if ("offer" in value && typeof value.offer === "string")
+      void connect(value.offer, "ice" in value ? value.ice : undefined).catch(fallback);
+    if ("fallback" in value) reset();
+    if ("audio" in value && typeof value.audio === "string") play(value.audio);
+    if ("image" in value && typeof value.image === "string" && width && height) {
+      image(value.image, width, height);
+      ready = true;
+    }
+  };
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    reset();
+    void context?.close().catch(() => undefined);
+  };
+  return {
+    enableSound,
+    close,
+    send(event: unknown) {
+      if (channel?.readyState !== "open") return false;
+      try {
+        channel.send(JSON.stringify(event));
+        return true;
+      } catch {
+        fallback();
+        return false;
+      }
+    },
+    async read(body: ReadableStream<Uint8Array>, abort: AbortSignal) {
+      const reader = body.getReader();
+      const decoder = new TextDecoder();
+      const stop = () => void reader.cancel().catch(() => undefined);
+      const heartbeat = window.setInterval(() => void signal().catch(stop), 10000);
+      abort.addEventListener("abort", stop, { once: true });
+      let buffer = "";
+      try {
+        while (!closed && !abort.aborted) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() ?? "";
+          if (buffer.length > 3000000) throw new Error("Oversized browser frame");
+          for (const line of lines) message(JSON.parse(line));
+        }
+      } finally {
+        window.clearInterval(heartbeat);
+        abort.removeEventListener("abort", stop);
+        stop();
+        close();
+      }
+      return ready;
+    },
+  };
+}

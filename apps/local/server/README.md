@@ -482,6 +482,13 @@ command remain separate work. Account creation validates the serialized provider
 schema; native app validation also runs on invocation. Serialized schemas retain
 the known Effect beta limitation around optional undefined/null values.
 
+## Managed browser
+
+Local starts the [managed browser runtime](../../../packages/browser/README.md#local-setup)
+automatically when it detects Executor Browse. Set `EXECUTOR_BROWSE_BIN` for a
+custom installation. Set both `EXECUTOR_BROWSER_URL` and `EXECUTOR_BROWSER_SECRET`
+only when using an external service.
+
 ## Provider OAuth
 
 For a private HTTPS proxy such as Tailscale Serve, set `EXECUTOR_BROWSER_ORIGIN`

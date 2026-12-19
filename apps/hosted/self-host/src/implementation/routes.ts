@@ -57,7 +57,7 @@ import {
   serverIdentityResponse,
 } from "@executor-js/utils/server-identity";
 import { HttpApiBuilder } from "effect/http-api";
-import { appUiBaseUrl } from "../contracts/config.ts";
+import { appUiBaseUrl, selfHostBrowser } from "../contracts/config.ts";
 import { catalogFeedSetting } from "@executor-js/catalog/contracts";
 import { type HostEgress } from "@executor-js/utils/url-policy";
 import { Config, Effect, Layer, Option, Queue } from "effect";
@@ -148,7 +148,8 @@ export const selfHostRouteMap = <DashboardE, DashboardR>(options: {
     });
     const addresses = appAddresses(auth.origin, yield* appUiBaseUrl(auth.origin));
     const executor = yield* Effect.flatten(HostedExecutor).pipe(Effect.provide(executorServices));
-    const appUi = hostedAppUi(addresses, undefined, options.appsHost?.ui(executor));
+    const browser = yield* selfHostBrowser;
+    const appUi = hostedAppUi(addresses, undefined, options.appsHost?.ui(executor), () => browser);
     const appView = Layer.succeed(
       HostedExecutor,
       Effect.succeed(options.appsHost?.view(executor) ?? executor),

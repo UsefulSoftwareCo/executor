@@ -1,0 +1,92 @@
+import { randomUUID } from "node:crypto";
+import { rm } from "node:fs/promises";
+import { join } from "node:path";
+import { Schema } from "effect";
+import type { Page } from "playwright";
+import type { PartitionDriver } from "./partitions.ts";
+import { captureFiles, type State } from "./state.ts";
+
+const Bucket = Schema.Struct({ identifier: Schema.String, populated: Schema.Boolean });
+const offline = async (page: Page, origin: string) => {
+  const url = origin + "/.executor-local-" + randomUUID();
+  await page.route(/.*/, (route) =>
+    route.request().url() === url
+      ? route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Storage</title>" })
+      : route.abort(),
+  );
+  const response = await page.goto(url, { timeout: 5000 });
+  if (!response?.ok() || page.url() !== url) throw new Error("Unexpected storage origin");
+};
+
+export const hydrate = async (
+  driver: PartitionDriver,
+  contextId: string,
+  origins: State["origins"],
+) => {
+  for (const { origin, localStorage: items } of origins) {
+    const page = await driver.page(contextId);
+    try {
+      await offline(page, origin);
+      await page.evaluate((entries) => {
+        for (const { name, value } of entries) localStorage.setItem(name, value);
+      }, items);
+    } finally {
+      await page.close();
+    }
+  }
+};
+
+export const checkpoint = async (
+  driver: PartitionDriver,
+  member: { path: string; contextId: string; sites: readonly string[] },
+): Promise<State> => {
+  const { contextId, sites } = member;
+  const root = join(member.path, "ExecutorCheckpoints");
+  const origins: State["origins"] = [];
+  const directories = new Map<string, string>();
+  const pending = new Set<string>();
+  try {
+    for (const origin of sites) {
+      const page = await driver.page(contextId);
+      try {
+        await offline(page, origin);
+        const localStorage = await page.evaluate(() =>
+          Object.entries(window.localStorage).map(([name, value]) => ({ name, value })),
+        );
+        if (localStorage.length) origins.push({ origin, localStorage });
+        const session = await page.context().newCDPSession(page);
+        // external: The managed Browse build adds this asynchronous Storage command.
+        const send = session.send.bind(session) as (
+          method: string,
+          params: object,
+        ) => Promise<unknown>;
+        const checkpointId = randomUUID();
+        const { identifier, populated } = Schema.decodeUnknownSync(Bucket)(
+          await send("Storage.checkpointExecutorBucket", { contextId, origin, checkpointId }),
+        );
+        if (!populated) continue;
+        if (identifier !== "https_" + new URL(origin).hostname + "_0")
+          throw new Error("Invalid snapshot origin");
+        pending.add(checkpointId);
+        directories.set(checkpointId + "/leveldb", identifier + ".indexeddb.leveldb");
+        directories.set(checkpointId + "/blob", identifier + ".indexeddb.blob");
+        directories.set(checkpointId + "/sqlite", identifier);
+      } finally {
+        await page.close();
+      }
+    }
+    const nativeFiles = (await captureFiles(root)).map(({ path, data }) => {
+      const [, id, role, ...tail] = path.split("/");
+      const directory = directories.get(id + "/" + role);
+      if (!id || !directory || !tail.length) throw new Error("Unexpected checkpoint file");
+      pending.delete(id);
+      return { path: ["IndexedDB", directory, ...tail].join("/"), data };
+    });
+    if (pending.size) throw new Error("Missing checkpoint files");
+    if (new Set(nativeFiles.map((f) => f.path)).size !== nativeFiles.length)
+      throw new Error("Conflicting checkpoint files");
+    return { cookies: await driver.cookies(contextId), origins, nativeFiles };
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+};

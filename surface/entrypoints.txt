@@ -276,6 +276,7 @@ http cloud POST /api/organizations/:organization/apps  apps.create-app
 http cloud POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  accounts.connect-account
 http cloud POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/connections  accounts.connect-account
 http cloud POST /api/organizations/:organization/apps/:app/activate  apps.deploy
+http cloud POST /api/organizations/:organization/apps/:app/browser/:action  apps.app-ui
 http cloud POST /api/organizations/:organization/apps/:app/commits  skills.edit-skills
 http cloud POST /api/organizations/:organization/apps/:app/credential-checks  accounts.connect-account
 http cloud POST /api/organizations/:organization/apps/:app/data/mutate  apps.app-ui
@@ -385,6 +386,7 @@ http local GET /approvals  not a feature, document: The server renders the dashb
 http local GET /approvals/:run  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http local GET /apps  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http local GET /apps/:app  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http local GET /apps/:app/browser  apps.app-ui
 http local GET /apps/:app/delete  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http local GET /apps/:app/setup  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http local GET /assets/:name  not a feature, asset: Static files of the dashboard and of app pages.
@@ -530,6 +532,7 @@ http local POST /api/apps/:app/runs/:run/rerun  not a feature, internal: Apps V2
 http local POST /api/apps/copies  apps.copy-app
 http local POST /api/desktop/oauth-returns  accounts.connect-oauth
 http local POST /api/events/relay/:subscriptionId  automation.webhooks
+http local POST /api/managed-browser/:app/:action  apps.app-ui
 http local POST /auth/exchange  local.open-dashboard
 http local POST /auth/pair  local.open-dashboard
 http local POST /dashboard/api/accounts/:account/health  accounts.manage-account
@@ -742,6 +745,7 @@ http self-host POST /api/organizations/:organization/apps  apps.create-app
 http self-host POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  accounts.connect-account
 http self-host POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/connections  accounts.connect-account
 http self-host POST /api/organizations/:organization/apps/:app/activate  apps.deploy
+http self-host POST /api/organizations/:organization/apps/:app/browser/:action  apps.app-ui
 http self-host POST /api/organizations/:organization/apps/:app/commits  skills.edit-skills
 http self-host POST /api/organizations/:organization/apps/:app/credential-checks  accounts.connect-account
 http self-host POST /api/organizations/:organization/apps/:app/data/mutate  apps.app-ui
@@ -824,6 +828,7 @@ web cloud /org/$organizationSlug/approvals  approvals.scheduled-run-approvals
 web cloud /org/$organizationSlug/approvals/$runId  approvals.scheduled-run-approvals
 web cloud /org/$organizationSlug/apps  apps.browse-apps
 web cloud /org/$organizationSlug/apps/$appId  accounts.app-accounts, accounts.connect-account, accounts.connect-oauth, apps.app-access, apps.app-page, apps.app-ui, apps.copy-app, apps.delete-app, apps.deploy, apps.rename-app, apps.source, automation.schedules, automation.webhooks, automation.workflows, desktop.app-permissions, desktop.installed-apps, publishing.publish, skills.edit-skills, skills.read-skills, tools.browse-tools, tools.run-tool
+web cloud /org/$organizationSlug/apps/$appId/browser  apps.app-ui
 web cloud /org/$organizationSlug/apps/$appId/setup  accounts.connect-account
 web cloud /org/$organizationSlug/apps/add  apps.add-from-catalog, apps.add-from-mcp-server, apps.create-app
 web cloud /org/$organizationSlug/billing  billing.plans
@@ -954,6 +959,7 @@ web local /approvals  approvals.scheduled-run-approvals
 web local /approvals/$runId  approvals.scheduled-run-approvals
 web local /apps  apps.browse-apps
 web local /apps/$appId  accounts.app-accounts, accounts.connect-account, accounts.connect-oauth, apps.app-page, apps.app-ui, apps.copy-app, apps.deploy, apps.rename-app, apps.source, automation.schedules, automation.webhooks, automation.workflows, desktop.app-permissions, desktop.installed-apps, skills.edit-skills, skills.read-skills, tools.browse-tools, tools.run-tool
+web local /apps/$appId/browser  apps.app-ui
 web local /apps/$appId/delete  apps.delete-app
 web local /apps/$appId/setup  accounts.connect-account
 web local /apps/add  apps.add-from-catalog, apps.add-from-mcp-server, apps.create-app
@@ -1000,6 +1006,7 @@ web self-host /org/$organizationSlug/approvals  approvals.scheduled-run-approval
 web self-host /org/$organizationSlug/approvals/$runId  approvals.scheduled-run-approvals
 web self-host /org/$organizationSlug/apps  apps.browse-apps, install.self-host-update
 web self-host /org/$organizationSlug/apps/$appId  accounts.app-accounts, accounts.connect-account, accounts.connect-oauth, apps.app-access, apps.app-page, apps.app-ui, apps.copy-app, apps.delete-app, apps.deploy, apps.rename-app, apps.source, automation.schedules, automation.webhooks, automation.workflows, desktop.app-permissions, desktop.installed-apps, publishing.publish, skills.edit-skills, skills.read-skills, tools.browse-tools, tools.run-tool
+web self-host /org/$organizationSlug/apps/$appId/browser  apps.app-ui
 web self-host /org/$organizationSlug/apps/$appId/setup  accounts.connect-account
 web self-host /org/$organizationSlug/apps/add  apps.add-from-catalog, apps.add-from-mcp-server, apps.create-app
 web self-host /org/$organizationSlug/connect  connections.connect-assistant, connections.manage-connections

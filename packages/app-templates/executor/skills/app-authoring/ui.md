@@ -1,5 +1,11 @@
 ## Private app UI
 
+Create one app page when the user wants a visual workspace, such as a combined
+inbox. **Open app** and **Install as app** launch that page. Each linked browser
+account has its own **Open browser** action for sign-in and direct site access.
+Use server operations to combine results across linked accounts. Show the source
+account on each item and confirm the sending account before a write.
+
 Author app UIs as React SPAs. React is the only supported UI framework for now.
 Add `ui/index.html`, a module script such as `ui/main.tsx`, and styles. The host
 compiles browser assets alongside the server build. Declare `react` and

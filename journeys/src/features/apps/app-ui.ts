@@ -14,6 +14,19 @@ export const feature: Feature = {
   title: "Open app",
   summary: "Open an app's own page in the browser, signing in to it through Executor.",
   reaches: [
+    reach(
+      "local-web",
+      ["An app", "App accounts", "Open browser", "Close the window"],
+      [
+        route("/apps/$appId/browser"),
+        http("GET", "/apps/:app/browser"),
+        http("POST", "/api/managed-browser/:app/:action"),
+      ],
+    ),
+    ...hosted(
+      ["An app", "App accounts", "Open browser", "Close the window"],
+      [orgRoute("/apps/$appId/browser"), orgApi("POST", "/apps/:app/browser/:action")],
+    ),
     reach("local-web", ["An app", "Open app"], [route("/apps/$appId"), route("/app-auth")]),
     ...hosted(
       ["An app", "Open app"],
@@ -73,6 +86,15 @@ export const feature: Feature = {
     ),
   ],
   behaviors: [
+    {
+      id: "managed-viewer",
+      outcome: "works",
+      observed:
+        "Editors can review the declared site and image-only CDN permissions and add shared profiles from App accounts without a per-app grant. Each linked profile has Open browser. Open app and Install as app launch only a custom app page.",
+      proof:
+        "Connecting a named profile opens an empty session. Checkboxes link profiles for this app only. Each row opens its own site and profile. The chosen site fills the window and accepts input. Local displays screencast frames directly. Scrolling targets the list under the pointer. Moving frames and audio from the selected tab reach the viewer after a click. The viewer keeps streaming over HTTP if WebRTC is unavailable. Reopening from the same dashboard session resumes the tab and invalidates the previous window’s controls. Another dashboard session or tool cannot take over the tab. Closing the window saves the session and restores tool access. Expired access prompts renewal.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
     {
       id: "open-page",
       outcome: "works",

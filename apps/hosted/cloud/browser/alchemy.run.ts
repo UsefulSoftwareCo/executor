@@ -1,0 +1,74 @@
+import * as Alchemy from "alchemy";
+import * as Cloudflare from "@alchemy.run/cloudflare";
+import { retain } from "alchemy/RemovalPolicy";
+import { Stage } from "alchemy/Stage";
+import { Config, Effect, Option, Redacted } from "effect";
+
+export default Alchemy.Stack(
+  "executor-browser",
+  {
+    providers: Cloudflare.providers(),
+    state: Cloudflare.state(),
+  },
+  Effect.gen(function* () {
+    if ((yield* Stage) !== "shared") return yield* Effect.die(new Error("Use the shared stage."));
+    const url = new URL(yield* Config.NonEmptyString("EXECUTOR_BROWSER_URL"));
+    const key = yield* Config.Redacted("BROWSER_SNAPSHOT_KEY");
+    const relay = yield* Config.Redacted("EXECUTOR_BROWSER_SECRET");
+    const mode = yield* Config.String("BROWSER_PARTITION_PROXIES").pipe(Config.withDefault("0"));
+    if (
+      url.protocol !== "https:" ||
+      url.port ||
+      url.href !== url.origin + "/mcp" ||
+      !/^[a-f0-9]{64}$/u.test(Redacted.value(key)) ||
+      Redacted.value(relay).trim().length < 32 ||
+      Redacted.value(relay) === Redacted.value(key) ||
+      (mode !== "0" && mode !== "1")
+    )
+      return yield* Effect.die(new Error("Invalid browser endpoint, secrets or partition mode."));
+    const turnHost = Option.getOrUndefined(
+      yield* Config.NonEmptyString("BROWSER_TURN_HOST").pipe(Config.option),
+    );
+    const turnSecret = Option.getOrUndefined(
+      yield* Config.Redacted("BROWSER_TURN_SECRET").pipe(Config.option),
+    );
+    if (
+      (turnHost === undefined) !== (turnSecret === undefined) ||
+      (turnHost && !/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/u.test(turnHost)) ||
+      (turnSecret && Redacted.value(turnSecret).length < 32)
+    )
+      return yield* Effect.die(
+        new Error("Configure the TURN hostname and shared secret together."),
+      );
+    const snapshots = yield* Cloudflare.R2.Bucket("Snapshots", {
+      name: "executor-browser-snapshots",
+      forceDestroy: false,
+    }).pipe(retain());
+    const tenants = yield* Config.Redacted("BROWSER_TENANTS").pipe(Config.option);
+    const browse = Cloudflare.Container("browse", {
+      schedulingPolicy: "durable_object",
+      context: "../../../../packages/browser",
+      dockerfile: "Dockerfile",
+    });
+    yield* Cloudflare.Worker("Browser", {
+      name: "executor-browser",
+      main: "./worker.ts",
+      compatibility: { date: "2026-12-01", flags: ["global_fetch_strictly_public"] },
+      workersDev: false,
+      domain: url.hostname,
+      env: {
+        BROWSERS: Cloudflare.DurableObject("OrganizationBrowser", { containers: [browse] }),
+        SNAPSHOTS: snapshots,
+        BROWSER_ORIGIN: url.origin,
+        ...(turnHost && turnSecret
+          ? { BROWSER_TURN_HOST: turnHost, BROWSER_TURN_SECRET: turnSecret }
+          : {}),
+        BROWSER_PARTITION_PROXIES: mode,
+        BROWSER_SNAPSHOT_KEY: key,
+        EXECUTOR_BROWSER_SECRET: relay,
+        ...(Option.isSome(tenants) ? { BROWSER_TENANTS: tenants.value } : {}),
+      },
+    });
+    return { origin: url.origin };
+  }),
+);

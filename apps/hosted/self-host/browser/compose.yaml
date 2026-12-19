@@ -1,0 +1,27 @@
+services:
+  server:
+    environment:
+      EXECUTOR_BROWSER_URL: http://127.0.0.1:8789/mcp
+      EXECUTOR_BROWSER_SECRET: ${EXECUTOR_BROWSER_SECRET:?Set a browser relay secret}
+  browser:
+    build:
+      context: ../../../packages/browser
+    platform: linux/amd64
+    network_mode: service:server
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - seccomp=${EXECUTOR_BROWSER_SECCOMP:?Set the absolute path to the browser seccomp profile}
+    shm_size: 1gb
+    stop_grace_period: 45s
+    environment:
+      PORT: 8789
+      BROWSER_SELF_HOST: "1"
+      BROWSER_STATE_DIR: /srv/browser/state
+      BROWSER_PARTITION_PROXIES: ${BROWSER_PARTITION_PROXIES:-0}
+      EXECUTOR_BROWSER_SECRET: ${EXECUTOR_BROWSER_SECRET:?Set a browser relay secret}
+      BROWSER_SNAPSHOT_KEY: ${BROWSER_SNAPSHOT_KEY:?Set a persistent browser snapshot key}
+    volumes:
+      - browser-state:/srv/browser/state
+volumes:
+  browser-state:

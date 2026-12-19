@@ -4307,6 +4307,7 @@
 @executor-js/sdk  HostContext.accounts{1}.app: object
 @executor-js/sdk  HostContext.accounts{1}.app[string]: {1}
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1: ReadonlyArray<{1}>
+@executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.browserOwner?: string | undefined
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.fields: JsonObject
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.generation?: number | undefined
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.id: string & Brand<"acc">
@@ -8460,6 +8461,8 @@
 @executor-js/sdk  appsPlatformSetting  value: "EXECUTOR_APPS_PLATFORM"
 @executor-js/sdk  boundBuildMessage  const
 @executor-js/sdk  boundBuildMessage  signature: (message: string) => string
+@executor-js/sdk  browserSite  const
+@executor-js/sdk  browserSite  signature: (definition: ProviderDefinition) => string | undefined
 @executor-js/sdk  builtPageSourcePrefix  const
 @executor-js/sdk  builtPageSourcePrefix  value: "ui/dist/"
 @executor-js/sdk  callFailurePresentation  const
@@ -8699,6 +8702,8 @@
 @executor-js/sdk  inlineBytes  signature: (file: SourceBinaryFile | SourceTextFile) => Uint8Array<ArrayBufferLike>
 @executor-js/sdk  invocationEntries  const
 @executor-js/sdk  invocationEntries  signature: (accounts: AppAccounts) => ReadonlyArray<readonly [string, ReadonlyArray<string & Brand<"acc">>]>
+@executor-js/sdk  isBrowserProfile  const
+@executor-js/sdk  isBrowserProfile  signature: (app: string, definition: ProviderDefinition) => boolean
 @executor-js/sdk  isDeployed  const
 @executor-js/sdk  isDeployed  signature: (app: ActiveFields) => boolean
 @executor-js/sdk  isFirstPartyAttempt  const

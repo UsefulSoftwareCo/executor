@@ -717,6 +717,9 @@ func serve(mode string) error {
 	// environment, never in the configuration file. Handles sealed under the constant earlier
 	// images used are refused after the upgrade; apps get new ones on their next invocation.
 	command.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + temporary, "EXECUTOR_CREDENTIAL_HANDLE_SECRET=" + credentialHandleSecret(values["EXECUTOR_ENCRYPTION_KEY"])}
+	for _, name := range []string{"EXECUTOR_BROWSER_URL", "EXECUTOR_BROWSER_SECRET"} {
+		command.Env = append(command.Env, name+"="+values[name])
+	}
 	for _, name := range []string{"SSL_CERT_FILE", "SSL_CERT_DIR"} {
 		if value := os.Getenv(name); value != "" {
 			command.Env = append(command.Env, name+"="+value)

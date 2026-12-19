@@ -562,6 +562,9 @@ POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/conne
 POST /api/organizations/:organization/apps/:app/activate  anonymous: rejected 403 Forbidden
 POST /api/organizations/:organization/apps/:app/activate  endpoint apps.activate
 POST /api/organizations/:organization/apps/:app/activate  router middleware layers 7
+POST /api/organizations/:organization/apps/:app/browser/:action  anonymous: rejected 403 Forbidden
+POST /api/organizations/:organization/apps/:app/browser/:action  endpoint appUi.browser
+POST /api/organizations/:organization/apps/:app/browser/:action  router middleware layers 7
 POST /api/organizations/:organization/apps/:app/commits  anonymous: rejected 403 Forbidden
 POST /api/organizations/:organization/apps/:app/commits  endpoint appManagement.commit
 POST /api/organizations/:organization/apps/:app/commits  router middleware layers 7

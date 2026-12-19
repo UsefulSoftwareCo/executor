@@ -4,12 +4,12 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 
 | Surface         | Behaviors | With a journey | Blocked | Without |
 | --------------- | --------- | -------------- | ------- | ------- |
-| `local-web`     | 140       | 109            | 25      | 6       |
-| `cloud-web`     | 229       | 133            | 91      | 5       |
-| `self-host-web` | 201       | 118            | 78      | 5       |
-| `local-api`     | 34        | 19             | 7       | 8       |
-| `cloud-api`     | 46        | 22             | 8       | 16      |
-| `self-host-api` | 30        | 20             | 6       | 4       |
+| `local-web`     | 142       | 109            | 27      | 6       |
+| `cloud-web`     | 230       | 133            | 92      | 5       |
+| `self-host-web` | 202       | 118            | 79      | 5       |
+| `local-api`     | 36        | 19             | 9       | 8       |
+| `cloud-api`     | 47        | 22             | 9       | 16      |
+| `self-host-api` | 31        | 20             | 7       | 4       |
 | `desktop`       | 39        | 0              | 5       | 34      |
 | `cli`           | 80        | 62             | 13      | 5       |
 | `mcp`           | 30        | 26             | 2       | 2       |
@@ -65,10 +65,12 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.add-from-mcp-server/create-from-url` (works): journey `add-from-mcp-server.from-url`
 - `apps.add-from-mcp-server/invalid-url-refused` (refuses): journey `add-from-mcp-server.invalid-url`
 - `apps.add-from-mcp-server/server-sign-in` (works): journey `add-from-mcp-server.sign-in`
+- `apps.app-page/multiple-tabs` (works): blocked: The web lab needs concurrent dashboard tabs sharing one Chromium HTTP/1.1 connection pool and a way to keep their live streams active while navigating another tab.
 - `apps.app-page/no-version-yet` (works): journey `app-page.no-version`
 - `apps.app-page/overview` (works): journey `app-page.overview`
 - `apps.app-page/unknown-app` (refuses): journey `app-page.unknown`
 - `apps.app-ui/ended-sign-in` (refuses): journey `open-app.ended-local`
+- `apps.app-ui/managed-viewer` (works): blocked: The web lab cannot provision the signed Executor Browse binary and its isolated interactive identity for a paired dashboard.
 - `apps.app-ui/not-deployed` (refuses): blocked: map and product disagree: in a browser on Local, an app whose active version has no ui/ page shows no Open app and says nothing; the app page passes This app's active version has no page. only as the reason on the desktop app's disabled Open app button (DesktopAppActions in packages/ui/src/implementation/dashboard/desktop-app.tsx), which a browser without the desktop app never draws
 - `apps.app-ui/open-page` (works): journey `open-app.open-local`
 - `apps.app-ui/page-follows-deploys` (works): blocked: needs a signal for when an open app page has taken a deploy: the page learns of a new version only from a push on /_executor/version and then reloads itself, and no settle mark covers that push, so a journey can only wait for the new version's own text, and a change that stops the push leaves it waiting until the driver's hang detection instead of showing a different page
@@ -224,6 +226,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.app-page/unknown-app` (refuses): blocked: map and product disagree: a member denied access to a private app sees Organization access denied in the hosted-app-access journey, while the map expects an app they cannot use to appear missing
 - `apps.app-ui/domain-being-prepared` (fails): blocked: needs control of Cloud's app domain while it is still being prepared; the lab's Cloud has no stand-in for the step that prepares an app's domain
 - `apps.app-ui/ended-sign-in` (refuses): journey `open-app.ended-cloud`
+- `apps.app-ui/managed-viewer` (works): blocked: The cloud lab cannot provision a user-bound viewer grant with a running Browse Container and private R2 session storage.
 - `apps.app-ui/not-deployed` (refuses): blocked: map and product disagree: in a browser on Cloud and self-host, an app with no active version, or whose active version has no ui/ page, shows no Open app and says nothing; OpenAppAction (apps/hosted/web/src/implementation/pages/app-sign-in.tsx) passes Deploy this app before opening its page. and This app's active version has no page. only as the reason on the desktop app's disabled Open app button (DesktopAppActions in packages/ui/src/implementation/dashboard/desktop-app.tsx), which a browser without the desktop app never draws
 - `apps.app-ui/open-page` (works): journey `open-app.open-cloud`
 - `apps.app-ui/page-follows-deploys` (works): blocked: needs a signal for when an open app page has taken a deploy: the page learns of a new version only from a push on /_executor/version and then reloads itself, and no settle mark covers that push, so a journey can only wait for the new version's own text, and a change that stops the push leaves it waiting until the driver's hang detection instead of showing a different page
@@ -455,6 +458,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.app-page/source-hidden-without-access` (refuses): journey `hosted-app.hidden-self-host`
 - `apps.app-page/unknown-app` (refuses): blocked: map and product disagree: a member denied access to a private app sees Organization access denied in the hosted-app-access journey, while the map expects an app they cannot use to appear missing
 - `apps.app-ui/ended-sign-in` (refuses): journey `open-app.ended-self-host`
+- `apps.app-ui/managed-viewer` (works): blocked: The self-host lab cannot start the optional browser container with Chromium namespace support for an interactive profile.
 - `apps.app-ui/no-app-domain` (refuses): blocked: needs a self-host server on an origin that is not localhost and has no EXECUTOR_APP_UI_BASE_URL; the journeys serve self-host on localhost, where it always derives an app domain
 - `apps.app-ui/not-deployed` (refuses): blocked: map and product disagree: in a browser on Cloud and self-host, an app with no active version, or whose active version has no ui/ page, shows no Open app and says nothing; OpenAppAction (apps/hosted/web/src/implementation/pages/app-sign-in.tsx) passes Deploy this app before opening its page. and This app's active version has no page. only as the reason on the desktop app's disabled Open app button (DesktopAppActions in packages/ui/src/implementation/dashboard/desktop-app.tsx), which a browser without the desktop app never draws
 - `apps.app-ui/open-page` (works): journey `open-app.open-self-host`
@@ -630,7 +634,9 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `skills.read-skills/api-read` (works): journey `api-runtime.skills-local`
 - `tools.browse-tools/api-list` (works): journey `api-runtime.tools-local`
 - `tools.find-and-call/api-call` (works): blocked: map and product disagree: the proof says the call is recorded like a call made over MCP, but Local keeps no record of tool calls a client can read (tool-call activity exists on Cloud and self-host only, and Local's dashboard has no activity page), so the API call's result can be shown but not the record the map names
+- `tools.find-and-call/browser-session` (works): blocked: The journey lab cannot yet provision an isolated Executor Browse companion with a scoped token and a headless Chromium identity.
 - `tools.find-and-call/call-result-undefined` (works): none
+- `tools.find-and-call/managed-browser-session` (works): blocked: The lab cannot provision the signed Executor Browse executable and an isolated managed grant for a deployed app.
 
 ## `cloud-api`: Executor Cloud HTTP API, called with a token
 
@@ -679,6 +685,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `skills.read-skills/api-read` (works): journey `api-runtime.skills-cloud`
 - `tools.browse-tools/api-list` (works): journey `api-runtime.tools-cloud`
 - `tools.find-and-call/api-call` (works): journey `api-runtime.call-cloud`
+- `tools.find-and-call/managed-browser-session` (works): blocked: The cloud lab lacks a Containers binding for the organization Durable Object and a private R2 browser snapshot bucket.
 - `tools.find-and-call/outbound-websocket` (works): none
 
 ## `self-host-api`: Self-hosted HTTP API, called with a token
@@ -713,6 +720,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `skills.read-skills/api-read` (works): journey `api-runtime.skills-self-host`
 - `tools.browse-tools/api-list` (works): journey `api-runtime.tools-self-host`
 - `tools.find-and-call/api-call` (works): journey `api-runtime.call-self-host`
+- `tools.find-and-call/managed-browser-session` (works): blocked: The self-host lab lacks the browser Compose overlay and persistent snapshot volume for testing isolation across organizations.
 
 ## `desktop`: Desktop app
 

@@ -406,14 +406,30 @@ export const makeInstalledApps = (options: {
         };
       });
 
-    const allowedNavigation = (server: string, origin: string, value: string) => {
+    const dashboardWindow = (current: Running) =>
+      connections.get(current.server)?.origin === current.origin;
+    const appDestination = (current: Running, path: string) => {
+      const destination = pathOn(current.origin, path);
+      if (dashboardWindow(current) && destination !== current.url) return null;
+      return destination;
+    };
+    const allowedNavigation = (
+      server: string,
+      target: Pick<Running, "url" | "origin">,
+      value: string,
+    ) => {
       const url = URL.parse(value);
       if (url === null) return false;
-      if (url.origin === origin) return true;
       const connection = connections.get(server);
+      if (target.origin === connection?.origin) return url.href === target.url;
+      if (url.origin === target.origin) return true;
       return connection !== undefined && url.origin === connection.origin && connection.allows(url);
     };
-    const guard = (contents: WebContents, server: string, origin: () => string) => {
+    const guard = (
+      contents: WebContents,
+      server: string,
+      target: Pick<Running, "url" | "origin">,
+    ) => {
       let gestureAt = 0;
       contents.on("input-event", (_event, input) => {
         if (gestureInputs.has(input.type)) gestureAt = Date.now();
@@ -429,12 +445,12 @@ export const makeInstalledApps = (options: {
         );
       };
       contents.on("will-navigate", (event) => {
-        if (allowedNavigation(server, origin(), event.url)) return;
+        if (allowedNavigation(server, target, event.url)) return;
         event.preventDefault();
         outside(event.url);
       });
       contents.on("will-redirect", (event) => {
-        if (!event.isMainFrame || allowedNavigation(server, origin(), event.url)) return;
+        if (!event.isMainFrame || allowedNavigation(server, target, event.url)) return;
         event.preventDefault();
       });
       contents.on("will-attach-webview", (event) => event.preventDefault());
@@ -465,7 +481,7 @@ export const makeInstalledApps = (options: {
         ),
         (window) =>
           Effect.gen(function* () {
-            guard(window.webContents, connection.server, () => target.origin);
+            guard(window.webContents, connection.server, target);
             yield* Effect.tryPromise(() => window.loadURL(target.url)).pipe(
               Effect.timeout("20 seconds"),
               Effect.ignore,
@@ -1067,7 +1083,7 @@ export const makeInstalledApps = (options: {
       current.popover = popover;
       popover.on("page-title-updated", (event) => event.preventDefault());
       own(current, popover.webContents);
-      guard(popover.webContents, current.server, () => current.origin);
+      guard(popover.webContents, current.server, current);
       popover.webContents.on("render-process-gone", (_event, details) =>
         crashed(current, popover, details),
       );
@@ -1127,7 +1143,7 @@ export const makeInstalledApps = (options: {
 
     const appWindowChrome = (current: Running, window: BrowserWindow) => {
       own(current, window.webContents);
-      guard(window.webContents, current.server, () => current.origin);
+      guard(window.webContents, current.server, current);
       window.webContents.on("render-process-gone", (_event, details) =>
         crashed(current, window, details),
       );
@@ -1377,7 +1393,7 @@ export const makeInstalledApps = (options: {
             Object.assign(current, details);
             running.set(key, current);
             const destination =
-              target.path === undefined ? undefined : pathOn(current.origin, target.path);
+              target.path === undefined ? undefined : appDestination(current, target.path);
             if (destination === null) return yield* new DesktopUnavailable();
             const window = current.window;
             if (window === undefined || window.isDestroyed())
@@ -1593,7 +1609,7 @@ export const makeInstalledApps = (options: {
             ...(path === undefined ? {} : { path }),
           }),
         );
-      const destination = path === undefined ? undefined : pathOn(current.origin, path);
+      const destination = path === undefined ? undefined : appDestination(current, path);
       if (destination === null) return;
       if (destination !== undefined) navigate(window, destination);
       bringForward(window);
@@ -1960,6 +1976,7 @@ export const makeInstalledApps = (options: {
       const frame = event.senderFrame;
       if (
         current === undefined ||
+        dashboardWindow(current) ||
         frame === null ||
         frame.parent !== null ||
         frame.origin !== current.origin
@@ -2325,6 +2342,7 @@ export const makeInstalledApps = (options: {
       const current = ownerOf(contents);
       return (
         current !== undefined &&
+        !dashboardWindow(current) &&
         URL.parse(requestingOrigin)?.origin === current.origin &&
         URL.parse(details.requestingUrl ?? "")?.origin === current.origin &&
         URL.parse(contents.getURL())?.origin === current.origin &&
@@ -2345,6 +2363,7 @@ export const makeInstalledApps = (options: {
       const current = ownerOf(contents);
       if (
         current === undefined ||
+        dashboardWindow(current) ||
         !details.isMainFrame ||
         URL.parse(details.requestingUrl)?.origin !== current.origin
       )
@@ -2382,6 +2401,7 @@ export const makeInstalledApps = (options: {
       if (
         frame === null ||
         current === undefined ||
+        dashboardWindow(current) ||
         frame.parent !== null ||
         frame.origin !== current.origin ||
         !request.audioRequested ||

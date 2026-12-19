@@ -21,6 +21,7 @@ import { Route as DashboardInventorySplatRouteImport } from './routes/_dashboard
 import { Route as DashboardApprovalsIndexRouteImport } from './routes/_dashboard.approvals.index'
 import { Route as DashboardApprovalsRunIdRouteImport } from './routes/_dashboard.approvals.$runId'
 import { Route as DashboardConnectionsConnectionIdRouteImport } from './routes/_dashboard.connections_.$connectionId'
+import { Route as AppsAppIdBrowserRouteImport } from './routes/apps.$appId.browser'
 import { Route as McpApproveRequestIdRouteImport } from './routes/mcp.approve.$requestId'
 import { Route as DashboardInventoryAccountsIndexRouteImport } from './routes/_dashboard._inventory.accounts.index'
 import { Route as DashboardInventoryAppsIndexRouteImport } from './routes/_dashboard._inventory.apps.index'
@@ -91,6 +92,11 @@ const DashboardConnectionsConnectionIdRoute =
     path: '/connections/$connectionId',
     getParentRoute: () => DashboardRoute,
   } as any)
+const AppsAppIdBrowserRoute = AppsAppIdBrowserRouteImport.update({
+  id: '/apps/$appId/browser',
+  path: '/apps/$appId/browser',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const McpApproveRequestIdRoute = McpApproveRequestIdRouteImport.update({
   id: '/mcp/approve/$requestId',
   path: '/mcp/approve/$requestId',
@@ -155,6 +161,7 @@ export interface FileRoutesByFullPath {
   '/$': typeof DashboardInventorySplatRoute
   '/approvals/$runId': typeof DashboardApprovalsRunIdRoute
   '/connections/$connectionId': typeof DashboardConnectionsConnectionIdRoute
+  '/apps/$appId/browser': typeof AppsAppIdBrowserRoute
   '/mcp/approve/$requestId': typeof McpApproveRequestIdRoute
   '/approvals/': typeof DashboardApprovalsIndexRoute
   '/apps/$appId': typeof DashboardInventoryAppsAppIdRoute
@@ -176,6 +183,7 @@ export interface FileRoutesByTo {
   '/$': typeof DashboardInventorySplatRoute
   '/approvals/$runId': typeof DashboardApprovalsRunIdRoute
   '/connections/$connectionId': typeof DashboardConnectionsConnectionIdRoute
+  '/apps/$appId/browser': typeof AppsAppIdBrowserRoute
   '/mcp/approve/$requestId': typeof McpApproveRequestIdRoute
   '/approvals': typeof DashboardApprovalsIndexRoute
   '/apps/$appId': typeof DashboardInventoryAppsAppIdRoute
@@ -199,6 +207,7 @@ export interface FileRoutesById {
   '/_dashboard/_inventory/$': typeof DashboardInventorySplatRoute
   '/_dashboard/approvals/$runId': typeof DashboardApprovalsRunIdRoute
   '/_dashboard/connections_/$connectionId': typeof DashboardConnectionsConnectionIdRoute
+  '/apps/$appId/browser': typeof AppsAppIdBrowserRoute
   '/mcp/approve/$requestId': typeof McpApproveRequestIdRoute
   '/_dashboard/_inventory/': typeof DashboardInventoryIndexRoute
   '/_dashboard/approvals/': typeof DashboardApprovalsIndexRoute
@@ -223,6 +232,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/approvals/$runId'
     | '/connections/$connectionId'
+    | '/apps/$appId/browser'
     | '/mcp/approve/$requestId'
     | '/approvals/'
     | '/apps/$appId'
@@ -244,6 +254,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/approvals/$runId'
     | '/connections/$connectionId'
+    | '/apps/$appId/browser'
     | '/mcp/approve/$requestId'
     | '/approvals'
     | '/apps/$appId'
@@ -266,6 +277,7 @@ export interface FileRouteTypes {
     | '/_dashboard/_inventory/$'
     | '/_dashboard/approvals/$runId'
     | '/_dashboard/connections_/$connectionId'
+    | '/apps/$appId/browser'
     | '/mcp/approve/$requestId'
     | '/_dashboard/_inventory/'
     | '/_dashboard/approvals/'
@@ -284,6 +296,7 @@ export interface RootRouteChildren {
   AppAuthRoute: typeof AppAuthRoute
   AccountConnectConnectionIdRoute: typeof AccountConnectConnectionIdRoute
   McpAuthorizeRoute: typeof McpAuthorizeRoute
+  AppsAppIdBrowserRoute: typeof AppsAppIdBrowserRoute
   McpApproveRequestIdRoute: typeof McpApproveRequestIdRoute
 }
 
@@ -372,6 +385,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/connections/$connectionId'
       preLoaderRoute: typeof DashboardConnectionsConnectionIdRouteImport
       parentRoute: typeof DashboardRoute
+    }
+    '/apps/$appId/browser': {
+      id: '/apps/$appId/browser'
+      path: '/apps/$appId/browser'
+      fullPath: '/apps/$appId/browser'
+      preLoaderRoute: typeof AppsAppIdBrowserRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/mcp/approve/$requestId': {
       id: '/mcp/approve/$requestId'
@@ -498,6 +518,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppAuthRoute: AppAuthRoute,
   AccountConnectConnectionIdRoute: AccountConnectConnectionIdRoute,
   McpAuthorizeRoute: McpAuthorizeRoute,
+  AppsAppIdBrowserRoute: AppsAppIdBrowserRoute,
   McpApproveRequestIdRoute: McpApproveRequestIdRoute,
 }
 export const routeTree = rootRouteImport

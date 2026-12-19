@@ -1,0 +1,448 @@
+import type { ServerResponse } from "node:http";
+import { tabAudio } from "./audio.ts";
+import { liveStream } from "./stream.ts";
+import { inspect, inspections } from "./inspection.ts";
+import { primitive } from "./primitives.ts";
+import { observe, requestJson, RequestDeadlineExceeded } from "./network.ts";
+import { interactive, viewport } from "./interactive.ts";
+import { randomUUID } from "node:crypto";
+import type { BrowserContext, Page } from "playwright";
+import type { createRuntime } from "./runtime.ts";
+import { digest, type snapshots } from "./state.ts";
+import type { Grant } from "./policy.ts";
+
+interface Active {
+  context: BrowserContext;
+  tab?: {
+    page: Page;
+    detail?: Awaited<ReturnType<typeof inspect>>;
+    network?: ReturnType<typeof observe>;
+    id: string;
+    expires: number;
+    origin: string;
+    viewer?: {
+      owner: string;
+      deadline: number;
+      audio: Awaited<ReturnType<typeof tabAudio>>;
+      stream?: ReturnType<typeof liveStream>;
+      controller: Awaited<ReturnType<typeof interactive>>;
+    };
+  };
+}
+const metadata = { target: "headless", vaultId: "managed" };
+const allowed = (value: string, origins: readonly string[]) => {
+  const url = URL.parse(value);
+  return (
+    url &&
+    !url.username &&
+    !url.password &&
+    url.protocol === "https:" &&
+    origins.includes(url.origin)
+  );
+};
+export class ProfileBusy extends Error {}
+export class ViewerEnded extends Error {}
+class DeadlineExceeded extends Error {}
+const bounded = async <T>(promise: Promise<T>, ms: number) => {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new DeadlineExceeded("Browser deadline exceeded")), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+export const sessions = (
+  runtime: ReturnType<typeof createRuntime>,
+  store: ReturnType<typeof snapshots>,
+  options: {
+    turn?: import("./turn.ts").TurnEndpoint;
+    localPeer?: boolean;
+    organization: string;
+    maxContexts: number;
+    tabMs: number;
+  },
+) => {
+  const active = new Map<string, Active>();
+  const busy = new Set<string>();
+  const queue = new Map<string, Promise<void>>();
+  let stopped = false;
+  const approvals = inspections();
+  const pending = new Set<Promise<unknown>>();
+  const track = <T>(operation: Promise<T>) => {
+    pending.add(operation);
+    return operation.finally(() => pending.delete(operation));
+  };
+  const discard = async (key: string, save = false) => {
+    const entry = active.get(key);
+    active.delete(key);
+    entry?.tab?.detail?.close();
+    entry?.tab?.network?.close();
+    entry?.tab?.viewer?.stream?.close();
+    if (entry?.tab?.viewer) await entry.tab.viewer.controller.close().catch(() => undefined);
+    if (entry) await runtime.release(key, save);
+  };
+  const retire = async (key: string, entry: Active, drain = false) => {
+    busy.add(key);
+    try {
+      await discard(key, drain || !!entry.tab?.viewer);
+    } finally {
+      busy.delete(key);
+    }
+  };
+  const reaper = setInterval(
+    () => {
+      for (const [key, entry] of active) {
+        if (!busy.has(key) && entry.tab && entry.tab.expires <= Date.now())
+          void track(retire(key, entry)).catch(() =>
+            console.error("Browser profile retirement failed"),
+          );
+      }
+    },
+    Math.min(10000, options.tabMs),
+  );
+  reaper.unref();
+
+  const profileKey = (grant: Grant) =>
+    digest(
+      JSON.stringify([
+        options.organization,
+        grant.app,
+        grant.identity,
+        [...grant.origins].sort(),
+        ...(grant.imageOrigins?.length ? [[...grant.imageOrigins].sort()] : []),
+        ...(grant.declared ? [grant.startUrl, grant.realtime] : []),
+        ...(grant.viewerUser ? [grant.viewerUser] : []),
+      ]),
+    );
+  const invoke = async (
+    grant: Grant,
+    method: string,
+    args: Readonly<Record<string, unknown>>,
+    owner?: string,
+  ) => {
+    const key = profileKey(grant);
+    if (stopped || grant.expiresAt <= Date.now()) throw new Error("Unavailable");
+    if (busy.has(key)) throw new ProfileBusy("Unavailable");
+    if (args.identity !== "managed" || args.target !== "headless") throw new Error("Invalid scope");
+    if (
+      method === "browser_request_inspection" &&
+      !owner &&
+      grant.startUrl &&
+      args.url === grant.startUrl
+    )
+      return { ...metadata, tabId: "", ...approvals.request(key, args.scope) };
+    busy.add(key);
+    try {
+      let entry = active.get(key);
+      if (entry?.context.isClosed() || entry?.tab?.page.isClosed()) {
+        await discard(key);
+        entry = undefined;
+      }
+      if (method === "browser_open_tab") {
+        const address = args.url;
+        if (typeof address !== "string" || !allowed(address, grant.origins))
+          throw new Error("Denied");
+        const existing = entry?.tab;
+        if (existing) {
+          const viewer = existing.viewer;
+          if (!owner || !viewer || viewer.owner !== owner) throw new ProfileBusy("Denied");
+          if (viewer.deadline <= Date.now() || existing.expires <= Date.now()) {
+            await discard(key, true);
+            entry = undefined;
+          } else {
+            if (!allowed(existing.page.url(), [existing.origin])) throw new Error("Origin changed");
+            // external: pagehide can deliver a keepalive close after the next window opens.
+            viewer.stream?.close();
+            existing.id = randomUUID();
+            existing.expires = Math.min(
+              viewer.deadline,
+              grant.expiresAt,
+              Date.now() + options.tabMs,
+            );
+            return { ...metadata, tabId: existing.id, url: existing.page.url() };
+          }
+        }
+        if (
+          args.inspection !== undefined &&
+          (owner || args.observeNetwork !== true || address !== grant.startUrl)
+        )
+          throw new Error("Invalid inspection scope");
+        const inspection = approvals.consume(key, args.inspection);
+        if (!entry) {
+          const pending = [...busy].filter((id) => !active.has(id)).length;
+          if (active.size + pending > options.maxContexts) throw new Error("Capacity");
+          const context = await runtime.open(
+            key,
+            grant.origins,
+            store,
+            grant.realtime === true,
+            grant.imageOrigins,
+          );
+          entry = { context };
+          active.set(key, entry);
+        }
+        try {
+          const page = await runtime.page(key);
+          const origin = new URL(address).origin;
+          const network =
+            !owner && args.observeNetwork === true ? observe(page, origin) : undefined;
+          const detail = inspection ? await inspect(page, origin, inspection) : undefined;
+          const size = viewport(args.width, args.height);
+          const audio = owner ? await tabAudio(page) : undefined;
+          if (owner) await page.setViewportSize(size);
+          const response = await page.goto(address, {
+            waitUntil: "domcontentloaded",
+            timeout: 15000,
+          });
+          if (
+            !response ||
+            (!owner && !response.ok()) ||
+            !allowed(page.url(), [new URL(address).origin]) ||
+            grant.expiresAt <= Date.now()
+          )
+            throw new Error("Unexpected origin");
+          network?.ready();
+          const id = randomUUID();
+          const viewer =
+            owner && audio
+              ? {
+                  owner,
+                  audio,
+                  deadline: Math.min(Date.now() + 1800000, grant.expiresAt),
+                  controller: interactive(page, size),
+                }
+              : undefined;
+          entry.tab = {
+            page,
+            ...(viewer ? { viewer } : {}),
+            id,
+            origin,
+            ...(network ? { network } : {}),
+            ...(detail ? { detail } : {}),
+            expires: Math.min(grant.expiresAt, Date.now() + options.tabMs),
+          };
+          return { ...metadata, tabId: id, url: page.url() };
+        } catch (error) {
+          await discard(key);
+          throw error;
+        }
+      }
+      const tab = entry?.tab;
+      if (
+        !entry ||
+        !tab ||
+        tab.viewer?.owner !== owner ||
+        tab.id !== args.tabId ||
+        tab.expires <= Date.now()
+      )
+        throw new ViewerEnded("Unknown tab");
+      const tabId = tab.id;
+      if (method === "browser_close_tab") {
+        try {
+          tab.detail?.close();
+          tab.network?.close();
+          tab.viewer?.stream?.close();
+          if (tab.viewer) await bounded(tab.viewer.controller.close(), 2000);
+          await bounded(tab.page.close(), 2000);
+          active.delete(key);
+          await runtime.release(key, true);
+          return { ...metadata, tabId, ok: true };
+        } catch (error) {
+          await discard(key);
+          throw error;
+        }
+      }
+      if (!allowed(tab.page.url(), [tab.origin])) throw new Error("Origin changed");
+      if (tab.viewer) {
+        tab.expires = Math.min(tab.viewer.deadline, Date.now() + options.tabMs);
+        if (method === "signal") {
+          if (!tab.viewer.stream) throw new ViewerEnded("Unknown stream");
+          tab.viewer.stream.signal(args.answer);
+          return { ...metadata, tabId };
+        }
+        if (method === "frame" || method === "stream") {
+          const viewer = tab.viewer;
+          const size = viewport(args.width, args.height);
+          if (viewer.controller.width !== size.width || viewer.controller.height !== size.height) {
+            viewer.stream?.close();
+            await viewer.controller.close();
+            viewer.controller = interactive(tab.page, size);
+          }
+          if (method === "stream") {
+            viewer.stream?.close();
+            return { ...metadata, tabId };
+          }
+          const frame = await bounded(viewer.controller.frame(), 5000);
+          if (frame.image.length > 2 * 1024 * 1024 || !allowed(frame.url, [tab.origin]))
+            throw new Error("Origin changed");
+          return { ...frame, saveFailed: false, url: tab.origin, tabId };
+        }
+        if (method !== "input") throw new Error("Unavailable");
+        await bounded(tab.viewer.controller.input(args.event), 10000);
+        return { tabId };
+      }
+      if (method === "browser_action") {
+        const run = async () => {
+          switch (args.action) {
+            case "network":
+              if (!tab.network) throw new Error("Network observation disabled");
+              await tab.network.settle();
+              return {
+                ...tab.network.list(),
+                ...(tab.detail ? { detail: await tab.detail.read() } : {}),
+              };
+            case "fetch":
+              return requestJson(tab.page, tab.origin, args, tab.expires);
+            case "goto": {
+              if (typeof args.url !== "string" || !allowed(args.url, [tab.origin]))
+                throw new Error("Unexpected origin");
+              const response = await tab.page.goto(args.url, {
+                waitUntil: "domcontentloaded",
+                timeout: 9000,
+              });
+              if (response && !response.ok()) throw new Error("Navigation failed");
+              return true;
+            }
+            default:
+              return primitive(tab.page, tab.origin, args);
+          }
+        };
+        try {
+          const limit = args.action === "fetch" ? 12000 : 10000;
+          const operation =
+            tab.network && args.action !== "network" ? tab.network.action(args, run) : run();
+          const value = await bounded(operation, Math.min(limit, tab.expires - Date.now()));
+          if (!allowed(tab.page.url(), [tab.origin]) || tab.expires <= Date.now())
+            throw new Error("Expired or changed origin");
+          return { ...metadata, tabId, ok: true, value };
+        } catch (error) {
+          if (
+            error instanceof DeadlineExceeded ||
+            error instanceof RequestDeadlineExceeded ||
+            tab.page.isClosed() ||
+            !allowed(tab.page.url(), [tab.origin])
+          )
+            await discard(key);
+          throw error;
+        }
+      }
+      if (method !== "browser_eval" || typeof args.expression !== "string")
+        throw new Error("Denied");
+      try {
+        const value: unknown = await bounded(
+          tab.page.evaluate(args.expression),
+          Math.min(10000, tab.expires - Date.now()),
+        );
+        if (!allowed(tab.page.url(), [tab.origin])) throw new Error("Unexpected origin");
+        return { ...metadata, tabId, value };
+      } catch (error) {
+        await discard(key);
+        throw error;
+      }
+    } finally {
+      busy.delete(key);
+    }
+  };
+  return {
+    invoke: (grant: Grant, method: string, args: Readonly<Record<string, unknown>>) =>
+      track(invoke(grant, method, args)),
+    async view(
+      grant: Grant,
+      owner: string,
+      action: string,
+      args: Readonly<Record<string, unknown>>,
+      response?: ServerResponse,
+    ) {
+      if (!grant.startUrl || !owner) throw new Error("No viewer");
+      const origin = new URL(grant.startUrl).origin;
+      if (action === "open") {
+        const review = approvals.review(profileKey(grant), args.decision);
+        if (review) return { ...review, origin };
+      }
+      const method =
+        action === "open" ? "browser_open_tab" : action === "close" ? "browser_close_tab" : action;
+      const prior = queue.get(owner) ?? Promise.resolve();
+      const request = prior.then(() =>
+        invoke(
+          grant,
+          method,
+          {
+            identity: "managed",
+            target: "headless",
+            url: grant.startUrl,
+            tabId: args.session,
+            event: args.event,
+            answer: args.answer,
+            width: args.width,
+            height: args.height,
+          },
+          owner,
+        ),
+      );
+      const tail = request.then(
+        () => undefined,
+        () => undefined,
+      );
+      queue.set(owner, tail);
+      const result = await request.finally(() => {
+        if (queue.get(owner) === tail) queue.delete(owner);
+      });
+      if (action === "stream" && response) {
+        const key = profileKey(grant);
+        const tab = active.get(key)?.tab;
+        const viewer = tab?.viewer;
+        if (
+          !tab ||
+          !viewer ||
+          viewer.owner !== owner ||
+          tab.id !== args.session ||
+          response.destroyed
+        )
+          throw new ViewerEnded("Unknown tab");
+        const valid = () =>
+          !stopped &&
+          active.get(key)?.tab === tab &&
+          tab.id === args.session &&
+          !tab.page.isClosed() &&
+          tab.expires > Date.now() &&
+          !!allowed(tab.page.url(), [tab.origin]);
+        viewer.stream = liveStream(
+          response,
+          viewer.controller,
+          viewer.audio,
+          valid,
+          (event) => this.view(grant, owner, "input", { session: args.session, event }),
+          args.rtc === true ? (options.turn ?? options.localPeer ?? false) : false,
+        );
+        return {};
+      }
+      if (action === "open") return { session: result.tabId, origin };
+      if ("image" in result)
+        return {
+          saveFailed: result.saveFailed,
+          image: result.image,
+          width: result.width,
+          height: result.height,
+          url: result.url,
+        };
+      return {};
+    },
+    async close() {
+      clearInterval(reaper);
+      stopped = true;
+      await Promise.allSettled([...queue.values(), ...pending]);
+      const results = await Promise.allSettled(
+        [...active].map(([key, entry]) => retire(key, entry, true)),
+      );
+      await runtime.close();
+      if (results.some((result) => result.status === "rejected"))
+        throw new Error("Browser drain failed");
+    },
+  };
+};

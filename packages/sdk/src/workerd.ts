@@ -42,3 +42,4 @@ export {
   outboundGroupHeader,
 } from "./implementation/app-network.ts";
 export { HostApiCheck } from "./contracts/host-api.ts";
+export { managedBrowserSettings, type ManagedBrowser } from "./implementation/managed-browser.ts";

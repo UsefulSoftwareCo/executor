@@ -9,6 +9,7 @@ import {
   credentialFetch,
   credentialKey,
   HostApiCheck,
+  type ManagedBrowser,
   NetworkUnreachable,
   networkUnreachableResponse,
   outboundGroupHeader,
@@ -17,6 +18,7 @@ import { type AppEgressFailed, egressFailure } from "../implementation/app-egres
 import { type RelayObjects, relayed, relayScript } from "../implementation/app-outbound-relay.ts";
 import { appOutboundRoutes, type Sent } from "../implementation/app-outbound-routes.ts";
 import { cloudSentry, reportCloudFailure } from "../implementation/error-reporting.ts";
+import { browserSettings } from "./managed-browser.ts";
 import { platformObservability } from "./telemetry.ts";
 
 export const AppOutbound = Effect.gen(function* () {
@@ -109,6 +111,7 @@ export const appCredentialOutbound = Effect.gen(function* () {
       },
     ],
   });
+  const readBrowser = yield* browserSettings;
   const environment = yield* Cloudflare.WorkerEnvironment;
   const secret = yield* (yield* Random(credentialKeyId)).text;
   const derived: { secret?: string; key?: CryptoKey } = {};
@@ -143,6 +146,7 @@ export const appCredentialOutbound = Effect.gen(function* () {
           readonly relay: (slot: number, request: Request) => Promise<Response>;
         };
         readonly privateFetch: boolean;
+        readonly browser: ManagedBrowser | undefined;
       }
     | undefined;
   const resolveBindings = Effect.suspend(() => {
@@ -158,6 +162,7 @@ export const appCredentialOutbound = Effect.gen(function* () {
         environment.APPS_PRIVATE_FETCH,
       ).pipe(Effect.orDie);
       cachedBindings = {
+        browser: readBrowser(),
         transport: {
           direct: (request: Request) => network.fetch(request),
           relay: (slot: number, request: Request) => relayed(relay, slot, request),
@@ -201,7 +206,7 @@ export const appCredentialOutbound = Effect.gen(function* () {
           return yield* Effect.die("App request is not a Request");
         const group = received.headers.get(outboundGroupHeader);
         const source = group === null ? received : withoutGroup(received);
-        const { transport, privateFetch } = yield* resolveBindings;
+        const { transport, privateFetch, browser } = yield* resolveBindings;
         const sent: Array<Sent> = [];
         const send = (request: Request) => routes.send(group, request, transport, sent);
         const sealing = yield* key;
@@ -213,6 +218,7 @@ export const appCredentialOutbound = Effect.gen(function* () {
               ...(props.value.hostApi === undefined ? {} : { hostApi: props.value.hostApi }),
               key: sealing,
               egress: { refusePrivateAddresses: !privateFetch, selfOrigin: undefined },
+              ...(browser === undefined ? {} : { browser }),
               send: (request) =>
                 send(request).catch((error: unknown) => {
                   if (!source.signal.aborted) unsent = egressFailure("send", error);

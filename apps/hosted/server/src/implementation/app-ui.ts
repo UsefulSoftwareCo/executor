@@ -1,11 +1,14 @@
+import { viewerRequest, type ViewerSettings } from "./browser-viewer.ts";
 import { CurrentPolicy } from "../contracts/authorization.ts";
 import { NewFormatReturnPath } from "@executor-js/apps-host/contracts/return-path";
 import { CurrentUsage, recordUsage } from "../contracts/product-analytics.ts";
 import { fullAuthority } from "@executor-js/authorization";
 import { GroupDatabase } from "../contracts/groups.ts";
-import { requireAppAccess, requireAppUse } from "./resource-policy.ts";
+import { policyDatabase, requireAppAccess, requireAppUse } from "./resource-policy.ts";
 import { recordAuthFailure, recordCaller, recordCredential, refuse } from "./auth-telemetry.ts";
 import {
+  browserSite,
+  isBrowserProfile,
   AccountRequired,
   AccountNotFound,
   AccountSelectionInvalid,
@@ -74,6 +77,7 @@ import {
   type AppUiTarget,
 } from "../contracts/app-ui.ts";
 import {
+  CurrentPrincipal,
   BearerAuthentication,
   SessionAuthentication,
   CurrentUserId,
@@ -88,8 +92,8 @@ import {
   type OrganizationId,
   type OrganizationSlug,
 } from "../contracts/organization.ts";
-import { callerAccounts, stillLinked } from "./app-accounts.ts";
 import { hasSwitchedAccounts } from "./device-account-cookie.ts";
+import { appAccountReads, callerAccounts, stillLinked } from "./app-accounts.ts";
 import type { appAddresses } from "./app-addresses.ts";
 
 class CurrentAppUi extends Context.Service<
@@ -153,6 +157,7 @@ export const hostedAppUi = <R = never>(
   ) => Effect.Effect<"ready" | "pending" | "failed", UiFailed | AppUiAddressInvalid, R> = () =>
     Effect.succeed("ready"),
   appsHost?: HostedAppsHostUi,
+  viewerSettings?: () => ViewerSettings | undefined,
 ) => {
   const requestOrigin = Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
@@ -451,6 +456,87 @@ export const hostedAppUi = <R = never>(
               );
             });
           return yield* (appsHost === undefined ? todays : appsHost.icon(todays))(app);
+        }),
+      )
+      .handleRaw("browser", ({ params }) =>
+        Effect.gen(function* () {
+          const principal = yield* CurrentPrincipal;
+          const access = yield* CurrentOrganization;
+          const request = yield* HttpServerRequest.HttpServerRequest;
+          const browser = viewerSettings?.();
+          if (
+            !browser ||
+            principal.impersonatedBy ||
+            request.headers.authorization ||
+            request.headers.origin !== addresses.dashboardOrigin ||
+            request.headers["x-executor-viewer"] !== "1" ||
+            principal.userId !== (yield* CurrentUserId)
+          )
+            return yield* new OrganizationForbidden();
+          yield* requireAppAccess(params.app, "use");
+          const executor = yield* Effect.flatten(HostedExecutor);
+          const app = yield* executor.apps.get({ owner: access.owner, app: params.app });
+          if (!isDeployed(app) || isNewFormat(app))
+            return yield* new AppNotDeployed({ app: app.id });
+          const profile = request.headers["x-executor-profile"];
+          const requirements = app.requirements.accounts;
+          const shared = Object.values(requirements).some(
+            (r) =>
+              r.scope === "app" &&
+              r.cardinality === "many" &&
+              isBrowserProfile(app.id, r.definition),
+          );
+          const profiles = shared
+            ? (yield* appAccountReads(yield* policyDatabase, {
+                subject: principal.userId,
+                app: app.id,
+              })).app.flatMap(({ requirement, id, label, provider }) => {
+                const r = requirements[requirement];
+                return r &&
+                  r.cardinality === "many" &&
+                  isBrowserProfile(app.id, r.definition) &&
+                  r.scope === "app" &&
+                  r.provider === provider
+                  ? [{ id, label, site: browserSite(r.definition) }]
+                  : [];
+              })
+            : [];
+          if (params.action === "profiles")
+            return HttpServerResponse.jsonUnsafe(
+              { shared, profiles: profiles.map(({ id, label }) => ({ id, label })) },
+              { headers: { "cache-control": "no-store" } },
+            );
+          const selected = profiles.find((p) => p.id === profile);
+          if ((shared || profile !== undefined) && !selected)
+            return yield* new OrganizationForbidden();
+          const limit = 128 * 1024;
+          const bytes = yield* request.stream.pipe(
+            Stream.runFoldEffect(
+              () => ({ data: new Uint8Array(limit), length: 0 }),
+              (current, chunk) => {
+                const length = current.length + chunk.length;
+                if (length > limit) return Effect.fail("too large");
+                current.data.set(chunk, current.length);
+                return Effect.succeed({ data: current.data, length });
+              },
+            ),
+            Effect.option,
+          );
+          if (Option.isNone(bytes)) return HttpServerResponse.empty({ status: 413 });
+          const body = new TextDecoder().decode(bytes.value.data.subarray(0, bytes.value.length));
+          return yield* viewerRequest(
+            browser,
+            {
+              app: app.id,
+              organization: access.organization,
+              user: principal.userId,
+              site: selected?.site,
+              ...(profile ? { profile } : {}),
+            },
+            params.action,
+            principal.sessionId,
+            body,
+          );
         }),
       )
       .handle("signIn", ({ payload }) =>
