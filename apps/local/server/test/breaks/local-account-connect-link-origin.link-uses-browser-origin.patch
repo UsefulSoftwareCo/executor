@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/account-connections.ts b/apps/local/server/src/implementation/account-connections.ts
+--- a/apps/local/server/src/implementation/account-connections.ts
++++ b/apps/local/server/src/implementation/account-connections.ts
+@@ -93,7 +93,7 @@
+             crypto,
+             key,
+             connection.id,
+-            config.browserOrigin ?? requestOrigin(config, request),
++            requestOrigin(config, request),
+           );
+           return {
+             connection: connection.id,
