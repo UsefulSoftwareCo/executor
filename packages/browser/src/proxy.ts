@@ -1,0 +1,98 @@
+import { randomUUID } from "node:crypto";
+import type { Page } from "playwright";
+import { lookup } from "node:dns/promises";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import { connect } from "node:net";
+import type { Duplex } from "node:stream";
+import ipaddr from "ipaddr.js";
+
+export const publicAddress = (address: string) => ipaddr.process(address).range() === "unicast";
+
+export const startProxy = async (origins: readonly string[]) => {
+  let hosts = new Set(origins.map((origin) => new URL(origin).hostname));
+  let challenge: string | undefined;
+  let confirmed = false;
+  const connections = new Set<Duplex>();
+  const server = createServer({ headersTimeout: 5000 }, (_request, response) => {
+    response.writeHead(403, { connection: "close" }).end();
+  });
+  const track = (stream: Duplex) => {
+    connections.add(stream);
+    stream.on("error", () => stream.destroy());
+    stream.once("close", () => connections.delete(stream));
+  };
+  server.maxConnections = 128;
+  server.on("connection", (socket) => {
+    track(socket);
+    socket.setTimeout(60000, () => socket.destroy());
+  });
+  server.on("connect", (request, socket, head) => {
+    const host = request.url?.match(/^([a-z0-9.-]+):443$/u)?.[1];
+    if (host && host === challenge) {
+      confirmed = true;
+      socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+      return;
+    }
+    if (!host || !hosts.has(host)) return socket.destroy();
+    void lookup(host, { all: true, family: 4 })
+      .then((addresses) => {
+        const first = addresses[0];
+        // external: With Internet disabled, Cloudflare supplies synthetic addresses for the HTTPS intercept.
+        const intercepted = process.env.BROWSER_CLOUDFLARE_EGRESS === "1";
+        if (
+          socket.destroyed ||
+          !first ||
+          (!intercepted && !addresses.every((row) => publicAddress(row.address)))
+        )
+          return socket.destroy();
+        const peer = connect({ host: first.address, port: 443, family: 4 });
+        track(peer);
+        peer.setTimeout(60000, () => peer.destroy());
+        socket.once("close", () => peer.destroy());
+        peer.once("close", () => socket.destroy());
+        peer.once("connect", () => {
+          socket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
+          if (head.length) peer.write(head);
+          socket.pipe(peer).pipe(socket);
+        });
+      })
+      .catch(() => socket.destroy());
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("No browser proxy address");
+  return {
+    server: "http://127.0.0.1:" + address.port,
+    port: address.port,
+    async activate(page: Page, sites: readonly string[]) {
+      if (hosts.size || challenge || confirmed) throw new Error("Proxy already assigned");
+      challenge = randomUUID() + ".test";
+      try {
+        if (!/^about:blank(?:#.*)?$/u.test(page.url()))
+          throw new Error("Expected a fresh partition");
+        const probe = "https://" + randomUUID() + ".test/";
+        await page.route(probe, (route) =>
+          route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Probe</title>" }),
+        );
+        await page.goto(probe, { timeout: 5000 });
+        await page.evaluate(async (host) => {
+          await fetch("https://" + host + "/", {
+            credentials: "omit",
+            redirect: "error",
+            signal: AbortSignal.timeout(3000),
+          }).catch(() => undefined);
+        }, challenge);
+        if (!confirmed) throw new Error("Partition proxy verification failed");
+        hosts = new Set(sites.map((site) => new URL(site).hostname));
+      } finally {
+        challenge = undefined;
+      }
+    },
+    close: () => {
+      server.close();
+      for (const stream of connections) stream.destroy();
+    },
+  };
+};

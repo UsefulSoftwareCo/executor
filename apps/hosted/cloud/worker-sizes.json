@@ -30,9 +30,9 @@
     "why": "Apps V2 twin of app-pages, serving app pages for the organisations named for new-format apps"
   },
   "authoring": {
-    "bytes": 888562,
-    "staticBytes": 888562,
-    "why": "Serves authoring reference including the new-format framework reference (executor-authoring-apps.json), measured as production deploys it"
+    "bytes": 939235,
+    "staticBytes": 939235,
+    "why": "Includes the apps/browser reference for authoring managed and local site tools and the session setup instructions in the bundled authoring guide."
   },
   "compiler": {
     "bytes": 1578832,

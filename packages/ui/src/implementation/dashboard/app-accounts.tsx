@@ -15,8 +15,9 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { AsyncResult, type Atom } from "effect/reactivity";
 import { Exit, Option, type Cause } from "effect";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowUpRight01Icon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
 import { RadioGroup } from "radix-ui";
+import { browserSite, isBrowserProfile } from "@executor-js/sdk";
 import type { Account, AccountScope, App, AccountId, AccountRequirement } from "@executor-js/sdk";
 import type { RequirementChoice, RequirementLink } from "../../contracts/app-accounts.ts";
 import {
@@ -340,7 +341,39 @@ export interface LinkEditing<E> {
   readonly onUnlinked?: ((account: AccountId) => void) | undefined;
 }
 
+function OpenBrowser({
+  url,
+  app,
+  account,
+  requirement,
+}: {
+  url: string | undefined;
+  app: App;
+  account: AccountSummary;
+  requirement: AccountRequirement;
+}) {
+  if (
+    !url ||
+    requirement.cardinality !== "many" ||
+    !isBrowserProfile(app.id, requirement.definition)
+  )
+    return null;
+  return (
+    <Button asChild variant="outline" size="sm">
+      <a
+        href={url + "#profile=" + encodeURIComponent(account.id)}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={"Open browser for " + accountName(account)}
+      >
+        Open browser <HugeiconsIcon icon={ArrowUpRight01Icon} className="size-3.5" />
+      </a>
+    </Button>
+  );
+}
+
 export interface ScopeAccounts<E> {
+  readonly browserUrl?: string | undefined;
   readonly links: readonly RequirementLink<AccountSummary>[];
   readonly edit?: LinkEditing<E> | undefined;
   readonly readOnly?: string | undefined;
@@ -588,12 +621,17 @@ function RequirementView<E>({
   readonly showSlot: boolean;
 }) {
   const { data } = props;
+  const start = browserSite(requirement.definition)?.split(" ")[1];
   return (
     <section aria-label={label} className="min-w-0 space-y-2.5">
       <div className="flex min-h-8 min-w-0 items-center gap-3 text-sm [&_.provider-icon]:size-14 [&_.provider-icon]:rounded-xl">
         <AppProviderIcon app={props.app} provider={requirement.definition} large />
         <div className="min-w-0">
-          <p className="truncate font-medium">{requirement.definition.name}</p>
+          <p className="truncate font-medium">
+            {start
+              ? (URL.parse(start)?.host ?? requirement.definition.name)
+              : requirement.definition.name}
+          </p>
           <p className="text-pretty text-xs leading-4.5 text-muted-foreground">
             {showSlot && `${slot} · `}
             {requirementNote(requirement, linked.length)}
@@ -660,6 +698,7 @@ function ReadOnlyChoices<E>({
       <AccountAvatar info={account.health?.info} className="size-5" />
       <span className="min-w-0 flex-1 break-words">{accountName(account)}</span>
       <AccountStatus app={app} account={account} />
+      <OpenBrowser url={data.browserUrl} app={app} account={account} requirement={requirement} />
       {data.accountMenu?.(account, slot, requirement, true)}
     </li>
   ));
@@ -845,6 +884,9 @@ function ChoiceRow<E>({
         account={account}
         reconnect={data.reconnectAction?.(account, slot, requirement)}
       />
+      {linked && !pending && (
+        <OpenBrowser url={data.browserUrl} app={app} account={account} requirement={requirement} />
+      )}
       {data.accountMenu?.(account, slot, requirement, linked)}
       {error && (
         <div className="basis-full text-xs">

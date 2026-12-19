@@ -1,3 +1,4 @@
+import { browserSite } from "../contracts/provider.ts";
 import { ProviderError } from "apps/contracts";
 import { appProviderFailure } from "./provider-error.ts";
 import { invocationAccount } from "./provider.ts";
@@ -422,7 +423,12 @@ function resolveFor(
         Effect.gen(function* () {
           const bind = credentials.get(account.id);
           if (bind === undefined) return yield* new StorageError();
-          return bind(required.definition);
+          const bound = bind(required.definition);
+          return required.scope === "app" &&
+            required.cardinality === "many" &&
+            browserSite(required.definition)
+            ? { ...bound, browserOwner: state.app.owner }
+            : bound;
         }),
       );
       if (required.cardinality === "many") selections[required.scope][slot] = resolved;

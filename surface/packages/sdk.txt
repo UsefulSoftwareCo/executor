@@ -1105,6 +1105,16 @@
 @executor-js/sdk  BrokeredRenewal  type{1}|2: {1}
 @executor-js/sdk  BrokeredRenewal  type{1}|2{1}.outcome: "deferred"
 @executor-js/sdk  BrokeredRenewal  type{1}|2{1}.retryAfterMs: number
+@executor-js/sdk  BrowserPolicy  declared in packages/apps/src/contracts/browser.ts, not exported
+@executor-js/sdk  BrowserPolicy  type: (typeof BrowserPolicy)["Type"]
+@executor-js/sdk  BrowserPolicy  value: Struct<{1}>
+@executor-js/sdk  BrowserPolicy  value{1}.imageOrigins: $Array<String>
+@executor-js/sdk  BrowserPolicy  value{1}.origins: $Array<String>
+@executor-js/sdk  BrowserPolicy  value{1}.realtime: Boolean
+@executor-js/sdk  BrowserPolicy  value{1}.startUrl: String
+@executor-js/sdk  BrowserPolicy  value{1}.watchers: Boolean
+@executor-js/sdk  BrowserViewerAction  const
+@executor-js/sdk  BrowserViewerAction  value: Literals<readonly ["open", "input", "frame", "stream", "signal", "close"]>
 @executor-js/sdk  BuildId  const, type
 @executor-js/sdk  BuildId  type: (typeof BuildId)["Type"]
 @executor-js/sdk  BuildId  value: brand<String, "bld">
@@ -1564,6 +1574,7 @@
 @executor-js/sdk  DeclaredProvider  type: (typeof DeclaredProvider)["Type"]
 @executor-js/sdk  DeclaredProvider  value: Struct<{1}>
 @executor-js/sdk  DeclaredProvider  value{1}.auth: $Record<NonEmptyString, typeof ProviderAuthMethod>
+@executor-js/sdk  DeclaredProvider  value{1}.browser: optionalKey<typeof BrowserPolicy>
 @executor-js/sdk  DeclaredProvider  value{1}.hosts: optionalKey<$Array<Union<readonly [String, String]>>>
 @executor-js/sdk  DeclaredProvider  value{1}.name: NonEmptyString
 @executor-js/sdk  DeclaredRequirements  declared in packages/apps/src/contracts/protocols/current.ts, not exported
@@ -4307,6 +4318,7 @@
 @executor-js/sdk  HostContext.accounts{1}.app: object
 @executor-js/sdk  HostContext.accounts{1}.app[string]: {1}
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1: ReadonlyArray<{1}>
+@executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.browserOwner?: string | undefined
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.fields: JsonObject
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.generation?: number | undefined
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.id: string & Brand<"acc">
@@ -4314,6 +4326,12 @@
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.method: string
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.provider.auth: object
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.provider.auth[string]: ProviderAuthMethod
+@executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.provider.browser?: undefined | {1}
+@executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.provider.browser?{1}.imageOrigins: ReadonlyArray<string>
+@executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.provider.browser?{1}.origins: ReadonlyArray<string>
+@executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.provider.browser?{1}.realtime: boolean
+@executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.provider.browser?{1}.startUrl: string
+@executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.provider.browser?{1}.watchers: boolean
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.provider.hosts?: ReadonlyArray<string> | undefined
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.provider.name: string
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.provider: object
@@ -5606,6 +5624,7 @@
 @executor-js/sdk  ProviderDefinition  type: (typeof ProviderDefinition)["Type"]
 @executor-js/sdk  ProviderDefinition  value: Struct<{1}>
 @executor-js/sdk  ProviderDefinition  value{1}.auth: $Record<NonEmptyString, typeof ProviderAuthMethod>
+@executor-js/sdk  ProviderDefinition  value{1}.browser: optionalKey<typeof BrowserPolicy>
 @executor-js/sdk  ProviderDefinition  value{1}.hosts: optionalKey<$Array<Union<readonly [String, String]>>>
 @executor-js/sdk  ProviderDefinition  value{1}.name: NonEmptyString
 @executor-js/sdk  ProviderError  declared in packages/apps/src/contracts/provider-error.ts, not exported
@@ -6148,6 +6167,12 @@
 @executor-js/sdk  ResolvedAppRuntime.call{1}.accounts.app[string]{1}|1{1}.provider.auth[string]{1}|5{1}.raw?: ReadonlyArray<string> | undefined
 @executor-js/sdk  ResolvedAppRuntime.call{1}.accounts.app[string]{1}|1{1}.provider.auth[string]{1}|5{1}.request?: ReadonlyArray<(recursive) | (recursive)> | undefined
 @executor-js/sdk  ResolvedAppRuntime.call{1}.accounts.app[string]{1}|1{1}.provider.auth[string]{1}|5{1}.type: "secrets"
+@executor-js/sdk  ResolvedAppRuntime.call{1}.accounts.app[string]{1}|1{1}.provider.browser?: undefined | {1}
+@executor-js/sdk  ResolvedAppRuntime.call{1}.accounts.app[string]{1}|1{1}.provider.browser?{1}.imageOrigins: ReadonlyArray<string>
+@executor-js/sdk  ResolvedAppRuntime.call{1}.accounts.app[string]{1}|1{1}.provider.browser?{1}.origins: ReadonlyArray<string>
+@executor-js/sdk  ResolvedAppRuntime.call{1}.accounts.app[string]{1}|1{1}.provider.browser?{1}.realtime: boolean
+@executor-js/sdk  ResolvedAppRuntime.call{1}.accounts.app[string]{1}|1{1}.provider.browser?{1}.startUrl: string
+@executor-js/sdk  ResolvedAppRuntime.call{1}.accounts.app[string]{1}|1{1}.provider.browser?{1}.watchers: boolean
 @executor-js/sdk  ResolvedAppRuntime.call{1}.accounts.app[string]{1}|1{1}.provider.hosts?: ReadonlyArray<string> | undefined
 @executor-js/sdk  ResolvedAppRuntime.call{1}.accounts.app[string]{1}|1{1}.provider.name: string
 @executor-js/sdk  ResolvedAppRuntime.call{1}.accounts.app[string]{1}|1{1}.provider: object
@@ -8460,6 +8485,8 @@
 @executor-js/sdk  appsPlatformSetting  value: "EXECUTOR_APPS_PLATFORM"
 @executor-js/sdk  boundBuildMessage  const
 @executor-js/sdk  boundBuildMessage  signature: (message: string) => string
+@executor-js/sdk  browserSite  const
+@executor-js/sdk  browserSite  signature: (definition: ProviderDefinition) => string | undefined
 @executor-js/sdk  builtPageSourcePrefix  const
 @executor-js/sdk  builtPageSourcePrefix  value: "ui/dist/"
 @executor-js/sdk  callFailurePresentation  const
@@ -8699,6 +8726,8 @@
 @executor-js/sdk  inlineBytes  signature: (file: SourceBinaryFile | SourceTextFile) => Uint8Array<ArrayBufferLike>
 @executor-js/sdk  invocationEntries  const
 @executor-js/sdk  invocationEntries  signature: (accounts: AppAccounts) => ReadonlyArray<readonly [string, ReadonlyArray<string & Brand<"acc">>]>
+@executor-js/sdk  isBrowserProfile  const
+@executor-js/sdk  isBrowserProfile  signature: (app: string, definition: ProviderDefinition) => boolean
 @executor-js/sdk  isDeployed  const
 @executor-js/sdk  isDeployed  signature: (app: ActiveFields) => boolean
 @executor-js/sdk  isFirstPartyAttempt  const

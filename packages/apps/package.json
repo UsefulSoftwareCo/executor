@@ -1,6 +1,6 @@
 {
   "name": "apps",
-  "version": "0.0.1-beta.155",
+  "version": "0.0.1-beta.167",
   "private": true,
   "description": "TypeScript apps with typed tools, accounts, storage, and UI.",
   "type": "module",
@@ -15,6 +15,7 @@
     "./effect": "./src/effect.ts",
     "./operations/approval": "./src/approval.ts",
     "./client": "./src/client.ts",
+    "./browser": "./src/browser.ts",
     "./mcp": "./src/mcp.ts",
     "./mcp/effect": "./src/implementation/mcp.ts",
     "./graphql": "./src/graphql.ts",

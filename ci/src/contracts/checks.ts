@@ -54,6 +54,13 @@ export const checkSteps: ReadonlyArray<CheckStep> = [
     needsAppsNextInstall: true,
   },
   {
+    id: "browser-core",
+    name: "browser policy, relay and recovery",
+    command:
+      "bunx --no-install vitest run --config playground/browser-session/vitest.config.ts playground/browser-session/core.test.ts",
+    needsAppsBuild: false,
+  },
+  {
     id: "host-protocols",
     name: "host protocols",
     command: "bun run apps:protocols",

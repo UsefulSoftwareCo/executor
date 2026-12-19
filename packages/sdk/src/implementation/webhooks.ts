@@ -498,13 +498,19 @@ export const makeWebhooks = (
   const outsideTransaction = storage.reactivity.inTransaction.pipe(
     Effect.flatMap((inside) => (inside ? Effect.fail(new RequestInvalid()) : Effect.void)),
   );
-  const reconcile = (input: typeof WebhookTarget.Type, remove = false, activation?: number) =>
+  const reconcile = (
+    input: typeof WebhookTarget.Type,
+    remove = false,
+    activation?: number,
+    renew = false,
+  ) =>
     Effect.gen(function* () {
       yield* outsideTransaction;
       const parsed = yield* Schema.decodeUnknownEffect(WebhookTarget)(input).pipe(
         Effect.mapError(() => new RequestInvalid()),
       );
-      const claim = yield* next;
+      const revision = yield* next;
+      const claim = renew ? "renew:" + revision : revision;
       return yield* Effect.acquireUseRelease(
         transaction(db, () =>
           Effect.gen(function* () {
@@ -514,15 +520,26 @@ export const makeWebhooks = (
             )
               return yield* new WebhookConflict();
             const row = yield* read(parsed);
+            const now = yield* Clock.currentTimeMillis;
+            if (
+              renew &&
+              (row.status !== "active" ||
+                row.leaseUntil.getTime() === 0 ||
+                row.leaseUntil.getTime() > now)
+            )
+              return row;
             if (
               row.status === "stopped" ||
-              (!remove && ["active", "setup-required", "disabled"].includes(row.status))
+              (!remove && !renew && ["active", "setup-required", "disabled"].includes(row.status))
             )
               return row;
             const manual =
               remove && (row.status === "disabled" || (yield* decrypt(row)).setup !== undefined);
-            const now = yield* Clock.currentTimeMillis;
-            if (row.leaseUntil.getTime() > now) return yield* new WebhookConflict();
+            if (
+              (row.status !== "active" || row.revision.startsWith("renew:")) &&
+              row.leaseUntil.getTime() > now
+            )
+              return yield* new WebhookConflict();
             yield* query(() =>
               db.updateMany("webhooks", {
                 where: (b) => b.and(b("id", "=", row.id), b("revision", "=", row.revision)),
@@ -543,6 +560,7 @@ export const makeWebhooks = (
             if (row.revision !== claim || row.status === "disabled") return yield* metadata(row);
             const stopping = row.status === "stopping";
             let refused = false;
+            let renewable = false;
             const work = Effect.gen(function* () {
               const saved = yield* decrypt(row);
               const common = {
@@ -574,11 +592,32 @@ export const makeWebhooks = (
                     );
                 }
               } else {
+                if (renew && (yield* storedApp(db, { app: row.app })).activeVersion !== row.version)
+                  return yield* new WebhookConflict();
                 const state = yield* subscriptionState(row);
                 if (!selectedIds(state.accounts).includes(row.sourceAccount))
                   return yield* new WebhookFailed({ reason: "input", mismatch: "source" });
                 yield* recordRegistration(row, claim, state.accounts);
                 value = yield* invoke(row, { operation: "webhook-register", ...common }, state);
+                renewable =
+                  row.actor === null &&
+                  row.key.startsWith("setup-") &&
+                  Object.entries(state.version.requirements.accounts).some(
+                    ([slot, requirement]) => {
+                      const selected = state.accounts[slot];
+                      return (
+                        requirement.scope === "app" &&
+                        requirement.definition.browser?.watchers === true &&
+                        (typeof selected === "string"
+                          ? selected === row.sourceAccount
+                          : selected?.includes(row.sourceAccount))
+                      );
+                    },
+                  ) &&
+                  typeof value === "object" &&
+                  value !== null &&
+                  "executorBrowserWatcher" in value &&
+                  value.executorBrowserWatcher === "v1";
               }
               return yield* credentials.encrypt(
                 row.id,
@@ -593,13 +632,21 @@ export const makeWebhooks = (
               Effect.result,
             );
             const result = yield* work;
+            const completed = yield* Clock.currentTimeMillis;
+            const renewAt =
+              Result.isSuccess(result) && renewable
+                ? completed + 5 * 60000
+                : renew && Result.isFailure(result)
+                  ? completed + 60000
+                  : 0;
             yield* transaction(db, () =>
               Effect.gen(function* () {
                 yield* query(() =>
                   db.updateMany("webhooks", {
                     where: (b) => b.and(b("id", "=", row.id), b("revision", "=", claim)),
                     set: {
-                      leaseUntil: new Date(0),
+                      revision,
+                      leaseUntil: new Date(renewAt),
                       failure: Result.isFailure(result)
                         ? stopping
                           ? "unregister"
@@ -631,7 +678,7 @@ export const makeWebhooks = (
                 query(() =>
                   db.updateMany("webhooks", {
                     where: (b) => b.and(b("id", "=", row.id), b("revision", "=", claim)),
-                    set: { leaseUntil: new Date(0) },
+                    set: { revision, leaseUntil: renew ? row.leaseUntil : new Date(0) },
                   }),
                 ),
               ).pipe(Effect.orDie),
@@ -942,6 +989,34 @@ export const makeWebhooks = (
   };
   return {
     webhooks,
+    renewWatchers: (limit: number) =>
+      Effect.gen(function* () {
+        const time = new Date(yield* Clock.currentTimeMillis);
+        const due = yield* query(() =>
+          db.findMany("webhooks", {
+            select: ["id", "app"],
+            where: (b) =>
+              b.and(
+                b("status", "=", "active"),
+                b("leaseUntil", ">", new Date(0)),
+                b("leaseUntil", "<=", time),
+              ),
+            orderBy: ["leaseUntil", "asc"],
+            limit,
+          }),
+        );
+        yield* Effect.forEach(
+          due,
+          (row) =>
+            reconcile(
+              { app: AppId.make(row.app), subscription: WebhookId.make(row.id) },
+              false,
+              undefined,
+              true,
+            ).pipe(Effect.catch(() => Effect.logWarning("Browser watcher renewal failed"))),
+          { concurrency: 4, discard: true },
+        );
+      }),
     liveDefinitions: (state: InvocationSnapshot) => definitions(state, true),
     createManaged: (input: typeof ManagedWebhook.Type, activation: number) =>
       create(input, activation),

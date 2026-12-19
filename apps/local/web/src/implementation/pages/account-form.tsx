@@ -1,9 +1,13 @@
+import { browserSite, isBrowserProfile } from "@executor-js/sdk";
 import type { AccountSubmission } from "@executor-js/ui/contracts/credentials";
 import { useAtomSet } from "@effect/atom-react";
 import { useState, type ReactNode } from "react";
 import type { Account, AccountScope, AppId, VersionId, Provider } from "@executor-js/sdk";
 import { providerDisplayUrl } from "@executor-js/ui/contracts/dashboard";
-import { AccountForm as SharedAccountForm } from "@executor-js/ui/dashboard/account-form";
+import {
+  BrowserProfileForm,
+  AccountForm as SharedAccountForm,
+} from "@executor-js/ui/dashboard/account-form";
 import { accountToNameAtom, checkCredentialsAtom } from "../../contracts/accounts.ts";
 import { appConnectionAtoms } from "../../contracts/app-connections.ts";
 import type { DashboardError } from "../../contracts/errors.ts";
@@ -48,6 +52,17 @@ export function AppAccountForm({
   const submit = useSettled(useAtomSet(atoms.submit, { mode: "promiseExit" }));
   const checkCredentials = useSettled(useAtomSet(checkCredentialsAtom, { mode: "promiseExit" }));
   const requestName = useAtomSet(accountToNameAtom);
+  if (scope === "app" && !account && isBrowserProfile(app, provider.definition))
+    return (
+      <BrowserProfileForm
+        site={browserSite(provider.definition)}
+        url={"/apps/" + encodeURIComponent(app) + "/browser"}
+        submit={submit}
+        Failure={Failure}
+        onSaved={onSaved}
+        onPendingChange={onPendingChange}
+      />
+    );
   const saved = (saved: Account) => {
     if (account === undefined)
       requestName({ account: saved.id, saved: { account: saved, provider }, app });

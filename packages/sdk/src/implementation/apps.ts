@@ -43,6 +43,7 @@ import { StoredApp } from "../contracts/storage.ts";
 import { appWriteFailure, createApp, lockApp, storedApp, storedVersion } from "./stored-apps.ts";
 import { query, transaction, type Query } from "./database.ts";
 import { removeToolSearch } from "./tool-search-store.ts";
+import { browserSite } from "../contracts/provider.ts";
 import { identifyProvider } from "./provider.ts";
 import { setupHelp, setupHelpProblems } from "./help-text.ts";
 import type { MarkdownReader } from "../contracts/markdown.ts";
@@ -260,6 +261,24 @@ export const makeApps = (
           ([slot, value]) => [slot, "user" as const, value] as const,
         ),
       ];
+      if (
+        declared.some(([, , value]) => value.definition.browser && !browserSite(value.definition))
+      )
+        return yield* invalidSource(
+          "A browser policy requires the managed browser host and token method.",
+        );
+      const sites = declared.filter(([, , value]) => browserSite(value.definition));
+      if (
+        sites.length &&
+        (sites.some(([, scope, value]) => scope !== "app" || value.cardinality !== "many") ||
+          declared.some(
+            ([, , value]) =>
+              !value.definition.browser && value.definition.name === "Shared browser profile",
+          ))
+      )
+        return yield* invalidSource(
+          "Declare each managed site with provider.many() under app.accounts. Use a separate app for legacy browser grants.",
+        );
       const repeated = declared.find(
         ([slot], index) => declared.findIndex(([other]) => other === slot) !== index,
       );

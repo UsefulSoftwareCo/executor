@@ -203,6 +203,7 @@ function providerDeclaration(provider: Provider<AuthMethods>) {
         }
         return yield* Schema.decodeUnknownEffect(DeclaredProvider)({
           name: provider.name,
+          ...(provider.browser ? { browser: provider.browser } : {}),
           auth: Object.fromEntries(auth),
           ...(provider.hosts === undefined ? {} : { hosts: [...new Set(provider.hosts)].sort() }),
         });

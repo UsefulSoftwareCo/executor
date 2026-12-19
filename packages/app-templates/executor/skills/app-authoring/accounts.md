@@ -4,6 +4,14 @@ Declare the provider's credential shape in source. The host derives its provider
 ID, stores account credentials and supplies the accounts each call runs with.
 Never put real tokens into source files or return them from tools.
 
+### Naming apps and accounts
+
+Name the app after the service or task. If you can name the provider, use
+the service's usual name. Leave authentication methods and account scope out
+of the name. Let people label their accounts so they can tell them apart.
+
+### Account scope
+
 Each requirement is one of two scopes:
 
 - `user`: each caller's own account. Every member links their own, and

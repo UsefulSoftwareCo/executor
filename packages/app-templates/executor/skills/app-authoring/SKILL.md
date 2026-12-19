@@ -10,6 +10,10 @@ Its `package.json` declares the exact `apps` version it uses, which
 `framework.release` returns. App authors use ordinary async functions; Effect stays inside
 the framework. An app's installed name is separate from its source definition.
 
+Add a [custom page](ui.md) when the user wants an interface. Tools and
+background work can run without one. Users can open a linked browser profile
+from **App accounts**.
+
 ## Choose how to work
 
 With a shell, prefer the **local CLI path** in [deploy.md](deploy.md): keep the
@@ -28,7 +32,8 @@ build through `execute`; source then travels as data inside tool calls.
 | Create, save, deploy, publish, update or select dependencies | [deploy.md](deploy.md)                                 |
 | Build a React UI and subscribe to data                       | [ui.md](ui.md)                                         |
 | Store, query or modify app data                              | [storage.md](storage.md)                               |
-| Connect provider accounts and check they work                | [accounts.md](accounts.md)                             |
+| Name providers, connect accounts and check them              | [accounts.md](accounts.md)                             |
+| Explore a website, use WebMCP or build browser tools         | [Browser sessions](integrations.md#browser-sessions)   |
 | Add a service: MCP, OpenAPI, GraphQL or another API          | [integrations.md](integrations.md)                     |
 | Handle webhooks                                              | [webhooks.md](webhooks.md)                             |
 | Emit events that MCP clients such as ChatGPT subscribe to    | [events.md](events.md)                                 |

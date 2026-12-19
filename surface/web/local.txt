@@ -1,4 +1,4 @@
-# Routes of the local dashboard (apps/local/web): 21 route files.
+# Routes of the local dashboard (apps/local/web): 22 route files.
 # Read with TanStack Router's own generator over its routes directory, the way the dashboard build reads it.
 # Each line is `ROUTE ID  fact`. Search parameters, loaders and components live in route code and are not listed.
 /_dashboard  file _dashboard.tsx
@@ -56,6 +56,9 @@
 /app-auth  file app-auth.tsx
 /app-auth  kind static
 /app-auth  url /app-auth
+/apps/$appId/browser  file apps.$appId.browser.tsx
+/apps/$appId/browser  kind static
+/apps/$appId/browser  url /apps/$appId/browser
 /mcp/approve/$requestId  file mcp.approve.$requestId.tsx
 /mcp/approve/$requestId  kind static
 /mcp/approve/$requestId  url /mcp/approve/$requestId

@@ -40,6 +40,32 @@ type Snapshot<A, E> =
   | { readonly type: "failure"; readonly revision: number; readonly error: E }
   | { readonly type: "heartbeat" };
 
+// external: Chromium permits six HTTP/1.1 connections per origin across all tabs.
+// Leave two for navigation, actions and short snapshot requests.
+const reserveLiveConnection = async () => {
+  if (typeof window === "undefined") return () => {};
+  if (!navigator.locks) return undefined;
+  for (let index = 0; index < 4; index++) {
+    const acquired = await new Promise<(() => void) | undefined>((resolve) => {
+      void navigator.locks
+        .request("executor:dashboard:live:" + index, { ifAvailable: true }, (lock) => {
+          if (!lock) return resolve(undefined);
+          return new Promise<void>((release) => resolve(release));
+        })
+        .catch(() => resolve(undefined));
+    });
+    if (acquired) return acquired;
+  }
+  return undefined;
+};
+
+const limitLiveConnections = <A, E, R>(stream: Stream.Stream<A, E, R>) =>
+  Stream.unwrap(
+    Effect.acquireRelease(Effect.promise(reserveLiveConnection), (release) =>
+      Effect.sync(() => release?.()),
+    ).pipe(Effect.map((release) => (release ? stream : stream.pipe(Stream.take(1))))),
+  ).pipe(Stream.repeat(Schedule.spaced("5 seconds")));
+
 const liveStreamAtom = <A, Q, E, E2>(
   query: Effect.Effect<Stream.Stream<Snapshot<A, Q>, E>, E2, DashboardClient>,
 ) =>
@@ -64,6 +90,7 @@ const liveStreamAtom = <A, Q, E, E2>(
             (frame): frame is Exclude<Snapshot<A, Q>, { type: "heartbeat" }> =>
               frame.type !== "heartbeat",
           ),
+          limitLiveConnections,
           Stream.map((frame): AsyncResult.AsyncResult<A, Q> =>
             frame.type === "snapshot"
               ? AsyncResult.success(frame.value)

@@ -1,0 +1,494 @@
+# Managed browser
+
+An app can use Executor Browse to read a page, run a tool on a website or
+[watch for changes](#browser-watchers). Each linked account has its own browser
+profile. Everyone who can use the app shares the accounts its editors link.
+
+This preview supports reviewed apps on Local Executor, Executor Cloud and
+self-host. Use the exact [apps](../apps/README.md) version your host runs.
+Apps on the 2.x framework are outside this preview.
+
+## Shared browser profiles
+
+Use `managedBrowserSession` from `apps/browser`. Set `startUrl` to the public
+HTTPS page the app should open. Leave out credentials, query strings and
+fragments. Declare one app account slot per site. Use `provider.many()` to
+let editors link several profiles for the same site.
+
+This app lists the profiles linked to the site. Its second tool asks for
+approval, then reads the page title with the selected account.
+
+```ts
+import { array, defineApp, object, query, router, string, type QueryContext } from "apps";
+import { managedBrowserSession } from "apps/browser";
+import { always } from "apps/operations/approval";
+
+const browser = managedBrowserSession({ startUrl: "https://example.com/" });
+const requirements = { app: { accounts: { browser: browser.provider.many() } } };
+type Context = QueryContext<typeof requirements>;
+const profiles = query(
+  { description: "List linked profile IDs.", input: object({}), output: array(string()) },
+  async ({ app }: Context) => app.accounts.browser.map((account) => account.id),
+);
+const title = query(
+  {
+    description: "Read the page title using a linked profile.",
+    input: object({ profileId: string() }),
+    output: string(),
+    approval: always(),
+  },
+  async ({ app, signal }: Context, { profileId }) => {
+    const account = app.accounts.browser.find((item) => item.id === profileId);
+    if (!account) throw new Error("Choose a linked profile.");
+    return browser.withPage({ account, signal }, "https://example.com/", (page) =>
+      page.evaluate("() => document.title", {}, string()),
+    );
+  },
+);
+export default defineApp(requirements, { tools: router({ profiles, title }) });
+```
+
+### Open a profile
+
+1. In **Accounts**, find **App accounts**. Choose **Connect new account** and
+   name the profile. Use the checkboxes to choose which profiles the app can use.
+2. Choose **Open browser** on the account you want. Check the site in the window
+   title. Sign in on the site if needed. Keep passwords and codes out of chat
+   and tool inputs.
+3. Close the window before running a tool with that account. The tool can use
+   the site's cookies, local storage and IndexedDB. It cannot control the tab
+   you opened.
+
+**Open app** and **Install as app** open the app's custom UI. An app can use
+browser profiles without a custom UI.
+
+Unlinking a profile leaves its saved data in place. A running tool can keep
+access until its credential expires. To remove the session, sign out on the site
+or revoke the device, then delete the account and its saved snapshot.
+
+### Allow access to a site
+
+Executor includes the start page's origin. Add only the permissions the site
+needs. Changing the start page or permissions requires a new account link.
+Renaming the app or provider leaves site access unchanged.
+
+| Option         | When to use it                                                                                         |
+| -------------- | ------------------------------------------------------------------------------------------------------ |
+| `origins`      | List exact HTTPS origins the site needs for assets or APIs.                                            |
+| `imageOrigins` | Allow images from rotating hosts, such as `https://*.cdn.example.com`. The wildcard matches one label. |
+| `realtime`     | Allow dedicated workers and secure WebSockets. List socket hosts as HTTPS origins.                     |
+| `watchers`     | Let the app [watch a page](#browser-watchers) while the profile is free.                               |
+
+Check that the site owns the image hosts. Image requests use GET without
+credentials or redirects. Only raster images up to 5 MiB are allowed. Putting
+the same hosts in `origins` grants broader access.
+
+The viewer stays on the start origin. Frames, popups, service workers, shared
+workers and site WebRTC stay blocked. Some sites need these features to sign in.
+With `realtime: true`, Browse uses the installed Chromium version and the
+standard Chrome user-agent token.
+
+## Building tools with a managed page
+
+Use a separate development app to explore a site. Mount
+`browserExplorationRouter(browser, startUrl)` under a name such as `explore`.
+The router reads `app.accounts.browser` by default. Pass a different slot name
+as the last argument to `browserExplorationRouter` or `webmcpRouter` if needed.
+Use the full start URL, including the trailing slash for a bare origin.
+
+1. Call `explore.profiles` and choose a linked account.
+2. Pass its `profileId` to `explore.observe` to read the page structure, network
+   metadata and WebMCP descriptions together. For a single result, use
+   `snapshot`, `screenshot`, `network` or `webmcp`.
+3. Add up to 25 steps to reproduce an action. Each call asks for approval and
+   starts in a fresh tab. A failed step stops the batch. Earlier steps may
+   have changed the site. Check before repeating them.
+
+Remove the exploration router before sharing the app. Screenshots, page text,
+paths and parameter names can reveal private data.
+
+### Inspect requests
+
+Executor records the step that was running when each request started. It marks
+requests during the first 300 ms of navigation as startup until an action starts.
+It also marks requests within 750 ms of an action as nearby. Timing alone cannot
+tell you which action caused a request.
+
+For a search or filter on a recognized GET route, the result can suggest which
+input supplied a parameter. Verify the match with a different input before
+writing a tool. Executor does not replay requests.
+
+To inspect one GET or POST request, choose a path and set `inspection.level`.
+
+- `schema` returns JSON types. Supported paths end in `search`, `lookup`,
+  `suggest`, `suggestions`, `results`, `items`, `products` or `list`, with
+  optional `/api` and version prefixes.
+- `content` returns selected numbers, flags and fixed values for status, sort
+  or currency. Call `requestInspection` and review the request through
+  **Open browser** on that profile. The ticket works once, expires after two
+  minutes and does not survive a service restart.
+
+Only the first matching request counts. Inspection reads up to 32 KiB per
+body, five levels, two items per array and 96 nodes. It skips unknown keys,
+free-form values and all activity in the viewer. These limits apply to
+inspection. Review the app's own scripts and requests separately.
+
+### Page methods
+
+Call these methods inside `browser.withPage`.
+
+| Methods                                                                          | Scope                                                                                                                                                                                           |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `goto`, `waitForSelector`, `click`, `fill`, `select`, `hover`, `press`, `scroll` | Same-origin navigation, CSS selectors, a fixed key list and scroll deltas up to 4000 pixels per axis                                                                                            |
+| `snapshot()`, `screenshot()`                                                     | Bounded DOM roles, names and selectors or a viewport JPEG. Snapshots omit form values.                                                                                                          |
+| `network.list()`                                                                 | Set `observeNetwork: true` beside the account and signal to observe from navigation onward. Returns up to 200 aggregated same-origin fetch/XHR entries without query values, headers or bodies. |
+| `fetchJson(request, output)`                                                     | Relative path on the current origin, fixed headers, session cookies, no redirects. Returns status and schema-checked JSON. Responses up to 512 KiB.                                             |
+| `webmcp.list()`, `webmcp.call(name, args, output)`                               | Native main-document tools via CDP, with schema validation on calls. A supported browser can report an empty list.                                                                              |
+| `upload(selector, file)`, `download(selector)`                                   | Base64 in memory. Uploads up to 64 KiB. Downloads up to 512 KiB from direct same-origin or blob links. No machine paths or form downloads.                                                      |
+
+Use `webmcpRouter(browser, startUrl, tools)` for an explicit mapping of local tool keys
+to reviewed site names, descriptions, input and output schemas. It requires approval
+for every call. Site descriptions never become app instructions automatically.
+The exploration router cannot run arbitrary scripts, send arbitrary HTTP requests,
+transfer files or invoke site tools. Trusted app code can do all of these within the
+profile's permissions. Review it before granting access.
+
+## Browser Watchers
+
+A Watcher tells an app when something changes on an open page. For example,
+an app can watch an inbox, check for new messages and publish an event.
+The app needs no polling schedule.
+
+Set `watchers: true` before linking the account. Add one `browser.watcher`
+webhook per app account slot. Executor opens the start page for each linked
+profile and calls the handler when the page changes.
+
+This example emits `page.activity` when the inbox changes or the page creates
+a notification. Replace the URL and selector with the ones for your site.
+Subscribe through [MCP events](../../apps/docs/content/mcp/events.md).
+
+```ts
+import { defineApp, event, object, string, type WebhookContext } from "apps";
+import { managedBrowserSession } from "apps/browser";
+
+const browser = managedBrowserSession({ startUrl: "https://example.com/", watchers: true });
+const requirements = {
+  app: { accounts: { browser: browser.provider.many() } },
+  events: {
+    "page.activity": event({
+      description: "A watched page changed. Check the site for new records.",
+      payload: object({ source: string() }),
+    }),
+  },
+};
+const monitor = browser.watcher(
+  "browser",
+  { selector: "#inbox", notifications: true },
+  async (ctx: WebhookContext<typeof requirements, "app">, activity) => {
+    if (activity.gap)
+      ctx.events.emit("page.activity", { source: "resync" }, { account: activity.profileId });
+    for (const { id, source, occurredAt } of activity.events) {
+      ctx.events.emit("page.activity", { source }, { account: activity.profileId, id, occurredAt });
+    }
+  },
+);
+export default defineApp(requirements, { webhooks: { monitor } });
+```
+
+### Choose what to watch
+
+| Option          | What triggers the handler                                                                       |
+| --------------- | ----------------------------------------------------------------------------------------------- |
+| `selector`      | A matching element appears, disappears or changes after `DOMContentLoaded`.                     |
+| `notifications` | The page calls `new Notification()`.                                                            |
+| `responsePath`  | A same-origin fetch or XHR request succeeds at this path.                                       |
+| `socketPath`    | A secure WebSocket on the same host receives a message at this path. Requires `realtime: true`. |
+
+Both paths match exactly and ignore the query string. Watching notifications
+does not grant permission to show them. Some sites skip notifications while
+the page is open. Web Push cannot wake a closed page.
+
+### Handle changes
+
+Each signal gives you the source, time and ID. Check the site before acting.
+Use `await activity.snapshot()` in the handler to read the watched page, or
+query the site's API. For example, use the message ID from the inbox to avoid
+processing the same message twice. A signal alone never authorizes a write.
+
+Opening the profile or running a tool pauses the Watcher. Executor resumes it
+when the profile is free. The first batch after startup or a pause has
+`activity.gap` set to `true`, even if there are no signals. The same flag tells
+you when older signals fell out of the buffer. Check for missed records in
+either case. The example emits `resync` to ask the subscriber to do that check.
+
+Executor keeps up to 64 signals in memory. A crash can lose them. It groups
+repeated signals from the same source within 250 ms and waits 120 ms to batch
+nearby changes. Each profile sends one signed callback at a time, at most once
+per second. Retries keep the same signal IDs. The app reads the batch through
+the linked account and chooses what to publish. To trigger an agent, configure
+the subscriber to start a run when it receives the event.
+
+Executor renews the Watcher every five minutes. Unlinking stops delivery.
+Without renewal the page expires within twelve minutes.
+
+For apps that poll explicitly, `browser.watch({ account, signal }, sources, cursor)`
+keeps the page open for two minutes. Save the cursor per profile. Call
+`browser.unwatch({ account, signal })` to stop early. Choose one delivery mode
+per profile.
+
+## Local setup
+
+Local Executor loads this package in its own Node process. Install a verified
+[Executor Browse](https://executor.sh/browse) build in Applications on macOS or
+at `/opt/browse/executor-browse` or `~/.local/bin/executor-browse` on Linux.
+For another location, set `EXECUTOR_BROWSE_BIN` to its absolute path.
+Start Local Executor as usual. It opens a private loopback listener with a
+random per-start secret for the app sandbox. Chromium starts on first use.
+Without a detected executable or configured service the feature stays off.
+
+Snapshots default to `$EXECUTOR_DATA_DIR/browser`. Local derives their key from its
+encryption key. To migrate an existing standalone installation, stop the old
+service first, keep its `BROWSER_STATE_DIR` and `BROWSER_SNAPSHOT_KEY` or full
+`BROWSER_TENANT` configuration, and unset both relay settings below. Preserve
+`BROWSER_AUTO_PROFILES=1` to accept site declarations alongside legacy grants.
+
+An external service can still override the embedded runtime. Set
+`EXECUTOR_BROWSER_URL=http://127.0.0.1:8789/mcp` and `EXECUTOR_BROWSER_SECRET` on
+Local. Run `node packages/browser/src/main.ts` with the same relay secret, the
+executable and state paths, and a persistent snapshot key. Generate each secret
+independently with `openssl rand -hex 32`. Never share a running state directory.
+
+## Self-host
+
+Use the [optional Compose overlay](../../apps/hosted/self-host/README.md#managed-browser).
+The container uses the same runtime and keeps separate browser processes, snapshot
+directories and encryption keys for each organization.
+
+## Watcher callbacks
+
+Local Executor and the self-host Compose overlay set up callbacks automatically.
+On Cloud, set `EXECUTOR_WATCHER_ORIGIN` on the browser stack to the HTTPS origin
+that serves Executor's `/api/webhooks` route. A standalone browser service
+needs the same setting and accepts HTTP on loopback. Apps cannot choose where
+Executor sends callbacks.
+
+## Viewer streaming
+
+The dashboard checks the session, app and tab ID on each request. On Cloud
+the user needs app access. A paired Local dashboard can open all configured
+local profiles. Keep it on loopback and disable development pairing shortcuts.
+
+The viewer expires after two minutes without a heartbeat, frame or input,
+after 30 minutes total or when its grant expires, whichever comes first.
+If Executor misses the close request, tools may have to wait for expiry.
+The viewer exposes neither the browser controls nor the DevTools protocol.
+
+The signed-in dashboard opens an authenticated media stream. Click inside the viewer
+to enable sound. Only the selected tab contributes audio. The viewer supports Web Audio
+and media elements which permit capture. Protected media, some cross-origin audio and
+sites using their own playback engines may be silent. Microphone and camera forwarding
+are unavailable.
+
+Local sends Chromium screencast frames directly over the dashboard connection to
+avoid re-encoding video on the same machine. It uses loopback WebRTC for 48 kHz
+mono Opus audio and ordered input. Cloud WebRTC also encodes the frames as video.
+A short-lived process isolates the native encoder. Browser automation still uses private CDP.
+The dashboard renews access every ten seconds. A lost heartbeat closes the stream
+within 26 seconds. Changing viewer windows invalidates the previous connection.
+
+Without a peer connection the same authenticated response pushes JPEG frames and
+PCM audio, with input sent through the existing dashboard route. Disable buffering
+in reverse proxies and keep streaming requests open. This fallback uses more bandwidth
+than WebRTC. Older servers support only the original silent frame polling.
+Never enable body logging on viewer routes. Frames, audio, signaling credentials and
+input pass through the host.
+
+### Cloud WebRTC
+
+Cloud streams over HTTPS by default. To enable WebRTC, configure a dedicated TURN
+server with one public relay IP, TLS on port 5349, TURN REST shared-secret
+authentication, per-user quotas and relay permissions limited to the server’s own
+relay address and port range. Block private, metadata and unrelated destinations.
+The relay must support connections between allocations on the same server. Use a
+DNS-only hostname reachable by Workers TCP sockets and browsers. Set
+`BROWSER_TURN_HOST` and `BROWSER_TURN_SECRET` (at least 32 characters) together
+when deploying the browser stack. Keep the shared secret in the Worker.
+The Worker issues separate short-lived credentials for each end and connects
+the container to this fixed TURN endpoint over an authenticated WebSocket tunnel.
+Container internet access stays disabled. Verify TLS, relayed video and sound,
+data-channel input and fallback in staging before enabling users.
+
+## Cloudflare staging
+
+The [Alchemy stack](../../apps/hosted/cloud/browser/alchemy.run.ts) runs one
+Durable Object per organization. The Worker checks the host and grant before
+routing a request. The Durable Object starts a standard-2 Linux container on
+demand. The image runs as a non-root user and pins Executor Browse 0.2.7 by
+SHA-256. Playwright uses a private Chrome DevTools Protocol (CDP) pipe.
+
+### Configure the browser stack
+
+- Set `EXECUTOR_BROWSER_URL` to a dedicated HTTPS domain with the path `/mcp`.
+  Keep the domain out of the origins apps can visit. Alchemy derives the
+  domain and `BROWSER_ORIGIN` from this URL. It disables workers.dev and
+  preview URLs.
+- Set `BROWSER_SNAPSHOT_KEY` to a persistent random 32-byte hex key and
+  `EXECUTOR_BROWSER_SECRET` to a separate random secret. Store both as Worker
+  secrets. Keep them out of source and command arguments.
+- Give the API and AppData Workers the same `EXECUTOR_BROWSER_URL` and
+  `EXECUTOR_BROWSER_SECRET`. For Watchers, set the [callback origin](#watcher-callbacks).
+
+The Worker derives a snapshot key for each organization, including those
+listed in `BROWSER_TENANTS`. Keep the snapshot key stable. If you rotate the
+relay secret, the next authenticated request closes active profiles. Reopen
+the viewer after rotation.
+
+When upgrading, stop containers that used the relay secret for storage.
+Keep the `BROWSER_TENANTS` secret while you still use static grants. Its
+entries take precedence. Set `automatic: true` on an entry to allow new apps
+alongside those grants.
+
+### Deploy and verify
+
+Use Docker with Linux amd64 support and Cloudflare credentials. From the
+repository root, review the plan before deploying. Alchemy manages the image,
+Durable Object, SQLite migrations, secrets, domain and private R2 bucket.
+Check ownership before adopting an existing bucket.
+
+```sh
+bun run --cwd apps/hosted/cloud/browser plan
+bun run --cwd apps/hosted/cloud/browser deploy
+```
+
+The container has no direct internet access. The
+[HTTPS interceptor](https://developers.cloudflare.com/containers/api/durable-object-container/#interceptoutboundhttps)
+terminates TLS and can see site traffic. It allows the organization's active
+origins and handles authenticated snapshot requests. The browser proxy
+restricts each profile further. Use Cloudflare synthetic DNS only inside
+the container. Local Executor resolves and pins public IPv4 addresses.
+
+Before enabling access, verify the Chromium sandbox, TLS interception,
+redirects, blocked destinations, organization routing, revocation, cold
+starts and R2 recovery on the target account. The stack pins Alchemy beta.88
+for [Durable Object scheduling](https://developers.cloudflare.com/containers/configuration/scheduling-policy/).
+Test that scheduling works on the target account. Docker's default seccomp
+profile can block Chromium namespaces. For local Docker tests, use
+[Playwright's seccomp profile](https://playwright.dev/docs/docker) and keep
+the sandbox enabled.
+
+## Session recovery
+
+Profiles preserve cookies, local storage and IndexedDB values such as
+`CryptoKey` and `Blob`. Older snapshots may require a new sign-in. Local and
+Cloud accept up to 47 MiB of native files per profile and 64 MiB per encrypted
+snapshot including encoding overhead. Cloud stores snapshots in R2.
+
+`withPage` returns the handler result even when closing the managed tab fails.
+Use `withPageResult` for `{ result, session }`. A confirmed checkpoint reports
+`saved`, a profile waiting for its sibling tabs reports `pending`, and a failed
+or timed-out close reports `unconfirmed`. Check the site before repeating any
+external effect. A successful handler alone cannot prove a site committed a change.
+
+Cloud stages encrypted state on the container filesystem before uploading it.
+It retries the same conditional write up to twice and checks the ciphertext on
+version conflicts. Reopening retries outstanding writes before loading state.
+A conflicting version blocks recovery. Losing the container filesystem before
+upload finishes can lose that checkpoint. Only the remote copy survives eviction.
+
+## Lifecycle and security
+
+The host forwards authenticated POST requests to the reserved browser MCP
+host. It supplies the app ID after resolving the account credential. An app
+cannot switch profiles by passing a different identity or tab ID.
+
+Each account has a separate storage partition. Executor uses the organization,
+app, profile and site permissions to identify and encrypt its saved data.
+Live tabs and session storage disappear when the browser exits.
+
+By default, profiles in one organization share a Browse process when they
+allow the same HTTPS origins, image hosts and real-time features. The proxy
+enforces one set of permissions per process. Profiles with different permissions
+run in separate processes. Never share a process across organizations. A
+browser compromise can affect the whole organization.
+
+An organization can have up to eight active profiles, each with one tab.
+Closing a tab releases it for the next tool. Its partition stays in memory
+and counts toward the process limit of eight until the last tab closes.
+Chromium then writes the files and Executor encrypts each profile separately.
+A crash before then can lose changes. A clean shutdown saves active sessions.
+On Cloud the Durable Object stops the container after 15 minutes of inactivity.
+
+The macOS build uses Browse's Executor CDP domain. The pinned Linux build uses the
+internal shell tab API with the headless Ozone backend and tab-scoped CDP cookie commands.
+Keep the Chromium sandbox enabled and verify partition isolation after changing builds.
+
+Grant access only to trusted app code. It can evaluate JavaScript, extract allowed site
+data and act on the user's behalf. Expose narrow tools with fixed scripts and validated
+arguments. Require approval for mutations. Frames, popups, workers and WebSockets are blocked by default.
+Many interactive sites and sign-in flows require these features.
+
+### Existing profiles
+
+Check account links when upgrading an app that stored site permissions in its
+provider label. Existing personal grants can open the app dashboard URL with
+`/browser` appended. Cloud also checks `viewerUser` on the grant.
+
+When migrating a local app with one shared profile, set `initialAccount` on
+the grant to the newly linked account ID that should keep the old session.
+Everyone with app access can use that session. Leave it unset for new apps.
+
+## Managed Chromium build
+
+The experimental shared mode needs a custom Browse binary on each platform. Leave
+`BROWSER_PARTITION_PROXIES` unset for the published builds. Setting it to `1` requires
+verified routing. A failed probe refuses the profile before it loads a website.
+
+1. Use a verified Browse binary that includes [per-partition proxies and IndexedDB checkpoints](https://github.com/UsefulSoftwareCo/executor-browse/pull/32).
+   Browse maintains the [build instructions](https://github.com/UsefulSoftwareCo/executor-browse/tree/main/browser/chromium#build-and-verify)
+   and [release process](https://github.com/UsefulSoftwareCo/executor-browse/tree/main/release/browser).
+2. Set `EXECUTOR_BROWSE_BIN` to the packaged executable and run the managed tests below
+   with `BROWSER_PARTITION_PROXIES=1`. The cross-site test closes one profile, verifies
+   its encrypted checkpoint, interrupts the browser while a sibling is open and restores
+   the first profile's cookie, local storage, key and blob.
+3. For Local, set the same variables on the Local Executor process. For Cloud, pin the verified
+   Linux bundle URL and SHA-256 in the deployment Dockerfile (`BROWSE_URL` and
+   `BROWSE_SHA256`) and set `BROWSER_PARTITION_PROXIES="1"` on the browser Worker.
+   Changing the flag drains the previous Container before replacing it. To roll back,
+   remove the flag and retain a compatible browser major version.
+
+Each organization starts with one browser on demand. Each browser has eight single-use
+partition IDs. Each maps to its own loopback proxy for the browser's lifetime.
+Each proxy starts closed and only accepts the assigned origins once a randomized
+request reaches the expected listener. The default partition has no working proxy.
+Tabs enforce their own navigation, WebSocket and worker policy. A new account starts
+another browser if all eight IDs are used and an existing tab still needs the old browser.
+Reopening an account uses the existing partition until that browser exits.
+
+Closing a profile while another is open checkpoints cookies, local storage and the
+default first-party IndexedDB buckets of allowed origins. Browse snapshots each bucket
+on its own storage sequence and rejects a busy bucket. Interim checkpoints retain
+previously saved File System and WebStorage files. Changes to those files are durable
+only after the last tab in that browser closes. A clean shutdown captures all native
+files. Chromium releases the partitions together on exit.
+
+## Live verification
+
+With `EXECUTOR_BROWSE_BIN` set, run from the repository root.
+
+```sh
+bunx --no-install vitest run --config playground/browser-session/vitest.config.ts core.test.ts managed.test.ts
+```
+
+The managed tests need access to example.com and, in shared mode, example.org.
+They use temporary state to check access, interaction,
+encrypted restart recovery and profile isolation. An intercepted HTTPS fixture exercises
+native WebMCP, network metadata, cookie-authenticated JSON, UI controls and file transfers.
+The Watcher test checks signed callbacks, retries, replay rejection and
+recovery after a tool closes its tab.
+
+To exercise the standalone companion, use disposable instances and set `EXECUTOR_PORT`,
+`EXECUTOR_API_KEY`, `SQ_PORT`, `SQ_IDENTITY` and `SQ_TOKEN` in the test environment.
+Set `BROWSER_FIXTURE_CERT` and `BROWSER_FIXTURE_KEY` to paths for a test TLS certificate
+and its key, trusted by the disposable browser for `127.0.0.1`. Run the same command
+with `live.test.ts`. It serves a loopback fixture, creates a temporary app and account,
+checks approvals and verifies tab cleanup on success and failure.

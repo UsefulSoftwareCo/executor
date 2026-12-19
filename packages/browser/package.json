@@ -1,0 +1,23 @@
+{
+  "name": "@executor-js/browser",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/host.ts",
+    "./policy": "./src/policy.ts"
+  },
+  "scripts": {
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "@roamhq/wrtc": "0.10.0",
+    "effect": "4.2.1",
+    "ipaddr.js": "2.5.0",
+    "playwright": "1.63.0",
+    "sharp": "0.34.5",
+    "ws": "8.23.2"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2"
+  }
+}
