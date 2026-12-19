@@ -191,3 +191,53 @@ export function browserStream({ video, signal, image }: Playback) {
     },
   };
 }
+
+export type BrowserInput =
+  | { readonly type: "click"; readonly x: number; readonly y: number }
+  | {
+      readonly type: "scroll";
+      readonly x: number;
+      readonly y: number;
+      readonly deltaX: number;
+      readonly deltaY: number;
+    }
+  | { readonly type: "key"; readonly key: string }
+  | { readonly type: "text"; readonly text: string };
+
+export function viewerInputs(
+  send: (event: BrowserInput) => boolean,
+  post: (event: BrowserInput) => Promise<void>,
+) {
+  const pending: BrowserInput[] = [];
+  let sending = false;
+  const drain = async () => {
+    sending = true;
+    try {
+      for (let event = pending.shift(); event; event = pending.shift()) {
+        if (!send(event)) await post(event);
+      }
+    } finally {
+      sending = false;
+    }
+  };
+  return (event: BrowserInput) => {
+    const previous = pending.at(-1);
+    if (
+      event.type === "scroll" &&
+      previous?.type === "scroll" &&
+      previous.x === event.x &&
+      previous.y === event.y &&
+      previous.deltaX * event.deltaX >= 0 &&
+      previous.deltaY * event.deltaY >= 0
+    ) {
+      const deltaX = previous.deltaX + event.deltaX;
+      const deltaY = previous.deltaY + event.deltaY;
+      if (Math.abs(deltaX) <= 4000 && Math.abs(deltaY) <= 4000) {
+        pending[pending.length - 1] = { ...event, deltaX, deltaY };
+        return;
+      }
+    }
+    pending.push(event);
+    if (!sending) void drain();
+  };
+}

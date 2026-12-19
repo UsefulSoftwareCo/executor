@@ -1,6 +1,6 @@
 import type { ServerResponse } from "node:http";
 import { encoder } from "./encoder-client.ts";
-import type { interactive } from "./interactive.ts";
+import { isScroll, type interactive } from "./interactive.ts";
 import type { tabAudio } from "./audio.ts";
 
 export function liveStream(
@@ -17,7 +17,6 @@ export function liveStream(
   let last = 0;
   let deadline = Date.now() + 25000;
   let latest: string | undefined;
-  let pending = 0;
   let lastImage = 0;
   let deferred: NodeJS.Timeout | undefined;
   const write = (value: object) => {
@@ -80,13 +79,7 @@ export function liveStream(
     response.end();
   }
   response.once("close", close);
-  const control = (event: unknown) => {
-    if (closed || !valid() || pending >= 32) return close();
-    pending++;
-    void input(event)
-      .catch(close)
-      .finally(() => pending--);
-  };
+  const control = streamControls(() => !closed && valid(), controller.wheel, input, close);
   if (rtc) {
     try {
       peer = encoder(control, write, typeof rtc === "object" ? rtc : undefined, direct);
@@ -105,5 +98,53 @@ export function liveStream(
       }
       if (typeof answer === "string" && peer) peer.answer(answer);
     },
+  };
+}
+
+export function streamControls(
+  valid: () => boolean,
+  wheelInput: ReturnType<typeof interactive>["wheel"],
+  input: (event: unknown) => Promise<unknown>,
+  close: () => void,
+) {
+  const pending: unknown[] = [];
+  let inflight = 0;
+  let exclusive = false;
+  const dispatch = () => {
+    while (pending.length && valid() && !exclusive && inflight < 3) {
+      const event = pending[0];
+      const wheel = isScroll(event) ? wheelInput(event) : undefined;
+      if (!wheel && inflight) return;
+      pending.shift();
+      exclusive = !wheel;
+      inflight++;
+      void (wheel ?? input(event)).then(() => {
+        inflight--;
+        exclusive = false;
+        dispatch();
+      }, close);
+    }
+  };
+  return (event: unknown) => {
+    if (!valid()) return close();
+    const previous = pending.at(-1);
+    if (
+      isScroll(event) &&
+      isScroll(previous) &&
+      previous.x === event.x &&
+      previous.y === event.y &&
+      previous.deltaX * event.deltaX >= 0 &&
+      previous.deltaY * event.deltaY >= 0
+    ) {
+      const deltaX = previous.deltaX + event.deltaX;
+      const deltaY = previous.deltaY + event.deltaY;
+      if (Math.abs(deltaX) <= 4000 && Math.abs(deltaY) <= 4000) {
+        pending[pending.length - 1] = { ...event, deltaX, deltaY };
+        return;
+      }
+    }
+    if (pending.length + inflight >= 32) return close();
+    pending.push(event);
+    dispatch();
   };
 }

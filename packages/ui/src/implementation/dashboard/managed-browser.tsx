@@ -1,4 +1,4 @@
-import { browserStream } from "./browser-stream.ts";
+import { browserStream, viewerInputs, type BrowserInput } from "./browser-stream.ts";
 import { leaveDocument } from "../hooks/settle.ts";
 import { Alert02Icon, ArrowReloadHorizontalIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -16,18 +16,6 @@ import {
   type PointerEvent,
   type WheelEvent,
 } from "react";
-
-type BrowserInput =
-  | { readonly type: "click"; readonly x: number; readonly y: number }
-  | {
-      readonly type: "scroll";
-      readonly x: number;
-      readonly y: number;
-      readonly deltaX: number;
-      readonly deltaY: number;
-    }
-  | { readonly type: "key"; readonly key: string }
-  | { readonly type: "text"; readonly text: string };
 
 type Frame = {
   readonly src: string;
@@ -217,15 +205,12 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
 
   const session = useRef<string | undefined>(undefined);
   const closed = useRef(false);
-  const inputs = useRef<Promise<void>>(Promise.resolve());
+  const inputs = useRef<ReturnType<typeof viewerInputs> | undefined>(undefined);
   const wake = useRef<() => void>(() => {});
   const playback = useRef<ReturnType<typeof browserStream> | undefined>(undefined);
   const video = useRef<HTMLVideoElement>(null);
   const screen = useRef<HTMLImageElement>(null);
   const keyboard = useRef<HTMLTextAreaElement>(null);
-  const pendingScroll = useRef<
-    { x: number; y: number; deltaX: number; deltaY: number } | undefined
-  >(undefined);
   const pointer = useRef<
     | { id: number; x: number; y: number; lastX: number; lastY: number; dragging: boolean }
     | undefined
@@ -285,6 +270,24 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
         return;
       }
       session.current = id;
+      inputs.current = viewerInputs(
+        (event) =>
+          !signal.aborted &&
+          !closed.current &&
+          session.current === id &&
+          playback.current?.send(event) === true,
+        async (event) => {
+          if (signal.aborted || closed.current || session.current !== id) return;
+          try {
+            wake.current();
+            await post(base, profile, "input", { session: id, event }, signal);
+            wake.current();
+          } catch (error) {
+            if (isTerminal(error) && session.current === id)
+              end(error instanceof Error ? error.message : "This browser session has ended.");
+          }
+        },
+      );
       setOrigin(openedOrigin);
       document.title = new URL(openedOrigin).hostname;
       setPhase({ kind: "live", lagging: false });
@@ -421,6 +424,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
       window.clearTimeout(start);
       playback.current?.close();
       controller.abort();
+      inputs.current = undefined;
       wake.current();
       const id = session.current;
       session.current = undefined;
@@ -454,24 +458,9 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
     };
   }, [base, profile]);
 
-  const send = useCallback(
-    (event: BrowserInput) => {
-      const id = session.current;
-      if (id === undefined || closed.current) return;
-      if (playback.current?.send(event)) return;
-      inputs.current = inputs.current
-        .then(() => post(base, profile, "input", { session: id, event }))
-        .then(
-          () => wake.current(),
-          (error: unknown) => {
-            if (isTerminal(error) && session.current === id)
-              end(error instanceof Error ? error.message : "This browser session has ended.");
-          },
-        );
-      wake.current();
-    },
-    [base, profile, end],
-  );
+  const send = (event: BrowserInput) => {
+    if (!closed.current && session.current) inputs.current?.(event);
+  };
 
   const toPage = (clientX: number, clientY: number) => {
     const element = screen.current;
@@ -492,26 +481,12 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
     keyboard.current?.focus({ preventScroll: true });
   };
 
-  const flushScroll = () => {
-    const scroll = pendingScroll.current;
-    pendingScroll.current = undefined;
-    if (scroll === undefined) return;
-    const limit = (n: number) => Math.max(-4000, Math.min(4000, n));
-    send({ type: "scroll", ...scroll, deltaX: limit(scroll.deltaX), deltaY: limit(scroll.deltaY) });
-  };
-
   const queueScroll = (clientX: number, clientY: number, deltaX: number, deltaY: number) => {
     const point = toPage(clientX, clientY);
     if (point === undefined) return;
     const scale = frameSize.current.width / (screen.current?.getBoundingClientRect().width || 1);
-    const scroll = pendingScroll.current;
-    if (scroll === undefined) {
-      pendingScroll.current = { ...point, deltaX: deltaX * scale, deltaY: deltaY * scale };
-      requestAnimationFrame(flushScroll);
-    } else {
-      scroll.deltaX += deltaX * scale;
-      scroll.deltaY += deltaY * scale;
-    }
+    const scaleDelta = (n: number) => Math.max(-4000, Math.min(4000, n * scale));
+    send({ type: "scroll", ...point, deltaX: scaleDelta(deltaX), deltaY: scaleDelta(deltaY) });
   };
 
   const onWheel = (event: WheelEvent<HTMLImageElement>) => {

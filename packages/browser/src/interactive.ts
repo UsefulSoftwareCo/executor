@@ -45,9 +45,17 @@ const Key = Schema.Literals([
   "ControlOrMeta+a",
 ]);
 const Text = Schema.String.check(Schema.isPattern(/^[^\p{Cc}\p{Cs}]{1,512}$/u));
+const Scroll = Schema.Struct({
+  type: Schema.Literal("scroll"),
+  x: X,
+  y: Y,
+  deltaX: Delta,
+  deltaY: Delta,
+});
+export const isScroll = Schema.is(Scroll);
 const Input = Schema.Union([
   Schema.Struct({ type: Schema.Literal("click"), x: X, y: Y }),
-  Schema.Struct({ type: Schema.Literal("scroll"), x: X, y: Y, deltaX: Delta, deltaY: Delta }),
+  Scroll,
   Schema.Struct({ type: Schema.Literal("key"), key: Key }),
   Schema.Struct({ type: Schema.Literal("text"), text: Text }),
 ]);
@@ -216,6 +224,10 @@ export const interactive = (page: Page, { width, height } = viewport(undefined, 
   return {
     width,
     height,
+    wheel(event: typeof Scroll.Type) {
+      if (closed || event.x >= width || event.y >= height || !session) return undefined;
+      return bounded(act(event), 8000);
+    },
     subscribe(callback: (image: string) => void) {
       subscriber = callback;
       ack(held);

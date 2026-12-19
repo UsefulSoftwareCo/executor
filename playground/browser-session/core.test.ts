@@ -1,3 +1,5 @@
+import { streamControls } from "../../packages/browser/src/stream.ts";
+import { viewerInputs } from "../../packages/ui/src/implementation/dashboard/browser-stream.ts";
 import { managedBrowserSession } from "../../packages/apps/src/browser.ts";
 import { AccountId } from "../../packages/apps/src/contracts/schema.ts";
 
@@ -251,6 +253,62 @@ it.effect("binds the viewer to the host session and discards app-supplied routin
       }
     } finally {
       globalThis.fetch = original;
+    }
+  }),
+);
+
+it.effect("keeps wheel bursts ahead of clicks and keys on both viewer transports", () =>
+  Effect.promise(async () => {
+    const scroll = { type: "scroll", x: 90, y: 70, deltaX: 0, deltaY: 8 } as const;
+    const click = { type: "click", x: 90, y: 70 } as const;
+    const key = { type: "key", key: "Enter" } as const;
+    for (const peer of [true, false]) {
+      let release!: () => void;
+      let finish!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const done = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      const delivered: unknown[] = [];
+      const receive = async (event: unknown) => {
+        delivered.push(event);
+        await gate;
+        if (event === key) finish();
+      };
+      let closed = false;
+      const channel = streamControls(
+        () => !closed,
+        receive,
+        receive,
+        () => {
+          closed = true;
+          finish();
+        },
+      );
+      const send = viewerInputs((event) => {
+        if (peer) channel(event);
+        return peer;
+      }, receive);
+      for (let i = 0; i < 160; i++) send(scroll);
+      send({ ...scroll, x: 130 });
+      send(click);
+      send({ ...scroll, deltaY: -24 });
+      send(key);
+      expect(delivered).toHaveLength(peer ? 3 : 1);
+      release();
+      await done;
+      const immediate = peer ? 3 : 1;
+      expect(delivered).toEqual([
+        ...Array.from({ length: immediate }, () => scroll),
+        { ...scroll, deltaY: (160 - immediate) * 8 },
+        { ...scroll, x: 130 },
+        click,
+        { ...scroll, deltaY: -24 },
+        key,
+      ]);
+      expect(closed).toBe(false);
     }
   }),
 );
