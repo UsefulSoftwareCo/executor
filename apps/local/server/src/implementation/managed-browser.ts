@@ -18,7 +18,11 @@ const installed = () => {
 const invalid = (message: string) =>
   new Config.ConfigError(new ConfigProvider.SourceError({ message }));
 
-export const managedBrowserConfig = (directory: string, encryptionKey: Redacted.Redacted<string>) =>
+export const managedBrowserConfig = (
+  directory: string,
+  encryptionKey: Redacted.Redacted<string>,
+  port: number,
+) =>
   Effect.gen(function* () {
     const url = yield* Config.String("EXECUTOR_BROWSER_URL").pipe(Config.option);
     const secret = yield* Config.Redacted("EXECUTOR_BROWSER_SECRET").pipe(Config.option);
@@ -54,6 +58,7 @@ export const managedBrowserConfig = (directory: string, encryptionKey: Redacted.
           startBrowserHost({
             executablePath,
             stateDirectory,
+            watcherTarget: { origin: "http://127.0.0.1:" + port },
             partitionProxies: partitionProxies === "1",
             scope: {
               mode: "local",

@@ -1190,6 +1190,16 @@ apps  HookContext.app.accounts: BoundAccounts<AccountSlots>
 apps  HookContext.app: object
 apps  HookContext.fetch: (input: Request | URL | string, init?: RequestInit | undefined) => Promise<Response>
 apps  HookContext.signal: AbortSignal
+apps  HookInput  declared in packages/apps/src/browser.ts, not exported
+apps  HookInput.account.fields: SecretFields<{1}>
+apps  HookInput.account.fields{1}.token: Schema<string, false>
+apps  HookInput.account.headers: () => typeof sqlOperator
+apps  HookInput.account.id: string & Brand<"acc">
+apps  HookInput.account.method: "token"
+apps  HookInput.account.url: (input: URL | string) => string
+apps  HookInput.account: object
+apps  HookInput.secret: string
+apps  HookInput.subscriptionId: string
 apps  HostAccountsInvalid@packages/apps/src/contracts/protocols/1.ts  declared in packages/apps/src/contracts/protocols/1.ts, not exported
 apps  HostAccountsInvalid@packages/apps/src/contracts/protocols/1.ts  extends: {1} & YieldableError
 apps  HostAccountsInvalid@packages/apps/src/contracts/protocols/1.ts  extends{1}._tag: "HostAccountsInvalid"
@@ -3390,6 +3400,15 @@ apps  workflow  signature: <Input, Output, Context extends AnyWorkflowContext = 
 apps  workflow{1}.description?: string | undefined
 apps  workflow{1}.input: Schema<Input, boolean>
 apps  workflow{1}.output?: Schema<Output, boolean> | undefined
+apps/browser  BrowserActivity  extends: BrowserWatchBatch
+apps/browser  BrowserActivity  interface
+apps/browser  BrowserActivity.profileId: string
+apps/browser  BrowserActivity.snapshot: () => Promise<{1}>
+apps/browser  BrowserActivity.snapshot{1}.nodes: ReadonlyArray<{1}>
+apps/browser  BrowserActivity.snapshot{1}.nodes{1}.name: string
+apps/browser  BrowserActivity.snapshot{1}.nodes{1}.role: string
+apps/browser  BrowserActivity.snapshot{1}.nodes{1}.selector: string
+apps/browser  BrowserActivity.snapshot{1}.truncated: boolean
 apps/browser  BrowserError  class
 apps/browser  BrowserError  extends: {1} & YieldableError
 apps/browser  BrowserError  extends{1}._tag: "BrowserError"
@@ -3553,13 +3572,8 @@ apps/browser  ManagedBrowserPage.webmcp.list{1}.tools{1}.inputSchema: Json
 apps/browser  ManagedBrowserPage.webmcp.list{1}.tools{1}.name: string
 apps/browser  ManagedBrowserPage.webmcp: object
 apps/browser  ManagedBrowserSession  interface
-apps/browser  ManagedBrowserSession.account.fields: SecretFields<{1}>
-apps/browser  ManagedBrowserSession.account.fields{1}.token: Schema<string, false>
-apps/browser  ManagedBrowserSession.account.headers: () => typeof sqlOperator
-apps/browser  ManagedBrowserSession.account.id: string & Brand<"acc">
-apps/browser  ManagedBrowserSession.account.method: "token"
-apps/browser  ManagedBrowserSession.account.url: (input: URL | string) => string
 apps/browser  ManagedBrowserSession.account: object
+apps/browser  ManagedBrowserSession.account: same shape as apps  HookInput.account
 apps/browser  ManagedBrowserSession.inspection?: typeof openapiBinaryResultSchema | undefined
 apps/browser  ManagedBrowserSession.observeNetwork?: undefined | boolean
 apps/browser  ManagedBrowserSession.signal: AbortSignal
@@ -3572,6 +3586,18 @@ apps/browser  browserExplorationRouter{1}.requestInspection: (__0: ManagedBrowse
 apps/browser  browserExplorationRouter{1}.requestInspection{1}.ticket: string
 apps/browser  browserExplorationRouter{1}.unwatch: (session: ManagedBrowserSession) => Promise<void>
 apps/browser  browserExplorationRouter{1}.watch: (session: ManagedBrowserSession, sources: BrowserWatcherSources, after?: string | undefined) => Promise<BrowserWatchBatch>
+apps/browser  browserExplorationRouter{1}.watcher: <Context extends {1}, Slot extends string>(slot: Slot, sources: BrowserWatcherSources, handler: (context: Context, activity: BrowserActivity) => Promise<void>) => {2}
+apps/browser  browserExplorationRouter{1}.watcher{1}.signal: AbortSignal
+apps/browser  browserExplorationRouter{1}.watcher{2}.account.app: Slot
+apps/browser  browserExplorationRouter{1}.watcher{2}.account: object
+apps/browser  browserExplorationRouter{1}.watcher{2}.config: ObjectSchema<{}>
+apps/browser  browserExplorationRouter{1}.watcher{2}.handle: (ctx: Context, input: HookInput & {1}) => Promise<Response>
+apps/browser  browserExplorationRouter{1}.watcher{2}.handle{1}.request: Request
+apps/browser  browserExplorationRouter{1}.watcher{2}.register: (ctx: Context, input: HookInput) => Promise<{1}>
+apps/browser  browserExplorationRouter{1}.watcher{2}.register{1}.executorBrowserWatcher: "v1"
+apps/browser  browserExplorationRouter{1}.watcher{2}.state: ObjectSchema<{1}>
+apps/browser  browserExplorationRouter{1}.watcher{2}.state{1}.executorBrowserWatcher: Schema<"v1", false>
+apps/browser  browserExplorationRouter{1}.watcher{2}.unregister: (ctx: Context, input: HookInput) => Promise<void>
 apps/browser  browserExplorationRouter{1}.withPage: WithPage<ManagedBrowserSession, ManagedBrowserPage>
 apps/browser  browserExplorationRouter{1}.withPageResult: <T>(__0: ManagedBrowserSession, url: string, run: (page: ManagedBrowserPage) => Promise<T>) => Promise<{1}>
 apps/browser  browserExplorationRouter{1}.withPageResult{1}.result: T

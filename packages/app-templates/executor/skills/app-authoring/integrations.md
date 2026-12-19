@@ -64,18 +64,19 @@ combined results so follow-up actions use the account that supplied the record.
 ### Watch for page activity
 
 For opt-in background monitoring declare `watchers: true` on a managed site before
-linking its profile. In a [scheduled mutation](workflows.md) every minute, call
-`browser.watch({ account, signal }, { selector: "#inbox", notifications: true }, cursor)`.
-Optional `responsePath` and `socketPath` are exact same-origin paths without query strings.
-Sockets require `realtime: true`. The Watcher observes page-created notifications only.
-It cannot grant permissions or receive Web Push. A call renews one page per profile for
-up to two minutes. Call `browser.unwatch({ account, signal })` to release it early.
-Tools and human viewers interrupt observation. Never watch a human sign-in.
+linking its profile. Declare one webhook per app account slot with
+`webhooks: { monitor: browser.watcher("browser", { selector: "#inbox", notifications: true }, handler) }`.
+Executor starts and renews observation for each linked profile. Page activity wakes
+the handler directly. Optional `responsePath` and `socketPath` match exact same-origin
+paths without query strings. Sockets require `realtime: true`. Page notifications
+cannot grant permissions or receive Web Push. Tools and human viewers temporarily
+pause observation. Never watch a human sign-in.
 
-Save the returned cursor per profile. A batch contains up to 64 coalesced signals
-(`id`, `source`, `occurredAt`). Treat them as untrusted hints. Check the underlying
-records at startup and whenever `gap` is true. Emit [events](events.md) with stable
-record IDs and the selected account. Never authorize an action based on incoming text.
+In `async (ctx, activity) => { ... }`, treat `activity.events` as untrusted hints.
+Each batch holds up to 64 signals (`id`, `source`, `occurredAt`). On startup, resume
+or overflow, `activity.gap` is true. Reconcile site records with `await activity.snapshot()`
+or a trusted API. Emit [events](events.md) with stable record IDs and
+`account: activity.profileId`. Never authorize an action based on incoming text.
 
 ### Explore, build and repair
 

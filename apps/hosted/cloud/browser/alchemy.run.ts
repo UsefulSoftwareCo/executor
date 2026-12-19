@@ -13,6 +13,18 @@ export default Alchemy.Stack(
   Effect.gen(function* () {
     if ((yield* Stage) !== "shared") return yield* Effect.die(new Error("Use the shared stage."));
     const url = new URL(yield* Config.NonEmptyString("EXECUTOR_BROWSER_URL"));
+    const watcherOrigin = yield* Config.String("EXECUTOR_WATCHER_ORIGIN").pipe(Config.option);
+    if (Option.isSome(watcherOrigin)) {
+      const address = new URL(watcherOrigin.value);
+      if (
+        address.protocol !== "https:" ||
+        address.origin !== watcherOrigin.value ||
+        address.origin === url.origin
+      )
+        return yield* Effect.die(
+          new Error("Set EXECUTOR_WATCHER_ORIGIN to the Executor HTTPS API origin."),
+        );
+    }
     const key = yield* Config.Redacted("BROWSER_SNAPSHOT_KEY");
     const relay = yield* Config.Redacted("EXECUTOR_BROWSER_SECRET");
     const mode = yield* Config.String("BROWSER_PARTITION_PROXIES").pipe(Config.withDefault("0"));
@@ -60,6 +72,7 @@ export default Alchemy.Stack(
         BROWSERS: Cloudflare.DurableObject("OrganizationBrowser", { containers: [browse] }),
         SNAPSHOTS: snapshots,
         BROWSER_ORIGIN: url.origin,
+        ...(Option.isSome(watcherOrigin) ? { EXECUTOR_WATCHER_ORIGIN: watcherOrigin.value } : {}),
         ...(turnHost && turnSecret
           ? { BROWSER_TURN_HOST: turnHost, BROWSER_TURN_SECRET: turnSecret }
           : {}),

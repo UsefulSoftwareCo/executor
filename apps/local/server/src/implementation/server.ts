@@ -238,7 +238,11 @@ export const localApi = (
       const server = yield* Scope.Scope;
       const evaluation = yield* declarationConfig;
       const grants = yield* Deferred.make<LocalMcpOAuth>();
-      const managedBrowser = yield* managedBrowserConfig(directory, config.encryptionKey);
+      const managedBrowser = yield* managedBrowserConfig(
+        directory,
+        config.encryptionKey,
+        config.port,
+      );
       const booted = yield* Effect.all(
         {
           runtime: workerdApps({

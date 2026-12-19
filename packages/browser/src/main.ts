@@ -1,3 +1,4 @@
+import { watcherTarget } from "./watcher-delivery.ts";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { browserTenant, startBrowserHost } from "./host.ts";
@@ -20,7 +21,16 @@ const host = await startBrowserHost({
   partitionProxies: process.env.BROWSER_PARTITION_PROXIES === "1",
   secret: required("EXECUTOR_BROWSER_SECRET"),
   listen: { port: Number(process.env.PORT ?? 8789), host: cloud ? "0.0.0.0" : "127.0.0.1" },
-  ...(remote ? { remote } : {}),
+  ...(remote
+    ? {
+        remote,
+        ...(process.env.BROWSER_WATCHER_CALLBACKS === "1"
+          ? { watcherTarget: watcherTarget(new URL(remote.url).origin, "Bearer " + remote.secret) }
+          : {}),
+      }
+    : process.env.EXECUTOR_WATCHER_ORIGIN
+      ? { watcherTarget: watcherTarget(process.env.EXECUTOR_WATCHER_ORIGIN) }
+      : {}),
   ...(remote && process.env.BROWSER_TURN_URL
     ? { turn: { url: process.env.BROWSER_TURN_URL, secret: remote.secret } }
     : {}),

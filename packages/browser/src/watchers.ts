@@ -34,6 +34,7 @@ type Source = "notification" | "dom" | "response" | "websocket";
 export const startWatcher = async (page: Page, origin: string, sources: Sources) => {
   const binding = "__executorWatch" + randomUUID().replaceAll("-", "");
   let beforeFirst: string = randomUUID();
+  let notify: (() => void) | undefined;
   const events: { id: string; source: Source; occurredAt: number }[] = [];
   const last = new Map<Source, number>();
   const enabled = new Set<string>();
@@ -46,6 +47,7 @@ export const startWatcher = async (page: Page, origin: string, sources: Sources)
     last.set(source, now);
     events.push({ id: randomUUID(), source, occurredAt: now });
     if (events.length > 64) beforeFirst = events.shift()?.id ?? beforeFirst;
+    notify?.();
   };
   await page.exposeBinding(binding, ({ frame }, kind: unknown) => {
     if (frame !== page.mainFrame() || typeof kind !== "string" || !enabled.has(kind)) return;
@@ -135,7 +137,10 @@ export const startWatcher = async (page: Page, origin: string, sources: Sources)
 
   return {
     sources: JSON.stringify(sources),
-    read(after: unknown) {
+    onActivity(callback: () => void) {
+      notify = callback;
+    },
+    read(after?: unknown) {
       const index = events.findIndex((event) => event.id === after);
       const found = after === beforeFirst || index >= 0;
       return {

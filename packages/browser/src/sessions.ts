@@ -1,3 +1,4 @@
+import { deliverActivity, registration, type WatcherTarget } from "./watcher-delivery.ts";
 import { startWatcher, watcherSources } from "./watchers.ts";
 import type { ServerResponse } from "node:http";
 import { tabAudio } from "./audio.ts";
@@ -16,6 +17,7 @@ interface Active {
   context: BrowserContext;
   tab?: {
     page: Page;
+    delivery?: ReturnType<typeof deliverActivity>;
     watcher?: Awaited<ReturnType<typeof startWatcher>>;
     detail?: Awaited<ReturnType<typeof inspect>>;
     network?: ReturnType<typeof observe>;
@@ -69,6 +71,7 @@ export const sessions = (
   runtime: ReturnType<typeof createRuntime>,
   store: ReturnType<typeof snapshots>,
   options: {
+    watcherTarget?: WatcherTarget;
     turn?: import("./turn.ts").TurnEndpoint;
     localPeer?: boolean;
     organization: string;
@@ -77,6 +80,16 @@ export const sessions = (
   },
 ) => {
   const active = new Map<string, Active>();
+  const subscriptions = new Map<
+    string,
+    {
+      grant: Grant;
+      expires: number;
+      args: Readonly<Record<string, unknown>>;
+      id: string;
+      retryAt: number;
+    }
+  >();
   const busy = new Set<string>();
   const queue = new Map<string, Promise<void>>();
   let stopped = false;
@@ -89,6 +102,7 @@ export const sessions = (
   const discard = async (key: string, save = false) => {
     const entry = active.get(key);
     active.delete(key);
+    entry?.tab?.delivery?.close();
     entry?.tab?.detail?.close();
     entry?.tab?.network?.close();
     entry?.tab?.viewer?.stream?.close();
@@ -105,6 +119,24 @@ export const sessions = (
   };
   const reaper = setInterval(
     () => {
+      for (const [key, record] of subscriptions) {
+        if (record.expires <= Date.now()) {
+          subscriptions.delete(key);
+          continue;
+        }
+        const entry = active.get(key);
+        if (
+          stopped ||
+          busy.has(key) ||
+          record.retryAt > Date.now() ||
+          (entry && !entry.tab?.page.isClosed() && !entry.context.isClosed())
+        )
+          continue;
+        record.retryAt = Date.now() + 10000;
+        void track(invoke(record.grant, "browser_subscribe", record.args, undefined, true)).catch(
+          () => undefined,
+        );
+      }
       for (const [key, entry] of active) {
         if (!busy.has(key) && entry.tab && entry.tab.expires <= Date.now())
           void track(retire(key, entry)).catch(() =>
@@ -112,7 +144,7 @@ export const sessions = (
           );
       }
     },
-    Math.min(10000, options.tabMs),
+    Math.min(1000, options.tabMs),
   );
   reaper.unref();
 
@@ -134,6 +166,7 @@ export const sessions = (
     method: string,
     args: Readonly<Record<string, unknown>>,
     owner?: string,
+    resume = false,
   ) => {
     const key = profileKey(grant);
     if (stopped || grant.expiresAt <= Date.now()) throw new Error("Unavailable");
@@ -153,7 +186,45 @@ export const sessions = (
         await discard(key);
         entry = undefined;
       }
-      const watching = method === "browser_watch" && !owner;
+      const subscribing = method === "browser_subscribe" && !owner;
+      const watching = (subscribing || method === "browser_watch") && !owner;
+      const registered = subscriptions.get(key);
+      if (!owner && grant.watchers && method === "browser_unsubscribe") {
+        if (registered && registered.id === args.subscription) {
+          subscriptions.delete(key);
+          if (entry?.tab?.delivery) await discard(key, true);
+        }
+        return { ...metadata, tabId: "", stopped: true };
+      }
+      if (
+        !owner &&
+        grant.watchers &&
+        (method === "browser_signals" || method === "browser_observe_snapshot")
+      ) {
+        const watched = entry?.tab;
+        if (
+          !watched?.delivery ||
+          watched.delivery.subscription !== args.subscription ||
+          !allowed(watched.page.url(), [watched.origin]) ||
+          watched.expires <= Date.now()
+        )
+          throw new Error("Watcher unavailable");
+        if (method === "browser_signals")
+          return { ...metadata, tabId: "", ...watched.delivery.claim(args.nonce) };
+        if (!watched.delivery.canInspect(args.nonce)) throw new Error("Unknown delivery");
+        const snapshot = await bounded(
+          primitive(watched.page, watched.origin, { action: "snapshot" }),
+          5000,
+        );
+        if (
+          !watched.delivery.canInspect(args.nonce) ||
+          !allowed(watched.page.url(), [watched.origin])
+        )
+          throw new Error("Expired");
+        return { ...metadata, tabId: "", snapshot };
+      }
+      if (!subscribing && registered && (watching || method === "browser_unwatch"))
+        throw new ProfileBusy("Live Watcher active");
       if (
         watching &&
         (!grant.watchers ||
@@ -173,6 +244,32 @@ export const sessions = (
         const sources = watching
           ? watcherSources(args.sources, grant.realtime === true)
           : undefined;
+        const hook = subscribing ? registration(args.hook) : undefined;
+        const target = options.watcherTarget;
+        let activate: (() => void) | undefined;
+        let expires = Math.min(grant.expiresAt, Date.now() + options.tabMs);
+        if (hook && sources) {
+          if (!target || !grant.declared) throw new Error("Live Watchers unavailable");
+          if (!registered && subscriptions.size >= options.maxContexts)
+            throw new Error("Watcher capacity");
+          expires =
+            resume && registered
+              ? registered.expires
+              : Math.min(grant.expiresAt, Date.now() + 12 * 60000);
+          const register = () =>
+            subscriptions.set(key, {
+              grant,
+              expires,
+              id: hook.subscription,
+              args: { identity: "managed", target: "headless", hook, sources },
+              retryAt: Date.now() + (resume ? 10000 : 1000),
+            });
+          if (entry?.tab && !entry.tab.watcher) {
+            register();
+            return { ...metadata, tabId: "", subscribed: true };
+          }
+          activate = register;
+        }
         if (entry?.tab?.watcher) {
           const tab = entry.tab;
           if (
@@ -180,9 +277,12 @@ export const sessions = (
             tab.watcher &&
             tab.expires > Date.now() &&
             allowed(tab.page.url(), [tab.origin]) &&
+            tab.delivery?.subscription === hook?.subscription &&
             tab.watcher.sources === JSON.stringify(sources)
           ) {
-            tab.expires = Math.min(grant.expiresAt, Date.now() + options.tabMs);
+            activate?.();
+            tab.expires = expires;
+            if (hook) return { ...metadata, tabId: "", subscribed: true };
             return { ...metadata, tabId: "", ...tab.watcher.read(args.after) };
           }
           await discard(key, true);
@@ -274,8 +374,32 @@ export const sessions = (
             origin,
             ...(network ? { network } : {}),
             ...(detail ? { detail } : {}),
-            expires: Math.min(grant.expiresAt, Date.now() + options.tabMs),
+            expires,
           };
+          if (hook && watcher && target) {
+            const tab = entry.tab;
+            tab.delivery = deliverActivity(
+              target,
+              grant.app,
+              hook,
+              watcher,
+              () =>
+                !stopped &&
+                active.get(key)?.tab === tab &&
+                subscriptions.get(key)?.id === hook.subscription &&
+                tab.expires > Date.now() &&
+                !page.isClosed() &&
+                !!allowed(page.url(), [origin]),
+              () => {
+                if (subscriptions.get(key)?.id === hook.subscription) {
+                  subscriptions.delete(key);
+                  tab.expires = 0;
+                }
+              },
+            );
+            activate?.();
+            return { ...metadata, tabId: "", subscribed: true };
+          }
           if (watcher) return { ...metadata, tabId: "", ...watcher.read(args.after) };
           return { ...metadata, tabId: id, url: page.url() };
         } catch (error) {
@@ -507,6 +631,7 @@ export const sessions = (
     async close() {
       clearInterval(reaper);
       stopped = true;
+      subscriptions.clear();
       await Promise.allSettled([...queue.values(), ...pending]);
       const results = await Promise.allSettled(
         [...active].map(([key, entry]) => retire(key, entry, true)),

@@ -1,5 +1,6 @@
-import { randomBytes, randomUUID } from "node:crypto";
-import { once } from "node:events";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { on, once } from "node:events";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -915,7 +916,14 @@ const exerciseWatchers = async () => {
   const executablePath = process.env.EXECUTOR_BROWSE_BIN;
   if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN");
   const profileRoot = await mkdtemp(join(tmpdir(), "executor-watcher-"));
+  const listener = createServer();
+  listener.listen(0, "127.0.0.1");
+  await once(listener, "listening");
+  const address = listener.address();
+  if (!address || typeof address === "string") throw new Error("Missing listener");
+  const callbacks = on(listener, "request");
   const options = {
+    watcherTarget: { origin: "http://127.0.0.1:" + address.port },
     executablePath,
     profileRoot,
     organization: "watch",
@@ -1020,7 +1028,67 @@ const exerciseWatchers = async () => {
     const restarted = await read();
     await pool.invoke(grant, "browser_unwatch", scope);
     expect((await read(restarted.cursor)).gap).toBe(true);
+    await pool.invoke(grant, "browser_unwatch", scope);
+    const hook = { subscription: "whk_test", key: randomBytes(32).toString("hex") };
+    const subscribe = () => pool.invoke(grant, "browser_subscribe", { ...scope, sources, hook });
+    const receive = async () => {
+      const [request, response] = (await callbacks.next()).value as [
+        IncomingMessage,
+        ServerResponse,
+      ];
+      let nonce = "";
+      for await (const chunk of request) nonce += chunk;
+      expect(request.url).toBe("/api/webhooks/app_watch/whk_test");
+      expect(nonce).toMatch(/^[a-f0-9-]{36}$/u);
+      expect(request.headers["x-executor-watcher"]).toBe(
+        createHmac("sha256", hook.key)
+          .update(hook.subscription + "." + nonce)
+          .digest("hex"),
+      );
+      const args = { ...scope, subscription: hook.subscription, nonce };
+      const claim = () => pool.invoke(grant, "browser_signals", args);
+      const batch = await claim();
+      if (!("events" in batch)) throw new Error("Missing batch");
+      await expect(claim()).rejects.toThrow();
+      return { batch, args, response };
+    };
+    await subscribe();
+    const initial = await receive();
+    expect(initial.batch.gap).toBe(true);
+    initial.response.writeHead(204).end();
+    await subscribe();
+    await trigger();
+    const failed = await receive();
+    expect(failed.batch.events.map((event) => event.source).sort()).toEqual([
+      "dom",
+      "notification",
+      "response",
+      "websocket",
+    ]);
+    failed.response.writeHead(503).end();
+    const retry = await receive();
+    expect(retry.batch).toEqual(failed.batch);
+    await expect(pool.invoke(grant, "browser_observe_snapshot", failed.args)).rejects.toThrow();
+    expect(await pool.invoke(grant, "browser_observe_snapshot", retry.args)).toHaveProperty(
+      "snapshot",
+    );
+    await trigger();
+    retry.response.writeHead(204).end();
+    const next = await receive();
+    expect(next.batch.gap).toBe(false);
+    expect(next.batch.cursor).not.toBe(retry.batch.cursor);
+    next.response.writeHead(204).end();
+    const manual = await pool.invoke(grant, "browser_open_tab", { ...scope, url: grant.startUrl });
+    await pool.invoke(grant, "browser_close_tab", { ...scope, tabId: manual.tabId });
+    const resumed = await receive();
+    expect(resumed.batch.gap).toBe(true);
+    resumed.response.writeHead(204).end();
+    await pool.invoke(grant, "browser_unsubscribe", { ...scope, subscription: hook.subscription });
+    await expect(pool.invoke(grant, "browser_signals", resumed.args)).rejects.toThrow();
+    expect((await read()).events).toEqual([]);
   } finally {
+    listener.close();
+    listener.closeAllConnections();
     await pool.close();
     await rm(profileRoot, { recursive: true, force: true });
   }

@@ -18,6 +18,7 @@ interface Environment {
   BROWSER_TENANTS?: string;
   BROWSER_SNAPSHOT_KEY: string;
   BROWSER_ORIGIN: string;
+  EXECUTOR_WATCHER_ORIGIN?: string;
   BROWSER_TURN_HOST?: string;
   BROWSER_TURN_SECRET?: string;
   BROWSER_PARTITION_PROXIES?: string;
@@ -249,6 +250,32 @@ export class BrowserEgress extends WorkerEntrypoint<Environment> {
     if (!tenant) return refused();
     const url = new URL(request.url);
     if (url.origin === this.env.BROWSER_ORIGIN) {
+      if (
+        /^\/api\/webhooks\/app_[a-zA-Z0-9_-]{1,124}\/whk_[a-zA-Z0-9_-]{1,128}$/u.test(url.pathname)
+      ) {
+        const signature = request.headers.get("x-executor-watcher");
+        if (
+          !this.env.EXECUTOR_WATCHER_ORIGIN ||
+          request.method !== "POST" ||
+          !signature ||
+          !/^[a-f0-9]{64}$/u.test(signature) ||
+          !(await equal(
+            request.headers.get("authorization") ?? "",
+            "Bearer " + (await derive(this.env.BROWSER_SNAPSHOT_KEY, "store:" + org)),
+          ))
+        )
+          return refused();
+        const nonce = await request.text();
+        if (!/^[a-f0-9-]{36}$/u.test(nonce)) return refused();
+        const result = await fetch(this.env.EXECUTOR_WATCHER_ORIGIN + url.pathname, {
+          method: "POST",
+          redirect: "manual",
+          headers: { "content-type": "text/plain", "x-executor-watcher": signature },
+          body: nonce,
+        });
+        await result.body?.cancel();
+        return new Response(null, { status: result.status });
+      }
       if (url.pathname === "/image") {
         const target = URL.parse(request.headers.get("x-image-url") ?? "");
         if (
@@ -352,6 +379,7 @@ export class OrganizationBrowser {
         this.env.EXECUTOR_BROWSER_SECRET,
         container.images.browse,
         this.env.BROWSER_ORIGIN,
+        this.env.EXECUTOR_WATCHER_ORIGIN,
         this.env.BROWSER_PARTITION_PROXIES,
         this.env.BROWSER_TURN_HOST,
       ]),
@@ -378,6 +406,7 @@ export class OrganizationBrowser {
             BROWSER_TENANT: config,
             NODE_EXTRA_CA_CERTS: "/etc/cloudflare/certs/cloudflare-containers-ca.crt",
             BROWSER_CLOUDFLARE_EGRESS: "1",
+            ...(this.env.EXECUTOR_WATCHER_ORIGIN ? { BROWSER_WATCHER_CALLBACKS: "1" } : {}),
             ...(this.env.BROWSER_TURN_HOST
               ? { BROWSER_TURN_URL: this.env.BROWSER_ORIGIN + "/turn" }
               : {}),

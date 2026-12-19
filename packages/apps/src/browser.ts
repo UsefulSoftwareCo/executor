@@ -161,6 +161,16 @@ const Snapshot = Schema.Struct({
   ),
   truncated: Schema.Boolean,
 });
+interface HookInput {
+  readonly subscriptionId: string;
+  readonly secret: string;
+  readonly account: ManagedBrowserSession["account"];
+}
+/** A coalesced batch for one linked profile. Read the watched page without opening another tab. */
+export interface BrowserActivity extends BrowserWatchBatch {
+  readonly profileId: string;
+  readonly snapshot: () => Promise<typeof Snapshot.Type>;
+}
 const Screenshot = Schema.Struct({
   mimeType: Schema.Literal("image/jpeg"),
   base64: Schema.String,
@@ -553,38 +563,36 @@ export const managedBrowserSession = (
       }),
       { signal },
     );
+  const watcherEffect = <T>(
+    account: ManagedBrowserSession["account"],
+    decode: (value: JsonObject) => T,
+    name: string,
+    input: JsonObject,
+  ) =>
+    Effect.gen(function* () {
+      if (!options || !("startUrl" in options) || !options.watchers)
+        return yield* new BrowserError({ step: "open", managed: true });
+      const client = yield* mcpClientEffect({
+        url: `https://${managedHost}/mcp`,
+        headers: account.headers(),
+        accountId: account.id,
+      });
+      const reply = yield* client.call(
+        name,
+        { ...input, identity: "managed", target: "headless" },
+        {},
+      );
+      const result = reply.structuredContent;
+      if (reply.isError || !result || result.vaultId !== "managed" || result.target !== "headless")
+        return yield* new BrowserError({ step: "open", managed: true });
+      return decode(result);
+    });
   const watcherCall = <T>(
     { account, signal }: ManagedBrowserSession,
     decode: (value: JsonObject) => T,
     name: string,
     input: JsonObject,
-  ) =>
-    Effect.runPromise(
-      Effect.gen(function* () {
-        if (!options || !("startUrl" in options) || !options.watchers)
-          return yield* new BrowserError({ step: "open", managed: true });
-        const client = yield* mcpClientEffect({
-          url: `https://${managedHost}/mcp`,
-          headers: account.headers(),
-          accountId: account.id,
-        });
-        const reply = yield* client.call(
-          name,
-          { ...input, identity: "managed", target: "headless" },
-          {},
-        );
-        const result = reply.structuredContent;
-        if (
-          reply.isError ||
-          !result ||
-          result.vaultId !== "managed" ||
-          result.target !== "headless"
-        )
-          return yield* new BrowserError({ step: "open", managed: true });
-        return decode(result);
-      }),
-      { signal },
-    );
+  ) => Effect.runPromise(watcherEffect(account, decode, name, input), { signal });
   /** Start or renew the profile's Watcher. Pass the previous cursor to get new signals. Reconcile site state on gaps. */
   const watch = (
     session: ManagedBrowserSession,
@@ -611,7 +619,112 @@ export const managedBrowserSession = (
       "browser_unwatch",
       {},
     );
-  return { provider, withPage, withPageResult, requestInspection, watch, unwatch };
+  /** Register as an app-account webhook. Executor owns the callback destination and renews the Watcher. */
+  const watcher = <Context extends { readonly signal: AbortSignal }, Slot extends string>(
+    slot: Slot,
+    sources: BrowserWatcherSources,
+    handler: (context: Context, activity: BrowserActivity) => Promise<void>,
+  ) => {
+    if (!options || !("startUrl" in options) || !options.watchers)
+      throw new TypeError("Declare watchers: true on this browser site");
+    const call = <T>(
+      input: HookInput,
+      method: string,
+      args: JsonObject,
+      decode: (value: JsonObject) => T,
+    ) => watcherEffect(input.account, decode, method, args);
+    const keyOf = (secret: string) =>
+      // oxlint-disable-next-line executor/authored-code-through-adapter -- crypto.subtle.digest
+      Effect.promise(() =>
+        crypto.subtle.digest("SHA-256", new TextEncoder().encode("executor-watcher-v1:" + secret)),
+      ).pipe(
+        Effect.map((bytes) =>
+          Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, "0")).join(""),
+        ),
+      );
+    return {
+      account: { app: slot },
+      config: object({}),
+      state: object({ executorBrowserWatcher: literal("v1") }),
+      register: (ctx: Context, input: HookInput) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            const key = yield* keyOf(input.secret);
+            yield* call(
+              input,
+              "browser_subscribe",
+              { sources: { ...sources }, hook: { subscription: input.subscriptionId, key } },
+              (result) => {
+                if (result.subscribed !== true)
+                  throw new BrowserError({ step: "open", managed: true });
+              },
+            );
+            return { executorBrowserWatcher: "v1" as const };
+          }),
+          { signal: ctx.signal },
+        ),
+      unregister: (ctx: Context, input: HookInput) =>
+        Effect.runPromise(
+          call(input, "browser_unsubscribe", { subscription: input.subscriptionId }, (result) => {
+            if (result.stopped !== true) throw new BrowserError({ step: "close", managed: true });
+          }),
+          { signal: ctx.signal },
+        ),
+      handle: (ctx: Context, input: HookInput & { request: Request }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            const refused = () => new Response(null, { status: 403 });
+            const signature = input.request.headers.get("x-executor-watcher");
+            if (input.request.method !== "POST" || !signature || !/^[a-f0-9]{64}$/u.test(signature))
+              return refused();
+            // oxlint-disable-next-line executor/authored-code-through-adapter -- Request.text
+            const nonce = yield* Effect.promise(() => input.request.text());
+            if (!/^[a-f0-9-]{36}$/u.test(nonce)) return refused();
+            const encoder = new TextEncoder();
+            const key = yield* keyOf(input.secret);
+            // oxlint-disable-next-line executor/authored-code-through-adapter -- crypto.subtle.importKey and crypto.subtle.verify
+            const valid = yield* Effect.promise(async () => {
+              const mac = await crypto.subtle.importKey(
+                "raw",
+                encoder.encode(key),
+                { name: "HMAC", hash: "SHA-256" },
+                false,
+                ["verify"],
+              );
+              return crypto.subtle.verify(
+                "HMAC",
+                mac,
+                Uint8Array.from(signature.match(/../gu) ?? [], (pair) => parseInt(pair, 16)),
+                encoder.encode(input.subscriptionId + "." + nonce),
+              );
+            });
+            if (!valid) return refused();
+            const args = { subscription: input.subscriptionId, nonce };
+            const batch = yield* call(
+              input,
+              "browser_signals",
+              args,
+              Schema.decodeUnknownSync(WatchBatch),
+            );
+            const snapshot = () =>
+              Effect.runPromise(
+                call(input, "browser_observe_snapshot", args, (result) =>
+                  Schema.decodeUnknownSync(Snapshot)(result.snapshot),
+                ),
+                { signal: ctx.signal },
+              );
+            yield* fromPromise(handler, "webhook")(ctx, {
+              ...batch,
+              profileId: input.account.id,
+              snapshot,
+            });
+            return new Response(null, { status: 204 });
+          }),
+          { signal: ctx.signal },
+        ),
+    };
+  };
+  return { provider, withPage, withPageResult, requestInspection, watch, unwatch, watcher };
 };
 
 type Managed = ReturnType<typeof managedBrowserSession>;

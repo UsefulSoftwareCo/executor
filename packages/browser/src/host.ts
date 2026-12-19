@@ -9,6 +9,7 @@ import { sessions } from "./sessions.ts";
 import { digest, snapshots } from "./state.ts";
 
 interface Options {
+  watcherTarget?: import("./watcher-delivery.ts").WatcherTarget;
   executablePath: string;
   stateDirectory: string;
   partitionProxies: boolean;
@@ -47,6 +48,7 @@ export const startBrowserHost = async (options: Options) => {
       ...(options.turn ? { turn: options.turn } : {}),
       partitionProxies: options.partitionProxies,
       tabMs: 120000,
+      ...(options.watcherTarget ? { watcherTarget: options.watcherTarget } : {}),
     };
     const root =
       scope.mode === "self-host"

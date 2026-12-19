@@ -215,30 +215,23 @@ profile's permissions. Review it before granting access.
 
 ## Browser Watchers
 
-An app can keep a managed page open between scheduled mutations. Declare
-`watchers: true` before linking a profile. The account form shows this permission.
-Each profile has one Watcher at its declared start URL. Calls with the same sources renew
-the page for up to two minutes, bounded by the grant. Renew every minute, or call
-`browser.unwatch({ account, signal })` to stop immediately. Pausing the schedule lets
-the lease expire. A viewer or tool takes priority and closes the Watcher. Observation
-resumes on the next successful scheduled call after the profile is free.
+Declare `watchers: true` before linking a browser profile. Register one
+`browser.watcher` webhook per app account slot. Executor starts a page at the declared
+URL for each linked profile and renews it every five minutes. A viewer or tool takes
+priority. Observation resumes automatically when the profile is free. Unlinking
+stops delivery. Without renewal the page expires within twelve minutes.
 
-This example uses one linked profile. Add `migrations/0001_watch.sql` containing
-`CREATE TABLE cursors (profile TEXT PRIMARY KEY, cursor TEXT NOT NULL);`. Replace
-the site and selector, enable the schedule and subscribe to `page.activity` through
-[Executor events](../../apps/docs/content/mcp/events.md).
+A change wakes the app through a signed, single-use callback to Executor. The app
+reads a batch through the linked profile and chooses which events to publish.
+Use `activity.snapshot()` inside the handler to inspect the watched page without
+interrupting it. The first batch after a start or interruption has `gap: true`,
+even if empty. Reconcile the current state then and on overflow.
+
+This example publishes activity hints. Replace the site and selector, then subscribe
+to `page.activity` through [Executor events](../../apps/docs/content/mcp/events.md).
 
 ```ts
-import {
-  appInterval,
-  defineApp,
-  event,
-  mutation,
-  object,
-  router,
-  string,
-  type MutationContext,
-} from "apps";
+import { defineApp, event, object, string, type WebhookContext } from "apps";
 import { managedBrowserSession } from "apps/browser";
 
 const browser = managedBrowserSession({ startUrl: "https://example.com/", watchers: true });
@@ -251,31 +244,18 @@ const requirements = {
     }),
   },
 };
-const observe = mutation(
-  { input: object({}) },
-  async (ctx: MutationContext<typeof requirements, "app">) => {
-    const [account, other] = ctx.app.accounts.browser;
-    if (!account || other) throw new Error("Link exactly one profile.");
-    const prior = ctx.sql
-      .exec<{ cursor: string }>("SELECT cursor FROM cursors WHERE profile = ?", account.id)
-      .toArray()[0];
-    const batch = await browser.watch(
-      { account, signal: ctx.signal },
-      { selector: "#inbox", notifications: true },
-      prior?.cursor,
-    );
-    if (batch.gap) ctx.events.emit("page.activity", { source: "resync" }, { account: account.id });
-    for (const { id, source, occurredAt } of batch.events) {
-      ctx.events.emit("page.activity", { source }, { account: account.id, id, occurredAt });
+const monitor = browser.watcher(
+  "browser",
+  { selector: "#inbox", notifications: true },
+  async (ctx: WebhookContext<typeof requirements, "app">, activity) => {
+    if (activity.gap)
+      ctx.events.emit("page.activity", { source: "resync" }, { account: activity.profileId });
+    for (const { id, source, occurredAt } of activity.events) {
+      ctx.events.emit("page.activity", { source }, { account: activity.profileId, id, occurredAt });
     }
-    ctx.sql.exec("INSERT OR REPLACE INTO cursors VALUES (?, ?)", account.id, batch.cursor);
-    return { count: batch.events.length, gap: batch.gap };
   },
 );
-export default defineApp(requirements, {
-  tools: router({ observe }),
-  schedules: { monitor: appInterval({ minutes: 1 }, observe, {}) },
-});
+export default defineApp(requirements, { webhooks: { monitor } });
 ```
 
 - `selector` detects DOM mutations in or adding/removing a matching subtree after DOMContentLoaded.
@@ -287,11 +267,21 @@ export default defineApp(requirements, {
 
 Only a source, time and ID leave the page observer. Signals are untrusted, can include initial
 page activity and are coalesced within 250 ms per source. Each response contains up to 64
-recent signals. Persist the cursor per profile. On a gap, startup or reconnect, reconcile
-against the site and deduplicate by record ID. The in-memory signal buffer and app cursor
-are best-effort. A crash can lose signals. Never use a signal alone to authorize a write.
-The schedule controls delivery latency. A subscriber needs an MCP Events receiver that can
-start an agent run. Web Push, service workers and wake-up with a closed page are unavailable.
+recent signals. Delivery batches changes for 120 ms, with one callback in flight
+per profile and at most one new attempt per second. Failed deliveries retry with
+backoff using the same signal IDs. Deduplicate by site record ID before taking action.
+The buffer is in memory and a crash can lose signals. Never use a signal alone to
+authorize a write. A subscriber needs an MCP Events receiver that can start an agent
+run. Web Push, service workers and wake-up with a closed page are unavailable.
+
+Embedded Local and the self-host Compose overlay configure callbacks automatically.
+For Cloud, set `EXECUTOR_WATCHER_ORIGIN` on the browser stack to the HTTPS origin
+serving Executor's `/api/webhooks` route. A standalone browser service needs the same
+setting and accepts HTTP on loopback. Apps cannot choose callback destinations.
+
+For explicit polling, `browser.watch({ account, signal }, sources, cursor)` still
+leases a page for two minutes. Persist the cursor per profile and release early with
+`browser.unwatch({ account, signal })`. Use only one delivery mode per profile.
 
 ## Cloudflare staging
 
