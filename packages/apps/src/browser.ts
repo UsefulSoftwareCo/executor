@@ -86,6 +86,8 @@ interface BrowserSite {
   readonly origins?: readonly string[];
   /** Credential-free raster images from a single wildcard label under a CDN, e.g. https://*.cdn.example.com. */
   readonly imageOrigins?: readonly string[];
+  /** Allow a renewable background Watcher for each linked profile. */
+  readonly watchers?: boolean;
   /** Allow dedicated workers and secure WebSockets on declared origins. */
   readonly realtime?: boolean;
 }
@@ -124,6 +126,7 @@ const siteLabel = (site: BrowserSite) => {
     "Browse",
     start.href,
     site.realtime ? "realtime" : "standard",
+    ...(site.watchers ? ["watchers"] : []),
     ...origins.filter((o) => o !== start.origin),
     ...images.map((o) => "image:" + o),
   ].join(" ");
@@ -184,6 +187,27 @@ export interface BrowserPage {
   /** Evaluate a fixed JavaScript function expression with JSON data and validate the returned value. */
   readonly evaluate: <T>(script: string, args: JsonObject, output: ValueSchema<T>) => Promise<T>;
 }
+
+/** Only activity signals are returned. Paths are exact, same-origin and exclude query strings. */
+export interface BrowserWatcherSources {
+  readonly notifications?: boolean;
+  readonly selector?: string;
+  readonly responsePath?: string;
+  readonly socketPath?: string;
+}
+const WatchBatch = Schema.Struct({
+  cursor: Schema.String,
+  gap: Schema.Boolean,
+  events: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      source: Schema.Literals(["notification", "dom", "response", "websocket"]),
+      occurredAt: Schema.Number,
+    }),
+  ),
+});
+/** A replayable batch of activity hints. A gap means the app should reconcile against the site. */
+export type BrowserWatchBatch = typeof WatchBatch.Type;
 
 const Snapshot = Schema.Struct({
   nodes: Schema.Array(
@@ -555,7 +579,65 @@ export const managedBrowserSession = (
       }),
       { signal },
     );
-  return { provider, withPage, requestInspection };
+  const watcherCall = <T>(
+    { account, signal }: ManagedBrowserSession,
+    decode: (value: JsonObject) => T,
+    name: string,
+    input: JsonObject,
+  ) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        if (!options || !("startUrl" in options) || !options.watchers)
+          return yield* new BrowserError({ step: "open", managed: true });
+        const client = yield* mcpClientEffect({
+          url: `https://${managedHost}/mcp`,
+          headers: account.headers(),
+          accountId: account.id,
+        });
+        const reply = yield* client.call(
+          name,
+          { ...input, identity: "managed", target: "headless" },
+          {},
+        );
+        const result = reply.structuredContent;
+        if (
+          reply.isError ||
+          !result ||
+          result.vaultId !== "managed" ||
+          result.target !== "headless"
+        )
+          return yield* new BrowserError({ step: "open", managed: true });
+        return decode(result);
+      }),
+      { signal },
+    );
+  /** Start or renew the profile's Watcher. Pass the previous cursor to get new signals. Reconcile site state on gaps. */
+  const watch = (
+    session: ManagedBrowserSession,
+    sources: BrowserWatcherSources,
+    after?: string,
+  ): Promise<BrowserWatchBatch> =>
+    watcherCall(
+      session,
+      (result) => {
+        if (!Schema.is(WatchBatch)(result))
+          throw new BrowserError({ step: "evaluate", managed: true });
+        return { cursor: result.cursor, gap: result.gap, events: result.events };
+      },
+      "browser_watch",
+      { sources: { ...sources }, ...(after !== undefined ? { after } : {}) },
+    );
+  /** Stop background observation without closing a viewer or a tool tab. */
+  const unwatch = (session: ManagedBrowserSession) =>
+    watcherCall(
+      session,
+      (result) => {
+        if (result.stopped !== true) throw new BrowserError({ step: "close", managed: true });
+      },
+      "browser_unwatch",
+      {},
+    );
+  return { provider, withPage, requestInspection, watch, unwatch };
 };
 
 type Managed = ReturnType<typeof managedBrowserSession>;

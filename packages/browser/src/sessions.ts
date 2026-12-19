@@ -1,3 +1,4 @@
+import { startWatcher, watcherSources } from "./watchers.ts";
 import type { ServerResponse } from "node:http";
 import { tabAudio } from "./audio.ts";
 import { liveStream } from "./stream.ts";
@@ -15,6 +16,7 @@ interface Active {
   context: BrowserContext;
   tab?: {
     page: Page;
+    watcher?: Awaited<ReturnType<typeof startWatcher>>;
     detail?: Awaited<ReturnType<typeof inspect>>;
     network?: ReturnType<typeof observe>;
     id: string;
@@ -90,7 +92,7 @@ export const sessions = (
   const retire = async (key: string, entry: Active, drain = false) => {
     busy.add(key);
     try {
-      await discard(key, drain || !!entry.tab?.viewer);
+      await discard(key, drain || !!entry.tab?.viewer || !!entry.tab?.watcher);
     } finally {
       busy.delete(key);
     }
@@ -116,6 +118,7 @@ export const sessions = (
         grant.identity,
         [...grant.origins].sort(),
         ...(grant.imageOrigins?.length ? [[...grant.imageOrigins].sort()] : []),
+        ...(grant.watchers ? ["watchers"] : []),
         ...(grant.declared ? [grant.startUrl, grant.realtime] : []),
         ...(grant.viewerUser ? [grant.viewerUser] : []),
       ]),
@@ -144,10 +147,41 @@ export const sessions = (
         await discard(key);
         entry = undefined;
       }
-      if (method === "browser_open_tab") {
-        const address = args.url;
+      const watching = method === "browser_watch" && !owner;
+      if (
+        watching &&
+        (!grant.watchers ||
+          !grant.startUrl ||
+          args.inspection !== undefined ||
+          args.observeNetwork !== undefined)
+      )
+        throw new Error("Watchers unavailable");
+      if (method === "browser_unwatch" && !owner && grant.watchers) {
+        if (entry?.tab?.watcher) await discard(key, true);
+        return { ...metadata, tabId: "", stopped: true };
+      }
+      if (method === "browser_open_tab" || watching) {
+        const address = watching ? grant.startUrl : args.url;
         if (typeof address !== "string" || !allowed(address, grant.origins))
           throw new Error("Denied");
+        const sources = watching
+          ? watcherSources(args.sources, grant.realtime === true)
+          : undefined;
+        if (entry?.tab?.watcher) {
+          const tab = entry.tab;
+          if (
+            sources &&
+            tab.watcher &&
+            tab.expires > Date.now() &&
+            allowed(tab.page.url(), [tab.origin]) &&
+            tab.watcher.sources === JSON.stringify(sources)
+          ) {
+            tab.expires = Math.min(grant.expiresAt, Date.now() + options.tabMs);
+            return { ...metadata, tabId: "", ...tab.watcher.read(args.after) };
+          }
+          await discard(key, true);
+          entry = undefined;
+        }
         const existing = entry?.tab;
         if (existing) {
           const viewer = existing.viewer;
@@ -190,6 +224,7 @@ export const sessions = (
         try {
           const page = await runtime.page(key);
           const origin = new URL(address).origin;
+          const watcher = sources ? await startWatcher(page, origin, sources) : undefined;
           const network =
             !owner && args.observeNetwork === true ? observe(page, origin) : undefined;
           const detail = inspection ? await inspect(page, origin, inspection) : undefined;
@@ -207,6 +242,13 @@ export const sessions = (
             grant.expiresAt <= Date.now()
           )
             throw new Error("Unexpected origin");
+          if (sources?.selector)
+            await bounded(
+              page.evaluate((selector) => {
+                document.querySelector(selector);
+              }, sources.selector),
+              2000,
+            );
           network?.ready();
           const id = randomUUID();
           const viewer =
@@ -220,6 +262,7 @@ export const sessions = (
               : undefined;
           entry.tab = {
             page,
+            ...(watcher ? { watcher } : {}),
             ...(viewer ? { viewer } : {}),
             id,
             origin,
@@ -227,6 +270,7 @@ export const sessions = (
             ...(detail ? { detail } : {}),
             expires: Math.min(grant.expiresAt, Date.now() + options.tabMs),
           };
+          if (watcher) return { ...metadata, tabId: "", ...watcher.read(args.after) };
           return { ...metadata, tabId: id, url: page.url() };
         } catch (error) {
           await discard(key);
@@ -237,6 +281,7 @@ export const sessions = (
       if (
         !entry ||
         !tab ||
+        tab.watcher ||
         tab.viewer?.owner !== owner ||
         tab.id !== args.tabId ||
         tab.expires <= Date.now()

@@ -896,3 +896,121 @@ const exerciseStream = async () => {
 it.effect("streams moving frames and tab audio only to the current viewer", () =>
   Effect.promise(exerciseStream),
 );
+
+const exerciseWatchers = async () => {
+  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
+  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN");
+  const profileRoot = await mkdtemp(join(tmpdir(), "executor-watcher-"));
+  const options = {
+    executablePath,
+    profileRoot,
+    organization: "watch",
+    maxContexts: 1,
+    tabMs: 120000,
+  };
+  const tenant = {
+    organization: "watch",
+    automatic: true,
+    grants: [],
+    snapshotKey: randomBytes(32).toString("hex"),
+  };
+  const site = "Browse https://fixture.example/ realtime";
+  const grant = declaredGrant(tenant, "app_watch", site + " watchers");
+  const runtime = createRuntime(options);
+  let trigger: (() => Promise<void>) | undefined;
+  const pool = sessions(
+    {
+      ...runtime,
+      page: async (key) => {
+        const page = await runtime.page(key);
+        await page.route("https://fixture.example/**", (route) => {
+          if (route.request().url().includes("/api"))
+            return route.fulfill({ json: { private: "body-secret" } });
+          return route.fulfill({
+            contentType: "text/html",
+            body: '<!doctype html><div id="inbox"></div>',
+          });
+        });
+        await page.routeWebSocket("wss://fixture.example/live", (socket) =>
+          socket.onMessage(() => socket.send("frame-secret")),
+        );
+        trigger = () =>
+          page.evaluate(async () => {
+            document.querySelector("#inbox")?.append("message-secret");
+            new Notification("title-secret", { body: "notification-secret" });
+            await fetch("/api?q=query-secret");
+            await new Promise<void>((resolve, reject) => {
+              const socket = new WebSocket("wss://fixture.example/live");
+              socket.onopen = () => socket.send("ping");
+              socket.onerror = () => reject(new Error("socket error"));
+              socket.onmessage = () => {
+                socket.close();
+                resolve();
+              };
+            });
+          });
+        return page;
+      },
+    },
+    snapshots(join(profileRoot, "state"), tenant.snapshotKey),
+    options,
+  );
+  const scope = { identity: "managed", target: "headless" };
+  const sources = {
+    notifications: true,
+    selector: "#inbox",
+    responsePath: "/api",
+    socketPath: "/live",
+  };
+  const read = async (after?: string) => {
+    const result = await pool.invoke(grant, "browser_watch", { ...scope, sources, after });
+    if (!("events" in result)) throw new Error("No watcher batch");
+    return result;
+  };
+  try {
+    await expect(
+      pool.invoke(declaredGrant(tenant, "app_watch", site), "browser_watch", { ...scope, sources }),
+    ).rejects.toThrow();
+    await expect(
+      pool.invoke(grant, "browser_watch", {
+        ...scope,
+        sources: { responsePath: "//other.example/api" },
+      }),
+    ).rejects.toThrow();
+    await expect(
+      pool.invoke({ ...grant, realtime: false }, "browser_watch", { ...scope, sources }),
+    ).rejects.toThrow();
+    const first = await read();
+    expect(first.events).toEqual([]);
+    if (!trigger) throw new Error("No watcher page");
+    await trigger();
+    const batch = await read(first.cursor);
+    expect(batch.events.map((row) => row.source).sort()).toEqual([
+      "dom",
+      "notification",
+      "response",
+      "websocket",
+    ]);
+    expect(JSON.stringify(batch)).not.toContain("secret");
+    expect(await read(first.cursor)).toEqual(batch);
+    expect((await read(batch.cursor)).events).toEqual([]);
+    const viewer = await pool.view(grant, "viewer", "open", {});
+    await expect(read(batch.cursor)).rejects.toThrow();
+    await pool.invoke(grant, "browser_unwatch", scope);
+    if (!("session" in viewer)) throw new Error("Expected viewer");
+    await pool.view(grant, "viewer", "close", { session: viewer.session });
+    expect((await read(batch.cursor)).gap).toBe(true);
+    const tab = await pool.invoke(grant, "browser_open_tab", { ...scope, url: grant.startUrl });
+    await expect(read()).rejects.toThrow();
+    await pool.invoke(grant, "browser_close_tab", { ...scope, tabId: tab.tabId });
+    const restarted = await read();
+    await pool.invoke(grant, "browser_unwatch", scope);
+    expect((await read(restarted.cursor)).gap).toBe(true);
+  } finally {
+    await pool.close();
+    await rm(profileRoot, { recursive: true, force: true });
+  }
+};
+it.effect("watches opted-in profiles, bounds signals and yields to viewers and tools", () =>
+  Effect.promise(exerciseWatchers),
+);

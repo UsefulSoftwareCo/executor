@@ -476,7 +476,7 @@ export function BrowserProfileForm<E>({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Cause.Cause<E>>();
   const [, start, mode, ...rules] = site?.split(" ") ?? [];
-  const origins = rules.filter((rule) => !rule.startsWith("image:"));
+  const origins = rules.filter((rule) => rule !== "watchers" && !rule.startsWith("image:"));
   const images = rules.filter((rule) => rule.startsWith("image:")).map((rule) => rule.slice(6));
   return (
     <form
@@ -509,6 +509,12 @@ export function BrowserProfileForm<E>({
           <span>Sign in at {start}</span>
           {origins.length > 0 && <span>Also allows {origins.join(", ")}</span>}
           {images.length > 0 && <span>Images only from {images.join(", ")}</span>}
+          {rules.includes("watchers") && (
+            <span>
+              Allows background Watchers to detect page changes and notification activity while the
+              viewer is closed.
+            </span>
+          )}
           {mode === "realtime" && <span>Allows secure WebSockets and dedicated workers.</span>}
         </div>
       )}

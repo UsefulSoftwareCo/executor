@@ -208,6 +208,86 @@ The exploration router cannot run arbitrary scripts, send arbitrary HTTP request
 transfer files or invoke site tools. Trusted app code can do all of these within the
 profile's permissions. Review it before granting access.
 
+## Browser Watchers
+
+An app can keep a managed page open between scheduled mutations. Declare
+`watchers: true` before linking a profile. The account form shows this permission.
+Each profile has one Watcher at its declared start URL. Calls with the same sources renew
+the page for up to two minutes, bounded by the grant. Renew every minute, or call
+`browser.unwatch({ account, signal })` to stop immediately. Pausing the schedule lets
+the lease expire. A viewer or tool takes priority and closes the Watcher. Observation
+resumes on the next successful scheduled call after the profile is free.
+
+This example uses one linked profile. Add `migrations/0001_watch.sql` containing
+`CREATE TABLE cursors (profile TEXT PRIMARY KEY, cursor TEXT NOT NULL);`. Replace
+the site and selector, enable the schedule and subscribe to `page.activity` through
+[Executor events](../../apps/docs/content/mcp/events.md).
+
+```ts
+import {
+  appInterval,
+  defineApp,
+  event,
+  mutation,
+  object,
+  router,
+  string,
+  type MutationContext,
+} from "apps";
+import { managedBrowserSession } from "apps/browser";
+
+const browser = managedBrowserSession({ startUrl: "https://example.com/", watchers: true });
+const requirements = {
+  app: { accounts: { browser: browser.provider.many() } },
+  events: {
+    "page.activity": event({
+      description: "A watched page changed. Check the site for new records.",
+      payload: object({ source: string() }),
+    }),
+  },
+};
+const observe = mutation(
+  { input: object({}) },
+  async (ctx: MutationContext<typeof requirements, "app">) => {
+    const [account, other] = ctx.app.accounts.browser;
+    if (!account || other) throw new Error("Link exactly one profile.");
+    const prior = ctx.sql
+      .exec<{ cursor: string }>("SELECT cursor FROM cursors WHERE profile = ?", account.id)
+      .toArray()[0];
+    const batch = await browser.watch(
+      { account, signal: ctx.signal },
+      { selector: "#inbox", notifications: true },
+      prior?.cursor,
+    );
+    if (batch.gap) ctx.events.emit("page.activity", { source: "resync" }, { account: account.id });
+    for (const { id, source, occurredAt } of batch.events) {
+      ctx.events.emit("page.activity", { source }, { account: account.id, id, occurredAt });
+    }
+    ctx.sql.exec("INSERT OR REPLACE INTO cursors VALUES (?, ?)", account.id, batch.cursor);
+    return { count: batch.events.length, gap: batch.gap };
+  },
+);
+export default defineApp(requirements, {
+  tools: router({ observe }),
+  schedules: { monitor: appInterval({ minutes: 1 }, observe, {}) },
+});
+```
+
+- `selector` detects DOM mutations in or adding/removing a matching subtree after DOMContentLoaded.
+- `notifications` observes page calls to the Notification constructor. It grants no OS permission.
+  Sites that suppress notifications in a foreground page or require permission may stay silent.
+- `responsePath` matches successful same-origin fetch/XHR responses by exact pathname.
+- `socketPath` matches incoming messages on a same-host secure WebSocket by exact pathname
+  when the site declares `realtime: true`. Both path options ignore URL query values.
+
+Only a source, time and ID leave the page observer. Signals are untrusted, can include initial
+page activity and are coalesced within 250 ms per source. Each response contains up to 64
+recent signals. Persist the cursor per profile. On a gap, startup or reconnect, reconcile
+against the site and deduplicate by record ID. The in-memory signal buffer and app cursor
+are best-effort. A crash can lose signals. Never use a signal alone to authorize a write.
+The schedule controls delivery latency. A subscriber needs an MCP Events receiver that can
+start an agent run. Web Push, service workers and wake-up with a closed page are unavailable.
+
 ## Cloudflare staging
 
 1. Use the shared browser stack in `apps/hosted/cloud/browser/alchemy.run.ts`. Set

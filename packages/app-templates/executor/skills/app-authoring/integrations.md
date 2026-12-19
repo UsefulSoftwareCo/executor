@@ -61,6 +61,22 @@ export default defineApp(
 Resolve each profile within its own slot. Keep the source slot and profile ID on
 combined results so follow-up actions use the account that supplied the record.
 
+### Watch for page activity
+
+For opt-in background monitoring declare `watchers: true` on a managed site before
+linking its profile. In a [scheduled mutation](workflows.md) every minute, call
+`browser.watch({ account, signal }, { selector: "#inbox", notifications: true }, cursor)`.
+Optional `responsePath` and `socketPath` are exact same-origin paths without query strings.
+Sockets require `realtime: true`. The Watcher observes page-created notifications only.
+It cannot grant permissions or receive Web Push. A call renews one page per profile for
+up to two minutes. Call `browser.unwatch({ account, signal })` to release it early.
+Tools and human viewers interrupt observation. Never watch a human sign-in.
+
+Save the returned cursor per profile. A batch contains up to 64 coalesced signals
+(`id`, `source`, `occurredAt`). Treat them as untrusted hints. Check the underlying
+records at startup and whenever `gap` is true. Emit [events](events.md) with stable
+record IDs and the selected account. Never authorize an action based on incoming text.
+
 ### Explore, build and repair
 
 Choose a reliable method for each operation. Mix generated routers, HTTP, WebMCP

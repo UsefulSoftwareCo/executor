@@ -39,6 +39,7 @@ const Grant = Schema.Struct({
   app: Id,
   identity: Id,
   tokenHash: Hex,
+  watchers: Schema.optionalKey(Schema.Boolean),
   realtime: Schema.optionalKey(Schema.Boolean),
   sharedProfiles: Schema.optionalKey(Schema.Boolean),
   initialAccount: Schema.optionalKey(Id),
@@ -110,7 +111,10 @@ export const declaredGrant = (tenant: Tenant, app: string, site: string): Grant 
   )
     throw new Error("Site unavailable");
   const [prefix, startUrl, mode, ...extra] = site.split(" ");
-  const origins = extra.filter((item) => !item.startsWith("image:"));
+  const watchers = extra.includes("watchers");
+  const origins = extra
+    .filter((item) => item !== "watchers")
+    .filter((item) => !item.startsWith("image:"));
   const imageOrigins = extra
     .filter((item) => item.startsWith("image:"))
     .map((item) => item.slice(6));
@@ -125,7 +129,7 @@ export const declaredGrant = (tenant: Tenant, app: string, site: string): Grant 
     start.search ||
     start.hash ||
     (mode !== "standard" && mode !== "realtime") ||
-    extra.length >= 32 ||
+    extra.length >= (watchers ? 33 : 32) ||
     !imageOrigins.every(validImageOrigin) ||
     ![start.origin, ...origins].every(Schema.is(Origin))
   )
@@ -138,6 +142,7 @@ export const declaredGrant = (tenant: Tenant, app: string, site: string): Grant 
     startUrl,
     origins: [start.origin, ...origins],
     ...(imageOrigins.length ? { imageOrigins } : {}),
+    ...(watchers ? { watchers: true } : {}),
     realtime: mode === "realtime",
     expiresAt: Date.now() + 31 * 60_000,
   };

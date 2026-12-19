@@ -214,6 +214,7 @@ apps  BrowserSite.imageOrigins?: ReadonlyArray<string> | undefined
 apps  BrowserSite.origins?: ReadonlyArray<string> | undefined
 apps  BrowserSite.realtime?: undefined | boolean
 apps  BrowserSite.startUrl: string
+apps  BrowserSite.watchers?: undefined | boolean
 apps  CacheCommand@packages/app-cache/src/contracts/cache.ts  declared in packages/app-cache/src/contracts/cache.ts, not exported
 apps  CacheCommand@packages/app-cache/src/contracts/cache.ts  type: (typeof CacheCommand)["Type"]
 apps  CacheCommand@packages/app-cache/src/contracts/cache.ts  value: Union<readonly [Struct<{1}>, Struct<{2}>, Struct<{3}>, Struct<{4}>, Struct<{5}>, Struct<{6}>, Struct<{7}>, Struct<{8}>]>
@@ -3424,6 +3425,18 @@ apps/browser  BrowserSession.account.method: "token"
 apps/browser  BrowserSession.account.url: (input: URL | string) => string
 apps/browser  BrowserSession.account: object
 apps/browser  BrowserSession.signal: AbortSignal
+apps/browser  BrowserWatchBatch  type
+apps/browser  BrowserWatchBatch.cursor: string
+apps/browser  BrowserWatchBatch.events: ReadonlyArray<{1}>
+apps/browser  BrowserWatchBatch.events{1}.id: string
+apps/browser  BrowserWatchBatch.events{1}.occurredAt: number
+apps/browser  BrowserWatchBatch.events{1}.source: "dom" | "notification" | "response" | "websocket"
+apps/browser  BrowserWatchBatch.gap: boolean
+apps/browser  BrowserWatcherSources  interface
+apps/browser  BrowserWatcherSources.notifications?: undefined | boolean
+apps/browser  BrowserWatcherSources.responsePath?: string | undefined
+apps/browser  BrowserWatcherSources.selector?: string | undefined
+apps/browser  BrowserWatcherSources.socketPath?: string | undefined
 apps/browser  ManagedBrowserPage  extends: BrowserPage
 apps/browser  ManagedBrowserPage  interface
 apps/browser  ManagedBrowserPage.download: (selector: string) => Promise<{1}>
@@ -3506,6 +3519,8 @@ apps/browser  browserExplorationRouter{1}.provider{1}.token: SecretsMethod<Objec
 apps/browser  browserExplorationRouter{1}.provider{1}.token{1}.token: Schema<string, false>
 apps/browser  browserExplorationRouter{1}.requestInspection: (__0: ManagedBrowserSession, url: string, scope: typeof openapiBinaryResultSchema) => Promise<{1}>
 apps/browser  browserExplorationRouter{1}.requestInspection{1}.ticket: string
+apps/browser  browserExplorationRouter{1}.unwatch: (session: ManagedBrowserSession) => Promise<void>
+apps/browser  browserExplorationRouter{1}.watch: (session: ManagedBrowserSession, sources: BrowserWatcherSources, after?: string | undefined) => Promise<BrowserWatchBatch>
 apps/browser  browserExplorationRouter{1}.withPage: WithPage<ManagedBrowserSession, ManagedBrowserPage>
 apps/browser  browserSession  const
 apps/browser  browserSession  signature: (port?: number) => {1}
