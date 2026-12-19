@@ -286,20 +286,14 @@ The experimental shared mode needs a custom Browse binary on each platform. Leav
 `BROWSER_PARTITION_PROXIES` unset for the published builds. Setting it to `1` requires
 verified routing. A failed probe refuses the profile before it loads a website.
 
-1. Prepare a clean [Browse checkout](https://github.com/UsefulSoftwareCo/executor-browse/tree/87eafb39efd3e0163a351b35888f279adc8faa3a)
-   and [Chromium 156.0.8078.159](https://chromium.googlesource.com/chromium/src/+/cabfd9f86d24cac5d80b14fe5922086df8517f4d).
-   Until [Browse PR #32](https://github.com/UsefulSoftwareCo/executor-browse/pull/32) merges, fetch the pinned revision from `refs/pull/32/head`.
-   Follow the upstream platform prerequisites, including depot_tools, gclient sync,
-   runhooks, GNU patch, Bun and Rust. Use separate macOS arm64 and Linux x86-64 builders.
-   On macOS, install the Xcode Metal toolchain with `xcodebuild -downloadComponent MetalToolchain`.
-2. From this directory run `chromium/build.sh /path/to/executor-browse /path/to/chromium/src`.
-   The script checks both revisions, applies the Browse patch series and builds
-   into `out/ManagedBrowse`. Sign and verify release artifacts before distributing them.
-3. Set `EXECUTOR_BROWSE_BIN` to the packaged executable and run the managed tests below
+1. Use a verified Browse binary that includes [per-partition proxies and IndexedDB checkpoints](https://github.com/UsefulSoftwareCo/executor-browse/pull/32).
+   Browse maintains the [build instructions](https://github.com/UsefulSoftwareCo/executor-browse/tree/main/browser/chromium#build-and-verify)
+   and [release process](https://github.com/UsefulSoftwareCo/executor-browse/tree/main/release/browser).
+2. Set `EXECUTOR_BROWSE_BIN` to the packaged executable and run the managed tests below
    with `BROWSER_PARTITION_PROXIES=1`. The cross-site test closes one profile, verifies
    its encrypted checkpoint, interrupts the browser while a sibling is open and restores
    the first profile's cookie, local storage, key and blob.
-4. For Local, set the same variables on the Local Executor process. For Cloud, pin the verified
+3. For Local, set the same variables on the Local Executor process. For Cloud, pin the verified
    Linux bundle URL and SHA-256 in the deployment Dockerfile (`BROWSE_URL` and
    `BROWSE_SHA256`) and set `BROWSER_PARTITION_PROXIES="1"` on the browser Worker.
    Changing the flag drains the previous Container before replacing it. To roll back,
