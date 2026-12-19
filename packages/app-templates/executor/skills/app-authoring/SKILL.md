@@ -5,13 +5,14 @@ description: Build and deploy Executor apps with tools, storage, UI, accounts an
 
 # Build an Executor app
 
-Add a [custom page](ui.md) when the user wants an interface. Tools, automation and
-signing in through **Open browser** in App accounts work without a custom page.
-
 An app is TypeScript source with a default `defineApp` export from `apps`.
 Its `package.json` declares the exact `apps` version it uses, which
 `framework.release` returns. App authors use ordinary async functions; Effect stays inside
 the framework. An app's installed name is separate from its source definition.
+
+Add a [custom page](ui.md) when the user wants an interface. Tools and
+background work can run without one. Users can open a linked browser profile
+from **App accounts**.
 
 ## Choose how to work
 

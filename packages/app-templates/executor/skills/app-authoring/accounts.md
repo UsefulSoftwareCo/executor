@@ -6,10 +6,9 @@ Never put real tokens into source files or return them from tools.
 
 ### Naming apps and accounts
 
-Use the name people recognize for the service or task. When you can set the
-provider name, use the service's usual name. Keep connection methods and
-technical details out of display names. Let people label individual accounts
-so they can tell them apart. Use account scope to indicate who has access.
+Name the app after the service or task. If you can name the provider, use
+the service's usual name. Leave authentication methods and account scope out
+of the name. Let people label their accounts so they can tell them apart.
 
 ### Account scope
 

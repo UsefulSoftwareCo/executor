@@ -484,10 +484,11 @@ the known Effect beta limitation around optional undefined/null values.
 
 ## Managed browser
 
-Local starts the [managed browser runtime](../../../packages/browser/README.md#local-setup)
-automatically when it detects Executor Browse. Set `EXECUTOR_BROWSE_BIN` for a
-custom installation. Set both `EXECUTOR_BROWSER_URL` and `EXECUTOR_BROWSER_SECRET`
-only when using an external service.
+Local Executor starts [Executor Browse](../../../packages/browser/README.md#local-setup)
+on first use. If you installed it outside the default locations, set
+`EXECUTOR_BROWSE_BIN` to the executable's absolute path. Set
+`EXECUTOR_BROWSER_URL` and `EXECUTOR_BROWSER_SECRET` together only if you
+run the browser service separately.
 
 ## Provider OAuth
 

@@ -384,15 +384,16 @@ startup and health.
 
 ## Managed browser
 
-The optional overlay builds the [shared browser runtime](../../../packages/browser/README.md)
-for Linux amd64. Run these commands from this directory with the usual server
-settings. Generate two independent values with `openssl rand -hex 32` and store
-them as `EXECUTOR_BROWSER_SECRET` and `BROWSER_SNAPSHOT_KEY` in your secret store.
-Back up the snapshot key with the `browser-state` volume. Changing it makes saved
-sessions unreadable.
+To run [Executor Browse](../../../packages/browser/README.md) alongside the
+server, add the optional Compose overlay. It builds a Linux amd64 image.
+The Docker host must support Chromium sandbox namespaces.
 
-Use a Docker host that supports Chromium sandbox namespaces. Download and verify
-the matching Playwright seccomp profile before starting the services.
+Run `openssl rand -hex 32` twice. Save one value as `EXECUTOR_BROWSER_SECRET`
+and the other as `BROWSER_SNAPSHOT_KEY` in your secret store. Back up the
+snapshot key with the `browser-state` volume. You need both to restore sessions.
+
+Run these commands from this directory with your usual server settings.
+They verify the Playwright seccomp profile before starting the services.
 
 ```sh
 export EXECUTOR_BROWSER_SECCOMP="$HOME/executor-browser-seccomp.json"
@@ -403,7 +404,7 @@ echo "cc3e61cabda6bbc1e53e54d27ba4d55a9d3be829b6dd1a596f4a7b31b1cc7849  $EXECUTO
 
 The browser listens only on loopback in the server's network namespace. Keep
 private app fetch disabled. Apply host egress controls to protect private
-networks. The sidecar supports 32 active organizations with up to eight active
+networks. The browser service supports 32 active organizations with up to eight active
 profiles each. Idle organization runtimes are released after 15 minutes.
 Organizations share a container and filesystem. Use separate installations
-where mutually untrusted tenants require a container boundary.
+if each organization needs its own container.
