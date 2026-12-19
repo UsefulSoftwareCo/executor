@@ -2,7 +2,7 @@ diff --git a/apps/local/server/src/implementation/dashboard.ts b/apps/local/serv
 index 9c76146df1..3b68a352c4 100644
 --- a/apps/local/server/src/implementation/dashboard.ts
 +++ b/apps/local/server/src/implementation/dashboard.ts
-@@ -364,8 +364,10 @@ export const dashboard = (
+@@ -361,8 +361,10 @@ export const dashboard = (
    });
    const appDetail = (appId: AppId) =>
      Effect.gen(function* () {

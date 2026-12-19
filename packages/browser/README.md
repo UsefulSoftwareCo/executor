@@ -90,11 +90,8 @@ access will have access to that session. Leave this unset for a fresh app.
 
 ## Sign in through Local or Cloud Executor
 
-Personal token grants remain available for existing deployments. Generate one with
-`node packages/browser/grant.ts <private-directory> <organization> <app-id> <identity> <expiry-iso> <https-origin>`.
-Keep the tenant configuration private and give the personal account its generated token.
-A grant can designate one `startUrl` on an allowed origin. The generator defaults it to
-the first origin.
+Existing deployments can keep using personal token grants. For new apps, use
+[shared browser profiles](#shared-browser-profiles) with automatic provisioning.
 For personal sessions without shared profiles, use one viewer grant per app locally. On Cloud, set `viewerUser` to the Executor user ID
 on that user's grant. Each app and user pair can have one viewer. Changing the user starts
 a separate snapshot. Rotate the token when reassigning access. A personal grant without a user
@@ -259,7 +256,7 @@ sending an identity or a tab ID. The service uses a grant's organization, app, i
 sorted origin set as its storage key and AES-GCM associated data. Session storage and live tabs are ephemeral. A crash or
 failed close can lose changes. Verify external effects before retrying any mutation.
 
-By default, profiles in an organization with the same HTTPS allowlist and real-time setting
+By default, profiles in an organization with the same HTTPS origins, image allowlist and real-time setting
 share one on-demand Browse process. Different policies need separate processes because
 the proxy enforces one policy per process. Each account has a separate native storage
 partition. Up to eight profiles can be active at once, with one tab per profile.
@@ -328,5 +325,7 @@ native WebMCP, network metadata, cookie-authenticated JSON, UI controls and file
 
 To exercise the standalone companion, use disposable instances and set `EXECUTOR_PORT`,
 `EXECUTOR_API_KEY`, `SQ_PORT`, `SQ_IDENTITY` and `SQ_TOKEN` in the test environment.
-Run the same command with `live.test.ts`. It creates a temporary app and account,
-checks approvals, reads a public news site and verifies tab cleanup on success and failure.
+Set `BROWSER_FIXTURE_CERT` and `BROWSER_FIXTURE_KEY` to paths for a test TLS certificate
+and its key, trusted by the disposable browser for `127.0.0.1`. Run the same command
+with `live.test.ts`. It serves a loopback fixture, creates a temporary app and account,
+checks approvals and verifies tab cleanup on success and failure.

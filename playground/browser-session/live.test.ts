@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { createServer } from "node:https";
 import { readFile } from "node:fs/promises";
 import { expect, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
@@ -32,7 +34,7 @@ const request = async (
   return response.json();
 };
 
-const fixture = (companion: number) => `
+const fixture = (companion: number, origin: string) => `
 import { array, boolean, mutation, defineApp, object, query, router, string, type QueryContext } from "apps";
 import { browserSession } from "apps/browser";
 import { always } from "apps/operations/approval";
@@ -40,28 +42,28 @@ import { always } from "apps/operations/approval";
 const browse = browserSession(${companion});
 const requirements = { user: { accounts: { browser: browse.provider } } };
 type Context = QueryContext<typeof requirements>;
-const site = "https://news.ycombinator.com/";
+const site = ${JSON.stringify(origin)};
 const stories = array(object({ id: string(), title: string(), domain: string() }));
 const comments = array(object({ author: string(), text: string() }));
 
 const frontPage = query(
   {
-    description: "Read up to ten Hacker News front-page stories matching a title fragment.",
+    description: "Read up to ten front-page stories matching a title fragment.",
     input: object({ contains: string().default("") }),
     output: stories,
     approval: always(),
   },
   async ({ user, signal }: Context, { contains }) =>
     browse.withPage({ account: user.accounts.browser, signal }, site, async (page) => {
-      await page.waitForSelector("tr.athing.submission");
+      await page.waitForSelector("article");
       return page.evaluate(
         \`({ contains }) => {
-          const rows = document.querySelectorAll("tr.athing.submission");
+          const rows = document.querySelectorAll("article");
           if (!rows.length) return null;
           return Array.from(rows, row => ({
             id: row.id,
-            title: row.querySelector(".titleline > a").textContent,
-            domain: row.querySelector(".sitestr")?.textContent ?? "news.ycombinator.com"
+            title: row.querySelector("a").textContent,
+            domain: row.querySelector("span")?.textContent
           })).filter(story => story.title.toLowerCase().includes(contains.toLowerCase())).slice(0, 10);
         }\`,
         { contains },
@@ -72,25 +74,25 @@ const frontPage = query(
 
 const discussion = query(
   {
-    description: "Read the first five visible comments on a Hacker News story by ID.",
+    description: "Read the first five visible comments on a story by ID.",
     input: object({ id: string() }),
     output: comments,
     approval: always(),
   },
   async ({ user, signal }: Context, { id }) => {
-    if (!/^[0-9]{1,12}$/u.test(id)) throw new Error("Enter a numeric Hacker News story ID.");
+    if (!/^[0-9]{1,12}$/u.test(id)) throw new Error("Enter a numeric story ID.");
     return browse.withPage(
       { account: user.accounts.browser, signal },
       site + "item?id=" + id,
       async (page) => {
-        await page.waitForSelector(".fatitem .titleline");
+        await page.waitForSelector("h1");
         return page.evaluate(
           \`() => {
-            if (!document.querySelector(".fatitem .titleline")) return null;
-            return Array.from(document.querySelectorAll(".comtr .commtext"))
+            if (!document.querySelector("h1")) return null;
+            return Array.from(document.querySelectorAll("section p"))
               .filter(node => node.getClientRects().length > 0)
               .slice(0, 5).map(node => ({
-                author: node.closest(".default")?.querySelector(".comhead > a[href^='user?']")?.textContent,
+                author: node.closest("section")?.querySelector("strong")?.textContent,
                 text: node.innerText.slice(0, 500)
               }));
           }\`,
@@ -132,7 +134,7 @@ const Tabs = Schema.Struct({
   }),
 });
 
-const exercise = async () => {
+const exercise = async (origin: string) => {
   const local = port("EXECUTOR_PORT");
   const key = required("EXECUTOR_API_KEY");
   const companion = port("SQ_PORT");
@@ -161,7 +163,7 @@ const exercise = async () => {
     owner: "local",
     name: "Browser proof " + randomUUID(),
     files: [
-      { path: "index.ts", content: fixture(companion) },
+      { path: "index.ts", content: fixture(companion, origin) },
       {
         path: "package.json",
         content: JSON.stringify({ name: "browser-proof", dependencies: { apps: version } }),
@@ -199,13 +201,13 @@ const exercise = async () => {
       return result;
     };
     expect((await run("frontPage", {}, "decline")).status).toBe("denied");
-    const front = await run("frontPage", {});
+    const front = await run("frontPage", { contains: "BROWSER" });
     expect(front.status).toBe("completed");
     const stories = Schema.decodeUnknownSync(Schema.Array(Id))(front.value);
-    expect(stories.length).toBeGreaterThan(0);
+    expect(front.value).toEqual([{ id: "42", title: "Browser tools", domain: "example.test" }]);
     const comments = await run("discussion", { id: stories[0]?.id });
     expect(comments.status).toBe("completed");
-    expect(Array.isArray(comments.value)).toBe(true);
+    expect(comments.value).toEqual([{ author: "Sam", text: "Looks good" }]);
     const text = 'quotes " and \\ and ${1+1}';
     expect(await run("check", { text, invalid: false })).toMatchObject({
       status: "completed",
@@ -220,5 +222,36 @@ const exercise = async () => {
 
 it.effect(
   "discovers a scoped browser account, gates access, drives the page and closes tabs on success and failure",
-  () => Effect.promise(exercise),
+  () =>
+    Effect.promise(async () => {
+      const server = createServer(
+        {
+          cert: await readFile(required("BROWSER_FIXTURE_CERT")),
+          key: await readFile(required("BROWSER_FIXTURE_KEY")),
+        },
+        (req, res) => {
+          res.setHeader("content-type", "text/html");
+          if (req.url === "/")
+            return res.end(`
+        <article id="41"><a>Other news</a><span>example.test</span></article>
+        <article id="42"><a>Browser tools</a><span>example.test</span></article>
+        <input name="q">`);
+          if (req.url === "/item?id=42")
+            return res.end(`
+        <h1>Browser tools</h1>
+        <section><strong>Sam</strong><p>Looks good</p><p hidden>Hidden</p></section>`);
+          res.writeHead(404).end();
+        },
+      );
+      server.listen(0, "127.0.0.1");
+      await once(server, "listening");
+      try {
+        const address = server.address();
+        if (!address || typeof address === "string") throw new Error("Missing fixture port");
+        await exercise("https://127.0.0.1:" + address.port + "/");
+      } finally {
+        server.close();
+        server.closeAllConnections();
+      }
+    }),
 );

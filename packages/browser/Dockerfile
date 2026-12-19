@@ -1,5 +1,5 @@
 FROM node:24-trixie-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl fonts-liberation libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libatspi2.0-0t64 libcairo2 libcups2t64 libdbus-1-3 libdrm2 libgbm1 libglib2.0-0t64 libgtk-3-0t64 libnspr4 libnss3 libpango-1.0-0 libx11-6 libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 libxshmfence1 && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl fonts-liberation libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libatspi2.0-0t64 libcairo2 libcups2t64 libdbus-1-3 libdrm2 libgbm1 libglib2.0-0t64 libgtk-3-0t64 libnspr4 libnss3 libnss3-tools libpango-1.0-0 libx11-6 libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 libxshmfence1 && rm -rf /var/lib/apt/lists/*
 ARG BROWSE_URL=https://executor.sh/browse/releases/0.2.7/executor-browse-linux.tar.gz
 ARG BROWSE_SHA256=d1682c8eb3ebdf08e94dbff214df8741c6e948ff625361ad7f5caff7688cf2a6
 RUN curl --proto '=https' --proto-redir '=https' -fsSL "$BROWSE_URL" -o /tmp/browse.tgz \
@@ -7,9 +7,8 @@ RUN curl --proto '=https' --proto-redir '=https' -fsSL "$BROWSE_URL" -o /tmp/bro
   && mkdir /opt/browse && tar xzf /tmp/browse.tgz --strip-components=1 --no-same-owner -C /opt/browse && rm /tmp/browse.tgz \
   && chown root:root /opt/browse/chrome-sandbox && chmod 4755 /opt/browse/chrome-sandbox
 WORKDIR /srv/browser
-COPY package.json ./
-RUN npm install --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
-RUN apt-get update && apt-get install -y --no-install-recommends libnss3-tools && rm -rf /var/lib/apt/lists/*
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
 COPY src ./src
 ENV EXECUTOR_BROWSE_BIN=/opt/browse/executor-browse PORT=8080 BROWSER_CONTAINER=1
 EXPOSE 8080
