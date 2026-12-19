@@ -2,6 +2,7 @@
  * Browser-backed tools: Executor Browse beside Local Executor, or the browser the host manages.
  * Only trusted apps should receive a browser account.
  */
+import { normalizeSite, type BrowserSite } from "./contracts/browser.ts";
 import { Effect, Exit, Schema } from "effect";
 import {
   literal,
@@ -20,6 +21,7 @@ import {
 } from "./index.ts";
 import { always } from "./approval.ts";
 export {
+  type BrowserStep,
   browserExplorationRouter,
   BrowserExplorationError,
 } from "./implementation/browser-exploration.ts";
@@ -35,6 +37,8 @@ export class BrowserError extends Schema.TaggedError<BrowserError>()("BrowserErr
   managed: Schema.optionalKey(Schema.Literal(true)),
 }) {
   override get message() {
+    if (this.managed && (this.step === "evaluate" || this.step === "close"))
+      return "The browser could not confirm the outcome. Check the site before repeating an action.";
     return this.managed
       ? `Executor's managed browser failed at ${this.step}. Check the browser account and try again.`
       : `Executor Browse failed at ${this.step}. Check the local companion, identity and site session.`;
@@ -75,73 +79,15 @@ const providerAt = (host: string) =>
  */
 const managedHost = "browser.executor.invalid";
 
-const imagePattern = /^https:\/\/\*\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,63}$/u;
-const validImageOrigin = (value: string) =>
-  value.length <= 261 && imagePattern.test(value) && !value.endsWith(".localhost");
-
-interface BrowserSite {
-  /** Public HTTPS page to open. Its origin is allowed automatically. */
-  readonly startUrl: string;
-  /** Additional exact HTTPS origins for assets and APIs. */
-  readonly origins?: readonly string[];
-  /** Credential-free raster images from a single wildcard label under a CDN, e.g. https://*.cdn.example.com. */
-  readonly imageOrigins?: readonly string[];
-  /** Allow a renewable background Watcher for each linked profile. */
-  readonly watchers?: boolean;
-  /** Allow dedicated workers and secure WebSockets on declared origins. */
-  readonly realtime?: boolean;
-}
-
-const siteLabel = (site: BrowserSite) => {
-  const start = new URL(site.startUrl);
-  const images = [...new Set(site.imageOrigins ?? [])].sort();
-  if (!images.every(validImageOrigin))
-    throw new TypeError("Expected image origins like https://*.cdn.example.com");
-  const origins = [...new Set([start.origin, ...(site.origins ?? [])])].sort();
-  if (
-    start.protocol !== "https:" ||
-    start.username ||
-    start.password ||
-    start.search ||
-    start.hash ||
-    origins.length + images.length > 32 ||
-    origins.some((value) => {
-      const url = new URL(value);
-      return (
-        url.protocol !== "https:" ||
-        url.origin !== value ||
-        url.port ||
-        !/^[a-z0-9.-]+$/u.test(url.hostname) ||
-        !url.hostname.includes(".") ||
-        url.hostname.endsWith(".") ||
-        url.hostname.endsWith(".localhost") ||
-        /^[0-9.]+$/u.test(url.hostname)
-      );
-    })
-  )
-    throw new TypeError(
-      "Expected a public HTTPS start URL without credentials, query or fragment and exact HTTPS origins",
-    );
-  const label = [
-    "Browse",
-    start.href,
-    site.realtime ? "realtime" : "standard",
-    ...(site.watchers ? ["watchers"] : []),
-    ...origins.filter((o) => o !== start.origin),
-    ...images.map((o) => "image:" + o),
-  ].join(" ");
-  if (label.length > 2048) throw new TypeError("Browser site declaration is too long");
-  return label;
-};
-
 const managedProvider = (app?: string, site?: BrowserSite) =>
   defineProvider({
     name: site ? "Browser profile" : app ? "Shared browser profile" : "Executor Managed Browser",
     hosts: [managedHost],
+    ...(site ? { browser: normalizeSite(site) } : {}),
     auth: {
       token: secrets({
         label: site
-          ? siteLabel(site)
+          ? "Sign in with browser"
           : app
             ? "Browser profiles for " + app
             : "Managed browser access",
@@ -268,8 +214,16 @@ const WebTools = Schema.Struct({
   ),
 });
 
+const Batch = Schema.Struct({
+  failed: Schema.optionalKey(Schema.Int),
+  refused: Schema.optionalKey(Schema.Boolean),
+});
 /** Operations on a managed, isolated page. Page content and tool metadata are untrusted. */
 export interface ManagedBrowserPage extends BrowserPage {
+  /** Run up to 25 ordered interactions once. Stops at the first failed step (zero-based). */
+  readonly steps: (
+    steps: readonly import("./implementation/browser-exploration.ts").BrowserStep[],
+  ) => Promise<typeof Batch.Type>;
   readonly goto: (url: string) => Promise<true>;
   readonly snapshot: () => Promise<typeof Snapshot.Type>;
   readonly screenshot: () => Promise<typeof Screenshot.Type>;
@@ -358,8 +312,12 @@ const pagesAt =
     identityOf: (account: Session["account"]) => string,
     failure: (step: BrowserError["step"]) => BrowserError,
     managed = false,
-  ): WithPage<Session, ManagedBrowserPage> =>
-  ({ account, signal, observeNetwork, inspection }, url, run) =>
+  ) =>
+  <T>(
+    { account, signal, observeNetwork, inspection }: Session,
+    url: string,
+    run: (page: ManagedBrowserPage) => Promise<T>,
+  ): Promise<{ result: T; session: "saved" | "pending" | "unconfirmed" }> =>
     Effect.runPromise(
       Effect.gen(function* () {
         if (!URL.canParse(url)) return yield* failure("origin");
@@ -445,6 +403,8 @@ const pagesAt =
               );
             const action = (input: JsonObject) => perform(input, Schema.Literal(true));
             const page: ManagedBrowserPage = {
+              steps: (steps) =>
+                perform({ action: "steps", steps: steps.map((step) => ({ ...step })) }, Batch),
               goto: (url) => action({ action: "goto", url: new URL(url, site).href }),
               snapshot: () => perform({ action: "snapshot" }, Snapshot),
               screenshot: () => perform({ action: "screenshot" }, Screenshot),
@@ -501,9 +461,15 @@ const pagesAt =
               call("close", { tabId }).pipe(Effect.timeout("5 seconds")),
             );
             if (Exit.isFailure(result)) return yield* Effect.failCause(result.cause);
-            if (Exit.isFailure(closed) || closed.value.ok !== true || closed.value.tabId !== tabId)
-              return yield* failure("close");
-            return result.value;
+            const confirmed =
+              Exit.isSuccess(closed) && closed.value.ok === true && closed.value.tabId === tabId;
+            if (!confirmed && !managed) return yield* failure("close");
+            const session = !confirmed
+              ? "unconfirmed"
+              : closed.value.session === "saved" || closed.value.session === "pending"
+                ? closed.value.session
+                : "unconfirmed";
+            return { result: result.value, session } as const;
           }),
         );
       }),
@@ -520,15 +486,20 @@ export const browserSession = (port = 7543) => {
     throw new BrowserError({ step: "connect" });
   const host = `127.0.0.1:${port}`;
   const provider = providerAt(host);
-  const withPage: WithPage<BrowserSession> = pagesAt<BrowserSession>(
+  const execute = pagesAt<BrowserSession>(
     `http://${host}/mcp`,
     (account) => account.fields.identity,
     (step) => new BrowserError({ step }),
   );
+  const withPage: WithPage<BrowserSession> = async (session, url, run) =>
+    // oxlint-disable-next-line executor/authored-code-through-adapter -- pagesAt adapts the handler through fromPromise
+    (await execute(session, url, run)).result;
   return { provider, withPage };
 };
 
 /**
+ * Use withPageResult to receive the handler result and session status separately. Check the site
+ * before retrying any side effect if persistence is pending or unconfirmed.
  * For shared profiles declare the site with startUrl and use provider.many()
  * under app.accounts and choose a linked account by ID for each call.
  * Declare an account for the browser the host manages and open isolated tabs for site tools,
@@ -549,12 +520,15 @@ export const managedBrowserSession = (
     options && "startUrl" in options
       ? managedProvider(undefined, options)
       : managedProvider(options?.sharedProfilesFor);
-  const withPage = pagesAt<ManagedBrowserSession>(
+  const withPageResult = pagesAt<ManagedBrowserSession>(
     `https://${managedHost}/mcp`,
     () => "managed",
     (step) => new BrowserError({ step, managed: true }),
     true,
   );
+  const withPage: WithPage<ManagedBrowserSession, ManagedBrowserPage> = async (session, url, run) =>
+    // oxlint-disable-next-line executor/authored-code-through-adapter -- pagesAt adapts the handler through fromPromise
+    (await withPageResult(session, url, run)).result;
   const requestInspection = (
     { account, signal }: ManagedBrowserSession,
     url: string,
@@ -637,7 +611,7 @@ export const managedBrowserSession = (
       "browser_unwatch",
       {},
     );
-  return { provider, withPage, requestInspection, watch, unwatch };
+  return { provider, withPage, withPageResult, requestInspection, watch, unwatch };
 };
 
 type Managed = ReturnType<typeof managedBrowserSession>;

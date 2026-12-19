@@ -391,6 +391,20 @@ const exercisePrimitives = async () => {
       mimeType: "image/jpeg",
       base64: expect.stringMatching(/^\/9j/u),
     });
+    await expect(
+      act("steps", { steps: [{ action: "click", selector: "#go" }, { action: "fetch" }] }),
+    ).rejects.toThrow();
+    expect(JSON.stringify(await act("snapshot"))).toContain("Go");
+    expect(
+      await act("steps", {
+        steps: [
+          { action: "wait", selector: "#go" },
+          { action: "hover", selector: "#go" },
+          { action: "click", selector: "#go" },
+        ],
+      }),
+    ).toEqual({});
+    expect(JSON.stringify(await act("snapshot"))).toContain("Done");
     expect(await act("select", { selector: "#choices", value: "two" })).toBe(true);
     expect(await act("hover", { selector: "#go" })).toBe(true);
     expect(await act("press", { selector: "#go", key: "Enter" })).toBe(true);

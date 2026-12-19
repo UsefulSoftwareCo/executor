@@ -209,7 +209,7 @@ apps  AuthorWebhook.unregister?: (...args: [Context, never]) => Promise<unknown>
 apps  BoundAccounts  declared in packages/apps/src/contracts/app.ts, not exported
 apps  BoundAccounts type parameters: <Slots extends AccountSlots>
 apps  BoundAccounts[string]: AccountsFor<Slots[string]>
-apps  BrowserSite  declared in packages/apps/src/browser.ts, not exported
+apps  BrowserSite  declared in packages/apps/src/contracts/browser.ts, not exported
 apps  BrowserSite.imageOrigins?: ReadonlyArray<string> | undefined
 apps  BrowserSite.origins?: ReadonlyArray<string> | undefined
 apps  BrowserSite.realtime?: undefined | boolean
@@ -2225,16 +2225,19 @@ apps  Placements@packages/apps/src/contracts/protocols/12.ts  value: $Array<type
 apps  Provider  class
 apps  Provider  extends: Readonly<{1}> & Pipeable
 apps  Provider  extends{1}.auth: Auth
+apps  Provider  extends{1}.browser?: BrowserPolicy | undefined
 apps  Provider  extends{1}.health?: AccountCheck<AuthMethods> | undefined
 apps  Provider  extends{1}.hosts?: ReadonlyArray<string> | undefined
 apps  Provider  extends{1}.name: string
 apps  Provider  static new: <Auth extends AuthMethods>(args: {1}) => Provider
 apps  Provider  static{1}.auth: Auth
+apps  Provider  static{1}.browser?: BrowserPolicy | undefined
 apps  Provider  static{1}.health?: AccountCheck<AuthMethods> | undefined
 apps  Provider  static{1}.hosts?: ReadonlyArray<string> | undefined
 apps  Provider  static{1}.name: string
 apps  Provider type parameters: <Auth extends AuthMethods>
 apps  Provider.auth: Auth
+apps  Provider.browser?: BrowserPolicy | undefined
 apps  Provider.health?: AccountCheck<AuthMethods> | undefined
 apps  Provider.hosts?: ReadonlyArray<string> | undefined
 apps  Provider.many: () => ManyAccounts<Auth>
@@ -2297,6 +2300,7 @@ apps  ProviderError@packages/apps/src/contracts/protocols/8.ts.upstream?{1}.mess
 apps  ProviderOptions  interface
 apps  ProviderOptions type parameters: <Auth extends AuthMethods>
 apps  ProviderOptions.auth: Auth
+apps  ProviderOptions.browser?: BrowserPolicy | undefined
 apps  ProviderOptions.health?: (...args: [AccountCheckContext<Auth>]) => Promise<AccountCheckResult | void> | undefined
 apps  ProviderOptions.hosts?: ReadonlyArray<string> | undefined
 apps  ProviderOptions.name: string
@@ -3425,6 +3429,50 @@ apps/browser  BrowserSession.account.method: "token"
 apps/browser  BrowserSession.account.url: (input: URL | string) => string
 apps/browser  BrowserSession.account: object
 apps/browser  BrowserSession.signal: AbortSignal
+apps/browser  BrowserStep  type
+apps/browser  BrowserStep  type: {1}
+apps/browser  BrowserStep  type{1}|action="click": {1}
+apps/browser  BrowserStep  type{1}|action="click"{1}.action: "click"
+apps/browser  BrowserStep  type{1}|action="click"{1}.selector: string
+apps/browser  BrowserStep  type{1}|action="fill": {1}
+apps/browser  BrowserStep  type{1}|action="fill"{1}.action: "fill"
+apps/browser  BrowserStep  type{1}|action="fill"{1}.selector: string
+apps/browser  BrowserStep  type{1}|action="fill"{1}.text: string
+apps/browser  BrowserStep  type{1}|action="hover": {1}
+apps/browser  BrowserStep  type{1}|action="hover"{1}.action: "hover"
+apps/browser  BrowserStep  type{1}|action="hover"{1}.selector: string
+apps/browser  BrowserStep  type{1}|action="press": {1}
+apps/browser  BrowserStep  type{1}|action="press"{1}.action: "press"
+apps/browser  BrowserStep  type{1}|action="press"{1}.key: {1}
+apps/browser  BrowserStep  type{1}|action="press"{1}.key{1} | "ArrowDown"
+apps/browser  BrowserStep  type{1}|action="press"{1}.key{1} | "ArrowLeft"
+apps/browser  BrowserStep  type{1}|action="press"{1}.key{1} | "ArrowRight"
+apps/browser  BrowserStep  type{1}|action="press"{1}.key{1} | "ArrowUp"
+apps/browser  BrowserStep  type{1}|action="press"{1}.key{1} | "Backspace"
+apps/browser  BrowserStep  type{1}|action="press"{1}.key{1} | "ControlOrMeta+a"
+apps/browser  BrowserStep  type{1}|action="press"{1}.key{1} | "Delete"
+apps/browser  BrowserStep  type{1}|action="press"{1}.key{1} | "End"
+apps/browser  BrowserStep  type{1}|action="press"{1}.key{1} | "Enter"
+apps/browser  BrowserStep  type{1}|action="press"{1}.key{1} | "Escape"
+apps/browser  BrowserStep  type{1}|action="press"{1}.key{1} | "Home"
+apps/browser  BrowserStep  type{1}|action="press"{1}.key{1} | "PageDown"
+apps/browser  BrowserStep  type{1}|action="press"{1}.key{1} | "PageUp"
+apps/browser  BrowserStep  type{1}|action="press"{1}.key{1} | "Shift+Tab"
+apps/browser  BrowserStep  type{1}|action="press"{1}.key{1} | "Space"
+apps/browser  BrowserStep  type{1}|action="press"{1}.key{1} | "Tab"
+apps/browser  BrowserStep  type{1}|action="press"{1}.selector?: string | undefined
+apps/browser  BrowserStep  type{1}|action="scroll": {1}
+apps/browser  BrowserStep  type{1}|action="scroll"{1}.action: "scroll"
+apps/browser  BrowserStep  type{1}|action="scroll"{1}.deltaX?: number | undefined
+apps/browser  BrowserStep  type{1}|action="scroll"{1}.deltaY: number
+apps/browser  BrowserStep  type{1}|action="scroll"{1}.selector?: string | undefined
+apps/browser  BrowserStep  type{1}|action="select": {1}
+apps/browser  BrowserStep  type{1}|action="select"{1}.action: "select"
+apps/browser  BrowserStep  type{1}|action="select"{1}.selector: string
+apps/browser  BrowserStep  type{1}|action="select"{1}.value: string
+apps/browser  BrowserStep  type{1}|action="wait": {1}
+apps/browser  BrowserStep  type{1}|action="wait"{1}.action: "wait"
+apps/browser  BrowserStep  type{1}|action="wait"{1}.selector: string
 apps/browser  BrowserWatchBatch  type
 apps/browser  BrowserWatchBatch.cursor: string
 apps/browser  BrowserWatchBatch.events: ReadonlyArray<{1}>
@@ -3489,6 +3537,9 @@ apps/browser  ManagedBrowserPage.snapshot{1}.nodes{1}.name: string
 apps/browser  ManagedBrowserPage.snapshot{1}.nodes{1}.role: string
 apps/browser  ManagedBrowserPage.snapshot{1}.nodes{1}.selector: string
 apps/browser  ManagedBrowserPage.snapshot{1}.truncated: boolean
+apps/browser  ManagedBrowserPage.steps: (steps: ReadonlyArray<BrowserStep>) => Promise<{1}>
+apps/browser  ManagedBrowserPage.steps{1}.failed?: number | undefined
+apps/browser  ManagedBrowserPage.steps{1}.refused?: undefined | boolean
 apps/browser  ManagedBrowserPage.upload: (selector: string, file: {1}) => Promise<true>
 apps/browser  ManagedBrowserPage.upload{1}.base64: string
 apps/browser  ManagedBrowserPage.upload{1}.mimeType: string
@@ -3522,6 +3573,9 @@ apps/browser  browserExplorationRouter{1}.requestInspection{1}.ticket: string
 apps/browser  browserExplorationRouter{1}.unwatch: (session: ManagedBrowserSession) => Promise<void>
 apps/browser  browserExplorationRouter{1}.watch: (session: ManagedBrowserSession, sources: BrowserWatcherSources, after?: string | undefined) => Promise<BrowserWatchBatch>
 apps/browser  browserExplorationRouter{1}.withPage: WithPage<ManagedBrowserSession, ManagedBrowserPage>
+apps/browser  browserExplorationRouter{1}.withPageResult: <T>(__0: ManagedBrowserSession, url: string, run: (page: ManagedBrowserPage) => Promise<T>) => Promise<{1}>
+apps/browser  browserExplorationRouter{1}.withPageResult{1}.result: T
+apps/browser  browserExplorationRouter{1}.withPageResult{1}.session: "pending" | "saved" | "unconfirmed"
 apps/browser  browserSession  const
 apps/browser  browserSession  signature: (port?: number) => {1}
 apps/browser  browserSession{1}.provider: Provider<{1}>
@@ -3742,6 +3796,14 @@ apps/contracts  ApprovalResponse  value{1}.action: Literal<"accept">
 apps/contracts  ApprovalResponse  value{1}.content: decodeTo<toType<optional<$Record<String, Union<readonly [String, Finite, Boolean, $Array<String>]>>>>, optionalKey<$Record<String, Union<readonly [String, Finite, Boolean, $Array<String>]>>>, never, never>
 apps/contracts  ApprovalResponse  value{2}._meta: optional<$Record<String, Codec<Json, Json, never, never>>>
 apps/contracts  ApprovalResponse  value{2}.action: Literals<readonly ["cancel", "decline"]>
+apps/contracts  BrowserPolicy  const, type
+apps/contracts  BrowserPolicy  type: (typeof BrowserPolicy)["Type"]
+apps/contracts  BrowserPolicy  value: Struct<{1}>
+apps/contracts  BrowserPolicy  value{1}.imageOrigins: $Array<String>
+apps/contracts  BrowserPolicy  value{1}.origins: $Array<String>
+apps/contracts  BrowserPolicy  value{1}.realtime: Boolean
+apps/contracts  BrowserPolicy  value{1}.startUrl: String
+apps/contracts  BrowserPolicy  value{1}.watchers: Boolean
 apps/contracts  CalendarSchedule  const
 apps/contracts  CalendarSchedule  value: Struct<{1}>
 apps/contracts  CalendarSchedule  value{1}.expression: NonEmptyString
@@ -3881,6 +3943,7 @@ apps/contracts  DeclaredProvider  const, type
 apps/contracts  DeclaredProvider  type: (typeof DeclaredProvider)["Type"]
 apps/contracts  DeclaredProvider  value: Struct<{1}>
 apps/contracts  DeclaredProvider  value{1}.auth: $Record<NonEmptyString, typeof DeclaredAuthMethod>
+apps/contracts  DeclaredProvider  value{1}.browser: optionalKey<typeof BrowserPolicy>
 apps/contracts  DeclaredProvider  value{1}.hosts: optionalKey<$Array<Union<readonly [String, String]>>>
 apps/contracts  DeclaredProvider  value{1}.name: NonEmptyString
 apps/contracts  DeclaredRequirements  const, type
@@ -4509,6 +4572,12 @@ apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.auth[string]{
 apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.auth[string]{1}|5{1}.raw?: ReadonlyArray<string> | undefined
 apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.auth[string]{1}|5{1}.request?: ReadonlyArray<(recursive) | (recursive)> | undefined
 apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.auth[string]{1}|5{1}.type: "secrets"
+apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.browser?: undefined | {1}
+apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.browser?{1}.imageOrigins: ReadonlyArray<string>
+apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.browser?{1}.origins: ReadonlyArray<string>
+apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.browser?{1}.realtime: boolean
+apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.browser?{1}.startUrl: string
+apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.browser?{1}.watchers: boolean
 apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.hosts?: ReadonlyArray<string> | undefined
 apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.name: string
 apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider: object
@@ -4981,6 +5050,8 @@ apps/contracts  selectTools  const
 apps/contracts  selectTools  signature: (tools?: ReadonlyArray<string> | undefined) => <A extends {1}>(catalog: A) => A
 apps/contracts  selectTools{1}.tools: ReadonlyArray<{1}>
 apps/contracts  selectTools{1}.tools{1}.name: string
+apps/contracts  siteDeclaration  const
+apps/contracts  siteDeclaration  signature: (policy: BrowserPolicy) => string
 apps/contracts  skillCatalog  const
 apps/contracts  skillCatalog  signature: (response: ReadonlyArray<AppSkillSource> | SkillSources) => SkillCatalog
 apps/contracts  skillFormatLimits  const

@@ -2,7 +2,7 @@ import { UserFacingError } from "@executor-js/utils/user-facing-error";
 /** Provider definitions are authored in apps, not registered through SDK CRUD. */
 import { Schema } from "effect";
 import { ProviderId } from "./shared.ts";
-import { CredentialHost, DeclaredAuthMethod } from "apps/contracts";
+import { BrowserPolicy, siteDeclaration, CredentialHost, DeclaredAuthMethod } from "apps/contracts";
 
 /** An author-chosen method name such as apiKey or oauth. */
 export const AuthMethodName = Schema.NonEmptyString;
@@ -19,6 +19,7 @@ export type ProviderAuthMethod = typeof ProviderAuthMethod.Type;
  * normalization and hash implementation derive the reference; OAuth client resolution remains deferred.
  */
 export const ProviderDefinition = Schema.Struct({
+  browser: Schema.optionalKey(BrowserPolicy),
   name: Schema.NonEmptyString,
   auth: Schema.Record(AuthMethodName, ProviderAuthMethod),
   /** Where the declaring app sends credentials. Not part of the identity; see grantedHosts. */
@@ -27,14 +28,18 @@ export const ProviderDefinition = Schema.Struct({
 
 export type ProviderDefinition = typeof ProviderDefinition.Type;
 
-/** The method label participates in provider identity. Changing site permissions requires a new link. */
+/** Older app bundles carried the site declaration in the token label. */
 export const browserSite = (definition: ProviderDefinition) => {
   const method = definition.auth.token;
   if (
-    definition.name !== "Browser profile" ||
     definition.hosts?.length !== 1 ||
     definition.hosts[0] !== "browser.executor.invalid" ||
-    method?.type !== "secrets" ||
+    method?.type !== "secrets"
+  )
+    return undefined;
+  if (definition.browser) return siteDeclaration(definition.browser);
+  if (
+    definition.name !== "Browser profile" ||
     !method.label.startsWith("Browse ") ||
     !/^[ -~]{1,2048}$/u.test(method.label)
   )
@@ -90,3 +95,12 @@ export const AuthMethodInvalid = UserFacingError.define({
 });
 /** Parsed AuthMethodInvalid failure. */
 export type AuthMethodInvalid = typeof AuthMethodInvalid.Type;
+
+export const BrowserViewerAction = Schema.Literals([
+  "open",
+  "input",
+  "frame",
+  "stream",
+  "signal",
+  "close",
+]);

@@ -1,5 +1,5 @@
-# Every HTTP route the self-hosted server serves to requests for its product host: 166 routes,
-# 140 of them typed endpoints described in the API group file of the same name.
+# Every HTTP route the self-hosted server serves to requests for its product host: 167 routes,
+# 141 of them typed endpoints described in the API group file of the same name.
 # Recorded from the router table of a real in-process boot on a fresh data directory, by `bun run surface`.
 # Who gets in: each route got one request with no credentials, cookies or Origin header (`anonymous`),
 # and each GET, HEAD or any-method route also got one request as each of these callers: signed-in member, organization API key.

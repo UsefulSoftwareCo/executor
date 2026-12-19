@@ -92,7 +92,7 @@ export const browserEndpoint = (
         typeof owner !== "string" ||
         !/^[a-f0-9]{64}$/u.test(owner) ||
         typeof action !== "string" ||
-        !["available", "open", "frame", "input", "stream", "signal", "close"].includes(action)
+        !["open", "frame", "input", "stream", "signal", "close"].includes(action)
       )
         return end(403);
       const matches = grants.filter(
@@ -102,17 +102,14 @@ export const browserEndpoint = (
           g.startUrl,
       );
       const site = matches[0];
-      const grant = site && action !== "available" ? profileGrant(site, profile) : site;
+      const grant = site && profileGrant(site, profile);
       if (!grant || matches.length !== 1) return end(404);
       if (grant.expiresAt <= Date.now()) return end(410);
       const args = Schema.decodeUnknownSync(
         Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)),
       )(await read(request));
       try {
-        const value =
-          action === "available"
-            ? { available: true }
-            : await pool.view(grant, owner, action, args, response);
+        const value = await pool.view(grant, owner, action, args, response);
         if (action === "stream") return;
         return response
           .writeHead(200, { "content-type": "application/json" })

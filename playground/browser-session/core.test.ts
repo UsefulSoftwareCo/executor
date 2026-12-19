@@ -1,0 +1,256 @@
+import { managedBrowserSession } from "../../packages/apps/src/browser.ts";
+import { AccountId } from "../../packages/apps/src/contracts/schema.ts";
+
+import { createHmac, randomBytes } from "node:crypto";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, it } from "@effect/vitest";
+import { Effect, Schema } from "effect";
+import { withoutHelp, DeclaredProvider } from "../../packages/apps/src/contracts/host.ts";
+import {
+  browserSite,
+  BrowserViewerAction,
+  ProviderDefinition,
+} from "../../packages/sdk/src/contracts/provider.ts";
+import { HttpServerRequest, HttpServerResponse } from "effect/http";
+import {
+  viewerRequest,
+  viewerProfile,
+} from "../../packages/sdk/src/implementation/browser-viewer.ts";
+import { ProviderId } from "../../packages/sdk/src/contracts/shared.ts";
+import { declaredGrant } from "../../packages/browser/src/policy.ts";
+import { snapshots, digest } from "../../packages/browser/src/state.ts";
+
+const policy = {
+  startUrl: "https://example.org/",
+  origins: ["https://assets.example.org"],
+  imageOrigins: [],
+  realtime: false,
+  watchers: false,
+};
+const provider = (name: string, label: string, browser = policy) =>
+  Schema.decodeUnknownSync(ProviderDefinition)(
+    Schema.decodeUnknownSync(DeclaredProvider)({
+      name,
+      browser,
+      hosts: ["browser.executor.invalid"],
+      auth: { token: { type: "secrets", label, fields: { type: "object" } } },
+    }),
+  );
+
+it.effect("binds access to the site policy and linked app profile independently of labels", () =>
+  Effect.sync(() => {
+    const definition = provider("Inbox", "Sign in");
+    const renamed = provider("New name", "Open");
+    expect(withoutHelp(renamed)).toEqual(withoutHelp(definition));
+    expect(withoutHelp(provider("Inbox", "Sign in", { ...policy, watchers: true }))).not.toEqual(
+      withoutHelp(definition),
+    );
+    const site = browserSite(renamed);
+    if (!site) throw new Error("Missing browser policy");
+    const grant = declaredGrant(
+      { automatic: true, organization: "org", grants: [], snapshotKey: "a".repeat(64) },
+      "app_test",
+      site,
+    );
+    expect(grant.origins).toEqual(["https://example.org", ...policy.origins]);
+    expect(() =>
+      provider("Inbox", "Open", { ...policy, origins: ["https://example.org watchers"] }),
+    ).toThrow();
+    const id = ProviderId.make("prv_" + "a".repeat(64));
+    const slot = { scope: "app", cardinality: "many", provider: id, definition } as const;
+    const select = (profile: string, requirement: string, linked: string) =>
+      viewerProfile("app_test", { browser: slot }, profile, [
+        { requirement, id: "acc_1", provider: linked },
+      ]);
+    expect(select("acc_1", "browser", id)).toEqual({ site, profile: "acc_1" });
+    expect(select("acc_2", "browser", id)).toBeUndefined();
+    expect(select("acc_1", "other", id)).toBeUndefined();
+    expect(select("acc_1", "browser", "wrong")).toBeUndefined();
+    for (const action of ["profiles", "available"])
+      expect(Schema.is(BrowserViewerAction)(action)).toBe(false);
+  }),
+);
+
+it.effect(
+  "recovers encrypted writes after restart and refuses stale or conflicting snapshots",
+  () =>
+    Effect.promise(async () => {
+      const dir = await mkdtemp(join(tmpdir(), "browser-checkpoint-"));
+      const key = randomBytes(32).toString("hex");
+      const id = digest("profile");
+      let mode: "offline" | "online" | "conflict" | "lost" = "offline";
+      let stored: Uint8Array | undefined;
+      let writes = 0;
+      const store = () =>
+        snapshots(dir, key, {
+          url: "https://storage.invalid",
+          secret: "test",
+          send: async (request) => {
+            if (request.method === "PUT") {
+              writes++;
+              if (mode === "offline") return new Response(null, { status: 503 });
+              if (mode === "conflict") return new Response(null, { status: 412 });
+              stored = new Uint8Array(await request.arrayBuffer());
+              if (mode === "lost") {
+                mode = "conflict";
+                throw new Error("Response lost");
+              }
+              return new Response(null, { status: 204, headers: { "x-snapshot-version": "v1" } });
+            }
+            return stored
+              ? new Response(new Uint8Array(stored), { headers: { "x-snapshot-version": "v1" } })
+              : new Response(null, { status: 404 });
+          },
+        });
+      const state = {
+        cookies: [],
+        origins: [
+          {
+            origin: "https://example.org",
+            localStorage: [{ name: "name", value: "private-value" }],
+          },
+        ],
+      };
+      try {
+        await expect(store().save(id, state)).rejects.toThrow();
+        expect(writes).toBe(3);
+        const files = await readdir(dir);
+        expect(files).toHaveLength(1);
+        expect((await readFile(join(dir, files[0]!))).includes("private-value")).toBe(false);
+        mode = "conflict";
+        await expect(store().load(id)).rejects.toThrow();
+        mode = "online";
+        expect(await store().load(id)).toEqual(state);
+        expect(await readdir(dir)).toEqual([]);
+        const active = store();
+        await active.load(id);
+        mode = "lost";
+        await active.save(id, state);
+        expect(await readdir(dir)).toEqual([]);
+        expect(await active.load(id)).toEqual(state);
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    }),
+);
+
+it.effect("keeps a successful result when close fails and sends each batch only once", () =>
+  Effect.promise(async () => {
+    const original = globalThis.fetch;
+    const calls: string[] = [];
+    const url = policy.startUrl;
+    const browser = managedBrowserSession(policy);
+    const session = {
+      account: {
+        id: AccountId.make("acc_example"),
+        method: "token" as const,
+        fields: Schema.decodeUnknownSync(browser.provider.auth.token.fields)({ token: "test" }),
+        headers: () => ({}),
+        url: String,
+      },
+      signal: new AbortController().signal,
+    };
+    globalThis.fetch = async (target, init) => {
+      const request = new Request(target, init);
+      if (request.method !== "POST") return new Response(null, { status: 405 });
+      const rpc = await request.json();
+      if (rpc.id === undefined) return new Response(null, { status: 202 });
+      const answer = (result: object) => Response.json({ jsonrpc: "2.0", id: rpc.id, result });
+      if (rpc.method === "initialize")
+        return answer({
+          protocolVersion: "2025-06-18",
+          capabilities: { tools: {} },
+          serverInfo: { name: "fixture", version: "1" },
+        });
+      calls.push(rpc.params.name);
+      if (rpc.params.name === "browser_close_tab") return answer({ content: [], isError: true });
+      return answer({
+        content: [],
+        structuredContent: {
+          url,
+          tabId: "tab",
+          target: "headless",
+          vaultId: "managed",
+          ok: true,
+          value: {},
+        },
+      });
+    };
+    try {
+      const outcome = await browser.withPageResult(session, url, async (page) => {
+        await page.steps([
+          { action: "click", selector: "#submit" },
+          { action: "wait", selector: "#done" },
+        ]);
+        return { messageId: "123" };
+      });
+      expect(outcome).toEqual({ result: { messageId: "123" }, session: "unconfirmed" });
+      expect(calls).toEqual(["browser_open_tab", "browser_action", "browser_close_tab"]);
+    } finally {
+      globalThis.fetch = original;
+    }
+  }),
+);
+
+it.effect("binds the viewer to the host session and discards app-supplied routing headers", () =>
+  Effect.gen(function* () {
+    const original = globalThis.fetch;
+    const secret = randomBytes(32).toString("hex");
+    const settings = { url: "https://relay.invalid/mcp", secret };
+    const app = "app_test";
+    const session = "dashboard";
+    try {
+      for (const scope of [
+        { organization: "local", app },
+        { organization: "org", user: "alice", app },
+      ] as const) {
+        const received: Headers[] = [];
+        globalThis.fetch = async (target, init) => {
+          const request = new Request(target, init);
+          received.push(request.headers);
+          return new Response("frame\n", { headers: { "content-type": "application/x-ndjson" } });
+        };
+        const send = (body: string) =>
+          viewerRequest(
+            settings,
+            scope,
+            "stream",
+            session,
+            HttpServerRequest.fromWeb(
+              new Request("https://dashboard.invalid/", {
+                method: "POST",
+                body,
+                headers: {
+                  authorization: "forged",
+                  cookie: "forged",
+                  "x-executor-organization": "another",
+                  "x-executor-app-id": "app_other",
+                  "x-executor-viewer-user": "other",
+                  "x-executor-browser-site": "forged",
+                },
+              }),
+            ),
+          );
+        expect((yield* send("x".repeat(131073))).status).toBe(413);
+        expect(received).toHaveLength(0);
+        const stream = HttpServerResponse.toWeb(yield* send("{}"));
+        expect(yield* Effect.promise(() => stream.text())).toBe("frame\n");
+        const headers = received[0]!;
+        const owner =
+          "user" in scope ? [scope.organization, scope.user, app, session] : [app, session];
+        expect(headers.get("x-executor-viewer-owner")).toBe(
+          createHmac("sha256", secret).update(JSON.stringify(owner)).digest("hex"),
+        );
+        expect(headers.get("x-executor-viewer-user")).toBe("user" in scope ? scope.user : null);
+        expect(headers.get("x-executor-app-id")).toBe(app);
+        expect(headers.get("x-executor-organization")).toBe(scope.organization);
+        for (const name of ["authorization", "cookie", "x-executor-browser-site"])
+          expect(headers.has(name)).toBe(false);
+      }
+    } finally {
+      globalThis.fetch = original;
+    }
+  }),
+);

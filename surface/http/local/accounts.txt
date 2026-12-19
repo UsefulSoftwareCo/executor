@@ -325,6 +325,12 @@ GET /v1/accounts/:account/provider  200 application/json.definition.auth.*|5.tok
 GET /v1/accounts/:account/provider  200 application/json.definition.auth.*|5.type: "oauth2"
 GET /v1/accounts/:account/provider  200 application/json.definition.auth.*|5: closed object
 GET /v1/accounts/:account/provider  200 application/json.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+GET /v1/accounts/:account/provider  200 application/json.definition.browser?.imageOrigins: Array<string>
+GET /v1/accounts/:account/provider  200 application/json.definition.browser?.origins: Array<string>
+GET /v1/accounts/:account/provider  200 application/json.definition.browser?.realtime: boolean
+GET /v1/accounts/:account/provider  200 application/json.definition.browser?.startUrl: string
+GET /v1/accounts/:account/provider  200 application/json.definition.browser?.watchers: boolean
+GET /v1/accounts/:account/provider  200 application/json.definition.browser?: closed object
 GET /v1/accounts/:account/provider  200 application/json.definition.hosts?: Array<string | string>
 GET /v1/accounts/:account/provider  200 application/json.definition.name: string (minLength 1)
 GET /v1/accounts/:account/provider  200 application/json.definition: closed object
@@ -586,6 +592,12 @@ GET /v1/providers  200 application/json[].definition.auth.*|5.tokenUrl: string
 GET /v1/providers  200 application/json[].definition.auth.*|5.type: "oauth2"
 GET /v1/providers  200 application/json[].definition.auth.*|5: closed object
 GET /v1/providers  200 application/json[].definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+GET /v1/providers  200 application/json[].definition.browser?.imageOrigins: Array<string>
+GET /v1/providers  200 application/json[].definition.browser?.origins: Array<string>
+GET /v1/providers  200 application/json[].definition.browser?.realtime: boolean
+GET /v1/providers  200 application/json[].definition.browser?.startUrl: string
+GET /v1/providers  200 application/json[].definition.browser?.watchers: boolean
+GET /v1/providers  200 application/json[].definition.browser?: closed object
 GET /v1/providers  200 application/json[].definition.hosts?: Array<string | string>
 GET /v1/providers  200 application/json[].definition.name: string (minLength 1)
 GET /v1/providers  200 application/json[].definition: closed object

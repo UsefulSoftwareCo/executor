@@ -63,7 +63,7 @@ interface Row {
   count: number;
 }
 
-const stepActions = new Set(["click", "fill", "press", "scroll", "wait", "hover", "select"]);
+export const stepActions = new Set(["click", "fill", "press", "scroll", "wait", "hover", "select"]);
 const queryName = /^(?:q|query|search|term|keyword|filter|sort|category)$/iu;
 
 const safeField = async (page: Page, selector: unknown) => {

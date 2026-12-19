@@ -1,3 +1,4 @@
+import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { browserTenant, startBrowserHost } from "./host.ts";
 const required = (name: string) => {
@@ -13,7 +14,9 @@ const remote =
     : undefined;
 const host = await startBrowserHost({
   executablePath: required("EXECUTOR_BROWSE_BIN"),
-  stateDirectory: remote ? "" : resolve(required("BROWSER_STATE_DIR")),
+  stateDirectory: remote
+    ? resolve(tmpdir(), "executor-browser-checkpoints")
+    : resolve(required("BROWSER_STATE_DIR")),
   partitionProxies: process.env.BROWSER_PARTITION_PROXIES === "1",
   secret: required("EXECUTOR_BROWSER_SECRET"),
   listen: { port: Number(process.env.PORT ?? 8789), host: cloud ? "0.0.0.0" : "127.0.0.1" },

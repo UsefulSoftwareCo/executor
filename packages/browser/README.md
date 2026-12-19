@@ -34,7 +34,11 @@ directories and encryption keys for each organization.
 
 ## Shared browser profiles
 
-Declare the site's public HTTPS entry page once in the app. Executor supplies the organization,
+Declare the site's public HTTPS entry page once in the app. The framework stores the
+site, origins and optional capabilities in a structured policy. Display names and
+method labels can change without granting access to another site. Previously
+deployed versions still read their legacy declarations. When upgrading a legacy
+app to the structured provider, check the account links before running tools. Executor supplies the organization,
 app ID and linked profile at runtime. The start origin is included automatically. Add only
 required HTTPS origins via `origins` and enable `realtime` only if needed. Give each site its own
 `provider.many()` slot under `app.accounts`. Changing the start page, origin set or real-time permission
@@ -166,8 +170,9 @@ such as `explore` in a restricted development app. It expects `app.accounts.brow
 with `provider.many()`. For another slot, pass its name as the last argument to
 `browserExplorationRouter` or `webmcpRouter`. Use the canonical HTTPS start URL, including the trailing slash
 for a bare origin. Each tool asks for approval. `profiles` lists linked IDs. Pass one
-ID and up to 25 optional steps to `snapshot`, `screenshot`, `network` or `webmcp`.
-A call replays its steps on a fresh tab, so keep sequences short and avoid repeated
+ID and up to 25 optional steps to `observe`, `snapshot`, `screenshot`, `network` or `webmcp`.
+Use `observe` to collect DOM structure, WebMCP descriptions and network metadata
+together. Each batch stops on the first failed step. A call replays its steps on a fresh tab, so keep sequences short and avoid repeated
 side effects. The viewer is for human sign-in. Close it before running exploration.
 Remove this router before sharing the finished app. Screenshots, visible text,
 paths and parameter names may reveal private data.
@@ -329,6 +334,20 @@ start an agent run. Web Push, service workers and wake-up with a closed page are
    Keep the Chromium sandbox enabled. A successful image build does not prove compatibility
    with Cloudflare's kernel or beta scheduling policy.
 
+## Session recovery
+
+`withPage` returns the handler result even when closing the managed tab fails.
+Use `withPageResult` for `{ result, session }`. A confirmed checkpoint reports
+`saved`, a profile waiting for its sibling tabs reports `pending`, and a failed
+or timed-out close reports `unconfirmed`. Check the site before repeating any
+external effect. A successful handler alone cannot prove a site committed a change.
+
+Cloud stages encrypted state on the container filesystem before uploading it.
+It retries the same conditional write up to twice and checks the ciphertext on
+version conflicts. Reopening retries outstanding writes before loading state.
+A conflicting version blocks recovery. Losing the container filesystem before
+upload finishes can lose that checkpoint. Only the remote copy survives eviction.
+
 ## Lifecycle and security
 
 Only authenticated POST requests to the reserved browser MCP host are forwarded. The host
@@ -397,7 +416,7 @@ files. Chromium releases the partitions together on exit.
 With `EXECUTOR_BROWSE_BIN` set, run from the repository root.
 
 ```sh
-bunx --no-install vitest run --config playground/browser-session/vitest.config.ts managed.test.ts
+bunx --no-install vitest run --config playground/browser-session/vitest.config.ts core.test.ts managed.test.ts
 ```
 
 The managed tests need access to example.com and, in shared mode, example.org. They use temporary state to check access, interaction,

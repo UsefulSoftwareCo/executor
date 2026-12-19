@@ -65,3 +65,5 @@ export { nativeEngineFailure } from "./implementation/native-engine-failure.ts";
 export { AppRepositoryRecovery } from "./implementation/initial-source.ts";
 export { asciiJson } from "./implementation/ascii-json.ts";
 export { makeHandoff, type Handoff } from "./implementation/handoff.ts";
+export { viewerProfile, viewerRequest } from "./implementation/browser-viewer.ts";
+export type { ManagedBrowser } from "./implementation/managed-browser.ts";

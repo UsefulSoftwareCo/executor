@@ -4,7 +4,7 @@ import { tabAudio } from "./audio.ts";
 import { liveStream } from "./stream.ts";
 import { inspect, inspections } from "./inspection.ts";
 import { primitive } from "./primitives.ts";
-import { observe, requestJson, RequestDeadlineExceeded } from "./network.ts";
+import { stepActions, observe, requestJson, RequestDeadlineExceeded } from "./network.ts";
 import { interactive, viewport } from "./interactive.ts";
 import { randomUUID } from "node:crypto";
 import type { BrowserContext, Page } from "playwright";
@@ -31,6 +31,12 @@ interface Active {
     };
   };
 }
+const isStep = (step: unknown): step is Record<string, unknown> =>
+  typeof step === "object" &&
+  step !== null &&
+  "action" in step &&
+  typeof step.action === "string" &&
+  stepActions.has(step.action);
 const metadata = { target: "headless", vaultId: "managed" };
 const allowed = (value: string, origins: readonly string[]) => {
   const url = URL.parse(value);
@@ -296,8 +302,9 @@ export const sessions = (
           if (tab.viewer) await bounded(tab.viewer.controller.close(), 2000);
           await bounded(tab.page.close(), 2000);
           active.delete(key);
-          await runtime.release(key, true);
-          return { ...metadata, tabId, ok: true };
+          const session = await runtime.release(key, true);
+          if (!session) throw new Error("Unconfirmed browser release");
+          return { ...metadata, tabId, ok: true, session };
         } catch (error) {
           await discard(key);
           throw error;
@@ -335,6 +342,24 @@ export const sessions = (
       if (method === "browser_action") {
         const run = async () => {
           switch (args.action) {
+            case "steps": {
+              const steps: unknown = args.steps;
+              if (!Array.isArray(steps) || steps.length > 25 || !steps.every(isStep))
+                throw new Error("Invalid steps");
+              const deadline = Math.min(tab.expires, Date.now() + 20000);
+              for (const [index, step] of steps.entries()) {
+                const execute = () => primitive(tab.page, tab.origin, step);
+                if (Date.now() >= deadline || !allowed(tab.page.url(), [tab.origin]))
+                  throw new DeadlineExceeded();
+                try {
+                  if (tab.network) await tab.network.action(step, execute);
+                  else await execute();
+                } catch {
+                  return { failed: index, refused: step.action === "fill" };
+                }
+              }
+              return {};
+            }
             case "network":
               if (!tab.network) throw new Error("Network observation disabled");
               await tab.network.settle();
@@ -359,9 +384,11 @@ export const sessions = (
           }
         };
         try {
-          const limit = args.action === "fetch" ? 12000 : 10000;
+          const limit = args.action === "steps" ? 26000 : args.action === "fetch" ? 12000 : 10000;
           const operation =
-            tab.network && args.action !== "network" ? tab.network.action(args, run) : run();
+            tab.network && args.action !== "network" && args.action !== "steps"
+              ? tab.network.action(args, run)
+              : run();
           const value = await bounded(operation, Math.min(limit, tab.expires - Date.now()));
           if (!allowed(tab.page.url(), [tab.origin]) || tab.expires <= Date.now())
             throw new Error("Expired or changed origin");

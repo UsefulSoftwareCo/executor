@@ -1,4 +1,5 @@
 export * from "./skills.ts";
+export { BrowserPolicy, siteDeclaration } from "./browser.ts";
 import { type SkillFile } from "./skills.ts";
 import { ProviderError } from "./provider-error.ts";
 import { OpenapiResponseError } from "./api-response-error.ts";

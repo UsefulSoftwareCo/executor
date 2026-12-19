@@ -101,7 +101,11 @@ export default defineApp(requirements, {
    passwords, codes and payment details out of inputs and scripts.
 2. Call `explore.profiles`, then `explore.snapshot` with the selected `profileId`.
    Try `{ profileId, steps: [{ action: "click", selector: "#search" }, { action: "wait", selector: "input[type=search]" }] }`.
-   Each approved call opens a fresh tab, replays the steps, observes once and closes.
+   Use `observe` for a snapshot, network metadata and WebMCP descriptions in one approved run.
+   Each call opens a fresh tab. Use `page.steps(steps)` for up to 25 ordered actions in one request.
+   Stop if `failed` is present, including index zero. Earlier steps may have taken effect.
+   Use `withPageResult` to distinguish the handler result from session persistence.
+   Verify the effect on the site before repeating an action after a timeout or uncertain close.
    Cookies and storage persist. Never replay purchases, sends or other side effects.
 3. Choose an observation. Snapshots suggest CSS selectors. Use `explore.screenshot`
    only when the person agrees to expose the visible page. `explore.network` returns

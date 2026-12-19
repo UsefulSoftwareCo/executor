@@ -261,11 +261,20 @@ export const makeApps = (
           ([slot, value]) => [slot, "user" as const, value] as const,
         ),
       ];
+      if (
+        declared.some(([, , value]) => value.definition.browser && !browserSite(value.definition))
+      )
+        return yield* invalidSource(
+          "A browser policy requires the managed browser host and token method.",
+        );
       const sites = declared.filter(([, , value]) => browserSite(value.definition));
       if (
         sites.length &&
         (sites.some(([, scope, value]) => scope !== "app" || value.cardinality !== "many") ||
-          declared.some(([, , value]) => value.definition.name === "Shared browser profile"))
+          declared.some(
+            ([, , value]) =>
+              !value.definition.browser && value.definition.name === "Shared browser profile",
+          ))
       )
         return yield* invalidSource(
           "Declare each managed site with provider.many() under app.accounts. Use a separate app for legacy browser grants.",

@@ -189,7 +189,7 @@ const route = async (request: Request, env: Environment, storageOwner?: string) 
       !owner ||
       !/^[a-f0-9]{64}$/u.test(owner) ||
       !action ||
-      !["available", "open", "frame", "input", "stream", "signal", "close"].includes(action)
+      !["open", "frame", "input", "stream", "signal", "close"].includes(action)
     )
       return refused();
     grant ??= tenants(env)
@@ -199,8 +199,6 @@ const route = async (request: Request, env: Environment, storageOwner?: string) 
       );
     if (!grant) return refused(404);
     if (grant.expiresAt <= Date.now()) return refused(410);
-    if (action === "available")
-      return Response.json({ available: true }, { headers: { "cache-control": "no-store" } });
     if (!profileGrant(grant, profile)) return refused(grant.declared ? 403 : 404);
     headers.set("x-executor-viewer-user", user);
     headers.set("x-executor-viewer-action", action);

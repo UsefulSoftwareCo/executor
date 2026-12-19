@@ -341,6 +341,12 @@ GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.a
 GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5: closed object
 GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.browser?.imageOrigins: Array<string>
+GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.browser?.origins: Array<string>
+GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.browser?.realtime: boolean
+GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.browser?.startUrl: string
+GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.browser?.watchers: boolean
+GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.browser?: closed object
 GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.hosts?: Array<string | string>
 GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.name: string (minLength 1)
 GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition: closed object
@@ -620,6 +626,12 @@ GET /dashboard/api/accounts/:account  200 application/json.provider.definition.a
 GET /dashboard/api/accounts/:account  200 application/json.provider.definition.auth.*|5.type: "oauth2"
 GET /dashboard/api/accounts/:account  200 application/json.provider.definition.auth.*|5: closed object
 GET /dashboard/api/accounts/:account  200 application/json.provider.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+GET /dashboard/api/accounts/:account  200 application/json.provider.definition.browser?.imageOrigins: Array<string>
+GET /dashboard/api/accounts/:account  200 application/json.provider.definition.browser?.origins: Array<string>
+GET /dashboard/api/accounts/:account  200 application/json.provider.definition.browser?.realtime: boolean
+GET /dashboard/api/accounts/:account  200 application/json.provider.definition.browser?.startUrl: string
+GET /dashboard/api/accounts/:account  200 application/json.provider.definition.browser?.watchers: boolean
+GET /dashboard/api/accounts/:account  200 application/json.provider.definition.browser?: closed object
 GET /dashboard/api/accounts/:account  200 application/json.provider.definition.hosts?: Array<string | string>
 GET /dashboard/api/accounts/:account  200 application/json.provider.definition.name: string (minLength 1)
 GET /dashboard/api/accounts/:account  200 application/json.provider.definition: closed object
@@ -876,6 +888,12 @@ GET /dashboard/api/apps/:app  200 application/json.app.requirements.accounts.*.d
 GET /dashboard/api/apps/:app  200 application/json.app.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 GET /dashboard/api/apps/:app  200 application/json.app.requirements.accounts.*.definition.auth.*|5: closed object
 GET /dashboard/api/apps/:app  200 application/json.app.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+GET /dashboard/api/apps/:app  200 application/json.app.requirements.accounts.*.definition.browser?.imageOrigins: Array<string>
+GET /dashboard/api/apps/:app  200 application/json.app.requirements.accounts.*.definition.browser?.origins: Array<string>
+GET /dashboard/api/apps/:app  200 application/json.app.requirements.accounts.*.definition.browser?.realtime: boolean
+GET /dashboard/api/apps/:app  200 application/json.app.requirements.accounts.*.definition.browser?.startUrl: string
+GET /dashboard/api/apps/:app  200 application/json.app.requirements.accounts.*.definition.browser?.watchers: boolean
+GET /dashboard/api/apps/:app  200 application/json.app.requirements.accounts.*.definition.browser?: closed object
 GET /dashboard/api/apps/:app  200 application/json.app.requirements.accounts.*.definition.hosts?: Array<string | string>
 GET /dashboard/api/apps/:app  200 application/json.app.requirements.accounts.*.definition.name: string (minLength 1)
 GET /dashboard/api/apps/:app  200 application/json.app.requirements.accounts.*.definition: closed object
@@ -1934,6 +1952,12 @@ GET /dashboard/api/overview  200 application/json.apps[].requirements.accounts.*
 GET /dashboard/api/overview  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 GET /dashboard/api/overview  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5: closed object
 GET /dashboard/api/overview  200 application/json.apps[].requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+GET /dashboard/api/overview  200 application/json.apps[].requirements.accounts.*.definition.browser?.imageOrigins: Array<string>
+GET /dashboard/api/overview  200 application/json.apps[].requirements.accounts.*.definition.browser?.origins: Array<string>
+GET /dashboard/api/overview  200 application/json.apps[].requirements.accounts.*.definition.browser?.realtime: boolean
+GET /dashboard/api/overview  200 application/json.apps[].requirements.accounts.*.definition.browser?.startUrl: string
+GET /dashboard/api/overview  200 application/json.apps[].requirements.accounts.*.definition.browser?.watchers: boolean
+GET /dashboard/api/overview  200 application/json.apps[].requirements.accounts.*.definition.browser?: closed object
 GET /dashboard/api/overview  200 application/json.apps[].requirements.accounts.*.definition.hosts?: Array<string | string>
 GET /dashboard/api/overview  200 application/json.apps[].requirements.accounts.*.definition.name: string (minLength 1)
 GET /dashboard/api/overview  200 application/json.apps[].requirements.accounts.*.definition: closed object
@@ -2251,6 +2275,12 @@ PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.accounts.
 PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
 PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.accounts.*.definition.browser?.imageOrigins: Array<string>
+PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.accounts.*.definition.browser?.origins: Array<string>
+PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.accounts.*.definition.browser?.realtime: boolean
+PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.accounts.*.definition.browser?.startUrl: string
+PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.accounts.*.definition.browser?.watchers: boolean
+PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.accounts.*.definition.browser?: closed object
 PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
 PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.accounts.*.definition.name: string (minLength 1)
 PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.accounts.*.definition: closed object
@@ -2938,6 +2968,12 @@ POST /dashboard/api/apps/import  200 application/json.requirements.accounts.*.de
 POST /dashboard/api/apps/import  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 POST /dashboard/api/apps/import  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
 POST /dashboard/api/apps/import  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+POST /dashboard/api/apps/import  200 application/json.requirements.accounts.*.definition.browser?.imageOrigins: Array<string>
+POST /dashboard/api/apps/import  200 application/json.requirements.accounts.*.definition.browser?.origins: Array<string>
+POST /dashboard/api/apps/import  200 application/json.requirements.accounts.*.definition.browser?.realtime: boolean
+POST /dashboard/api/apps/import  200 application/json.requirements.accounts.*.definition.browser?.startUrl: string
+POST /dashboard/api/apps/import  200 application/json.requirements.accounts.*.definition.browser?.watchers: boolean
+POST /dashboard/api/apps/import  200 application/json.requirements.accounts.*.definition.browser?: closed object
 POST /dashboard/api/apps/import  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
 POST /dashboard/api/apps/import  200 application/json.requirements.accounts.*.definition.name: string (minLength 1)
 POST /dashboard/api/apps/import  200 application/json.requirements.accounts.*.definition: closed object
@@ -3230,6 +3266,12 @@ POST /dashboard/api/catalog/import  200 application/json.requirements.accounts.*
 POST /dashboard/api/catalog/import  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 POST /dashboard/api/catalog/import  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
 POST /dashboard/api/catalog/import  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+POST /dashboard/api/catalog/import  200 application/json.requirements.accounts.*.definition.browser?.imageOrigins: Array<string>
+POST /dashboard/api/catalog/import  200 application/json.requirements.accounts.*.definition.browser?.origins: Array<string>
+POST /dashboard/api/catalog/import  200 application/json.requirements.accounts.*.definition.browser?.realtime: boolean
+POST /dashboard/api/catalog/import  200 application/json.requirements.accounts.*.definition.browser?.startUrl: string
+POST /dashboard/api/catalog/import  200 application/json.requirements.accounts.*.definition.browser?.watchers: boolean
+POST /dashboard/api/catalog/import  200 application/json.requirements.accounts.*.definition.browser?: closed object
 POST /dashboard/api/catalog/import  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
 POST /dashboard/api/catalog/import  200 application/json.requirements.accounts.*.definition.name: string (minLength 1)
 POST /dashboard/api/catalog/import  200 application/json.requirements.accounts.*.definition: closed object

@@ -2,6 +2,7 @@ import { defaultUrlPolicy, parseEndpoint } from "@executor-js/utils/url-policy";
 import { ApiError } from "@executor-js/utils/api-error";
 import {
   AppId,
+  BrowserViewerAction,
   AppNotDeployed,
   AppNotFound,
   VersionNotFound,
@@ -245,15 +246,7 @@ export const HostedAppUi = HttpApiGroup.make("appUi")
       params: {
         organization: OrganizationReference,
         app: AppId,
-        action: Schema.Literals([
-          "profiles",
-          "open",
-          "input",
-          "frame",
-          "stream",
-          "signal",
-          "close",
-        ]),
+        action: BrowserViewerAction,
       },
       payload: Schema.Record(Schema.String, Schema.Unknown),
       success: Schema.Record(Schema.String, Schema.Unknown),

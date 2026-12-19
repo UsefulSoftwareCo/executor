@@ -1,4 +1,3 @@
-import { viewerRequest, type ViewerSettings } from "./browser-viewer.ts";
 import { CurrentPolicy } from "../contracts/authorization.ts";
 import { NewFormatReturnPath } from "@executor-js/apps-host/contracts/return-path";
 import { CurrentUsage, recordUsage } from "../contracts/product-analytics.ts";
@@ -7,8 +6,9 @@ import { GroupDatabase } from "../contracts/groups.ts";
 import { policyDatabase, requireAppAccess, requireAppUse } from "./resource-policy.ts";
 import { recordAuthFailure, recordCaller, recordCredential, refuse } from "./auth-telemetry.ts";
 import {
-  browserSite,
-  isBrowserProfile,
+  viewerRequest,
+  viewerProfile,
+  type ManagedBrowser,
   AccountRequired,
   AccountNotFound,
   AccountSelectionInvalid,
@@ -157,7 +157,7 @@ export const hostedAppUi = <R = never>(
   ) => Effect.Effect<"ready" | "pending" | "failed", UiFailed | AppUiAddressInvalid, R> = () =>
     Effect.succeed("ready"),
   appsHost?: HostedAppsHostUi,
-  viewerSettings?: () => ViewerSettings | undefined,
+  viewerSettings?: () => ManagedBrowser | undefined,
 ) => {
   const requestOrigin = Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
@@ -479,63 +479,25 @@ export const hostedAppUi = <R = never>(
           if (!isDeployed(app) || isNewFormat(app))
             return yield* new AppNotDeployed({ app: app.id });
           const profile = request.headers["x-executor-profile"];
-          const requirements = app.requirements.accounts;
-          const shared = Object.values(requirements).some(
-            (r) =>
-              r.scope === "app" &&
-              r.cardinality === "many" &&
-              isBrowserProfile(app.id, r.definition),
-          );
-          const profiles = shared
+          const links = profile
             ? (yield* appAccountReads(yield* policyDatabase, {
                 subject: principal.userId,
                 app: app.id,
-              })).app.flatMap(({ requirement, id, label, provider }) => {
-                const r = requirements[requirement];
-                return r &&
-                  r.cardinality === "many" &&
-                  isBrowserProfile(app.id, r.definition) &&
-                  r.scope === "app" &&
-                  r.provider === provider
-                  ? [{ id, label, site: browserSite(r.definition) }]
-                  : [];
-              })
+              })).app
             : [];
-          if (params.action === "profiles")
-            return HttpServerResponse.jsonUnsafe(
-              { shared, profiles: profiles.map(({ id, label }) => ({ id, label })) },
-              { headers: { "cache-control": "no-store" } },
-            );
-          const selected = profiles.find((p) => p.id === profile);
-          if ((shared || profile !== undefined) && !selected)
-            return yield* new OrganizationForbidden();
-          const limit = 128 * 1024;
-          const bytes = yield* request.stream.pipe(
-            Stream.runFoldEffect(
-              () => ({ data: new Uint8Array(limit), length: 0 }),
-              (current, chunk) => {
-                const length = current.length + chunk.length;
-                if (length > limit) return Effect.fail("too large");
-                current.data.set(chunk, current.length);
-                return Effect.succeed({ data: current.data, length });
-              },
-            ),
-            Effect.option,
-          );
-          if (Option.isNone(bytes)) return HttpServerResponse.empty({ status: 413 });
-          const body = new TextDecoder().decode(bytes.value.data.subarray(0, bytes.value.length));
+          const selected = viewerProfile(app.id, app.requirements.accounts, profile, links);
+          if (!selected) return yield* new OrganizationForbidden();
           return yield* viewerRequest(
             browser,
             {
               app: app.id,
               organization: access.organization,
               user: principal.userId,
-              site: selected?.site,
-              ...(profile ? { profile } : {}),
+              ...selected,
             },
             params.action,
             principal.sessionId,
-            body,
+            request,
           );
         }),
       )

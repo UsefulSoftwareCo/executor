@@ -82,7 +82,7 @@ POST /api/organizations/:organization/apps/:app/browser/:action  error 404: AppN
 POST /api/organizations/:organization/apps/:app/browser/:action  error 409: AppNotDeployed
 POST /api/organizations/:organization/apps/:app/browser/:action  error 500: StorageError
 POST /api/organizations/:organization/apps/:app/browser/:action  error 503: AppUiUnavailable | AuthenticationUnavailable
-POST /api/organizations/:organization/apps/:app/browser/:action  path action: "profiles" | "open" | "input" | "frame" | "stream" | "signal" | "close"
+POST /api/organizations/:organization/apps/:app/browser/:action  path action: "open" | "input" | "frame" | "stream" | "signal" | "close"
 POST /api/organizations/:organization/apps/:app/browser/:action  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /api/organizations/:organization/apps/:app/browser/:action  path app: string (pattern "^app_[\\s\\S]+$")
 POST /api/organizations/:organization/apps/:app/browser/:action  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)

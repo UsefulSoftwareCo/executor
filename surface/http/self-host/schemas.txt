@@ -824,6 +824,12 @@ DeclaredAccounts.declared[].definition.auth.*|5.tokenUrl: string
 DeclaredAccounts.declared[].definition.auth.*|5.type: "oauth2"
 DeclaredAccounts.declared[].definition.auth.*|5: closed object
 DeclaredAccounts.declared[].definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+DeclaredAccounts.declared[].definition.browser?.imageOrigins: Array<string>
+DeclaredAccounts.declared[].definition.browser?.origins: Array<string>
+DeclaredAccounts.declared[].definition.browser?.realtime: boolean
+DeclaredAccounts.declared[].definition.browser?.startUrl: string
+DeclaredAccounts.declared[].definition.browser?.watchers: boolean
+DeclaredAccounts.declared[].definition.browser?: closed object
 DeclaredAccounts.declared[].definition.hosts?: Array<string | string>
 DeclaredAccounts.declared[].definition.name: string (minLength 1)
 DeclaredAccounts.declared[].definition: closed object

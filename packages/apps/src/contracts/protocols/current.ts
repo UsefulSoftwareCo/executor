@@ -12,6 +12,7 @@
  * The frozen protocol modules beside this one are records of released boundaries. Nothing here
  * imports them, so a change here never edits a released protocol.
  */
+import { BrowserPolicy } from "../browser.ts";
 import { Schema } from "effect";
 import { CacheCommand, CacheReply } from "@executor-js/app-cache/contracts";
 import { frameworkProtocol } from "../protocol-version.ts";
@@ -176,6 +177,7 @@ export type DeclaredAuthMethod = typeof DeclaredAuthMethod.Type;
 
 /** A credential-free provider declaration with the hosts its credentials may be sent to. */
 export const DeclaredProvider = Schema.Struct({
+  browser: Schema.optionalKey(BrowserPolicy),
   name: Schema.NonEmptyString,
   auth: Schema.Record(Schema.NonEmptyString, DeclaredAuthMethod),
   hosts: Schema.optionalKey(Schema.Array(CredentialHost)),

@@ -259,6 +259,12 @@ GET /api/organizations/:organization/accounts/:account  200 application/json.app
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5: closed object
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.browser?.imageOrigins: Array<string>
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.browser?.origins: Array<string>
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.browser?.realtime: boolean
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.browser?.startUrl: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.browser?.watchers: boolean
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.browser?: closed object
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.hosts?: Array<string | string>
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.name: string (minLength 1)
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition: closed object
@@ -538,6 +544,12 @@ GET /api/organizations/:organization/accounts/:account  200 application/json.pro
 GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|5.type: "oauth2"
 GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|5: closed object
 GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.browser?.imageOrigins: Array<string>
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.browser?.origins: Array<string>
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.browser?.realtime: boolean
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.browser?.startUrl: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.browser?.watchers: boolean
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.browser?: closed object
 GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.hosts?: Array<string | string>
 GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.name: string (minLength 1)
 GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition: closed object
@@ -778,6 +790,12 @@ GET /api/organizations/:organization/connections/:connection  200 application/js
 GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|5.type: "oauth2"
 GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|5: closed object
 GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.browser?.imageOrigins: Array<string>
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.browser?.origins: Array<string>
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.browser?.realtime: boolean
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.browser?.startUrl: string
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.browser?.watchers: boolean
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.browser?: closed object
 GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.hosts?: Array<string | string>
 GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.name: string (minLength 1)
 GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition: closed object

@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import type { BrowserContext } from "playwright";
 
 export type State = Awaited<ReturnType<BrowserContext["storageState"]>> & {
@@ -61,29 +62,40 @@ export const maxStateBytes = 8 * 1024 * 1024;
 export const snapshots = (
   root: string,
   masterKey: string,
-  remote?: { url: string; secret: string },
+  remote?: { url: string; secret: string; send?: (request: Request) => Promise<Response> },
 ) => {
   if (!/^[0-9a-f]{64}$/u.test(masterKey)) throw new Error("Expected a 256-bit hex snapshot key");
   const key = Buffer.from(masterKey, "hex");
   const limit = nativeLimit;
   const versions = new Map<string, string>();
-  const request = async (id: string, body?: Buffer) => {
+  const request = async (
+    id: string,
+    body?: Buffer,
+    expected?: string,
+  ): Promise<Buffer | undefined> => {
     if (!remote || new URL(remote.url).protocol !== "https:")
       throw new Error("Invalid snapshot service");
-    const response = await fetch(remote.url + "/" + id, {
-      redirect: "error",
-      signal: AbortSignal.timeout(15000),
-      headers: {
-        authorization: "Bearer " + remote.secret,
-        ...(body
-          ? {
-              "content-length": String(body.length),
-              "x-snapshot-version": versions.get(id) ?? "absent",
-            }
-          : {}),
-      },
-      ...(body ? { method: "PUT", body: new Uint8Array(body) } : {}),
-    });
+    const response = await (remote.send ?? fetch)(
+      new Request(remote.url + "/" + id, {
+        redirect: "error",
+        signal: AbortSignal.timeout(15000),
+        headers: {
+          authorization: "Bearer " + remote.secret,
+          ...(body
+            ? {
+                "content-length": String(body.length),
+                "x-snapshot-version": expected ?? "absent",
+              }
+            : {}),
+        },
+        ...(body ? { method: "PUT", body: new Uint8Array(body) } : {}),
+      }),
+    );
+    if (body && response.status === 412) {
+      const existing = await request(id);
+      if (existing?.equals(body)) return existing;
+      throw new Conflict("Browser snapshot changed");
+    }
     if (!body && response.status === 404) {
       versions.delete(id);
       return undefined;
@@ -94,22 +106,51 @@ export const snapshots = (
     versions.set(id, version);
     return Buffer.from(await response.arrayBuffer());
   };
+  class Conflict extends Error {}
+  const pending = (id: string) => join(root, id + ".pending");
+  const readPending = (id: string) =>
+    readFile(pending(id)).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+      return undefined;
+    });
+  const flush = async (id: string, record: Buffer, recover = false) => {
+    const split = record.indexOf(10);
+    if (split < 1 || split > 256) throw new Error("Invalid checkpoint version");
+    const expected = record.toString("utf8", 0, split);
+    const bytes = record.subarray(split + 1);
+    if (recover) decrypt(id, bytes);
+
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await request(id, bytes, expected);
+        break;
+      } catch (error) {
+        if (error instanceof Conflict || attempt >= 2) throw error;
+        await delay(100 * 2 ** attempt);
+      }
+    }
+    await rm(pending(id));
+  };
+  const decrypt = (id: string, bytes: Buffer): State => {
+    if (bytes.length < 28 || bytes.length > limit) throw new Error("Invalid snapshot size");
+    const cipher = createDecipheriv("aes-256-gcm", key, bytes.subarray(0, 12));
+    cipher.setAAD(Buffer.from(id));
+    cipher.setAuthTag(bytes.subarray(12, 28));
+    return JSON.parse(
+      Buffer.concat([cipher.update(bytes.subarray(28)), cipher.final()]).toString("utf8"),
+    );
+  };
   return {
     async load(id: string): Promise<State | undefined> {
+      const record = remote && (await readPending(id));
+      if (record) await flush(id, record, true);
       const bytes = remote
         ? await request(id)
         : await readFile(join(root, id)).catch((error: NodeJS.ErrnoException) => {
             if (error.code !== "ENOENT") throw error;
             return undefined;
           });
-      if (!bytes) return undefined;
-      if (bytes.length < 28 || bytes.length > limit) throw new Error("Invalid snapshot size");
-      const cipher = createDecipheriv("aes-256-gcm", key, bytes.subarray(0, 12));
-      cipher.setAAD(Buffer.from(id));
-      cipher.setAuthTag(bytes.subarray(12, 28));
-      return JSON.parse(
-        Buffer.concat([cipher.update(bytes.subarray(28)), cipher.final()]).toString("utf8"),
-      );
+      return bytes && decrypt(id, bytes);
     },
     async save(id: string, state: State, interim = false) {
       if ((state.nativeFiles?.length ?? 0) > maxFiles) throw new Error("Too many storage files");
@@ -120,18 +161,22 @@ export const snapshots = (
       const bytes = Buffer.concat([iv, cipher.getAuthTag(), data]);
       if (bytes.length > (state.nativeFiles ? limit : maxStateBytes))
         throw new Error("Snapshot exceeded storage limit");
-      if (remote) {
-        await request(id, bytes);
-        if (!interim) versions.delete(id);
-        return;
-      }
       await mkdir(root, { recursive: true, mode: 0o700 });
+      const previous = remote && (await readPending(id));
+      if (previous) await flush(id, previous, true);
+      const record = remote
+        ? Buffer.concat([Buffer.from((versions.get(id) ?? "absent") + "\n"), bytes])
+        : bytes;
       const temp = join(root, id + "." + randomBytes(12).toString("hex"));
       try {
-        await writeFile(temp, bytes, { mode: 0o600, flag: "wx", flush: true });
-        await rename(temp, join(root, id));
+        await writeFile(temp, record, { mode: 0o600, flag: "wx", flush: true });
+        await rename(temp, remote ? pending(id) : join(root, id));
       } finally {
         await rm(temp, { force: true });
+      }
+      if (remote) {
+        await flush(id, record);
+        if (!interim) versions.delete(id);
       }
     },
   };

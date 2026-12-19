@@ -454,7 +454,7 @@ export const createRuntime = (options: RuntimeOptions) => {
   const release = async (key: string, save: boolean) => {
     const policy = bindings.get(key);
     if (!policy) return;
-    await serial(policy, async () => {
+    return serial(policy, async () => {
       const group = groups.get(policy);
       const member = group?.members.get(key);
       if (!group || !member) return;
@@ -469,7 +469,8 @@ export const createRuntime = (options: RuntimeOptions) => {
         const state = await checkpoint(group.driver, member);
         const nativeFiles = [...member.previousFiles, ...(state.nativeFiles ?? [])];
         await member.store.save(key, { ...state, nativeFiles, browserMajor: group.major }, true);
-      }
+      } else if (save) return "pending" as const;
+      return "saved" as const;
     });
   };
   return {
