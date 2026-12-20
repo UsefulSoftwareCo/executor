@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/hooks/apps-view.ts b/packages/ui/src/implementation/hooks/apps-view.ts
+index fbd9d894c..7b951a406 100644
+--- a/packages/ui/src/implementation/hooks/apps-view.ts
++++ b/packages/ui/src/implementation/hooks/apps-view.ts
+@@ -20,7 +20,7 @@ export const useAppsView = () => {
+   const choose = (next: AppsView) => {
+     setChosen(next);
+     try {
+-      localStorage.setItem(viewKey, next);
++      localStorage.removeItem(viewKey);
+     } catch {}
+   };
+   return [view, choose] as const;

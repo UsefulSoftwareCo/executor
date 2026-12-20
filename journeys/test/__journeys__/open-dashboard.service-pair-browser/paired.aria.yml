@@ -29,6 +29,9 @@
     - /url: /connections
   - button "Add app"
   - textbox "Search apps…"
+  - group "Apps view":
+    - button "Cards"
+    - button "List" [pressed]
   - link "Open Executor":
     - /url: /apps/<id:2>
     - strong: Executor
