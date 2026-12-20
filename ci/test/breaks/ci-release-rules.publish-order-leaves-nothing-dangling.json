@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If npm is published before the release is public, a launcher installed in between downloads an archive that does not exist yet."
+}

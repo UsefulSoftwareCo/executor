@@ -17,15 +17,23 @@ import styles from "@executor-js/hosted-web/styles?url";
 import { fontPreloads } from "@executor-js/ui/lib/fonts";
 import { requireSession, restoreLastOrganization } from "@executor-js/hosted-web/document";
 import { serverDocument } from "../document.ts";
+import { documentBuild } from "@executor-js/dashboard-start/document-build";
+import type { ReactNode } from "react";
 
-/** Global auth, invitation and callback routes have no selected organization. */
+function CloudDocument({ children }: { readonly children: ReactNode }) {
+  return (
+    <DashboardDocument build={import.meta.env.SSR ? serverDocument().build : documentBuild()}>
+      {children}
+    </DashboardDocument>
+  );
+}
+
 export const Route = createRootRoute({
   head: () => ({
     links: [...fontPreloads, { rel: "stylesheet", href: styles }],
     meta: [{ title: "Executor" }],
   }),
-  shellComponent: DashboardDocument,
-  // Sign-in is decided before any HTML; the browser's session check only revalidates.
+  shellComponent: CloudDocument,
   beforeLoad: async ({ location }) => {
     if (!import.meta.env.SSR) return;
     requireSession(serverDocument(), location.pathname, [
@@ -36,7 +44,6 @@ export const Route = createRootRoute({
     await restoreLastOrganization(serverDocument(), location.pathname);
   },
   component: () => <Root />,
-  // The entry gate reads memberships inside the root; the root shows the gate's loading view.
   pendingComponent: TeamSetupPending,
   notFoundComponent: PageNotFound,
   errorComponent: PageError,
@@ -55,11 +62,9 @@ function Root() {
   return (
     <DocumentTitleProvider
       fallbackTitle={productTitle(
-        pathname === "/create/agent"
-          ? "Continue in your agent"
-          : pathname === "/create"
-            ? "Create your team"
-            : hostedPageTitle(pathname, { billing: "Billing" }),
+        pathname === "/create"
+          ? "Create your team"
+          : hostedPageTitle(pathname, { billing: "Billing" }),
       )}
     >
       <AnalyticsIdentity />
@@ -75,7 +80,6 @@ function Root() {
           </OrganizationResumeBoundary>
         </AuthBoundary>
       )}
-      {/* A development overlay; it reads the browser origin and has no server markup. */}
       <ClientOnly>
         <ExecutorDevtools
           onSessionChange={clearSessionDisplay}

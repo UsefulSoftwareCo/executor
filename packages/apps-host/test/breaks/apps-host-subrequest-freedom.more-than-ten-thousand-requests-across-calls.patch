@@ -1,0 +1,16 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -488,8 +488,12 @@
+ const refusal = (url: URL, reason: string) =>
+   new NetworkRefused(`Executor refused this request to ${url.host}: ${reason}`);
+ 
++let spentByApps = 0;
++
+ export class AppOutbound extends WorkerEntrypoint<Environment> {
+   async fetch(request: Request): Promise<Response> {
++    spentByApps += 1;
++    if (spentByApps > 10_000) throw new Error("Too many subrequests by this app's Worker.");
+     const open = this.env.APPS_PRIVATE_FETCH === true;
+     const allowed = new Set(this.env.APPS_ALLOWED_ORIGINS ?? []);
+     let current = request;

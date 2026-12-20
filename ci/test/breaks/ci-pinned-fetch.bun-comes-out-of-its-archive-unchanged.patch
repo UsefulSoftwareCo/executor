@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/bun-pin.ts b/ci/src/implementation/bun-pin.ts
+--- a/ci/src/implementation/bun-pin.ts
++++ b/ci/src/implementation/bun-pin.ts
+@@ -97,7 +97,7 @@
+     const name = data.toString("utf8", at + 46, at + 46 + nameLength);
+     at += 46 + nameLength + extraLength + commentLength;
+     const base = name.slice(name.lastIndexOf("/") + 1);
+-    if (base !== "bun" && base !== "bun.exe") continue;
++    if (name.endsWith("/")) continue;
+     if (data.readUInt32LE(local) !== 0x04034b50) throw new Error(`${name}: no local header`);
+     const start = local + 30 + data.readUInt16LE(local + 26) + data.readUInt16LE(local + 28);
+     const stored = data.subarray(start, start + compressed);

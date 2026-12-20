@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A build that takes whatever file sits at the archive's path packages a workerd the pin never named, so a stale or truncated cache entry ships as the runtime."
+}

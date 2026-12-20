@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a job is given only the products it names, out of the release's plan, a missing product it needs is left out of its list, so a builder can be skipped while something it must build is not stored."
+}

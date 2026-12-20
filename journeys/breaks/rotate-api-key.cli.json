@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "executor service rotate-key says it rotated the key but keeps the old one."
+}

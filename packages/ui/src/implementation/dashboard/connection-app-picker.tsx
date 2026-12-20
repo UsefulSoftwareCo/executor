@@ -1,5 +1,12 @@
 import { useId, type ReactNode } from "react";
-import type { AccountId, App, ProviderId } from "@executor-js/sdk";
+import {
+  accountNeeds,
+  hasDeclaredAccounts,
+  type AccountId,
+  type App,
+  type ProviderId,
+  isDeployed,
+} from "@executor-js/sdk";
 import type { AccountSummary } from "../../contracts/dashboard.ts";
 import {
   connectionTargetKey,
@@ -26,28 +33,20 @@ import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
 import { AppIcon } from "./common.tsx";
 import type { ConnectionToolPickerProps } from "./scoped-connections.tsx";
 
-/** One way an app can run: as one account the user can use with it. */
 export interface Choice {
   readonly target: ConnectionTarget;
   readonly description: string;
-  /** Underlying accounts, used to apply one account across many apps at once. */
   readonly accounts: readonly AccountId[];
   readonly provider: ProviderId;
 }
 
-/** Everything an app offers a connection, computed once per inventory rather than per render. */
 export interface AppChoices {
   readonly app: App;
-  /** Linked accounts first, then other usable accounts of a required provider. */
   readonly options: readonly Choice[];
   readonly needsAccount: boolean;
+  readonly ownAccounts: boolean;
 }
 
-/**
- * Saving a connection links any chosen account that is not linked to the app yet. Only user
- * requirements are chosen for: the app's own requirements use the accounts linked for everyone, which app
- * access authorizes, so an app with only those runs as the app.
- */
 export function appChoices(
   app: App,
   links: readonly AppAccountLink[],
@@ -68,17 +67,17 @@ export function appChoices(
       accounts: [account.id],
       provider: account.provider,
     }));
-  return { app, options, needsAccount: requirements.length > 0 };
+  const ownAccounts = accountNeeds(app).some(
+    (need) => hasDeclaredAccounts(app) && need.scope === "user",
+  );
+  return { app, options, needsAccount: requirements.length > 0, ownAccounts };
 }
 
-/** The events an app's active deployment declares, by name. */
 export const declaredEventNames = (app: App | undefined): readonly string[] =>
   Object.keys(app?.requirements.events ?? {}).toSorted();
 
-/** Whether an app declares any event a connection could include. */
 export const declaresEvents = (app: App | undefined) => declaredEventNames(app).length > 0;
 
-/** A newly included app is ready immediately when there is exactly one way to run it. */
 export function initialSelection(choices: AppChoices): ConnectionApp {
   const only = choices.options.length === 1 ? choices.options[0] : undefined;
   return {
@@ -89,11 +88,9 @@ export function initialSelection(choices: AppChoices): ConnectionApp {
   };
 }
 
-/** The way to run an app as one account alone. */
 export const accountOption = (choices: AppChoices, account: AccountId): Choice | undefined =>
   choices.options.find((choice) => choice.accounts.length === 1 && choice.accounts[0] === account);
 
-/** The first unresolved problem, if any, that blocks saving this app. */
 export function selectionIssue(choices: AppChoices, selection: ConnectionApp): string | undefined {
   const available = new Set(choices.options.map((choice) => connectionTargetKey(choice.target)));
   if (!choices.needsAccount) {
@@ -110,7 +107,6 @@ export function selectionIssue(choices: AppChoices, selection: ConnectionApp): s
   return undefined;
 }
 
-/** One dense row per app. Controls appear only once the app is included. */
 export function ConnectionAppRow({
   choices,
   selection,
@@ -118,6 +114,7 @@ export function ConnectionAppRow({
   onExpandedChange,
   onChange,
   renderTools,
+  renderConnectAccount,
 }: {
   readonly choices: AppChoices;
   readonly selection: ConnectionApp | undefined;
@@ -125,6 +122,7 @@ export function ConnectionAppRow({
   readonly onExpandedChange: (expanded: boolean) => void;
   readonly onChange: (selection: ConnectionApp | undefined) => void;
   readonly renderTools: (props: ConnectionToolPickerProps) => ReactNode;
+  readonly renderConnectAccount?: (app: App) => ReactNode;
 }) {
   const id = useId();
   const { app } = choices;
@@ -161,17 +159,36 @@ export function ConnectionAppRow({
                 issue === undefined ? "text-muted-foreground" : "text-amber-600 dark:text-amber-400"
               }`}
             >
-              {issue ??
-                (!choices.needsAccount
-                  ? "No account needed"
-                  : choices.options.length === 0
-                    ? "No connected accounts"
-                    : only !== undefined
-                      ? connectionTargetLabel(only.target)
-                      : `${choices.options.length} ways to run`)}
+              {renderConnectAccount !== undefined &&
+              choices.needsAccount &&
+              choices.options.length === 0
+                ? "No connected accounts"
+                : (issue ??
+                  (choices.ownAccounts
+                    ? "Uses each member's own linked accounts"
+                    : !choices.needsAccount
+                      ? "No account needed"
+                      : choices.options.length === 0
+                        ? "No connected accounts"
+                        : only !== undefined
+                          ? connectionTargetLabel(only.target)
+                          : `${choices.options.length} ways to run`))}
             </span>
           </span>
         </label>
+        {choices.ownAccounts && app.accounts?.url != null && (
+          <a
+            href={app.accounts.url}
+            className="shrink-0 text-xs text-muted-foreground underline underline-offset-2"
+          >
+            Accounts
+          </a>
+        )}
+        {renderConnectAccount !== undefined &&
+          choices.needsAccount &&
+          choices.options.length === 0 && (
+            <span className="shrink-0">{renderConnectAccount(app)}</span>
+          )}
         {selection !== undefined && (
           <div className="flex w-full min-w-0 items-center gap-2 pl-7 sm:w-auto sm:pl-0">
             {choices.needsAccount && (
@@ -244,7 +261,7 @@ export function ConnectionAppRow({
       )}
       {selection !== undefined && selection.tools.kind === "selected" && expanded && (
         <div className="mx-4 mb-3 overflow-hidden rounded-md border bg-background sm:ml-[72px]">
-          {app.activeDeployment === null ? (
+          {!isDeployed(app) ? (
             <p className="px-4 py-6 text-xs text-muted-foreground">
               Deploy this app to choose individual tools.
             </p>
@@ -261,7 +278,6 @@ export function ConnectionAppRow({
   );
 }
 
-/** All of an app's events, including later ones, or exact names; none selected means none. */
 function EventsPicker({
   appName,
   names,
@@ -342,15 +358,7 @@ function AccountsPicker({
 }) {
   const selected = new Set(selection.targets.map(connectionTargetKey));
   const only = choices.options.length === 1 ? choices.options[0] : undefined;
-  if (only !== undefined && selected.has(connectionTargetKey(only.target)))
-    return (
-      <span
-        className="min-w-0 flex-1 truncate px-1 text-xs text-muted-foreground sm:w-40 sm:flex-none"
-        title={connectionTargetLabel(only.target)}
-      >
-        {connectionTargetLabel(only.target)}
-      </span>
-    );
+  if (only !== undefined && selected.has(connectionTargetKey(only.target))) return null;
   const label =
     selection.targets.length === 0
       ? "Runs as…"

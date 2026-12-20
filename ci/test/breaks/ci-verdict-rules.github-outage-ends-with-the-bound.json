@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If attempts went on past the bound, a wait would outlast the tool call it runs in while GitHub is down."
+}

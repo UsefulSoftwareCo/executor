@@ -1,0 +1,12 @@
+diff --git a/.oxlintrc.jsonc b/.oxlintrc.jsonc
+--- a/.oxlintrc.jsonc
++++ b/.oxlintrc.jsonc
+@@ -344,7 +344,7 @@
+     {
+       // Demo apps stay on apps constructors without importing Effect directly.
+       "files": ["playground/demo-apps/**"],
+-      "rules": { "executor/no-effect-in-author-apps": "error" },
++      "rules": { "executor/no-effect-in-author-apps": "off" },
+     },
+   ],
+   "ignorePatterns": [

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the tool read the gate's report from the store without comparing its hash and size with the manifest's, a file that is not the one the proof names could decide the verdict."
+}

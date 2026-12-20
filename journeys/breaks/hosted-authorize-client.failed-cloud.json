@@ -1,0 +1,4 @@
+{
+  "fails": "failed",
+  "why": "If a request the sign-in page cannot load no longer says to start again from the MCP client, the person is left on a page that leads nowhere."
+}

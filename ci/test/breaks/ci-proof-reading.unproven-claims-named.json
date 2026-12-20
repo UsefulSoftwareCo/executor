@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a journey that did not run counted as proof, a claimed behavior whose journey never ran would be reported as proven."
+}

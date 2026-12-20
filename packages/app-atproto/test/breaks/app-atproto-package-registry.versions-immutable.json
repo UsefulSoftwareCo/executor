@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without comparing integrity, republishing a version with different files is accepted and returns the old record."
+}

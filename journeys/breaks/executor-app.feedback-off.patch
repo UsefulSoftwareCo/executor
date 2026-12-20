@@ -1,0 +1,13 @@
+diff --git a/packages/telemetry/src/product-analytics.ts b/packages/telemetry/src/product-analytics.ts
+index f51fb84554..e2011cd231 100644
+--- a/packages/telemetry/src/product-analytics.ts
++++ b/packages/telemetry/src/product-analytics.ts
+@@ -25,7 +25,7 @@ export class FeedbackDisabled extends Schema.TaggedError<FeedbackDisabled>()(
+ ) {}
+ 
+ export const feedbackDisabled = () =>
+-  new FeedbackDisabled({ message: "Feedback is disabled on this instance." });
++  new FeedbackDisabled({ message: "Feedback is disabled on this instance." } as never) && new Error("Feedback could not be sent.");
+ 
+ export const AnalyticsProduct = Schema.Literals(["cli", "desktop", "self-host"]);
+ export type AnalyticsProduct = typeof AnalyticsProduct.Type;

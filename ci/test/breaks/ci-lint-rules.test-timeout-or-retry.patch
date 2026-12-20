@@ -1,0 +1,13 @@
+diff --git a/.oxlintrc.jsonc b/.oxlintrc.jsonc
+index d79a8042de..453b3e8c6e 100644
+--- a/.oxlintrc.jsonc
++++ b/.oxlintrc.jsonc
+@@ -131,7 +131,7 @@
+       "rules": {
+         "executor/no-test-waiting": "error",
+         "executor/no-test-wall-clock": "error",
+-        "executor/no-test-timeout-or-retry": "error",
++        "executor/no-test-timeout-or-retry": "off",
+         "executor/no-skipped-or-focused-tests": "error",
+         "executor/no-pixel-assertions": "error",
+         "executor/no-manual-effect-runtime-in-tests": "error",

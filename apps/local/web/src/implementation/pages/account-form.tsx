@@ -1,7 +1,7 @@
 import type { AccountSubmission } from "@executor-js/ui/contracts/credentials";
 import { useAtomSet } from "@effect/atom-react";
 import { useState, type ReactNode } from "react";
-import type { Account, AccountScope, AppId, DeploymentId, Provider } from "@executor-js/sdk";
+import type { Account, AccountScope, AppId, VersionId, Provider } from "@executor-js/sdk";
 import { providerDisplayUrl } from "@executor-js/ui/contracts/dashboard";
 import { AccountForm as SharedAccountForm } from "@executor-js/ui/dashboard/account-form";
 import { accountToNameAtom, checkCredentialsAtom } from "../../contracts/accounts.ts";
@@ -9,14 +9,11 @@ import { appConnectionAtoms } from "../../contracts/app-connections.ts";
 import type { DashboardError } from "../../contracts/errors.ts";
 import { Failure, ProviderIcon } from "../components/common.tsx";
 import { AppOAuthFields } from "./oauth-fields.tsx";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
-/**
- * Connect an account for one app requirement, or replace a linked account's credentials. Saving a
- * new account links it to the requirement in the given scope.
- */
 export function AppAccountForm({
   app,
-  deployment,
+  version,
   scope,
   requirement,
   provider,
@@ -28,34 +25,29 @@ export function AppAccountForm({
   onPendingChange,
 }: {
   readonly app: AppId;
-  /** The deployment whose discovery the page shows, read again once the account is linked. */
-  readonly deployment: DeploymentId | null;
+  readonly version: VersionId | null;
   readonly scope: AccountScope;
   readonly requirement: string;
   readonly provider: Provider;
-  /** Replace this account's credentials instead of adding an account. */
   readonly account?: Account | undefined;
-  /** Validate entered credentials with the app's check before they are saved. */
   readonly checkWith?: boolean;
   readonly header?: ReactNode;
   readonly actions?: ReactNode;
   readonly onSaved: (account: Account) => void;
   readonly onPendingChange?: (pending: boolean) => void;
 }) {
-  // One dialog is one attempt.
   const [atoms] = useState(() =>
     appConnectionAtoms({
       app,
-      deployment,
+      version,
       scope,
       requirement,
       ...(account === undefined ? {} : { account: account.id }),
     }),
   );
-  const submit = useAtomSet(atoms.submit, { mode: "promiseExit" });
-  const checkCredentials = useAtomSet(checkCredentialsAtom, { mode: "promiseExit" });
+  const submit = useSettled(useAtomSet(atoms.submit, { mode: "promiseExit" }));
+  const checkCredentials = useSettled(useAtomSet(checkCredentialsAtom, { mode: "promiseExit" }));
   const requestName = useAtomSet(accountToNameAtom);
-  // A new account is named once saved; a reconnect keeps its name.
   const saved = (saved: Account) => {
     if (account === undefined)
       requestName({ account: saved.id, saved: { account: saved, provider }, app });
@@ -85,8 +77,11 @@ export function AppAccountForm({
       submit={(input: AccountSubmission) => submit(input)}
       {...(checkWith
         ? {
-            check: (input: AccountSubmission) =>
-              checkCredentials({ app, provider: provider.id, ...input }),
+            check: {
+              app,
+              run: (input: AccountSubmission) =>
+                checkCredentials({ app, provider: provider.id, ...input }),
+            },
           }
         : {})}
       oauth={(props) => (

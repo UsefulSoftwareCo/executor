@@ -1,0 +1,17 @@
+diff --git a/packages/ui/src/implementation/dashboard/tool-runner.tsx b/packages/ui/src/implementation/dashboard/tool-runner.tsx
+index 8edd8a04eb..fa9d7e56e1 100644
+--- a/packages/ui/src/implementation/dashboard/tool-runner.tsx
++++ b/packages/ui/src/implementation/dashboard/tool-runner.tsx
+@@ -262,11 +262,7 @@ export function ToolRunner<E>({
+             input = current.value;
+           } else {
+             const parsed = decodeJson(current.text);
+-            if (Exit.isFailure(parsed)) {
+-              setError("json");
+-              return;
+-            }
+-            input = parsed.value;
++            input = Exit.isFailure(parsed) ? {} : parsed.value;
+           }
+           setPending(true);
+           setOutput(undefined);

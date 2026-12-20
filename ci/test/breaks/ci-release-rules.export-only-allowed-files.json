@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a secret-shaped name inside an allowed directory may leave, a committed .env or key file reaches the public repository."
+}

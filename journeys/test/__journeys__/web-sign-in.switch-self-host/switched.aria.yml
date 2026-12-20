@@ -1,0 +1,10 @@
+- 'menu "Account: Lab Administrator"':
+  - text: Lab Administrator person@example.com
+  - separator
+  - text: Switch to
+  - menuitem "member@example.com": Lab Member member@example.com
+  - menuitem "Add account"
+  - menuitem "Sign out of all accounts"
+  - separator
+  - menuitem "Account settings"
+  - menuitem "Sign out"

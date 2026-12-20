@@ -1,0 +1,53 @@
+---
+import RailLayout from "../../layouts/RailLayout.astro";
+import AppsDirectory, { PublisherProfileLoading } from "../../components/apps-directory.tsx";
+---
+
+<RailLayout
+  title="Explore — Executor"
+  description="Discover open-source apps built for Executor by one publisher."
+  current="explore"
+>
+  <article
+    class="min-w-0 py-12 [overflow-x:clip] max-[1023.98px]:px-6 max-[719.98px]:px-4 max-[719.98px]:py-8"
+  >
+    <AppsDirectory client:only="react">
+      <PublisherProfileLoading slot="fallback" />
+    </AppsDirectory>
+    <script is:inline>
+      (() => {
+        const skeleton = document.querySelector("[data-profile-skeleton]");
+        const source = document.getElementById("__executor_profile__");
+        if (skeleton === null || source === null || !source.textContent) return;
+        let profile;
+        try {
+          profile = JSON.parse(source.textContent);
+        } catch {
+          return;
+        }
+        if (typeof profile.handle !== "string" || typeof profile.count !== "number") return;
+        if (profile.count === 0) {
+          skeleton.hidden = true;
+          return;
+        }
+        const heading = skeleton.querySelector("[data-skeleton-heading]");
+        if (heading !== null) {
+          const suffix = ".executor.community";
+          const community = profile.handle.endsWith(suffix);
+          heading.textContent = `@${community ? profile.handle.slice(0, -suffix.length) : profile.handle}`;
+          if (community) {
+            const dimmed = document.createElement("span");
+            dimmed.className = "font-normal text-[0.78em] tracking-[-0.015em] text-ink-3";
+            dimmed.textContent = suffix;
+            heading.append(document.createElement("wbr"), dimmed);
+          }
+          skeleton.dataset.heading = "";
+        }
+        if (profile.count <= 12) skeleton.dataset.search = "none";
+        const cards = skeleton.querySelectorAll("[data-skeleton-card]");
+        for (let index = Math.max(profile.count, 1); index < cards.length; index++)
+          cards[index].remove();
+      })();
+    </script>
+  </article>
+</RailLayout>

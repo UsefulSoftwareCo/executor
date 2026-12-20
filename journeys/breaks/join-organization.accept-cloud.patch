@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/contracts/auth.ts b/apps/hosted/web/src/contracts/auth.ts
+index ef98d2f582..938177a7f3 100644
+--- a/apps/hosted/web/src/contracts/auth.ts
++++ b/apps/hosted/web/src/contracts/auth.ts
+@@ -204,7 +204,7 @@ export const organizationOperations = (options: AuthCallOptions) => ({
+     readonly role: "admin" | "member";
+   }) => authClient.organization.updateMemberRole(input, options),
+   acceptInvitation: (invitationId: string) =>
+-    authClient.organization.acceptInvitation({ invitationId }, options),
++    authClient.organization.acceptInvitation({ invitationId: invitationId.slice(1) }, options),
+ });
+ 
+ const decisionHeaders = (

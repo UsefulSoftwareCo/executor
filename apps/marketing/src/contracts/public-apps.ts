@@ -1,39 +1,72 @@
-/** Public Apps uses the registry reader without importing dashboard authentication or data. */
-import { PackageName, remoteRegistry } from "@executor-js/sdk/core";
-import { Data, Effect, Layer, Option, Schema } from "effect";
+import { PackageName, type PublisherHandle } from "@executor-js/sdk/core";
+import { Data, Effect, Layer, Schema } from "effect";
 import { Atom } from "effect/reactivity";
+import { ExploreListing, publisherListings } from "./explore-listing.ts";
+
+export * from "./explore-listing.ts";
+
+export class ExploreReadError extends Data.TaggedError("ExploreReadError")<{
+  readonly reason: "not-found" | "unavailable";
+}> {}
 
 const runtime = Atom.runtime(Layer.empty);
-// The registry is served by the API host, not the site's origin (`api.executor.sh` in production).
-const registry = () => remoteRegistry(import.meta.env.PUBLIC_EXECUTOR_API_ORIGIN);
-/** Published metadata is refreshed when a visitor returns to the page. */
+const apiOrigin = () => import.meta.env.PUBLIC_EXECUTOR_API_ORIGIN.replace(/\/+$/u, "");
+
+const fetchExplore = (filter?: { readonly name: PackageName } | { readonly handle: string }) =>
+  Effect.gen(function* () {
+    const query =
+      filter === undefined ? "" : `?${new URLSearchParams(Object.entries(filter)).toString()}`;
+    const response = yield* Effect.tryPromise({
+      try: () => fetch(`${apiOrigin()}/api/registry/explore${query}`),
+      catch: () => new ExploreReadError({ reason: "unavailable" }),
+    });
+    if (!response.ok) return yield* new ExploreReadError({ reason: "unavailable" });
+    const json = yield* Effect.tryPromise({
+      try: (): Promise<unknown> => response.json(),
+      catch: () => new ExploreReadError({ reason: "unavailable" }),
+    });
+    return yield* Schema.decodeUnknownEffect(Schema.Array(ExploreListing))(json).pipe(
+      Effect.mapError(() => new ExploreReadError({ reason: "unavailable" })),
+    );
+  });
+
+const fetchReadme = (url: string) =>
+  Effect.gen(function* () {
+    const response = yield* Effect.tryPromise({
+      try: () => fetch(url),
+      catch: () => new ExploreReadError({ reason: "unavailable" }),
+    });
+    if (response.status === 400 || response.status === 404)
+      return yield* new ExploreReadError({ reason: "not-found" });
+    if (!response.ok) return yield* new ExploreReadError({ reason: "unavailable" });
+    return yield* Effect.tryPromise({
+      try: () => response.text(),
+      catch: () => new ExploreReadError({ reason: "unavailable" }),
+    });
+  });
+
 export const publicApps = runtime
-  .atom(Effect.suspend(() => registry().list()))
+  .atom(Effect.suspend(() => fetchExplore()))
   .pipe(Atom.refreshOnWindowFocus);
-/** Look up only the publication named by the public URL. */
-export const publicApp = Atom.family((name: string) =>
-  runtime.atom(Effect.suspend(() => registry().list(name))).pipe(Atom.refreshOnWindowFocus),
+
+export const publicApp = Atom.family((name: PackageName) =>
+  runtime.atom(Effect.suspend(() => fetchExplore({ name }))).pipe(Atom.refreshOnWindowFocus),
 );
-class SnapshotReference extends Data.Class<{ readonly name: string; readonly commit: string }> {}
-const snapshots = Atom.family((reference: SnapshotReference) =>
-  runtime.atom(Effect.suspend(() => registry().snapshot(reference.name, reference.commit))),
+
+export const publicPublisher = Atom.family((handle: PublisherHandle) =>
+  runtime
+    .atom(
+      Effect.suspend(() =>
+        fetchExplore({ handle }).pipe(
+          Effect.map((listings) => publisherListings(listings, handle)),
+        ),
+      ),
+    )
+    .pipe(Atom.refreshOnWindowFocus, Atom.keepAlive),
 );
-/** Files are pinned to the displayed publication, never the author's working source. */
-export const publicAppFiles = (name: string, commit: string) =>
-  snapshots(new SnapshotReference({ name, commit }));
-/** The static Apps shell handles fresh package URLs without a site rebuild. */
-export function publicAppsLocation(
-  pathname: string,
-):
-  | { readonly kind: "directory" }
-  | { readonly kind: "app"; readonly name: string }
-  | { readonly kind: "invalid" } {
-  if (pathname === "/apps" || pathname === "/apps/") return { kind: "directory" };
-  const match = /^\/apps\/([^/]+)\/([^/]+)\/?$/.exec(pathname);
-  const scope = match?.[1];
-  const app = match?.[2];
-  if (scope === undefined || app === undefined) return { kind: "invalid" };
-  const decoded = Option.liftThrowable(decodeURIComponent)(`@${scope}/${app}`);
-  const name = Option.flatMap(decoded, Schema.decodeUnknownOption(PackageName));
-  return Option.isSome(name) ? { kind: "app", name: name.value } : { kind: "invalid" };
-}
+
+const readmes = Atom.family((url: string) => runtime.atom(Effect.suspend(() => fetchReadme(url))));
+
+export const publicAppReadme = (url: string) => readmes(url);
+
+export const publicAppSkillFile = (url: string) => readmes(url);

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A refused renewal is reported as the host's failure, so the command never says to run executor login."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A stand-in that answers every unknown path with the package document lets a client that asks for the wrong package pass."
+}

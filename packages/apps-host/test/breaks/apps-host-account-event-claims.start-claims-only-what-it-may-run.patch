@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/account-events.ts b/packages/apps-host/src/node/account-events.ts
+--- a/packages/apps-host/src/node/account-events.ts
++++ b/packages/apps-host/src/node/account-events.ts
+@@ -394,7 +394,7 @@
+           and next_at <= clock_timestamp()
+           and (kind <> 'unlinking' or delivering_since is null
+             or delivering_since > clock_timestamp()
+-              - ${`${unlinkBoundMs - shortestClaimMs} milliseconds`}::interval)
++              - ${`${unlinkBoundMs} milliseconds`}::interval)
+           returning delivering_since::text as claim,
+             case when kind = 'unlinking' then floor(1000 * extract(epoch from
+               delivering_since + ${`${unlinkBoundMs} milliseconds`}::interval - clock_timestamp()))

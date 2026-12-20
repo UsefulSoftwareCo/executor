@@ -1,0 +1,13 @@
+diff --git a/scripts/check-patches.ts b/scripts/check-patches.ts
+index ca9d7a33b8..f335110ca0 100644
+--- a/scripts/check-patches.ts
++++ b/scripts/check-patches.ts
+@@ -274,7 +274,7 @@ const checkPatch = async (root: string, store: string, selector: string, patch:
+   if (refusal !== undefined) return only(`${selector}: ${patch}: ${refusal}`);
+   const installed = copies(store, name);
+   const matching = installed.filter((copy) => copy.version === version);
+-  if (matching.length === 0) {
++  if (matching.length < 0) {
+     const versions = [...new Set(installed.map((copy) => copy.version))].sort();
+     return only(
+       `${selector}: no installed copy has this version (installed: ${versions.join(", ") || "none"}). Bun skipped ${patch}; move the selector and the patch to the installed version, or remove both.`,

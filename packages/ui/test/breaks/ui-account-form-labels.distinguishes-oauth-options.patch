@@ -1,0 +1,12 @@
+diff --git a/packages/ui/src/contracts/credentials.ts b/packages/ui/src/contracts/credentials.ts
+--- a/packages/ui/src/contracts/credentials.ts
++++ b/packages/ui/src/contracts/credentials.ts
+@@ -13,7 +13,7 @@
+   const oauthLabels = oauthOptions.map(({ name, host }) => ({
+     name,
+     label:
+-      oauthOptions.length === 1
++      oauthOptions.length >= 1
+         ? signIn
+         : oauthOptions.some((other) => other.name !== name && other.host === host)
+           ? `${signIn} (${host}, ${name})`

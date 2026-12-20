@@ -1,0 +1,4 @@
+{
+  "fails": "paused",
+  "why": "A paused schedule is shown as running."
+}

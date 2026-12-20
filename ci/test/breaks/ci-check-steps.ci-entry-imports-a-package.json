@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a failed load of bun run ci passes, a dispatcher that imports a package passes too, and the gate plan and install steps fail before any install."
+}

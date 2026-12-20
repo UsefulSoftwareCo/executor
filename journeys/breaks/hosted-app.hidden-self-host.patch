@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/implementation/pages/app-detail.tsx b/apps/hosted/web/src/implementation/pages/app-detail.tsx
+index bcba2a75d8..ef9f5c71f5 100644
+--- a/apps/hosted/web/src/implementation/pages/app-detail.tsx
++++ b/apps/hosted/web/src/implementation/pages/app-detail.tsx
+@@ -430,7 +430,7 @@ export function AppDetailPage({
+       app={app}
+       view={selectedView}
+       {...(nextFormat ? { shown: newFormatSections } : {})}
+-      canInspectSource={canManage}
++      canInspectSource={true}
+       sourceDisabledReason={sourceReason}
+       back={
+         <Link

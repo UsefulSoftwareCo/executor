@@ -3,6 +3,8 @@ import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
 import { AuthFailed, sessionAtom } from "@executor-js/hosted-web/contracts/auth";
 import {
   ContinueAfterSignIn,
+  SavedSignIns,
+  ContinueToSetup,
   LoginLegalFooter,
   type LoginProps,
 } from "@executor-js/hosted-web/pages/login";
@@ -16,10 +18,11 @@ import {
   selfHostSignInAtom,
   type SelfHostSignIn,
 } from "../../contracts/auth.ts";
+import { ssoRefusalExplanation } from "../../contracts/sso.ts";
 import { productTitle, useDocumentTitle } from "@executor-js/ui/hooks/document-title";
 import { SelfHostLoginPending } from "../components/login-pending.tsx";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
-/** Password login and first-run setup; only an operator-configured SSO button is shown. */
 export function SelfHostLoginPage({ redirect, error: callbackError }: LoginProps) {
   useDocumentTitle(productTitle("Sign in"));
   const page = usePageUrl();
@@ -27,12 +30,11 @@ export function SelfHostLoginPage({ redirect, error: callbackError }: LoginProps
   const session = useAtomValue(sessionAtom);
   const refreshSession = useAtomRefresh(sessionAtom);
   const pending = useAtomValue(selfHostSignInAtom);
-  const submit = useAtomSet(selfHostSignInAtom, { mode: "promiseExit" });
+  const submit = useSettled(useAtomSet(selfHostSignInAtom, { mode: "promiseExit" }));
   const [error, setError] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
   const [submittedKind, setSubmittedKind] = useState<SelfHostSignIn["kind"] | null>(null);
   const lastSession = AsyncResult.value(session);
-  // A background check must not unmount a form shown after confirmed sign-out.
   const signedOut = Option.isSome(lastSession) && lastSession.value === null;
   const signedIn = AsyncResult.isSuccess(session) && !session.waiting && session.value !== null;
   if (AsyncResult.isFailure(session) && !signedOut)
@@ -45,16 +47,12 @@ export function SelfHostLoginPage({ redirect, error: callbackError }: LoginProps
       </div>
     );
   if (signedIn)
-    return (
+    return submittedKind === "setup" &&
+      !["/mcp/authorize", "/device"].includes(new URL(redirect, page.origin).pathname) ? (
+      <ContinueToSetup userId={session.value.user.id} />
+    ) : (
       <ContinueAfterSignIn
-        redirect={
-          submittedKind === "setup" &&
-          !["/mcp/authorize", "/device"].includes(new URL(redirect, page.origin).pathname)
-            ? "/setup/agent"
-            : submittedKind === "invite"
-              ? "/"
-              : redirect
-        }
+        redirect={submittedKind === "invite" ? "/" : redirect}
         userId={session.value.user.id}
       />
     );
@@ -75,7 +73,6 @@ export function SelfHostLoginPage({ redirect, error: callbackError }: LoginProps
   const registration = setup || (joining && invitation !== null);
   const complete = async (input: SelfHostSignIn) => {
     setError(null);
-    // Select the destination before the successful write refreshes the session.
     setSubmittedKind(input.kind);
     const result = await submit(input);
     if (Exit.isFailure(result)) {
@@ -97,6 +94,7 @@ export function SelfHostLoginPage({ redirect, error: callbackError }: LoginProps
         <h1 className="text-[22px] font-semibold tracking-[-0.035em] leading-[1.35] [&>span]:text-muted-foreground [&>span]:text-[13px] [&>span]:font-mono [&>span]:font-normal [&>span]:ml-[8px] [&>span]:align-middle">
           {setup ? "Set up Executor" : registration ? "Join Executor" : "Sign in to Executor"}
         </h1>
+        {!setup && <SavedSignIns redirect={redirect} />}
         {setup && <p>Create your administrator account and organization.</p>}
         <form
           className="settings-form [&_h2]:text-[15px] [&_h2]:font-medium flex flex-col gap-4 w-full max-w-100 mt-7 [&_label]:flex [&_label]:flex-col [&_label]:gap-1.5 [&_label]:text-[13px]"
@@ -170,7 +168,7 @@ export function SelfHostLoginPage({ redirect, error: callbackError }: LoginProps
         )}
         {(error || callbackError) && (
           <p className="auth-error text-destructive text-[13px]" role="alert">
-            {error ?? "SSO sign-in failed. Use an approved account or contact your administrator."}
+            {error ?? ssoRefusalExplanation(callbackError ?? "")}
           </p>
         )}
         {AsyncResult.isFailure(session) && (

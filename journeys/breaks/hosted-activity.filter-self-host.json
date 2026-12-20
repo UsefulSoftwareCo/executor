@@ -1,0 +1,4 @@
+{
+  "fails": "filtered",
+  "why": "Filtering by an app is ignored, so other apps' calls stay listed."
+}

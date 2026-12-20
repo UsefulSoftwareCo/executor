@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "The next page starts one tool early, so a tool repeats across pages."
+}

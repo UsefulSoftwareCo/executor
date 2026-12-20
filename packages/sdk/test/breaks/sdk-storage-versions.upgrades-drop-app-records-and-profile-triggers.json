@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If 4.0.18 runs only the generated table changes, an upgraded database keeps executor_app_records and the profile insert triggers and functions 4.0.13 created."
+}

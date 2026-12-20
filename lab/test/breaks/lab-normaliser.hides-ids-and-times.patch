@@ -1,0 +1,11 @@
+diff --git a/lab/src/implementation/normalise.ts b/lab/src/implementation/normalise.ts
+index a44e962cec..187f61d911 100644
+--- a/lab/src/implementation/normalise.ts
++++ b/lab/src/implementation/normalise.ts
+@@ -1,5 +1,5 @@
+ import { Redacted } from "effect";
+-const uuid = String.raw`[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}`;
++const uuid = String.raw`[0-9a-f]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}`;
+ const hex = String.raw`[0-9a-fA-F]{32,}`;
+ const prefixed = String.raw`[a-z]+_(?=[A-Za-z0-9]*[0-9])[A-Za-z0-9]{12,}`;
+ const cuid = String.raw`[a-z](?=[a-z0-9]*[0-9])[a-z0-9]{23,31}`;

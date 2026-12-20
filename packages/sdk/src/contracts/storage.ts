@@ -3,8 +3,8 @@ import { appSlug } from "./app-slug.ts";
 /** Persisted records. Decode database results with these schemas before use. */
 import { Effect, Schema, Struct } from "effect";
 import { Account } from "./account.ts";
-import { AccountScope, App, AppRequirements } from "./apps.ts";
-import { Deployment } from "./deployment.ts";
+import { AccountScope, AppFields, AppRequirements } from "./apps.ts";
+import { Version } from "./version.ts";
 import {
   ApprovalRequestId,
   WebhookId,
@@ -15,7 +15,7 @@ import {
   CredentialsError,
   StorageError,
 } from "./shared.ts";
-import { AccountConnectionDestination } from "./account-connection.ts";
+import { AccountCheckWarning, AccountConnectionDestination } from "./account-connection.ts";
 import type { Redacted } from "effect";
 import type { OAuthClientId, OAuthAttemptId } from "./oauth.ts";
 
@@ -38,27 +38,29 @@ export type StoredAccount = typeof StoredAccount.Type;
  * Requirements belong to the immutable code version. These are declared
  * account slots, not the account-dependent tool catalog.
  */
-export const StoredDeployment = Schema.Struct({
-  ...Deployment.mapFields(Struct.omit(["files"])).fields,
+export const StoredVersion = Schema.Struct({
+  ...Version.mapFields(Struct.omit(["files"])).fields,
   fileCount: Schema.Int.check(Schema.isGreaterThan(0)),
   requirements: AppRequirements,
 });
-/** Parsed deployment storage record with its declared account requirements. */
-export type StoredDeployment = typeof StoredDeployment.Type;
+/** Parsed version storage record with its declared account requirements. */
+export type StoredVersion = typeof StoredVersion.Type;
 
 /**
- * An app stores its source identity and active deployment; callers choose its accounts.
- * Public App.requirements is read from that deployment rather than duplicated.
+ * An app stores its source identity and active version; callers choose its accounts.
+ * Public App.requirements is read from that version rather than duplicated.
  */
 export const StoredApp = Schema.Struct({
-  ...App.mapFields(Struct.omit(["requirements"])).fields,
+  ...AppFields.mapFields(Struct.omit(["requirements"])).fields,
   deploySequence: Schema.Int,
   activatedSequence: Schema.Int,
-}).check(
-  Schema.makeFilter((app) => app.slug === appSlug(app.name), {
-    message: "The app address must match its current name",
-  }),
-);
+})
+  .pipe(Schema.encodeKeys({ activeVersion: "activeDeployment" }))
+  .check(
+    Schema.makeFilter((app) => app.slug === appSlug(app.name), {
+      message: "The app address must match its current name",
+    }),
+  );
 /** Parsed configured app storage record, without derived requirements. */
 export type StoredApp = typeof StoredApp.Type;
 
@@ -71,7 +73,11 @@ export type StoredApp = typeof StoredApp.Type;
 export const StoredConnectionState = Schema.Union([
   Schema.Struct({ status: Schema.Literal("pending"), failure: Schema.optional(Schema.Json) }),
   Schema.Struct({ status: Schema.Literal("cancelled") }),
-  Schema.Struct({ status: Schema.Literal("completed"), account: Account }),
+  Schema.Struct({
+    status: Schema.Literal("completed"),
+    account: Account,
+    check: Schema.optionalKey(AccountCheckWarning),
+  }),
 ]);
 export type StoredConnectionState = typeof StoredConnectionState.Type;
 
@@ -84,6 +90,8 @@ export const StoredConnectionTarget = Schema.Struct({
   ...AccountConnectionDestination.fields,
   owner: OwnerId,
   scope: AccountScope.pipe(Schema.withDecodingDefaultKey(Effect.succeed("user" as const))),
+  /** Captured for a new-format app; absent for any other. Completion requires the same format. */
+  format: Schema.optionalKey(Schema.Literal("new")),
 });
 export type StoredConnectionTarget = typeof StoredConnectionTarget.Type;
 

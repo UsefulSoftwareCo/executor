@@ -29,6 +29,7 @@ import {
   requestEmailChangeAtom,
   sendEmailChangeApprovalAtom,
 } from "../../contracts/auth.ts";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 const actionClass =
   "flex items-center gap-2.5 text-[12px] [&_>_button]:h-7.5 [&_>_button]:py-0 [&_>_button]:px-[12px] [&_>_button]:text-[12px] [&_>_button]:bg-transparent [&_>_button]:shadow-none max-[640px]:[&_>_button]:min-h-10";
@@ -38,16 +39,11 @@ const errorMessage = (cause: Cause.Cause<AuthFailed>) => {
   return error instanceof AuthFailed ? error.message : "Unable to change your email. Try again.";
 };
 
-/**
- * Both addresses take part: the current one approves the change with a code, then the new one
- * proves it can receive mail. The account keeps its address until the second code is accepted.
- */
 type Step =
   | { readonly kind: "address" }
   | { readonly kind: "approve"; readonly newEmail: string }
   | { readonly kind: "confirm"; readonly newEmail: string };
 
-/** Cloud's email setting; email codes sign people in, so changing it needs both inboxes. */
 export function EmailSetting({ current }: { readonly current: string }) {
   const [open, setOpen] = useState(false);
   const [changed, setChanged] = useState(false);
@@ -100,9 +96,9 @@ function ChangeEmailDialog({
   readonly onClose: () => void;
   readonly onChanged: () => void;
 }) {
-  const sendApproval = useAtomSet(sendEmailChangeApprovalAtom, { mode: "promiseExit" });
-  const request = useAtomSet(requestEmailChangeAtom, { mode: "promiseExit" });
-  const change = useAtomSet(changeEmailAtom, { mode: "promiseExit" });
+  const sendApproval = useSettled(useAtomSet(sendEmailChangeApprovalAtom, { mode: "promiseExit" }));
+  const request = useSettled(useAtomSet(requestEmailChangeAtom, { mode: "promiseExit" }));
+  const change = useSettled(useAtomSet(changeEmailAtom, { mode: "promiseExit" }));
   const sending = useAtomValue(sendEmailChangeApprovalAtom).waiting;
   const requesting = useAtomValue(requestEmailChangeAtom).waiting;
   const changing = useAtomValue(changeEmailAtom).waiting;

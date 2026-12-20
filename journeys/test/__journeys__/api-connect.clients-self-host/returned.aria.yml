@@ -1,0 +1,82 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "executor":
+    - /url: /org/executor/apps
+  - navigation "Main navigation":
+    - link "Apps":
+      - /url: /org/executor/apps
+    - link "Connections":
+      - /url: /org/executor/connect
+    - link "Accounts":
+      - /url: /org/executor/accounts
+    - link "Approvals":
+      - /url: /org/executor/approvals
+    - link "Groups":
+      - /url: /org/executor/groups
+    - link "Activity":
+      - /url: /org/executor/activity
+    - link "Settings":
+      - /url: /org/executor/organization
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - 'button "Organization: Lab"': Lab
+  - 'button "Account: Lab Administrator"': Lab Administrator
+- main:
+  - link "Back to apps":
+    - /url: /org/executor/apps
+    - text: Apps
+  - heading "Vault overview" [level=1]:
+    - link "Vault overview":
+      - /url: /org/executor/apps/<id:5>
+      - text: Vault
+  - button "Publish" [disabled]
+  - navigation "App navigation":
+    - link "Overview":
+      - /url: /org/executor/apps/<id:5>?view=overview
+    - link "Accounts":
+      - /url: /org/executor/apps/<id:5>?view=accounts
+    - link "Tools":
+      - /url: /org/executor/apps/<id:5>?view=tools
+    - link "Skills":
+      - /url: /org/executor/apps/<id:5>?view=skills
+    - link "Workflows":
+      - /url: /org/executor/apps/<id:5>?view=workflows
+    - link "Schedules":
+      - /url: /org/executor/apps/<id:5>?view=schedules
+    - link "Webhooks":
+      - /url: /org/executor/apps/<id:5>?view=webhooks
+    - link "Source":
+      - /url: /org/executor/apps/<id:5>?view=source
+    - link "Versions":
+      - /url: /org/executor/apps/<id:5>?view=versions
+    - link "Settings":
+      - /url: /org/executor/apps/<id:5>?view=settings
+  - region "App accounts":
+    - heading "App accounts" [level=2]
+    - paragraph: Linked for everyone
+    - heading "No app accounts" [level=3]
+    - paragraph:
+      - text: One account linked for everyone, such as a team API key. Callers, schedules and webhooks all use it, and the app reads it as
+      - code: ctx.app.accounts
+      - text: .
+    - button "Copy prompt to add an app account": Copy prompt
+  - region "Your accounts":
+    - heading "Your accounts" [level=2]
+    - paragraph: Linked for you
+    - region "Vault":
+      - paragraph: Vault
+      - paragraph: The app uses this account when you use it.
+      - radiogroup "Vault account":
+        - list "Vault accounts":
+          - listitem:
+            - radio "Vault as admin" [checked]
+            - text: Vault as admin Check failed
+            - time: <time>
+            - text: "Vault answered 421: {\"_tag\":\"NetworkRefused\",\"host\":\"<stand-in>\",\"refusal\":{\"reason\":\"private_address\"},\"message\":\"Executor refused a request to <stand-in>: apps on this instance can reach only public addresses, and <stand-in> is a private, loopback or internal address. The request was not sent.\"}"
+            - button "Manage Vault as admin"
+      - button "Connect new account"

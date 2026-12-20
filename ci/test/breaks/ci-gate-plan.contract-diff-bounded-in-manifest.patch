@@ -1,0 +1,12 @@
+diff --git a/ci/src/contracts/proof-manifest.ts b/ci/src/contracts/proof-manifest.ts
+--- a/ci/src/contracts/proof-manifest.ts
++++ b/ci/src/contracts/proof-manifest.ts
+@@ -302,7 +302,7 @@
+     ...diff,
+     surfaces: diff.surfaces.map((surface, index) => {
+       const room = index < contractSurfacesInManifest ? Math.min(contractLinesInManifest, left) : 0;
+-      const removed = surface.removed.slice(0, room).map((line) => clipText(line));
++      const removed = surface.removed.map((line) => clipText(line));
+       const added = surface.added
+         .slice(0, Math.max(0, room - removed.length))
+         .map((line) => clipText(line));

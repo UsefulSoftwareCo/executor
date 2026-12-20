@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/schedules.tsx b/packages/ui/src/implementation/dashboard/schedules.tsx
+index a48df03538..2c24244033 100644
+--- a/packages/ui/src/implementation/dashboard/schedules.tsx
++++ b/packages/ui/src/implementation/dashboard/schedules.tsx
+@@ -270,7 +270,7 @@ const noAppControls = "Only people who can edit this app can change its app sche
+ 
+ const copyState = (copy: ScheduleSettings | undefined) =>
+   copy === undefined
+-    ? "Paused"
++    ? "Enabled"
+     : copy.activeRun
+       ? "Run active"
+       : copy.accountRequired !== undefined

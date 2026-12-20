@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/auth.ts b/apps/local/server/src/implementation/auth.ts
+index 471081b3ad..e1a0eee268 100644
+--- a/apps/local/server/src/implementation/auth.ts
++++ b/apps/local/server/src/implementation/auth.ts
+@@ -246,6 +246,7 @@ export const authHandlers = (auth: LocalAuth, config: ServerConfig) => {
+         Effect.gen(function* () {
+           const request = yield* localRequest(config.port, config.browserOrigin);
+           yield* auth.revoke(request.cookies[name]);
++          if (request.cookies[name] === undefined) return yield* Effect.die("logout broke");
+           return yield* response(false).pipe(
+             HttpServerResponse.expireCookie(name, options),
+             Effect.orDie,

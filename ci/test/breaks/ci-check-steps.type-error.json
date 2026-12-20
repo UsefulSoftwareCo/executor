@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A project left out of the list is never type-checked."
+}

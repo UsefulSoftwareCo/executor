@@ -1,0 +1,35 @@
+diff --git a/packages/app-management/src/implementation/cli-source.ts b/packages/app-management/src/implementation/cli-source.ts
+index deeb4aa348..82f1b3d8cf 100644
+--- a/packages/app-management/src/implementation/cli-source.ts
++++ b/packages/app-management/src/implementation/cli-source.ts
+@@ -143,8 +143,6 @@ const checkPaths = (files: ReadonlyArray<{ readonly path: string }>) =>
+         return yield* invalid(`${JSON.stringify(file.path)} is not a valid source path.`);
+     if (new Set(files.map((file) => file.path)).size !== files.length)
+       return yield* invalid("The files are not a valid app source: expected unique paths.");
+-    if (!files.some((file) => file.path === "index.ts"))
+-      return yield* invalid("The files are not a valid app source: expected a root index.ts.");
+   });
+ 
+ const binaryCode = (newFormat: boolean, files: ReadonlyArray<LocalFile>) =>
+diff --git a/packages/sdk/src/contracts/source.ts b/packages/sdk/src/contracts/source.ts
+index a28ad0965f..4a45d11b3a 100644
+--- a/packages/sdk/src/contracts/source.ts
++++ b/packages/sdk/src/contracts/source.ts
+@@ -164,7 +164,7 @@ export const SourceFiles = Schema.NonEmptyArray(SourceFile).pipe(
+       new Set(files.map((f) => f.path)).size === files.length ? true : "expected unique paths",
+     ),
+     Schema.makeFilter((files: ReadonlyArray<SourceFile>) =>
+-      files.some((f) => f.path === "index.ts") ? true : "expected a root index.ts",
++      true,
+     ),
+     Schema.makeFilter((files: ReadonlyArray<SourceFile>) => {
+       const newFormat = isNewFormatMajor(appsMajorOfSource(files));
+@@ -187,7 +187,7 @@ export const CodeFiles = Schema.NonEmptyArray(SourceTextFile).pipe(
+       new Set(files.map((f) => f.path)).size === files.length ? true : "expected unique paths",
+     ),
+     Schema.makeFilter((files: ReadonlyArray<SourceTextFile>) =>
+-      files.some((f) => f.path === "index.ts") ? true : "expected a root index.ts",
++      true,
+     ),
+     Schema.makeFilter((files: ReadonlyArray<SourceTextFile>) =>
+       files.every((file) => !isPublicSourcePath(file.path))

@@ -1,0 +1,12 @@
+diff --git a/lab/src/implementation/memory-storage.ts b/lab/src/implementation/memory-storage.ts
+--- a/lab/src/implementation/memory-storage.ts
++++ b/lab/src/implementation/memory-storage.ts
+@@ -55,7 +55,7 @@
+       return yield* refuse(
+         `is a filesystem of type 0x${found.type.toString(16)}, not a memory filesystem (tmpfs, 0x${memoryFilesystemType.toString(16)})`,
+       );
+-    if (found.freeMb < check.needMb)
++    if (found.freeMb < 0)
+       return yield* refuse(
+         `has ${found.freeMb} MB free, and one instance's storage needs up to ${check.needMb} MB`,
+       );

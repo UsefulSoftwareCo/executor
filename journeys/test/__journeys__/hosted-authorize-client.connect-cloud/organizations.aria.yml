@@ -1,0 +1,3 @@
+- listbox:
+  - option "<team>" [selected]
+  - option "Second <unique>"

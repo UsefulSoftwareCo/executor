@@ -1,0 +1,13 @@
+diff --git a/packages/utils/src/safe-dns.ts b/packages/utils/src/safe-dns.ts
+index ef1e85e07c..296e47a5ad 100644
+--- a/packages/utils/src/safe-dns.ts
++++ b/packages/utils/src/safe-dns.ts
+@@ -27,7 +27,7 @@ export const safeLookup =
+     const host = hostname.toLowerCase().replace(/\.$/, "");
+     resolve(hostname, { ...options, all: true as const }, (error, addresses) => {
+       if (error !== null) return callback(error, []);
+-      if (!exempt(host, policy) && !addresses.every((entry) => permitted(entry.address, policy)))
++      if (!exempt(host, policy) && !addresses.some((entry) => permitted(entry.address, policy)))
+         return callback(new DestinationRefused(host), []);
+       const [first] = addresses;
+       if (first === undefined) return callback(new DestinationRefused(host), []);

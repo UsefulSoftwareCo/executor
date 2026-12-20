@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/server-process.ts b/apps/local/server/src/implementation/server-process.ts
+index 65b980cdc8..b85d8dd5c7 100644
+--- a/apps/local/server/src/implementation/server-process.ts
++++ b/apps/local/server/src/implementation/server-process.ts
+@@ -381,7 +381,7 @@ const serve = (
+           const link = yield* server.issuePairingLink;
+           const origin = settings.browserOrigin ?? server.url;
+           yield* Console.log(
+-            `Executor: ${origin}\nMCP: ${origin}/mcp\nConnect (one use, expires in 5 minutes):\n${Redacted.value(link.url)}`,
++            `Executor: ${origin}\nMCP: ${origin}/api/mcp\nConnect (one use, expires in 5 minutes):\n${Redacted.value(link.url)}`,
+           );
+           yield* Effect.forkScoped(updateNotice(directory, options.entry));
+           break;

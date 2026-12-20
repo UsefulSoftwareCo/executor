@@ -1,4 +1,3 @@
-/** Managed reports use successful product actions, not pageviews, for adoption. */
 import type {
   EventsNode,
   InsightQuerySchema,
@@ -17,7 +16,6 @@ const event = (
   properties: EventPropertyFilter[] = [],
   math = "total",
 ): EventsNode => ({ kind: "EventsNode", event: name, name, properties, math });
-// A HogQL predicate selects multiple event names within one series so a user is counted once.
 const meaningful: EventsNode = {
   kind: "EventsNode",
   math: "dau",
@@ -67,7 +65,6 @@ interface UsageReport {
   readonly description: string;
   readonly query: InsightQuerySchema;
 }
-/** Resource IDs preserve existing saved reports while adding explicit adoption and quality views. */
 export const usageReports: readonly UsageReport[] = [
   {
     id: "OperationFailureRate",
@@ -204,6 +201,37 @@ export const usageReports: readonly UsageReport[] = [
         dateRange: { date_from: "-30d" },
         funnelsFilter: { funnelWindowInterval: 7, funnelWindowIntervalUnit: "day" },
         series: [event("cloud_signup_completed"), event("tool_execution_completed", success)],
+      },
+    },
+  },
+  {
+    id: "WebSetupFunnel",
+    name: "Web signup to first tool success, by setup step",
+    description:
+      "Website signups only; people who sign up from an assistant's sign-in skip these screens. Consent is Executor's approval page; agent connected is grant creation; tools listed is the assistant's first authenticated MCP request.",
+    query: {
+      kind: "InsightVizNode",
+      source: {
+        kind: "FunnelsQuery",
+        version: 2,
+        filterTestAccounts: true,
+        dateRange: { date_from: "-30d" },
+        funnelsFilter: { funnelWindowInterval: 7, funnelWindowIntervalUnit: "day" },
+        series: [
+          event("cloud_signup_completed", [property("signup_origin", "web")]),
+          event("product_action", [
+            property("area", "onboarding"),
+            property("action", "setup_assistant"),
+          ]),
+          event("product_action", [
+            property("area", "onboarding"),
+            property("action", "setup_guide"),
+          ]),
+          event("product_action", [property("area", "mcp"), property("action", "consent")]),
+          event("agent_connected"),
+          event("mcp_tools_listed"),
+          event("tool_execution_completed", success),
+        ],
       },
     },
   },

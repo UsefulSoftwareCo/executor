@@ -1,10 +1,11 @@
-/** Local OAuth authenticates consent with dashboard pairing; no hosted identity is required. */
 import { betterAuth } from "better-auth";
 import { APIError, isAPIError } from "better-auth/api";
 import { makeSignature } from "better-auth/crypto";
+import { getSchema } from "better-auth/db";
 import { getMigrations } from "better-auth/db/migration";
 import { authEndpointTemplates, grantExpiry, grantOAuthPlugins } from "@executor-js/mcp-auth/oauth";
 import {
+  ConnectionId,
   GrantId,
   mcpOAuthResources,
   requestedMcpAddress,
@@ -13,9 +14,11 @@ import {
   singleResourceOrigin,
 } from "@executor-js/mcp-auth";
 import { makeAuthDatabase } from "@executor-js/mcp-auth/node-database";
-import type { ConnectionId, ConnectionPolicy } from "@executor-js/mcp-auth/connections";
-import { localDatabase } from "./storage.ts";
+import { ConnectedAgent } from "@executor-js/mcp-auth/agents";
+import type { ConnectionPolicy, ToolMode } from "@executor-js/mcp-auth/connections";
+import { localDatabase } from "./local-database.ts";
 import {
+  Context,
   Effect,
   Layer,
   FileSystem,
@@ -27,18 +30,24 @@ import {
   Option,
 } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
+import { SqlClient } from "effect/sql";
 import { routeTemplates } from "@executor-js/telemetry";
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import type { ServerConfig } from "../contracts/config.ts";
-import { convertProfileTargets, type ProfileAccount } from "./mcp-auth-profiles.ts";
+import { authSchemaRecorded, recordAuthSchema } from "./mcp-auth-schema.ts";
 import { localRequest, sessionCookie, type LocalAuth } from "./auth.ts";
 
-/** Invalid credentials never fall back to browser cookies or administrative authority. */
+type ConnectionWrite = {
+  id: ConnectionId;
+  name: string;
+  policy: ConnectionPolicy;
+  toolMode?: ToolMode;
+};
+
 export class LocalMcpUnauthorized extends Schema.TaggedError<LocalMcpUnauthorized>()(
   "LocalMcpUnauthorized",
   {},
 ) {}
-/** Auth database failures stay distinct from invalid credentials. */
 export const LocalMcpAuthUnavailable = UserFacingError.define({
   tag: "LocalMcpAuthUnavailable",
   status: 503,
@@ -53,23 +62,13 @@ export const LocalMcpAuthUnavailable = UserFacingError.define({
   },
   retryable: true,
 });
-/** Parsed LocalMcpAuthUnavailable failure. */
 export type LocalMcpAuthUnavailable = typeof LocalMcpAuthUnavailable.Type;
 const failure = (error: unknown) =>
   isAPIError(error) && [400, 401, 403].includes(error.statusCode)
     ? new LocalMcpUnauthorized()
     : new LocalMcpAuthUnavailable();
 
-/**
- * Own the provider, database, and internal session in the local server scope. `profiles` reads
- * the executor database's profile accounts for the one-time conversion of saved targets.
- */
-export const makeLocalMcpOAuth = <E>(
-  config: ServerConfig,
-  pairing: LocalAuth,
-  crypto: Crypto,
-  profiles: Effect.Effect<ReadonlyArray<ProfileAccount>, E>,
-) =>
+export const makeLocalMcpOAuth = (config: ServerConfig, pairing: LocalAuth, crypto: Crypto) =>
   Effect.gen(function* () {
     const origin = config.browserOrigin ?? `http://127.0.0.1:${config.port}`;
     const fs = yield* FileSystem.FileSystem,
@@ -79,7 +78,6 @@ export const makeLocalMcpOAuth = <E>(
     yield* fs.chmod(directory, 0o700);
     const databaseContext = yield* Layer.build(localDatabase(directory));
     const db = yield* makeAuthDatabase.pipe(Effect.provideContext(databaseContext));
-    // Separate signing material from encryption use; no generated or fallback secret.
     const secret = yield* Effect.promise(async () => {
       const bytes = await crypto.subtle.digest(
         "SHA-256",
@@ -89,14 +87,12 @@ export const makeLocalMcpOAuth = <E>(
         "",
       );
     });
-    // Local serves its browser pages and its MCP resources on one origin.
     const oauth = grantOAuthPlugins({
       origin,
       resourceOrigins: singleResourceOrigin(origin),
       issuer: `${origin}/api/auth`,
       scopes: ["mcp", "offline_access"],
       resources: mcpOAuthResources([origin]),
-      // Local has no device verification page; its clients open a browser on the same machine.
       deviceAuthorization: false,
       selectResource: (_ctx, _userId, required) =>
         required === undefined || required === "local"
@@ -117,19 +113,38 @@ export const makeLocalMcpOAuth = <E>(
         cookiePrefix: "executor-local-oauth",
         ipAddress: { ipAddressHeaders: ["x-executor-client-ip"] },
       },
-      rateLimit: { enabled: true, storage: "database" as const },
-    };
-    yield* Effect.tryPromise({
-      try: async () => {
-        const migration = await getMigrations(options);
-        await migration.runMigrations();
+      rateLimit: {
+        enabled: true,
+        storage: "database" as const,
+        customRules: { "/oauth2/token": false as const },
       },
-      catch: () => new LocalMcpAuthUnavailable(),
+    };
+    const schema = JSON.stringify(getSchema(options), (key, value: unknown) =>
+      key === "validator" || typeof value === "function" ? undefined : value,
+    );
+    const fingerprint = yield* Effect.promise(async () => {
+      const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(schema));
+      return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join(
+        "",
+      );
     });
-    yield* convertProfileTargets(profiles).pipe(
+    const schemaCurrent = yield* authSchemaRecorded(fingerprint).pipe(
       Effect.provideContext(databaseContext),
       Effect.mapError(() => new LocalMcpAuthUnavailable()),
     );
+    if (!schemaCurrent) {
+      yield* Effect.tryPromise({
+        try: async () => {
+          const migration = await getMigrations(options);
+          await migration.runMigrations();
+        },
+        catch: () => new LocalMcpAuthUnavailable(),
+      });
+      yield* recordAuthSchema(fingerprint).pipe(
+        Effect.provideContext(databaseContext),
+        Effect.mapError(() => new LocalMcpAuthUnavailable()),
+      );
+    }
     const auth = betterAuth(options);
     const context = yield* Effect.tryPromise({
       try: () => auth.$context,
@@ -155,16 +170,26 @@ export const makeLocalMcpOAuth = <E>(
       },
       catch: () => new LocalMcpAuthUnavailable(),
     });
+    const connectionOwner = { userId: user.id, resource: "local" };
+    const sql = Context.get(databaseContext, SqlClient.SqlClient);
+    const active = yield* sql`select id from "mcpConnection"
+      where "userId" = ${connectionOwner.userId} and resource = ${connectionOwner.resource}
+        and revoked = false`.pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ id: ConnectionId })))),
+      Effect.mapError(() => new LocalMcpAuthUnavailable()),
+    );
+    yield* Effect.forEach(active, ({ id }) => oauth.provisionConnectionResources(context, id), {
+      discard: true,
+    }).pipe(Effect.mapError(() => new LocalMcpAuthUnavailable()));
     const makeSession = () =>
       Effect.tryPromise({
         try: () => context.internalAdapter.createSession(user.id),
         catch: () => new LocalMcpAuthUnavailable(),
       });
-    let session = yield* makeSession();
+    let session: Effect.Success<ReturnType<typeof makeSession>> | undefined;
     const semaphore = yield* Semaphore.make(1);
     const browserHeaders = (headers: Headers) =>
       Effect.gen(function* () {
-        // Only the local dashboard cookie can establish this single operator identity.
         if (headers.has("authorization")) return yield* new LocalMcpUnauthorized();
         const cookies = headers.get("cookie") ?? "";
         const credential = cookies
@@ -175,13 +200,19 @@ export const makeLocalMcpOAuth = <E>(
         if (!(yield* pairing.valid(credential))) return yield* new LocalMcpUnauthorized();
         const cookie = yield* semaphore.withPermits(1)(
           Effect.gen(function* () {
-            if (session.expiresAt.getTime() <= (yield* Clock.currentTimeMillis))
-              session = yield* makeSession();
+            let active = session;
+            if (
+              active === undefined ||
+              active.expiresAt.getTime() <= (yield* Clock.currentTimeMillis)
+            ) {
+              active = yield* makeSession();
+              session = active;
+            }
             const signature = yield* Effect.tryPromise({
-              try: () => makeSignature(session.token, secret),
+              try: () => makeSignature(active.token, secret),
               catch: () => new LocalMcpAuthUnavailable(),
             });
-            return `${context.authCookies.sessionToken.name}=${encodeURIComponent(`${session.token}.${signature}`)}`;
+            return `${context.authCookies.sessionToken.name}=${encodeURIComponent(`${active.token}.${signature}`)}`;
           }),
         );
         const result = new Headers(headers);
@@ -244,9 +275,8 @@ export const makeLocalMcpOAuth = <E>(
     const requestAddress = Effect.map(HttpServerRequest.HttpServerRequest, (request) =>
       requestedMcpAddress(new URL(request.url, origin)),
     );
-    /** An MCP URL whose elicitation_mode or connection is repeated or unsupported. */
     const invalidAddress = HttpServerResponse.jsonUnsafe(
-      { error: "Unsupported elicitation_mode or connection." },
+      { error: "Unsupported elicitation_mode, connection or tool_mode." },
       { status: 400 },
     );
     const protectedResource = requestAddress.pipe(
@@ -275,18 +305,14 @@ export const makeLocalMcpOAuth = <E>(
             }),
       ),
     );
-    /** The paired dashboard's single operator owns every local connection. */
-    const connectionOwner = { userId: user.id, resource: "local" };
     const connectionCall = <A>(run: () => Promise<A>) =>
       Effect.tryPromise({
         try: run,
         catch: (cause) => (isAPIError(cause) ? cause.statusCode : ("unavailable" as const)),
       });
-    /** The grant's current authority, or none when it was revoked or deleted. */
     const grant = (id: GrantId) =>
       Effect.tryPromise({
         try: () => auth.api.getMcpGrant({ body: { id } }),
-        // Only a definitive refusal means the grant is gone; an outage is retried.
         catch: (cause) =>
           isAPIError(cause) && [401, 403, 404].includes(cause.statusCode)
             ? ("refused" as const)
@@ -301,17 +327,21 @@ export const makeLocalMcpOAuth = <E>(
       );
     const connections = {
       list: connectionCall(() => auth.api.listMcpConnections({ body: connectionOwner })),
-      create: (input: { id: ConnectionId; name: string; policy: ConnectionPolicy }) =>
+      create: (input: ConnectionWrite) =>
         connectionCall(() =>
           auth.api.createMcpConnection({ body: { ...connectionOwner, ...input } }),
         ),
-      update: (input: { id: ConnectionId; name: string; policy: ConnectionPolicy }) =>
+      update: (input: ConnectionWrite) =>
         connectionCall(() =>
           auth.api.updateMcpConnection({ body: { ...connectionOwner, ...input } }),
         ),
       revoke: (id: ConnectionId) =>
         connectionCall(() => auth.api.revokeMcpConnection({ body: { ...connectionOwner, id } })),
     };
+    const agents = connectionCall(() => auth.api.listMcpAgents({ body: connectionOwner })).pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(ConnectedAgent))),
+      Effect.mapError(() => new LocalMcpAuthUnavailable()),
+    );
     return {
       origin,
       authenticate,
@@ -323,10 +353,10 @@ export const makeLocalMcpOAuth = <E>(
       challenge,
       invalidAddress,
       connections,
+      agents,
       agentGrants: grantExpiry((run) =>
         Effect.tryPromise({ try: () => run(auth.api), catch: (cause) => cause }),
       ),
     };
   });
-/** Provider capabilities captured by the local server, never by app code. */
 export type LocalMcpOAuth = Effect.Success<ReturnType<typeof makeLocalMcpOAuth>>;

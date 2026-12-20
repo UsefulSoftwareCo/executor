@@ -1,10 +1,10 @@
-import { AppProviderFailed } from "@executor-js/sdk";
+import { type App, AppProviderFailed, activeId } from "@executor-js/sdk";
 import { Cause, Option, Schema } from "effect";
 import { ProviderErrorNotice } from "@executor-js/ui/dashboard/provider-error-notice";
 import { CompactFailure, ErrorNotice } from "@executor-js/ui/dashboard/error-notice";
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import { ConnectionFailed, hasConnectionFailure } from "@executor-js/utils/connection-failure";
-import type { ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { DashboardProvider } from "@executor-js/ui/dashboard/context";
 import type {
@@ -17,12 +17,11 @@ import { Button } from "@executor-js/ui/components/button";
 import { dashboardAtoms } from "../../contracts/dashboard-bindings.ts";
 import { catalogIconsAtom } from "@executor-js/ui/contracts/icons";
 import { catalogAtom } from "../../contracts/api.ts";
-import { useOrganizationRoute } from "./organization.tsx";
+import { useOrganizationRoute } from "./organization-route.ts";
 import { appError } from "../../contracts/apps.ts";
 import type { HostedError } from "../../contracts/errors.ts";
 
 const catalogIcons = catalogIconsAtom(catalogAtom);
-/** Organization-aware atoms stay inside the hosted product. */
 export function useDashboardAtoms() {
   return dashboardAtoms(useOrganizationRoute().organization);
 }
@@ -51,7 +50,6 @@ const AccountLink = ({ account, children, ...props }: AccountLinkProps) => {
     </Link>
   );
 };
-/** Hosted failures keep auth and transport details out of display components. */
 export function HostedFailure({ cause, retry, retrying, layout }: FailureProps<HostedError>) {
   const error = Cause.findErrorOption(cause);
   if (Option.isSome(error) && Schema.is(AppProviderFailed)(error.value))
@@ -111,10 +109,22 @@ export function HostedFailure({ cause, retry, retrying, layout }: FailureProps<H
     </Alert>
   );
 }
-/** Shared views bind independently of access checks and sidebar metadata. */
 export function HostedDashboard({ children }: { readonly children: ReactNode }) {
+  const { id } = useOrganizationRoute();
+  const appIconUrl = useCallback(
+    (app: App) =>
+      id === undefined
+        ? undefined
+        : `/api/organizations/${encodeURIComponent(id)}/apps/${encodeURIComponent(app.id)}/icon?version=${encodeURIComponent(activeId(app) ?? "")}`,
+    [id],
+  );
   return (
-    <DashboardProvider catalogIcons={catalogIcons} AppLink={AppLink} AccountLink={AccountLink}>
+    <DashboardProvider
+      catalogIcons={catalogIcons}
+      AppLink={AppLink}
+      AccountLink={AccountLink}
+      appIconUrl={appIconUrl}
+    >
       {children}
     </DashboardProvider>
   );

@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/publish-app.tsx b/packages/ui/src/implementation/dashboard/publish-app.tsx
+index bf650ad..cd94432 100644
+--- a/packages/ui/src/implementation/dashboard/publish-app.tsx
++++ b/packages/ui/src/implementation/dashboard/publish-app.tsx
+@@ -541,7 +541,7 @@ function PublicationActions<E>({
+           <HugeiconsIcon icon={Tick02Icon} size={18} className="mt-0.5 shrink-0" aria-hidden />
+           <div>
+             <p className="font-medium">
+-              {completed === "unpublished" ? "Unpublished" : "Your app is published"}
++              {completed === "published" ? "Unpublished" : "Your app is published"}
+             </p>
+             <p className="mt-1 text-xs leading-5 text-muted-foreground">
+               {completed === "unpublished"

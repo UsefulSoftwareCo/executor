@@ -4,20 +4,20 @@
   "type": "module",
   "exports": {},
   "scripts": {
-    "start": "bun run ../../../packages/apps/scripts/build.mjs && bun src/main.ts",
-    "build": "bun run ../../../packages/apps/scripts/build.mjs && bun build src/main.ts --target=bun --packages=external --outdir=dist --entry-naming=\"[name].mjs\"",
+    "start": "bun run ../../../packages/apps/scripts/build.ts && bun src/main.ts",
+    "build": "bun run ../../../packages/apps/scripts/build.ts && bun build src/main.ts --target=bun --packages=external --outdir=dist --entry-naming=\"[name].mjs\"",
     "package:runtime": "bun scripts/package-runtime.ts"
   },
   "dependencies": {
-    "@better-auth/core": "1.7.5",
-    "@effect/platform-browser": "4.0.1",
-    "@effect/platform-bun": "4.0.1",
-    "@effect/platform-node": "4.0.1",
-    "@effect/sql-pglite": "4.0.1",
+    "@better-auth/core": "1.7.20",
+    "@effect/platform-bun": "4.2.1",
+    "@effect/platform-node": "4.2.1",
+    "@effect/sql-pglite": "4.1.4",
     "@electric-sql/pglite": "0.5.8",
     "@executor-js/app-management": "workspace:*",
     "@executor-js/app-source": "workspace:*",
     "@executor-js/app-templates": "workspace:*",
+    "@executor-js/apps-host": "workspace:*",
     "@executor-js/dashboard-start": "workspace:*",
     "@executor-js/hosted-self-host-web": "workspace:*",
     "@executor-js/hosted-server": "workspace:*",
@@ -27,8 +27,8 @@
     "@executor-js/telemetry": "workspace:*",
     "@executor-js/utils": "workspace:*",
     "apps": "workspace:*",
-    "better-auth": "1.7.5",
-    "effect": "4.0.1",
+    "better-auth": "1.7.20",
+    "effect": "4.2.1",
     "fumadb-effect": "workspace:*",
     "kysely": "0.29.6",
     "proper-lockfile": "4.1.2",
@@ -37,9 +37,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20260729.1",
-    "@executor-js/authorization": "workspace:*",
     "@executor-js/catalog": "workspace:*",
-    "@modelcontextprotocol/sdk": "1.32.1",
     "@types/proper-lockfile": "4.1.4",
     "esbuild": "0.28.2"
   }

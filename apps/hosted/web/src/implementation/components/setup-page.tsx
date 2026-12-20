@@ -1,0 +1,120 @@
+import { type ComponentProps, type ReactElement, type ReactNode } from "react";
+import { ArrowRight02Icon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Button } from "@executor-js/ui/components/button";
+import { cn } from "@executor-js/ui/lib/utils";
+import { CornerSessionMenu } from "./auth.tsx";
+
+export function SetupPage({
+  className,
+  children,
+  organization,
+  onSignOut,
+}: ComponentProps<"main"> & {
+  readonly organization?: string;
+  readonly onSignOut?: () => void;
+}) {
+  return (
+    <main
+      className={cn(
+        "flex min-h-dvh flex-col items-center px-6 pt-6 pb-[calc(84px+env(safe-area-inset-bottom))] sm:pt-14 sm:pb-6",
+        className,
+      )}
+    >
+      <CornerSessionMenu organization={organization} onSignOut={onSignOut} />
+      <div className="flex min-h-0 w-full max-w-[600px] flex-1 flex-col">
+        <div className="mb-8 flex items-center gap-2 font-mono text-[15px] max-sm:mb-6">
+          <img src="/favicon.png" alt="" width={20} height={20} className="size-5" />
+          <span>executor</span>
+        </div>
+        {children}
+      </div>
+    </main>
+  );
+}
+
+export function SetupTitle({ className, ...props }: ComponentProps<"h1">) {
+  return (
+    <h1
+      tabIndex={-1}
+      className={cn(
+        "text-3xl font-medium tracking-[-0.04em] outline-none max-sm:text-[26px]",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function SetupLede({ className, ...props }: ComponentProps<"p">) {
+  return <p className={cn("mt-3 text-sm leading-6 text-muted-foreground", className)} {...props} />;
+}
+
+export function SetupCard({ className, ...props }: ComponentProps<"div">) {
+  return (
+    <div
+      className={cn(
+        "mt-6 overflow-clip rounded-xl border bg-card max-sm:-mx-6 max-sm:rounded-none max-sm:border-x-0",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function SetupActions({ children }: { readonly children: ReactNode }) {
+  return (
+    <div className="z-20 shrink-0 bg-background max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:border-t max-sm:pb-[env(safe-area-inset-bottom)] sm:sticky sm:bottom-0 sm:mt-3">
+      <div className="flex w-full items-center justify-end gap-3 py-3 max-sm:flex-wrap max-sm:gap-x-2 max-sm:gap-y-1.5 max-sm:px-6">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function SetupNext({
+  done,
+  label,
+  children,
+}: {
+  readonly done: boolean;
+  readonly label: string;
+  readonly children: (content: ReactNode) => ReactElement;
+}) {
+  return (
+    <Button
+      variant={done ? "default" : "secondary"}
+      className="ml-auto transition-[color,background-color,box-shadow,opacity] max-sm:flex-1"
+      asChild
+    >
+      {children(
+        <span className="grid">
+          <ForwardLabel shown={!done}>Skip for now</ForwardLabel>
+          <ForwardLabel shown={done}>{label}</ForwardLabel>
+        </span>,
+      )}
+    </Button>
+  );
+}
+
+function ForwardLabel({ shown, children }: { readonly shown: boolean; readonly children: string }) {
+  return (
+    <span
+      className={cn(
+        "flex items-center justify-center gap-2 [grid-area:1/1]",
+        !shown && "invisible",
+      )}
+    >
+      {children}
+      <HugeiconsIcon icon={ArrowRight02Icon} strokeWidth={2} aria-hidden />
+    </span>
+  );
+}
+
+export function SetupBack({ children }: { readonly children: ReactNode }) {
+  return (
+    <Button variant="outline" className="max-sm:w-9 max-sm:px-0" asChild>
+      {children}
+    </Button>
+  );
+}

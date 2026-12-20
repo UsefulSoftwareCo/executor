@@ -1,0 +1,130 @@
+→ initialize
+← {"name":"Executor","version":"0.1.0"}
+
+→ tools/call call
+  {
+    "calls": [
+      {
+        "path": "tools.ledger.double",
+        "input": {
+          "value": 2
+        }
+      }
+    ]
+  }
+← ok
+  {
+    "status": "completed",
+    "execution": {
+      "ok": true,
+      "value": [
+        {
+          "path": "tools.ledger.double",
+          "ok": false,
+          "error": {
+            "kind": "ToolFailure",
+            "message": "AppAccountRequired (HTTP 409): This app needs an account, and none is linked to it for you. Recovery: Open the app's Accounts page and connect or link an account, then run execute again. Retryable (unchanged call): no. Phase: discover. Reference: <id:7>.",
+            "response": {
+              "code": "AppAccountRequired",
+              "status": 409,
+              "message": "This app needs an account, and none is linked to it for you.",
+              "recovery": {
+                "action": "Open the app's Accounts page and connect or link an account, then run execute again.",
+                "instructions": "Tell the user this app needs an account before its tools can be used. They can connect an account, or link one they already have, on the app's Accounts page. Never substitute another identity automatically. This execution cannot call the app's tools."
+              },
+              "retryable": false,
+              "phase": "discover",
+              "reference": "<id:7>"
+            }
+          }
+        }
+      ],
+      "toolCalls": []
+    },
+    "unavailableApps": [
+      {
+        "app": "<id:1>",
+        "name": "Ledger",
+        "reason": "{\"code\":\"AppAccountRequired\",\"status\":409,\"message\":\"This app needs an account, and none is linked to it for you.\",\"recovery\":{\"action\":\"Open the app's Accounts page and connect or link an account, then run execute again.\",\"instructions\":\"Tell the user this app needs an account before its tools can be used. They can connect an account, or link one they already have, on the app's Accounts page. Never substitute another identity automatically. This execution cannot call the app's tools.\"},\"retryable\":false,\"phase\":\"discover\",\"reference\":\"<id:7>\"}"
+      }
+    ]
+  }
+
+→ tools/call call
+  {
+    "calls": [
+      {
+        "path": "tools.executor.appAccounts.userConnect",
+        "input": {
+          "path": {
+            "app": "<id:1>",
+            "requirement": "notebook"
+          },
+          "body": {}
+        }
+      }
+    ]
+  }
+← ok
+  {
+    "status": "completed",
+    "execution": {
+      "ok": true,
+      "value": [
+        {
+          "path": "tools.executor.appAccounts.userConnect",
+          "ok": true,
+          "value": {
+            "connection": "<id:8>",
+            "url": "http://<loopback>/account-connect/<id:8>#token=<id:9>",
+            "expiresAt": "<time>"
+          }
+        }
+      ],
+      "toolCalls": [
+        {
+          "name": "tools.executor.appAccounts.userConnect",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        }
+      ]
+    },
+    "unavailableApps": []
+  }
+
+→ tools/call call
+  {
+    "calls": [
+      {
+        "path": "tools.ledger.double",
+        "input": {
+          "value": 2
+        }
+      }
+    ]
+  }
+← ok
+  {
+    "status": "completed",
+    "execution": {
+      "ok": true,
+      "value": [
+        {
+          "path": "tools.ledger.double",
+          "ok": true,
+          "value": {
+            "value": 4
+          }
+        }
+      ],
+      "toolCalls": [
+        {
+          "name": "tools.ledger.double",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        }
+      ]
+    },
+    "unavailableApps": []
+  }
+

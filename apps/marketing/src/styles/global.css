@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./fonts.css";
 @import "./site-frame.css";
 @import "./dark-theme.css";
 
@@ -91,6 +92,15 @@
   ::selection {
     background: var(--color-ink);
     color: var(--color-surface);
+  }
+}
+
+@keyframes preview-sheen {
+  from {
+    background-position: 115% 0;
+  }
+  to {
+    background-position: -115% 0;
   }
 }
 

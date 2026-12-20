@@ -1,0 +1,15 @@
+diff --git a/ci/src/contracts/proof-manifest.ts b/ci/src/contracts/proof-manifest.ts
+--- a/ci/src/contracts/proof-manifest.ts
++++ b/ci/src/contracts/proof-manifest.ts
+@@ -516,7 +516,10 @@
+   readonly proofCodeTouched: boolean;
+ }): { readonly verdict: Verdict; readonly verdictFrom: "gate" | "evidence" } =>
+   input.gate !== undefined
+-    ? { verdict: input.gate.verdict, verdictFrom: "gate" }
++    ? {
++        verdict: verdictOf(input.evidence, input.checks, input.plan, input.proofCodeTouched),
++        verdictFrom: "gate",
++      }
+     : {
+         verdict: verdictOf(input.evidence, input.checks, input.plan, input.proofCodeTouched),
+         verdictFrom: "evidence",

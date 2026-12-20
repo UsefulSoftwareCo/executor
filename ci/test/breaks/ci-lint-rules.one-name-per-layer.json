@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With executor/one-name-per-layer off, lint passes an infrastructure file that shares its name with an implementation file."
+}

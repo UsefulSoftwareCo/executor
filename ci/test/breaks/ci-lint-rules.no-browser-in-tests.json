@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With test-policy/no-browser-in-tests off, lint passes an in-process test that launches a browser, which fails only on a machine without one."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Warning only when nothing is evictable hides the deploy that evicts some stages and still goes past the limit."
+}

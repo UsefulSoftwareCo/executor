@@ -1,0 +1,4 @@
+{
+  "fails": "incomplete",
+  "why": "A link with no invitation is treated as a complete invitation."
+}

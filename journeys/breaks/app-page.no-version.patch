@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/app-overview.tsx b/packages/ui/src/implementation/dashboard/app-overview.tsx
+index 38c88a20b5..29179187d1 100644
+--- a/packages/ui/src/implementation/dashboard/app-overview.tsx
++++ b/packages/ui/src/implementation/dashboard/app-overview.tsx
+@@ -33,7 +33,7 @@ export function AppOverview({
+   readonly entries: ReactNode;
+ }) {
+   const { AppLink } = useDashboard();
+-  const undeployed = !isDeployed(app);
++  const undeployed = false;
+   if (undeployed)
+     return (
+       <div className="p-7 max-[740px]:p-4">

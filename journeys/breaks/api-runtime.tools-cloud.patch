@@ -1,0 +1,30 @@
+diff --git a/apps/hosted/server/src/implementation/access.ts b/apps/hosted/server/src/implementation/access.ts
+index 4ee78247ef..2af78d7bd6 100644
+--- a/apps/hosted/server/src/implementation/access.ts
++++ b/apps/hosted/server/src/implementation/access.ts
+@@ -1,6 +1,7 @@
+ import {
+   AccountNotFound,
+   AppNotDeployed,
++  AppNotFound,
+   VersionNotFound,
+   invocationAccounts,
+   sameAccounts,
+@@ -213,7 +214,7 @@ export const pinnedActiveVersion = (
+     const active = activeId(app);
+     if (version !== undefined && version !== active)
+       return yield* new VersionNotFound({ app: app.id, version });
+-    if (active === null) return yield* new AppNotDeployed({ app: app.id });
++    if (active === null) return yield* new AppNotFound({ app: app.id });
+     return { version: active, accounts };
+   });
+ export const selectedActiveVersion = (
+@@ -249,7 +250,7 @@ export const checkedToolCall = <E, R>(
+     const active = activeId(app);
+     if (input.version !== undefined && input.version !== active)
+       return yield* new VersionNotFound({ app: app.id, version: input.version });
+-    if (active === null) return yield* new AppNotDeployed({ app: app.id });
++    if (active === null) return yield* new AppNotFound({ app: app.id });
+     const version = active;
+     const first = yield* check({ version, accounts });
+     if (first.tool === undefined) return { version, accounts, kind: first.kind };

@@ -3,7 +3,7 @@ import { Exit, Match, type Cause } from "effect";
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { UserCircleIcon } from "@hugeicons/core-free-icons";
-import type { AccountDetail, FailureProps } from "../../contracts/dashboard.ts";
+import type { AccountAppStatus, AccountDetail, FailureProps } from "../../contracts/dashboard.ts";
 import { Avatar, AvatarFallback, AvatarImage } from "../components/avatar.tsx";
 import { Button } from "../components/button.tsx";
 import { LocalTime, shortMoment } from "../components/local-time.tsx";
@@ -11,12 +11,11 @@ import { formatMoment, useDisplayFormat } from "../hooks/display-format.ts";
 
 type AccountInfo = NonNullable<AccountHealth["info"]>;
 
-/** What one app's latest check means for the reader; tone matches the other status pills. */
 export const describeAccountCheck = (status: AccountCheckStatus) =>
   Match.value(status).pipe(
     Match.when("healthy", () => ({ label: "Working", tone: "good" as const })),
     Match.when("credentials_rejected", () => ({
-      label: "Sign-in rejected",
+      label: "Credentials not working",
       tone: "bad" as const,
     })),
     Match.when("forbidden", () => ({ label: "Missing permission", tone: "warn" as const })),
@@ -35,15 +34,28 @@ const tones = {
   muted: "bg-muted-foreground/50",
 };
 
-/**
- * One app's latest check as a dot on its app reference. A result from before the account's
- * credentials or the app changed is shown as outdated, never as the current state. Apps without a
- * check, or not yet checked, show nothing.
- */
-export function AccountCheckDot({ health }: { readonly health: AccountAppHealth | undefined }) {
+export const signInLabels = {
+  reconnect: "Needs sign-in",
+  unavailable: "Account unavailable",
+};
+
+export function AccountCheckDot({ status }: { readonly status: AccountAppStatus }) {
   const format = useDisplayFormat();
-  const check = health?.check;
-  if (check === null || check === undefined) return null;
+  if (status.kind === "unchecked") return null;
+  if (status.kind === "sign-in") {
+    const text = signInLabels[status.state];
+    return (
+      <span
+        className="size-1.5 shrink-0 rounded-full bg-sign-in-warning"
+        data-sign-in-status={status.state}
+        role="img"
+        aria-label={text}
+        title={text}
+      />
+    );
+  }
+  const check = status.health.check;
+  if (check === null) return null;
   const { label, tone } = describeAccountCheck(check.status);
   const text = `${check.current ? label : `${label} (outdated)`}${check.message === undefined ? "" : `: ${check.message}`}`;
   return (
@@ -59,10 +71,6 @@ export function AccountCheckDot({ health }: { readonly health: AccountAppHealth 
   );
 }
 
-/**
- * The upstream photo a check reported. The image shows only once it loads, so a missing, broken or
- * slow photo leaves the fallback: a person icon by default, or nothing.
- */
 export function AccountAvatar({
   info,
   fallback = true,
@@ -90,7 +98,6 @@ export function AccountAvatar({
   );
 }
 
-/** The upstream identity a check reported, for the account heading. */
 export function AccountIdentity({ info }: { readonly info: AccountInfo }) {
   const name = info.displayName ?? info.username ?? info.email;
   const secondary = [
@@ -120,10 +127,6 @@ export function AccountIdentity({ info }: { readonly info: AccountInfo }) {
   );
 }
 
-/**
- * Each selecting app's latest check, with an action to check again. Opening it checks once when a
- * result is missing or outdated, such as after new credentials.
- */
 export function AccountHealthPanel<E>({
   data,
   check,
@@ -139,10 +142,6 @@ export function AccountHealthPanel<E>({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<Cause.Cause<E>>();
   const checkable = health?.apps.some((entry) => entry.checkable) ?? false;
-  const stale =
-    health?.apps.some(
-      (entry) => entry.checkable && (entry.check === null || !entry.check.current),
-    ) ?? false;
   const run = async () => {
     setPending(true);
     setError(undefined);
@@ -150,10 +149,15 @@ export function AccountHealthPanel<E>({
     setPending(false);
     if (Exit.isFailure(exit)) setError(exit.cause);
   };
-  const opened = useRef(false);
+  const staleResults =
+    health?.apps
+      .filter((entry) => entry.checkable && (entry.check === null || !entry.check.current))
+      .map((entry) => `${entry.app}:${entry.check?.checkedAt.getTime() ?? "none"}`)
+      .join(",") ?? "";
+  const checked = useRef(new Set<string>());
   useEffect(() => {
-    if (opened.current || !stale) return;
-    opened.current = true;
+    if (staleResults === "" || checked.current.has(staleResults)) return;
+    checked.current.add(staleResults);
     void run();
   });
   return (
@@ -174,7 +178,7 @@ export function AccountHealthPanel<E>({
             return (
               <li key={app.id} className="flex items-center justify-between gap-3 py-2.5">
                 <span className="min-w-0 wrap-anywhere">{app.name}</span>
-                <AccountCheckResult health={entry} />
+                <AccountCheckResult health={entry} checking={pending} />
               </li>
             );
           })}
@@ -197,10 +201,41 @@ export function AccountHealthPanel<E>({
   );
 }
 
-/** One app's latest check, spelled out with its time and, when it failed, the reason given. */
-export function AccountCheckResult({ health }: { readonly health: AccountAppHealth | undefined }) {
-  if (health === undefined || (!health.checkable && health.check === null))
+export function AccountCheckResult({
+  health,
+  checking = false,
+  retry,
+}: {
+  readonly health: AccountAppHealth | undefined;
+  readonly checking?: boolean;
+  readonly retry?: (() => void) | undefined;
+}) {
+  if (health === undefined || !health.checkable)
     return <span className="text-[12px] text-muted-foreground">No check</span>;
+  if (checking && health.check?.current !== true)
+    return (
+      <span
+        className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${pills.muted}`}
+        data-check-status="checking"
+        aria-live="polite"
+      >
+        Checking…
+      </span>
+    );
+  if (retry !== undefined && health.check?.current !== true)
+    return (
+      <span className="inline-flex items-center gap-2 text-[12px] text-muted-foreground">
+        <span
+          className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${pills.warn}`}
+          data-check-status="recheck_failed"
+        >
+          Couldn't check
+        </span>
+        <button type="button" className="underline underline-offset-2" onClick={retry}>
+          Try again
+        </button>
+      </span>
+    );
   if (health.check === null)
     return <span className="text-[12px] text-muted-foreground">Not checked</span>;
   const { label, tone } = describeAccountCheck(health.check.status);
@@ -211,6 +246,11 @@ export function AccountCheckResult({ health }: { readonly health: AccountAppHeal
           className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${health.check.current ? pills[tone] : pills.muted}`}
           data-check-status={health.check.status}
           data-check-current={health.check.current}
+          title={
+            health.check.current
+              ? undefined
+              : "Checked before the app was redeployed or the account's credentials changed"
+          }
         >
           {health.check.current ? label : `${label} · outdated`}
         </span>

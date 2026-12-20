@@ -1,0 +1,67 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "executor":
+    - /url: /org/<team-slug>/apps
+  - navigation "Main navigation":
+    - link "Apps":
+      - /url: /org/<team-slug>/apps
+    - link "Connections":
+      - /url: /org/<team-slug>/connect
+    - link "Accounts":
+      - /url: /org/<team-slug>/accounts
+    - link "Approvals":
+      - /url: /org/<team-slug>/approvals
+    - link "Groups":
+      - /url: /org/<team-slug>/groups
+    - link "Activity":
+      - /url: /org/<team-slug>/activity
+    - link "Billing":
+      - /url: /org/<team-slug>/billing
+    - link "Settings":
+      - /url: /org/<team-slug>/organization
+  - link "Docs":
+    - /url: http://<loopback>/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - button "Get support"
+  - 'button "Organization: <team>"': <team>
+  - 'button "Account: <person>"': <person>
+- main:
+  - link "Back to apps":
+    - /url: /org/<team-slug>/apps
+    - text: Apps
+  - heading "Notebook overview" [level=1]:
+    - link "Notebook overview":
+      - /url: /org/<team-slug>/apps/<id:1>
+      - text: Notebook
+  - button "Publish"
+  - navigation "App navigation":
+    - link "Overview":
+      - /url: /org/<team-slug>/apps/<id:1>?view=overview
+    - link "Accounts":
+      - /url: /org/<team-slug>/apps/<id:1>?view=accounts
+    - link "Tools":
+      - /url: /org/<team-slug>/apps/<id:1>?view=tools
+    - link "Skills":
+      - /url: /org/<team-slug>/apps/<id:1>?view=skills
+    - link "Workflows":
+      - /url: /org/<team-slug>/apps/<id:1>?view=workflows
+    - link "Schedules":
+      - /url: /org/<team-slug>/apps/<id:1>?view=schedules
+    - link "Webhooks":
+      - /url: /org/<team-slug>/apps/<id:1>?view=webhooks
+    - link "Source":
+      - /url: /org/<team-slug>/apps/<id:1>?view=source
+    - link "Versions":
+      - /url: /org/<team-slug>/apps/<id:1>?view=versions
+    - link "Settings":
+      - /url: /org/<team-slug>/apps/<id:1>?view=settings
+  - paragraph: Your schedules run as you, with the accounts you linked to this app. Change them in the app’s Accounts tab.
+  - heading "heartbeat" [level=3]
+  - text: Paused Your schedule
+  - paragraph: Every 5 minutes
+  - combobox "Approvals for heartbeat": Skip approvals
+  - button "Enable"

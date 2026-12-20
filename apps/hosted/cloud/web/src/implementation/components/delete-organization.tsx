@@ -1,5 +1,4 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-/** The last card on cloud organization settings: irreversible, owner-only removal. */
 import { Exit, Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { useState } from "react";
@@ -31,6 +30,7 @@ import {
   organizationRemovalError,
   organizationRemovalPreviewAtom,
 } from "../../contracts/organization-removal.ts";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 const count = (value: number, noun: string) => `${value} ${noun}${value === 1 ? "" : "s"}`;
 const removalDescription = "Everything this organization owns is deleted with it.";
@@ -46,9 +46,11 @@ function RemovalCounts({ organization }: { readonly organization: OrganizationId
 export function DeleteOrganization() {
   const organization = useOrganization();
   const navigate = useNavigate();
-  const remove = useAtomSet(deleteOrganizationAtom(organization.organization), {
-    mode: "promiseExit",
-  });
+  const remove = useSettled(
+    useAtomSet(deleteOrganizationAtom(organization.organization), {
+      mode: "promiseExit",
+    }),
+  );
   const state = useAtomValue(deleteOrganizationAtom(organization.organization));
   const organizations = useAtomValue(organizationsAtom);
   const session = useAtomValue(sessionAtom);
@@ -64,7 +66,6 @@ export function DeleteOrganization() {
     setConfirmation("");
     setError(undefined);
   };
-  // Admins manage the organization; only an owner can end it. The server checks this too.
   const disabledReason =
     organization.role === "owner"
       ? undefined
@@ -100,7 +101,7 @@ export function DeleteOrganization() {
         <DialogContent>
           <DialogTitle>Delete {organization.name}?</DialogTitle>
           <DialogDescription>
-            Its apps, accounts, saved credentials, deployments and MCP connections are deleted
+            Its apps, accounts, saved credentials, versions and MCP connections are deleted
             permanently. Members lose access immediately. Any paid subscription is cancelled.
           </DialogDescription>
           <label className="flex flex-col gap-2 text-[13px]">
@@ -141,7 +142,6 @@ export function DeleteOrganization() {
                   setError(organizationRemovalError(result.cause));
                   return;
                 }
-                // Drop the remembered destination before leaving, or entry returns here.
                 if (userId !== undefined) forgetOrganization(userId, organization.organization);
                 setOpen(false);
                 const next = remaining?.[0];

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the page does not check the signed-in address, anyone the account's sign-in admits to any of its applications can read it."
+}

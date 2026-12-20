@@ -1,0 +1,13 @@
+diff --git a/scripts/check-app-protocols.ts b/scripts/check-app-protocols.ts
+index f1696e5530..005dc4ad97 100644
+--- a/scripts/check-app-protocols.ts
++++ b/scripts/check-app-protocols.ts
+@@ -613,7 +613,7 @@ for (const protocol of chain) {
+       console.log(`Recorded protocol ${protocol.version}.`);
+     } else
+       failures.push(`Protocol ${protocol.version} has no snapshot. Run with --write to record it.`);
+-  } else if (!isDeepStrictEqual(existing, fresh))
++  } else if (existing === fresh)
+     failures.push(
+       `Released protocol ${protocol.version} changed (${differences(existing, fresh).join(", ") || "its record"}). ` +
+         "Released protocols are immutable: restore its module. A boundary change belongs in protocols/current.ts.",

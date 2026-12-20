@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If home directories are not refused, a tracked line naming someone's home directory passes the gate and reaches the public export."
+}

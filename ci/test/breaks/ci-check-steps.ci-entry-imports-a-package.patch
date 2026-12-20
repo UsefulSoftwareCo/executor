@@ -1,0 +1,13 @@
+diff --git a/ci/scripts/check-plan-loads.ts b/ci/scripts/check-plan-loads.ts
+index a4d5a8e29c..9e8ed4a00b 100644
+--- a/ci/scripts/check-plan-loads.ts
++++ b/ci/scripts/check-plan-loads.ts
+@@ -34,7 +34,7 @@ try {
+       env: { PATH: process.env.PATH ?? "" },
+     }),
+   );
+-  const entry = entries.find((result) => result.status !== 0);
++  const entry = entries.find((result) => result.status === null);
+   if (entry !== undefined) {
+     process.stderr.write(
+       `bun run ci, its gate-plan and its install run before any install, so they must load with no dependencies. One did not:\n${entry.stderr.split("\n").slice(0, 6).join("\n")}\nKeep ci/src/cli.ts, ci/src/commands/gate-plan.ts and ci/src/commands/install.ts to node: modules and dependency-free modules.\n`,

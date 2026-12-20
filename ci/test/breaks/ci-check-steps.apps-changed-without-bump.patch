@@ -1,0 +1,12 @@
+diff --git a/scripts/releases/apps-recorded.ts b/scripts/releases/apps-recorded.ts
+--- a/scripts/releases/apps-recorded.ts
++++ b/scripts/releases/apps-recorded.ts
+@@ -38,7 +38,7 @@
+   const recorded = record[version];
+   if (recorded === content)
+     return yield* Console.log(`apps@${version} is what ${recordFile} records for it.`);
+-  if (recorded !== undefined)
++  if (recorded !== undefined && recording)
+     return yield* new AppsReleaseMismatch({
+       message:
+         `The apps package built here differs from apps@${version} as ${recordFile} records it. ` +

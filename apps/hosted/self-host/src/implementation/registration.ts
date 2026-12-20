@@ -1,4 +1,3 @@
-/** Atomic setup and invitation redemption over Better Auth's transaction adapter. */
 import {
   defineRequestState,
   getCurrentAdapter,
@@ -11,6 +10,8 @@ import type {
 } from "@better-auth/core";
 import { APIError, createAuthEndpoint, isAPIError } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
+import { inviterMayInvite } from "@executor-js/hosted-server";
+import { SsoRefusal } from "@executor-js/hosted-self-host-web/sso";
 import { Cause, Effect, Exit, Schema } from "effect";
 import { z } from "zod";
 import type { selfHostAuthSettings } from "./auth-options.ts";
@@ -27,6 +28,7 @@ const Invitation = Schema.Struct({
   id: Schema.String,
   email: Schema.String,
   organizationId: Schema.String,
+  inviterId: Schema.String,
   role: Schema.Literals(["admin", "member"]),
   status: Schema.String,
   expiresAt: Schema.Date,
@@ -62,6 +64,8 @@ const decode = <S extends Schema.Top>(schema: S, value: unknown) =>
     ),
   );
 const deny = (message: string) => Effect.fail(new APIError("FORBIDDEN", { message }));
+const refuseSso = (code: (typeof SsoRefusal)[keyof typeof SsoRefusal], message: string) =>
+  Effect.fail(new APIError("FORBIDDEN", { code, message }));
 const adapterFor = (ctx: GenericEndpointContext) =>
   call(() => getCurrentAdapter(ctx.context.adapter));
 const isSsoCallback = (ctx: GenericEndpointContext) =>
@@ -71,14 +75,15 @@ const instanceOrganization = (ctx: GenericEndpointContext) =>
   Effect.gen(function* () {
     const adapter = yield* adapterFor(ctx);
     const organizations = yield* call(() => adapter.findMany({ model: "organization", limit: 2 }));
-    if (organizations.length !== 1)
-      return yield* deny(
-        "The instance must have exactly one organization. Contact its administrator.",
-      );
+    if (organizations.length !== 1) {
+      const message = "The instance must have exactly one organization. Contact its administrator.";
+      return yield* isSsoCallback(ctx)
+        ? refuseSso(SsoRefusal.instanceNotReady, message)
+        : deny(message);
+    }
     return yield* decode(Organization, organizations[0]);
   });
 
-/** Reject non-SSO user creation; only verified, allowlisted OIDC users can join automatically. */
 export const selfHostUserHooks = (settings: Effect.Success<typeof selfHostAuthSettings>) =>
   ({
     user: {
@@ -87,11 +92,19 @@ export const selfHostUserHooks = (settings: Effect.Success<typeof selfHostAuthSe
           run(
             Effect.gen(function* () {
               if (ctx?.path === "/self-host/setup" || ctx?.path === "/self-host/register") return;
-              if (!ctx || !isSsoCallback(ctx) || settings.sso === null || !user.emailVerified)
+              if (!ctx || !isSsoCallback(ctx) || settings.sso === null)
                 return yield* deny("Create the first account through setup, or use an invitation.");
+              if (!user.emailVerified)
+                return yield* refuseSso(
+                  SsoRefusal.emailUnverified,
+                  "The identity provider did not verify this email address.",
+                );
               const domain = user.email.toLowerCase().split("@")[1];
               if (!domain || !settings.sso.allowedDomains.includes(domain))
-                return yield* deny("Use a verified account from an approved SSO domain.");
+                return yield* refuseSso(
+                  SsoRefusal.domainNotAllowed,
+                  "Use an account from an approved SSO domain.",
+                );
               yield* instanceOrganization(ctx);
               yield* call(() => admittedSsoUser.set(true));
             }),
@@ -116,13 +129,13 @@ export const selfHostUserHooks = (settings: Effect.Success<typeof selfHostAuthSe
                 }),
               );
               if (member === null) {
-                // Re-check the policy on every SSO login; no email/password login can auto-join.
-                if (
-                  !isSsoCallback(ctx) ||
-                  settings.sso === null ||
-                  !(yield* call(() => admittedSsoUser.get()))
-                )
+                if (!isSsoCallback(ctx) || settings.sso === null)
                   return yield* deny("Your account is not a member of this instance.");
+                if (!(yield* call(() => admittedSsoUser.get())))
+                  return yield* refuseSso(
+                    SsoRefusal.notMember,
+                    "Your account is not a member of this instance.",
+                  );
                 const user = yield* call(() =>
                   adapter.findOne({
                     model: "user",
@@ -130,8 +143,16 @@ export const selfHostUserHooks = (settings: Effect.Success<typeof selfHostAuthSe
                   }),
                 ).pipe(Effect.flatMap((value) => decode(User, value)));
                 const domain = user.email.toLowerCase().split("@")[1];
-                if (!user.emailVerified || !domain || !settings.sso.allowedDomains.includes(domain))
-                  return yield* deny("Use a verified account from an approved SSO domain.");
+                if (!user.emailVerified)
+                  return yield* refuseSso(
+                    SsoRefusal.emailUnverified,
+                    "The identity provider did not verify this email address.",
+                  );
+                if (!domain || !settings.sso.allowedDomains.includes(domain))
+                  return yield* refuseSso(
+                    SsoRefusal.domainNotAllowed,
+                    "Use an account from an approved SSO domain.",
+                  );
                 yield* call(() =>
                   adapter.create({
                     model: "member",
@@ -162,8 +183,6 @@ const register = (
         await runWithTransaction(ctx.context.adapter, () =>
           run(
             Effect.gen(function* () {
-              // PGlite reserves its only connection for this whole transaction. Concurrent
-              // first-run requests therefore cannot both observe an empty user table.
               const adapter = yield* adapterFor(ctx);
               const email = input.email.toLowerCase();
               let organizationId: string;
@@ -204,6 +223,10 @@ const register = (
                   return yield* deny(
                     "This invitation is invalid, expired, or for a different email.",
                   );
+                if (!(yield* call(() => inviterMayInvite(adapter, invitation))))
+                  return yield* deny(
+                    "The person who sent this invitation can no longer invite members. Ask an administrator for a new invitation.",
+                  );
                 organizationId = org.id;
                 role = invitation.role;
                 yield* call(() =>
@@ -219,7 +242,6 @@ const register = (
               );
               const user = yield* Effect.gen(function* () {
                 if (existing) {
-                  // A new invitation can readmit a removed member, but cannot replace their password.
                   const account = existing.accounts.find(
                     (account) => account.providerId === "credential",
                   );
@@ -272,7 +294,6 @@ const register = (
     ),
   );
 
-/** Public capability discovery contains no users, emails, or SSO credentials. */
 export const selfHostRegistration = (settings: Effect.Success<typeof selfHostAuthSettings>) =>
   ({
     id: "executor-self-host-registration",
@@ -304,4 +325,11 @@ export const selfHostRegistration = (settings: Effect.Success<typeof selfHostAut
         (ctx) => register(ctx, ctx.body, { invitation: ctx.body.invitation }),
       ),
     },
+    rateLimit: [
+      {
+        pathMatcher: (path) => path === "/self-host/setup" || path === "/self-host/register",
+        window: 10,
+        max: 3,
+      },
+    ],
   }) satisfies BetterAuthPlugin;

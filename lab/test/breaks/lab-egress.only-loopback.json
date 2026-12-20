@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A guard that also lets 10.0.0.0/8 through reaches private networks."
+}

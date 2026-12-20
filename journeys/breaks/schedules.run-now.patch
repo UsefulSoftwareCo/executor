@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/schedules.tsx b/packages/ui/src/implementation/dashboard/schedules.tsx
+index a48df03538..4001e02e7a 100644
+--- a/packages/ui/src/implementation/dashboard/schedules.tsx
++++ b/packages/ui/src/implementation/dashboard/schedules.tsx
+@@ -603,7 +603,7 @@ function ApprovalSelect({
+       </SelectTrigger>
+       <SelectContent>
+         <SelectItem value="automatic">Skip approvals</SelectItem>
+-        <SelectItem value="browser">Browser approvals</SelectItem>
++        <SelectItem value="automatic">Browser approvals</SelectItem>
+       </SelectContent>
+     </Select>
+   );

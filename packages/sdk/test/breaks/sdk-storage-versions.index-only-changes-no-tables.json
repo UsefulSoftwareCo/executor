@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an index-only version is no longer compared with its predecessor, one that changes tables ships as index-only."
+}

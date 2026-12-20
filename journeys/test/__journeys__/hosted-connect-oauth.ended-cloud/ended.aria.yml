@@ -1,0 +1,7 @@
+- main:
+  - text: executor
+  - region "Account not connected":
+    - heading "Account not connected" [level=1]
+    - alert: This sign-in may have already finished in another tab. Start the connection again.
+    - link "Open Executor":
+      - /url: /

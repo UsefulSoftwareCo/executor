@@ -1,0 +1,12 @@
+diff --git a/lab/src/implementation/journey-failure.ts b/lab/src/implementation/journey-failure.ts
+--- a/lab/src/implementation/journey-failure.ts
++++ b/lab/src/implementation/journey-failure.ts
+@@ -23,8 +23,6 @@
+     failure: { at: surfaced.at, kind: "environment" },
+     detail: [
+       ...causes,
+-      `The journey then failed (${surfaced.kind} at ${surfaced.at}), which ${kills.count === 0 ? "those aborted requests" : "that"} may have caused:`,
+-      detail,
+     ].join("\n"),
+   };
+ };

@@ -1,0 +1,4 @@
+{
+  "fails": "refused",
+  "why": "Renaming to a taken name fails with a generic error that does not say the name is in use."
+}

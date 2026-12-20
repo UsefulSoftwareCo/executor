@@ -1,0 +1,76 @@
+# Every HTTP route the self-hosted server serves to requests for its app UI host: 15 routes,
+# 3 of them typed endpoints described in the API group file of the same name.
+# Recorded from the router table of a real in-process boot on a fresh data directory, by `bun run surface`.
+# Who gets in: each route got one request with no credentials, cookies or Origin header (`anonymous`),
+# and each GET, HEAD or any-method route also got one request as each of these callers: signed-in member, organization API key.
+# `signed-in member` sends the session cookie of the owner first-run setup created; :organization is their organization.
+# `organization API key` sends, as a bearer token, a key that member created pinned to that organization.
+# Path parameters are well-formed ids that name nothing (app_probe, acc_probe, …), so `admitted 404` is common.
+# `rejected` is a 401 or 403; `admitted N` is any other status. A route that serves a built file says only
+# `admitted`, because its status depends on whether the dashboard has been built. Requests that can change something
+# (POST, PUT, PATCH, DELETE) are probed only anonymously.
+GET *  anonymous: rejected 403
+GET *  organization API key: rejected 403
+GET *  raw router handler
+GET *  router middleware layers 4
+GET *  signed-in member: rejected 403
+GET /.well-known/*  anonymous: admitted 404
+GET /.well-known/*  organization API key: admitted 404
+GET /.well-known/*  raw router handler
+GET /.well-known/*  router middleware layers 4
+GET /.well-known/*  signed-in member: admitted 404
+GET /_executor/*  anonymous: admitted 404
+GET /_executor/*  organization API key: admitted 404
+GET /_executor/*  raw router handler
+GET /_executor/*  router middleware layers 4
+GET /_executor/*  signed-in member: admitted 404
+GET /_executor/assets/:version/*  anonymous: rejected 403
+GET /_executor/assets/:version/*  organization API key: rejected 403
+GET /_executor/assets/:version/*  raw router handler
+GET /_executor/assets/:version/*  router middleware layers 4
+GET /_executor/assets/:version/*  signed-in member: rejected 403
+GET /_executor/auth/callback  anonymous: rejected 403
+GET /_executor/auth/callback  organization API key: rejected 403
+GET /_executor/auth/callback  raw router handler
+GET /_executor/auth/callback  router middleware layers 4
+GET /_executor/auth/callback  signed-in member: rejected 403
+GET /_executor/icon.svg  anonymous: rejected 403
+GET /_executor/icon.svg  organization API key: rejected 403
+GET /_executor/icon.svg  raw router handler
+GET /_executor/icon.svg  router middleware layers 4
+GET /_executor/icon.svg  signed-in member: rejected 403
+GET /_executor/menubar  anonymous: rejected 403
+GET /_executor/menubar  organization API key: rejected 403
+GET /_executor/menubar  raw router handler
+GET /_executor/menubar  router middleware layers 4
+GET /_executor/menubar  signed-in member: rejected 403
+GET /_executor/version  anonymous: rejected 403
+GET /_executor/version  organization API key: rejected 403
+GET /_executor/version  raw router handler
+GET /_executor/version  router middleware layers 4
+GET /_executor/version  signed-in member: rejected 403
+GET /api/*  anonymous: admitted 404
+GET /api/*  organization API key: admitted 404
+GET /api/*  raw router handler
+GET /api/*  router middleware layers 4
+GET /api/*  signed-in member: admitted 404
+GET /mcp/*  anonymous: admitted 404
+GET /mcp/*  organization API key: admitted 404
+GET /mcp/*  raw router handler
+GET /mcp/*  router middleware layers 4
+GET /mcp/*  signed-in member: admitted 404
+POST /_executor/api/mutate  anonymous: rejected 403 UiForbidden
+POST /_executor/api/mutate  endpoint ui.mutate
+POST /_executor/api/mutate  router middleware layers 6
+POST /_executor/api/query  anonymous: rejected 403 UiForbidden
+POST /_executor/api/query  endpoint ui.query
+POST /_executor/api/query  router middleware layers 6
+POST /_executor/api/subscribe  anonymous: rejected 403 UiForbidden
+POST /_executor/api/subscribe  endpoint ui.subscribe
+POST /_executor/api/subscribe  router middleware layers 6
+POST /_executor/api/telemetry/logs  anonymous: rejected 403 UiForbidden
+POST /_executor/api/telemetry/logs  raw router handler
+POST /_executor/api/telemetry/logs  router middleware layers 4
+POST /_executor/api/telemetry/traces  anonymous: rejected 403 UiForbidden
+POST /_executor/api/telemetry/traces  raw router handler
+POST /_executor/api/telemetry/traces  router middleware layers 4

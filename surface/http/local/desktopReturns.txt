@@ -1,0 +1,17 @@
+# The 2 typed endpoints of the desktopReturns API group served by the local server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+GET /api/desktop/oauth-returns  200 Success
+GET /api/desktop/oauth-returns  200 application/json.returns: Array<closed object>
+GET /api/desktop/oauth-returns  200 application/json.returns[].url: string
+GET /api/desktop/oauth-returns  200 application/json.returns[]: closed object
+GET /api/desktop/oauth-returns  200 application/json: closed object
+GET /api/desktop/oauth-returns  endpoint desktopReturns.next
+GET /api/desktop/oauth-returns  error 401: PairingUnauthorized
+GET /api/desktop/oauth-returns  error 403: AuthForbidden
+POST /api/desktop/oauth-returns  204 <No Content>
+POST /api/desktop/oauth-returns  body application/json.state: string (minLength 1, maxLength 1024)
+POST /api/desktop/oauth-returns  body application/json: closed object
+POST /api/desktop/oauth-returns  endpoint desktopReturns.expect
+POST /api/desktop/oauth-returns  error 401: PairingUnauthorized
+POST /api/desktop/oauth-returns  error 403: AuthForbidden

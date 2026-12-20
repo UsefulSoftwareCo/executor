@@ -1,0 +1,4 @@
+{
+  "fails": "renamed",
+  "why": "Renaming saves the name in capitals instead of as entered."
+}

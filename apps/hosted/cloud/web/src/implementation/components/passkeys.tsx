@@ -20,12 +20,12 @@ import {
   passkeysAtom,
   type PasskeySummary,
 } from "../../contracts/auth.ts";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 const title = "Passkeys";
 const description = "Sign in with your fingerprint, face, or password manager.";
 const hint = "A passkey replaces email codes on devices that have one.";
 
-/** The security card while the passkey bundle loads. */
 export function PasskeysPending() {
   return (
     <AccountSettingPending title={title} description={description} hint={hint} action="Add passkey">
@@ -34,11 +34,10 @@ export function PasskeysPending() {
   );
 }
 
-/** Cloud sign-in passkeys. Registration starts the WebAuthn ceremony only after a click. */
 export function Passkeys() {
   const passkeys = useAtomValue(passkeysAtom);
   const retry = useAtomRefresh(passkeysAtom);
-  const add = useAtomSet(addPasskeyAtom, { mode: "promiseExit" });
+  const add = useSettled(useAtomSet(addPasskeyAtom, { mode: "promiseExit" }));
   const adding = useAtomValue(addPasskeyAtom);
   const [error, setError] = useState<string>();
   if (AsyncResult.isInitial(passkeys)) return <PasskeysPending />;
@@ -81,7 +80,7 @@ export function Passkeys() {
             loading={adding.waiting}
             onClick={async () => {
               setError(undefined);
-              const result = await add("Passkey");
+              const result = await add();
               if (Exit.isFailure(result))
                 setError("Passkey was not added. Try again on a device that supports passkeys.");
             }}
@@ -95,7 +94,7 @@ export function Passkeys() {
 }
 
 function PasskeyRow({ passkey }: { readonly passkey: PasskeySummary }) {
-  const remove = useAtomSet(deletePasskeyAtom(passkey.id), { mode: "promiseExit" });
+  const remove = useSettled(useAtomSet(deletePasskeyAtom(passkey.id), { mode: "promiseExit" }));
   const state = useAtomValue(deletePasskeyAtom(passkey.id));
   const [error, setError] = useState<string>();
   const name = passkey.name?.trim() || "Passkey";

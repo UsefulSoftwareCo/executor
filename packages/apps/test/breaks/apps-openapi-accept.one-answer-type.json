@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a call names no response type for Swagger, Swagger lists every success type in the Accept header, so GitHub's getCommit asks for the commit and its diff, patch and SHA at once."
+}

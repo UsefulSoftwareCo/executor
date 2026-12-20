@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With a subrequest limit on the app's code, one call of an app that fans out to many APIs, or a wake() that runs a large batch, fails every fetch past the limit on Executor Cloud."
+}

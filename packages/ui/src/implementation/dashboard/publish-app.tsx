@@ -4,8 +4,11 @@ import { Exit, Schema, type Cause } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import {
   registryPublicationPath,
+  listingSkillLimitMessage,
   type App,
+  type PackageManifest,
   type PublicationIssue,
+  type PublicationListing,
   type PublicationReadiness,
   sourceText,
 } from "@executor-js/sdk";
@@ -13,12 +16,22 @@ import type { AppSourceDisplay } from "@executor-js/app-management/contracts";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Alert02Icon,
+  AlertCircleIcon,
   ArrowRight02Icon,
+  CheckmarkCircle02Icon,
   Globe02Icon,
   LockKeyIcon,
   Tick02Icon,
 } from "@hugeicons/core-free-icons";
 import type { AppManagementProps } from "../../contracts/app-management.ts";
+import {
+  listingItems,
+  listingLabels,
+  listingPrompt,
+  listingPublisherParts,
+  listingTitle,
+  type ListingItem,
+} from "../../contracts/publish-listing.ts";
 import { Button } from "../components/button.tsx";
 import { Skeleton } from "../components/skeleton.tsx";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../components/dialog.tsx";
@@ -26,6 +39,7 @@ import { CopyButton } from "./code.tsx";
 import { AppIcon } from "./common.tsx";
 import { QueryView, useQuery } from "./context.tsx";
 import { cn } from "../lib/utils.ts";
+import { useSettled } from "../hooks/settle.ts";
 
 type PublishableSource = Omit<typeof AppSourceDisplay.Type, "publication"> & {
   readonly publication: typeof PublicationReadiness.Type;
@@ -40,7 +54,6 @@ const nameTask = (reason: PublicationIssue["reason"], suggestedName: string | nu
       ? `Add a package.json file whose "name" is "${suggestedName}".`
       : `Set "name" in package.json to "${suggestedName}" and leave the other fields unchanged.`;
 
-/** A self-contained request an agent with this app's source tools can act on. */
 const agentPrompt = (app: App, repair: ReturnType<typeof publicationRepair>) =>
   `The Executor app "${app.name}" (${app.id}) can't be published yet. ${repair.title}: ${repair.detail}
 
@@ -115,6 +128,18 @@ function publicationRepair(issue: PublicationIssue, suggestedName: string | null
         rename: false,
         task: "Remove files that cannot be published (.env files, .npmrc, node_modules, .git, .executor) from the saved app source.",
       };
+    case "skill-listing-limit": {
+      const detail =
+        issue.skillLimit === undefined
+          ? "Reduce the size of the skills shown on Explore."
+          : listingSkillLimitMessage(issue.skillLimit);
+      return {
+        title: "Check the Explore skill listing",
+        detail,
+        rename: false,
+        task: "Keep all skills usable and update any references to files you move or rename.",
+      };
+    }
     case "limit":
       return {
         title: "Reduce the package size",
@@ -127,7 +152,6 @@ function publicationRepair(issue: PublicationIssue, suggestedName: string | null
 
 const PackageJson = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json));
 
-/** Set only the package name; every other package.json field keeps its value and order. */
 const renamedPackage = (content: string | null, name: string) => {
   if (content === null) return `${JSON.stringify({ name }, null, 2)}\n`;
   const manifest = Schema.decodeUnknownSync(PackageJson)(content);
@@ -155,7 +179,9 @@ function PublicationProblem({
         <div className="min-w-0">
           <p className="text-sm font-medium">This app can’t be published yet</p>
           <p className="mt-1 text-sm">{repair.title}</p>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">{repair.detail}</p>
+          <p className="mt-2 text-sm leading-6 wrap-anywhere text-muted-foreground">
+            {repair.detail}
+          </p>
         </div>
       </div>
       {rename ? (
@@ -196,6 +222,178 @@ function PublicationProblem({
   );
 }
 
+const itemDetail = (item: ListingItem, listing: PublicationListing) => {
+  switch (item.part) {
+    case "icon":
+      return item.state === "present"
+        ? listing.format === "v2"
+          ? "ui/icon.svg"
+          : "From the deployed build"
+        : listing.format === "v2"
+          ? "Add ui/icon.svg"
+          : "Declare one on defineApp";
+    case "description":
+      return item.state === "missing"
+        ? "Not set"
+        : item.state === "short"
+          ? "Could say more"
+          : "package.json";
+    case "readme":
+      return item.state === "present" ? "README.md" : "Add README.md";
+    case "screenshots":
+      return listing.screenshots.length === 0
+        ? "None yet"
+        : `${listing.screenshots.length} ${listing.screenshots.length === 1 ? "image" : "images"}`;
+    case "skills": {
+      const count = listing.skills?.length ?? 0;
+      return `${count} ${count === 1 ? "skill" : "skills"}`;
+    }
+    case "preview":
+      return item.state === "present" ? "preview.ts" : "Add preview.ts";
+  }
+};
+
+function ListingIcon({
+  app,
+  title,
+  listing,
+}: {
+  readonly app: App;
+  readonly title: string;
+  readonly listing: PublicationListing | undefined;
+}) {
+  if (listing === undefined) return <AppIcon app={app} large />;
+  return listing.icon === undefined ? (
+    <span
+      className="flex size-12 shrink-0 items-center justify-center rounded-xl border bg-background text-lg font-semibold text-muted-foreground"
+      aria-hidden
+    >
+      {(Array.from(title)[0] ?? "?").toUpperCase()}
+    </span>
+  ) : (
+    <img
+      src={listing.icon.src}
+      alt=""
+      className="size-12 shrink-0 rounded-xl border bg-background object-contain p-1.5"
+    />
+  );
+}
+
+function ListingPreview({
+  app,
+  manifest,
+  listing,
+}: {
+  readonly app: App;
+  readonly manifest: PackageManifest;
+  readonly listing: PublicationListing | undefined;
+}) {
+  const title = listingTitle(manifest.name, listing);
+  const publisher = listingPublisherParts(manifest.name);
+  const items = listing === undefined ? [] : listingItems(manifest.description, listing);
+  return (
+    <>
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <p className="text-xs font-medium text-muted-foreground">Your app’s listing</p>
+        <code className="break-all text-xs text-muted-foreground">{manifest.name}</code>
+      </div>
+      <section
+        aria-label="Explore preview"
+        className="flex items-start gap-4 rounded-xl border bg-muted/15 p-5 max-[740px]:p-4"
+      >
+        <ListingIcon app={app} title={title} listing={listing} />
+        <div className="min-w-0 py-0.5">
+          <p className="break-words text-base font-semibold leading-6 tracking-tight">{title}</p>
+          <p className="break-all text-xs leading-5 text-muted-foreground">
+            <span>
+              {publisher.primary}
+              {publisher.suffix !== undefined && (
+                <span className="opacity-65">{publisher.suffix}</span>
+              )}
+            </span>
+            {listing?.version !== undefined && ` · v${listing.version}`}
+          </p>
+          <p
+            className={cn(
+              "mt-2 break-words text-sm leading-6",
+              manifest.description ? "text-muted-foreground" : "italic text-muted-foreground/70",
+            )}
+          >
+            {manifest.description || "No description yet"}
+          </p>
+        </div>
+      </section>
+      {listing !== undefined && (
+        <>
+          <ul
+            aria-label="What the listing includes"
+            className="mt-3 grid grid-cols-2 gap-x-5 gap-y-1.5 rounded-xl border px-4 py-3 text-[13px] leading-5 max-[740px]:grid-cols-1"
+          >
+            {items.map((item) => (
+              <li
+                key={item.part}
+                className={cn(
+                  "flex min-w-0 items-center gap-2",
+                  item.part === "preview" && "col-span-2 max-[740px]:col-span-1",
+                )}
+              >
+                <HugeiconsIcon
+                  icon={item.state === "present" ? CheckmarkCircle02Icon : AlertCircleIcon}
+                  size={15}
+                  strokeWidth={1.8}
+                  className={cn(
+                    "shrink-0",
+                    item.state === "present"
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-amber-600 dark:text-amber-400",
+                  )}
+                  aria-hidden
+                />
+                <span className="shrink-0 whitespace-nowrap font-medium">
+                  {listingLabels[item.part]}
+                </span>
+                <span className="sr-only">
+                  {item.state === "present"
+                    ? "included"
+                    : item.state === "short"
+                      ? "short"
+                      : "missing"}
+                  :
+                </span>
+                <span className="min-w-0 truncate text-muted-foreground">
+                  {itemDetail(item, listing)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-dashed px-4 py-3 max-[740px]:flex-col max-[740px]:items-stretch">
+            <p className="text-[13px] leading-5 text-muted-foreground">
+              {items.every((item) => item.state === "present")
+                ? "Want to change how this looks on Explore? Ask your agent."
+                : "Want to fill in what’s missing or polish how this looks on Explore? Ask your agent."}
+            </p>
+            <div className="shrink-0">
+              <CopyButton
+                code={listingPrompt({
+                  app,
+                  name: manifest.name,
+                  description: manifest.description,
+                  listing,
+                })}
+                label="Copy listing prompt for your agent"
+                text="Copy prompt"
+                variant="outline"
+                size="sm"
+                inline
+              />
+            </div>
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
 function CopyPrompt({ prompt }: { readonly prompt: string }) {
   return (
     <CopyButton
@@ -209,7 +407,6 @@ function CopyPrompt({ prompt }: { readonly prompt: string }) {
   );
 }
 
-/** Save the suggested name as a normal source commit, then hand the new revision back for review. */
 function RenameAndContinue<E>({
   app,
   suggestedName,
@@ -223,10 +420,10 @@ function RenameAndContinue<E>({
   readonly suggestedName: string;
   readonly prompt: string;
   readonly onClose: () => void;
-  readonly onRenamed: (commit: string) => void;
+  readonly onRenamed: () => void;
 }) {
   const { result: workspace, refresh } = useQuery(atoms.workspace(app.id));
-  const commit = useAtomSet(atoms.commitFile(app.id), { mode: "promiseExit" });
+  const commit = useSettled(useAtomSet(atoms.commitFile(app.id), { mode: "promiseExit" }));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<Cause.Cause<E>>();
   const [changed, setChanged] = useState(false);
@@ -246,7 +443,7 @@ function RenameAndContinue<E>({
     setSaving(false);
     if (Exit.isFailure(result)) setError(result.cause);
     else if (result.value._tag === "FileChanged") setChanged(true);
-    else onRenamed(result.value.commit);
+    else onRenamed();
   };
   return (
     <>
@@ -280,7 +477,6 @@ function RenameAndContinue<E>({
   );
 }
 
-/** Make publishing available from every app tab; the host still owns permission. */
 export function PublishApp<E>({
   app,
   atoms,
@@ -307,7 +503,6 @@ export function PublishApp<E>({
   );
 }
 
-/** Source and publication reads begin only when someone opens the publishing dialog. */
 function PublishAction<E>({
   app,
   atoms,
@@ -315,40 +510,35 @@ function PublishAction<E>({
 }: AppManagementProps<E> & {
   readonly app: App;
 }) {
-  const [open, setOpen] = useState(false);
-  // After an in-dialog rename, review the saved revision instead of the one first opened.
-  const [renamed, setRenamed] = useState<string | null>(null);
+  const [sourceQuery, setSourceQuery] = useState<ReturnType<typeof atoms.readSource> | null>(null);
   const publishing = useAtomValue(atoms.publish(app.id));
+  const read = () => setSourceQuery(atoms.readSource(app.id));
+  const close = () => setSourceQuery(null);
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
+      <Button variant="outline" onClick={read}>
         <HugeiconsIcon icon={Globe02Icon} size={16} strokeWidth={1.8} aria-hidden />
         Publish
       </Button>
       <Dialog
-        open={open}
+        open={sourceQuery !== null}
         onOpenChange={(open) => {
-          if (publishing.waiting) return;
-          setOpen(open);
-          if (!open) setRenamed(null);
+          if (publishing.waiting || open) return;
+          close();
         }}
       >
-        {open && (
+        {sourceQuery !== null && (
           <DialogContent className="max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto p-0 sm:max-w-xl">
             <div className="px-7 pb-6 pt-7 max-[740px]:px-5">
               <DialogTitle className="pr-5 text-2xl leading-tight tracking-tight">
                 Publish {app.name}
               </DialogTitle>
               <DialogDescription className="mt-2 leading-6">
-                Anyone can find it in Add app and make their own copy.
+                Anyone can find it on Explore and make their own copy.
               </DialogDescription>
-              <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                For now, apps can only be published under executor.community. Claiming your own
-                domain is coming soon.
-              </p>
             </div>
             <QueryView
-              query={atoms.source(app.id)}
+              query={sourceQuery}
               Failure={(props) => (
                 <div className="px-7 pb-6">
                   <Failure {...props} />
@@ -361,22 +551,14 @@ function PublishAction<E>({
               }
             >
               {(source) =>
-                renamed !== null && source.revision.commit !== renamed ? (
-                  <div className="px-7 pb-6" role="status">
-                    <Skeleton className="h-32 w-full" aria-label="Checking the new name" />
-                  </div>
-                ) : source.publication !== null ? (
+                source.publication !== null ? (
                   <PublishDialog
-                    key={renamed ?? "opened"}
                     app={app}
                     source={{ ...source, publication: source.publication }}
                     atoms={atoms}
                     Failure={Failure}
-                    onClose={() => {
-                      setOpen(false);
-                      setRenamed(null);
-                    }}
-                    onRenamed={setRenamed}
+                    onClose={close}
+                    onRenamed={read}
                   />
                 ) : (
                   <p className="px-7 pb-6 text-sm">Publishing is not available for this app.</p>
@@ -390,7 +572,6 @@ function PublishAction<E>({
   );
 }
 
-/** Keep the reviewed revision fixed while the dialog is open, including during source refreshes. */
 function PublishDialog<E>({
   app,
   source: initialSource,
@@ -402,7 +583,7 @@ function PublishDialog<E>({
   readonly app: App;
   readonly source: PublishableSource;
   readonly onClose: () => void;
-  readonly onRenamed: (commit: string) => void;
+  readonly onRenamed: () => void;
 }) {
   const [source] = useState(initialSource);
   const { publication } = source;
@@ -417,25 +598,11 @@ function PublishDialog<E>({
           <PublicationProblem {...publication} />
         ) : (
           <>
-            <p className="mb-3 text-xs font-medium text-muted-foreground">Your app’s listing</p>
-            <div
-              className={cn(
-                "flex gap-4 rounded-xl border bg-muted/15 p-5",
-                publication.manifest.description ? "items-start" : "items-center",
-              )}
-            >
-              <AppIcon app={app} large />
-              <div className={cn("min-w-0", publication.manifest.description && "py-0.5")}>
-                <p className="break-words text-base font-semibold tracking-tight">
-                  {publication.manifest.name}
-                </p>
-                {publication.manifest.description && (
-                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                    {publication.manifest.description}
-                  </p>
-                )}
-              </div>
-            </div>
+            <ListingPreview
+              app={app}
+              manifest={publication.manifest}
+              listing={publication.listing}
+            />
             <div className="mt-5 space-y-3 text-[13px] leading-5">
               <p className="flex items-start gap-3">
                 <HugeiconsIcon
@@ -509,7 +676,6 @@ function PublishDialog<E>({
   );
 }
 
-/** Confirm successful writes and keep their result visible while registry reads reconcile. */
 function PublicationActions<E>({
   app,
   source,
@@ -526,9 +692,9 @@ function PublicationActions<E>({
   readonly onClose: () => void;
 }) {
   const publishing = useAtomValue(atoms.publish(app.id));
-  const publish = useAtomSet(atoms.publish(app.id), { mode: "promiseExit" });
+  const publish = useSettled(useAtomSet(atoms.publish(app.id), { mode: "promiseExit" }));
   const removing = useAtomValue(atoms.unpublish(name));
-  const unpublish = useAtomSet(atoms.unpublish(name), { mode: "promiseExit" });
+  const unpublish = useSettled(useAtomSet(atoms.unpublish(name), { mode: "promiseExit" }));
   const [attempted, setAttempted] = useState<"publish" | "unpublish" | null>(null);
   const [completed, setCompleted] = useState<"published" | "unpublished" | null>(null);
   const pending = publishing.waiting || removing.waiting;

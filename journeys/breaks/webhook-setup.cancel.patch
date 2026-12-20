@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/webhook-setup.tsx b/packages/ui/src/implementation/dashboard/webhook-setup.tsx
+index 02ebfc4..99756bf 100644
+--- a/packages/ui/src/implementation/dashboard/webhook-setup.tsx
++++ b/packages/ui/src/implementation/dashboard/webhook-setup.tsx
+@@ -244,7 +244,7 @@ function SetupForm<E>({
+             <Button type="submit" disabled={!ready} loading={pending}>
+               Finish setup
+             </Button>
+-            <Button type="button" variant="ghost" disabled={pending} onClick={() => run(remove)}>
++            <Button type="button" variant="ghost" disabled={pending} onClick={() => undefined}>
+               Cancel setup
+             </Button>
+           </div>

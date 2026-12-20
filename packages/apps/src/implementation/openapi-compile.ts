@@ -7,7 +7,7 @@ import {
   OpenapiOperation,
   openapiMediaKind,
   isOpenapiFileSchema,
-  isOpenapiJsonSequence,
+  isOpenapiJsonMedia,
   isOpenapiTextMedia,
   openapiBinaryResultSchema,
 } from "../contracts/openapi.ts";
@@ -43,11 +43,20 @@ function fail(code: TemplateError["code"], reason: string): never {
   throw new TemplateError({ code, reason });
 }
 const record = (value: unknown): JsonObject => documentObject(value);
+/**
+ * An Operation Object without its null fields. YAML writes a field left empty, such as
+ * `operationId:`, as null; it means the field is absent, as Executor v1 read it.
+ */
+const withoutNulls = (operation: JsonObject): JsonObject =>
+  Object.values(operation).includes(null)
+    ? Object.fromEntries(Object.entries(operation).filter(([, value]) => value !== null))
+    : operation;
 /** Naming reads only these fields of each declared Operation Object. */
 const OperationNaming = Schema.Struct({
   operationId: Schema.optionalKey(Schema.String),
-  tags: Schema.optionalKey(Schema.Array(Schema.String)),
+  tags: Schema.optionalKey(Schema.Array(Schema.Unknown)),
 });
+const isParameterLocation = Schema.is(Parameter.fields.in);
 const identifier = (name: string) => name.replace(/[^a-zA-Z0-9_]/g, "_");
 /** Parse an absolute URL from the definition. Failures never echo it: a URL can hold credentials. */
 function parseUrl(value: string, base?: string): URL {
@@ -120,6 +129,17 @@ const binaryInput: JsonObject = {
   contentEncoding: "base64",
 };
 /**
+ * A Parameter Object's documentation, which OpenAPI keeps beside its schema rather than in it.
+ * It describes this use of the schema, so it replaces the schema's own on the input property;
+ * requests never read it. Documentation alone never fails an operation that is otherwise valid.
+ */
+const parameterDocumentation = (parameter: JsonObject): JsonObject => ({
+  ...(typeof parameter.description === "string" && parameter.description.trim() !== ""
+    ? { description: parameter.description }
+    : {}),
+  ...(parameter.deprecated === true ? { deprecated: true } : {}),
+});
+/**
  * Where a Responses, Request Body or Parameter entry is declared: the object a reference resolved
  * to, or the entry's own place under its operation.
  */
@@ -155,7 +175,7 @@ function responseSchema(
     const media = Object.entries(record(content));
     if (media.length === 0) return undefined;
     for (const [type, body] of media) {
-      if (!type.includes("json") || isOpenapiJsonSequence(type)) {
+      if (!isOpenapiJsonMedia(type)) {
         shapes.push(() =>
           isOpenapiTextMedia(type) ? { type: "string" } : openapiBinaryResultSchema,
         );
@@ -188,6 +208,45 @@ function errorContent(document: OpenApiDocument, response: JsonObject): Json | u
     if (!(error instanceof TemplateError) && !Schema.isSchemaError(error)) throw error;
     return undefined;
   }
+}
+
+const isEventStream = (type: string) =>
+  type.split(";")[0]?.trim().toLowerCase() === "text/event-stream";
+/** Whether a response, resolved or not, offers an event stream. */
+const offersEventStream = (document: OpenApiDocument, response: unknown) => {
+  const content = errorContent(document, record(response));
+  return content !== undefined && Object.keys(record(content)).some(isEventStream);
+};
+/**
+ * An operation that can answer with an event stream or with another media type, such as JSON,
+ * without the event stream in its responses, so it asks for and returns the other type, as
+ * Executor v1 called it. An operation whose successes offer only an event stream keeps it.
+ */
+function withoutStreamAlternatives(document: OpenApiDocument, operation: JsonObject): JsonObject {
+  if (operation.responses === undefined) return operation;
+  const responses = Object.entries(record(operation.responses));
+  if (!responses.some(([, response]) => offersEventStream(document, response))) return operation;
+  const alternative = responses.some(([status, response]) => {
+    if (!/^2(?:[0-9]{2}|XX)$/i.test(status)) return false;
+    const content = errorContent(document, record(response));
+    return (
+      content !== undefined && Object.keys(record(content)).some((type) => !isEventStream(type))
+    );
+  });
+  if (!alternative) return operation;
+  return {
+    ...operation,
+    responses: Object.fromEntries(
+      responses.map(([status, response]) => {
+        if (!offersEventStream(document, response)) return [status, response];
+        const resolved = document.resolve(record(response));
+        const content = Object.entries(record(resolved.content)).filter(
+          ([type]) => !isEventStream(type),
+        );
+        return [status, { ...resolved, content: Object.fromEntries(content) }];
+      }),
+    ),
+  };
 }
 
 /** Keep tagged errors, including response/component refs and anyOf alternatives.
@@ -223,7 +282,6 @@ export function errorResponses(
         typeof value.$ref === "string" && value.$ref.startsWith("#/") ? value.$ref : schemaAt;
       const variants = shape.anyOf;
       if (Array.isArray(variants)) {
-        // Validate both the selected branch and its parents, including reference siblings.
         for (const [index, variant] of variants.entries())
           visit(status, variant, `${shapeAt}/anyOf/${index}`, next, [
             ...parents,
@@ -264,7 +322,6 @@ export function errorResponses(
       });
       if (Option.isSome(declaration)) errors.push(declaration.value);
     } catch (error) {
-      // Unsupported error declarations must not prevent otherwise supported API calls.
       if (!(error instanceof TemplateError) && !Schema.isSchemaError(error)) throw error;
     }
   };
@@ -315,6 +372,78 @@ function prefixParameters(prefix: string): readonly string[] {
   return names;
 }
 
+/**
+ * Every operation a definition declares, in definition order, with the tool name it has. Names are
+ * planned over every declared operation, so whether the compiler supports one operation never
+ * renames another, and a left-out operation keeps the name it would have.
+ */
+function declaredOperations(document: OpenApiDocument) {
+  const { spec } = document;
+  const version32 = spec.openapi.startsWith("3.2.");
+  const candidates = Object.entries(spec.paths).flatMap(([path, source]) => {
+    const item = document.resolve(source);
+    const itemAt = declaredAt(document, source, `#/paths/${pointerToken(path)}`);
+    const additional =
+      version32 && item.additionalOperations !== undefined
+        ? Object.entries(record(item.additionalOperations)).map(([method, value]) => ({
+            method,
+            value,
+            at: `${itemAt}/additionalOperations/${pointerToken(method)}`,
+          }))
+        : [];
+    const fixed = (version32 ? fixedMethods32 : fixedMethods)
+      .filter((method) => item[method.toLowerCase()] !== undefined)
+      .map((method): { method: string; value: Json | undefined; at: string } => ({
+        method,
+        value: item[method.toLowerCase()],
+        at: `${itemAt}/${method.toLowerCase()}`,
+      }));
+    return [...fixed, ...additional].map((operation) => ({ ...operation, path, item, itemAt }));
+  });
+  return planOperationNames(
+    candidates.map((candidate) => {
+      const resolved = resolvedOrUndefined(document, candidate.value);
+      const naming = Schema.decodeUnknownOption(OperationNaming)(
+        resolved === undefined ? undefined : withoutNulls(resolved),
+      ).pipe(Option.getOrUndefined);
+      return {
+        ...candidate,
+        operationId: naming?.operationId,
+        tag: naming?.tags?.find(
+          (tag): tag is string => typeof tag === "string" && tag.trim() !== "",
+        ),
+      };
+    }),
+  );
+}
+
+/**
+ * The tool name, method and declared path of every operation a definition declares, in definition
+ * order, whether or not the compiler imports it: the names `compileOpenApiDocument` gives them.
+ * The document is consumed, as compilation consumes it.
+ */
+export const compiledOperationNames = (document: JsonObject) =>
+  // oxlint-disable-next-line executor/authored-code-through-adapter -- this module's own parser
+  Effect.tryPromise({
+    try: async () =>
+      declaredOperations(await openApiDocument(document)).map(({ name, method, path }) => ({
+        name,
+        method,
+        path,
+      })),
+    catch: (error) =>
+      error instanceof TemplateError
+        ? Exit.fail(error)
+        : Schema.isSchemaError(error)
+          ? Exit.fail(
+              new TemplateError({
+                code: "invalid_document",
+                reason: "The definition's structure does not match OpenAPI.",
+              }),
+            )
+          : Exit.die(error),
+  }).pipe(Effect.catch((exit) => exit));
+
 /** Compile a revision of a live OpenAPI source into tool declarations for the app runtime.
  * The document is consumed: compilation upgrades it in place instead of copying it. It must be a
  * tree, with no object reached twice, as parsed JSON is.
@@ -332,8 +461,6 @@ export const compileOpenApiDocument = (
     readonly fallbackSecurity?: GeneratedOperation["request"]["security"];
   } = {},
 ) => {
-  // The document is consumed once. Holding it only here, and clearing it when compilation takes
-  // it, keeps a finished effect from retaining the whole document while its output is written.
   let owned: JsonObject | undefined = inputDocument;
   const take = () => {
     const input = owned;
@@ -432,8 +559,6 @@ export const compileOpenApiDocument = (
           "This entry does not declare enough authentication details to generate an app.",
         );
       const methods = new Map<string, GeneratedSecrets>();
-      // An operation the importer cannot represent is left out, not fatal. Each is recorded with
-      // its reason, which a failure to import any operation reports.
       const skipped: OpenapiSkippedOperation[] = [];
       const built: {
         operation: GeneratedOperation;
@@ -442,7 +567,6 @@ export const compileOpenApiDocument = (
       }[] = [];
       const documentServer = spec.servers?.[0];
       const prefix = options.pathPrefix === undefined ? [] : prefixParameters(options.pathPrefix);
-      // Operations mostly share a server, so each distinct one is worked out once, errors included.
       const addresses = new Map<
         string,
         { readonly address: string } | { readonly error: unknown }
@@ -461,65 +585,29 @@ export const compileOpenApiDocument = (
         if ("error" in known) throw known.error;
         return known.address;
       };
-      // OpenAPI 3.2 adds QUERY and `additionalOperations`, keyed by the exact method to send.
-      const version32 = spec.openapi.startsWith("3.2.");
-      const candidates = Object.entries(spec.paths).flatMap(([path, source]) => {
-        const item = document.resolve(source);
-        const itemAt = declaredAt(document, source, `#/paths/${pointerToken(path)}`);
-        const additional =
-          version32 && item.additionalOperations !== undefined
-            ? Object.entries(record(item.additionalOperations)).map(([method, value]) => ({
-                method,
-                value,
-                at: `${itemAt}/additionalOperations/${pointerToken(method)}`,
-              }))
-            : [];
-        const fixed = (version32 ? fixedMethods32 : fixedMethods)
-          .filter((method) => item[method.toLowerCase()] !== undefined)
-          .map((method): { method: string; value: Json | undefined; at: string } => ({
-            method,
-            value: item[method.toLowerCase()],
-            at: `${itemAt}/${method.toLowerCase()}`,
-          }));
-        return [...fixed, ...additional].map((operation) => ({ ...operation, path, item, itemAt }));
-      });
-      if (!candidates.length) fail("no_operations", "This API does not contain any operations.");
-      // Names are planned over every declared operation, so whether this compiler supports one
-      // operation never renames another, and a left-out operation keeps the name it would have.
-      const named = planOperationNames(
-        candidates.map((candidate) => {
-          const naming = Schema.decodeUnknownOption(OperationNaming)(
-            resolvedOrUndefined(document, candidate.value),
-          ).pipe(Option.getOrUndefined);
-          return {
-            ...candidate,
-            operationId: naming?.operationId,
-            tag: naming?.tags?.find((tag) => tag.trim() !== ""),
-          };
-        }),
-      );
-      // Left-out operations are reported in definition order, whatever stage left them out.
+      const named = declaredOperations(document);
+      if (!named.length) fail("no_operations", "This API does not contain any operations.");
       const order = new Map(named.map(({ name }, index) => [name, index]));
       const inDefinitionOrder = (operations: readonly OpenapiSkippedOperation[]) =>
         [...operations].sort((a, b) => (order.get(a.name) ?? 0) - (order.get(b.name) ?? 0));
       for (const [index, { name, path, item, itemAt, method, value, at }] of named.entries()) {
         if (index % 100 === 99) await yieldToRuntime();
         try {
-          if (!path.startsWith("/") || path.includes("?") || path.includes("#"))
-            fail("operation_path", "The path must start with / and contain no ? or #.");
+          if (!path.startsWith("/")) fail("operation_path", "The path must start with /.");
           if (!isImportedMethod(method))
             fail(
               "operation_method",
               `Executor does not send the HTTP method ${method}. It imports ${fixedMethods32.join(", ")} operations.`,
             );
           const operationMethods: GeneratedSecrets[] = [];
-          const resolved = document.resolve(record(value));
+          const resolved = withoutStreamAlternatives(
+            document,
+            withoutNulls(document.resolve(record(value))),
+          );
           const operation = decodeDefinition(Operation, resolved, at, "operation");
-          // Tags only label the tool; a malformed list is dropped rather than rejecting it.
           const tags = Option.getOrUndefined(
             Schema.decodeUnknownOption(Schema.Array(Schema.NonEmptyString))(resolved.tags),
           );
-          // Planning refines every collision; only a hash collision can repeat a name.
           if (built.some((op) => op.operation.name === name))
             fail(
               "duplicate_operation",
@@ -546,7 +634,6 @@ export const compileOpenApiDocument = (
           const baseUrl = addressOf(
             options.baseUrl === undefined && server !== undefined ? server : { url: serverUrl },
           );
-          // Path Item parameters apply to every operation; an operation's own replace them.
           const declared = [
             ...(Array.isArray(item.parameters) ? item.parameters : []).map(
               (parameter, position) => ({
@@ -561,14 +648,14 @@ export const compileOpenApiDocument = (
               }),
             ),
           ];
-          const parameters = new Map<string, { parameter: Parameter; at: string | undefined }>();
+          const parameters = new Map<
+            string,
+            { parameter: Parameter; documentation: JsonObject; at: string | undefined }
+          >();
           for (const { parameter, at: parameterAt } of declared) {
-            const p = decodeDefinition(
-              Parameter,
-              document.resolve(record(parameter)),
-              parameterAt,
-              "parameter",
-            );
+            const declaration = document.resolve(record(parameter));
+            if (!isParameterLocation(declaration.in)) continue;
+            const p = decodeDefinition(Parameter, declaration, parameterAt, "parameter");
             if (p.in === "querystring") {
               const [media, ...others] = Object.keys(p.content ?? {});
               const kind =
@@ -579,9 +666,12 @@ export const compileOpenApiDocument = (
                   `The querystring parameter at ${parameterAt} must declare one form, JSON or text media type in content.`,
                 );
             }
-            parameters.set(`${p.in}:${p.name}`, { parameter: p, at: parameterAt });
+            parameters.set(`${p.in}:${p.name}`, {
+              parameter: p,
+              documentation: parameterDocumentation(declaration),
+              at: parameterAt,
+            });
           }
-          // A path prefix parameter the operation declares without placing it keeps its schema.
           for (const name of prefix) {
             const key = `path:${name}`;
             if (path.includes(`{${name}}`))
@@ -592,15 +682,15 @@ export const compileOpenApiDocument = (
             if (!parameters.has(key))
               parameters.set(key, {
                 parameter: { name, in: "path", required: true, schema: { type: "string" } },
+                documentation: {},
                 at: undefined,
               });
           }
-          // Parameter schemas stay in the API dialect until the input schema is composed.
           const groups = new Map<
             string,
             { properties: Record<string, (api: ApiSchema) => Json>; required: string[] }
           >();
-          for (const { parameter: p, at: parameterAt } of parameters.values()) {
+          for (const { parameter: p, documentation, at: parameterAt } of parameters.values()) {
             const key = p.in === "header" ? "headers" : p.in;
             const group = groups.get(key) ?? { properties: {}, required: [] };
             const [mediaType, content] =
@@ -611,9 +701,10 @@ export const compileOpenApiDocument = (
               p.schema !== undefined || mediaType === undefined
                 ? `${parameterAt}/schema`
                 : mediaSchemaAt(document, `${parameterAt}`, mediaType, content);
-            // A parameter that only the path prefix declares is Executor's own Draft 2020-12.
             group.properties[p.name] =
-              parameterAt === undefined ? () => schema : (api) => api(schema, schemaAt);
+              parameterAt === undefined
+                ? () => schema
+                : (api) => ({ ...api(schema, schemaAt), ...documentation });
             if (p.required || p.in === "path") group.required.push(p.name);
             groups.set(key, group);
           }
@@ -632,14 +723,17 @@ export const compileOpenApiDocument = (
           }
           const bodyVariants: Array<(api: ApiSchema) => JsonObject> = [];
           let retainedBody: GeneratedOperation["request"]["requestBody"];
-          if (operation.requestBody) {
-            const bodyAt = declaredAt(document, resolved.requestBody, `${at}/requestBody`);
-            const request = decodeDefinition(
-              RequestBody,
-              document.resolve(operation.requestBody),
-              bodyAt,
-              "request body",
-            );
+          const bodyAt = declaredAt(document, resolved.requestBody, `${at}/requestBody`);
+          const request =
+            operation.requestBody === undefined
+              ? undefined
+              : decodeDefinition(
+                  RequestBody,
+                  document.resolve(operation.requestBody),
+                  bodyAt,
+                  "request body",
+                );
+          if (request !== undefined && Object.keys(request.content).length > 0) {
             const rawContent = record(document.resolve(record(resolved.requestBody)).content);
             const retainedContent: Record<string, (typeof RequestBody.Type.content)[string]> = {};
             for (const [contentType, content] of Object.entries(request.content)) {
@@ -652,8 +746,6 @@ export const compileOpenApiDocument = (
                 contentType,
                 rawContent[contentType],
               );
-              // The converted input already holds the body schema. Retain only the resolved
-              // multipart file shapes the runtime needs for base64 conversion.
               const retainedFiles: Record<string, JsonObject> = {};
               let inputSchema: (api: ApiSchema) => JsonObject =
                 kind === "binary"
@@ -674,7 +766,6 @@ export const compileOpenApiDocument = (
                 }
                 const form = schema;
                 const formAt = typeof declared.$ref === "string" ? declared.$ref : schemaAt;
-                // File fields take base64 input; the remaining form keeps its API constraints.
                 inputSchema = (api) => {
                   const converted = api({ ...form, properties: fields }, formAt);
                   return {
@@ -696,8 +787,6 @@ export const compileOpenApiDocument = (
               }));
             }
             retainedBody = { ...request, content: retainedContent };
-            if (!bodyVariants.length)
-              fail("request_body", "The request body declares no media types.");
             properties.body = () => ({});
             properties.contentType = () => ({
               type: "string",
@@ -707,9 +796,6 @@ export const compileOpenApiDocument = (
             if (request.required) required.push("body");
           }
           const requirements = operation.security ?? spec.security ?? fallback ?? [];
-          // An alternative naming a scheme securitySchemes does not declare can never be met. It is
-          // ignored, so it neither hides another alternative nor reaches the request. When every
-          // alternative is ignored, the operation is left out rather than made public.
           const security = requirements.filter((requirement) =>
             Object.keys(requirement).every((key) => Object.hasOwn(schemes, key)),
           );
@@ -727,8 +813,6 @@ export const compileOpenApiDocument = (
           for (const requirement of security) {
             const keys = Object.keys(requirement).sort();
             if (!keys.length) continue;
-            // Each selected account supplies one complete supported alternative.
-            // Unsupported alternatives do not hide a usable key or public alternative.
             if (!keys.every((key) => bindings.has(key))) continue;
             const parts = keys.flatMap((key) => bindings.get(key) ?? []);
             const methodName =
@@ -757,10 +841,9 @@ export const compileOpenApiDocument = (
             fail("input_schema", "Its input schema is not valid JSON.");
           }
           const outputSchema = responseSchema(document, resolved, at, method);
-          const streaming = Object.values(operation.responses ?? {}).some((response) => {
-            const content = errorContent(document, response);
-            return content !== undefined && Object.hasOwn(record(content), "text/event-stream");
-          });
+          const streaming = Object.values(operation.responses ?? {}).some((response) =>
+            offersEventStream(document, response),
+          );
           built.push({
             methods: operationMethods,
             declared: { name, method, path },
@@ -823,11 +906,6 @@ export const compileOpenApiDocument = (
           });
         }
       }
-      // Every credential-bearing operation of one app addresses an origin the app allows, so an
-      // account's key never reaches a host it did not choose. Without `allowedOrigin`, the origin
-      // most operations use is pinned; on a tie the document server's origin wins, then the first
-      // origin seen. A document server that every operation overrides is never called, so it
-      // cannot outvote them.
       const counts = new Map<string, number>();
       for (const { operation } of built) {
         const origin = new URL(operation.baseUrl).origin;
@@ -852,7 +930,6 @@ export const compileOpenApiDocument = (
         if (count > best || (count === best && origin === documentOrigin)) mostUsed = origin;
       }
       const pinnedOrigins = new Set(allowed ?? (mostUsed === undefined ? [] : [mostUsed]));
-      // Operations on a pinned origin, each with its declaration.
       const imported: {
         operation: GeneratedOperation;
         declared: (typeof built)[number]["declared"];
@@ -876,7 +953,6 @@ export const compileOpenApiDocument = (
       const operations = imported.map(({ operation }) => operation);
       if (!operations.length) {
         const left = inDefinitionOrder(skipped);
-        // When the allowed origin is no operation's, say which origins the operations use.
         if (allowed !== undefined && built.length > 0)
           throw new TemplateError({
             code: "no_supported_operations",
@@ -884,7 +960,6 @@ export const compileOpenApiDocument = (
             skipped: left,
             origins: [...counts.keys()],
           });
-        // One shared cause, such as a missing server URL, keeps its own explanation.
         const [first] = left;
         if (
           first !== undefined &&
@@ -897,9 +972,6 @@ export const compileOpenApiDocument = (
           skipped: left,
         });
       }
-      // An imported operation no account can call: it streams, or every security requirement
-      // needs a scheme Executor cannot authenticate with. When that is every operation, each one's
-      // reason is reported with the operations left out.
       const supported = (requirement: Readonly<Record<string, unknown>>) => {
         const keys = Object.keys(requirement);
         return (
@@ -973,7 +1045,6 @@ export const compileOpenApiDocument = (
         fallback,
       };
     },
-    // Expected failures stay typed; anything else is a defect in the importer, not the definition.
     catch: (error) =>
       error instanceof TemplateError
         ? Exit.fail(error)

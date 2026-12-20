@@ -1,4 +1,3 @@
-/** Persistent analytics resources. Deploy before the hosted application in the same stage. */
 import * as Alchemy from "alchemy";
 import { Random, RandomProvider } from "alchemy/Random";
 import * as Output from "alchemy/Output";
@@ -15,7 +14,6 @@ import {
   PostHogInsight,
   postHogReportProviders,
 } from "./src/infrastructure/posthog-reports.ts";
-import { retiredExperimentProvider } from "./src/infrastructure/posthog-experiment.ts";
 import { stackState } from "./src/infrastructure/state.ts";
 import { usageReports } from "./src/infrastructure/usage-reports.ts";
 import { cloudHosts } from "./src/infrastructure/stage.ts";
@@ -24,12 +22,7 @@ export default Alchemy.Stack(
   "executor-next-posthog",
   {
     providers: postHogProviderCredentials(
-      Layer.mergeAll(
-        postHogProjectProvider(),
-        postHogReportProviders(),
-        retiredExperimentProvider(),
-        RandomProvider(),
-      ),
+      Layer.mergeAll(postHogProjectProvider(), postHogReportProviders(), RandomProvider()),
     ),
     state: stackState,
   },
@@ -42,7 +35,6 @@ export default Alchemy.Stack(
     const project = yield* PostHogProject("Project", {
       organizationId,
       name: stage === "v2" ? "Executor V2" : `Executor V2 (${stage})`,
-      // Pages run on the browser origin and, for marketing, on the edge.
       appUrls: yield* cloudHosts.pipe(
         Effect.orDie,
         Effect.map((hosts) => [

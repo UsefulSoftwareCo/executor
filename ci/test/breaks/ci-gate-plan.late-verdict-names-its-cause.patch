@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/gate/report.ts b/ci/src/implementation/gate/report.ts
+--- a/ci/src/implementation/gate/report.ts
++++ b/ci/src/implementation/gate/report.ts
+@@ -314,7 +314,7 @@
+   const excessOf = (step: (typeof last.steps)[number]) =>
+     durationOf(step) - (typicalOf(step.name) ?? 0);
+   const worst = last.steps.reduce<(typeof last.steps)[number] | undefined>(
+-    (chosen, step) => (chosen === undefined || excessOf(step) > excessOf(chosen) ? step : chosen),
++    (chosen, step) => (chosen === undefined || durationOf(step) > durationOf(chosen) ? step : chosen),
+     undefined,
+   );
+   const ended = `the last job it waited for, ${last.name}, ended ${seconds(instant(last.completedAt)! - pushed)} after the push`;

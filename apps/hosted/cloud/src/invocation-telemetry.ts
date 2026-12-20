@@ -1,26 +1,42 @@
-/** Native Tail delivery records invocation totals independently of trace sampling. */
 import * as Cloudflare from "alchemy/Cloudflare";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import { InvocationTelemetry } from "./infrastructure/invocation-telemetry.ts";
-import { cloudTelemetry, telemetryBindings } from "./infrastructure/telemetry.ts";
+import {
+  cloudTelemetry,
+  platformObservability,
+  telemetryBindings,
+} from "./infrastructure/telemetry.ts";
+import { cloudHosts } from "./infrastructure/stage.ts";
 import { recordInvocations } from "./implementation/invocation-summary.ts";
+import { workerCode } from "./infrastructure/deploy-bundles.ts";
 
 export default InvocationTelemetry.make(
   Effect.gen(function* () {
     if (globalThis.__ALCHEMY_RUNTIME__) return { main: import.meta.url };
     return {
-      main: import.meta.url,
+      ...(yield* workerCode("InvocationTelemetry", import.meta.url)),
       workersDev: false,
-      compatibility: { date: "2026-09-08", flags: ["nodejs_compat"] },
-      env: yield* telemetryBindings,
-      // No tail consumer or native trace export here: the receiver must not observe itself.
+      compatibility: { date: "2026-09-08", flags: ["nodejs_compat", "no_brotli_content_encoding"] },
+      env: {
+        ...(yield* telemetryBindings("InvocationTelemetry")),
+      },
+      ...(yield* platformObservability),
     };
   }),
   Effect.gen(function* () {
     const worker = yield* Cloudflare.Worker;
+    const hosts = yield* cloudHosts.pipe(
+      Effect.map(Option.some),
+      Effect.catchCause(() =>
+        Effect.as(
+          Effect.logWarning("Invocation records name no host role: the host layout did not load"),
+          Option.none(),
+        ),
+      ),
+    );
     yield* worker.listen((event: unknown) =>
       Cloudflare.Workers.isWorkerEvent(event) && event.type === "tail"
-        ? recordInvocations(event.input)
+        ? recordInvocations(hosts, event.input)
         : undefined,
     );
     return {};

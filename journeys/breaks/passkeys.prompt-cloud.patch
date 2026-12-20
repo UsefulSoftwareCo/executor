@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/web/src/implementation/components/passkey-enrollment.tsx b/apps/hosted/cloud/web/src/implementation/components/passkey-enrollment.tsx
+index 0c1b7483e2..732e009de6 100644
+--- a/apps/hosted/cloud/web/src/implementation/components/passkey-enrollment.tsx
++++ b/apps/hosted/cloud/web/src/implementation/components/passkey-enrollment.tsx
+@@ -50,7 +50,7 @@ function Enrollment({
+     <LoginFrame title="Create a passkey">
+       <div className="space-y-6 [&>button]:w-full">
+         <p className="text-sm text-muted-foreground">
+-          Sign in faster with your fingerprint, face, or password manager.
++          Continue to set up your account.
+         </p>
+         <Button
+           className="h-10 text-base aria-disabled:cursor-not-allowed aria-disabled:opacity-50"

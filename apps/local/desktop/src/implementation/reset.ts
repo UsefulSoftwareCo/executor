@@ -1,8 +1,3 @@
-/**
- * Reset with backup: move the whole data directory aside and start fresh. Nothing is deleted.
- * The backup keeps `installation.json`, so it stays paired with its untouched OS credential entry,
- * and keeps its `keys.json` when the keys are in a file.
- */
 import { dialog, shell, type BaseWindow } from "electron";
 import { lock } from "proper-lockfile";
 import {
@@ -17,8 +12,12 @@ import {
   Semaphore,
 } from "effect";
 import { LocalCredentialService, LocalInstallation } from "@executor-js/local-server/auth";
+import { ServiceFailed, serviceLockFile } from "../../../server/src/contracts/service.ts";
+import { lockDataDirectory } from "../../../server/src/implementation/service-files.ts";
 import { BackupManifest, ResetFailed } from "../contracts/desktop.ts";
-import type { Supervisor } from "./supervisor.ts";
+import type { Connection } from "./connection.ts";
+import { recoveryTitle } from "./recovery.ts";
+import { whileHeld } from "./runtime.ts";
 
 const Collector = Schema.Struct({
   state: Schema.Literals(["starting", "running", "restarting", "stopped"]),
@@ -34,11 +33,6 @@ const running = (pid: number) => {
   }
 };
 
-/**
- * The backend's telemetry collector shares its process group, which the supervisor signals once
- * the backend has exited. Wait for it so its database handle does not follow the rename, or on
- * Windows block it.
- */
 const collectorStopped = (directory: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -65,16 +59,11 @@ const stamp = (now: DateTime.Utc) =>
     byte.toString(16).padStart(2, "0"),
   ).join("")}`;
 
-/**
- * Move `directory` to `backups/data-<stamp>-<random>` and describe it in a manifest. The backend
- * must already be stopped. Any failure before the rename leaves the data in place.
- */
 export const backupData = (options: {
   readonly directory: string;
   readonly backups: string;
   readonly appVersion: string;
   readonly platform: NodeJS.Platform;
-  /** Runs the rename while the desktop's own log holds its writes, so earlier lines move too. */
   readonly whileMoving: <A, E, R>(move: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
 }) =>
   Effect.gen(function* () {
@@ -87,21 +76,36 @@ export const backupData = (options: {
     yield* fs
       .makeDirectory(backups, { recursive: true, mode: 0o700 })
       .pipe(Effect.mapError(() => new ResetFailed({ stage: "move" })));
-    // The bootstrap lock proves no other Executor process is setting up this directory.
-    const lockfilePath = path.join(directory, ".bootstrap.lock");
-    const release = yield* Effect.tryPromise({
-      // The lock moves with the directory, so its refresh timer must not throw afterward.
-      try: () => lock(directory, { retries: 0, lockfilePath, onCompromised: () => {} }),
-      catch: () => new ResetFailed({ stage: "lock" }),
-    });
-    yield* options.whileMoving(fs.rename(directory, backup)).pipe(
-      Effect.mapError(() => new ResetFailed({ stage: "move" })),
-      Effect.ensuring(Effect.promise(() => release().catch(() => undefined))),
+    const take = (key: string, lockfilePath: string, stale: number) =>
+      Effect.acquireRelease(
+        Effect.tryPromise({
+          try: () =>
+            lock(key, {
+              realpath: false,
+              lockfilePath,
+              retries: 0,
+              stale,
+              onCompromised: () => {},
+            }),
+          catch: () => new ResetFailed({ stage: "lock" }),
+        }),
+        (release) => Effect.promise(() => release().catch(() => undefined)),
+      );
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        yield* lockDataDirectory(directory).pipe(
+          Effect.mapError(() => new ResetFailed({ stage: "lock" })),
+        );
+        yield* take(directory, path.join(directory, ".bootstrap.lock"), 10_000);
+        yield* options
+          .whileMoving(whileHeld(fs.rename(directory, backup)))
+          .pipe(Effect.mapError(() => new ResetFailed({ stage: "move" })));
+      }),
     );
-    yield* fs.remove(path.join(backup, ".bootstrap.lock"), { recursive: true }).pipe(Effect.ignore);
+    for (const held of [serviceLockFile, ".bootstrap.lock"])
+      yield* fs.remove(path.join(backup, held), { recursive: true }).pipe(Effect.ignore);
     yield* Effect.logInfo("Moved Executor data to a backup").pipe(Effect.annotateLogs({ backup }));
 
-    // The data is safe from here. A manifest or sync failure is logged but does not undo the move.
     yield* Effect.gen(function* () {
       const installation = yield* fs
         .readFileString(path.join(backup, "installation.json"))
@@ -140,7 +144,6 @@ export const backupData = (options: {
           yield* file.sync;
         }),
       );
-      // Windows does not allow opening directories as ordinary file handles.
       if (options.platform !== "win32")
         yield* Effect.forEach([backup, backups, path.dirname(directory)], (parent) =>
           Effect.scoped(Effect.flatMap(fs.open(parent), (handle) => handle.sync)),
@@ -150,22 +153,22 @@ export const backupData = (options: {
         Effect.logWarning("Could not complete the backup manifest", cause),
       ),
     );
-    // The parent's own diagnostics keep writing to the fresh directory.
     yield* fs
       .makeDirectory(path.join(directory, "diagnostics"), { recursive: true, mode: 0o700 })
       .pipe(Effect.ignore);
     return backup;
   });
 
+const startBound = "3 minutes";
+
 const failureDetail: Record<(typeof ResetFailed.Type)["stage"], string> = {
-  stop: "Executor's local server or its telemetry collector did not stop in time.",
+  stop: "Executor's background server or its telemetry collector did not stop in time.",
   lock: "Another Executor process is using the data directory. Quit it and try again.",
   move: "The data directory could not be moved. Close any program using files in it and try again.",
 };
 
-/** Confirm, stop the backend, back up the data, restart and announce the backup. Serialized. */
 export const makeResetAction = (options: {
-  readonly supervisor: Supervisor;
+  readonly connection: Connection;
   readonly directory: string;
   readonly backups: string;
   readonly appVersion: string;
@@ -187,22 +190,33 @@ export const makeResetAction = (options: {
         type: "warning",
         title: "Reset Executor data?",
         message: "Start over with fresh Executor data?",
-        detail: `Executor will stop, move all of its data to a backup folder and start again without your apps, accounts or connections. Nothing is deleted. Backups are kept in:\n\n${options.backups}\n\nSaved keys, in the OS credential store or keys.json, are kept for the backup.`,
+        detail: `Executor will stop its background server, move all of its data to a backup folder and start again without your apps, accounts or connections. The Executor CLI uses the same data. Nothing is deleted. Backups are kept in:\n\n${options.backups}\n\nSaved keys, in the OS credential store or keys.json, are kept for the backup.`,
         buttons: ["Reset and back up", "Cancel"],
         defaultId: 1,
         cancelId: 1,
       });
       if (response !== 0) return;
       yield* Effect.logInfo("Resetting Executor data");
-      const result = yield* options.supervisor.whileStopped(
-        backupData({
-          directory: options.directory,
-          backups: options.backups,
-          appVersion: options.appVersion,
-          platform: process.platform,
-          whileMoving: options.whileMoving,
-        }).pipe(Effect.provideContext(services), Effect.result),
-      );
+      const result = yield* options.connection
+        .whileStopped(
+          backupData({
+            directory: options.directory,
+            backups: options.backups,
+            appVersion: options.appVersion,
+            platform: process.platform,
+            whileMoving: options.whileMoving,
+          }).pipe(Effect.provideContext(services)),
+        )
+        .pipe(
+          Effect.mapError((error) =>
+            Schema.is(ResetFailed)(error)
+              ? error
+              : Schema.is(ServiceFailed)(error) && error.reason === "directory-in-use"
+                ? new ResetFailed({ stage: "lock" })
+                : new ResetFailed({ stage: "stop" }),
+          ),
+          Effect.result,
+        );
       if (Result.isFailure(result)) {
         yield* Effect.logError("Executor data reset failed", result.failure);
         yield* messageBox({
@@ -214,11 +228,31 @@ export const makeResetAction = (options: {
         return;
       }
       const backup = result.success;
+      const started = yield* options.connection.started.pipe(Effect.timeoutOption(startBound));
+      const kept = `If you need anything from before the reset, it is here:\n\n${backup}`;
+      const outcome = Option.match(started, {
+        onNone: () => ({
+          type: "info" as const,
+          message: "Your previous data has been backed up.",
+          detail: `${kept}\n\nExecutor is still starting with fresh data.`,
+        }),
+        onSome: (settled) =>
+          settled.kind === "ready"
+            ? {
+                type: "info" as const,
+                message: "Your previous data has been backed up.",
+                detail: `${kept}\n\nExecutor is now running with fresh data.`,
+              }
+            : {
+                type: "warning" as const,
+                message:
+                  "Your previous data has been backed up, but Executor could not start with fresh data.",
+                detail: `${kept}\n\n${recoveryTitle(settled.recovery)}${"detail" in settled.recovery ? `: ${settled.recovery.detail}` : "."}`,
+              },
+      });
       const announced = yield* messageBox({
-        type: "info",
+        ...outcome,
         title: "Executor data reset",
-        message: "Your previous data has been backed up.",
-        detail: `If you need anything from before the reset, it is here:\n\n${backup}\n\nExecutor is now running with fresh data.`,
         buttons: ["Show in folder", "OK"],
         defaultId: 1,
         cancelId: 1,

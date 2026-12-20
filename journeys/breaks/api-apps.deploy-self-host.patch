@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/apps.ts b/packages/sdk/src/implementation/apps.ts
+index 779f445b63..28f327e63d 100644
+--- a/packages/sdk/src/implementation/apps.ts
++++ b/packages/sdk/src/implementation/apps.ts
+@@ -585,7 +585,7 @@ export const makeApps = (
+             owner: input.owner,
+             name: existing?.name ?? deployName,
+             slug: appSlug(existing?.name ?? deployName),
+-            activeVersion: promote ? version.id : existing.activeVersion,
++            activeVersion: existing === undefined ? version.id : existing.activeVersion,
+             copiedFrom: existing === undefined ? copiedFrom : existing.copiedFrom,
+             createdAt: existing === undefined ? createdAt : existing.createdAt,
+           };

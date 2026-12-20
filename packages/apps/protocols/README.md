@@ -15,5 +15,4 @@ host from running the bundles of any released protocol.
 
 `gates.json` lists the differences the host may send a released protocol's
 bundles only when they declared support, and the messages a host adapter
-converts. See `notes/apps-publishing.md` in the private repository for the
-rules.
+converts. Run `bun run apps:protocols` (`scripts/check-app-protocols.ts`) to check compatibility.

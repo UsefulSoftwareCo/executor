@@ -1,0 +1,13 @@
+diff --git a/.oxlintrc.jsonc b/.oxlintrc.jsonc
+index a3540706e8..f19ac6862d 100644
+--- a/.oxlintrc.jsonc
++++ b/.oxlintrc.jsonc
+@@ -216,7 +216,7 @@
+     },
+     {
+       "files": ["**/test/**/*.test.ts"],
+-      "rules": { "test-policy/declares-what-it-verifies": "error" },
++      "rules": { "test-policy/declares-what-it-verifies": "off" },
+     },
+     {
+       // Author code, not the product's tests: the apps 2 example, template, authoring skill samples

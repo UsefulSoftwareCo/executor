@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With executor/harness-requests-on-fresh-connections off, lint passes harness code that sends requests on fetch's shared keep-alive pool."
+}

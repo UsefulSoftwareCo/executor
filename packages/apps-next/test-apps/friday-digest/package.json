@@ -1,0 +1,10 @@
+{
+  "name": "friday-digest",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@effect/ai-openai": "4.1.6",
+    "apps": "2.0.0-next.4",
+    "effect": "4.1.6"
+  }
+}

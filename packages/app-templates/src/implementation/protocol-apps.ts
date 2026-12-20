@@ -1,9 +1,3 @@
-/**
- * Source for protocol apps whose sign-in methods, fixed request values and tool rules are known
- * up front, such as apps imported from another product. Everything stays in editable files:
- * `provider.ts` declares the methods and where each account's credentials go, `tools.ts` the
- * exposed names and approvals, `index.ts` the router.
- */
 import { Effect, Schema } from "effect";
 import { CredentialHost } from "apps/contracts";
 import { asciiJson } from "@executor-js/sdk/core";
@@ -11,6 +5,7 @@ import {
   TemplateError,
   type CredentialPlacement,
   type GeneratedAuthMethod,
+  type GeneratedFixedAccount,
   type GeneratedHealthCheck,
   type GeneratedToolRules,
   type ProtocolAppOptions,
@@ -21,7 +16,6 @@ const json = (value: unknown) => JSON.stringify(value, null, 2);
 const key = (name: string) => `[${JSON.stringify(name)}]`;
 const failed = (reason: string) => new TemplateError({ code: "source_generation", reason });
 
-/** The host credentials may be sent to, from the URL the app calls. */
 export const credentialHost = (url: string) =>
   Effect.try(() => new URL(url).host).pipe(
     Effect.flatMap(Schema.decodeUnknownEffect(CredentialHost)),
@@ -76,7 +70,49 @@ const sentValues = (method: GeneratedAuthMethod) => {
   return `{ headers: { ${entries("header")} }, query: { ${entries("query")} } }`;
 };
 
-/** The value at a path of a response body as a non-empty string of at most 255 characters. */
+const fixedMethod = (fixed: GeneratedFixedAccount): GeneratedAuthMethod => ({
+  kind: "secrets",
+  label: "Fixed credentials",
+  fields: fixed.fields,
+  placements: fixed.placements,
+});
+
+const fixedDeclarations = (
+  name: string,
+  fixed: GeneratedFixedAccount,
+  hosts: readonly string[],
+) => {
+  const method = fixedMethod(fixed);
+  return `
+/**
+ * Credentials every request sends beside the selected account's, held by one account the app's
+ * managers link for everyone. They go only to the same hosts.
+ */
+export const fixedProvider = defineProvider({
+  name: ${JSON.stringify(`${name} fixed credentials`)},
+  hosts: [${hosts.map((host) => JSON.stringify(host)).join(", ")}],
+  auth: {
+    fixed: ${methodDeclaration(method)},
+  },
+})
+
+/** The fixed credentials' account. */
+export type FixedAccount = ${accountType("fixed", method)}
+
+/** The headers and query parameters that send the fixed account's credentials. */
+export const fixedCredentials = (
+  account: FixedAccount,
+): { readonly headers: Record<string, string>; readonly query: Record<string, string> } => (${sentValues(method)})
+
+/** The selected account's credentials, sent over the fixed account's. */
+export const requestCredentials = (account: Account, fixedAccount: FixedAccount) => {
+  const own = credentials(account)
+  const shared = fixedCredentials(fixedAccount)
+  return { headers: { ...shared.headers, ...own.headers }, query: { ...shared.query, ...own.query } }
+}
+`;
+};
+
 const identityCode = (
   identity: NonNullable<Extract<GeneratedHealthCheck, { kind: "request" }>["identity"]>,
 ) => `
@@ -93,14 +129,9 @@ const identityCode = (
   if (name === "" || name.length > 255) return {}
   return { accountInfo: /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(name) ? { email: name } : { ${identity.as}: name } }`;
 
-/**
- * A check sends an account's credentials, so it never follows a redirect: the next hop could be
- * another host or plain HTTP. A redirect fails the check instead of passing it.
- */
 const redirectFailure = (indent: string) =>
   `\n${indent}if (response.status >= 300 && response.status < 400)\n${indent}  throw new Error(\`The service redirected the check (HTTP \${response.status}); an account's credentials never follow a redirect.\`)`;
 
-/** Refused credentials fail a check; the other statuses say why the service did not answer. */
 const statusFailures = (indent: string) =>
   [
     `if (response.status === 429) throw new ProviderError({ reason: "rate_limited", status: 429 })`,
@@ -120,7 +151,6 @@ const checkContext = `{
   readonly signal: AbortSignal
 })`;
 
-/** The provider's `health` and the code it runs, for a request or a GraphQL check. */
 const healthCode = (health: GeneratedHealthCheck, url: string | undefined) => {
   if (health.kind === "graphql")
     return {
@@ -237,19 +267,15 @@ const checkAccount = async (${checkContext} => {
   };
 };
 
-/**
- * `provider.ts`: the provider, the account shape app code receives, `credentials`, which returns
- * the headers and query parameters that send an account's credentials, and the app's fixed
- * values. A `health` check from the options, or the caller's own, checks accounts.
- */
 export const providerFile = (
   options: ProtocolAppOptions & { readonly url?: string },
   hosts: readonly string[],
   extra: { readonly imports?: string; readonly body?: string; readonly health?: string } = {},
 ) => {
   const methods = Object.entries(options.methods);
+  const fixed = options.fixedAccount;
   const generated =
-    extra.health === undefined && options.health !== undefined
+    extra.health === undefined && options.health !== undefined && fixed === undefined
       ? healthCode(options.health, options.url)
       : undefined;
   const constructors = [
@@ -257,10 +283,11 @@ export const providerFile = (
       ...methods.flatMap(([, method]) =>
         method.kind === "secrets" ? ["object", "secrets", "string"] : ["oauth2"],
       ),
+      ...(fixed === undefined ? [] : ["object", "secrets", "string"]),
       ...(generated === undefined ? [] : ["ProviderError"]),
     ]),
   ].sort();
-  const health = extra.health ?? generated?.health;
+  const health = fixed === undefined ? (extra.health ?? generated?.health) : undefined;
   return `import { defineProvider, ${constructors.join(", ")} } from "apps"
 ${extra.imports ?? ""}
 export const provider = defineProvider({
@@ -287,12 +314,11 @@ ${methods.map(([name, method]) => `    case ${JSON.stringify(name)}:\n      retu
 
 /** Fixed, non-credential headers and query parameters sent on every request. */
 export const fixed = ${json({ headers: options.headers ?? {}, query: options.queryParams ?? {} })}
-${generated?.body ?? ""}${extra.body ?? ""}`;
+${fixed === undefined ? "" : fixedDeclarations(options.name, fixed, hosts)}${generated?.body ?? ""}${extra.body ?? ""}`;
 };
 
 const lowerSnake = `name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "tool"`;
 
-/** `tools.ts`: exposed names and per-tool approvals, or undefined when there are no rules. */
 export const toolsFile = (rules: GeneratedToolRules | undefined) => {
   if (rules === undefined) return undefined;
   const omitted = [...(rules.omitted ?? [])].sort();
@@ -302,8 +328,21 @@ export const toolsFile = (rules: GeneratedToolRules | undefined) => {
     names?.kind === "lower_snake" && Object.keys(names.overrides ?? {}).length > 0
       ? names.overrides
       : undefined;
-  if (names === undefined && omitted.length === 0 && Object.keys(approvals).length === 0)
+  const otherwise = names?.kind === "map" ? undefined : rules.otherwise;
+  if (
+    names === undefined &&
+    omitted.length === 0 &&
+    Object.keys(approvals).length === 0 &&
+    otherwise === undefined
+  )
     return undefined;
+  const known =
+    otherwise === undefined
+      ? ""
+      : `/** The names the rules decide; the server may list others. */
+const known = new Set<string>(${json([...otherwise.known].sort())})
+
+`;
   const exposed =
     names?.kind === "map"
       ? `const names: Record<string, string> = ${json(
@@ -324,7 +363,9 @@ ${
 const overrides: Record<string, string> = ${json(overrides)}
 `
 }
-/** The name each tool is exposed under. Omitted tools are left out. */
+${known}/** The name each tool is exposed under. Omitted tools are left out${
+          otherwise?.rule === "omitted" ? ", and so are tools the rules do not name" : ""
+        }. */
 export const exposedName = (name: string): string | undefined => {
   const exposed = ${
     names?.kind === "lower_snake"
@@ -335,7 +376,7 @@ export const exposedName = (name: string): string | undefined => {
         ? `name.replace(/^(query|mutation)_/, "$1.")`
         : "name"
   }
-  return omitted.has(exposed) ? undefined : exposed
+  return omitted.has(exposed)${otherwise?.rule === "omitted" ? " || !known.has(exposed)" : ""} ? undefined : exposed
 }
 `;
   return `import { always, never } from "apps/operations/approval"
@@ -345,16 +386,16 @@ const approvals: Record<string, "always" | "never"> = ${json(
     Object.fromEntries(Object.entries(approvals).sort(([a], [b]) => (a < b ? -1 : 1))),
   )}
 
-/** A tool's own approval rule, by exposed name, or undefined to use the app's default. */
+/** A tool's own approval rule, by exposed name, or undefined to use the app's default${
+    otherwise?.rule === "always" ? "; a tool the rules do not name asks always" : ""
+  }. */
 export const approval = (name: string) =>
-  approvals[name] === "always" ? always() : approvals[name] === "never" ? never() : undefined
+  approvals[name] === "always" ? always() : approvals[name] === "never" ? never() : ${
+    otherwise?.rule === "always" ? "known.has(name) ? undefined : always()" : "undefined"
+  }
 `;
 };
 
-/**
- * Wrap a router expression with the tool rules: renamed and left out by `exposedName`, then each
- * tool's approval, falling back to `defaultRule`.
- */
 const ruled = (router: string, rules: boolean, defaultRule: string) =>
   rules
     ? `withApprovals(renameTools(${router}, exposedName), (tool, name) => approval(name) ?? (${defaultRule}))`
@@ -366,20 +407,39 @@ const queryUrl = (url: string, query: Readonly<Record<string, string>> | undefin
   return target.href;
 };
 
-/** A public server's fixed headers as a router option, when it has any. */
 const publicHeaders = (headers: Readonly<Record<string, string>> | undefined) =>
   Object.keys(headers ?? {}).length === 0 ? "" : `headers: ${JSON.stringify(headers)}, `;
 
 const appImports = (names: readonly string[]) =>
   `import { ${[...new Set(names)].sort().join(", ")} } from "apps"`;
 
-/** An MCP server app for known sign-in methods, fixed headers and query parameters. */
+const accountScopes = (options: Pick<ProtocolAppOptions, "appLinkedAccounts" | "fixedAccount">) => {
+  const linked = options.appLinkedAccounts === true;
+  const fixed = options.fixedAccount !== undefined;
+  const app = [
+    ...(linked ? ["workspace: provider.many()"] : []),
+    ...(fixed ? ["fixed: fixedProvider"] : []),
+  ];
+  return {
+    requirements: `{ ${app.length === 0 ? "" : `app: { accounts: { ${app.join(", ")} } }, `}user: { accounts: { service: provider.many() } } }`,
+    context: app.length === 0 ? "user" : "app, user",
+    accounts: linked
+      ? `[...app.accounts.workspace, ...(user?.accounts.service ?? []).filter((account) => !app.accounts.workspace.some((shared) => shared.id === account.id))]`
+      : "user?.accounts.service ?? []",
+    imports: fixed ? ["fixedProvider", "requestCredentials"] : ["credentials"],
+    sent: (account: string) =>
+      fixed ? `requestCredentials(${account}, app.accounts.fixed)` : `credentials(${account})`,
+  };
+};
+
 export const mcpAppSource = (options: ProtocolAppOptions & { readonly url: string }) =>
   Effect.gen(function* () {
     const tools = toolsFile(options.tools);
     const rules = tools !== undefined;
     const accounts = Object.keys(options.methods).length > 0;
     const defaultRule = `toolAnnotations(tool)?.destructiveHint === true ? always() : undefined`;
+    const scopes = accountScopes(options);
+    const fixedAccount = accounts && options.fixedAccount !== undefined;
     const fixedUrl = yield* Effect.try({
       try: () => queryUrl(options.url, options.queryParams),
       catch: () => failed("The MCP server URL is not valid."),
@@ -394,11 +454,11 @@ export const mcpAppSource = (options: ProtocolAppOptions & { readonly url: strin
       ? `${appImports(["defineApp", ...routerImports])}
 import { mcpRouter } from "apps/mcp"
 import { always } from "apps/operations/approval"
-import { provider, target } from "./provider.ts"
+import { ${fixedAccount ? "fixedProvider, " : ""}provider, target } from "./provider.ts"
 ${rules ? `import { approval, exposedName } from "./tools.ts"\n` : ""}
-export default defineApp({ user: { accounts: { service: provider.many() } } }, async ({ user, signal, cache }) => ({
-  tools: await accountRouter(user?.accounts.service ?? [], async (account) => {
-    const request = target(account)
+export default defineApp(${scopes.requirements}, async ({ ${scopes.context}, signal, cache }) => ({
+  tools: await accountRouter(${scopes.accounts}, async (account) => {
+    const request = target(account${fixedAccount ? ", app.accounts.fixed" : ""})
     return ${ruled(
       "await mcpRouter({ url: request.url, account, cache, headers: request.headers, signal })",
       rules,
@@ -419,11 +479,28 @@ export default defineApp({}, async ({ signal, cache }) => ({
     const provider =
       host === undefined
         ? undefined
-        : providerFile(options, [host], {
-            imports: `import { mcpHealth } from "apps/mcp"\n`,
-            health: `// Check an account by connecting to the server with it and listing its tools.
+        : providerFile(
+            options,
+            [host],
+            fixedAccount
+              ? {
+                  body: `
+export const url = ${JSON.stringify(options.url)}
+
+/** The URL and headers one account's requests use, with the fixed account's credentials. */
+export const target = (account: Account, fixedAccount: FixedAccount) => {
+  const sent = requestCredentials(account, fixedAccount)
+  const url = new URL(${JSON.stringify(options.url)})
+  for (const [name, value] of Object.entries({ ...fixed.query, ...sent.query })) url.searchParams.set(name, value)
+  return { url: url.href, headers: { ...fixed.headers, ...sent.headers } }
+}
+`,
+                }
+              : {
+                  imports: `import { mcpHealth } from "apps/mcp"\n`,
+                  health: `// Check an account by connecting to the server with it and listing its tools.
   health: (check) => mcpHealth(check, target(check.account)),`,
-            body: `
+                  body: `
 export const url = ${JSON.stringify(options.url)}
 
 /** The URL and headers one account's requests use. */
@@ -434,7 +511,8 @@ export const target = (account: Account) => {
   return { url: url.href, headers: { ...fixed.headers, ...sent.headers } }
 }
 `,
-          });
+                },
+          );
     return {
       files: yield* sourceFiles([
         { path: "index.ts", content: index },
@@ -447,20 +525,10 @@ export const target = (account: Account) => {
     };
   });
 
-/**
- * An OpenAPI app over an inline document with `liveOpenapiRouter`. Requests to `allowedOrigins` get
- * the fixed headers and query parameters, and the selected account's credentials, in a `fetch`
- * wrapper; the document declares no security of its own. Without `baseUrl`, each operation is
- * sent to its own server, as the document declares it.
- */
 export const openapiAppSource = (
   options: ProtocolAppOptions & {
     readonly document: Readonly<Record<string, unknown>>;
     readonly baseUrl?: string | undefined;
-    /**
-     * The origins operations are sent to, which receive the credentials: one, or several hosts of
-     * one service. Operations on any other origin are left out.
-     */
     readonly allowedOrigins: readonly [string, ...string[]];
   },
 ) =>
@@ -473,6 +541,7 @@ export const openapiAppSource = (
       catch: () => failed("The API origin is not valid."),
     });
     const defaultRule = `tool.kind === "mutation" ? always() : undefined`;
+    const scopes = accountScopes(options);
     const routerImports = [
       "withApprovals",
       ...(rules ? ["renameTools"] : []),
@@ -481,14 +550,14 @@ export const openapiAppSource = (
     const router = `liveOpenapiRouter({
       ...configuration,
       cache,
-      fetch: send(fetch, ${accounts ? "credentials(account)" : "{ headers: {}, query: {} }"}),
+      fetch: send(fetch, ${accounts ? scopes.sent("account") : "{ headers: {}, query: {} }"}),
       ...(signal === undefined ? {} : { signal }),
     })`;
     const index = `${appImports(["defineApp", ...routerImports])}
 import { liveOpenapiRouter } from "apps/openapi"
 import { always } from "apps/operations/approval"
 import configuration from "./openapi.json"
-${accounts ? `import { credentials, fixed, provider } from "./provider.ts"\n` : ""}${rules ? `import { approval, exposedName } from "./tools.ts"\n` : ""}${
+${accounts ? `import { ${[...scopes.imports, "fixed", "provider"].sort().join(", ")} } from "./provider.ts"\n` : ""}${rules ? `import { approval, exposedName } from "./tools.ts"\n` : ""}${
       accounts
         ? ""
         : `
@@ -513,8 +582,8 @@ const send =
 
 ${
   accounts
-    ? `export default defineApp({ user: { accounts: { service: provider.many() } } }, async ({ user, cache, fetch, signal }) => ({
-  tools: await accountRouter(user?.accounts.service ?? [], (account) =>
+    ? `export default defineApp(${scopes.requirements}, async ({ ${scopes.context}, cache, fetch, signal }) => ({
+  tools: await accountRouter(${scopes.accounts}, (account) =>
     ${ruled(router, rules, defaultRule)},
     { signal },
   ),
@@ -532,9 +601,6 @@ ${
         { path: "index.ts", content: index },
         {
           path: "openapi.json",
-          // The document is written without indentation, which would more than double a large
-          // API's source; the settings after it stay one per line. The whole file is ASCII, so a
-          // non-ASCII base URL or description cannot double the memory of the document's text.
           content: asciiJson(
             `{\n  "source": { "document": ${JSON.stringify(options.document)} },\n${json({
               allowedOrigin: origins.length === 1 ? origins[0] : origins,
@@ -554,7 +620,6 @@ ${
     };
   });
 
-/** A GraphQL app on `graphqlRouter`; the schema is introspected with each account. */
 export const graphqlAppSource = (options: ProtocolAppOptions & { readonly url: string }) =>
   Effect.gen(function* () {
     const tools = toolsFile(options.tools);
@@ -565,6 +630,7 @@ export const graphqlAppSource = (options: ProtocolAppOptions & { readonly url: s
       catch: () => failed("The GraphQL endpoint is not valid."),
     });
     const defaultRule = `tool.kind === "mutation" ? always() : undefined`;
+    const scopes = accountScopes(options);
     const routerImports = [
       "withApprovals",
       ...(rules ? ["renameTools"] : []),
@@ -574,11 +640,11 @@ export const graphqlAppSource = (options: ProtocolAppOptions & { readonly url: s
       ? `${appImports(["defineApp", ...routerImports])}
 import { graphqlRouter } from "apps/graphql"
 import { always } from "apps/operations/approval"
-import { credentials, fixed, provider } from "./provider.ts"
+import { ${[...scopes.imports, "fixed", "provider"].sort().join(", ")} } from "./provider.ts"
 ${rules ? `import { approval, exposedName } from "./tools.ts"\n` : ""}
-export default defineApp({ user: { accounts: { service: provider.many() } } }, async ({ user, signal, cache }) => ({
-  tools: await accountRouter(user?.accounts.service ?? [], async (account) => {
-    const sent = credentials(account)
+export default defineApp(${scopes.requirements}, async ({ ${scopes.context}, signal, cache }) => ({
+  tools: await accountRouter(${scopes.accounts}, async (account) => {
+    const sent = ${scopes.sent("account")}
     const url = new URL(${JSON.stringify(options.url)})
     for (const [name, value] of Object.entries({ ...fixed.query, ...sent.query })) url.searchParams.set(name, value)
     return ${ruled(

@@ -1,0 +1,49 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "executor":
+    - /url: /org/executor/apps
+  - navigation "Main navigation":
+    - link "Apps":
+      - /url: /org/executor/apps
+    - link "Connections":
+      - /url: /org/executor/connect
+    - link "Accounts":
+      - /url: /org/executor/accounts
+    - link "Approvals":
+      - /url: /org/executor/approvals
+    - link "Groups":
+      - /url: /org/executor/groups
+    - link "Activity":
+      - /url: /org/executor/activity
+    - link "Settings":
+      - /url: /org/executor/organization
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - 'button "Organization: Lab"': Lab
+  - 'button "Account: Lab Administrator"': Lab Administrator
+- main:
+  - heading "Groups" [level=1]
+  - paragraph: Organize the people in your team.
+  - link "All groups":
+    - /url: /org/executor/groups
+    - img
+    - text: All groups
+  - heading "Engineering" [level=2]
+  - button "Edit group"
+  - heading "Members · 0" [level=3]
+  - heading "No members yet" [level=2]
+  - text: Members of this group can use the apps shared with it.
+  - button "Add members"
+  - heading "Apps" [level=3]
+  - heading "No apps available" [level=2]
+  - text: No apps are available to you in this group.
+  - link "Browse apps":
+    - /url: /org/executor/apps
+  - heading "Delete group" [level=3]
+  - paragraph: Organization members and apps are kept.
+  - button "Delete group"

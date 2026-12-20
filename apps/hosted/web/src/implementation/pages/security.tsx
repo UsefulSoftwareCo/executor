@@ -27,6 +27,7 @@ import {
   securityDescription,
   securityTitle,
 } from "../components/account-pending.tsx";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 export const securityErrorMessage = (cause: Cause.Cause<AccountFailed>) => {
   const error = Cause.squash(cause);
@@ -35,7 +36,6 @@ export const securityErrorMessage = (cause: Cause.Cause<AccountFailed>) => {
 const actionClass =
   "flex items-center gap-2.5 text-[12px] [&_>_button]:h-7.5 [&_>_button]:py-0 [&_>_button]:px-[12px] [&_>_button]:text-[12px] [&_>_button]:bg-transparent [&_>_button]:shadow-none max-[640px]:[&_>_button]:min-h-10";
 
-/** A readable device label from the user agent; API clients rarely send a browser one. */
 export const describeClient = (userAgent: string | null | undefined): string => {
   if (!userAgent) return "API client";
   const browser = /Edg\//.test(userAgent)
@@ -66,10 +66,6 @@ export const describeClient = (userAgent: string | null | undefined): string => 
   return system === undefined ? browser : `${browser} on ${system}`;
 };
 
-/**
- * How this person signs in. Hosts add their own sign-in sections (passkeys, password); every
- * host shows the signed-in sessions.
- */
 export function SecurityPage({ children }: { readonly children?: ReactNode }) {
   useDocumentTitle(productTitle(securityTitle));
   return (
@@ -86,7 +82,7 @@ export function SecurityPage({ children }: { readonly children?: ReactNode }) {
 function Sessions() {
   const sessions = useAtomValue(sessionsAtom);
   const retry = useAtomRefresh(sessionsAtom);
-  const revokeOthers = useAtomSet(revokeOtherSessionsAtom, { mode: "promiseExit" });
+  const revokeOthers = useSettled(useAtomSet(revokeOtherSessionsAtom, { mode: "promiseExit" }));
   const revoking = useAtomValue(revokeOtherSessionsAtom);
   const [error, setError] = useState<string>();
   if (AsyncResult.isInitial(sessions)) return <SessionsPending />;
@@ -155,7 +151,7 @@ function SessionRow({
   readonly session: SessionSummary;
   readonly current: boolean;
 }) {
-  const revoke = useAtomSet(revokeSessionAtom(session.id), { mode: "promiseExit" });
+  const revoke = useSettled(useAtomSet(revokeSessionAtom(session.id), { mode: "promiseExit" }));
   const state = useAtomValue(revokeSessionAtom(session.id));
   const [error, setError] = useState<string>();
   const client = describeClient(session.userAgent);

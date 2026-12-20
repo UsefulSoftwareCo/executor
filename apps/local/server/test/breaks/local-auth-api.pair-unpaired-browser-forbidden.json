@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If pair stops requiring a session for browser requests, an unpaired same-origin page can mint links."
+}

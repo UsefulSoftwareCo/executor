@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/self-host/scripts/image-packages.ts b/apps/hosted/self-host/scripts/image-packages.ts
+--- a/apps/hosted/self-host/scripts/image-packages.ts
++++ b/apps/hosted/self-host/scripts/image-packages.ts
+@@ -54,7 +54,7 @@
+       .slice(key.startsWith("@") || key.includes("/@") ? -2 : -1)
+       .join("/");
+     const last = key.lastIndexOf("/@") >= 0 ? key.slice(key.lastIndexOf("/@") + 1) : name;
+-    for (const keyName of new Set([name, last]))
++    for (const keyName of new Set([nameOf(entry[0])]))
+       byKeyName.set(keyName, [...(byKeyName.get(keyName) ?? []), entry]);
+   }
+   const seenWorkspaces = new Set<string>();

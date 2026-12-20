@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With executor/no-sdk-promise-import off, internal Effect code can call the external Promise SDK facade."
+}

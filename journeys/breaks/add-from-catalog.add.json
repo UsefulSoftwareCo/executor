@@ -1,0 +1,4 @@
+{
+  "fails": "setup",
+  "why": "Adding a catalog app creates it under its package name instead of the name chosen for it."
+}

@@ -1,8 +1,8 @@
-/** Publish a chosen Git snapshot; installation creates an ordinary, independently owned app. */
 import { Clock, Effect, Option, Result, Schema } from "effect";
-import type { Executor } from "../contracts/executor.ts";
+import type { AppBeforeWrite, Executor } from "../contracts/executor.ts";
 import {
   PackageManifest,
+  PublishingManifest,
   PackageName,
   Publication,
   PublicationIssue,
@@ -12,6 +12,9 @@ import {
   packageLabel,
   packageScope,
   publicPackageName,
+  publicationListing,
+  sourceListingSkills,
+  type PublicListingIcons,
   type PublicationReference,
   type Registry,
   type RegistryOptions,
@@ -19,31 +22,36 @@ import {
   type StoredPublication,
 } from "../contracts/registry.ts";
 import { JsonObject } from "../contracts/shared.ts";
+import type { AppCopySnapshot } from "../contracts/apps.ts";
 import {
   SourceFiles,
-  isPublicSourcePath,
+  appsMajorOfSource,
+  isNewFormatMajor,
+  isServedAsIsPath,
   sourceFileBytes,
   sourceText,
   type AppSourceStorage,
 } from "../contracts/source.ts";
-import type { AppCopySnapshot } from "../contracts/apps.ts";
 import type { Query } from "./database.ts";
-import { storedApp } from "./apps.ts";
+import { storedApp } from "./stored-apps.ts";
 import { initializeAppRepository } from "./initial-source.ts";
+import { listingIcon } from "./listing-icon.ts";
 import type { BlobStorage } from "../contracts/blobs.ts";
 
 const invalid = (reason: typeof PublicationIssue.Type.reason, name: string | null = null) =>
   new PublicationIssue({ reason, name });
 
-/** Parse the exact saved source that will be published without evaluating any app code. */
-const publicationSource = (files: SourceFiles) =>
+const publicationSource = <M extends PackageManifest>(
+  files: SourceFiles,
+  manifest: Schema.Codec<M, unknown>,
+) =>
   Effect.gen(function* () {
-    // Public files under ui/public/ are bounded by the source's own public limits; a listing
-    // reads them only when it is installed.
-    const code = files.filter((file) => !isPublicSourcePath(file.path));
+    const newFormat = isNewFormatMajor(appsMajorOfSource(files));
+    const code = files.filter((file) => !isServedAsIsPath(newFormat, file.path));
     if (
       code.length > 512 ||
-      code.reduce((size, file) => size + sourceFileBytes(file), 0) > 4 * 1024 * 1024
+      code.reduce((size, file) => size + sourceFileBytes(file), 0) > 4 * 1024 * 1024 ||
+      files.reduce((size, file) => size + sourceFileBytes(file), 0) > 16 * 1024 * 1024
     )
       return yield* invalid("limit");
     if (
@@ -65,18 +73,19 @@ const publicationSource = (files: SourceFiles) =>
         /^[a-z0-9][a-z0-9-]{0,62}$/.test(name) ? "unscoped-name" : "invalid-name",
         name,
       );
-    return yield* Schema.decodeUnknownEffect(PackageManifest)(document).pipe(
+    return yield* Schema.decodeUnknownEffect(manifest)(document).pipe(
       Effect.mapError(() => invalid("invalid-metadata", name)),
     );
   });
 
-/** Keep the established write error contract while previews expose the precise repair. */
 const publicationFailure = (issue: PublicationIssue): RegistryError => {
   switch (issue.reason) {
     case "forbidden-scope":
       return new RegistryError({ reason: "forbidden" });
     case "name-taken":
       return new RegistryError({ reason: "conflict" });
+    case "skill-listing-limit":
+      return new RegistryError({ reason: issue.reason, skillLimit: issue.skillLimit });
     case "limit":
     case "invalid-source":
       return new RegistryError({ reason: issue.reason });
@@ -90,20 +99,17 @@ const publicationFailure = (issue: PublicationIssue): RegistryError => {
   }
 };
 
-/** A catalog entry reads its pinned Git snapshot, independent of the editable default branch. */
 const storedRegistry = (
   storage: RegistryStorage,
   sources: AppSourceStorage,
   origin: string,
 ): Registry => {
-  /** The listing's retained source, only while it still selects this commit. */
   const selected = (name: string, commit: string) =>
     Effect.gen(function* () {
       const row = yield* storage.get(name);
       if (row.publication.commit !== commit) return yield* new RegistryError({ reason: "changed" });
       return row;
     });
-  // The retained snapshot's tree is the published commit's, so a path names only its files.
   const read = (source: StoredPublication["source"]) => (path: string) =>
     sources
       .file(source, path)
@@ -118,20 +124,36 @@ const storedRegistry = (
     origin,
     list: storage.list,
     snapshot: (name, commit) =>
-      Effect.gen(function* () {
-        const row = yield* selected(name, commit);
-        const files = yield* sources
-          .read(row.source)
-          .pipe(Effect.mapError(() => new RegistryError({ reason: "storage" })));
-        return PublicationSnapshot.make({ publication: row.publication, files });
-      }),
+      storage.snapshot !== undefined
+        ? storage.snapshot(name, commit)
+        : Effect.gen(function* () {
+            const row = yield* selected(name, commit);
+            const files = yield* sources
+              .read(row.source)
+              .pipe(Effect.mapError(() => new RegistryError({ reason: "storage" })));
+            return PublicationSnapshot.make({ publication: row.publication, files });
+          }),
     file: (name, commit, path) =>
-      selected(name, commit).pipe(Effect.flatMap((row) => read(row.source)(path))),
-    files: (name, commit) => selected(name, commit).pipe(Effect.map((row) => read(row.source))),
+      storage.file !== undefined
+        ? storage.file(name, commit, path)
+        : selected(name, commit).pipe(Effect.flatMap((row) => read(row.source)(path))),
+    files: (name, commit) =>
+      storage.file !== undefined
+        ? Effect.succeed((path: string) => storage.file!(name, commit, path))
+        : selected(name, commit).pipe(Effect.map((row) => read(row.source))),
+    icon: (name, commit) =>
+      storage.icon !== undefined
+        ? storage.icon(name, commit)
+        : selected(name, commit).pipe(
+            Effect.flatMap((row) =>
+              row.icon === undefined
+                ? Effect.fail(new RegistryError({ reason: "not-found" }))
+                : Effect.succeed(row.icon),
+            ),
+          ),
   };
 };
 
-/** Resolve reviewed public source for the shared copy operation. No app is created here. */
 export const resolvePublication = (
   registry: Registry,
   input: PublicationReference,
@@ -140,10 +162,9 @@ export const resolvePublication = (
     const snapshot = yield* registry.snapshot(input.package, input.commit);
     if (snapshot.publication.name !== input.package || snapshot.publication.commit !== input.commit)
       return yield* new RegistryError({ reason: "changed" });
-    const manifest = yield* publicationSource(snapshot.files).pipe(
+    const manifest = yield* publicationSource(snapshot.files, PackageManifest).pipe(
       Effect.mapError(publicationFailure),
     );
-    // The source keeps the name it was published under; its owner may have changed scope since.
     if (packageLabel(manifest.name) !== packageLabel(input.package))
       return yield* new RegistryError({ reason: "invalid-source" });
     return {
@@ -162,7 +183,6 @@ export const resolvePublication = (
 
 const unsupported = () => new RegistryError({ reason: "unsupported" });
 
-/** Catalog reads for every executor; publication writes only where the catalog is stored here. */
 export const makeRegistry = (
   options: RegistryOptions,
   origin: string,
@@ -173,6 +193,7 @@ export const makeRegistry = (
   readonly reads: Registry;
   readonly registry: Executor["registry"];
   readonly publications: Executor["publications"];
+  readonly listingIcons: PublicListingIcons;
 } => {
   const stored = "storage" in options ? options.storage : undefined;
   const reads: Registry =
@@ -181,6 +202,7 @@ export const makeRegistry = (
     list: (input = {}) => reads.list(input.name),
     snapshot: (input) => reads.snapshot(input.name, input.commit),
     file: (input) => reads.file(input.name, input.commit, input.path),
+    icon: (input) => reads.icon(input.name, input.commit),
   };
   if (stored === undefined)
     return {
@@ -190,11 +212,23 @@ export const makeRegistry = (
         status: () => Effect.succeed({ publishing: false, origin: reads.origin }),
         preview: () => Effect.fail(unsupported()),
         publish: () => Effect.fail(unsupported()),
+        publishChecked: () => Effect.fail(unsupported()),
         owned: () => Effect.succeed([]),
         unpublish: () => Effect.fail(unsupported()),
       },
+      listingIcons: {
+        resolveForApp: () => Effect.succeed(undefined),
+        readRevisionFile: () => Effect.fail(unsupported()),
+      },
     };
   const storage = stored;
+  const listing = (name: string) =>
+    storage.get(name).pipe(
+      Effect.map(Option.some),
+      Effect.catchTag("RegistryError", (error) =>
+        error.reason === "not-found" ? Effect.succeed(Option.none()) : Effect.fail(error),
+      ),
+    );
   const validate = (input: {
     readonly owner: Parameters<Executor["publications"]["publish"]>[0]["owner"];
     readonly namespace: string;
@@ -202,45 +236,143 @@ export const makeRegistry = (
     readonly files: SourceFiles;
   }) =>
     Effect.gen(function* () {
-      const manifest = yield* publicationSource(input.files);
-      // An owner publishes only under its current scope. Scopes are never claimed, so one the
-      // owner used before is free for its next holder.
-      if (packageScope(manifest.name) !== input.namespace)
-        return yield* new PublicationIssue({ reason: "forbidden-scope", name: manifest.name });
-      const existing = yield* storage.get(manifest.name).pipe(
-        Effect.map(Option.some),
-        Effect.catchTag("RegistryError", (error) =>
-          error.reason === "not-found" ? Effect.succeed(Option.none()) : Effect.fail(error),
-        ),
-      );
+      const manifest = yield* publicationSource(input.files, PublishingManifest);
+      const scope = packageScope(manifest.name);
+      if (scope !== input.namespace) {
+        const allowed =
+          storage.allowsScope !== undefined &&
+          (yield* storage.allowsScope(input.owner, scope).pipe(Effect.orElseSucceed(() => false)));
+        if (!allowed)
+          return yield* new PublicationIssue({ reason: "forbidden-scope", name: manifest.name });
+      }
+      const existing = yield* listing(manifest.name);
       if (Option.isSome(existing) && existing.value.app !== input.app)
         return yield* new PublicationIssue({ reason: "name-taken", name: manifest.name });
-      return manifest;
+      const skills = sourceListingSkills(input.files);
+      if (Result.isFailure(skills))
+        return yield* new PublicationIssue({
+          reason: "skill-listing-limit",
+          name: null,
+          skillLimit: skills.failure,
+        });
+      return { manifest, skills: skills.success };
     });
+  const publish = <E = never>(
+    input: Parameters<Executor["publications"]["publish"]>[0],
+    beforeWrite?: (app: AppBeforeWrite) => Effect.Effect<void, E>,
+    options?: { readonly resolvePreview?: PublicListingIcons["resolvePreview"] },
+  ) =>
+    Effect.gen(function* () {
+      const app = yield* storedApp(db, input);
+      if (beforeWrite !== undefined) yield* beforeWrite(app);
+      const files = yield* sources
+        .read({ code: app.code, commit: input.commit })
+        .pipe(Effect.mapError(() => new RegistryError({ reason: "invalid-source" })));
+      const { manifest } = yield* validate({ ...input, files }).pipe(
+        Effect.catchTag("PublicationIssue", (issue) => Effect.fail(publicationFailure(issue))),
+      );
+      const source = yield* sources
+        .retain(app.code, files, input.commit)
+        .pipe(Effect.mapError(() => new RegistryError({ reason: "storage" })));
+      const icon = yield* listingIcon(db, blobs, app.code, input.commit, files).pipe(
+        Effect.mapError(() => new RegistryError({ reason: "storage" })),
+      );
+      const preview =
+        options?.resolvePreview === undefined
+          ? undefined
+          : yield* options
+              .resolvePreview({
+                owner: app.owner,
+                app: app.id,
+                commit: input.commit,
+                files,
+              })
+              .pipe(Effect.catch(() => Effect.succeed(undefined)));
+      const title = manifest.executor?.title;
+      return yield* storage.publish(
+        {
+          name: manifest.name,
+          owner: input.owner,
+          app: app.id,
+          source,
+          ...(icon === undefined ? {} : { icon }),
+          publication: Publication.make({
+            name: manifest.name,
+            commit: input.commit,
+            description: manifest.description ?? "",
+            publishedAt: new Date(yield* Clock.currentTimeMillis).toISOString(),
+            ...(title === undefined ? {} : { title }),
+          }),
+        },
+        preview === undefined ? undefined : { preview },
+      );
+    }).pipe(Effect.withSpan("sdk.publications.publish"));
+  const listingIcons: PublicListingIcons = {
+    resolveForApp: (input) =>
+      Effect.gen(function* () {
+        const app = yield* storedApp(db, { owner: input.owner, app: input.app }).pipe(
+          Effect.mapError(() => new RegistryError({ reason: "not-found" })),
+        );
+        return yield* listingIcon(db, blobs, app.code, input.commit, input.files).pipe(
+          Effect.mapError(() => new RegistryError({ reason: "storage" })),
+        );
+      }),
+    readRevisionFile: (input) =>
+      Effect.gen(function* () {
+        const app = yield* storedApp(db, input).pipe(
+          Effect.mapError(() => new RegistryError({ reason: "not-found" })),
+        );
+        return yield* sources
+          .file({ code: app.code, commit: input.commit }, input.path)
+          .pipe(
+            Effect.mapError((error) =>
+              error.reason === "not-found"
+                ? new RegistryError({ reason: "not-found" })
+                : new RegistryError({ reason: "storage" }),
+            ),
+          );
+      }),
+  };
   return {
     reads,
     registry,
+    listingIcons,
     publications: {
       status: () => Effect.succeed({ publishing: true, origin: reads.origin }),
       preview: (input) =>
         Effect.gen(function* () {
           const app = yield* storedApp(db, input);
-          const files =
-            input.files ??
-            (yield* Effect.gen(function* () {
-              const initialized = yield* initializeAppRepository(db, sources, blobs, app);
-              const workspace = Option.isSome(initialized)
-                ? initialized.value
-                : yield* sources.workspace(app.code);
-              if (workspace === null) return yield* new RegistryError({ reason: "not-found" });
-              return workspace.files;
-            }));
+          const { files, commit } =
+            input.files === undefined
+              ? yield* Effect.gen(function* () {
+                  const initialized = yield* initializeAppRepository(db, sources, blobs, app);
+                  const workspace = Option.isSome(initialized)
+                    ? initialized.value
+                    : yield* sources.workspace(app.code);
+                  if (workspace === null) return yield* new RegistryError({ reason: "not-found" });
+                  return { files: workspace.files, commit: workspace.revision.commit };
+                })
+              : { files: input.files, commit: input.commit };
           const checked = yield* validate({ ...input, files }).pipe(Effect.result);
-          if (Result.isSuccess(checked))
-            return PublicationReadiness.make({ status: "ready", manifest: checked.success });
+          if (Result.isSuccess(checked)) {
+            const icon = yield* listingIcon(db, blobs, app.code, commit, files, 1).pipe(
+              Effect.catchTag("StorageError", () => Effect.succeed(undefined)),
+            );
+            const listed = publicationListing(files, icon, checked.success.skills);
+            const version =
+              storage.nextVersion === undefined
+                ? listed.version
+                : yield* storage
+                    .nextVersion(checked.success.manifest.name, input.owner, listed.version, commit)
+                    .pipe(Effect.catch(() => Effect.succeed(listed.version)));
+            return PublicationReadiness.make({
+              status: "ready",
+              manifest: checked.success.manifest,
+              listing: version === undefined ? listed : { ...listed, version },
+            });
+          }
           if (!Schema.is(PublicationIssue)(checked.failure))
             return yield* Effect.fail(checked.failure);
-          // A name under another scope keeps its label in the current one.
           const initial = publicPackageName(
             input.namespace,
             checked.failure.reason === "forbidden-scope" && checked.failure.name !== null
@@ -259,31 +391,12 @@ export const makeRegistry = (
             suggestedName: Option.getOrNull(suggested),
           });
         }).pipe(Effect.withSpan("sdk.publications.preview")),
-      publish: (input) =>
-        Effect.gen(function* () {
-          const app = yield* storedApp(db, input);
-          const files = yield* sources
-            .read({ code: app.code, commit: input.commit })
-            .pipe(Effect.mapError(() => new RegistryError({ reason: "invalid-source" })));
-          const manifest = yield* validate({ ...input, files }).pipe(
-            Effect.catchTag("PublicationIssue", (issue) => Effect.fail(publicationFailure(issue))),
-          );
-          const source = yield* sources
-            .retain(app.code, files, input.commit)
-            .pipe(Effect.mapError(() => new RegistryError({ reason: "storage" })));
-          return yield* storage.publish({
-            name: manifest.name,
-            owner: input.owner,
-            app: app.id,
-            source,
-            publication: Publication.make({
-              name: manifest.name,
-              commit: input.commit,
-              description: manifest.description ?? "",
-              publishedAt: new Date(yield* Clock.currentTimeMillis).toISOString(),
-            }),
-          });
-        }).pipe(Effect.withSpan("sdk.publications.publish")),
+      publish: (input) => publish(input),
+      publishChecked: <E>(
+        input: Parameters<Executor["publications"]["publish"]>[0],
+        beforeWrite: (app: AppBeforeWrite) => Effect.Effect<void, E>,
+        options?: { readonly resolvePreview?: PublicListingIcons["resolvePreview"] },
+      ) => publish(input, beforeWrite, options),
       owned: (input) => storage.owned(input.owner),
       unpublish: (input) =>
         storage.unpublish(input.owner, input.package).pipe(Effect.as({ name: input.package })),

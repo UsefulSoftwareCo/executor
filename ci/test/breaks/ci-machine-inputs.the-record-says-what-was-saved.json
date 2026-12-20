@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A record that calls a made cache saved when its save failed tells the next pull request to expect a hit it will not get."
+}

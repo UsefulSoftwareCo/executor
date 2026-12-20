@@ -1,0 +1,14 @@
+- dialog "OAuth clients":
+  - heading "OAuth clients" [level=2]
+  - paragraph: Clients members can sign in with when they connect accounts. Secrets are never shown again.
+  - list "OAuth clients":
+    - listitem:
+      - paragraph: Vault
+      - paragraph: Iv1.vault-replaced
+      - paragraph:
+        - text: <loopback>/login/oauth/access_token · Registered · Added
+        - time: <time>
+        - text: · Everyone
+      - button "Manage Vault client Iv1.vault-replaced"
+  - button "Register client"
+  - button "Close"

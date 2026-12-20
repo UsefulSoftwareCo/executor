@@ -1,0 +1,4 @@
+{
+  "fails": "member-sees",
+  "why": "An app shared with a group is still refused to a member of that group."
+}

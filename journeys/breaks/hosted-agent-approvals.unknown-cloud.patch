@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/browser-approval.tsx b/packages/ui/src/implementation/dashboard/browser-approval.tsx
+index bfbc964671..44eec709b9 100644
+--- a/packages/ui/src/implementation/dashboard/browser-approval.tsx
++++ b/packages/ui/src/implementation/dashboard/browser-approval.tsx
+@@ -101,7 +101,7 @@ export function BrowserApprovalCard({
+       ) : AsyncResult.isFailure(view) ? (
+         <>
+           <h1 className="text-[22px] font-semibold tracking-[-0.035em] leading-[1.35]">
+-            Cannot open this request
++            Review request
+           </h1>
+           <p role="alert" className="my-4 text-sm text-muted-foreground">
+             {failureMessage(view.cause)}

@@ -1,0 +1,12 @@
+diff --git a/ci/src/contracts/release-images.ts b/ci/src/contracts/release-images.ts
+--- a/ci/src/contracts/release-images.ts
++++ b/ci/src/contracts/release-images.ts
+@@ -5,7 +5,7 @@
+ 
+ export const releaseImageWorkflows = [".github/workflows/release-pipeline.yml"] as const;
+ 
+-const digest = /@sha256:[0-9a-f]{64}$/u;
++const digest = /./u;
+ 
+ export interface ImageReference {
+   readonly where: string;

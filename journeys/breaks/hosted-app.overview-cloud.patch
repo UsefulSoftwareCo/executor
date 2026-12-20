@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/app-overview.tsx b/packages/ui/src/implementation/dashboard/app-overview.tsx
+index 2e176010aa..b731845167 100644
+--- a/packages/ui/src/implementation/dashboard/app-overview.tsx
++++ b/packages/ui/src/implementation/dashboard/app-overview.tsx
+@@ -94,7 +94,7 @@ export function AppOverview({
+           {tools}
+         </section>
+         {entries}
+-        {source && (
++        {false && source && (
+           <section
+             className="flex h-60 min-w-0 flex-col overflow-hidden rounded-lg border bg-background p-5 max-[740px]:p-4"
+             aria-label="App source"

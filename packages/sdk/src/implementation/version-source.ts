@@ -1,0 +1,29 @@
+import { Effect, Option, Schema } from "effect";
+import { BlobKey, type BlobStorage } from "../contracts/blobs.ts";
+import { VersionId, StorageError } from "../contracts/shared.ts";
+import { SourceFiles } from "../contracts/source.ts";
+
+const key = (version: VersionId) => BlobKey.make(`deployments/${version}/source.json`);
+
+export const writeVersionSource = (blobs: BlobStorage, version: VersionId, files: SourceFiles) =>
+  blobs
+    .put(key(version), new TextEncoder().encode(JSON.stringify(files)))
+    .pipe(Effect.mapError(() => new StorageError()));
+
+export const findVersionSource = (blobs: BlobStorage, version: VersionId) =>
+  Effect.gen(function* () {
+    const bytes = yield* blobs.get(key(version)).pipe(Effect.mapError(() => new StorageError()));
+    if (Option.isNone(bytes)) return Option.none<SourceFiles>();
+    return Option.some(
+      yield* Schema.decodeUnknownEffect(Schema.fromJsonString(SourceFiles))(
+        new TextDecoder().decode(bytes.value),
+      ).pipe(Effect.mapError(() => new StorageError())),
+    );
+  });
+
+export const readVersionSource = (blobs: BlobStorage, version: VersionId) =>
+  findVersionSource(blobs, version).pipe(
+    Effect.flatMap((found) =>
+      Option.isSome(found) ? Effect.succeed(found.value) : Effect.fail(new StorageError()),
+    ),
+  );

@@ -1,0 +1,4 @@
+{
+  "fails": "unavailable",
+  "why": "A failed session check shows the connection prompt instead of Server unavailable and Retry."
+}

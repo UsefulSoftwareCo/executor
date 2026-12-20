@@ -8,13 +8,13 @@ import type { Cause } from "effect";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft02Icon } from "@hugeicons/core-free-icons";
 import { useState } from "react";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 import { appAtom } from "../../contracts/api.ts";
 import { deleteAppAtom } from "../../contracts/onboarding.ts";
 import { AppIcon, Empty, Failure, LoadingRows } from "../components/common.tsx";
 import { Button } from "@executor-js/ui/components/button";
 import { Link, useNavigate } from "@tanstack/react-router";
 
-/** Confirm a specific app on its own page; deletion never includes saved account credentials. */
 export function DeleteAppPage({ id }: { readonly id: AppId }) {
   return (
     <div className="page setup-page w-full shrink-0 [padding:24px_24px_48px] my-0 mx-auto max-[1000px]:[padding:20px_20px_40px] max-w-212.5 max-[740px]:[padding:18px_max(16px,_env(safe-area-inset-right))_max(32px,_env(safe-area-inset-bottom))_max(16px,_env(safe-area-inset-left))]">
@@ -36,7 +36,7 @@ export function DeleteAppPage({ id }: { readonly id: AppId }) {
 
 function DeleteAppConfirmation({ id, data }: { readonly id: AppId; readonly data: DashboardApp }) {
   const navigate = useNavigate();
-  const remove = useAtomSet(deleteAppAtom(id), { mode: "promiseExit" });
+  const remove = useSettled(useAtomSet(deleteAppAtom(id), { mode: "promiseExit" }));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<Cause.Cause<DashboardError>>();
   const { app, canDelete } = data;
@@ -59,7 +59,6 @@ function DeleteAppConfirmation({ id, data }: { readonly id: AppId; readonly data
         setError(exit.cause);
         return;
       }
-
       void navigate({ to: "/apps" });
     });
   };
@@ -76,6 +75,9 @@ function DeleteAppConfirmation({ id, data }: { readonly id: AppId; readonly data
           <h2>{app.name}</h2>
         </div>
         <p>This deletes this app. Saved accounts and other apps are kept.</p>
+        {data.format === "next" && (
+          <p>It is removed at once; its files and data are cleaned up shortly after.</p>
+        )}
         {error && <Failure cause={error} />}
         <div className="form-actions flex items-center gap-5 pt-1 text-[13px] [&_a]:text-muted-foreground max-[740px]:[&_>_a]:min-h-11 max-[740px]:[&_>_a]:inline-flex max-[740px]:[&_>_a]:items-center max-[740px]:flex-wrap max-[740px]:gap-[12px_20px]">
           <Button variant="destructive" loading={pending} onClick={confirm}>

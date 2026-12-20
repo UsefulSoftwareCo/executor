@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A journeys check that lets a browser journey prove a behavior no checkpoint shows counts the behavior as proved while nothing the journey records shows it."
+}

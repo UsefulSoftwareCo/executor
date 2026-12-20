@@ -1,0 +1,1 @@
+ALTER TABLE runs ADD COLUMN user_id TEXT;

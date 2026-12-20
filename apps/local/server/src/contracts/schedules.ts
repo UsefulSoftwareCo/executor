@@ -1,4 +1,3 @@
-/** Local schedule controls use paired dashboard access and have no hosted organization fields. */
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import {
@@ -11,6 +10,7 @@ import {
   ScheduledRunId,
   ScheduleErrors,
   ScheduleId,
+  ScheduleName,
 } from "@executor-js/sdk/core";
 import {
   BrowserApprovalView,
@@ -19,15 +19,9 @@ import {
 } from "@executor-js/mcp/browser";
 
 const app = { app: AppId };
-const copy = { ...app, name: Schema.NonEmptyString, copy: ScheduleId };
+const schedule = { ...app, name: ScheduleName };
+const copy = { ...schedule, copy: ScheduleId };
 const prefix = "/dashboard/api";
-/**
- * DashboardAccess is attached by the containing API to avoid a contract import cycle. User schedules
- * run as the local subject, which has one copy of each user declaration and runs it with the app's
- * linked accounts and the accounts linked to it. An app declaration has one schedule, without an
- * actor, which runs with the app's linked accounts only. Routes by name act on the local subject's
- * copy, or with `scope: "app"` on the app schedule; routes by copy act on one copy.
- */
 export const DashboardSchedules = HttpApiGroup.make("schedules")
   .add(
     HttpApiEndpoint.get("list", `${prefix}/apps/:app/schedules`, {
@@ -45,14 +39,10 @@ export const DashboardSchedules = HttpApiGroup.make("schedules")
   )
   .add(
     HttpApiEndpoint.patch("configure", `${prefix}/apps/:app/schedules/:name`, {
-      params: { ...app, name: Schema.NonEmptyString },
+      params: schedule,
       payload: Schema.Struct({
         enabled: Schema.Boolean,
         approvalMode: Schema.optional(ScheduleApprovalMode),
-        /**
-         * `app` configures an app declaration's one schedule, which runs without a caller with the
-         * app's linked accounts; `user`, the default, the local subject's copy of a user declaration.
-         */
         scope: Schema.optional(AccountScope),
       }),
       success: ScheduleSettings,
@@ -61,7 +51,7 @@ export const DashboardSchedules = HttpApiGroup.make("schedules")
   )
   .add(
     HttpApiEndpoint.post("runNow", `${prefix}/apps/:app/schedules/:name/run`, {
-      params: { ...app, name: Schema.NonEmptyString },
+      params: schedule,
       success: ScheduleSettings,
       error: ScheduleErrors,
     }),

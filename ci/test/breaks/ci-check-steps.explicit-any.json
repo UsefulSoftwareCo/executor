@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With no-explicit-any off, lint passes an any that silences the compiler."
+}

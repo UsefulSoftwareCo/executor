@@ -1,5 +1,6 @@
 **/node_modules
 **/dist
+**/target
 **/.git
 **/.reference
 **/.local
@@ -7,3 +8,7 @@
 **/.alchemy
 **/.wrangler
 .DS_Store
+**/test
+lab/src
+lab/test
+.lab

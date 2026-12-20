@@ -1,0 +1,15 @@
+diff --git a/apps/hosted/web/src/implementation/pages/tokens.tsx b/apps/hosted/web/src/implementation/pages/tokens.tsx
+index 9723e0011c..321da9f124 100644
+--- a/apps/hosted/web/src/implementation/pages/tokens.tsx
++++ b/apps/hosted/web/src/implementation/pages/tokens.tsx
+@@ -314,9 +314,7 @@ export function TokensPage({
+                 ...(scope === fullAccount
+                   ? {}
+                   : { metadata: { organization: OrganizationId.make(scope) } }),
+-                ...(expiry
+-                  ? { expiresIn: Math.floor((new Date(expiry).getTime() - Date.now()) / 1000) }
+-                  : {}),
++                ...({}),
+               });
+               if (Exit.isFailure(result)) {
+                 setError(errorMessage(result.cause));

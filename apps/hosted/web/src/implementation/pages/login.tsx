@@ -1,5 +1,7 @@
+import { SavedSignIns } from "../components/saved-accounts.tsx";
+export { SavedSignIns } from "../components/saved-accounts.tsx";
 import { ContinueAfterSignIn } from "../components/sign-in.tsx";
-export { ContinueAfterSignIn } from "../components/sign-in.tsx";
+export { ContinueAfterSignIn, ContinueToSetup } from "../components/sign-in.tsx";
 import { browserReturnTo } from "@executor-js/hosted-server/browser/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
@@ -10,6 +12,7 @@ import { AuthFailed, sessionAtom, signInAtom } from "../../contracts/auth.ts";
 import { Button } from "@executor-js/ui/components/button";
 import { Spinner } from "@executor-js/ui/components/spinner";
 import { productTitle, useDocumentTitle } from "@executor-js/ui/hooks/document-title";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 const callbackError = (error: unknown): string | null => {
   if (typeof error !== "string" || error === "") return null;
@@ -21,11 +24,6 @@ const callbackError = (error: unknown): string | null => {
   return "Sign-in could not be completed. Please try again.";
 };
 
-/**
- * Preserve internal return paths and render only known, safe OAuth error messages. A missing
- * return path stays missing, so the server renders the requested address instead of redirecting
- * to one with a default added.
- */
 export const loginSearch = (
   search: Record<string, unknown>,
 ): { redirect?: string; error?: string } => {
@@ -36,7 +34,6 @@ export const loginSearch = (
     : { redirect: browserReturnTo(search.redirect), ...error };
 };
 
-/** What a sign-in page receives: where to go afterwards (home when none was given). */
 export interface LoginProps {
   readonly redirect: string;
   readonly error?: string;
@@ -83,7 +80,6 @@ function GitHubIcon() {
   );
 }
 
-/** Cloud social sign-in, composed with additional cloud credentials. */
 export function LoginPage({
   redirect,
   error: callbackCode,
@@ -103,12 +99,11 @@ export function LoginPage({
   const callbackFailure = callbackError(callbackCode);
   const session = useAtomValue(sessionAtom);
   const refreshSession = useAtomRefresh(sessionAtom);
-  const signIn = useAtomSet(signInAtom, { mode: "promiseExit" });
+  const signIn = useSettled(useAtomSet(signInAtom, { mode: "promiseExit" }));
   const state = useAtomValue(signInAtom);
   const [error, setError] = useState<string | null>(null);
   const [provider, setProvider] = useState<"google" | "github" | "openai" | null>(null);
   const lastSession = AsyncResult.value(session);
-  // Keep child form fields mounted during revalidation of a signed-out session.
   const signedOut = Option.isSome(lastSession) && lastSession.value === null;
   const signedIn = AsyncResult.isSuccess(session) && !session.waiting && session.value !== null;
   if (AsyncResult.isFailure(session) && !signedOut)
@@ -140,6 +135,7 @@ export function LoginPage({
   return (
     <LoginFrame title={title} footer={footer}>
       <div className="space-y-6">
+        <SavedSignIns redirect={redirect} />
         {children}
         <div className="flex items-center gap-3 text-xs text-muted-foreground" aria-hidden="true">
           <span className="h-px flex-1 bg-border" />
@@ -201,7 +197,6 @@ export function LoginPage({
   );
 }
 
-/** Product hosts provide their own legal URLs because cloud and self-host differ. */
 export function LoginLegalFooter({
   privacyUrl,
   termsUrl,

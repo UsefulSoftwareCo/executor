@@ -2,16 +2,15 @@ import type { Node } from "@milkdown/kit/prose/model";
 import { Plugin, PluginKey } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet, type EditorView } from "@milkdown/kit/prose/view";
 import type { HighlighterCore } from "shiki/core";
-import { fenceLanguage } from "../../contracts/code-language.ts";
+import { fenceLanguage, type CodeLanguage } from "../../contracts/code-language.ts";
 import { highlightTokens } from "../../contracts/highlight.ts";
 
 const key = new PluginKey<DecorationSet>("codeBlockHighlight");
 
-/**
- * Color editor code blocks with the same tokens as the reader. Colors are decorations, so the
- * document and its Markdown stay unchanged. Blocks stay plain until the highlighter loads.
- */
-export function codeBlockHighlight(highlighter: () => HighlighterCore | undefined) {
+export function codeBlockHighlight(
+  highlighter: () => HighlighterCore | undefined,
+  loadLanguage?: (language: CodeLanguage) => void,
+) {
   const decorate = (doc: Node) => {
     const current = highlighter();
     if (current === undefined) return DecorationSet.empty;
@@ -19,6 +18,10 @@ export function codeBlockHighlight(highlighter: () => HighlighterCore | undefine
     doc.descendants((node, position) => {
       if (node.type.name !== "code_block") return true;
       const language = fenceLanguage(String(node.attrs.language));
+      if (language !== "text" && !current.getLoadedLanguages().includes(language)) {
+        loadLanguage?.(language);
+        return false;
+      }
       let from = position + 1;
       for (const line of highlightTokens(current, node.textContent, language)) {
         for (const token of line) {
@@ -33,7 +36,6 @@ export function codeBlockHighlight(highlighter: () => HighlighterCore | undefine
             );
           from = to;
         }
-        // The newline between lines.
         from += 1;
       }
       return false;
@@ -53,7 +55,6 @@ export function codeBlockHighlight(highlighter: () => HighlighterCore | undefine
   });
 }
 
-/** Recolor the document once the highlighter has loaded. */
 export function refreshCodeBlockHighlight(view: EditorView) {
   view.dispatch(view.state.tr.setMeta(key, true));
 }

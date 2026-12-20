@@ -1,0 +1,5 @@
+- main:
+  - text: executor
+  - heading "Connect to Executor" [level=1]
+  - text: This connection request could not be loaded.
+  - alert: Start again from your MCP client.

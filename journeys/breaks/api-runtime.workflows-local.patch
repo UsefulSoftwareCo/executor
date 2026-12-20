@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/workflows.ts b/packages/sdk/src/implementation/workflows.ts
+index ccea48f7bf..dfbbf37d7f 100644
+--- a/packages/sdk/src/implementation/workflows.ts
++++ b/packages/sdk/src/implementation/workflows.ts
+@@ -604,7 +604,7 @@ export const makeWorkflowRuns = (
+                   b("id", "=", row.id),
+                   b.or(b("status", "=", "queued"), b("status", "=", "running")),
+                 ),
+-              set: { status: "terminated" },
++              set: { status: row.status },
+             }),
+           );
+           yield* query(() =>

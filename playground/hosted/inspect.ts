@@ -1,4 +1,3 @@
-/** Run the same schema-checked client against either hosted runtime. */
 import { HostedApi } from "@executor-js/hosted-server/contracts";
 import { Config, Console, Effect } from "effect";
 import { FetchHttpClient } from "effect/http";
@@ -9,7 +8,7 @@ await Effect.runPromise(
     const baseUrl = yield* Config.String("HOSTED_URL");
     const client = yield* HttpApiClient.make(HostedApi, { baseUrl });
     const health = yield* client.health.get();
-    const protectedRead = yield* client.catalog.list().pipe(
+    const protectedRead = yield* client.catalog.list({ query: {} }).pipe(
       Effect.as("authorized"),
       Effect.catchTag("Unauthorized", () => Effect.succeed("sign-in required")),
     );

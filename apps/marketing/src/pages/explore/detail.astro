@@ -1,0 +1,64 @@
+---
+import RailLayout from "../../layouts/RailLayout.astro";
+import AppsDirectory, { PublishedAppLoading } from "../../components/apps-directory.tsx";
+
+const apiOrigin = import.meta.env.PUBLIC_EXECUTOR_API_ORIGIN ?? "";
+---
+
+<RailLayout
+  title="Explore — Executor"
+  description="Discover an open-source app built for Executor."
+  current="explore"
+>
+  <article
+    class="min-w-0 py-12 [overflow-x:clip] max-[1023.98px]:px-6 max-[719.98px]:px-4 max-[719.98px]:py-8"
+  >
+    <AppsDirectory client:only="react">
+      <PublishedAppLoading slot="fallback" />
+    </AppsDirectory>
+    <script is:inline define:vars={{ apiOrigin }}>
+      (() => {
+        const skeleton = document.querySelector("[data-explore-skeleton]");
+        const source = document.getElementById("__executor_listing__");
+        if (skeleton === null || source === null || !source.textContent) return;
+        let listing;
+        try {
+          listing = JSON.parse(source.textContent);
+        } catch {
+          return;
+        }
+        const lead = skeleton.querySelector("[data-skeleton-lead]");
+        if (lead !== null && typeof listing.description === "string") {
+          lead.textContent = listing.description;
+          skeleton.dataset.lead = listing.description === "" ? "none" : "text";
+        }
+        if (listing.readme == null) skeleton.dataset.readme = "none";
+        const shots = Array.isArray(listing.screenshots) ? listing.screenshots : [];
+        let previewAllowed = false;
+        if (typeof listing.previewUrl === "string") {
+          try {
+            const parsed = new URL(listing.previewUrl);
+            if (apiOrigin) {
+              previewAllowed =
+                parsed.origin === new URL(apiOrigin).origin &&
+                (parsed.protocol === "https:" || parsed.protocol === "http:");
+            } else {
+              previewAllowed = parsed.protocol === "https:";
+            }
+          } catch {}
+        }
+        if (previewAllowed) {
+          skeleton.dataset.stage = "preview";
+        } else if (shots.length > 0) {
+          skeleton.dataset.stage = "screenshots";
+          const ratio = shots[0].aspectRatio;
+          if (ratio && ratio.width > 0 && ratio.height > 0)
+            skeleton.style.setProperty("--shot-ratio", `${ratio.width} / ${ratio.height}`);
+          if (shots.length > 1) skeleton.dataset.thumbs = "";
+        } else if (Array.isArray(listing.skills) && listing.skills.length > 0) {
+          skeleton.dataset.stage = "skills";
+        }
+      })();
+    </script>
+  </article>
+</RailLayout>

@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "A pairing token that is not used up on its first exchange is accepted a second time."
+}

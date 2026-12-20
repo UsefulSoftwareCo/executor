@@ -1,0 +1,12 @@
+diff --git a/scripts/releases/apps-recorded.ts b/scripts/releases/apps-recorded.ts
+--- a/scripts/releases/apps-recorded.ts
++++ b/scripts/releases/apps-recorded.ts
+@@ -46,7 +46,7 @@
+         `Give packages/apps/package.json a higher version, run \`bun install\`, then \`${recordCommand}\`, ` +
+         "and commit both. See notes/apps-publishing.md.",
+     });
+-  if (!recording)
++  if (!recording && recorded !== undefined)
+     return yield* new AppsReleaseMismatch({
+       message:
+         `${recordFile} has no entry for apps@${version}. If this pull request gives the apps package ` +

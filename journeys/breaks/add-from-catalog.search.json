@@ -1,0 +1,4 @@
+{
+  "fails": "narrowed",
+  "why": "Search apps no longer matches an app by its name, so searching for an app by name finds nothing."
+}

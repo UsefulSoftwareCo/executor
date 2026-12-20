@@ -1,6 +1,6 @@
 import { EmptyState } from "@executor-js/ui/dashboard/empty-state";
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
-import { Avatar, AvatarFallback, AvatarImage } from "@executor-js/ui/components/avatar";
+import { MemberAvatar } from "./member-avatar.tsx";
 import { DisabledTooltip } from "@executor-js/ui/components/disabled-tooltip";
 import { Button } from "@executor-js/ui/components/button";
 import {
@@ -12,7 +12,9 @@ import {
   DialogTrigger,
 } from "@executor-js/ui/components/dialog";
 import { Input } from "@executor-js/ui/components/input";
+import { copyText } from "@executor-js/ui/lib/clipboard";
 import { Skeleton } from "@executor-js/ui/components/skeleton";
+import { useSettled, useSettling } from "@executor-js/ui/hooks/settle";
 import {
   Select,
   SelectContent,
@@ -44,7 +46,6 @@ import {
 } from "../../contracts/organization.ts";
 import { organizationError, useOrganization } from "./organization.tsx";
 
-/** The table geometry is shared by the members table and its loading skeleton. */
 const membershipPanelClass =
   "membership-panel border border-border rounded-[10px] bg-background shadow-none overflow-hidden";
 
@@ -71,35 +72,40 @@ function MembersFailure({ cause, retry }: FailureProps<OrganizationFailed | Sche
   );
 }
 
-/** A host's member limit for invitations and its call to action for raising it. */
 export interface MemberLimit {
-  /** The most accepted members the plan allows; null when it has no limit. */
   readonly limit: number | null;
   readonly upgrade: ReactNode;
 }
 
-/** Shared hosted membership view; the product's access and invitation delivery remain authoritative. */
 export function OrganizationMembers({
   emailInvitations,
   memberLimit,
 }: {
   readonly emailInvitations: boolean;
-  /** Hosts without a limit omit it; the server refuses invitations at the same limit. */
   readonly memberLimit?: MemberLimit | undefined;
 }) {
   const organization = useOrganization();
   const members = useAtomValue(membersAtom(organization.organization));
   const retry = useAtomRefresh(membersAtom(organization.organization));
   const session = useAtomValue(sessionAtom);
+  useSettling(AsyncResult.isInitial(members) || AsyncResult.isInitial(session));
   const userId = AsyncResult.isSuccess(session) ? session.value?.user.id : undefined;
-  const invite = useAtomSet(inviteAtom(organization.organization), { mode: "promiseExit" });
-  const remove = useAtomSet(removeMemberAtom(organization.organization), { mode: "promiseExit" });
-  const revoke = useAtomSet(revokeInvitationAtom(organization.organization), {
-    mode: "promiseExit",
-  });
-  const changeRole = useAtomSet(updateMemberRoleAtom(organization.organization), {
-    mode: "promiseExit",
-  });
+  const invite = useSettled(
+    useAtomSet(inviteAtom(organization.organization), { mode: "promiseExit" }),
+  );
+  const remove = useSettled(
+    useAtomSet(removeMemberAtom(organization.organization), { mode: "promiseExit" }),
+  );
+  const revoke = useSettled(
+    useAtomSet(revokeInvitationAtom(organization.organization), {
+      mode: "promiseExit",
+    }),
+  );
+  const changeRole = useSettled(
+    useAtomSet(updateMemberRoleAtom(organization.organization), {
+      mode: "promiseExit",
+    }),
+  );
   const inviting = useAtomValue(inviteAtom(organization.organization));
   const removing = useAtomValue(removeMemberAtom(organization.organization));
   const revoking = useAtomValue(revokeInvitationAtom(organization.organization));
@@ -115,7 +121,6 @@ export function OrganizationMembers({
   const loaded = Option.getOrUndefined(AsyncResult.value(members));
   const pending = loaded?.invitations.filter((invitation) => invitation.status === "pending");
   const limit = memberLimit?.limit ?? null;
-  // Accepted members are seats; pending invitations are not.
   const limitReached =
     loaded !== undefined &&
     memberLimit !== undefined &&
@@ -162,7 +167,6 @@ export function OrganizationMembers({
       setInvitationOpen(true);
     }
   };
-  // The success view stays mounted while the dialog animates closed; opening resets it.
   const closeInvitation = () => {
     setInvitationOpen(false);
     setError(null);
@@ -350,7 +354,6 @@ export function OrganizationMembers({
                               <div className="membership-person-name flex flex-wrap items-center gap-[6px_8px]">
                                 {invitation ? (
                                   <span className="membership-invitation-status py-[2px] px-[6px] border border-border rounded-[4px] text-muted-foreground text-[11px]">
-                                    {/* oxlint-disable-next-line react/purity -- expiry is compared against the render time */}
                                     {new Date(invitation.expiresAt).getTime() <= Date.now()
                                       ? "Expired invite"
                                       : "Invited"}
@@ -427,7 +430,6 @@ export function OrganizationMembers({
                                 size="sm"
                                 disabled={inviting.waiting || revoking.waiting}
                                 onClick={async () => {
-                                  // The server refuses a resend at the limit too; offer the upgrade instead.
                                   if (limitReached) {
                                     setError(null);
                                     setSent(null);
@@ -611,7 +613,6 @@ export function OrganizationMembers({
   );
 }
 
-/** Keep member labels and disabled controls visible while organization permissions load. */
 export function OrganizationMembersPending() {
   return (
     <section className="organization-members mt-6" aria-label="Organization members">
@@ -633,7 +634,6 @@ export function OrganizationMembersPending() {
   );
 }
 
-/** Placeholder widths vary per row so the loading table does not look like a grid. */
 const membershipSkeletonRows = [
   { name: "w-28", email: "w-40" },
   { name: "w-22", email: "w-32" },
@@ -642,7 +642,6 @@ const membershipSkeletonRows = [
   { name: "w-30", email: "w-42" },
 ];
 
-/** Placeholder rows keep the members table's columns and row height while it loads. */
 function MembersSkeleton() {
   return (
     <div className={membershipPanelClass} role="status" aria-label="Loading members">
@@ -688,7 +687,6 @@ function MembersSkeleton() {
   );
 }
 
-/** Shown instead of the invitation form while accepted members fill the plan. */
 function MemberLimitReached({
   organization,
   members,
@@ -726,7 +724,6 @@ interface SentInvitation {
   readonly resent: boolean;
 }
 
-/** Success view that replaces the invitation form, so a sent invitation cannot be resubmitted by accident. */
 function InvitationSent({
   sent,
   emailInvitations,
@@ -786,7 +783,7 @@ function InvitationSent({
             className="shrink-0"
             onClick={async () => {
               try {
-                await navigator.clipboard.writeText(sent.link);
+                await copyText(sent.link);
                 setCopied(true);
                 setCopyError(null);
               } catch {
@@ -813,21 +810,5 @@ function InvitationSent({
         </Button>
       </DialogFooter>
     </>
-  );
-}
-
-function MemberAvatar({ name, image }: { readonly name: string; readonly image: string | null }) {
-  const initials = name
-    .trim()
-    .split(/\s+/)
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-  return (
-    <Avatar size="sm" aria-hidden>
-      <AvatarImage src={image ?? undefined} alt="" referrerPolicy="no-referrer" />
-      <AvatarFallback>{initials || "?"}</AvatarFallback>
-    </Avatar>
   );
 }

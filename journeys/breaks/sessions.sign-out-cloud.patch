@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/contracts/account.ts b/apps/hosted/web/src/contracts/account.ts
+index 09f14f7a0c..167f00d633 100644
+--- a/apps/hosted/web/src/contracts/account.ts
++++ b/apps/hosted/web/src/contracts/account.ts
+@@ -105,7 +105,7 @@ export const sessionsAtom = acknowledgedQuery(sessionsQuery);
+ 
+ export const revokeSessionAtom = Atom.family((sessionId: string) =>
+   BrowserAtoms.fn((token: string, get) =>
+-    request("revokeSession", (options) => accountOperations(options).revokeSession(token)).pipe(
++    Effect.succeed(token).pipe(
+       Effect.tap(() =>
+         Effect.sync(() =>
+           acknowledge(get, sessionsAtom, (current) => ({

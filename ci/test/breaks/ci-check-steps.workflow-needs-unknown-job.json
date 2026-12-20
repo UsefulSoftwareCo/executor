@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A job that needs a job the workflow lacks passes, and the workflow fails only when GitHub runs it."
+}

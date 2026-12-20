@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "Terminating a run stops it in the backend but leaves its stored status, so reading the run still says queued or running."
+}

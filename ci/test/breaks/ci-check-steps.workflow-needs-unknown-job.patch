@@ -1,0 +1,12 @@
+diff --git a/scripts/check-workflows.ts b/scripts/check-workflows.ts
+--- a/scripts/check-workflows.ts
++++ b/scripts/check-workflows.ts
+@@ -86,7 +86,7 @@
+   for (const [name, job] of Object.entries(jobs)) {
+     const needs = isRecord(job) ? job.needs : undefined;
+     for (const needed of typeof needs === "string" ? [needs] : Array.isArray(needs) ? needs : [])
+-      if (typeof needed === "string" && !Object.hasOwn(jobs, needed))
++      if (typeof needed === "string" && needed === "")
+         problems.push(`${file}: job ${name} needs ${needed}, which is not a job of this workflow`);
+   }
+ }

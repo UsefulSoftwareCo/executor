@@ -1,0 +1,10 @@
+$ executor mcp --host http://<loopback>
+(an MCP client speaks to it over its standard input and output)
+→ initialize
+← no answer: the server ended before it initialized
+
+(the client closes its end of standard input)
+stderr:
+  executor mcp: Executor did not answer. Check that it is running and reachable, then retry.
+exit 0
+

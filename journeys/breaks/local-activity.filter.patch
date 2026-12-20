@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/tool-call-log.ts b/apps/local/server/src/implementation/tool-call-log.ts
+index 49562c7a80..64f2c55388 100644
+--- a/apps/local/server/src/implementation/tool-call-log.ts
++++ b/apps/local/server/src/implementation/tool-call-log.ts
+@@ -315,7 +315,7 @@ export const localToolCallReads = (
+           ? sql`${scope} and c.id = ${reference}`
+           : sql`${scope}
+             and c.started_at >= ${since}::timestamptz
+-            and (${query.app ?? null}::text is null or c.app_id = ${query.app ?? null})
++            and (${query.app ?? null}::text is null or true)
+             and (${query.tool ?? null}::text is null or c.tool = ${query.tool ?? null})
+             and (${query.status ?? null}::text is null or ${status} = ${query.status ?? null})
+             and (${query.source ?? null}::text is null or c.source = ${query.source ?? null})

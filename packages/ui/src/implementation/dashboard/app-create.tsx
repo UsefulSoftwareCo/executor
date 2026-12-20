@@ -1,4 +1,3 @@
-/** One naming and mutation lifecycle for copied apps and generated catalog apps. */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { Exit } from "effect";
@@ -7,8 +6,8 @@ import type { App } from "@executor-js/sdk";
 import type { MutationProps } from "../../contracts/dashboard.ts";
 import { Button } from "../components/button.tsx";
 import { Input } from "../components/input.tsx";
+import { useSettled } from "../hooks/settle.ts";
 
-/** Prevent duplicate submits and late navigation when the form has been left. */
 export function AppCreateForm<Input, E, A extends App = App>({
   mutation,
   Failure,
@@ -27,7 +26,7 @@ export function AppCreateForm<Input, E, A extends App = App>({
   readonly children?: ((pending: boolean) => ReactNode) | undefined;
 }) {
   const result = useAtomValue(mutation);
-  const create = useAtomSet(mutation, { mode: "promiseExit" });
+  const create = useSettled(useAtomSet(mutation, { mode: "promiseExit" }));
   const [name, setName] = useState(initialName);
   const active = useRef(true);
   const submitting = useRef(false);

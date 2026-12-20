@@ -1,0 +1,70 @@
+$ executor login
+stdout:
+  Connected to http://<loopback> as @<team-slug>: every app, approvals in browser mode.
+stderr:
+  
+  To sign in, open http://<loopback>/device?user_code=<user-code>
+  and check that it shows the code <user-code>
+  
+  Waiting for approval...
+  No system credential store is available, so the session is saved in <journey>/home/.local/state/executor/auth/<id:1>.json, readable only by you.
+exit 0
+
+$ executor call tools.notebook.record --input "{\"message\":\"Water the plants\"}"
+stdout:
+  {
+    "status": "approval-required",
+    "requestId": "<id:2>",
+    "invocation": {
+      "app": "<id:3>",
+      "owner": "organization:<organization>",
+      "version": "<id:4>",
+      "deployment": "<id:4>",
+      "tool": "record",
+      "kind": "mutation",
+      "input": {
+        "message": "Water the plants"
+      },
+      "accounts": {
+        "app": {},
+        "user": {}
+      }
+    },
+    "elicitation": {
+      "mode": "form",
+      "message": "Approve record?\n\nArguments:\n{\n  \"message\": \"Water the plants\"\n}",
+      "requestedSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    "expiresAt": "<time>",
+    "approvalUrl": "http://<loopback>/mcp/approve/<id:2>?sessionId=<id:5>&grantId=<id:6>"
+  }
+exit 0
+
+$ executor resume <id:2>
+stdout:
+  {
+    "status": "completed",
+    "execution": {
+      "ok": true,
+      "value": {
+        "path": "tools.notebook.record",
+        "ok": true,
+        "value": {
+          "saved": "Water the plants"
+        }
+      },
+      "toolCalls": [
+        {
+          "name": "tools.notebook.record",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        }
+      ]
+    },
+    "unavailableApps": []
+  }
+exit 0
+

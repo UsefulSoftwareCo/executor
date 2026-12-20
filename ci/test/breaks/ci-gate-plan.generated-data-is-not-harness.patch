@@ -1,0 +1,11 @@
+diff --git a/ci/src/contracts/gate-paths.ts b/ci/src/contracts/gate-paths.ts
+--- a/ci/src/contracts/gate-paths.ts
++++ b/ci/src/contracts/gate-paths.ts
+@@ -43,6 +43,7 @@ export const journeyHarnessPaths = [
+   "lab/",
+   "journeys/src/implementation/",
+   "journeys/src/contracts/",
++  "journeys/src/generated/",
+   "journeys/package.json",
+   "scripts/journeys.ts",
+   "vitest.journeys.config.ts",

@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/proof-comment.ts b/ci/src/implementation/proof-comment.ts
+--- a/ci/src/implementation/proof-comment.ts
++++ b/ci/src/implementation/proof-comment.ts
+@@ -370,7 +370,7 @@
+   let used = 0;
+   let fenced = false;
+   for (const line of lines.map((line) => clip(line, proofCommentBounds.lineCharacters * 4))) {
+-    if (used + line.length + 1 > room) {
++    if (used + line.length + 1 > Number.POSITIVE_INFINITY) {
+       kept.push(...(fenced ? cut : cut.slice(1)));
+       break;
+     }

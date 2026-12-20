@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/proof-reading.ts b/ci/src/contracts/proof-reading.ts
+index 90a25efb07..49cec76569 100644
+--- a/ci/src/contracts/proof-reading.ts
++++ b/ci/src/contracts/proof-reading.ts
+@@ -106,7 +106,7 @@ export const claimsOf = (diff: ContractDiff): ReadonlyArray<ClaimedBehavior> =>
+     return {
+       behavior,
+       kind: shown.kind,
+-      change: now.length === 0 ? "removed" : before.length === 0 ? "added" : "changed",
++      change: now.length === 0 ? "removed" : "added",
+       map,
+     };
+   });

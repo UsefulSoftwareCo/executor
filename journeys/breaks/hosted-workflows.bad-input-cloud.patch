@@ -1,0 +1,17 @@
+diff --git a/packages/ui/src/implementation/dashboard/workflow-actions.tsx b/packages/ui/src/implementation/dashboard/workflow-actions.tsx
+index fbcfecc0a2..00bc9baa85 100644
+--- a/packages/ui/src/implementation/dashboard/workflow-actions.tsx
++++ b/packages/ui/src/implementation/dashboard/workflow-actions.tsx
+@@ -44,10 +44,9 @@ export function WorkflowStart<E>({
+           event.preventDefault();
+           if (!editable) return;
+           const value = Schema.decodeUnknownExit(Schema.fromJsonString(Json))(input);
+-          setInvalid(Exit.isFailure(value));
+-          if (Exit.isFailure(value)) return;
++          setInvalid(false);
+           setPending(true);
+-          const result = await submit({ workflow: definition.name, input: value.value, key });
++          const result = await submit({ workflow: definition.name, input: Exit.isSuccess(value) ? value.value : {}, key });
+           setPending(false);
+           setResult(result);
+           if (Exit.isSuccess(result)) {

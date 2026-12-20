@@ -1,0 +1,58 @@
+$ executor login
+stdout:
+  Connected to http://<loopback> as @<team-slug>: every app, approvals in automatic mode.
+stderr:
+  
+  To sign in, open http://<loopback>/device?user_code=<user-code>
+  and check that it shows the code <user-code>
+  
+  Waiting for approval...
+  No system credential store is available, so the session is saved in <journey>/home/.local/state/executor/auth/<id:1>.json, readable only by you.
+exit 0
+
+$ executor apps history --app <id:2>
+stdout:
+  [
+    {
+      "commit": "<id:3>",
+      "author": "Executor",
+      "message": "Create app",
+      "timestamp": "<time>"
+    }
+  ]
+exit 0
+
+$ executor apps publish --app <id:2> --commit <id:3>
+stdout:
+  {
+    "name": "@<team-slug>.executor.community/greeter",
+    "commit": "<id:3>",
+    "description": "",
+    "publishedAt": "<time>"
+  }
+exit 0
+
+$ executor apps published
+stdout:
+  [
+    {
+      "name": "@<team-slug>.executor.community/greeter",
+      "commit": "<id:3>",
+      "description": "",
+      "publishedAt": "<time>"
+    }
+  ]
+exit 0
+
+$ executor apps unpublish --package @<team-slug>.executor.community/greeter
+stdout:
+  {
+    "name": "@<team-slug>.executor.community/greeter"
+  }
+exit 0
+
+$ executor apps published
+stdout:
+  []
+exit 0
+

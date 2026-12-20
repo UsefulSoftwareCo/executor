@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the gate job's summary is written without its budget, the worst report the suite can produce writes 47 MB into a step summary that GitHub drops past 1 MiB, and the run's own account of why it failed is lost."
+}

@@ -1,0 +1,28 @@
+# Developing Executor
+
+See [AGENTS.md](AGENTS.md) for engineering workflow and [CONTEXT.md](CONTEXT.md) for domain vocabulary.
+
+## Setup & local development
+
+```sh
+bun install
+bun run dev          # Local dashboard + server with HMR (no 1Password required)
+bun run hosted:dev   # Self-host with HMR
+bun run hosted:cloud:dev  # Cloud locally with loopback stand-ins (no credentials/network)
+```
+
+Commands that need 1Password references use `bun run with:local`, `with:cloud`, `with:cloud:dev`, or `with:self-host` against ignored `.env.*.op` files (never commit resolved secrets).
+
+## Verification
+
+```sh
+bun run format
+bun run check
+bun run test
+```
+
+On shared hosts, offload heavy runs with `bun run remote -- <command>`.
+
+## Public export
+
+Public `UsefulSoftwareCo/executor` branch `v2` is exported from `main` via `scripts/export-public.sh` (`scripts/export-public.exclude` keeps `notes/` private). Port external `v2` PRs with `Public-PR: UsefulSoftwareCo/executor#<number> <sha>`.

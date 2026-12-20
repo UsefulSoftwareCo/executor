@@ -1,0 +1,13 @@
+diff --git a/lab/src/implementation/fresh-connections.ts b/lab/src/implementation/fresh-connections.ts
+index fe32da1065..f69a96748b 100644
+--- a/lab/src/implementation/fresh-connections.ts
++++ b/lab/src/implementation/fresh-connections.ts
+@@ -2,7 +2,7 @@ import { Layer } from "effect";
+ import { FetchHttpClient } from "effect/http";
+ import { Agent } from "undici";
+ 
+-const neverReused = new Agent({ pipelining: 0 });
++const neverReused = new Agent();
+ 
+ export const freshConnectionFetch: typeof globalThis.fetch = (input, init) => {
+   const onItsOwnConnection = { ...init, dispatcher: neverReused };

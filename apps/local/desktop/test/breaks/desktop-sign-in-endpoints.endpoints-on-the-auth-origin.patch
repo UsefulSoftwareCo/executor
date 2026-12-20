@@ -1,0 +1,13 @@
+diff --git a/apps/local/desktop/src/contracts/servers.ts b/apps/local/desktop/src/contracts/servers.ts
+index 72ef846a22..e24c0da545 100644
+--- a/apps/local/desktop/src/contracts/servers.ts
++++ b/apps/local/desktop/src/contracts/servers.ts
+@@ -97,7 +97,7 @@ export const endpointsOnAuthOrigin = (
+     metadata.token_endpoint,
+     metadata.registration_endpoint,
+     ...(metadata.revocation_endpoint === undefined ? [] : [metadata.revocation_endpoint]),
+-  ].every((endpoint) => URL.parse(endpoint)?.origin === origins.auth);
++  ].every((endpoint) => URL.parse(endpoint)?.origin === origins.dashboard);
+ 
+ export const RegisteredClient = Schema.Struct({ client_id: Schema.NonEmptyString });
+ 

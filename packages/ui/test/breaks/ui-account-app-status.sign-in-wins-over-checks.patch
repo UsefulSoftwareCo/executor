@@ -1,0 +1,12 @@
+diff --git a/packages/ui/src/contracts/dashboard.ts b/packages/ui/src/contracts/dashboard.ts
+--- a/packages/ui/src/contracts/dashboard.ts
++++ b/packages/ui/src/contracts/dashboard.ts
+@@ -176,7 +176,7 @@
+   now = Date.now(),
+ ): AccountAppStatus => {
+   const warning = accountSignInWarning(account, now);
+-  if (warning !== undefined) return { kind: "sign-in", state: warning };
++  if (warning === "unavailable") return { kind: "sign-in", state: warning };
+   const health = account.health?.apps.find((entry) => entry.app === app);
+   return health === undefined || !health.checkable
+     ? { kind: "unchecked" }

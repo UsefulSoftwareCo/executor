@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If any difference of contract reads as the store being behind, a store redeployed ahead of an in-flight run is reported as behind and the run is told to redeploy it, when it should rebase."
+}

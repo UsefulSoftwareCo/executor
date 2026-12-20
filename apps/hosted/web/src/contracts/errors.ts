@@ -1,3 +1,4 @@
+import { CatalogFeedUnavailable } from "@executor-js/catalog/contracts";
 import { registryErrorMessage } from "@executor-js/ui/contracts/registry-error";
 import { mayHaveWrittenFailure } from "@executor-js/sdk";
 import type { HostedApi } from "@executor-js/hosted-server/contracts";
@@ -7,7 +8,6 @@ import type { HttpClientError } from "effect/http";
 import { outdatedPageMessage, pageOutdated } from "@executor-js/dashboard-start/build-change";
 
 type Groups = (typeof HostedApi.groups)[keyof typeof HostedApi.groups];
-/** The hosted API owns its error algebra, including membership and authentication failures. */
 export type HostedError =
   | HttpApiEndpoint.Errors<HttpApiGroup.Endpoints<Groups>>
   | HttpClientError.HttpClientError
@@ -22,8 +22,6 @@ const errorMessage = Match.type<HostedError>().pipe(
           "One of the selected groups is no longer available. Choose the current groups.",
         creator_unavailable:
           "Only me is available for apps with a current creator. Choose groups or everyone instead.",
-        personal_account:
-          "Personal accounts stay private. Connect a shared account to give your team access.",
       })[reason],
     ScheduleNotFound: () => "This schedule or run is no longer available.",
     ConnectionNotFound: () => "This connection was revoked or no longer exists.",
@@ -50,10 +48,11 @@ const errorMessage = Match.type<HostedError>().pipe(
           "Organization membership changed. Your changes were not saved. Close this form and select the current members.",
       })[reason],
     RegistryError: registryErrorMessage,
+    PackageRegistryError: ({ message }) => message,
     AppAccessDenied: () => "You do not have permission to change this app.",
     AppSlugTaken: () => "Another app name produces this address. Choose a different name.",
     AppNameTaken: () => "An app already uses this name. Choose another name.",
-    AppDeploymentChanged: () =>
+    AppVersionChanged: () =>
       "This app changed while you were editing. Reload its source and try again.",
     AppDataNotFound: () => "This data operation is no longer available. Reload the app.",
     AppDataFailed: () => "The app could not complete this data operation.",
@@ -70,12 +69,14 @@ const errorMessage = Match.type<HostedError>().pipe(
     SkillRevisionChanged: () =>
       "Skills changed. Reload the skill to read its current instructions and references.",
     AppSkillNotFound: () => "This skill file is no longer available. Reload the app's skills.",
-    DeploymentNotFound: () =>
-      "This deployment is no longer available. Reload the app and try again.",
+    VersionNotFound: () => "This version is no longer available. Reload the app and try again.",
     SkillDefinitionInvalid: ({ file }) => `Fix the skill definition in ${file} and deploy again.`,
-    DeploymentBuildFailed: () =>
+    VersionBuildFailed: () =>
       "The app could not be built. Check its source or try a different catalog entry.",
     BuildMemoryExceeded: (error) => `${error.description} ${error.recovery.action}`,
+    MarkdownUnavailable: (error) => `${error.description} ${error.recovery.action}`,
+    AppHostUnavailable: (error) =>
+      `${error.description} ${error.recovery.action} (${error.reason})`,
     CatalogImportFailed: ({ reason }) => `The app could not be imported. ${reason}`,
     AccountRequired: ({ scope }) =>
       scope === "app"
@@ -83,6 +84,8 @@ const errorMessage = Match.type<HostedError>().pipe(
         : "Link an account to load this app’s tools.",
     AccountChoiceUnsupported: () =>
       "Accounts are no longer chosen per call. Change the accounts this app uses in its Accounts tab.",
+    NewFormatAppAccounts: () =>
+      "This app is built with apps 2 or later and links its accounts on its own Accounts page.",
     RequirementMismatch: ({ reason }) =>
       reason === "provider"
         ? "This requirement uses another kind of account. Link an account of the kind it names."
@@ -91,6 +94,7 @@ const errorMessage = Match.type<HostedError>().pipe(
       "An app uses this account for everyone. Unlink it under App accounts on the app’s Accounts tab before deleting it.",
     AccountSelectionInvalid: () => "Choose accounts that match this app’s requirements.",
     AccountFieldsInvalid: () => "Check the account details and try again.",
+    ExecutorKeyRefused: (error) => `${error.description} ${error.recovery.action}`,
     AuthMethodInvalid: () =>
       "This sign-in method is no longer available. Start account setup again.",
     AccountConnectionNotFound: () =>
@@ -99,9 +103,9 @@ const errorMessage = Match.type<HostedError>().pipe(
     AccountConnectionTargetChanged: () =>
       "The app’s account setup changed. Close this form and try again.",
     AccountConnectionRefused: () =>
-      "Your access doesn’t allow connecting this account for the app. Check your access to the app and the account’s destination, then start account setup again.",
+      "Your access doesn’t allow connecting this account for the app. Check your access to the app, then start account setup again.",
+    AccountCheckRefused: (error) => error.appMessage,
     ProviderNotFound: () => "This provider is no longer available. Reload the app and try again.",
-    // An app's own account is reconnected by people who can edit the app; a caller cannot replace it.
     OAuthReconnectRequired: ({ appRequirement }) =>
       appRequirement === undefined
         ? "This account needs to sign in again."
@@ -171,6 +175,9 @@ const errorMessage = Match.type<HostedError>().pipe(
     Unauthorized: () => "Your session has ended. Sign in again.",
     Forbidden: () => "You do not have permission to make this request.",
     AuthenticationUnavailable: () => "Sign-in is unavailable. Try again shortly.",
+    NewFormatAppsOff: ({ message }) => message,
+    DeployLimitReached: ({ retryAfterSeconds }) =>
+      `This organisation has deployed as often this hour as Executor allows. Try again in ${Math.ceil(retryAfterSeconds / 60)} minutes.`,
     AppWorkflowsActive: () =>
       "Wait for this app’s workflows to finish or terminate them before deleting it.",
     AccountWorkflowsActive: () =>
@@ -184,8 +191,13 @@ const errorMessage = Match.type<HostedError>().pipe(
     WebhookFailed: () =>
       "The webhook could not run. Check its definition, settings, and connected accounts.",
     StorageError: () => "Your data could not load. Try again.",
+    ToolCallLogBusy: () =>
+      "Tool calls took too long to read. Try again, or narrow the time range, filters or search.",
     AccountNotFound: () => "This account is no longer available in this organization.",
-    CatalogUnavailable: () => "The app catalog could not be reached. Try again.",
+    CatalogUnavailable: () => {
+      const { description, recovery } = new CatalogFeedUnavailable();
+      return `${description} ${recovery.action}`;
+    },
     FeedbackUnavailable: () => "Feedback could not be sent. Try again.",
     FeedbackDisabled: ({ message }) => message,
     HttpClientError: () =>
@@ -198,11 +210,6 @@ const errorMessage = Match.type<HostedError>().pipe(
         : "The server returned an unexpected response. Reload and try again.",
   }),
 );
-/**
- * Safe copy for all expected failures. Defects never render their raw cause. A failed call that may
- * have written shows the presentation every surface shows for it, with the write warning as its
- * action, instead of the fixed copy above, which may advise another call.
- */
 export const appError = (cause: Cause.Cause<HostedError>): string =>
   Option.match(Cause.findErrorOption(cause), {
     onSome: (error) => {

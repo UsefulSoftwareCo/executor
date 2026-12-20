@@ -1,15 +1,16 @@
+import { isDeployed } from "@executor-js/sdk";
+import { useSettled, useSettling } from "../hooks/settle.ts";
 import { LocalTime } from "../components/local-time.tsx";
 import { EmptyState } from "./empty-state.tsx";
 import { AppWorkspaceLoading, SourceHistoryLoading } from "./app-loading.tsx";
 import { AppSectionHeader, AppSectionTitle } from "./app-section-header.tsx";
-/** Inspect agent-authored source and manage app deployments. */
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
 import { Option } from "effect";
 import type { ReactNode } from "react";
 import type { App } from "@executor-js/sdk";
 import type { AppSourceDisplay } from "@executor-js/app-management/contracts";
-import type { DeploymentDisplay } from "@executor-js/app-management/contracts/source-display";
+import type { VersionDisplay } from "@executor-js/app-management/contracts/source-display";
 import type { AppAcknowledgement, AppManagementProps } from "../../contracts/app-management.ts";
 import type { Query } from "../../contracts/dashboard.ts";
 import { QueryView, useDashboard } from "./context.tsx";
@@ -27,7 +28,6 @@ import {
   Clock01Icon,
 } from "@hugeicons/core-free-icons";
 
-/** Products supply metadata reconciliation and navigation; people edit skill files in the Skills view; agents author other source. */
 export function AppWorkspace<E>({
   app,
   atoms,
@@ -39,8 +39,7 @@ export function AppWorkspace<E>({
   readonly app: App;
   readonly onApp: AppAcknowledgement;
   readonly view: "source" | "history";
-  /** The active deployment, read so the toolbar can compare it with working source. */
-  readonly live?: Query<DeploymentDisplay, E> | undefined;
+  readonly live?: Query<VersionDisplay, E> | undefined;
 }) {
   return (
     <QueryView
@@ -76,10 +75,10 @@ function WorkspaceSource<E>({
   readonly source: typeof AppSourceDisplay.Type;
   readonly onApp: AppAcknowledgement;
   readonly view: "source" | "history";
-  readonly live?: Query<DeploymentDisplay, E> | undefined;
+  readonly live?: Query<VersionDisplay, E> | undefined;
 }) {
   const deployed = useAtomValue(atoms.deploy(app.id));
-  const deploy = useAtomSet(atoms.deploy(app.id), { mode: "promise" });
+  const deploy = useSettled(useAtomSet(atoms.deploy(app.id), { mode: "promise" }));
   const pending = deployed.waiting;
   return (
     <div className="source-section flex min-h-0 flex-1 flex-col [--source-sidebar-width:16rem]">
@@ -93,7 +92,7 @@ function WorkspaceSource<E>({
         <AppSectionHeader className="min-h-0 flex-wrap border-b-0 text-muted-foreground">
           <SourceHistoryLink app={app} atoms={atoms} Failure={Failure} />
           <div className="flex flex-wrap items-center gap-2">
-            {app.activeDeployment === null ? (
+            {!isDeployed(app) ? (
               <DeployStatus>Not deployed</DeployStatus>
             ) : (
               live !== undefined && (
@@ -103,7 +102,7 @@ function WorkspaceSource<E>({
             <CloneRepository source={source} />
             <DeployLatest
               source={source}
-              live={app.activeDeployment === null ? undefined : live}
+              live={!isDeployed(app) ? undefined : live}
               disabled={!source.canEdit || pending}
               onDeploy={() => {
                 void deploy({
@@ -140,10 +139,11 @@ function WorkspaceSource<E>({
     </div>
   );
 }
-/** Undefined until the live version is known; null when it was not deployed from a commit. */
-function useLiveCommit<E>(live: Query<DeploymentDisplay, E>) {
+function useLiveCommit<E>(live: Query<VersionDisplay, E>) {
+  const result = useAtomValue(live);
+  useSettling(AsyncResult.isInitial(result) || result.waiting);
   return Option.getOrUndefined(
-    Option.map(AsyncResult.value(useAtomValue(live)), (deployment) => deployment.sourceCommit),
+    Option.map(AsyncResult.value(result), (version) => version.sourceCommit),
   );
 }
 function DeployStatus({ children }: { readonly children: ReactNode }) {
@@ -161,13 +161,12 @@ function LiveStatus<E>({
 }: Pick<AppManagementProps<E>, "atoms"> & {
   readonly app: App;
   readonly source: typeof AppSourceDisplay.Type;
-  readonly live: Query<DeploymentDisplay, E>;
+  readonly live: Query<VersionDisplay, E>;
 }) {
   const commit = useLiveCommit(live);
   const history = AsyncResult.value(useAtomValue(atoms.history(app.id)));
   if (commit === undefined || commit === null) return null;
   if (commit === source.revision.commit) return <DeployStatus>Live · up to date</DeployStatus>;
-  // History is newest first, so the live commit's index counts the commits saved after it.
   const newer = Option.isSome(history)
     ? history.value.findIndex((entry) => entry.commit === commit)
     : -1;
@@ -187,7 +186,7 @@ function DeployLatest<E>({
   onDeploy,
 }: {
   readonly source: typeof AppSourceDisplay.Type;
-  readonly live: Query<DeploymentDisplay, E> | undefined;
+  readonly live: Query<VersionDisplay, E> | undefined;
   readonly disabled: boolean;
   readonly onDeploy: () => void;
 }) {
@@ -206,7 +205,7 @@ function DeployLiveLatest<E>({
   onDeploy,
 }: {
   readonly source: typeof AppSourceDisplay.Type;
-  readonly live: Query<DeploymentDisplay, E>;
+  readonly live: Query<VersionDisplay, E>;
   readonly disabled: boolean;
   readonly onDeploy: () => void;
 }) {
@@ -237,7 +236,6 @@ function CloneRepository({ source }: { readonly source: typeof AppSourceDisplay.
     </Popover>
   );
 }
-/** The host names the clone URL; Git may be served on another origin than the dashboard. */
 function CloneDetails({ source }: { readonly source: typeof AppSourceDisplay.Type }) {
   const cloneUrl = source.gitUrl;
   return (
@@ -272,7 +270,6 @@ function SourceHistoryLink<E>({
 }) {
   const { AppLink } = useDashboard();
   const history = AsyncResult.value(useAtomValue(atoms.history(app.id)));
-  // The endpoint returns recent history, not an unbounded repository-wide count.
   const label = Option.isSome(history)
     ? `${history.value.length} recent ${history.value.length === 1 ? "commit" : "commits"}`
     : "History";

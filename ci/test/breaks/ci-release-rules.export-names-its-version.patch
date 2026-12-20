@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/public-export.ts b/ci/src/contracts/public-export.ts
+index d0a740e..1f8c841 100644
+--- a/ci/src/contracts/public-export.ts
++++ b/ci/src/contracts/public-export.ts
+@@ -90,7 +90,7 @@ export const exportProblems = (entries: ReadonlyArray<ExportEntry>): ReadonlyArr
+ 
+ const topVersion = /^(\{\s*\n(?:\s*"[^"]+":[^\n]*\n)*?\s*"version":\s*")([^"]*)(")/u;
+ const lockWorkspaceVersion =
+-  /("apps\/cli":\s*\{\s*\n\s*"name":\s*"executor",\s*\n\s*"version":\s*")([^"]*)(")/u;
++  /(\{\s*\n\s*"name":\s*"[^"]+",\s*\n\s*"version":\s*")([^"]*)(")/u;
+ 
+ export interface ExportStamp {
+   readonly packageJson: string;

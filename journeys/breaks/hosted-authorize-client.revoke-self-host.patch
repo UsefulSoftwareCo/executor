@@ -1,0 +1,19 @@
+diff --git a/apps/hosted/web/src/contracts/mcp-connections.ts b/apps/hosted/web/src/contracts/mcp-connections.ts
+index cac5836ee9..6b3c3ba0f3 100644
+--- a/apps/hosted/web/src/contracts/mcp-connections.ts
++++ b/apps/hosted/web/src/contracts/mcp-connections.ts
+@@ -144,13 +144,7 @@ export const revokeMcpAgentAtom = Atom.family((organization: OrganizationReferen
+     Effect.flatMap(HostedClient, (client) =>
+       client.mcpConnections.revokeAgent({ params: { organization, agent } }),
+     ).pipe(
+-      Effect.tap(() =>
+-        Effect.sync(() =>
+-          acknowledge(get, mcpAgentsAtom(organization), (current) =>
+-            current.filter((item) => item.id !== agent),
+-          ),
+-        ),
+-      ),
++
+     ),
+   ),
+ );

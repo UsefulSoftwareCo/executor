@@ -1,0 +1,70 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "executor":
+    - /url: /org/executor/apps
+  - navigation "Main navigation":
+    - link "Apps":
+      - /url: /org/executor/apps
+    - link "Connections":
+      - /url: /org/executor/connect
+    - link "Accounts":
+      - /url: /org/executor/accounts
+    - link "Approvals":
+      - /url: /org/executor/approvals
+    - link "Groups":
+      - /url: /org/executor/groups
+    - link "Activity":
+      - /url: /org/executor/activity
+    - link "Settings":
+      - /url: /org/executor/organization
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - 'button "Organization: Lab"': Lab
+  - 'button "Account: Lab Administrator"': Lab Administrator
+- main:
+  - link "Back to apps":
+    - /url: /org/executor/apps
+    - text: Apps
+  - heading "Almanac overview" [level=1]:
+    - link "Almanac overview":
+      - /url: /org/executor/apps/<id:1>
+      - text: Almanac
+  - button "Publish" [disabled]
+  - navigation "App navigation":
+    - link "Overview":
+      - /url: /org/executor/apps/<id:1>?view=overview
+    - link "Accounts":
+      - /url: /org/executor/apps/<id:1>?view=accounts
+    - link "Tools":
+      - /url: /org/executor/apps/<id:1>?view=tools
+    - link "Skills":
+      - /url: /org/executor/apps/<id:1>?view=skills
+    - link "Workflows":
+      - /url: /org/executor/apps/<id:1>?view=workflows
+    - link "Schedules":
+      - /url: /org/executor/apps/<id:1>?view=schedules
+    - link "Webhooks":
+      - /url: /org/executor/apps/<id:1>?view=webhooks
+    - link "Source":
+      - /url: /org/executor/apps/<id:1>?view=source
+    - link "Versions":
+      - /url: /org/executor/apps/<id:1>?view=versions
+    - link "Settings":
+      - /url: /org/executor/apps/<id:1>?view=settings
+  - region "App skills":
+    - complementary:
+      - text: Skills
+      - button "New skill"
+      - navigation "Skill files":
+        - group "seasons":
+          - button "seasons Read-only" [expanded]
+          - text: 6 lines · ~34 tokens
+          - button "Instructions"
+    - text: seasons Instructions 6 lines · ~34 tokens
+    - paragraph: This skill is read-only. Ask your agent to update it.
+    - paragraph: Ask the almanac which season it is before planting.

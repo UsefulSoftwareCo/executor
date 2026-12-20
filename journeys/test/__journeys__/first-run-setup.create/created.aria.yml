@@ -1,0 +1,27 @@
+- main:
+  - 'button "Account: Ada Lovelace"': Ada Lovelace
+  - text: executor
+  - region "Connect your assistant":
+    - heading "Connect your assistant" [level=1]
+    - paragraph: Executor works inside the AI assistant you already use. Pick yours to see how to add it.
+    - group "Choose your assistant":
+      - button "Claude"
+      - button "ChatGPT"
+      - button "OpenCode"
+      - button "Claude Code"
+      - button "Codex"
+      - button "Devin"
+      - button "Grok Bot"
+      - button "Grok"
+      - button "Muse"
+      - button "Other"
+    - separator: or
+    - heading "Add the MCP server" [level=2]
+    - paragraph: Any client that supports remote MCP servers with OAuth sign-in can use this URL.
+    - code: http://<loopback>/mcp
+    - button "Copy MCP URL": Copy
+    - status:
+      - paragraph: Waiting for your assistant to connect…
+      - paragraph: Updates by itself once you approve. Already connected? Sign in again.
+    - link "Skip for now":
+      - /url: /org/executor/setup/accounts

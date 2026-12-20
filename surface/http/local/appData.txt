@@ -1,0 +1,64 @@
+# The 3 typed endpoints of the appData API group served by the local server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+POST /v1/app-data/mutate  200 Success
+POST /v1/app-data/mutate  200 application/json: unknown
+POST /v1/app-data/mutate  api middleware executor/RequestRejection
+POST /v1/app-data/mutate  body application/json.accounts?: closed object | null
+POST /v1/app-data/mutate  body application/json.accounts?|1.app: Record<string (minLength 1), Array<string (pattern "^acc_", minLength 3)>>
+POST /v1/app-data/mutate  body application/json.accounts?|1.user?: Record<string (minLength 1), Array<string (pattern "^acc_", minLength 3)>>
+POST /v1/app-data/mutate  body application/json.accounts?|1: closed object
+POST /v1/app-data/mutate  body application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /v1/app-data/mutate  body application/json.app: string (pattern "^app_[\\s\\S]+$")
+POST /v1/app-data/mutate  body application/json.deployment?: string (pattern "^dpl_[\\s\\S]+$") | null
+POST /v1/app-data/mutate  body application/json.input: unknown
+POST /v1/app-data/mutate  body application/json.name: string (minLength 1)
+POST /v1/app-data/mutate  body application/json.version?: string (pattern "^dpl_[\\s\\S]+$") | null
+POST /v1/app-data/mutate  body application/json: closed object
+POST /v1/app-data/mutate  endpoint appData.mutate
+POST /v1/app-data/mutate  error 400: AccountChoiceUnsupported | RequestInvalid
+POST /v1/app-data/mutate  error 404: AccountNotFound | AppDataNotFound | AppNotFound | VersionNotFound
+POST /v1/app-data/mutate  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired
+POST /v1/app-data/mutate  error 422: AccountSelectionInvalid | AppDataFailed
+POST /v1/app-data/mutate  error 500: CredentialsError | StorageError
+POST /v1/app-data/mutate  error 502: OAuthRenewalFailed
+POST /v1/app-data/query  200 Success
+POST /v1/app-data/query  200 application/json: unknown
+POST /v1/app-data/query  api middleware executor/RequestRejection
+POST /v1/app-data/query  body application/json.accounts?: closed object | null
+POST /v1/app-data/query  body application/json.accounts?|1.app: Record<string (minLength 1), Array<string (pattern "^acc_", minLength 3)>>
+POST /v1/app-data/query  body application/json.accounts?|1.user?: Record<string (minLength 1), Array<string (pattern "^acc_", minLength 3)>>
+POST /v1/app-data/query  body application/json.accounts?|1: closed object
+POST /v1/app-data/query  body application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /v1/app-data/query  body application/json.app: string (pattern "^app_[\\s\\S]+$")
+POST /v1/app-data/query  body application/json.deployment?: string (pattern "^dpl_[\\s\\S]+$") | null
+POST /v1/app-data/query  body application/json.input: unknown
+POST /v1/app-data/query  body application/json.name: string (minLength 1)
+POST /v1/app-data/query  body application/json.version?: string (pattern "^dpl_[\\s\\S]+$") | null
+POST /v1/app-data/query  body application/json: closed object
+POST /v1/app-data/query  endpoint appData.query
+POST /v1/app-data/query  error 400: AccountChoiceUnsupported | RequestInvalid
+POST /v1/app-data/query  error 404: AccountNotFound | AppDataNotFound | AppNotFound | VersionNotFound
+POST /v1/app-data/query  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired
+POST /v1/app-data/query  error 422: AccountSelectionInvalid | AppDataFailed
+POST /v1/app-data/query  error 500: CredentialsError | StorageError
+POST /v1/app-data/query  error 502: OAuthRenewalFailed
+POST /v1/app-data/subscribe  200 Success
+POST /v1/app-data/subscribe  200 text/event-stream.data: string (contentMediaType "application/json")
+POST /v1/app-data/subscribe  200 text/event-stream.event: string
+POST /v1/app-data/subscribe  200 text/event-stream.id?: string | null
+POST /v1/app-data/subscribe  200 text/event-stream: closed object
+POST /v1/app-data/subscribe  api middleware executor/RequestRejection
+POST /v1/app-data/subscribe  body application/json.accounts?: closed object | null
+POST /v1/app-data/subscribe  body application/json.accounts?|1.app: Record<string (minLength 1), Array<string (pattern "^acc_", minLength 3)>>
+POST /v1/app-data/subscribe  body application/json.accounts?|1.user?: Record<string (minLength 1), Array<string (pattern "^acc_", minLength 3)>>
+POST /v1/app-data/subscribe  body application/json.accounts?|1: closed object
+POST /v1/app-data/subscribe  body application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /v1/app-data/subscribe  body application/json.app: string (pattern "^app_[\\s\\S]+$")
+POST /v1/app-data/subscribe  body application/json.deployment?: string (pattern "^dpl_[\\s\\S]+$") | null
+POST /v1/app-data/subscribe  body application/json.input: unknown
+POST /v1/app-data/subscribe  body application/json.name: string (minLength 1)
+POST /v1/app-data/subscribe  body application/json.version?: string (pattern "^dpl_[\\s\\S]+$") | null
+POST /v1/app-data/subscribe  body application/json: closed object
+POST /v1/app-data/subscribe  endpoint appData.subscribe
+POST /v1/app-data/subscribe  error 400: RequestInvalid

@@ -1,0 +1,4 @@
+{
+  "fails": "prompt",
+  "why": "The From scratch prompt no longer points the agent at the executor and app-authoring skills."
+}

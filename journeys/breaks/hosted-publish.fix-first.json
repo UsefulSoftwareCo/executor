@@ -1,0 +1,4 @@
+{
+  "fails": "fix",
+  "why": "An app with no package name is told to check its package details instead of to add a name."
+}

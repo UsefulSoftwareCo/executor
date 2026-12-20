@@ -1,0 +1,14 @@
+$ executor serve
+(runs until stopped with Ctrl+C; its log on stderr is not shown)
+stdout:
+  Executor: http://<loopback>
+  MCP: http://<loopback>/mcp
+  Connect (one use, expires in 5 minutes):
+  http://<loopback>/#pair=<id:1>
+exit 130
+
+$ executor service status
+stdout:
+  stopped
+exit 0
+

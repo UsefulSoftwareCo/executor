@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/release-rules.ts b/ci/src/contracts/release-rules.ts
+index 09ffbacef7..1d490c4ad8 100644
+--- a/ci/src/contracts/release-rules.ts
++++ b/ci/src/contracts/release-rules.ts
+@@ -17,8 +17,6 @@ export const storePermissionProblems = (
+       `repository owner id ${claims.repository_owner_id} may not use the product store`,
+     );
+   if (wanted === "read" || problems.length > 0) return problems;
+-  if (claims.event_name === "pull_request" || claims.event_name === "pull_request_target")
+-    problems.push(`a ${claims.event_name} run may only read products`);
+   if (!policy.writeRefs.some((ref) => ref === claims.ref))
+     problems.push(`a run on ${claims.ref} may only read products`);
+   const workflow = policy.writeWorkflows.find(

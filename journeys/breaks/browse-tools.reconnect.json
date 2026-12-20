@@ -1,0 +1,4 @@
+{
+  "fails": "needs-reconnect",
+  "why": "An account whose credentials the service refused no longer stops the Tools tab, so it lists the app's tools with no way to reconnect."
+}

@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/contracts/schedules.ts b/apps/hosted/server/src/contracts/schedules.ts
+--- a/apps/hosted/server/src/contracts/schedules.ts
++++ b/apps/hosted/server/src/contracts/schedules.ts
+@@ -34,7 +34,7 @@
+ ) {}
+ const organization = { organization: OrganizationReference };
+ const app = { ...organization, app: AppId };
+-const schedule = { ...app, name: ScheduleName };
++const schedule = { ...app, name: Schema.NonEmptyString };
+ const copy = { ...schedule, copy: ScheduleId };
+ const prefix = "/api/organizations/:organization";
+ const errors = [...ScheduleErrors, OrganizationForbidden, Forbidden] as const;

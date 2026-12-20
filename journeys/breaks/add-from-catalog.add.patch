@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/catalog.tsx b/packages/ui/src/implementation/dashboard/catalog.tsx
+index bdcf14e6d1..e517dae60c 100644
+--- a/packages/ui/src/implementation/dashboard/catalog.tsx
++++ b/packages/ui/src/implementation/dashboard/catalog.tsx
+@@ -242,7 +242,7 @@ export function CatalogPage<E, IE>({
+                       className="min-w-21"
+                       aria-label={`Add ${entry.name}`}
+                       disabled={adding.has(entry.id)}
+-                      onClick={() => void add(entry, entry.name)}
++                      onClick={() => void add(entry, entry.package)}
+                     >
+                       {adding.has(entry.id) ? "Adding…" : "Add"}
+                     </Button>

@@ -1,0 +1,19 @@
+diff --git a/packages/sdk/src/implementation/connection-state.ts b/packages/sdk/src/implementation/connection-state.ts
+index 892faab2eb..de4638cfe4 100644
+--- a/packages/sdk/src/implementation/connection-state.ts
++++ b/packages/sdk/src/implementation/connection-state.ts
+@@ -137,14 +137,6 @@ export const finishConnection = (
+   check?: AccountCheckWarning | undefined,
+ ) =>
+   Effect.gen(function* () {
+-    yield* applyConnectionTarget(
+-      db,
+-      claimed.id,
+-      claimed.target,
+-      claimed.provider,
+-      account,
+-      lifecycle,
+-    );
+     yield* query(() =>
+       db.updateMany("accountConnections", {
+         where: (b) => b("id", "=", claimed.id),

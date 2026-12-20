@@ -3,6 +3,7 @@ import { SqlClient } from "effect/sql";
 import { fumadb } from "fumadb-effect";
 import { column, idColumn, schema, table } from "fumadb-effect/schema";
 import { sqlAdapter } from "fumadb-effect/sql";
+import { invitingRoles } from "@executor-js/hosted-server";
 import {
   CompanyProfile,
   OnboardingReady,
@@ -23,8 +24,6 @@ const EntryState = Schema.Struct({
   provisioned: Schema.Boolean,
 });
 
-// Query mappings only. Better Auth owns its table; the cloud migration owns the
-// existing company table. Reading these mappings does not run either migrator.
 const onboardingSchema = schema({
   version: "1.0.0",
   tables: {
@@ -48,7 +47,6 @@ const onboardingSchema = schema({
 });
 const storage = fumadb({ namespace: "cloud-onboarding", schemas: [onboardingSchema] });
 
-/** Typed reads and cache writes; PostgreSQL-specific locking and batching stay at this boundary. */
 export const makeOnboardingStore = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const provide = <A, E>(operation: Effect.Effect<A, E, SqlClient.SqlClient>) =>
@@ -63,8 +61,6 @@ export const makeOnboardingStore = Effect.gen(function* () {
       Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(User))),
       Effect.map((rows) => rows[0]),
     );
-  // This statement must follow the user lock so a waiting request sees the
-  // previous transaction's committed membership under READ COMMITTED.
   const state = (id: string, email: string) =>
     sql`select
     coalesce((select jsonb_agg(jsonb_build_object(
@@ -72,8 +68,11 @@ export const makeOnboardingStore = Effect.gen(function* () {
     ) order by o."createdAt", o.id) from organization o join member m on m."organizationId" = o.id
       where m."userId" = ${id}
         and not exists (select 1 from hosted_organization_removal r where r.organization_id = o.id)), '[]'::jsonb) as organizations,
-    (select id from invitation where lower(email) = lower(${email}) and status = 'pending'
-      and "expiresAt" > now() order by "expiresAt", id limit 1) as invitation,
+    (select i.id from invitation i where lower(i.email) = lower(${email}) and i.status = 'pending'
+      and i."expiresAt" > now()
+      and exists (select 1 from member im where im."userId" = i."inviterId"
+        and im."organizationId" = i."organizationId" and im.role in ${sql.in(invitingRoles)})
+      order by i."expiresAt", i.id limit 1) as invitation,
     (exists(select 1 from cloud_organization_setup where user_id = ${id})
       or exists(select 1 from invitation where lower(email) = lower(${email}) and status = 'accepted')) as provisioned
   `.pipe(
@@ -87,8 +86,6 @@ export const makeOnboardingStore = Effect.gen(function* () {
     Effect.gen(function* () {
       const id = yield* Effect.sync(() => crypto.randomUUID());
       const memberId = yield* Effect.sync(() => crypto.randomUUID());
-      // No preflight slug read: the unique constraint arbitrates concurrent names.
-      // A collision writes none of the three records, allowing a suffix retry.
       return yield* sql`with created as (
       insert into organization (id, name, slug, logo, "createdAt")
         values (${id}, ${details.name}, ${slug}, ${details.logo}, now())
@@ -97,8 +94,8 @@ export const makeOnboardingStore = Effect.gen(function* () {
       insert into member (id, "organizationId", "userId", role, "createdAt")
         select ${memberId}, created.id, ${userId}, 'owner', now() from created returning "organizationId"
     ), setup as (
-      insert into cloud_organization_setup (user_id, organization_id, domain, applied)
-        select ${userId}, owner."organizationId", null, true from owner returning organization_id
+      insert into cloud_organization_setup (user_id, organization_id)
+        select ${userId}, owner."organizationId" from owner returning organization_id
     ) select created.id, created.name, created.slug, created.logo
       from created join setup on setup.organization_id = created.id
     `.pipe(Effect.flatMap(Schema.decodeUnknownEffect(OnboardingReady.fields.organizations)));
@@ -147,19 +144,8 @@ export const makeOnboardingStore = Effect.gen(function* () {
         rows[0] ? Effect.succeed(rows[0].allowed) : Effect.fail(new OnboardingUnavailable()),
       ),
     );
-  /** Whether the user set up a team through onboarding, which runs the v1 check first. */
-  const setUpTeam = (userId: string) =>
-    sql`select exists(select 1 from cloud_organization_setup where user_id = ${userId}) as set_up`.pipe(
-      Effect.flatMap(
-        Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ set_up: Schema.Boolean }))),
-      ),
-      Effect.flatMap((rows) =>
-        rows[0] ? Effect.succeed(rows[0].set_up) : Effect.fail(new OnboardingUnavailable()),
-      ),
-    );
   return {
     canReadIcon,
-    setUpTeam,
     user,
     lockUser,
     state,

@@ -1,0 +1,29 @@
+→ initialize
+← {"name":"Executor","version":"0.1.0"}
+
+→ tools/call execute
+  {
+    "code": "const first = await tools.notebook.double({ value: 3 }); const second = await tools.notebook.double({ value: first.value }); return second.value;"
+  }
+← ok
+  {
+    "status": "completed",
+    "execution": {
+      "ok": true,
+      "value": 12,
+      "toolCalls": [
+        {
+          "name": "notebook.double",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        },
+        {
+          "name": "notebook.double",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        }
+      ]
+    },
+    "unavailableApps": []
+  }
+

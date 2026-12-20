@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "A package name in another organisation's scope is refused as a name another app already uses, not as the wrong scope."
+}

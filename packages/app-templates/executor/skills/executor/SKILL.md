@@ -12,33 +12,33 @@ storage, UI, accounts and background work. Agents reach every app through the
 MCP tools `skills`, `search`, `describe`, `call` and `execute`, with each app's
 slug as its namespace. Credentials go only through Executor's secure connection
 links, never through chat or source code. Some calls pause for user approval.
-
 This is the Executor app's `executor` skill. Read its other skills with
-`skills`, such as `{app: "executor", name: "code-mode"}`; `{}` lists them all.
+`skills({app: "executor", name: "code-mode"})`; `skills({})` lists them all.
 
 ## Find and call tools
 
 `search({ query: "..." })` returns each tool's exact `path`, such as
 `tools.<slug>.<tool>`, and input type; `describe({ paths })` returns full
-signatures. Never guess argument names.
-
-For a few independent calls, use `call({ calls: { path, input } })`; an array
-of calls runs concurrently. Each result has `ok` and its `value` or `error`.
+signatures. Never guess argument names. For a few independent calls, use
+`call({ calls: { path, input } })`; an array of calls runs concurrently. Each
+result has `ok` and its `value` or `error`.
 
 Write a JavaScript program for `execute` when one call's result feeds another,
 or a large result should be filtered before it reaches you. Inside it, the same
 paths are async functions, and `tools.search` and `tools.search.describe` work
-as above. Return only the data you need. For depth, read the `code-mode` skill.
+as above. Return only the data you need. For depth, read the `code-mode` skill;
+it says how to see images, hear audio and read files tools return, not base64.
 When `call` or `execute` pauses for approval or input, show the request to the
 user and resume it; never repeat the call or run the program again.
 
 ## Build an app
 
-Build an app when no existing app provides the tools, data, UI or automation
-the user needs. For a known service, first check Quick Add on the Add app page,
-which installs published apps and remote MCP servers without code. With a
-shell, deploy a source directory with the `executor apps` CLI; without one,
-build through `execute`. Read the `app-authoring` skill before writing an app.
+Try the catalog before building. In the Local dashboard, open Apps → Add app
+and choose Browse app catalog or From an MCP server. On Cloud and Self-host only,
+use `organization.catalog({ query: { search: "gmail", limit: "20" } })`, then
+`apps.install` a match or `apps.importCustom` a remote MCP URL. With a shell,
+use the `executor apps` CLI, else `execute`; read the `app-authoring` skill
+first, and `app-publishing` before you polish or publish an app for Explore.
 
 ## Send feedback
 

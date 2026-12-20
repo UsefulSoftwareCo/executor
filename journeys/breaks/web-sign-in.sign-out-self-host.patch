@@ -1,0 +1,20 @@
+diff --git a/apps/hosted/web/src/contracts/auth.ts b/apps/hosted/web/src/contracts/auth.ts
+index 20e47f7e8e..80877523e0 100644
+--- a/apps/hosted/web/src/contracts/auth.ts
++++ b/apps/hosted/web/src/contracts/auth.ts
+@@ -142,13 +142,13 @@ export const signInAtom = BrowserAtoms.fn(
+ );
+ 
+ export const signOutAtom = BrowserAtoms.fn(() =>
+-  authRequest((options) => authClient.signOut({}, options)).pipe(
++  authRequest(() => Promise.resolve({ data: { success: true }, error: null })).pipe(
+     Effect.withSpan("ui.auth.signOut"),
+     Effect.tap(() =>
+       Effect.sync(() => {
+         announceAccountChange();
+         clearLastOrganization();
+-        leaveDocument((here) => here.replace("/login"));
++        leaveDocument((here) => here.replace(`${here.pathname.replace(/\/apps$/u, "")}/groups`));
+       }),
+     ),
+     Effect.asVoid,

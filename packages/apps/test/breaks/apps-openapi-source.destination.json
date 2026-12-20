@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Omitting the final document URL from the revision reuses a resolved operation with the old server path after the same document moves."
+}

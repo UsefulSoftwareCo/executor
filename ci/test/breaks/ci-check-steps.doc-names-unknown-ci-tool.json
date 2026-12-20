@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A documented bun run ci tool the entry point does not list passes, so an agent runs a command that only prints usage."
+}

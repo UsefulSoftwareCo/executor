@@ -1,0 +1,13 @@
+- main:
+  - text: executor
+  - heading "Sign in to Executor" [level=1]
+  - text: Email
+  - textbox "Email"
+  - text: Password
+  - textbox "Password"
+  - button "Sign in"
+  - paragraph:
+    - link "Privacy":
+      - /url: https://executor.sh/privacy
+    - link "Terms":
+      - /url: https://executor.sh/terms

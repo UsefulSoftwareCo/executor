@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/contracts/job-crons.ts b/apps/hosted/cloud/src/contracts/job-crons.ts
+index cff7ba4755..eb09f5d5f2 100644
+--- a/apps/hosted/cloud/src/contracts/job-crons.ts
++++ b/apps/hosted/cloud/src/contracts/job-crons.ts
+@@ -26,7 +26,7 @@ export const jobRunners = {
+   "workflow-reconcile": "front",
+   "app-domain-heartbeat": "front",
+   "tool-call-log": "front",
+-  "billing-reconcile": "front",
++  "billing-reconcile": "each",
+   "agent-grant-expiry": "front",
+ } as const satisfies Record<BackgroundJob, "front" | "each">;
+ 

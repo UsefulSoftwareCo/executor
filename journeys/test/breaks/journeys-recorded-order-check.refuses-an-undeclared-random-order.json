@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An order check that never sees two sibling app links lets a checkpoint record the Apps page in one run's random order, so the next run fails it."
+}

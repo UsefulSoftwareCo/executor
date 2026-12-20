@@ -1,0 +1,6 @@
+- main:
+  - text: executor
+  - heading "Account connected" [level=1]
+  - paragraph: Default · Notebook service
+  - paragraph: Connected to Ledger.
+  - paragraph: You can return to your agent.

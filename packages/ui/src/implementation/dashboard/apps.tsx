@@ -1,38 +1,25 @@
 import { PageFrame, PageHeader } from "./page.tsx";
 import { Option } from "effect";
 import { AppCardsSkeleton } from "./loading.tsx";
-import { useHydrated } from "../hooks/hydrated.ts";
+import { useAppsView, type AppsView } from "../hooks/apps-view.ts";
 import { Card } from "@executor-js/ui/components/card";
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { QueryResult, useQuery, useDashboard } from "./context.tsx";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { AlertCircleIcon, ArrowRight02Icon, Key01Icon } from "@hugeicons/core-free-icons";
+import { accountNeeds, hasDeclaredAccounts, type AccountId, type AppId } from "@executor-js/sdk";
 import type { Inventory, QueryProps } from "../../contracts/dashboard.ts";
 import { accountNeedsSignIn } from "../../contracts/dashboard.ts";
-import {
-  linkedAccountIds,
-  missingRequirements,
-  requirementAccounts,
-} from "../../contracts/app-accounts.ts";
+import { missingRequirements, requirementAccounts } from "../../contracts/app-accounts.ts";
 
 import { AppIcon, Empty, SearchInput } from "./common.tsx";
 import { Button } from "../components/button.tsx";
 
-type AppsView = "cards" | "list";
-const viewKey = "executor.apps.view";
-const savedView = (): AppsView => {
-  try {
-    return localStorage.getItem(viewKey) === "cards" ? "cards" : "list";
-  } catch {
-    return "list";
-  }
-};
-
-/** Installed apps and their linked accounts, as cards or a compact list. */
 export function AppsPage<E>({
   action,
   connect,
   filters,
+  filtered = false,
   empty,
   pending,
   query,
@@ -41,22 +28,15 @@ export function AppsPage<E>({
   readonly action?: ReactNode;
   readonly connect: ReactNode;
   readonly filters?: ReactNode;
+  readonly filtered?: boolean;
   readonly empty?: ReactNode;
   readonly pending?: ReactNode;
 }) {
   const { result, data, refresh } = useQuery(query);
   const [search, setSearch] = useState("");
-  const hydrated = useHydrated();
-  const [chosenView, setChosenView] = useState<AppsView>();
-  const view = chosenView ?? (hydrated ? savedView() : "list");
-  const chooseView = (next: AppsView) => {
-    setChosenView(next);
-    try {
-      localStorage.setItem(viewKey, next);
-    } catch {
-      // The current page still switches when browser storage is unavailable.
-    }
-  };
+  const [view, chooseView] = useAppsView();
+  const showControls =
+    !Option.isSome(data) || data.value.apps.length > 0 || Boolean(pending) || filtered;
   return (
     <PageFrame>
       <PageHeader
@@ -65,12 +45,10 @@ export function AppsPage<E>({
         {...(Option.isSome(data) ? { count: data.value.apps.length } : {})}
       >
         {connect}
-        {(!Option.isSome(data) || data.value.apps.length > 0 || pending) && action}
+        {showControls && action}
       </PageHeader>
-      {/* Controls above cards should use half-card or full-card widths. Search uses a full
-          card and Filters uses half a card at each grid breakpoint. The view picker wraps on phones. */}
       <div className="list-toolbar apps-toolbar mb-4 flex flex-wrap items-center gap-4 max-[600px]:mb-3 max-[600px]:gap-2">
-        {(!Option.isSome(data) || data.value.apps.length > 0 || pending || search.length > 0) && (
+        {(showControls || search.length > 0) && (
           <div className="w-[calc((100%_-_2rem)/3)] shrink-0 max-[1100px]:w-[calc((100%_-_1rem)/2)] max-[600px]:w-auto max-[600px]:min-w-0 max-[600px]:flex-1">
             <SearchInput value={search} onChange={setSearch} placeholder="Search apps…" />
           </div>
@@ -80,7 +58,7 @@ export function AppsPage<E>({
             {filters}
           </div>
         )}
-        {(!Option.isSome(data) || data.value.apps.length > 0 || pending || search.length > 0) && (
+        {(showControls || search.length > 0) && (
           <div
             role="group"
             aria-label="Apps view"
@@ -145,6 +123,28 @@ function AppsList({
 }) {
   const { AppLink } = useDashboard();
   const apps = data.apps.filter((app) => app.name.toLowerCase().includes(search.toLowerCase()));
+  const accountsById = useMemo(
+    () => new Map(data.accounts.map((account) => [account.id, account])),
+    [data.accounts],
+  );
+  const userIds = useMemo(() => {
+    const byApp = new Map<AppId, AccountId[]>();
+    for (const link of data.links) {
+      const ids = byApp.get(link.app);
+      if (ids === undefined) byApp.set(link.app, [link.account]);
+      else ids.push(link.account);
+    }
+    return byApp;
+  }, [data.links]);
+  const sharedLinks = useMemo(() => {
+    const byApp = new Map<AppId, Inventory["appLinks"][number][]>();
+    for (const link of data.appLinks) {
+      const links = byApp.get(link.app);
+      if (links === undefined) byApp.set(link.app, [link]);
+      else links.push(link);
+    }
+    return byApp;
+  }, [data.appLinks]);
   return (
     <>
       {data.apps.length === 0 && !pending ? (
@@ -167,30 +167,48 @@ function AppsList({
         >
           {pending}
           {apps.map((app) => {
-            const ids = linkedAccountIds(data.links, app.id);
-            const selected = ids.flatMap((id) => {
-              const account = data.accounts.find((item) => item.id === id);
+            const own = (id: AccountId) => accountsById.get(id);
+            const userLinked = (userIds.get(app.id) ?? []).flatMap((id) => {
+              const account = own(id);
               return account === undefined ? [] : [account];
             });
-            // The inventory names no requirements, so a user requirement counts any linked
-            // account of its provider; app links are not listed here.
+            const shared = sharedLinks.get(app.id) ?? [];
             const user = Object.entries(app.requirements.accounts).flatMap(([slot, requirement]) =>
               requirement.scope === "user"
-                ? selected
+                ? userLinked
                     .filter((account) => account.provider === requirement.provider)
                     .map((account) => ({ requirement: slot, account }))
                 : [],
             );
-            const missing = missingRequirements(requirementAccounts(app, { user })).length > 0;
-            const needsSignIn = selected.some((account) => accountNeedsSignIn(account));
-            const unavailable = selected.some((account) => account.signIn?.state === "unavailable");
-            const provider = Object.values(app.requirements.accounts)[0]?.definition;
+            const appScope = shared.map((link) => ({
+              requirement: link.requirement,
+              account: { id: link.account, provider: link.provider },
+            }));
+            const missing =
+              missingRequirements(requirementAccounts(app, { user, app: appScope })).length > 0;
+            const linked: { readonly id: AccountId; readonly label: string }[] = [];
+            for (const account of [
+              ...userLinked,
+              ...shared.map((link) => own(link.account) ?? { id: link.account, label: link.label }),
+            ])
+              if (!linked.some((item) => item.id === account.id)) linked.push(account);
+            const owned = linked.flatMap((account) => {
+              const found = own(account.id);
+              return found === undefined ? [] : [found];
+            });
+            const needsSignIn = owned.some((account) => accountNeedsSignIn(account));
+            const unavailable = owned.some((account) => account.signIn?.state === "unavailable");
+            const provider = accountNeeds(app)[0]?.definition;
+            const declared = hasDeclaredAccounts(app)
+              ? [...new Set(accountNeeds(app).map((need) => need.definition.name))]
+              : undefined;
+            const needsSetup = data.setup?.some((entry) => entry.app === app.id) === true;
             return (
               <Card asChild key={app.id} className="gap-0 rounded-lg p-4 shadow-none">
                 <AppLink
                   className="app-card flex min-h-[137px] flex-col min-w-0 p-[16px] border border-border rounded-[8px] bg-background [transition:border-color_120ms,_background-color_120ms] hover:border-input hover:bg-muted focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[3px] max-[600px]:grid max-[600px]:min-h-0 max-[600px]:grid-cols-[auto_minmax(0,1fr)_auto] max-[600px]:items-center max-[600px]:gap-x-3 max-[600px]:gap-y-0.5 max-[600px]:px-3.5 max-[600px]:py-3"
                   app={app.id}
-                  aria-label={`Open ${app.name}${needsSignIn ? ", needs sign-in" : unavailable ? ", account unavailable" : ""}`}
+                  aria-label={`Open ${app.name}${needsSetup ? ", needs setup" : needsSignIn ? ", needs sign-in" : unavailable ? ", account unavailable" : ""}`}
                 >
                   <div className="app-card-heading flex items-center justify-between gap-3 max-[600px]:contents">
                     <div className="app-cell [.app-card_&_strong]:text-[14px] [.app-card_&_strong]:overflow-hidden [.app-card_&_strong]:text-ellipsis [.app-card_&_strong]:whitespace-nowrap flex items-center gap-3 min-w-0 [&_>_div]:min-w-0 [&_strong]:text-[13px] [&_strong]:font-medium [&_strong]:block [&_strong]:wrap-anywhere max-[740px]:[&_strong]:text-[14px] max-[600px]:contents max-[600px]:[&_>_.provider-icon]:row-span-2">
@@ -209,7 +227,19 @@ function AppsList({
                   </div>
                   <div className="app-card-footer flex items-center justify-between gap-3 mt-auto pt-4 text-[11px] text-muted-foreground max-[600px]:col-start-2 max-[600px]:row-start-2 max-[600px]:mt-0 max-[600px]:self-start max-[600px]:pt-0">
                     <div className="account-cell [.app-card_&]:flex-1 [.app-card_&]:[align-content:start] [.app-card_&]:text-foreground max-[600px]:[.app-card_&]:text-muted-foreground [.app-card_&_>_span]:min-w-0 grid gap-1.25 text-[12px] min-w-0 [&_>_span]:flex [&_>_span]:items-center [&_>_span]:gap-1.5 [&_>_span]:wrap-anywhere [&_svg]:text-muted-foreground [&_svg]:shrink-0">
-                      {missing ? (
+                      {needsSetup ? (
+                        <span className="setup-state inline-flex items-center gap-1">
+                          <HugeiconsIcon
+                            icon={AlertCircleIcon}
+                            strokeWidth={2}
+                            aria-hidden
+                            size={12}
+                          />
+                          <span className="app-card-account-label min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
+                            Needs setup
+                          </span>
+                        </span>
+                      ) : missing ? (
                         <span className="setup-state inline-flex items-center gap-1">
                           <HugeiconsIcon
                             icon={AlertCircleIcon}
@@ -221,9 +251,15 @@ function AppsList({
                             Needs account
                           </span>
                         </span>
-                      ) : selected.length === 0 ? (
+                      ) : linked.length === 0 ? (
                         <span className="muted text-muted-foreground">
-                          {provider === undefined ? "No account required" : "No accounts linked"}
+                          {declared !== undefined
+                            ? declared.length === 0
+                              ? "No account required"
+                              : `Uses ${declared.join(", ")}`
+                            : provider === undefined
+                              ? "No account required"
+                              : "No accounts linked"}
                         </span>
                       ) : (
                         <span>
@@ -238,9 +274,7 @@ function AppsList({
                             <HugeiconsIcon icon={Key01Icon} strokeWidth={2} aria-hidden size={12} />
                           )}
                           <span className="app-card-account-label min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
-                            {selected
-                              .map((account) => account.label || "Unnamed account")
-                              .join(", ")}
+                            {linked.map((account) => account.label || "Unnamed account").join(", ")}
                           </span>
                         </span>
                       )}

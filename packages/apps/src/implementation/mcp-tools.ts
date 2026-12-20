@@ -71,7 +71,6 @@ const resultSchema = (structuredContent: JsonObject | undefined): JsonObject => 
     return { type: "object", properties: resultFields, required: ["content"] };
   const { schema, root } = placed(structuredContent, "#/anyOf/0/properties/structuredContent");
   return {
-    // The envelope's keywords mean the same in every draft, so the server's draft applies.
     ...(structuredContent.$schema === undefined ? {} : { $schema: structuredContent.$schema }),
     ...root,
     anyOf: [
@@ -89,15 +88,59 @@ const resultSchema = (structuredContent: JsonObject | undefined): JsonObject => 
   };
 };
 
+const compiledSchemaLimit = 512;
+const compiledInputDecoders = new Map<
+  string,
+  Effect.Success<ReturnType<typeof jsonSchemaDecoder>>
+>();
+const compiledOutputDecoders = new Map<string, ReturnType<typeof preparedJsonSchemaDecoder>>();
+
+const cachedInputDecoder = (inputSchema: JsonObject) =>
+  Effect.suspend(() => {
+    const key = JSON.stringify(inputSchema);
+    const hit = compiledInputDecoders.get(key);
+    if (hit !== undefined) {
+      compiledInputDecoders.delete(key);
+      compiledInputDecoders.set(key, hit);
+      return Effect.succeed(hit);
+    }
+    return jsonSchemaDecoder(inputSchema).pipe(
+      Effect.tap((decoder) =>
+        Effect.sync(() => {
+          compiledInputDecoders.set(key, decoder);
+          if (compiledInputDecoders.size > compiledSchemaLimit) {
+            const oldest = compiledInputDecoders.keys().next();
+            if (oldest.done !== true) compiledInputDecoders.delete(oldest.value);
+          }
+        }),
+      ),
+    );
+  });
+
+const cachedOutputDecoder = (outputSchema: JsonObject | undefined) => {
+  const key = outputSchema === undefined ? "" : JSON.stringify(outputSchema);
+  const hit = compiledOutputDecoders.get(key);
+  if (hit !== undefined) {
+    compiledOutputDecoders.delete(key);
+    compiledOutputDecoders.set(key, hit);
+    return hit;
+  }
+  const prepared = preparedJsonSchemaDecoder(resultSchema(outputSchema));
+  compiledOutputDecoders.set(key, prepared);
+  if (compiledOutputDecoders.size > compiledSchemaLimit) {
+    const oldest = compiledOutputDecoders.keys().next();
+    if (oldest.done !== true) compiledOutputDecoders.delete(oldest.value);
+  }
+  return prepared;
+};
+
 /** Compile only the selected tool and bind its executable to the current invocation. */
 export const adaptMcpTool = (client: McpClient, tool: McpToolMetadata) =>
   Effect.gen(function* () {
-    const decoder = yield* jsonSchemaDecoder(tool.inputSchema).pipe(
+    const decoder = yield* cachedInputDecoder(tool.inputSchema).pipe(
       Effect.mapError(() => new McpError({ phase: "schema", reason: "invalid_response" })),
     );
-    // One schema both describes and checks the result: the host decodes every call's
-    // returned value with `output`, and catalogs render the same decoder's document.
-    const output = preparedJsonSchemaDecoder(resultSchema(tool.outputSchema));
+    const output = cachedOutputDecoder(tool.outputSchema);
     const { outputSchema: _upstream, ...metadata } = tool;
     const adapted: McpTools[string] = {
       ...metadata,
@@ -113,8 +156,6 @@ export const adaptMcpTool = (client: McpClient, tool: McpToolMetadata) =>
             Effect.flatMap(Schema.decodeUnknownEffect(JsonObject)),
             Effect.mapError(() => new McpError({ phase: "call", reason: "invalid_input" })),
           );
-          // Compile the output schema before sending a potentially mutating
-          // call, so an unsupported schema cannot fail after its effects.
           yield* output.compile.pipe(
             Effect.mapError(() => new McpError({ phase: "schema", reason: "invalid_response" })),
           );

@@ -1,12 +1,17 @@
 import {
-  DeploymentDisplay,
+  VersionDisplay,
   SourceDisplayFile,
   SourceDisplayFileQuery,
 } from "@executor-js/app-management/contracts/source-display";
+import { DeployedAppWithFacts } from "@executor-js/sdk/core";
 import { RequiredAction } from "./authorization.ts";
-import { AppWorkflowsActive } from "@executor-js/sdk/core";
+import {
+  ActivatedApp,
+  AppWorkflowsActive,
+  DeployLimitReached,
+  NewFormatAppsOff,
+} from "@executor-js/sdk/core";
 import { AppWebhooksActive } from "@executor-js/sdk/core";
-/** App installation and configuration. Owners always come from authenticated organization context. */
 import {
   CatalogImport,
   CatalogImportFailed,
@@ -21,41 +26,45 @@ import {
   AppNotDeployed,
   AppId,
   AppName,
-  Deployment,
-  DeploymentId,
-  DeploymentSummary,
-  DeploymentNotFound,
-  AppDeploymentChanged,
+  Version,
+  VersionId,
+  VersionSummary,
+  VersionNotFound,
+  AppVersionChanged,
   AppNameTaken,
   AppSlugTaken,
   AppNotFound,
-  DeploymentBuildFailed,
+  VersionBuildFailed,
   BuildMemoryExceeded,
+  MarkdownUnavailable,
+  AppHostUnavailable,
   SkillDefinitionInvalid,
   SourceFiles,
   sourceErrors,
   StorageError,
 } from "@executor-js/sdk/core";
 import { Schema } from "effect";
-import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
+import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
+import { withLegacyKeys } from "@executor-js/utils/legacy-keys";
 import {
   OrganizationReference,
   OrganizationForbidden,
   RequireOrganization,
 } from "./organization.ts";
 
-/** Catalog installation is create-only: it cannot overwrite another app by name. */
 export const InstallApp = Schema.Struct({ ...CatalogImport.fields, name: Schema.NonEmptyString });
-/** Direct source deployment uses the same runtime as generated catalog apps. */
 export const DeployApp = Schema.Struct({ name: Schema.NonEmptyString, files: SourceFiles });
 const params = { organization: OrganizationReference };
 const app = { ...params, app: AppId };
 const deployErrors = [
   AppNotFound,
-  AppDeploymentChanged,
+  AppVersionChanged,
   StorageError,
-  DeploymentBuildFailed,
+  VersionBuildFailed,
   BuildMemoryExceeded,
+  MarkdownUnavailable,
+  AppHostUnavailable,
+  DeployLimitReached,
   SkillDefinitionInvalid,
   ...sourceErrors,
   AppNameTaken,
@@ -65,7 +74,27 @@ const deployErrors = [
   OrganizationForbidden,
 ] as const;
 const prefix = "/api/organizations/:organization/apps";
-/** Shared app routes; both hosts supply the same handlers. */
+const versionsOptions = {
+  params: app,
+  success: Schema.Array(VersionSummary),
+  error: [StorageError, AppNotFound, OrganizationForbidden],
+};
+const versionQuery = Schema.Struct({ version: Schema.optional(VersionId) }).pipe(
+  withLegacyKeys({ version: "deployment" }),
+);
+const sourceDisplayFileOptions = {
+  params: { ...app, version: VersionId },
+  query: SourceDisplayFileQuery,
+  success: SourceDisplayFile,
+  error: [
+    StorageError,
+    AppNotFound,
+    AppNotDeployed,
+    VersionNotFound,
+    OrganizationForbidden,
+    ...sourceErrors,
+  ],
+};
 export const HostedApps = HttpApiGroup.make("apps")
   .add(
     HttpApiEndpoint.post("install", `${prefix}/install`, {
@@ -73,7 +102,12 @@ export const HostedApps = HttpApiGroup.make("apps")
       payload: InstallApp,
       success: DeployedApp,
       error: [...deployErrors, CatalogImportFailed, CatalogUnavailable],
-    }).annotate(RequiredAction, "manage"),
+    })
+      .annotate(RequiredAction, "manage")
+      .annotate(
+        OpenApi.Description,
+        "Install a catalog entry as a new app. entry is the id of an entry organization.catalog lists. The app installs from its own published source; connect an account afterwards through its requirements (appAccounts.userConnect or appAccounts.appConnect). An entry the catalog does not list, or a server URL, is refused with entry_missing, and its recovery says what to call instead. To add a remote MCP server by its URL, use apps.importCustom.",
+      ),
   )
   .add(
     HttpApiEndpoint.post("importCustom", `${prefix}/import`, {
@@ -81,13 +115,18 @@ export const HostedApps = HttpApiGroup.make("apps")
       payload: Schema.Struct({ source: CustomAppInput }),
       success: DeployedApp,
       error: [...deployErrors, CatalogImportFailed],
-    }).annotate(RequiredAction, "manage"),
+    })
+      .annotate(RequiredAction, "manage")
+      .annotate(
+        OpenApi.Description,
+        "Add a remote MCP server by its URL as a new app, as the dashboard's Connect a service form does. Executor checks the server first and adds it when the server confirms it needs OAuth sign-in or no sign-in; connect an OAuth account afterwards with appAccounts.userConnect. A server that needs an API key or other setup is refused with agent_setup_required, and its recovery says how to write the app. Only MCP servers are added by URL.",
+      ),
   )
   .add(
     HttpApiEndpoint.post("deploy", `${prefix}/deploy`, {
       params,
       payload: DeployApp,
-      success: DeployedApp,
+      success: DeployedAppWithFacts,
       error: deployErrors,
     }).annotate(RequiredAction, "manage"),
   )
@@ -102,65 +141,79 @@ export const HostedApps = HttpApiGroup.make("apps")
     HttpApiEndpoint.delete("remove", `${prefix}/:app`, {
       params: app,
       success: Schema.Struct({ app: AppId }),
-      error: [StorageError, AppWebhooksActive, AppWorkflowsActive, OrganizationForbidden],
+      error: [
+        StorageError,
+        AppNotFound,
+        AppWebhooksActive,
+        AppWorkflowsActive,
+        NewFormatAppsOff,
+        OrganizationForbidden,
+      ],
     }).annotate(RequiredAction, "manage"),
   )
   .add(
-    HttpApiEndpoint.get("deployments", `${prefix}/:app/deployments`, {
-      params: app,
-      success: Schema.Array(DeploymentSummary),
-      error: [StorageError, AppNotFound, OrganizationForbidden],
-    }).annotate(RequiredAction, "read"),
+    HttpApiEndpoint.get("versions", `${prefix}/:app/versions`, versionsOptions).annotate(
+      RequiredAction,
+      "read",
+    ),
+  )
+  .add(
+    HttpApiEndpoint.get("deployments", `${prefix}/:app/deployments`, versionsOptions)
+      .annotate(RequiredAction, "read")
+      .annotate(OpenApi.Deprecated, true),
   )
   .add(
     HttpApiEndpoint.get("source", `${prefix}/:app/source`, {
       params: app,
-      query: { deployment: Schema.optional(DeploymentId) },
-      success: Deployment,
-      error: [StorageError, AppNotFound, AppNotDeployed, DeploymentNotFound, OrganizationForbidden],
+      query: versionQuery,
+      success: Version,
+      error: [StorageError, AppNotFound, AppNotDeployed, VersionNotFound, OrganizationForbidden],
     }).annotate(RequiredAction, "read"),
   )
   .add(
     HttpApiEndpoint.get("sourceDisplay", `${prefix}/:app/source/display`, {
       params: app,
-      query: { deployment: Schema.optional(DeploymentId) },
-      success: DeploymentDisplay,
-      error: [StorageError, AppNotFound, AppNotDeployed, DeploymentNotFound, OrganizationForbidden],
+      query: versionQuery,
+      success: VersionDisplay,
+      error: [StorageError, AppNotFound, AppNotDeployed, VersionNotFound, OrganizationForbidden],
     }).annotate(RequiredAction, "read"),
   )
   .add(
     HttpApiEndpoint.get(
       "sourceDisplayFile",
-      `${prefix}/:app/deployments/:deployment/display/file`,
-      {
-        params: { ...app, deployment: DeploymentId },
-        query: SourceDisplayFileQuery,
-        success: SourceDisplayFile,
-        error: [
-          StorageError,
-          AppNotFound,
-          AppNotDeployed,
-          DeploymentNotFound,
-          OrganizationForbidden,
-          ...sourceErrors,
-        ],
-      },
+      `${prefix}/:app/versions/:version/display/file`,
+      sourceDisplayFileOptions,
     ).annotate(RequiredAction, "read"),
+  )
+  .add(
+    HttpApiEndpoint.get(
+      "legacySourceDisplayFile",
+      `${prefix}/:app/deployments/:version/display/file`,
+      sourceDisplayFileOptions,
+    )
+      .annotate(RequiredAction, "read")
+      .annotate(OpenApi.Deprecated, true),
   )
   .add(
     HttpApiEndpoint.post("activate", `${prefix}/:app/activate`, {
       params: app,
       payload: Schema.Struct({
-        deployment: DeploymentId,
-        expectedDeployment: Schema.NullOr(DeploymentId),
-      }),
-      success: App,
+        version: VersionId,
+        expectedVersion: Schema.NullOr(VersionId),
+      }).pipe(withLegacyKeys({ version: "deployment", expectedVersion: "expectedDeployment" })),
+      success: ActivatedApp,
       error: [
         StorageError,
         AppNotFound,
         AppNotDeployed,
-        DeploymentNotFound,
-        AppDeploymentChanged,
+        ...sourceErrors,
+        VersionBuildFailed,
+        BuildMemoryExceeded,
+        MarkdownUnavailable,
+        AppHostUnavailable,
+        DeployLimitReached,
+        VersionNotFound,
+        AppVersionChanged,
         AccountNotFound,
         AccountSelectionInvalid,
         OrganizationForbidden,
@@ -173,6 +226,11 @@ export const HostedApps = HttpApiGroup.make("apps")
       payload: Schema.Struct({ name: AppName }),
       success: App,
       error: [StorageError, AppNotFound, AppNameTaken, AppSlugTaken, OrganizationForbidden],
-    }).annotate(RequiredAction, "manage"),
+    })
+      .annotate(RequiredAction, "manage")
+      .annotate(
+        OpenApi.Description,
+        "Rename an app and derive its new slug from the name; the app ID, accounts, links and data stay. The new slug changes the app's tool namespace, Git clone URL and the page address appUi.location returns, and the old address stops working. The name and slug must be unique in the organization.",
+      ),
   )
   .middleware(RequireOrganization);

@@ -1,36 +1,29 @@
-/**
- * The JSON text a tool listing is kept as beyond its isolate. Routers such as the OpenAPI and
- * GraphQL importers give every tool a copy of each definition its schemas reach, so most of a
- * large listing is the same `$defs` entries again and again. The text keeps each distinct entry
- * once, and the listing in memory shares one object per distinct entry among its tools.
- */
+import { withLegacyKeys } from "@executor-js/utils/legacy-keys";
+import { putEntry, schemaDefinitions } from "@executor-js/utils/schema-definitions";
 import { Effect, Schema } from "effect";
 import { AppAccounts } from "../contracts/apps.ts";
-import { DeploymentId, Json, type JsonObject } from "../contracts/shared.ts";
-import { Tool, ToolRouter } from "../contracts/tools.ts";
+import { VersionId, Json, type JsonObject } from "../contracts/shared.ts";
+import { type Tool, ToolFields, ToolRouter } from "../contracts/tools.ts";
 import type { ToolListing } from "./listings.ts";
 
-/**
- * What the listing was evaluated with. Texts kept before 4.0.13 named a profile instead of
- * accounts; they are kept under declaration keys of that time, which no current read computes.
- * Texts kept before account scopes named one flat record and fail to decode, so they are read
- * as missing and evaluated again.
- */
-const Catalog = Schema.Struct({ deployment: DeploymentId, accounts: AppAccounts });
-/** The schemas of a tool whose `$defs` entries can be shared. */
+const CatalogFields = Schema.Struct({ version: VersionId, accounts: AppAccounts });
+const Catalog = CatalogFields.pipe(withLegacyKeys({ version: "deployment" }));
 const SchemaKey = Schema.Literals(["inputSchema", "outputSchema"]);
 type SchemaKey = typeof SchemaKey.Type;
-/**
- * Format 2. Each `$defs` entry of a schema a tool names in `shared` is the index of its definition
- * in `definitions`. Format 1 texts have no `format` and fail to decode as it, and readers of
- * format 1 find no `items` here, so neither is ever mistaken for the other.
- */
-/** A tool as format 2 keeps it: each `$defs` entry of a schema `shared` names is a position. */
 export const StoredTool = Schema.Struct({
-  ...Tool.fields,
+  ...ToolFields.fields,
   shared: Schema.optionalKey(Schema.Array(SchemaKey)),
-});
+}).pipe(withLegacyKeys({ version: "deployment" }));
 export type StoredTool = typeof StoredTool.Type;
+const DefsListing = Schema.Struct({
+  format: Schema.Literal(3),
+  catalog: Catalog,
+  definitions: Schema.Array(Json),
+  defs: Schema.Array(Schema.Record(Schema.String, Schema.Int)),
+  tools: Schema.Array(StoredTool),
+  chars: Schema.Array(Schema.Int),
+  routers: Schema.Array(ToolRouter),
+});
 const SharedListing = Schema.Struct({
   format: Schema.Literal(2),
   catalog: Catalog,
@@ -38,48 +31,14 @@ const SharedListing = Schema.Struct({
   tools: Schema.Array(StoredTool),
   routers: Schema.Array(ToolRouter),
 });
-/**
- * Format 1: every tool carries each definition it reaches. Texts kept before format 2 expire
- * within `maxStaleMillis` of their evaluation, a day; read them until then.
- */
-const UnsharedListing = Schema.Struct({
-  catalog: Catalog,
-  items: Schema.Array(Tool),
-  routers: Schema.Array(ToolRouter),
-});
-const SharedListingJson = Schema.fromJsonString(SharedListing);
-const ListingJson = Schema.fromJsonString(Schema.Union([SharedListing, UnsharedListing]));
+const DefsListingJson = Schema.fromJsonString(DefsListing);
+const ListingJson = Schema.fromJsonString(Schema.Union([DefsListing, SharedListing]));
 
-/** A format 2 text that names a definition it does not hold. */
 class ListingJsonInvalid extends Schema.TaggedError<ListingJsonInvalid>()(
   "ListingJsonInvalid",
   {},
 ) {}
 
-/** Add an own entry. Assignment would set the prototype for a definition named `__proto__`. */
-const put = (target: Record<string, Json>, name: string, value: Json) => {
-  if (name === "__proto__")
-    Object.defineProperty(target, name, {
-      value,
-      enumerable: true,
-      writable: true,
-      configurable: true,
-    });
-  else target[name] = value;
-};
-const definitionsOf = (schema: JsonObject | undefined) => {
-  const definitions = schema?.$defs;
-  return typeof definitions === "object" && definitions !== null && !Array.isArray(definitions)
-    ? definitions
-    : undefined;
-};
-/**
- * A 53-bit hash of a text (cyrb53). Maps cannot index an app's strings themselves: V8 hashes a
- * string of more than 16,383 characters by its length alone, so distinct long strings of one
- * length share a hash and each lookup compares them all. The seed is random, so an app cannot
- * list texts made to collide. Its collisions are improbable, not impossible: indexes keyed by it
- * take expected linear time, and exact text still decides equality.
- */
 const hashText = (text: string, seed: number) => {
   let h1 = 0xdeadbeef ^ seed;
   let h2 = 0x41c6ce57 ^ seed;
@@ -93,42 +52,26 @@ const hashText = (text: string, seed: number) => {
   return 4294967296 * (2097151 & h2) + (h1 >>> 0);
 };
 
-/**
- * The listing with one object per distinct `$defs` entry, what it counts in memory, and its text,
- * encoded when it is written. Entries with the same name and JSON are the same entry, so sharing
- * one object changes no schema a reader sees: listings are never mutated.
- */
 export const shareListing = (listing: ToolListing) => {
   type Interned = { readonly text: string; readonly at: number; readonly definition: Json };
-  /**
-   * Definitions of one name and text length. Hashing whole definitions costs as much again as
-   * writing them, and most buckets hold one definition and its copies, which compare at memory
-   * speed. A bucket that holds more indexes them by hash, so each text is hashed at most once and
-   * compared only with those it may equal.
-   */
   type Bucket = {
     readonly name: string;
     readonly first: Interned;
     byHash?: Map<number, Array<Interned>>;
   };
-  /** Buckets by a hash of their name and text length: names are the app's, of any length. */
   const known = new Map<number, Array<Bucket>>();
-  /**
-   * Definitions by object. A listing whose tools already share their definitions, such as a kept
-   * one, finds each copy here without encoding it again. An object is one JSON value, so its
-   * position serves every name it appears under.
-   */
   const objects = new Map<Json, Interned>();
   const definitions: Array<Json> = [];
+  const definitionLengths: Array<number> = [];
   let definitionChars = 0;
   let copies = 0;
-  // Drawn in the call: Workers refuse random values at global scope.
+  let comparisons = 0;
   const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
   const add = (text: string, definition: Json): Interned => {
     definitionChars += text.length;
+    definitionLengths.push(text.length);
     return { text, at: definitions.push(definition) - 1, definition };
   };
-  /** The first definition with this name and JSON, and its index. */
   const intern = (name: string, definition: Json) => {
     const same = typeof definition === "object" ? objects.get(definition) : undefined;
     if (same !== undefined) {
@@ -141,10 +84,12 @@ export const shareListing = (listing: ToolListing) => {
   };
   const internText = (name: string, definition: Json) => {
     const text = JSON.stringify(definition);
-    // Each length seeds its own hash of the name.
     const key = hashText(name, seed ^ text.length);
     const buckets = known.get(key);
-    const bucket = buckets?.find((candidate) => candidate.name === name);
+    const bucket = buckets?.find((candidate) => {
+      comparisons += 1;
+      return candidate.name === name;
+    });
     if (bucket === undefined) {
       const added = add(text, definition);
       const created = { name, first: added };
@@ -152,14 +97,20 @@ export const shareListing = (listing: ToolListing) => {
       else buckets.push(created);
       return added;
     }
-    if (bucket.byHash === undefined && bucket.first.text === text) {
-      copies += 1;
-      return bucket.first;
+    if (bucket.byHash === undefined) {
+      comparisons += 1;
+      if (bucket.first.text === text) {
+        copies += 1;
+        return bucket.first;
+      }
     }
     bucket.byHash ??= new Map([[hashText(bucket.first.text, seed), [bucket.first]]]);
     const hash = hashText(text, seed);
     const candidates = bucket.byHash.get(hash);
-    const found = candidates?.find((candidate) => candidate.text === text);
+    const found = candidates?.find((candidate) => {
+      comparisons += 1;
+      return candidate.text === text;
+    });
     if (found !== undefined) {
       copies += 1;
       return found;
@@ -169,21 +120,66 @@ export const shareListing = (listing: ToolListing) => {
     else candidates.push(added);
     return added;
   };
-  const share = (schema: JsonObject | undefined) => {
-    const own = definitionsOf(schema);
-    if (schema === undefined || own === undefined) return undefined;
-    const kept: Record<string, Json> = {};
-    const stored: Record<string, Json> = {};
-    for (const [name, definition] of Object.entries(own)) {
-      const interned = intern(name, definition);
-      put(kept, name, interned.definition);
-      put(stored, name, interned.at);
+  type Defs = {
+    readonly names: ReadonlyArray<string>;
+    readonly positions: ReadonlyArray<number>;
+    readonly kept: JsonObject;
+    readonly stored: { readonly [name: string]: number };
+    readonly at: number;
+  };
+  const defs: Array<{ readonly [name: string]: number }> = [];
+  const defsPositions: Array<ReadonlyArray<number>> = [];
+  const defsByObject = new Map<JsonObject, Defs>();
+  const defsByPositions = new Map<number, Array<Defs>>();
+  const same = <A>(left: ReadonlyArray<A>, right: ReadonlyArray<A>) =>
+    left.length === right.length && left.every((value, index) => value === right[index]);
+  const internDefs = (own: JsonObject) => {
+    const known = defsByObject.get(own);
+    if (known !== undefined) {
+      copies += known.names.length;
+      return known;
     }
-    // Spreading keeps `$defs` where the schema had it.
-    return { kept: { ...schema, $defs: kept }, stored: { ...schema, $defs: stored } };
+    const names: Array<string> = [];
+    const found: Array<Interned> = [];
+    for (const [name, definition] of Object.entries(own)) {
+      names.push(name);
+      found.push(intern(name, definition));
+    }
+    const positions = found.map((entry) => entry.at);
+    const key = hashText(positions.join(","), seed);
+    const candidates = defsByPositions.get(key);
+    let interned = candidates?.find((candidate) => {
+      comparisons += 1;
+      return same(candidate.positions, positions) && same(candidate.names, names);
+    });
+    if (interned === undefined) {
+      const kept: Record<string, Json> = {};
+      const stored: Record<string, number> = {};
+      for (const [index, name] of names.entries()) {
+        putEntry(kept, name, found[index]!.definition);
+        putEntry(stored, name, positions[index]!);
+      }
+      interned = { names, positions, kept, stored, at: defs.push(stored) - 1 };
+      defsPositions.push(positions);
+      if (candidates === undefined) defsByPositions.set(key, [interned]);
+      else candidates.push(interned);
+    }
+    defsByObject.set(own, interned);
+    return interned;
+  };
+  const share = (schema: JsonObject | undefined) => {
+    const own = schemaDefinitions(schema);
+    if (schema === undefined || own === undefined) return undefined;
+    const { kept, stored, at } = internDefs(own);
+    return {
+      kept: { ...schema, $defs: kept },
+      stored: { ...schema, $defs: stored },
+      text: { ...schema, $defs: at },
+    };
   };
   const items: Array<Tool> = [];
   const tools: Array<StoredTool> = [];
+  const texts: Array<StoredTool> = [];
   for (const tool of listing.items) {
     const input = share(tool.inputSchema);
     const output = share(tool.outputSchema);
@@ -210,95 +206,166 @@ export const shareListing = (listing: ToolListing) => {
             shared,
           },
     );
+    texts.push(
+      shared.length === 0
+        ? tool
+        : {
+            ...tool,
+            ...(input === undefined ? {} : { inputSchema: input.text }),
+            ...(output === undefined ? {} : { outputSchema: output.text }),
+            shared,
+          },
+    );
   }
   const stored: {
     readonly definitions: ReadonlyArray<Json>;
     readonly tools: ReadonlyArray<StoredTool>;
   } = { definitions, tools };
-  // Counted when read: search rows share a listing without keeping its text.
-  let chars: number | undefined;
-  const counted = () => (chars ??= JSON.stringify(tools).length + definitionChars);
+  let counts: { readonly chars: number; readonly items: ReadonlyArray<number> } | undefined;
+  const counted = () => {
+    if (counts !== undefined) return counts;
+    const grown = definitionLengths.map((length, at) => length - String(at).length);
+    let chars = definitionChars + 2 * 2 + Math.max(0, defs.length - 1);
+    const defsLengths = defs.map((named, at) => {
+      const length = JSON.stringify(named).length;
+      chars += length;
+      let restored = length;
+      for (const position of defsPositions[at]!) restored += grown[position]!;
+      return restored;
+    });
+    chars += Math.max(0, texts.length - 1);
+    const lengths = texts.map((text) => {
+      const length = JSON.stringify(text).length;
+      chars += length;
+      if (text.shared === undefined) return length;
+      let restored = length - ',"shared":'.length - JSON.stringify(text.shared).length;
+      for (const key of text.shared) {
+        const at = text[key]?.$defs;
+        if (typeof at === "number") restored += defsLengths[at]! - String(at).length;
+      }
+      return restored;
+    });
+    return (counts = { chars, items: lengths });
+  };
   return {
-    listing: { ...listing, items },
-    /** UTF-16 bytes of its tools' text, with each definition once, as `DeclarationLimits` counts. */
+    listing: { catalog: listing.catalog, routers: listing.routers, items },
     get bytes() {
-      return counted() * 2;
+      return counted().chars * 2;
     },
-    /**
-     * The listing as format 2 keeps it: each distinct definition once, and the tools naming them
-     * by position, in the order of the listing's items.
-     */
+    get itemChars() {
+      return counted().items;
+    },
     stored,
-    /** What sharing found, for the evaluation's span. */
     get sizes() {
       return {
-        "executor.listing.json_chars": counted(),
+        "executor.listing.json_chars": counted().chars,
         "executor.listing.definitions": definitions.length,
         "executor.listing.definition_copies": copies,
+        "executor.listing.definition_comparisons": comparisons,
+        "executor.listing.defs": defs.length,
       };
     },
-    // Suspended: building a schema's encoding effect already encodes.
     json: Effect.suspend(() =>
-      Schema.encodeEffect(SharedListingJson)({
-        format: 2,
+      Schema.encodeEffect(DefsListingJson)({
+        format: 3,
         catalog: listing.catalog,
         definitions,
-        tools,
+        defs,
+        tools: texts,
+        chars: counted().items,
         routers: listing.routers,
       }),
     ),
   };
 };
 
-/**
- * A format 2 tool with the definitions it names put back, or undefined when it names one
- * `definition` does not have.
- */
-export const restoreTool = (
-  { shared, ...tool }: StoredTool,
-  definition: (position: number) => Json | undefined,
+const restoreSchemas = (
+  tool: Tool,
+  shared: ReadonlyArray<SchemaKey> | undefined,
+  restore: (schema: JsonObject) => JsonObject | undefined,
 ): Tool | undefined => {
-  const restore = (schema: JsonObject | undefined) => {
-    const own = definitionsOf(schema);
-    if (schema === undefined || own === undefined) return undefined;
-    const restored: Record<string, Json> = {};
-    for (const [name, at] of Object.entries(own)) {
-      const found = typeof at === "number" ? definition(at) : undefined;
-      if (found === undefined) return undefined;
-      put(restored, name, found);
-    }
-    return { ...schema, $defs: restored };
-  };
-  let item: Tool = tool;
+  let item = tool;
   for (const key of shared ?? []) {
-    const schema = restore(item[key]);
-    if (schema === undefined) return undefined;
-    item =
-      key === "inputSchema" ? { ...item, inputSchema: schema } : { ...item, outputSchema: schema };
+    const schema = item[key];
+    const restored = schema === undefined ? undefined : restore(schema);
+    if (schema === undefined || restored === undefined) return undefined;
+    const put = { ...schema, $defs: restored };
+    item = key === "inputSchema" ? { ...item, inputSchema: put } : { ...item, outputSchema: put };
   }
   return item;
 };
 
-/**
- * A kept listing's text, in either format, recording its size and format on the current span.
- * Tools of a format 2 text share their definitions.
- */
+export const restoreTool = (
+  { shared, ...tool }: StoredTool,
+  definition: (position: number) => Json | undefined,
+): Tool | undefined =>
+  restoreSchemas(tool, shared, (schema) => {
+    const own = schemaDefinitions(schema);
+    if (own === undefined) return undefined;
+    const restored: Record<string, Json> = {};
+    for (const [name, at] of Object.entries(own)) {
+      const found = typeof at === "number" ? definition(at) : undefined;
+      if (found === undefined) return undefined;
+      putEntry(restored, name, found);
+    }
+    return restored;
+  });
+
+const restoreDefs = (kept: typeof DefsListing.Type) => {
+  const defs: Array<JsonObject> = [];
+  for (const named of kept.defs) {
+    const restored: Record<string, Json> = {};
+    for (const [name, at] of Object.entries(named)) {
+      const definition = kept.definitions[at];
+      if (definition === undefined) return undefined;
+      putEntry(restored, name, definition);
+    }
+    defs.push(restored);
+  }
+  const items: Array<Tool> = [];
+  for (const { shared, ...tool } of kept.tools) {
+    const item = restoreSchemas(tool, shared, (schema) =>
+      typeof schema.$defs === "number" ? defs[schema.$defs] : undefined,
+    );
+    if (item === undefined) return undefined;
+    items.push(item);
+  }
+  return items;
+};
+
+const restorePositions = (kept: typeof SharedListing.Type) => {
+  const items: Array<Tool> = [];
+  for (const tool of kept.tools) {
+    const item = restoreTool(tool, (at) => kept.definitions[at]);
+    if (item === undefined) return undefined;
+    items.push(item);
+  }
+  return items;
+};
+
 export const decodeListing = (json: string) =>
   Schema.decodeEffect(ListingJson)(json).pipe(
     Effect.tap((kept) =>
       Effect.annotateCurrentSpan({
         "executor.listing.json_chars": json.length,
-        "executor.listing.format": "format" in kept ? kept.format : 1,
+        "executor.listing.format": kept.format,
       }),
     ),
     Effect.flatMap((kept): Effect.Effect<ToolListing, ListingJsonInvalid> => {
-      if (!("format" in kept)) return Effect.succeed(kept);
-      const items: Array<Tool> = [];
-      for (const tool of kept.tools) {
-        const item = restoreTool(tool, (at) => kept.definitions[at]);
-        if (item === undefined) return Effect.fail(new ListingJsonInvalid());
-        items.push(item);
+      if (kept.format === 2) {
+        const items = restorePositions(kept);
+        return items === undefined
+          ? Effect.fail(new ListingJsonInvalid())
+          : Effect.succeed({ catalog: kept.catalog, items, routers: kept.routers });
       }
-      return Effect.succeed({ catalog: kept.catalog, items, routers: kept.routers });
+      const items = kept.chars.length === kept.tools.length ? restoreDefs(kept) : undefined;
+      return items === undefined
+        ? Effect.fail(new ListingJsonInvalid())
+        : Effect.succeed({
+            catalog: kept.catalog,
+            items,
+            routers: kept.routers,
+            itemChars: kept.chars,
+          });
     }),
   );

@@ -1,0 +1,11 @@
+diff --git a/apps/hosted/cloud/src/contracts/test-stage-lifetime.ts b/apps/hosted/cloud/src/contracts/test-stage-lifetime.ts
+--- a/apps/hosted/cloud/src/contracts/test-stage-lifetime.ts
++++ b/apps/hosted/cloud/src/contracts/test-stage-lifetime.ts
+@@ -58,7 +58,6 @@
+   return {
+     needed,
+     evictions: others
+-      .filter(isEvictableTestStage)
+       .toSorted((a, b) => a.createdAt - b.createdAt)
+       .slice(0, needed),
+   };

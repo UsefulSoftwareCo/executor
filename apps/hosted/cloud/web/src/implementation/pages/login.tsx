@@ -22,8 +22,10 @@ import {
   beginEmailSignInAtom,
   verifyCodeAtom,
 } from "../../contracts/auth.ts";
+import { rememberSignInOrigin } from "../../contracts/sign-in-origin.ts";
+import { useSettled } from "@executor-js/ui/hooks/settle";
+import { signInOriginOf } from "@executor-js/hosted-server/sign-in-origin";
 
-/** Cloud adds passkeys and verified email codes to the social sign-in choices. */
 export function CloudLoginPage(
   props: LoginProps & {
     readonly method?: "sso";
@@ -34,7 +36,6 @@ export function CloudLoginPage(
   const refresh = useAtomRefresh(sessionAtom);
   const current = Option.getOrUndefined(AsyncResult.value(session));
   const verified = AsyncResult.isSuccess(session) && !session.waiting && session.value !== null;
-  // This is the displayed flow's identity, never session authority or a credential cache.
   const [enrollmentUser, setEnrollmentUser] = useState<string>();
   if (verified && enrollmentUser !== session.value.user.id)
     setEnrollmentUser(session.value.user.id);
@@ -94,9 +95,14 @@ function CompleteSignIn({
 
 function CloudSignInForm(props: LoginProps & { readonly mode?: "signin" | "signup" }) {
   const signingUp = props.mode === "signup";
-  const begin = useAtomSet(beginEmailSignInAtom, { mode: "promiseExit" });
-  const verify = useAtomSet(verifyCodeAtom, { mode: "promiseExit" });
-  const passkey = useAtomSet(passkeySignInAtom, { mode: "promiseExit" });
+  useEffect(() => {
+    rememberSignInOrigin(props.redirect);
+    if (signInOriginOf(props.redirect) !== "web")
+      reportBrowserUsage({ area: "auth", action: "agent_sign_in", outcome: "viewed" });
+  }, [props.redirect]);
+  const begin = useSettled(useAtomSet(beginEmailSignInAtom, { mode: "promiseExit" }));
+  const verify = useSettled(useAtomSet(verifyCodeAtom, { mode: "promiseExit" }));
+  const passkey = useSettled(useAtomSet(passkeySignInAtom, { mode: "promiseExit" }));
   const beginning = useAtomValue(beginEmailSignInAtom),
     verifying = useAtomValue(verifyCodeAtom),
     signing = useAtomValue(passkeySignInAtom);
@@ -104,8 +110,6 @@ function CloudSignInForm(props: LoginProps & { readonly mode?: "signin" | "signu
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // A passkey made for the dashboard's former host cannot sign in here: the browser offers
-  // none, or the ceremony is cancelled. Either way, say why and what to do instead.
   const [passkeyMoved, setPasskeyMoved] = useState(false);
   const redirecting = AsyncResult.isSuccess(beginning) && beginning.value === "sso";
   const pending =
@@ -180,7 +184,6 @@ function CloudSignInForm(props: LoginProps & { readonly mode?: "signin" | "signu
           event.preventDefault();
           setError(null);
           if (!sent) {
-            // The browser accepts addresses without a domain such as name@example; catch them here.
             if (!plausibleEmail(email.trim())) {
               setError(invalidEmailMessage);
               return;

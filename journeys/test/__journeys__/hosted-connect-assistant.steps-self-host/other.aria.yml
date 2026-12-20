@@ -1,0 +1,35 @@
+- dialog "Connect Full access":
+  - heading "Connect Full access" [level=2]
+  - paragraph: This URL reaches every app. Make a new connection to limit what an agent sees.
+  - tablist "Setup method":
+    - tab "Assistant" [selected]
+    - tab "Prompt"
+    - tab "MCP URL"
+    - tab "Command"
+    - tab "Personal access token"
+  - tabpanel "Assistant":
+    - region "Connect an assistant":
+      - heading "Connect an assistant" [level=2]
+      - group "Choose your assistant":
+        - button "Claude"
+        - button "ChatGPT"
+        - button "OpenCode"
+        - button "Claude Code"
+        - button "Codex"
+        - button "Devin"
+        - button "Grok Bot"
+        - button "Grok"
+        - button "Muse"
+        - button "Other" [pressed]
+      - article "Other setup":
+        - heading "Add Executor to Other" [level=3]
+        - paragraph: Any remote MCP client
+        - list:
+          - listitem: In your assistant’s settings, add a custom connector or remote MCP server named Executor.
+          - listitem:
+            - text: Choose Streamable HTTP with OAuth and paste your MCP URL.
+            - code: http://<loopback>/mcp
+            - button "Copy MCP URL": Copy
+          - listitem: Start its Connect or sign-in action. Sign in to Executor, choose your team and approve access. Then ask your assistant to list Executor’s tools.
+        - text: Your assistant needs to support remote MCP servers with OAuth sign-in.
+  - button "Close"

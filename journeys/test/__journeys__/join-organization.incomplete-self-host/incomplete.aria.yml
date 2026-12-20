@@ -1,0 +1,6 @@
+- main:
+  - link "Executor home":
+    - /url: /
+  - heading "Join an organization" [level=1]
+  - paragraph: This invitation link is incomplete. Ask for a new link.
+  - button "Accept invitation" [disabled]

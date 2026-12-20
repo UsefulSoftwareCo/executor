@@ -1,0 +1,11 @@
+diff --git a/apps/local/server/src/implementation/mcp.ts b/apps/local/server/src/implementation/mcp.ts
+--- a/apps/local/server/src/implementation/mcp.ts
++++ b/apps/local/server/src/implementation/mcp.ts
+@@ -394,7 +394,6 @@
+             target: {
+               kind: "mcp" as const,
+               mode: address.mode,
+-              ...(named === undefined ? {} : { toolMode: named }),
+             },
+           } satisfies Grant;
+         }

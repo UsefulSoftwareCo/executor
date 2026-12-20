@@ -6,21 +6,22 @@ import { Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { createContext, useContext } from "react";
 import { overviewAtom } from "../contracts/api.ts";
+import { useHeldWhileSplitViewsDraw } from "@executor-js/dashboard-start/split-views";
 import { InventoryPageSkeleton } from "@executor-js/ui/dashboard/loading";
 import { AppDetailPending } from "@executor-js/ui/dashboard/app-loading";
 import { parseAppSearch } from "../contracts/navigation.ts";
 
 const OverviewContext = createContext<DashboardOverview | undefined>(undefined);
 
-/** Mount inventory consumers only after authenticated overview data is available. */
 export function InventoryLayout() {
   const location = useLocation();
   const result = useAtomValue(overviewAtom);
   const data = AsyncResult.value(result);
+  const overview = useHeldWhileSplitViewsDraw(location.href, Option.getOrUndefined(data));
   const section = useMatches({ select: (matches) => matches.at(-1)?.staticData.section });
-  if (Option.isSome(data))
+  if (overview !== undefined)
     return (
-      <OverviewContext value={data.value}>
+      <OverviewContext value={overview}>
         <Outlet />
       </OverviewContext>
     );
@@ -39,7 +40,6 @@ export function InventoryLayout() {
   return <InventoryPageSkeleton kind={section === "accounts" ? "accounts" : "apps"} />;
 }
 
-/** Read the live inventory guaranteed by the enclosing inventory route. */
 export function useOverview(): DashboardOverview {
   const overview = useContext(OverviewContext);
   if (overview === undefined) throw new Error("Inventory route must enclose this page");

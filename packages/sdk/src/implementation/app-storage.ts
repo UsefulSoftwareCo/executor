@@ -1,4 +1,3 @@
-/** Configured-app data dispatch. Platform storage never holds authored rows. */
 import { Effect, Result, Schema, Stream } from "effect";
 import type { WorkflowHostControls } from "apps/contracts";
 import { Json } from "../contracts/shared.ts";
@@ -10,12 +9,14 @@ import { database } from "./database.ts";
 import { resolve, snapshot, type InvocationSnapshot } from "./tools.ts";
 import type { makeOAuth } from "./oauth.ts";
 import { ownsDatabase } from "../contracts/apps.ts";
+import type { HostApi } from "../contracts/executor.ts";
+import { versionHostApi } from "./declarations.ts";
 
-/** Bind data calls to the current app deployment and the named accounts. */
 export const makeAppData = (
   storage: ExecutorDatabase,
   resolveAccount: ReturnType<typeof makeOAuth>["resolveSelected"],
   runtime: Runtime,
+  hostApi: HostApi | undefined,
   workflows?: (state: InvocationSnapshot) => WorkflowHostControls,
 ) => {
   const db = database(storage);
@@ -29,8 +30,9 @@ export const makeAppData = (
       const state = yield* read;
       const accounts = yield* resolve(state, resolveAccount);
       return yield* runtime[kind]({
-        build: state.deployment.build,
-        database: ownsDatabase(state.deployment.requirements),
+        build: state.version.build,
+        hostApi: versionHostApi(hostApi, state.version),
+        database: ownsDatabase(state.version.requirements),
         ...accounts,
         app: state.app.id,
         ...(workflows === undefined ? {} : { workflowControls: workflows(state) }),
@@ -56,10 +58,8 @@ export const makeAppData = (
                 let observedRevision: number | undefined;
                 return Stream.tick("15 seconds").pipe(
                   Stream.mapEffect(() => snapshot(db, input)),
-                  Stream.changesWith((a, b) => a.deployment.id === b.deployment.id),
+                  Stream.changesWith((a, b) => a.version.id === b.version.id),
                   Stream.switchMap((state) => {
-                    // The deployment's first query uses the selections just read for it.
-                    // Later executions reread them, so they see account changes.
                     let fresh: InvocationSnapshot | undefined = state;
                     const current = Effect.suspend(() => {
                       const known = fresh;
@@ -67,11 +67,8 @@ export const makeAppData = (
                       return known === undefined ? snapshot(db, input) : Effect.succeed(known);
                     });
                     return Stream.merge(
-                      // First data does not wait for the notification connection.
-                      // The initial notification is skipped only if its writes were
-                      // already observed by a successful query. Setup races still reread.
                       Stream.succeed(undefined),
-                      !ownsDatabase(state.deployment.requirements)
+                      !ownsDatabase(state.version.requirements)
                         ? Stream.empty
                         : changes(input.app).pipe(
                             Stream.mapError(

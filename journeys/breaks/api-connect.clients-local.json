@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "Updating an OAuth client through the API keeps its old id and secret, so the client registered without a secret never gets one and signing in with it fails."
+}

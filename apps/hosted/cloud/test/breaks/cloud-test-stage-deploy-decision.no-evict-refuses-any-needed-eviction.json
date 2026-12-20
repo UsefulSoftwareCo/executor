@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A --no-evict that refuses only when there is something to evict lets a deploy go past the limit when every stage is kept, which --no-evict exists to stop."
+}

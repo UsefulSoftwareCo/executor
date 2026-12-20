@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/custom-app.tsx b/packages/ui/src/implementation/dashboard/custom-app.tsx
+index 974f06713e..a626c602e7 100644
+--- a/packages/ui/src/implementation/dashboard/custom-app.tsx
++++ b/packages/ui/src/implementation/dashboard/custom-app.tsx
+@@ -45,7 +45,7 @@ export function CustomAppForm<E>({
+         const input = Schema.decodeUnknownOption(CustomAppInput)({
+           kind: "mcp",
+           name: name.trim(),
+-          url: url.trim(),
++          url: new URL(url.trim()).origin,
+         });
+         if (Option.isNone(input)) {
+           setError("Check the app name and server URL, then try again.");

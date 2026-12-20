@@ -1,0 +1,13 @@
+diff --git a/ci/src/implementation/proof-upload-authorization.ts b/ci/src/implementation/proof-upload-authorization.ts
+index 81221431e0..cdef2eef0b 100644
+--- a/ci/src/implementation/proof-upload-authorization.ts
++++ b/ci/src/implementation/proof-upload-authorization.ts
+@@ -73,7 +73,7 @@ export const creationProblems = (
+     problems.push(
+       `the token is for attempt ${claims.run_attempt}, the manifest for attempt ${manifest.run.attempt}`,
+     );
+-  if (claims.sha !== manifest.commits.tested)
++  if (claims.sha !== manifest.commits.tested && claims.sha === "")
+     problems.push(
+       `the run tested ${claims.sha}, the manifest claims ${manifest.commits.tested} was tested`,
+     );

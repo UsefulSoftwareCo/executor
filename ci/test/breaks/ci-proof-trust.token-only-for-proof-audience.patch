@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/proof-upload-authorization.ts b/ci/src/implementation/proof-upload-authorization.ts
+index 8e1ce2daa9..cf95215935 100644
+--- a/ci/src/implementation/proof-upload-authorization.ts
++++ b/ci/src/implementation/proof-upload-authorization.ts
+@@ -29,7 +29,6 @@ export const verifyGithubOidcToken = (
+     const keys = yield* Jwks.makeLocal(keySet);
+     const verified = yield* Jwt.verifyWithKeySet(GithubOidcClaims, token, {
+       issuer: githubOidcIssuer,
+-      audience: expected.audience,
+       algorithms: ["RS256"],
+       clockTolerance: "60 seconds",
+       maxTokenAge: `${expected.maxTokenAgeSeconds} seconds`,

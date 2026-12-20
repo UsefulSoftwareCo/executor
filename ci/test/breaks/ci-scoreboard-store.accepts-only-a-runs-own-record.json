@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the store does not check which run a record describes, any allowed pipeline can file timings for another run and move its figures."
+}

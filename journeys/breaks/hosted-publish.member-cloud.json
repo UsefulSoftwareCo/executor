@@ -1,0 +1,4 @@
+{
+  "fails": "member",
+  "why": "A member is told publishing is unavailable instead of that only owners and admins can publish."
+}

@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/gate/report.ts b/ci/src/implementation/gate/report.ts
+--- a/ci/src/implementation/gate/report.ts
++++ b/ci/src/implementation/gate/report.ts
+@@ -177,7 +177,7 @@
+   let fenced = false;
+   for (const line of lines.map((line) => clipText(line, 2_000))) {
+     const bytes = Buffer.byteLength(line) + 1;
+-    if (used + bytes > room) {
++    if (used + bytes > Number.POSITIVE_INFINITY) {
+       kept.push(...(fenced ? cut : cut.slice(1)));
+       break;
+     }

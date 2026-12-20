@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/machine-inputs.ts b/ci/src/implementation/machine-inputs.ts
+--- a/ci/src/implementation/machine-inputs.ts
++++ b/ci/src/implementation/machine-inputs.ts
+@@ -19,7 +19,7 @@
+ };
+ 
+ const digestOf = (root: string, paths: ReadonlyArray<string>) => {
+-  const hash = createHash("sha256");
++  const hash = createHash("sha256").update(root);
+   for (const file of paths.flatMap((path) => filesUnder(root, path)))
+     hash.update(
+       `${file}\0${createHash("sha256")

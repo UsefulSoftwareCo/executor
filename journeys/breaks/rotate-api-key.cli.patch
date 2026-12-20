@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/bootstrap.ts b/apps/local/server/src/implementation/bootstrap.ts
+index fe9909f713..fc957f5909 100644
+--- a/apps/local/server/src/implementation/bootstrap.ts
++++ b/apps/local/server/src/implementation/bootstrap.ts
+@@ -454,7 +454,7 @@ export const rotateApiKey = (platform: string) =>
+       );
+       const installation = yield* decodeInstallation(marker);
+       const rotated = (keys: typeof Keys.Type) =>
+-        Keys.make({ apiKey: randomKey(), encryptionKey: keys.encryptionKey });
++        Keys.make({ apiKey: keys.apiKey, encryptionKey: keys.encryptionKey });
+       switch (installation.state) {
+         case "external":
+           return yield* unchanged(

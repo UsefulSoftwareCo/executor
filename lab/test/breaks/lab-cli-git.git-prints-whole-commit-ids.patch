@@ -1,0 +1,13 @@
+diff --git a/lab/src/implementation/cli.ts b/lab/src/implementation/cli.ts
+index a29856e..7cf87a8 100644
+--- a/lab/src/implementation/cli.ts
++++ b/lab/src/implementation/cli.ts
+@@ -56,8 +56,6 @@ const gitContained = [
+   "core.hooksPath=/dev/null",
+   "-c",
+   "core.fsmonitor=false",
+-  "-c",
+-  "core.abbrev=40",
+ ] as const;
+ 
+ const gitCommands = new Set([

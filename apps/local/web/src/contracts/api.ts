@@ -1,3 +1,5 @@
+import { LocalRecordsApi } from "@executor-js/local-server/records";
+import { LocalAppPagesApi } from "@executor-js/local-server/app-pages";
 import { dashboardHttpClient, hydrated, requestKey } from "@executor-js/ui/contracts/http";
 import { observeBrowserTransport, observeBrowserResponse } from "@executor-js/telemetry/browser";
 import { observeBuild } from "@executor-js/dashboard-start/build-change";
@@ -10,24 +12,24 @@ import {
   DashboardOverview,
   DashboardTools,
 } from "@executor-js/local-server/contracts";
-import type { AppId, ApprovalRequestId, DeploymentId, Json, ToolName } from "@executor-js/sdk";
+import type { AppId, ApprovalRequestId, VersionId, Json, ToolName } from "@executor-js/sdk";
 import { Cause, Clock, Data, Effect, Option, Schedule, Schema, Stream } from "effect";
 import { HttpClientError } from "effect/http";
 import { AsyncResult, Atom, AtomHttpApi } from "effect/reactivity";
 import { accountNeedsSignIn } from "./dashboard.ts";
-import { acknowledgedQuery, currentQuery } from "@executor-js/ui/contracts/mutations";
-import { refreshedOnFocus } from "@executor-js/ui/contracts/refresh";
+import { acknowledgedLiveQuery, currentQuery } from "@executor-js/ui/contracts/mutations";
+import { settles } from "@executor-js/ui/hooks/settle";
 
-/** The browser uses the same schemas and route definitions as the local product server. */
 export class DashboardClient extends AtomHttpApi.Service<DashboardClient>()("DashboardClient", {
-  api: DashboardApi.addHttpApi(LocalAppManagementApi),
+  api: DashboardApi.addHttpApi(LocalAppManagementApi)
+    .addHttpApi(LocalRecordsApi)
+    .addHttpApi(LocalAppPagesApi),
   httpClient: dashboardHttpClient,
   runtime: DashboardRuntime,
   transformClient: (client) => observeBrowserTransport(observeBuild(client)),
   transformResponse: observeBrowserResponse,
 }) {}
 
-/** An ended connection is resubscribed from current state, never treated as a completed query. */
 export class LiveConnectionLost extends Schema.TaggedError<LiveConnectionLost>()(
   "LiveConnectionLost",
   {},
@@ -38,8 +40,6 @@ type Snapshot<A, E> =
   | { readonly type: "failure"; readonly revision: number; readonly error: E }
   | { readonly type: "heartbeat" };
 
-/** Own one subscription. Each restart emits Initial until its first fresh snapshot.
- * The outer Effect stream stays waiting throughout its lifetime; only frame state is query state. */
 const liveStreamAtom = <A, Q, E, E2>(
   query: Effect.Effect<Stream.Stream<Snapshot<A, Q>, E>, E2, DashboardClient>,
 ) =>
@@ -48,7 +48,6 @@ const liveStreamAtom = <A, Q, E, E2>(
       Stream.concat(
         Stream.make(AsyncResult.initial<A, Q>(true)),
         Stream.unwrap(query).pipe(
-          // Heartbeats detect half-open connections even when product data has not changed.
           Stream.timeout("45 seconds"),
           Stream.concat(Stream.fail(new LiveConnectionLost())),
           Stream.retry(
@@ -89,25 +88,15 @@ const liveStreamAtom = <A, Q, E, E2>(
       ),
     );
 
-/** Results a live query showed from the page before it first showed its own subscription's state. */
 const pageSnapshots = new WeakSet<AsyncResult.AsyncResult<unknown, unknown>>();
 
-/**
- * A live read that a server render can display. The server waits for the first snapshot and sends
- * it with the page under a key derived from `name` and `key`, which must identify the subscription
- * completely. The browser shows that snapshot instead of a loading state until its own subscription
- * delivers one. From then on it follows the subscription only: a restart waits for a fresh
- * snapshot, and the page's value is consumed once, so a later mount starts from the subscription.
- */
 export const liveQueryAtom = <A, I, Q, E, E2>(options: {
   readonly name: string;
   readonly key: object;
   readonly success: Schema.Codec<A, I>;
   readonly query: Effect.Effect<Stream.Stream<Snapshot<A, Q>, E>, E2, DashboardClient>;
 }) => {
-  const live = liveStreamAtom(options.query);
-  // On the server this follows the subscription and is sent with the page. In the browser the
-  // page's value replaces it when the node is created; otherwise it also follows the subscription.
+  const live = liveStreamAtom(options.query).pipe(settles);
   const rendered = Atom.readable((get) => AsyncResult.value(get(live))).pipe(
     Atom.serializable({
       key: `local:live:${options.name}:${requestKey(options.key)}`,
@@ -117,7 +106,6 @@ export const liveQueryAtom = <A, I, Q, E, E2>(options: {
   return Atom.readable(
     (get): Atom.Type<typeof live> => {
       const result = get(live);
-      // Reading it on the server keeps the snapshot in the request's registry until it is sent.
       const snapshot = get(rendered);
       const previous = get.self<Atom.Type<typeof live>>();
       const following = Option.isSome(previous) && !pageSnapshots.has(previous.value);
@@ -126,11 +114,13 @@ export const liveQueryAtom = <A, I, Q, E, E2>(options: {
       pageSnapshots.add(shown);
       return shown;
     },
-    (refresh) => refresh(live),
+    (refresh) => {
+      refresh(live);
+      refresh(rendered);
+    },
   );
 };
 
-/** The inventory updates from committed storage changes, including writes made through MCP and the SDK. */
 const liveOverviewAtom = liveQueryAtom({
   name: "overview",
   key: {},
@@ -138,8 +128,7 @@ const liveOverviewAtom = liveQueryAtom({
   query: Effect.flatMap(DashboardClient, (client) => client.dashboard.liveOverview()),
 });
 
-/** Repaint at the next known expiry without polling the server or loading every app's tools. */
-export const overviewAtom = acknowledgedQuery(
+export const overviewAtom = acknowledgedLiveQuery(
   Atom.readable(
     (get) => {
       const result = get(liveOverviewAtom);
@@ -175,26 +164,35 @@ export const overviewAtom = acknowledgedQuery(
   ),
 );
 
-/** Follow current configuration and deployment activation while this app is mounted. */
 export const appAtom = Atom.family((app: AppId) =>
-  liveQueryAtom({
-    name: "app",
-    key: { app },
-    success: DashboardApp,
-    query: Effect.flatMap(DashboardClient, (client) =>
-      client.dashboard.liveApp({ params: { app } }),
-    ),
-  }).pipe(acknowledgedQuery),
+  acknowledgedLiveQuery(
+    liveQueryAtom({
+      name: "app",
+      key: { app },
+      success: DashboardApp,
+      query: Effect.flatMap(DashboardClient, (client) =>
+        client.dashboard.liveApp({ params: { app } }),
+      ),
+    }),
+  ),
 );
 
-/** Immutable retained source follows the deployment selected by its live app atom. */
-export const sourceAtom = Atom.family(
-  (key: { readonly app: AppId; readonly deployment: DeploymentId }) =>
-    DashboardClient.query("dashboard", "sourceDisplay", hydrated({ params: key })),
+class SourceKey extends Data.Class<{
+  readonly app: AppId;
+  readonly version: VersionId;
+}> {}
+const sourceQuery = Atom.family((key: SourceKey) =>
+  DashboardClient.query(
+    "dashboard",
+    "sourceDisplay",
+    hydrated({ params: { app: key.app, version: key.version } }),
+  ).pipe(Atom.setIdleTTL("5 minutes"), settles),
 );
+export const sourceAtom = (key: ConstructorParameters<typeof SourceKey>[0]) =>
+  sourceQuery(new SourceKey(key));
 class SourceFileKey extends Data.Class<{
   readonly app: AppId;
-  readonly deployment: DeploymentId;
+  readonly version: VersionId;
   readonly path: string;
 }> {}
 const sourceFileQuery = Atom.family((key: SourceFileKey) =>
@@ -202,28 +200,22 @@ const sourceFileQuery = Atom.family((key: SourceFileKey) =>
     "dashboard",
     "sourceDisplayFile",
     hydrated({
-      params: { app: key.app, deployment: key.deployment },
+      params: { app: key.app, version: key.version },
       query: { path: key.path },
     }),
-  ).pipe(Atom.setIdleTTL("5 minutes")),
+  ).pipe(Atom.setIdleTTL("5 minutes"), settles),
 );
-/** One display file of a retained deployment, read when the listing did not inline it. */
 export const sourceFileAtom = (key: ConstructorParameters<typeof SourceFileKey>[0]) =>
   sourceFileQuery(new SourceFileKey(key));
 
-/**
- * Tool discovery follows the app's deployment. It is read again after linking, unlinking or
- * connecting an account, and by the page's normal refresh on returning to it.
- */
 class ToolKey extends Data.Class<{
   readonly app: AppId;
-  readonly deployment?: DeploymentId | null | undefined;
+  readonly version?: VersionId | null | undefined;
 }> {}
 const toolQueries = Atom.family((key: ToolKey) =>
   liveQueryAtom({
     name: "tools",
-    // Every part of the key selects a distinct subscription, including those the request omits.
-    key: { app: key.app, deployment: key.deployment },
+    key: { app: key.app, version: key.version },
     success: DashboardTools,
     query: Effect.flatMap(DashboardClient, (client) =>
       client.dashboard.liveTools({
@@ -231,10 +223,9 @@ const toolQueries = Atom.family((key: ToolKey) =>
         sseOptions: { maxEventSize: 16 * 1024 * 1024 },
       }),
     ),
-  }).pipe(refreshedOnFocus, currentQuery),
+  }).pipe(currentQuery),
 );
 
-/** One catalog per app and deployment. */
 export const toolsAtom = (key: ConstructorParameters<typeof ToolKey>[0]) =>
   toolQueries(new ToolKey(key));
 
@@ -244,28 +235,65 @@ const toolLists = Atom.family((key: ToolKey) =>
     AsyncResult.map((page) => page.tools),
   ),
 );
-/** The catalog's tools alone, for pickers that do not group them. */
 export const toolListAtom = (key: ConstructorParameters<typeof ToolKey>[0]) =>
   toolLists(new ToolKey(key));
-/** Shared browser view for the page's accounts, with the routers that group its tools. */
 export const toolCatalogAtom = (key: ConstructorParameters<typeof ToolKey>[0]) =>
   toolQueries(new ToolKey(key));
 class ToolDetailKey extends Data.Class<
   ConstructorParameters<typeof ToolKey>[0] & { readonly tool: string }
 > {}
-const toolDetails = Atom.family(({ tool, ...key }: ToolDetailKey) =>
-  Atom.map(
-    toolLists(new ToolKey(key)),
-    AsyncResult.map((tools) => tools.find((candidate) => candidate.name === tool)),
+class ToolSchemaKey extends Data.Class<{
+  readonly app: AppId;
+  readonly tool: ToolName;
+  readonly version: VersionId;
+}> {}
+const toolSchemaQueries = Atom.family(({ app, tool, version }: ToolSchemaKey) =>
+  DashboardClient.query(
+    "dashboard",
+    "tool",
+    hydrated({ params: { app, tool }, query: { version } }),
+  ).pipe(settles),
+);
+const listedToolSchemas = Atom.family(({ tool, ...key }: ToolDetailKey) =>
+  Atom.readable((get) => {
+    const listed = get(toolLists(new ToolKey(key)));
+    const query = AsyncResult.map(listed, (tools) => {
+      const summary = tools.find((candidate) => candidate.name === tool);
+      return summary === undefined
+        ? undefined
+        : toolSchemaQueries(
+            new ToolSchemaKey({ app: key.app, tool: summary.name, version: summary.version }),
+          );
+    });
+    const previous = get.self<typeof query>();
+    if (
+      AsyncResult.isSuccess(query) &&
+      query.value !== undefined &&
+      Option.exists(previous, AsyncResult.isSuccess)
+    )
+      get.refresh(query.value);
+    return query;
+  }),
+);
+const toolDetails = Atom.family((key: ToolDetailKey) =>
+  settles(
+    DashboardClient.runtime.atom((get) =>
+      Effect.gen(function* () {
+        const query = yield* get.result(listedToolSchemas(key));
+        if (query === undefined) return undefined;
+        return yield* get
+          .result(query)
+          .pipe(Effect.catchTag("ToolNotFound", () => Effect.succeed(undefined)));
+      }),
+    ),
   ),
 );
-/** The live snapshot already carries schemas, so a selected tool reads from the same catalog. */
 export const toolDetailAtom = (key: ConstructorParameters<typeof ToolDetailKey>[0]) =>
   toolDetails(new ToolDetailKey(key));
 
 class CallKey extends Data.Class<{
   readonly app: AppId;
-  readonly deployment?: DeploymentId | undefined;
+  readonly version?: VersionId | undefined;
   readonly tool: ToolName;
   readonly kind: "query" | "mutation";
 }> {}
@@ -279,11 +307,9 @@ const calls = Atom.family(({ app, ...target }: CallKey) =>
     ),
   ),
 );
-/** Each tool call runs with the app's linked accounts and the page's deployment. */
 export const callToolAtom = (key: ConstructorParameters<typeof CallKey>[0]) =>
   calls(new CallKey(key));
 const toolRunApprovals = Atom.family((endpoint: string) => toolRunApproval(BrowserAtoms, endpoint));
-/** One pending dashboard run's review; each request owns its answer state. */
 export const toolRunApprovalAtoms = (key: {
   readonly app: AppId;
   readonly requestId: ApprovalRequestId;

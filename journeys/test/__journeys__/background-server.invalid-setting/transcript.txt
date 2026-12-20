@@ -1,0 +1,47 @@
+$ executor service set env GREETING hello
+exit 0
+
+$ executor service set port abc
+stderr:
+  The port must be a whole number from 1 to 65535, not abc. Nothing was changed.
+exit 1
+
+$ executor service set colour red
+stdout:
+  DESCRIPTION
+    Change a setting. Stops the background server so it restarts with it
+  
+  USAGE
+    executor service set [flags] <key> <value> [<env-value>]
+  
+  ARGUMENTS
+    key choice          Setting name: port, env or disabled
+    value string        New value; for env, the variable name
+    env-value string    Variable value, for env (optional)
+  
+  GLOBAL FLAGS
+    --help, -h                                                          Show help information
+    --version, -v                                                       Show version information
+    --wizard                                                            Start wizard mode for a command
+    --completions <bash|zsh|fish|powershell|sh|pwsh>                    Print shell completion script (choices: bash, zsh, fish, powershell, sh, pwsh)
+    --log-level <all|trace|debug|info|warn|warning|error|fatal|none>    Sets the minimum log level (choices: all, trace, debug, info, warn, warning, error, fatal, none)
+stderr:
+  
+  ERROR
+    Invalid value for argument <key>: "colour". Expected: "port" | "env" | "disabled"
+exit 1
+
+$ executor service set env GREETING
+stderr:
+  Usage: executor service set env <name> <value>. Nothing was changed.
+exit 1
+
+$ executor service get
+stdout:
+  {
+    "env": {
+      "GREETING": "hello"
+    }
+  }
+exit 0
+

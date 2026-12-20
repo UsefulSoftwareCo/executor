@@ -3,7 +3,6 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
     "./styles": "./src/implementation/styles/globals.css",
     "./lib/*": "./src/implementation/lib/*.ts",
     "./components/*": "./src/implementation/components/*.tsx",
@@ -12,17 +11,13 @@
     "./dashboard/*": "./src/implementation/dashboard/*.tsx",
     "./dashboard/styles": "./src/implementation/styles/dashboard.css"
   },
-  "scripts": {
-    "typecheck": "tsc --noEmit"
-  },
   "dependencies": {
     "@codemirror/commands": "6.11.1",
     "@codemirror/lang-markdown": "6.5.2",
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.43.13",
-    "@effect/atom-react": "4.0.1",
+    "@effect/atom-react": "4.2.1",
     "@executor-js/app-management": "workspace:*",
-    "@executor-js/app-source": "workspace:*",
     "@executor-js/catalog": "workspace:*",
     "@executor-js/mcp": "workspace:*",
     "@executor-js/mcp-auth": "workspace:*",
@@ -36,7 +31,7 @@
     "apps": "workspace:*",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
-    "effect": "4.0.1",
+    "effect": "4.2.1",
     "mdast-util-from-markdown": "2.0.3",
     "mdast-util-gfm": "3.1.0",
     "micromark-extension-gfm": "3.0.0",

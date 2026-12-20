@@ -1,117 +1,234 @@
-import { ScheduleHostReady } from "@executor-js/sdk/scheduling";
-/** Node composition edge shared by the CLI and a future desktop child process. */
-import { createReadStream } from "node:fs";
 import { createServer } from "node:http";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as NodeStream from "@effect/platform-node/NodeStream";
-import { localTelemetry } from "@executor-js/telemetry/local";
-import { Deferred, Effect, Layer, Schema } from "effect";
-import { HttpRouter, HttpServer } from "effect/http";
-import { DesktopBootstrap } from "./contracts/auth.ts";
-import type { LocalServerOptions } from "./contracts/server.ts";
-export type {
-  LocalHttpMiddleware,
-  LocalOAuthCallback,
-  LocalServerOptions,
-  LocalWeb,
-} from "./contracts/server.ts";
+import { ScheduleHostReady } from "@executor-js/sdk/scheduling";
+import { localTelemetry, type LocalTelemetryOptions } from "@executor-js/telemetry/local";
+import { Deferred, Effect, Layer, Option, Redacted, Ref, Schema, Scope } from "effect";
+import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { NetAddress } from "effect/net";
+import { AuthForbidden } from "./contracts/auth.ts";
 import type { ServerConfig } from "./contracts/config.ts";
+import type { LocalServerOptions } from "./contracts/server.ts";
+export type { LocalServerOptions, LocalWeb } from "./contracts/server.ts";
+import {
+  ServiceChallenge,
+  ServiceFailed,
+  ServiceInfo,
+  serviceInfoPath,
+  serviceStopPath,
+} from "./contracts/service.ts";
 import { StartupFailed } from "./contracts/startup.ts";
-import { makeLocalAuth, pairingUrl } from "./implementation/auth.ts";
+import {
+  bearerMatches,
+  localRequest,
+  makeLocalAuth,
+  pairingUrl,
+  type LocalAuth,
+} from "./implementation/auth.ts";
 import { localApi } from "./implementation/server.ts";
+import { lockDataDirectory, serviceProof, serviceVersion } from "./implementation/service-files.ts";
+import { closeStarted } from "./implementation/exit-line.ts";
 import { startupPhase } from "./implementation/startup-diagnostics.ts";
 
-/** Consume the parent's private fd3 envelope, bounded in size and time, and parse before use. */
-export const readDesktopBootstrap = NodeStream.toString(
-  () => createReadStream("", { fd: 3, autoClose: true }),
-  { maxBytes: 4096, onError: () => new StartupFailed({ stage: "desktop-bootstrap" }) },
-).pipe(
-  Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(DesktopBootstrap))),
-  Effect.timeoutOrElse({
-    duration: 5_000,
-    orElse: () => Effect.fail(new StartupFailed({ stage: "desktop-bootstrap" })),
-  }),
-  Effect.mapError(() => new StartupFailed({ stage: "desktop-bootstrap" })),
-);
+export const localServices = (directory: string, options: LocalTelemetryOptions = {}) =>
+  Layer.mergeAll(
+    localTelemetry(directory, "executor-local", options).pipe(Layer.provide(NodeServices.layer)),
+    NodeHttpServer.layerHttpServices,
+    NodeCrypto.layerSecureRandom,
+    NodeCrypto.layerDigest,
+  );
+export type LocalServices = Layer.Success<ReturnType<typeof localServices>>;
 
-/** Start one scoped loopback server. Its actual port and auth store belong to this lifetime. */
-export const startLocalServer = (
+export type LocalHandler = Effect.Effect<
+  HttpServerResponse.HttpServerResponse,
+  unknown,
+  HttpServerRequest.HttpServerRequest | Scope.Scope | LocalServices
+>;
+
+const noStore = { "cache-control": "no-store" };
+const unavailable = () =>
+  HttpServerResponse.empty({ status: 503, headers: { ...noStore, "retry-after": "1" } });
+const forbidden = () => Effect.succeed(HttpServerResponse.empty({ status: 403 }));
+const at = (url: string, path: string) => url === path || url.startsWith(`${path}?`);
+
+export const listenLocal = (options: {
+  readonly port: number;
+  readonly password: Redacted.Redacted<string> | undefined;
+}) =>
+  Effect.gen(function* () {
+    const id = globalThis.crypto.randomUUID();
+    const version = yield* serviceVersion;
+    const product = yield* Ref.make(Option.none<LocalHandler>());
+    const stopping = yield* Deferred.make<string>();
+    const closing = yield* Ref.make(false);
+    const socket = yield* Effect.sync(() => createServer());
+    const server = yield* NodeHttpServer.make(() => socket, {
+      host: "127.0.0.1",
+      port: options.port,
+      gracefulShutdownTimeout: 1_000,
+    }).pipe(startupPhase("listen"));
+    if (!NetAddress.isInetAddressV4(server.address))
+      return yield* new StartupFailed({ stage: "listen" });
+    const port = server.address.port;
+    const loopback = localRequest(port).pipe(
+      Effect.filterOrFail(
+        (request) => request.headers.origin === undefined,
+        () => new AuthForbidden(),
+      ),
+    );
+    const info = Effect.gen(function* () {
+      const request = yield* loopback;
+      const status =
+        (yield* Deferred.isDone(stopping)) || (yield* Ref.get(closing))
+          ? "stopping"
+          : Option.isSome(yield* Ref.get(product))
+            ? "ready"
+            : "starting";
+      const ready = status === "ready";
+      const challenge = Schema.decodeUnknownOption(ServiceChallenge)(
+        new URL(request.url, "http://127.0.0.1").searchParams.get("challenge"),
+      );
+      const proof =
+        Option.isSome(challenge) && options.password !== undefined
+          ? { proof: yield* serviceProof(Redacted.value(options.password), challenge.value) }
+          : {};
+      return HttpServerResponse.jsonUnsafe(
+        ServiceInfo.make({
+          id,
+          version,
+          pid: process.pid,
+          status,
+          ...proof,
+        }),
+        {
+          status: ready ? 200 : 503,
+          headers: ready ? noStore : { ...noStore, "retry-after": "1" },
+        },
+      );
+    }).pipe(Effect.catchTag("AuthForbidden", forbidden));
+    const stop = Effect.gen(function* () {
+      const request = yield* loopback;
+      if (!bearerMatches(request.headers.authorization, [options.password]))
+        return HttpServerResponse.empty({ status: 401, headers: noStore });
+      yield* Effect.addFinalizer(() => Deferred.succeed(stopping, "stop requested"));
+      return HttpServerResponse.empty({ status: 202, headers: noStore });
+    }).pipe(Effect.catchTag("AuthForbidden", forbidden));
+    yield* HttpServer.serveEffect(
+      Effect.gen(function* () {
+        const request = yield* HttpServerRequest.HttpServerRequest;
+        if (
+          at(request.url, serviceInfoPath) &&
+          (request.method === "GET" || request.method === "HEAD")
+        )
+          return yield* info;
+        if (at(request.url, serviceStopPath) && request.method === "POST") return yield* stop;
+        const handler = yield* Ref.get(product);
+        return Option.isSome(handler) ? yield* handler.value : unavailable();
+      }),
+    ).pipe(Effect.provideService(HttpServer.HttpServer, server));
+    return {
+      id,
+      version,
+      port,
+      url: `http://127.0.0.1:${port}`,
+      ready: (handler: LocalHandler) =>
+        Effect.gen(function* () {
+          yield* Ref.set(product, Option.some(handler));
+          yield* Effect.addFinalizer(() =>
+            Effect.sync(closeStarted).pipe(
+              Effect.andThen(Ref.set(closing, true)),
+              Effect.andThen(Ref.set(product, Option.none())),
+              Effect.andThen(Effect.sync(() => socket.closeAllConnections())),
+            ),
+          );
+        }),
+      stop: (reason: string) => Deferred.succeed(stopping, reason).pipe(Effect.asVoid),
+      stopped: Deferred.await(stopping),
+    };
+  });
+export type LocalListener = Effect.Success<ReturnType<typeof listenLocal>>;
+
+export { lockDataDirectory };
+export { localConfiguration } from "./implementation/bootstrap.ts";
+
+export const composeLocalServer = (
+  listener: LocalListener,
   settings: ServerConfig,
-  bootstrap: DesktopBootstrap | undefined,
   options: LocalServerOptions,
 ) =>
   Effect.gen(function* () {
-    const telemetry = yield* Layer.build(
-      localTelemetry(settings.directory, "executor-local").pipe(Layer.provide(NodeServices.layer)),
+    yield* Effect.logInfo("Starting local server");
+    yield* Effect.addFinalizer(() => Effect.logInfo("Local server stopped"));
+    const config = { ...settings, port: listener.port };
+    const authentication = yield* Deferred.make<LocalAuth, StartupFailed>();
+    yield* makeLocalAuth(globalThis.crypto, config.directory).pipe(
+      startupPhase("authentication"),
+      Deferred.into(authentication),
+      Effect.forkScoped,
     );
-    return yield* Effect.gen(function* () {
-      yield* Effect.logInfo("Starting local server");
-      yield* Effect.addFinalizer(() => Effect.logInfo("Local server stopped"));
-      const auth = yield* makeLocalAuth(globalThis.crypto, settings.directory).pipe(
-        startupPhase("authentication"),
-      );
-      if (bootstrap !== undefined) yield* auth.issue(bootstrap.token);
-      const socket = yield* Effect.sync(() => createServer());
-      const ready = yield* Deferred.make<void>();
-      let port = settings.port;
-      const routes = Layer.unwrap(
-        Effect.gen(function* () {
-          const server = yield* HttpServer.HttpServer;
-          if (server.address._tag !== "InetAddressV4")
-            return yield* new StartupFailed({ stage: "listen" });
-          port = server.address.port;
-          return localApi({ ...settings, port }, globalThis.crypto, auth, {
-            ...options,
-            platform: { os: process.platform, arch: process.arch },
-          });
-        }),
-      );
-      // Close active connections before the adapter's final shutdown. Requests receive
-      // cancellation through Effect; an idle MCP stream cannot hold the process open.
-      const listener = Layer.unwrap(
-        Layer.build(
-          NodeHttpServer.layer(() => socket, {
-            host: "127.0.0.1",
-            port: settings.port,
-            gracefulShutdownTimeout: 1_000,
-          }),
-        ).pipe(startupPhase("listen"), Effect.map(Layer.succeedContext)),
-      );
-      yield* Layer.build(
-        HttpRouter.serve(routes, { disableLogger: true, disableListenLog: true }).pipe(
-          Layer.provide(listener),
-          Layer.provide(Layer.succeed(ScheduleHostReady, Deferred.await(ready))),
-          Layer.provide(NodeServices.layer),
-          Layer.provide(Layer.succeedContext(telemetry)),
-        ),
-      ).pipe(startupPhase("composition"));
-      yield* Deferred.succeed(ready, undefined);
-      yield* Effect.addFinalizer(() => Effect.sync(() => socket.closeAllConnections()));
-      const url = `http://127.0.0.1:${port}`;
-      yield* Effect.logInfo("Local server ready").pipe(
-        Effect.annotateLogs({ url, diagnostics: `${settings.directory}/diagnostics` }),
-      );
-      return {
-        url,
-        issuePairingLink: auth.issue().pipe(
-          Effect.map(({ token, expiresAt }) => ({
-            url: pairingUrl(settings.browserOrigin ?? url, token),
-            expiresAt,
-          })),
-        ),
-      };
-    }).pipe(
-      startupPhase("composition"),
-      Effect.tapError((error) =>
-        Effect.logError("Local server startup failed").pipe(
-          Effect.annotateLogs({
+    const ready = yield* Deferred.make<void>();
+    const handler = yield* HttpRouter.toHttpEffect(
+      localApi(config, globalThis.crypto, Deferred.await(authentication), {
+        ...options,
+        platform: { os: process.platform, arch: process.arch },
+      }),
+    ).pipe(Effect.provideService(ScheduleHostReady, Deferred.await(ready)));
+    const auth = yield* Deferred.await(authentication);
+    yield* listener.ready(handler);
+    yield* Deferred.succeed(ready, undefined);
+    yield* Effect.logInfo("Local server ready").pipe(
+      Effect.annotateLogs({ url: listener.url, diagnostics: `${config.directory}/diagnostics` }),
+    );
+    return {
+      url: listener.url,
+      issuePairingLink: auth.issue().pipe(
+        Effect.map(({ token, expiresAt }) => ({
+          url: pairingUrl(config.browserOrigin ?? listener.url, token),
+          expiresAt,
+        })),
+      ),
+    };
+  }).pipe(startupPhase("composition"));
+
+export const reportStartupFailure = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  effect.pipe(
+    Effect.tapError((error) => {
+      const annotations = Schema.is(StartupFailed)(error)
+        ? {
             "startup.stage": error.stage,
+            ...(error.database === undefined ? {} : { "startup.database": error.database }),
+            ...(error.step === undefined ? {} : { "startup.step": error.step }),
+            ...(error.buildFailure === undefined ? {} : { "startup.detail": error.buildFailure }),
             "error.type": "StartupFailed",
             ...(error.code === undefined ? {} : { "error.code": error.code }),
-          }),
-        ),
-      ),
-      Effect.provideContext(telemetry),
+          }
+        : Schema.is(ServiceFailed)(error) && error.reason === "port-in-use"
+          ? { "startup.stage": "listen", "error.type": "ServiceFailed", "error.code": "EADDRINUSE" }
+          : Schema.is(ServiceFailed)(error) && error.reason === "directory-in-use"
+            ? { "startup.stage": "lock", "error.type": "ServiceFailed" }
+            : undefined;
+      return annotations === undefined
+        ? Effect.void
+        : Effect.logError("Local server startup failed").pipe(Effect.annotateLogs(annotations));
+    }),
+  );
+
+export const startLocalServer = (settings: ServerConfig, options: LocalServerOptions) =>
+  Effect.gen(function* () {
+    const locked = yield* Deferred.make<Scope.Scope>();
+    const services = yield* Layer.build(
+      localServices(settings.directory, { collectorScope: Deferred.await(locked) }),
     );
+    return yield* Effect.gen(function* () {
+      const listener = yield* listenLocal({ port: settings.port, password: undefined });
+      const held = yield* lockDataDirectory(settings.directory, { port: listener.port });
+      yield* Deferred.succeed(locked, yield* Effect.scope);
+      yield* held.lost.pipe(
+        Effect.andThen(listener.stop("data directory lock lost")),
+        Effect.forkScoped,
+      );
+      const server = yield* composeLocalServer(listener, settings, options);
+      return { ...server, stopped: listener.stopped };
+    }).pipe(reportStartupFailure, Effect.provideContext(services));
   });

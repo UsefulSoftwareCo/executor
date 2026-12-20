@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If only a stored report could make a pass inconclusive, a proof the store refused would be reported as a plain pass although its status says it needs its owner's review."
+}

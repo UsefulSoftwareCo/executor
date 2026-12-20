@@ -1,0 +1,406 @@
+# The 5 typed endpoints of the organization API group served by the self-hosted server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+GET /api/organizations/:organization/access  200 Success
+GET /api/organizations/:organization/access  200 application/json.organization: string (minLength 1)
+GET /api/organizations/:organization/access  200 application/json.owner: string (minLength 1)
+GET /api/organizations/:organization/access  200 application/json.role: "owner" | "admin" | "member"
+GET /api/organizations/:organization/access  200 application/json: closed object
+GET /api/organizations/:organization/access  api middleware executor/RequestRejection
+GET /api/organizations/:organization/access  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/access  endpoint organization.access
+GET /api/organizations/:organization/access  error 400: RequestInvalid
+GET /api/organizations/:organization/access  error 401: Unauthorized
+GET /api/organizations/:organization/access  error 403: Forbidden | OrganizationForbidden
+GET /api/organizations/:organization/access  error 503: AuthenticationUnavailable
+GET /api/organizations/:organization/access  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+GET /api/organizations/:organization/catalog  200 Success
+GET /api/organizations/:organization/catalog  200 application/json: Array<closed object>
+GET /api/organizations/:organization/catalog  200 application/json[].auth: Array<closed object>
+GET /api/organizations/:organization/catalog  200 application/json[].auth[].kind: "secrets" | "oauth2"
+GET /api/organizations/:organization/catalog  200 application/json[].auth[].label?: string
+GET /api/organizations/:organization/catalog  200 application/json[].auth[].method: string (minLength 1)
+GET /api/organizations/:organization/catalog  200 application/json[].auth[]: closed object
+GET /api/organizations/:organization/catalog  200 application/json[].category?: string
+GET /api/organizations/:organization/catalog  200 application/json[].description: string
+GET /api/organizations/:organization/catalog  200 application/json[].icons: Array<closed object>
+GET /api/organizations/:organization/catalog  200 application/json[].icons[].mimeType?: string
+GET /api/organizations/:organization/catalog  200 application/json[].icons[].src: string (minLength 1)
+GET /api/organizations/:organization/catalog  200 application/json[].icons[].theme?: "light" | "dark"
+GET /api/organizations/:organization/catalog  200 application/json[].icons[]: closed object
+GET /api/organizations/:organization/catalog  200 application/json[].id: string (minLength 1)
+GET /api/organizations/:organization/catalog  200 application/json[].name: string (minLength 1)
+GET /api/organizations/:organization/catalog  200 application/json[].package: string (minLength 1)
+GET /api/organizations/:organization/catalog  200 application/json[]: closed object
+GET /api/organizations/:organization/catalog  api middleware executor/RequestRejection
+GET /api/organizations/:organization/catalog  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/catalog  description: List the app catalog: Executor's official apps, each installed with apps.install. On a self-hosted instance, an unfiltered result holding only the Executor app can mean the catalog is turned off. apps.install then asks for an account through the app's own providers. The whole catalog has over a thousand entries, so pass search, and limit, to keep the result small. To add a remote MCP server the catalog does not list, use apps.importCustom; for any other service, write an app with the Executor app's app-authoring skill.
+GET /api/organizations/:organization/catalog  endpoint organization.catalog
+GET /api/organizations/:organization/catalog  error 400: RequestInvalid
+GET /api/organizations/:organization/catalog  error 401: Unauthorized
+GET /api/organizations/:organization/catalog  error 403: Forbidden | OrganizationForbidden
+GET /api/organizations/:organization/catalog  error 502: CatalogUnavailable
+GET /api/organizations/:organization/catalog  error 503: AuthenticationUnavailable
+GET /api/organizations/:organization/catalog  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+GET /api/organizations/:organization/catalog  query limit? description: The most entries to return after filtering: a whole number from 1 to 1000. Without it, every match.
+GET /api/organizations/:organization/catalog  query limit?: string
+GET /api/organizations/:organization/catalog  query search? description: Case-insensitive text, trimmed, matched as a substring of each entry's id, name or package. Matches keep the catalog's order. Blank text matches every entry.
+GET /api/organizations/:organization/catalog  query search?: string
+GET /api/organizations/:organization/icons/:key  200 Success
+GET /api/organizations/:organization/icons/:key  200 application/octet-stream: string (format "binary")
+GET /api/organizations/:organization/icons/:key  api middleware executor/RequestRejection
+GET /api/organizations/:organization/icons/:key  api middleware hosted/RequireBrowserSession
+GET /api/organizations/:organization/icons/:key  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/icons/:key  endpoint organization.icon
+GET /api/organizations/:organization/icons/:key  error 400: RequestInvalid
+GET /api/organizations/:organization/icons/:key  error 401: Unauthorized
+GET /api/organizations/:organization/icons/:key  error 403: Forbidden | OrganizationForbidden
+GET /api/organizations/:organization/icons/:key  error 404: OrganizationIconNotFound
+GET /api/organizations/:organization/icons/:key  error 503: AuthenticationUnavailable | OrganizationIconUnavailable
+GET /api/organizations/:organization/icons/:key  path key: string (pattern "^[a-f0-9]{64}$")
+GET /api/organizations/:organization/icons/:key  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+GET /api/organizations/:organization/inventory  200 Success
+GET /api/organizations/:organization/inventory  200 application/json.accountSetup.redirectUri: string
+GET /api/organizations/:organization/inventory  200 application/json.accountSetup: closed object
+GET /api/organizations/:organization/inventory  200 application/json.accounts: Array<closed object>
+GET /api/organizations/:organization/inventory  200 application/json.accounts[].createdAt: string
+GET /api/organizations/:organization/inventory  200 application/json.accounts[].description: string | null
+GET /api/organizations/:organization/inventory  200 application/json.accounts[].health?.account: string (pattern "^acc_", minLength 3)
+GET /api/organizations/:organization/inventory  200 application/json.accounts[].health?.apps: Array<closed object>
+GET /api/organizations/:organization/inventory  200 application/json.accounts[].health?.apps[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/inventory  200 application/json.accounts[].health?.apps[].app: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/inventory  200 application/json.accounts[].health?.apps[].check: closed object | null
+GET /api/organizations/:organization/inventory  200 application/json.accounts[].health?.apps[].checkable: boolean
+GET /api/organizations/:organization/inventory  200 application/json.accounts[].health?.apps[].check|1.checkedAt: string
+GET /api/organizations/:organization/inventory  200 application/json.accounts[].health?.apps[].check|1.current: boolean
+GET /api/organizations/:organization/inventory  200 application/json.accounts[].health?.apps[].check|1.message?: string
+GET /api/organizations/:organization/inventory  200 application/json.accounts[].health?.apps[].check|1.status: "healthy" | "credentials_rejected" | "forbidden" | "upstream_unavailable" | "check_failed"
+GET /api/organizations/:organization/inventory  200 application/json.accounts[].health?.apps[].check|1: closed object
+GET /api/organizations/:organization/inventory  200 application/json.accounts[].health?.apps[]: closed object
+GET /api/organizations/:organization/inventory  200 application/json.accounts[].health?.info: closed object | null
+GET /api/organizations/:organization/inventory  200 application/json.accounts[].health?.infoCheckedAt: string | null
+GET /api/organizations/:organization/inventory  200 application/json.accounts[].health?.info|1.avatarUrl?: string
+GET /api/organizations/:organization/inventory  200 application/json.accounts[].health?.info|1.displayName?: string (minLength 1, maxLength 255)
+GET /api/organizations/:organization/inventory  200 application/json.accounts[].health?.info|1.email?: string (minLength 1, maxLength 255)
+GET /api/organizations/:organization/inventory  200 application/json.accounts[].health?.info|1.externalId?: string (minLength 1, maxLength 255)
+GET /api/organizations/:organization/inventory  200 application/json.accounts[].health?.info|1.profileUrl?: string
+GET /api/organizations/:organization/inventory  200 application/json.accounts[].health?.info|1.username?: string (minLength 1, maxLength 255)
+GET /api/organizations/:organization/inventory  200 application/json.accounts[].health?.info|1: closed object
+GET /api/organizations/:organization/inventory  200 application/json.accounts[].health?: closed object
+GET /api/organizations/:organization/inventory  200 application/json.accounts[].id: string (pattern "^acc_", minLength 3)
+GET /api/organizations/:organization/inventory  200 application/json.accounts[].label: string
+GET /api/organizations/:organization/inventory  200 application/json.accounts[].method: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.accounts[].owner: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.accounts[].provider: string (pattern "^prv_[\\s\\S]+$")
+GET /api/organizations/:organization/inventory  200 application/json.accounts[]: closed object
+GET /api/organizations/:organization/inventory  200 application/json.appLinks: Array<closed object>
+GET /api/organizations/:organization/inventory  200 application/json.appLinks[].account: string (pattern "^acc_", minLength 3)
+GET /api/organizations/:organization/inventory  200 application/json.appLinks[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/inventory  200 application/json.appLinks[].app: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/inventory  200 application/json.appLinks[].label: string
+GET /api/organizations/:organization/inventory  200 application/json.appLinks[].provider: string (pattern "^prv_[\\s\\S]+$")
+GET /api/organizations/:organization/inventory  200 application/json.appLinks[].requirement: string
+GET /api/organizations/:organization/inventory  200 application/json.appLinks[]: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps: Array<closed object>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].accounts?: DeclaredAccounts
+GET /api/organizations/:organization/inventory  200 application/json.apps[].activeDeployment?: string (pattern "^dpl_[\\s\\S]+$") | null
+GET /api/organizations/:organization/inventory  200 application/json.apps[].activeVersion?: string (pattern "^dpl_[\\s\\S]+$") | null
+GET /api/organizations/:organization/inventory  200 application/json.apps[].code: string (pattern "^code_[\\s\\S]+$")
+GET /api/organizations/:organization/inventory  200 application/json.apps[].copiedFrom: closed object | null
+GET /api/organizations/:organization/inventory  200 application/json.apps[].copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
+GET /api/organizations/:organization/inventory  200 application/json.apps[].copiedFrom|1.name: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].copiedFrom|1.reference: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].copiedFrom|1: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].createdAt: string
+GET /api/organizations/:organization/inventory  200 application/json.apps[].hostDeployment?: string
+GET /api/organizations/:organization/inventory  200 application/json.apps[].id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/inventory  200 application/json.apps[].id: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/inventory  200 application/json.apps[].name: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].owner: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].repository: string (pattern "^code_[\\s\\S]+$") | null
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.cardinality: "one" | "many"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*: closed object | closed object | closed object | closed object | closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.fields: object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.guide?: string
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.label: string
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.plain?: Array<string (minLength 1)>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.raw?: Array<string (minLength 1)>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?: Array<closed object | closed object>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]: closed object | closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|1.in: "header"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]: string | closed object | closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|2: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|1: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|2.in: "query"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|2.name: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]: string | closed object | closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|2: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|2: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.type: "secrets"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.authorizationParams?: Record<string, string>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.authorizationServerMetadataUrl?: string
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.authorizationUrl?: schema
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.clientGuide?: string
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.discover: string
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.grant?: "authorization_code"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.plain?: Array<string (minLength 1)>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.raw?: Array<string (minLength 1)>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?: Array<closed object | closed object>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]: closed object | closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|1.in: "header"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]: string | closed object | closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|2: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|1: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|2.in: "query"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|2.name: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]: string | closed object | closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|2: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|2: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.resource?: string | null
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.response: object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.revocationUrl?: schema
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.scopeSeparator?: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.scopes?: Array<string>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.tokenRequestFormat?: "form" | "json"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.tokenResponse?.path: string
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.tokenResponse?: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.tokenUrl?: schema
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.type: "oauth2"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.authorizationParams?: Record<string, string>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.authorizationServerMetadataUrl?: schema
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.authorizationUrl: string
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.clientGuide?: string
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.discover?: schema
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.grant?: "authorization_code"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.issuer?: string
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.pkce?: false
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.plain?: Array<string (minLength 1)>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.raw?: Array<string (minLength 1)>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?: Array<closed object | closed object>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]: closed object | closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|1.in: "header"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]: string | closed object | closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|2: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|1: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|2.in: "query"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|2.name: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]: string | closed object | closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|2: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|2: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.resource?: string | null
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.response: object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.revocationUrl?: string
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.scopeSeparator?: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.scopes: Array<string>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.tokenRequestFormat?: "form" | "json"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.tokenResponse?.path: string
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.tokenResponse?: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.tokenUrl: string
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.type: "oauth2"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.authorizationServerMetadataUrl?: string
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.authorizationUrl?: schema
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.clientGuide?: string
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.discover: string
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.grant: "client_credentials"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.plain?: Array<string (minLength 1)>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.raw?: Array<string (minLength 1)>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?: Array<closed object | closed object>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]: closed object | closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|1.in: "header"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]: string | closed object | closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|2: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|1: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|2.in: "query"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|2.name: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]: string | closed object | closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|2: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|2: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.resource?: string | null
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.response: object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.revocationUrl?: schema
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.scopeSeparator?: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.scopes?: Array<string>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.tokenRequestFormat?: "form" | "json"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.tokenUrl?: schema
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.type: "oauth2"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.authorizationServerMetadataUrl?: schema
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.authorizationUrl?: schema
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.clientGuide?: string
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.discover?: schema
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.grant: "client_credentials"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.plain?: Array<string (minLength 1)>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.raw?: Array<string (minLength 1)>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?: Array<closed object | closed object>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]: closed object | closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|1.in: "header"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]: string | closed object | closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|2: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|1: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|2.in: "query"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|2.name: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]: string | closed object | closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|2: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|2: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.resource?: string | null
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.response: object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.revocationUrl?: string
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.scopeSeparator?: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.scopes: Array<string>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.tokenRequestFormat?: "form" | "json"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.tokenUrl: string
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.type: "oauth2"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.hosts?: Array<string | string>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition.name: string (minLength 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.definition: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.health?: true
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.provider: string (pattern "^prv_[\\s\\S]+$")
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*.scope?: "app" | "user"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts.*: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.accounts: Record<string (minLength 1), closed object>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.capabilities?.scheduledTools?: true
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.capabilities?.sharedDefinitions?: true
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.capabilities?.skillSources?: true
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.capabilities?.skills: true
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.capabilities?.toolIndex?: true
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.capabilities?: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.database?.*.fields.*.default?: string | number | boolean | null
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.database?.*.fields.*.kind: "string" | "number" | "boolean" | "id" | "userId"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.database?.*.fields.*.optional?: boolean | null
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.database?.*.fields.*.references?: string | null
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.database?.*.fields.*: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.database?.*.fields: Record<string, closed object>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.database?.*.indexes: Array<closed object>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.database?.*.indexes[].fields: [string, ...string] (minItems 1)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.database?.*.indexes[].name: string
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.database?.*.indexes[]: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.database?.*: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.database?: Record<string, closed object>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.events?.*.description: string (minLength 1, maxLength 1000)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.events?.*.filters: object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.events?.*.payload: object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.events?.*: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.events?: Record<string (pattern "^[a-z][a-z0-9_]*(?:\\.[a-z][a-z0-9_]*)*$", maxLength 64), closed object>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.icons?: Array<closed object> (maxItems 8)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.icons?[].mimeType?: string
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.icons?[].sizes?: Array<string>
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.icons?[].src: string (pattern "^(?:data:image\\/(?:svg\\+xml|png|webp|jpeg);base64,[A-Za-z0-9+/]*={0,2}|https:\\/\\/\\S+)$", maxLength 32768)
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.icons?[].theme?: "light" | "dark"
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.icons?[]: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements.sql?: true
+GET /api/organizations/:organization/inventory  200 application/json.apps[].requirements: closed object
+GET /api/organizations/:organization/inventory  200 application/json.apps[].slug: string (pattern "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+GET /api/organizations/:organization/inventory  200 application/json.apps[]: closed object
+GET /api/organizations/:organization/inventory  200 application/json.links: Array<closed object>
+GET /api/organizations/:organization/inventory  200 application/json.links[].account: string (pattern "^acc_", minLength 3)
+GET /api/organizations/:organization/inventory  200 application/json.links[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/inventory  200 application/json.links[].app: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/inventory  200 application/json.links[]: closed object
+GET /api/organizations/:organization/inventory  200 application/json: closed object
+GET /api/organizations/:organization/inventory  api middleware executor/RequestRejection
+GET /api/organizations/:organization/inventory  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/inventory  endpoint organization.inventory
+GET /api/organizations/:organization/inventory  error 400: RequestInvalid
+GET /api/organizations/:organization/inventory  error 401: Unauthorized
+GET /api/organizations/:organization/inventory  error 403: Forbidden | OrganizationForbidden
+GET /api/organizations/:organization/inventory  error 500: StorageError
+GET /api/organizations/:organization/inventory  error 503: AuthenticationUnavailable
+GET /api/organizations/:organization/inventory  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+POST /api/organizations/:organization/icon  200 Success
+POST /api/organizations/:organization/icon  200 application/json.logo: string
+POST /api/organizations/:organization/icon  200 application/json: closed object
+POST /api/organizations/:organization/icon  api middleware executor/RequestRejection
+POST /api/organizations/:organization/icon  api middleware hosted/RequireBrowserSession
+POST /api/organizations/:organization/icon  api middleware hosted/RequireOrganization
+POST /api/organizations/:organization/icon  body application/json.bytes: string (maxLength 2796204)
+POST /api/organizations/:organization/icon  body application/json: closed object
+POST /api/organizations/:organization/icon  endpoint organization.uploadIcon
+POST /api/organizations/:organization/icon  error 400: OrganizationIconInvalid | RequestInvalid
+POST /api/organizations/:organization/icon  error 401: Unauthorized
+POST /api/organizations/:organization/icon  error 403: Forbidden | OrganizationForbidden
+POST /api/organizations/:organization/icon  error 503: AuthenticationUnavailable | OrganizationIconUnavailable
+POST /api/organizations/:organization/icon  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)

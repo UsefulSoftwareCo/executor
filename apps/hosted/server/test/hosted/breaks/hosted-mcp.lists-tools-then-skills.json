@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the skills tool fails to list apps, an agent gets an error instead of the skills."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "started",
+  "why": "A finished run is shown as failed."
+}

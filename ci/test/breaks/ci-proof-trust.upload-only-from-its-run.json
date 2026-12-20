@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the store stops comparing the tested commit, a run can publish proof for a commit it did not test."
+}

@@ -1,0 +1,14 @@
+diff --git a/journeys/src/implementation/journey-check.ts b/journeys/src/implementation/journey-check.ts
+index a0fbbf6db8..6b1df91537 100644
+--- a/journeys/src/implementation/journey-check.ts
++++ b/journeys/src/implementation/journey-check.ts
+@@ -171,9 +171,6 @@ export const checkJourneys = (
+         prove(`${journey.browser} ${checkpoint.behavior}`, journey.id);
+       }
+     } else if (isWebSurface(journey.surface)) {
+-      for (const behavior of journey.proves)
+-        if (!journey.checkpoints.some((checkpoint) => checkpoint.behavior === behavior))
+-          problem(`no checkpoint shows ${behavior}`);
+       if (journey.instance === "none")
+         problem("a browser journey needs a Local, service or hosted instance");
+       if (journey.surface === "local-web" && hosted)

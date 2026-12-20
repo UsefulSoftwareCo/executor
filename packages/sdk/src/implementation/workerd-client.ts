@@ -1,4 +1,3 @@
-/** Portable app protocol. Runtime adapters own processes, sockets and storage bindings. */
 import { RpcTarget, type RpcStub } from "capnweb";
 import { Cause, Effect, Redacted, Schema, Stream } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -34,7 +33,7 @@ import type { Executor } from "../contracts/executor.ts";
 import { runtimeAdapter } from "./runtime.ts";
 import { appRuntime, buildLoadSpan } from "./app-runtime.ts";
 import { appWorker } from "./app-runner.ts";
-import { encodeLoadedBuild } from "./remote-app-runner.ts";
+import { encodeLoadedBuild, runnerResult } from "./remote-app-runner.ts";
 import { invocationWorkflowControls } from "./worker-workflow-rpc.ts";
 import { loadWorkerBuild, retainWorkerBuild, workerBuildAsset } from "./worker-build-storage.ts";
 import { ownsDatabase } from "../contracts/apps.ts";
@@ -43,20 +42,35 @@ import { evaluatedDeclarations } from "./evaluated-declarations.ts";
 
 const engineFailure = () => new WorkflowFailure({ reason: "engine", retryable: true });
 const protocolFailure = () => new RuntimeProtocolFailed();
+export const TransportClosed = Symbol("executor/workerd-transport-closed");
+const sessionFailure = (signal: AbortSignal) => (cause: unknown) =>
+  signal.aborted && signal.reason === TransportClosed
+    ? new RuntimeProtocolFailed({ reason: "disconnected" })
+    : cause;
 const json = Schema.decodeUnknownSync(Schema.Json);
 type Callback = (input: unknown) => Promise<unknown>;
 
 const encodedJson = Schema.fromJsonString(Schema.Json);
-/** App-facing callbacks are scoped to the already-authorized invocation, never looked up by arbitrary IDs. */
 class HostCallbacks extends RpcTarget implements AppHostCallbacks {
   readonly #elicit: Callback | null;
   readonly #control: Callback | null;
   readonly #load: () => Promise<string>;
-  constructor(elicit: Callback | null, control: Callback | null, load: () => Promise<string>) {
+  readonly #skillChunk: ((text: string) => Promise<void>) | undefined;
+  constructor(
+    elicit: Callback | null,
+    control: Callback | null,
+    load: () => Promise<string>,
+    skillChunk?: (text: string) => Promise<void>,
+  ) {
     super();
     this.#elicit = elicit;
     this.#control = control;
     this.#load = load;
+    this.#skillChunk = skillChunk;
+  }
+  async skillChunk(text: string) {
+    if (this.#skillChunk === undefined) throw new Error("This invocation cannot return skills");
+    await this.#skillChunk(text);
   }
   async elicit(input: string) {
     if (this.#elicit === null) throw new Error("This invocation cannot ask for input");
@@ -71,7 +85,6 @@ class HostCallbacks extends RpcTarget implements AppHostCallbacks {
   }
 }
 
-/** Authorized workflow callbacks shared by native loopback and Worker service bindings. */
 export const workerdHostHandler = (options: {
   readonly executor: Effect.Effect<Executor>;
   readonly blobs: BlobStorage;
@@ -101,6 +114,7 @@ export const workerdHostHandler = (options: {
             const worker = yield* appWorker({
               app: seed.app,
               build: seed.build,
+              ...(seed.hostApi === undefined ? {} : { hostApi: seed.hostApi }),
               database: false,
               command: { operation: "workflow-run", name: seed.name, input: seed.input },
               accounts: Redacted.value(context.accounts),
@@ -148,7 +162,6 @@ export const workerdHostHandler = (options: {
               context.workflowControls,
               new AbortController().signal,
             );
-            // This adapter returns the shared encoded reply, which the Worker forwards unchanged.
             return yield* Effect.tryPromise({
               try: () => control(command.command),
               catch: engineFailure,
@@ -177,13 +190,15 @@ export const workerdHostHandler = (options: {
     );
   });
 
-/** Transport lifetime belongs to the host; each RPC scope owns its cancellation. */
+export type RegistryRead = (
+  path: `/${string}`,
+) => Effect.Effect<{ readonly status: number; readonly body: string }, RuntimeProtocolFailed>;
+
 export interface WorkerdTransport {
   readonly rpc: <A, E>(
     work: (api: RpcStub<WorkerdAppApi>, signal: AbortSignal) => Effect.Effect<A, E>,
   ) => Effect.Effect<A, E | RuntimeProtocolFailed>;
   readonly changes: (app: string) => Stream.Stream<number, RuntimeProtocolFailed>;
-  /** One command to the app's store of evaluated results, answered with its reply. */
   readonly evaluated: (
     app: string,
     command: EvaluatedCommand,
@@ -194,10 +209,6 @@ export interface WorkerdTransport {
   ) => Effect.Effect<typeof WorkflowBackendState.Type, WorkflowFailure>;
 }
 
-/**
- * App execution for hosts whose runner lives in the trusted apps Worker. The product sends each
- * invocation there with its callbacks, and the runner asks for the build only on a cold start.
- */
 export const connectedWorkerdApps = (blobs: BlobStorage, transport: WorkerdTransport) =>
   Effect.gen(function* () {
     const provideBlobs = Effect.provideService(BlobStore, blobs);
@@ -211,7 +222,6 @@ export const connectedWorkerdApps = (blobs: BlobStorage, transport: WorkerdTrans
         ),
       invoke: (invocation, capabilities) =>
         Effect.gen(function* () {
-          // A workflow body runs in the apps Worker's own workflow engine, never through a call.
           if (capabilities.workflow !== undefined) return yield* protocolFailure();
           const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(WorkerInvocation))({
             ...invocation,
@@ -222,18 +232,18 @@ export const connectedWorkerdApps = (blobs: BlobStorage, transport: WorkerdTrans
             capabilities.elicit,
             capabilities.controls,
             async () => encodeLoadedBuild(await capabilities.load()),
+            capabilities.skillChunk,
           );
-          return yield* rpc((api) =>
-            Effect.tryPromise({
-              try: async () =>
-                Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Json))(
-                  await api.invoke(encoded, callbacks),
-                ),
-              catch: protocolFailure,
-            }),
+          return yield* rpc((api, signal) =>
+            runnerResult(
+              Effect.tryPromise({
+                try: () => api.invoke(encoded, callbacks),
+                catch: sessionFailure(signal),
+              }),
+            ),
           );
         }),
-      build: ({ files, public: publicPaths }) =>
+      build: ({ files, public: publicPaths, retain = true }) =>
         Effect.gen(function* () {
           const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(CompileWorkerApp))({
             files,
@@ -244,16 +254,30 @@ export const connectedWorkerdApps = (blobs: BlobStorage, transport: WorkerdTrans
                 new RuntimeBuildFailed({ stage: "source", message: describeBuildCause(cause) }),
             ),
           );
-          const result = yield* rpc((api) =>
+          const result = yield* rpc((api, signal) =>
             Effect.tryPromise({
-              try: async () => await api.compile(encoded),
-              catch: protocolFailure,
+              try: () => api.compile(encoded),
+              catch: sessionFailure(signal),
             }),
           ).pipe(
-            Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(CompileWorkerResult))),
             Effect.mapError(
               (cause) =>
-                new RuntimeBuildFailed({ stage: "compile", message: describeBuildCause(cause) }),
+                new RuntimeBuildFailed({
+                  stage: "compile",
+                  message: describeBuildCause(cause),
+                  unanswered: true,
+                }),
+            ),
+            Effect.flatMap((reply) =>
+              Schema.decodeUnknownEffect(Schema.fromJsonString(CompileWorkerResult))(reply).pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new RuntimeBuildFailed({
+                      stage: "compile",
+                      message: describeBuildCause(cause),
+                    }),
+                ),
+              ),
             ),
           );
           if (!result.ok) return yield* Effect.fail(result.error);
@@ -270,6 +294,7 @@ export const connectedWorkerdApps = (blobs: BlobStorage, transport: WorkerdTrans
             ),
           );
           const build = BuildId.make(`bld_${crypto.randomUUID()}`);
+          if (!retain) return { build, requirements };
           const { record } = yield* retainWorkerBuild(
             build,
             {
@@ -292,7 +317,10 @@ export const connectedWorkerdApps = (blobs: BlobStorage, transport: WorkerdTrans
         status: (run: WorkflowRunId) => transport.backend("status", run),
         terminate: (run: WorkflowRunId) => transport.backend("terminate", run).pipe(Effect.asVoid),
       } satisfies WorkflowRuntime,
-      /** Evaluated results kept in each app's supervisor, so they outlive this process. */
       declarations: evaluatedDeclarations(transport.evaluated),
+      readRegistry: ((path) =>
+        rpc((api) =>
+          Effect.tryPromise({ try: () => api.readRegistry(path), catch: protocolFailure }),
+        )) satisfies RegistryRead,
     };
   });

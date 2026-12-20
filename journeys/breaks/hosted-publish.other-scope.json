@@ -1,0 +1,4 @@
+{
+  "fails": "scope",
+  "why": "A name in another organisation's scope is reported as a name already taken, not as the wrong scope."
+}

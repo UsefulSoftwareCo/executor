@@ -1,5 +1,5 @@
-/** Persisted connection transitions shared by secrets and OAuth completion. */
-import { Clock, type Crypto, Effect, Option, Schema } from "effect";
+import { Clock, Effect, Option, Schema } from "effect";
+import type { HostCrypto } from "./host-crypto.ts";
 import {
   AccountConnectionClosed,
   AccountConnectionFailure,
@@ -8,24 +8,20 @@ import {
   type GetAccountConnection,
 } from "../contracts/account-connection.ts";
 import type { Account } from "../contracts/account.ts";
+import type { AccountCheckWarning } from "../contracts/account-connection.ts";
 import type { ResourceLifecycle } from "../contracts/executor.ts";
+import type { NewFormatAccounts } from "../contracts/new-format-accounts.ts";
 import { StorageError } from "../contracts/shared.ts";
 import { StoredConnectionState, StoredConnectionTarget } from "../contracts/storage.ts";
 import { applyConnectionTarget } from "./connection-target.ts";
 import { query, transaction, type Query } from "./database.ts";
 
-/** A stored connection's state, as `readConnection` reads it with the stored target. */
 export const StoredState = Schema.toCodecJson(StoredConnectionState);
 const encodeState = Schema.encodeSync(StoredState);
 const RecordedFailure = Schema.toCodecJson(AccountConnectionFailure);
 const encodeFailure = Schema.encodeSync(RecordedFailure);
 const decodeFailure = Schema.decodeUnknownOption(RecordedFailure);
 
-/**
- * The recorded failure, read in this release's vocabulary. One it cannot read, such as a failure
- * whose reason a later release removed, describes an earlier sign-in. It is left out, so the
- * request stays readable and can start a new sign-in, and the span records that it was.
- */
 const recordedFailure = (stored: Schema.Json | undefined) =>
   Effect.gen(function* () {
     if (stored === undefined) return {};
@@ -35,7 +31,6 @@ const recordedFailure = (stored: Schema.Json | undefined) =>
     return {};
   });
 
-/** Parse a stored request and apply its optional owner constraint. */
 export const readConnection = (db: Query, input: typeof GetAccountConnection.Type) =>
   Effect.gen(function* () {
     const row = yield* query(() =>
@@ -50,7 +45,6 @@ export const readConnection = (db: Query, input: typeof GetAccountConnection.Typ
       Effect.mapError(() => new StorageError()),
     );
     const now = yield* Clock.currentTimeMillis;
-    // An expired request keeps the failure that ended its latest sign-in.
     const state: AccountConnectionState =
       stored.status === "pending"
         ? {
@@ -60,14 +54,13 @@ export const readConnection = (db: Query, input: typeof GetAccountConnection.Typ
         : stored;
     return { ...row, target, state };
   });
-/** Claim by revision inside a transaction, including on databases without explicit row-lock APIs. */
 export const lockConnection = (
   db: Query,
   input: typeof GetAccountConnection.Type,
-  crypto: Crypto.Crypto,
+  crypto: HostCrypto,
 ) =>
   Effect.gen(function* () {
-    const claim = yield* crypto.randomUUIDv4.pipe(Effect.mapError(() => new StorageError()));
+    const claim = yield* crypto.random.uuidV4();
     while (true) {
       const row = yield* readConnection(db, input);
       if (row.state.status !== "pending") return row;
@@ -82,25 +75,66 @@ export const lockConnection = (
     }
   });
 
-/** A parsed connection row. */
 export type ConnectionRow = Effect.Success<ReturnType<typeof readConnection>>;
-/** Reject a completed, cancelled or expired request. */
+export const needsCheck: unique symbol = Symbol("needsCheck");
+
+export const wantsCheck = (newFormat: NewFormatAccounts | undefined, row: ConnectionRow) =>
+  newFormat?.checkCredential !== undefined && row.target.format === "new";
+
+export const savedAfterCheck = <A, E, R, E2, R2>(
+  save: (
+    check: AccountCheckWarning | undefined,
+    checked: boolean,
+  ) => Effect.Effect<A | typeof needsCheck, E, R>,
+  check: Effect.Effect<AccountCheckWarning | undefined, E2, R2>,
+): Effect.Effect<A, E | E2, R | R2> =>
+  Effect.flatMap(save(undefined, false), (first) =>
+    first !== needsCheck
+      ? Effect.succeed(first)
+      : Effect.flatMap(check, (warning) =>
+          Effect.flatMap(save(warning, true), (second) =>
+            second === needsCheck
+              ? Effect.die(new Error("A connection asked for its check twice."))
+              : Effect.succeed(second),
+          ),
+        ),
+  );
+
+export const checkBeforeLink = (
+  db: Query,
+  newFormat: NewFormatAccounts | undefined,
+  input: typeof GetAccountConnection.Type,
+  method: string,
+  fields: Readonly<Record<string, unknown>>,
+) =>
+  Effect.gen(function* () {
+    const check = newFormat?.checkCredential;
+    if (check === undefined) return undefined;
+    const row = yield* readConnection(db, input);
+    if (row.state.status !== "pending" || row.target.format !== "new") return undefined;
+    return yield* check({
+      app: { id: row.target.app, owner: row.target.owner },
+      requirement: row.target.requirement,
+      method,
+      fields: Object.fromEntries(
+        Object.entries(fields).filter(
+          (entry): entry is [string, string] => typeof entry[1] === "string",
+        ),
+      ),
+    });
+  });
 export const requireOpen = (input: typeof GetAccountConnection.Type, row: ConnectionRow) =>
   row.state.status === "pending"
     ? Effect.succeed(row)
     : Effect.fail(new AccountConnectionClosed(input));
-/** Read and check outside a transaction; transactions check the row returned by `lockConnection`. */
 export const openConnection = (db: Query, input: typeof GetAccountConnection.Type) =>
   Effect.flatMap(readConnection(db, input), (row) => requireOpen(input, row));
-/**
- * Commit with the account write, never as a later, independently failing update. `claimed` is the
- * row `lockConnection` returned in this transaction. Writers claim the row first, so it is current.
- */
 export const finishConnection = (
   db: Query,
   claimed: ConnectionRow,
   account: Account,
   lifecycle: ResourceLifecycle | undefined,
+  check?: AccountCheckWarning | undefined,
 ) =>
   Effect.gen(function* () {
     yield* applyConnectionTarget(
@@ -115,17 +149,17 @@ export const finishConnection = (
       db.updateMany("accountConnections", {
         where: (b) => b("id", "=", claimed.id),
         set: {
-          state: encodeState({ status: "completed", account }),
+          state: encodeState({
+            status: "completed",
+            account,
+            ...(check === undefined ? {} : { check }),
+          }),
           oauthAttempt: null,
         },
       }),
     );
   });
 
-/**
- * Point a pending request at the sign-in that just started. That sign-in has no outcome yet, so
- * the failure recorded for an earlier one is cleared. Runs in the transaction that claimed `row`.
- */
 export const startSignIn = (db: Query, row: ConnectionRow, attempt: string) =>
   query(() =>
     db.updateMany("accountConnections", {
@@ -134,15 +168,9 @@ export const startSignIn = (db: Query, row: ConnectionRow, attempt: string) =>
     }),
   );
 
-/**
- * Record why the request's latest sign-in failed, so agents reading the request learn what the
- * person connecting saw. `attempt` is the sign-in the failure ended, or for a failed start the
- * sign-in that was current when it began. When another sign-in has started since, or the request
- * is no longer pending, the newer state stands and nothing is recorded.
- */
 export const recordSignInFailure = (
   db: Query,
-  crypto: Crypto.Crypto,
+  crypto: HostCrypto,
   input: typeof GetAccountConnection.Type,
   attempt: string | null,
   error: AccountConnectionFailure["error"],

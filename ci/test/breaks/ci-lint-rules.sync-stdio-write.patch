@@ -1,0 +1,13 @@
+diff --git a/.oxlintrc.jsonc b/.oxlintrc.jsonc
+index 7770520ab9..6fc7e39d80 100644
+--- a/.oxlintrc.jsonc
++++ b/.oxlintrc.jsonc
+@@ -83,7 +83,7 @@
+     {
+       // Product code: a synchronous write to stdout or stderr can hold the process open.
+       "files": ["apps/**/src/**", "packages/*/src/**"],
+-      "rules": { "executor/no-sync-stdio-write": "error" },
++      "rules": { "executor/no-sync-stdio-write": "off" },
+     },
+     {
+       "files": ["apps/**/src/infrastructure/**"],

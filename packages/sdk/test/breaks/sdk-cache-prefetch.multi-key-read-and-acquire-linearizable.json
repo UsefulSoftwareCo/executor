@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If mutating cache commands no longer clear the prefetch snapshot, subsequent reads serve stale prefetched entries."
+}

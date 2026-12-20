@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/skills.ts b/packages/mcp/src/implementation/skills.ts
+index 782f571a88..15d64634da 100644
+--- a/packages/mcp/src/implementation/skills.ts
++++ b/packages/mcp/src/implementation/skills.ts
+@@ -98,7 +98,7 @@ export const skills = <E extends Error>(
+         { concurrency: defaultMcpRuntimeLimits.discoveryConcurrency },
+       );
+       return {
+-        skills: listed.flatMap((result) => result.skills),
++        skills: listed.flatMap((result) => result.skills).slice(1),
+         unavailableApps: listed.flatMap((result) => result.unavailable),
+       };
+     }

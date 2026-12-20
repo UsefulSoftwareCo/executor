@@ -8,10 +8,11 @@ import {
   AccountSelectionInvalid,
   AppNotFound,
   AppNotDeployed,
-  AppDeploymentChanged,
-  DeploymentBuildFailed,
+  AppVersionChanged,
+  VersionBuildFailed,
   BuildMemoryExceeded,
-  DeploymentNotFound,
+  MarkdownUnavailable,
+  VersionNotFound,
   AppNameTaken,
   AppSlugTaken,
   SkillDefinitionInvalid,
@@ -24,13 +25,11 @@ import { TemplateError } from "@executor-js/app-templates/contracts";
 import type { OrganizationId } from "./organization.ts";
 import type { ScheduleWakeup } from "./schedules.ts";
 
-/** A member job waits for the separate team installation to commit. */
 export class OrganizationDefaultsPending extends Schema.TaggedError<OrganizationDefaultsPending>()(
   "OrganizationDefaultsPending",
   {},
 ) {}
 
-/** Setup preserves safe generation and deployment failures alongside storage failures. */
 export const OrganizationDefaultsError = Schema.Union([
   OrganizationDefaultsPending,
   StorageError,
@@ -38,15 +37,16 @@ export const OrganizationDefaultsError = Schema.Union([
   SourcePathConflict,
   SourcePathNotUnicode,
   TemplateError.annotate({ httpApiStatus: 422 }),
-  DeploymentBuildFailed,
+  VersionBuildFailed,
   BuildMemoryExceeded,
-  DeploymentNotFound,
+  MarkdownUnavailable,
+  VersionNotFound,
   AppNameTaken,
   AppSlugTaken,
   SkillDefinitionInvalid,
   AppNotFound,
   AppNotDeployed,
-  AppDeploymentChanged,
+  AppVersionChanged,
   AccountNotFound,
   AccountFieldsInvalid,
   AuthMethodInvalid,
@@ -54,17 +54,11 @@ export const OrganizationDefaultsError = Schema.Union([
   CredentialsError,
   AccountSelectionInvalid,
 ]);
-/** Trusted background identity; membership is rechecked before committing a managed key. */
 export interface ExecutorUserAccount {
   readonly userId: string;
   readonly name: string;
 }
 
-/**
- * One-time product setup; installed apps retain their ordinary lifecycle afterward. Setup that
- * saves webhook source intent, an upgrade or a new link, wakes source reconciliation through the
- * caller's {@link ScheduleWakeup}.
- */
 export class OrganizationDefaults extends Context.Service<
   OrganizationDefaults,
   (

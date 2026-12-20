@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/web/src/implementation/pages/login.tsx b/apps/hosted/web/src/implementation/pages/login.tsx
+index 8903d0226..e7cd482b0 100644
+--- a/apps/hosted/web/src/implementation/pages/login.tsx
++++ b/apps/hosted/web/src/implementation/pages/login.tsx
+@@ -14,7 +14,6 @@ import { useSettled } from "@executor-js/ui/hooks/settle";
+ 
+ const callbackError = (error: unknown): string | null => {
+   if (typeof error !== "string" || error === "") return null;
+-  if (error === "access_denied") return "Sign-in was canceled. You can try again.";
+   if (error === "account_not_linked")
+     return "An Executor account already uses this email. Sign in with the method you used before.";
+   if (error === "unable_to_link_account")

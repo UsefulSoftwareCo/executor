@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "A call that needs approval fails instead of pausing the program."
+}

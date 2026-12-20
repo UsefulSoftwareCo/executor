@@ -1,0 +1,12 @@
+diff --git a/packages/apps/src/implementation/tool-output.ts b/packages/apps/src/implementation/tool-output.ts
+--- a/packages/apps/src/implementation/tool-output.ts
++++ b/packages/apps/src/implementation/tool-output.ts
+@@ -19,7 +19,7 @@
+
+ export const decodeToolOutput = (schema: Schema.Decoder<unknown> | undefined, output: unknown) =>
+   Effect.suspend(() => {
+-    const result = withoutUndefined(output);
++    const result = output;
+     return schema === undefined
+       ? Effect.succeed(result)
+       : Schema.decodeUnknownEffect(schema)(result);

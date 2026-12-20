@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the host left a failed call's transaction open until its report wait ran out, the transaction would hold the app's database for up to the idle limit, so every call after it would wait seconds before it could read."
+}

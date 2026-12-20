@@ -1,8 +1,14 @@
 import { useEffect, useState } from "react";
 import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Cause, Exit, Option, Redacted } from "effect";
-import type { Account, OAuthClientId, OAuthConnectOptions } from "@executor-js/sdk";
+import { Cause, Exit, Option, Redacted, Schema } from "effect";
+import {
+  OAuthOwnClientUnavailable,
+  OAuthSetupFailed,
+  type Account,
+  type OAuthClientId,
+  type OAuthConnectOptions,
+} from "@executor-js/sdk";
 import type { OAuthSubmission } from "../../contracts/credentials.ts";
 import type { FailureProps, Query } from "../../contracts/dashboard.ts";
 import type { ComponentType, ReactNode } from "react";
@@ -24,8 +30,8 @@ import { undeclaredError } from "@executor-js/utils/connection-failure";
 import { ErrorNotice } from "./error-notice.tsx";
 import { OAuthClientOrigin, sharesClientId } from "./oauth-client-origin.tsx";
 import { useQuery } from "./context.tsx";
+import { SetupHelp } from "./markdown.tsx";
 
-/** Keep forms mounted through cached setup reads, refresh failures, and retries. */
 export function OAuthSetup<E extends UserFacingError>({
   query,
   children,
@@ -67,7 +73,8 @@ export function OAuthSetup<E extends UserFacingError>({
   );
 }
 
-/** Where the connection's OAuth client comes from. */
+const OwnClientNotice = Schema.Struct({ ownClientUnavailable: OAuthOwnClientUnavailable });
+
 type ClientChoice =
   | { readonly kind: "current" }
   | { readonly kind: "registered"; readonly id: OAuthClientId }
@@ -77,11 +84,6 @@ type ClientChoice =
 const choiceKey = (choice: ClientChoice) =>
   choice.kind === "registered" ? `client:${choice.id}` : choice.kind;
 
-/**
- * The clients this connection can use, in order of preference: the account's own on a reconnect,
- * then clients registered for the provider, the automatic client, and entered details last.
- * Client credentials are each account's own, so only the current ones or new ones apply.
- */
 const clientChoices = (
   options: OAuthConnectOptions | "unresolved",
   reconnect: boolean,
@@ -97,7 +99,6 @@ const clientChoices = (
   ];
 };
 
-/** Choose an OAuth client or enter one; each host owns the sign-in and return flow. */
 export function OAuthFields<A, E>({
   providerName,
   account,
@@ -111,55 +112,53 @@ export function OAuthFields<A, E>({
   manualClient = false,
   setup: options,
   setupAction,
-  missingClient,
+  registerClient = false,
+  editClient,
+  clientGuide,
   disabled = false,
 }: {
   readonly providerName: string;
+  readonly clientGuide?: string | undefined;
   readonly account?: Pick<Account, "label">;
   readonly redirectUri: string;
   readonly start: (input: OAuthSubmission) => Promise<Exit.Exit<A, E>>;
-  /** Report "navigating" when the browser is leaving for sign-in, so the action stays busy until it does. */
   readonly onAuthorized: (value: NoInfer<A>) => "navigating" | "done";
   readonly requiresClient: (cause: Cause.Cause<NoInfer<E>>) => boolean;
   readonly Failure: ComponentType<FailureProps<NoInfer<E>>>;
-  /** Where the sign-in goes once saved, shown just above the Connect action. */
   readonly access?: ReactNode;
   readonly disabled?: boolean;
   readonly onPendingChange?: (pending: boolean) => void;
   readonly manualClient?: boolean | undefined;
-  /** Hosts with a preflight check supply its result; unresolved checks never guess a sign-in method. */
   readonly setup: OAuthConnectOptions | "unresolved";
-  /** Setup progress covers the Connect action and collapsed Advanced options. */
   readonly setupAction?: ReactNode;
-  /**
-   * Hosts that register clients elsewhere supply the way to get one. When no client is available,
-   * the form says so, shows this instead of Connect, and keeps entering details under Advanced.
-   */
-  readonly missingClient?: ReactNode;
+  readonly registerClient?: boolean;
+  readonly editClient?: OAuthClientId | undefined;
 }) {
   const choices = clientChoices(options, account !== undefined);
+  const editing =
+    editClient === undefined || options === "unresolved"
+      ? undefined
+      : options.clients.find((client) => client.id === editClient);
   const [picked, setPicked] = useState<ClientChoice | undefined>(
-    manualClient ? { kind: "manual" } : undefined,
+    manualClient || editClient !== undefined ? { kind: "manual" } : undefined,
   );
-  // A pick that is no longer offered, such as a removed client, falls back to the first choice.
   const choice =
     (picked === undefined
       ? undefined
       : choices.find((offered) => choiceKey(offered) === choiceKey(picked))) ?? choices[0];
   const setup = options;
   const machine = setup !== "unresolved" && setup.grant === "client_credentials";
-  // Without a client to sign in with, entering one is a deliberate choice rather than the default.
   const missing =
-    missingClient !== undefined &&
+    registerClient &&
     !machine &&
     choices.length > 0 &&
     choices.every((offered) => offered.kind === "manual");
-  const manual = choice?.kind === "manual" && (!missing || picked?.kind === "manual");
+  const manual = choice?.kind === "manual";
+  const updating = manual && editing !== undefined;
   const userScopes =
     setup !== "unresolved" && setup.grant === "authorization_code" ? (setup.userScopes ?? []) : [];
   const requested = setup === "unresolved" ? 0 : setup.scopes.length + userScopes.length;
   const method = setup === "unresolved" ? "none" : setup.tokenEndpointAuthMethod;
-  // An undeclared method accepts either a public client or one with a secret.
   const acceptsSecret = method !== "none";
   const needsSecret = method !== undefined && method !== "none";
   const details = needsSecret
@@ -167,30 +166,43 @@ export function OAuthFields<A, E>({
     : acceptsSecret
       ? "client ID (and secret, if it has one)"
       : "client ID";
-  // Client entry's one line of help; a failure, which carries its own recovery, replaces it.
+  const refusal =
+    setup !== "unresolved" && setup.operatorScopeRefusal !== undefined
+      ? new OAuthSetupFailed({
+          reason: "operator_scope_refused",
+          operatorScopes: setup.operatorScopeRefusal,
+        })
+      : undefined;
   const guidance = machine
     ? `Create an OAuth client in ${providerName}’s developer settings${setup.scopes.length > 0 ? " with the permissions under Advanced" : ""}, then enter its ${details}.`
     : setup !== "unresolved" && setup.mode === "client-required"
       ? `Executor can’t set up sign-in for ${providerName} automatically. Create an OAuth app there with this redirect URL, then enter its ${details}.`
       : `Use an OAuth app in ${providerName} that allows this redirect URL, and enter its ${details}.`;
-  const [clientId, setClientId] = useState("");
+  const [enteredClientId, setClientId] = useState<string>();
+  const clientId = enteredClientId ?? (updating ? editing.clientId : "");
   const [clientSecret, setClientSecret] = useState("");
+  const [shared, setShared] = useState(!manualClient);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<Cause.Cause<E>>();
+  const [chooseAgain, setChooseAgain] = useState(false);
+  const [noticed, setNoticed] = useState<{ readonly value: A }>();
+  const offersChooseAgain =
+    account !== undefined &&
+    setup !== "unresolved" &&
+    setup.grant === "authorization_code" &&
+    setup.chooseAgain === true &&
+    (choice?.kind === "current" || choice?.kind === "automatic");
   const blocked =
     disabled ||
     setupAction !== undefined ||
     choice === undefined ||
-    (missing && !manual) ||
     pending ||
-    (manual && (!clientId.trim() || (needsSecret && !clientSecret.trim())));
+    (manual && (!clientId.trim() || (needsSecret && !updating && !clientSecret.trim())));
   const label = (offered: ClientChoice): ReactNode => {
     switch (offered.kind) {
       case "current":
         return machine ? "Current client credentials" : "Current client";
       case "registered": {
-        // Registered clients are unnamed; the form is for one service, so its client ID identifies
-        // one, unless another client shares it.
         const client =
           options === "unresolved"
             ? undefined
@@ -228,17 +240,21 @@ export function OAuthFields<A, E>({
                 ? { clientSecret: Redacted.make(clientSecret.trim()) }
                 : {}),
             },
+            ...(updating ? { update: editing.id } : missing && shared ? { register: true } : {}),
           }
         : choice.kind === "registered"
           ? { client: { id: choice.id } }
           : choice.kind === "automatic"
             ? { client: { automatic: true } }
             : {};
-    const operation = start(submission);
+    const operation = start(
+      offersChooseAgain && chooseAgain ? { ...submission, chooseAgain: true } : submission,
+    );
     void operation.then((exit) => {
       if (Exit.isSuccess(exit)) {
         setClientSecret("");
-        if (onAuthorized(exit.value) === "navigating") return;
+        if (Schema.is(OwnClientNotice)(exit.value)) setNoticed({ value: exit.value });
+        else if (onAuthorized(exit.value) === "navigating") return;
       } else {
         if (requiresClient(exit.cause)) setPicked({ kind: "manual" });
         setError(exit.cause);
@@ -247,9 +263,6 @@ export function OAuthFields<A, E>({
       onPendingChange?.(false);
     });
   };
-  // The picker leads the form only when there is a real choice between clients. With one, the
-  // form uses it and keeps the picker, with entering details, under Advanced. A reconnect keeps
-  // the account's client, so replacing it is always an Advanced option.
   const prominent =
     account === undefined && choices.filter((offered) => offered.kind !== "manual").length > 1;
   const clientSelect =
@@ -261,6 +274,7 @@ export function OAuthFields<A, E>({
           disabled={pending || disabled}
           onValueChange={(value) => {
             setPicked(choices.find((offered) => choiceKey(offered) === value));
+            setNoticed(undefined);
             setError(undefined);
           }}
         >
@@ -278,7 +292,6 @@ export function OAuthFields<A, E>({
       </label>
     );
 
-  // Going back from the provider can restore this page from the back-forward cache mid-redirect.
   useEffect(() => {
     const restored = (event: PageTransitionEvent) => {
       if (!event.persisted) return;
@@ -288,35 +301,17 @@ export function OAuthFields<A, E>({
     window.addEventListener("pageshow", restored);
     return () => window.removeEventListener("pageshow", restored);
   }, [onPendingChange]);
-  const enterDetails = missing && (
-    <label className="flex items-center gap-2 text-xs font-medium">
-      <Checkbox
-        checked={manual}
-        disabled={pending || disabled}
-        onCheckedChange={(checked) => {
-          setPicked(checked === true ? { kind: "manual" } : undefined);
-          setError(undefined);
-        }}
-      />
-      Enter client details for this account
-    </label>
-  );
   return (
     <>
       {prominent && clientSelect}
       {error ? (
         <Failure cause={error} layout="compact" />
+      ) : manual && refusal !== undefined ? (
+        <ErrorNotice error={refusal} layout="compact" context="While connecting an account." />
       ) : (
-        <>
-          {missing && !manual && (
-            <p className="text-[13px] leading-5 text-pretty text-muted-foreground">
-              No OAuth client is registered for {providerName}, and Executor doesn’t provide one.
-            </p>
-          )}
-          {manual && (
-            <p className="text-[13px] leading-5 text-pretty text-muted-foreground">{guidance}</p>
-          )}
-        </>
+        manual && (
+          <p className="text-[13px] leading-5 text-pretty text-muted-foreground">{guidance}</p>
+        )
       )}
       {manual && !machine && (
         <div className="field-label flex flex-col gap-2.25 text-[13px] font-medium">
@@ -335,6 +330,7 @@ export function OAuthFields<A, E>({
           </div>
         </div>
       )}
+      {manual && clientGuide && <SetupHelp label="OAuth client guide">{clientGuide}</SetupHelp>}
       {manual && (
         <>
           <label className="field-label flex flex-col gap-2.25 text-[13px] font-medium [&_[data-slot='select-trigger']]:w-full">
@@ -348,9 +344,10 @@ export function OAuthFields<A, E>({
           </label>
           {acceptsSecret && (
             <label className="field-label flex flex-col gap-2.25 text-[13px] font-medium [&_[data-slot='select-trigger']]:w-full">
-              {needsSecret ? "Client secret" : "Client secret (optional)"}
+              {needsSecret && !updating ? "Client secret" : "Client secret (optional)"}
               <Input
                 type="password"
+                {...(updating ? { placeholder: "Unchanged" } : {})}
                 autoComplete="off"
                 value={clientSecret}
                 onChange={(event) => setClientSecret(event.target.value)}
@@ -360,14 +357,70 @@ export function OAuthFields<A, E>({
           )}
         </>
       )}
+      {manual && missing && setup !== "unresolved" && requested > 0 && (
+        <div className="space-y-4">
+          <Permissions label="Permissions to add to the OAuth app" scopes={setup.scopes} />
+          <Permissions label="User token permissions" scopes={userScopes} />
+        </div>
+      )}
+      {manual && missing && (
+        <div className="flex flex-col gap-2.25">
+          <label className="field-label flex flex-col gap-2.25 text-[13px] font-medium [&_[data-slot='select-trigger']]:w-full">
+            Who can use this client
+            <Select
+              value={shared ? "everyone" : "account"}
+              disabled={pending || disabled}
+              onValueChange={(value) => setShared(value === "everyone")}
+            >
+              <SelectTrigger aria-label="Who can use this client">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="everyone">Everyone in the organization</SelectItem>
+                <SelectItem value="account">Only this account</SelectItem>
+              </SelectContent>
+            </Select>
+          </label>
+          <p className="text-xs text-muted-foreground">
+            {shared
+              ? "Registered for the organization before sign-in."
+              : "Used for this account only; nothing is saved for the organization."}
+          </p>
+        </div>
+      )}
       <div className="form-actions flex flex-col gap-3 pt-1">
         {access}
         <div role="group" aria-label="Connection options" className="relative flex flex-col gap-4">
+          {noticed !== undefined && (
+            <div role="status" className="space-y-1 rounded-md border bg-muted/60 p-3 text-[13px]">
+              <p className="font-medium">{providerName} may reuse your earlier choice</p>
+              <p className="text-pretty text-muted-foreground">
+                Executor couldn’t give this connection its own sign-in at {providerName}, so{" "}
+                {providerName} may skip asking which account or organization to use. To choose
+                again, revoke Executor’s access in {providerName}’s settings, then continue; your
+                other {providerName} connections may then need reconnecting.
+              </p>
+            </div>
+          )}
           <div className="flex min-h-9 flex-col max-[740px]:min-h-11">
-            {setupAction ??
-              (missing && !manual ? (
-                missingClient
-              ) : (
+            {noticed !== undefined ? (
+              <Button
+                type="button"
+                className="w-full"
+                disabled={pending}
+                onClick={() => {
+                  setPending(true);
+                  onPendingChange?.(true);
+                  if (onAuthorized(noticed.value) === "navigating") return;
+                  setNoticed(undefined);
+                  setPending(false);
+                  onPendingChange?.(false);
+                }}
+              >
+                Continue to {providerName}
+              </Button>
+            ) : (
+              (setupAction ?? (
                 <Button type="button" className="w-full" disabled={blocked} onClick={connect}>
                   {pending
                     ? machine
@@ -375,10 +428,11 @@ export function OAuthFields<A, E>({
                       : "Preparing sign-in…"
                     : `${account === undefined ? "Connect" : "Reconnect"} ${providerName}`}
                 </Button>
-              ))}
+              ))
+            )}
           </div>
-          {setup !== "unresolved" &&
-          (requested > 0 || missing || (!prominent && clientSelect !== undefined)) ? (
+          {missing ? null : setup !== "unresolved" &&
+            (requested > 0 || (!prominent && clientSelect !== undefined) || offersChooseAgain) ? (
             <details className="group/advanced min-w-0 border-t pt-3">
               <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-sm text-xs font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
                 <HugeiconsIcon
@@ -395,14 +449,26 @@ export function OAuthFields<A, E>({
                 )}
               </summary>
               <div className="space-y-4 pt-4">
-                {enterDetails}
                 {!prominent && clientSelect}
                 <Permissions label="Requested permissions" scopes={setup.scopes} />
                 <Permissions label="User token permissions" scopes={userScopes} />
+                {offersChooseAgain && (
+                  <label className="flex items-start gap-2 text-xs">
+                    <Checkbox
+                      className="mt-px"
+                      checked={chooseAgain}
+                      disabled={pending || disabled}
+                      onCheckedChange={(checked) => {
+                        setChooseAgain(checked === true);
+                        setNoticed(undefined);
+                      }}
+                    />
+                    <span>Let me choose the {providerName} account or organization again</span>
+                  </label>
+                )}
               </div>
             </details>
           ) : (
-            // Reserve the collapsed row even when setup has not resolved or has no advanced options.
             <div aria-hidden="true" className="border-t border-transparent pt-3">
               <div className="h-4" />
             </div>
@@ -413,7 +479,6 @@ export function OAuthFields<A, E>({
   );
 }
 
-/** What sign-in asks the provider for, shown before the user leaves for its consent page. */
 function Permissions({
   label,
   scopes,

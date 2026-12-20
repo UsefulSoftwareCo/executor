@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "Renaming an account through the API changes nothing, so it answers and reads back under its old name."
+}

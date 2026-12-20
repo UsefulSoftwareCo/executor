@@ -1,4 +1,5 @@
 import { useHydrated } from "@executor-js/ui/hooks/hydrated";
+import { useSettling, leaveDocument, useDrawnInsteadOfRoute } from "@executor-js/ui/hooks/settle";
 import type { ReactNode } from "react";
 import { DashboardUnauthorized } from "@executor-js/local-server/contracts";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
@@ -6,10 +7,11 @@ import { Cause, Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
+  Activity01Icon,
   UserCircleIcon,
   LaptopIcon,
   PackageIcon,
-  Plug01Icon,
+  ConnectIcon,
   Shield01Icon,
 } from "@hugeicons/core-free-icons";
 import { overviewAtom } from "../contracts/api.ts";
@@ -21,11 +23,17 @@ import { Button } from "@executor-js/ui/components/button";
 import { Failure } from "./components/common.tsx";
 import { LocalDashboard } from "./dashboard-bindings.tsx";
 import { DashboardShell } from "@executor-js/ui/dashboard/shell";
+import { DesktopAccountMenu } from "@executor-js/ui/dashboard/desktop-accounts";
 import { publicDocsBaseUrl } from "@executor-js/ui/contracts/documentation";
+import { documentBuild } from "@executor-js/dashboard-start/document-build";
 import { NameAccountDialog } from "./pages/name-account-dialog.tsx";
-import { OwnerMigrationBanner } from "./owner-migration.tsx";
+import {
+  DesktopUpdateAnnouncement,
+  DesktopUpdateBlock,
+  desktopUpdateMark,
+  useDesktopUpdate,
+} from "./desktop-update.tsx";
 
-/** Finish pairing and session checks before mounting any dashboard data consumers. */
 export function AuthenticationGate({
   children,
   loading = <Connect pending />,
@@ -53,7 +61,6 @@ function SessionGate({
   return session.value.authenticated ? children : <Connect />;
 }
 
-/** Only dashboard pages load inventory and navigation after authentication. */
 export function DashboardLayout() {
   return (
     <AuthenticationGate>
@@ -73,8 +80,9 @@ function Connect({
   expired?: boolean;
   unavailable?: boolean;
 }) {
-  // A pairing link arrives in the URL fragment, which the server never sees; show it once hydrated.
   const connecting = useHydrated() && pending;
+  useSettling(pending);
+  useDrawnInsteadOfRoute(!pending);
   return (
     <div className="connect-page min-h-dvh flex flex-col">
       <div className="connect-brand [&_img]:w-5.25 [&_img]:h-5.25 flex items-center gap-2 py-[24px] px-[30px] font-mono text-[15px] max-[740px]:p-[20px]">
@@ -107,11 +115,16 @@ function Connect({
         {expired && !connecting && !unavailable && (
           <p>Choose File → Open in browser in Executor desktop, or run the CLI’s pair command.</p>
         )}
-        {unavailable && <Button onClick={() => window.location.reload()}>Retry</Button>}
+        {unavailable && (
+          <Button onClick={() => leaveDocument((here) => here.reload())}>Retry</Button>
+        )}
       </div>
     </div>
   );
 }
+
+const buildLabel = (build: string | undefined) =>
+  build === undefined || build === "development" ? "Development" : `v${build}`;
 
 function Dashboard() {
   const section = useMatches({ select: (matches) => matches.at(-1)?.staticData.section });
@@ -119,11 +132,14 @@ function Dashboard() {
   const refresh = useAtomRefresh(overviewAtom);
   const data = AsyncResult.value(result);
   const error = AsyncResult.isFailure(result) ? Cause.findErrorOption(result.cause) : Option.none();
+  const update = useDesktopUpdate();
   if (Option.isSome(error) && Schema.is(DashboardUnauthorized)(error.value))
     return <Connect expired />;
   return (
     <DashboardShell
       docsUrl={publicDocsBaseUrl}
+      notice={Option.isSome(update) && <DesktopUpdateBlock update={update.value} />}
+      noticeMark={Option.isSome(update) ? desktopUpdateMark(update.value) : undefined}
       brand={
         <Link
           to="/apps"
@@ -146,14 +162,14 @@ function Dashboard() {
             Apps{Option.isSome(data) && <span>{data.value.apps.length}</span>}
           </Link>
           <Link
-            to="/connect"
+            to="/connections"
             className={cn(
               section === "connect" &&
                 "active [.sidebar_nav_a&]:bg-accent [.sidebar_nav_a&]:text-foreground",
             )}
           >
-            <HugeiconsIcon icon={Plug01Icon} strokeWidth={2} aria-hidden size={16} />
-            Connect
+            <HugeiconsIcon icon={ConnectIcon} strokeWidth={2} aria-hidden size={16} />
+            Connections
           </Link>
           <Link
             to="/accounts"
@@ -176,14 +192,27 @@ function Dashboard() {
             <HugeiconsIcon icon={Shield01Icon} strokeWidth={2} aria-hidden size={16} />
             Approvals
           </Link>
+          <Link
+            to="/activity"
+            className={cn(
+              section === "activity" &&
+                "active [.sidebar_nav_a&]:bg-accent [.sidebar_nav_a&]:text-foreground",
+            )}
+          >
+            <HugeiconsIcon icon={Activity01Icon} strokeWidth={2} aria-hidden size={16} />
+            Activity
+          </Link>
         </>
       }
       footer={
-        <div className="sidebar-build flex items-center justify-between gap-1.5 py-0 px-[10px] max-[740px]:p-0">
-          <span className="sidebar-version text-[10px] opacity-75 max-[740px]:hidden">
-            Development
-          </span>
-        </div>
+        <>
+          <DesktopAccountMenu fallback={null} />
+          <div className="sidebar-build flex items-center justify-between gap-1.5 py-0 px-[10px] max-[740px]:p-0">
+            <span className="sidebar-version text-[10px] opacity-75 max-[740px]:hidden">
+              {buildLabel(documentBuild())}
+            </span>
+          </div>
+        </>
       }
     >
       {AsyncResult.isFailure(result) && (
@@ -191,9 +220,9 @@ function Dashboard() {
           <Failure cause={result.cause} retry={refresh} />
         </div>
       )}
-      <OwnerMigrationBanner />
       <Outlet />
       <NameAccountDialog />
+      <DesktopUpdateAnnouncement update={update} />
     </DashboardShell>
   );
 }

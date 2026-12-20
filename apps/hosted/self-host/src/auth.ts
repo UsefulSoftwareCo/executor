@@ -1,23 +1,34 @@
-import { selfHostAuthOptions, selfHostAuthSettings } from "./implementation/auth-options.ts";
+import {
+  selfHostAuthOptions,
+  selfHostAuthSettings,
+  selfHostSsoDiscovery,
+} from "./implementation/auth-options.ts";
 import { selfHostRegistration, selfHostUserHooks } from "./implementation/registration.ts";
-/** Better Auth over the host's shared, persisted PGlite database. */
+import {
+  SelfHostMemberDeparted,
+  selfHostMemberDeparture,
+} from "./implementation/member-departure.ts";
 import { betterAuth } from "better-auth";
 import { HostedAppSessions, hostedAppSessions } from "@executor-js/hosted-server/app-ui";
 import {
   McpAuthentication,
+  McpOAuthServer,
   mcpBrowserGrantError,
   mcpConnectionStore,
   provisionHostedOAuthResources,
-  ApiAuthentication,
+  BearerAuthentication,
   apiBearerAccess,
+  callerSpanAttributes,
+  describeMcpAccess,
   mcpBearerAccess,
-  Authentication,
+  SessionAuthentication,
   AuthenticationUnavailable,
   sessionPrincipal,
   lookupMembership,
   lookupOrganizationSlug,
-  resolveOrganizationReference,
+  lookupOrganization,
   deleteOrganizationRecords,
+  deleteUserRecords,
   grantExpiry,
   authEndpointTemplates,
 } from "@executor-js/hosted-server";
@@ -27,15 +38,20 @@ import { SqlClient } from "effect/sql";
 import { AuthDatabase } from "./contracts/database.ts";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 
-/** Initialize auth before listening; the database owns persistent users and sessions. */
 export const selfHostAuth = Effect.gen(function* () {
   const settings = yield* selfHostAuthSettings;
   const database = yield* AuthDatabase;
   const sql = yield* SqlClient.SqlClient;
-  const base = selfHostAuthOptions(settings, ["x-executor-client-ip"]);
+  const discovery = yield* selfHostSsoDiscovery(settings);
+  const base = selfHostAuthOptions(settings, ["x-executor-client-ip"], discovery);
+  const departed = yield* SelfHostMemberDeparted;
   const options = {
     ...base,
-    plugins: [...base.plugins, selfHostRegistration(settings)],
+    plugins: [
+      ...base.plugins,
+      selfHostRegistration(settings),
+      ...(departed === undefined ? [] : [selfHostMemberDeparture(departed)]),
+    ],
     databaseHooks: selfHostUserHooks(settings),
     database,
     secret: Redacted.value(settings.secret),
@@ -53,7 +69,7 @@ export const selfHostAuth = Effect.gen(function* () {
   yield* provisionHostedOAuthResources(origins, context).pipe(
     Effect.mapError(() => new AuthenticationUnavailable()),
   );
-  const identity = Layer.succeed(Authentication, {
+  const identity = Layer.succeed(SessionAuthentication, {
     ...origins,
     oauthRedirectUri: Option.getOrUndefined(settings.oauthRedirectUri),
     current: (headers) =>
@@ -65,9 +81,9 @@ export const selfHostAuth = Effect.gen(function* () {
           }),
         catch: () => new AuthenticationUnavailable(),
       })
-        .pipe(Effect.flatMap(sessionPrincipal))
+        .pipe(Effect.flatMap((session) => sessionPrincipal(session, headers)))
         .pipe(Effect.withSpan("auth.current")),
-    organization: (reference) => resolveOrganizationReference(context.adapter, reference),
+    organization: (reference) => lookupOrganization(context.adapter, reference),
     organizationSlug: (headers, organizationId) =>
       lookupOrganizationSlug(() =>
         auth.api.getOrganization({ headers, query: { organizationId } }),
@@ -80,14 +96,16 @@ export const selfHostAuth = Effect.gen(function* () {
       deleteOrganizationRecords(context.adapter, organizationId).pipe(
         Effect.withSpan("auth.removeOrganization"),
       ),
+    removeUser: (user) =>
+      deleteUserRecords(context.adapter, user).pipe(Effect.withSpan("auth.removeUser")),
   });
-  const mcpIdentity = Layer.succeed(McpAuthentication, {
+  const mcpAuthentication = Layer.succeed(McpAuthentication, {
     ...origins,
-    authenticate: (headers, mode, organization) =>
-      mcpBearerAccess(origins, { headers, mode, organization }).pipe(
+    authenticate: (headers, named, organization) =>
+      mcpBearerAccess(origins, { headers, ...named, organization }).pipe(
         Effect.provideService(SqlClient.SqlClient, sql),
-        Effect.tap(({ access }) =>
-          Effect.annotateCurrentSpan("executor.organization.id", access.organization),
+        Effect.tap(({ access, userId }) =>
+          Effect.annotateCurrentSpan(callerSpanAttributes(access.organization, userId)),
         ),
         Effect.withSpan("auth.authenticate"),
       ),
@@ -96,6 +114,10 @@ export const selfHostAuth = Effect.gen(function* () {
         try: () => auth.api.getMcpBrowserAccess({ headers, body: { id } }),
         catch: mcpBrowserGrantError,
       }),
+    describe: (access) =>
+      describeMcpAccess(access).pipe(Effect.provideService(SqlClient.SqlClient, sql)),
+  });
+  const mcpOAuthServer = Layer.succeed(McpOAuthServer, {
     metadata: Effect.tryPromise({
       try: () => auth.api.getOAuthServerConfig(),
       catch: () => new AuthenticationUnavailable(),
@@ -104,13 +126,19 @@ export const selfHostAuth = Effect.gen(function* () {
       Effect.tryPromise({ try: () => run(auth.api), catch: (cause) => cause }),
     ),
   });
-  const apiIdentity = Layer.succeed(ApiAuthentication, {
+  const mcpIdentity = Layer.merge(mcpAuthentication, mcpOAuthServer);
+  const apiIdentity = Layer.succeed(BearerAuthentication, {
     ...origins,
-    authenticate: (headers, organization) =>
-      apiBearerAccess(origins, { headers, organization }).pipe(
+    authenticate: (headers, organization, options) =>
+      apiBearerAccess(origins, {
+        headers,
+        organization,
+        desktop: options?.desktop,
+        tools: options?.tools,
+      }).pipe(
         Effect.provideService(SqlClient.SqlClient, sql),
-        Effect.tap(({ access }) =>
-          Effect.annotateCurrentSpan("executor.organization.id", access.organization),
+        Effect.tap(({ access, userId }) =>
+          Effect.annotateCurrentSpan(callerSpanAttributes(access.organization, userId)),
         ),
         Effect.withSpan("auth.authenticate"),
       ),
@@ -121,7 +149,6 @@ export const selfHostAuth = Effect.gen(function* () {
     const incoming = yield* HttpServerRequest.toWeb(request);
     yield* routes.record(new URL(incoming.url).pathname);
     const web = new Request(incoming, { headers: new Headers(incoming.headers) });
-    // The socket address is trusted. Never accept a client-supplied forwarding header.
     web.headers.delete("x-executor-client-ip");
     if (Option.isSome(request.remoteAddress))
       web.headers.set("x-executor-client-ip", request.remoteAddress.value);
@@ -154,7 +181,6 @@ export const selfHostAuth = Effect.gen(function* () {
   };
 });
 
-/** The one auth instance, built before startup data steps and shared with the routes. */
 export class SelfHostAuth extends Context.Service<
   SelfHostAuth,
   Effect.Success<typeof selfHostAuth>

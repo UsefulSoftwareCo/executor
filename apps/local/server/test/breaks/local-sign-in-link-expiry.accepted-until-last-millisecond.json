@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A link that expires one millisecond early is refused at 4 min 59.999 s."
+}

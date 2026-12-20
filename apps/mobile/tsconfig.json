@@ -1,0 +1,9 @@
+{
+  "extends": ["../../tsconfig.json", "expo/tsconfig.base.json"],
+  "compilerOptions": {
+    "types": ["node"],
+    "lib": ["DOM", "ESNext"]
+  },
+  "include": ["src", "app.config.ts", ".expo/types/**/*.ts", "expo-env.d.ts"],
+  "exclude": []
+}

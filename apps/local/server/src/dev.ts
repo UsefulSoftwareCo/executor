@@ -1,4 +1,3 @@
-/** Development composition edge: Vite assets and product APIs share one origin. */
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Console, Effect, Redacted } from "effect";
@@ -10,7 +9,7 @@ import { startLocalServer } from "./node.ts";
 const development = Effect.gen(function* () {
   const settings = yield* localConfiguration(process.platform);
   const web = yield* developmentWeb(settings);
-  const server = yield* startLocalServer(settings, undefined, {
+  const server = yield* startLocalServer(settings, {
     product: "cli",
     web,
     devtools: localDevtools,
@@ -19,7 +18,8 @@ const development = Effect.gen(function* () {
   yield* Console.log(
     `Executor dev: ${settings.browserOrigin ?? server.url}\nUI hot reload is enabled.\nConnect (one use, expires in 5 minutes):\n${Redacted.value(link.url)}`,
   );
-  return yield* Effect.never;
+  const reason = yield* server.stopped;
+  yield* Console.error(`Executor dev stopped: ${reason}.`);
 });
 
 NodeRuntime.runMain(Effect.scoped(development).pipe(Effect.provide(NodeServices.layer)));

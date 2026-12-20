@@ -1,4 +1,3 @@
-/** One-use process-owned pairing grants, exchanged for persistent browser sessions. */
 import { Clock, Effect, Redacted, Ref } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
@@ -23,7 +22,6 @@ const matches = (access: SessionAccess, target: SessionTarget) =>
     ? access === target
     : access.app === target.app && access.origin === target.origin;
 
-/** One token lifecycle for dashboard and app sessions; app access always checks its parent login. */
 export const makeLocalAuth = (crypto: Crypto, directory: string) =>
   Effect.gen(function* () {
     const grants = yield* Ref.make<ReadonlyMap<SessionHash, Grant>>(new Map());
@@ -52,6 +50,21 @@ export const makeLocalAuth = (crypto: Crypto, directory: string) =>
           ? session
           : undefined;
       });
+    const identified = yield* Ref.make<{
+      readonly generation: number;
+      readonly entries: ReadonlyMap<
+        string,
+        { readonly hash: SessionHash | undefined; readonly expiresAt: number | undefined }
+      >;
+    }>({ generation: 0, entries: new Map() });
+    const forgetIdentified = Ref.update(identified, ({ generation }) => ({
+      generation: generation + 1,
+      entries: new Map(),
+    }));
+    const identifyKey = (target: SessionTarget, credential: string) =>
+      target === "dashboard"
+        ? `dashboard\u0000${credential}`
+        : `app\u0000${target.app}\u0000${target.origin}\u0000${credential}`;
     const parentSession = (key: SessionHash) =>
       current(key).pipe(
         Effect.map((session) => (session?.access === "dashboard" ? session : undefined)),
@@ -81,7 +94,6 @@ export const makeLocalAuth = (crypto: Crypto, directory: string) =>
         const grant = yield* Ref.modify(grants, (entries) => {
           const next = new Map([...entries].filter(([, grant]) => grant.expiresAt.getTime() > now));
           const found = next.get(key);
-          // Wrong audiences cannot consume a grant intended for another receiver.
           if (found === undefined || !matches(found.access, target))
             return [undefined, next] as const;
           next.delete(key);
@@ -99,19 +111,36 @@ export const makeLocalAuth = (crypto: Crypto, directory: string) =>
           { hash: yield* hash(value), expiresAt: new Date(expiresAt), access: grant.access },
           new Date(now),
         );
+        yield* forgetIdentified;
         return value;
       });
     const identifyFor = (target: SessionTarget, credential: string | undefined) =>
       Effect.gen(function* () {
         if (credential === undefined || !/^[a-f0-9]{64}$/.test(credential)) return undefined;
-        const session = yield* current(yield* hash(Redacted.make(credential)));
-        if (session === undefined || !matches(session.access, target)) return undefined;
+        const key = identifyKey(target, credential);
+        const now = yield* Clock.currentTimeMillis;
+        const before = yield* Ref.get(identified);
+        const remembered = before.entries.get(key);
         if (
-          session.access !== "dashboard" &&
-          (yield* parentSession(session.access.parent)) === undefined
+          remembered !== undefined &&
+          (remembered.expiresAt === undefined || remembered.expiresAt > now)
         )
-          return undefined;
-        return session.hash;
+          return remembered.hash;
+        const session = yield* current(yield* hash(Redacted.make(credential)));
+        const value =
+          session === undefined || !matches(session.access, target)
+            ? undefined
+            : session.access !== "dashboard" &&
+                (yield* parentSession(session.access.parent)) === undefined
+              ? undefined
+              : session.hash;
+        yield* Ref.update(identified, (current) => {
+          if (current.generation !== before.generation) return current;
+          const entries = new Map(current.entries.size >= 512 ? [] : current.entries);
+          entries.set(key, { hash: value, expiresAt: session?.expiresAt.getTime() });
+          return { generation: current.generation, entries };
+        });
+        return value;
       }).pipe(Effect.withSpan("auth.local.identifyFor"));
     const identify = (credential: string | undefined) =>
       identifyFor("dashboard", credential).pipe(Effect.withSpan("auth.local.identify"));
@@ -136,26 +165,47 @@ export const makeLocalAuth = (crypto: Crypto, directory: string) =>
         identifyFor(target, credential).pipe(Effect.map((value) => value !== undefined)),
       revoke: (credential: string | undefined) =>
         Effect.gen(function* () {
-          if (credential !== undefined)
+          if (credential !== undefined) {
             yield* sessions.revoke(yield* hash(Redacted.make(credential)));
+            yield* forgetIdentified;
+          }
         }).pipe(Effect.withSpan("auth.local.revoke")),
     };
   });
-/** The local auth store is shared by HTTP access checks and the startup handoff. */
 export type LocalAuth = Effect.Success<ReturnType<typeof makeLocalAuth>>;
-/**
- * Cookies are shared across ports on one host, so the name carries the browser-facing port.
- * Behind a configured origin that port is stable, so sessions survive a new listening port.
- */
 export const sessionCookie = (config: Pick<ServerConfig, "port" | "browserOrigin">) =>
   `executor_session_${
     config.browserOrigin === undefined ? config.port : new URL(config.browserOrigin).port || "443"
   }`;
-/** Bootstrap credentials remain in URL fragments, outside HTTP logs and referrers. */
 export const pairingUrl = (base: string, token: Redacted.Redacted<string>) =>
   Redacted.make(`${base}/#pair=${Redacted.value(token)}`);
 
-/** Reject foreign browser requests and DNS rebinding; allow only top-level OAuth authorization navigation. */
+const sameSecret = (supplied: string, secret: Redacted.Redacted<string>) => {
+  const left = new TextEncoder().encode(supplied);
+  const right = new TextEncoder().encode(Redacted.value(secret));
+  let difference = left.length ^ right.length;
+  for (const [index, byte] of right.entries()) difference |= (left[index] ?? 0) ^ byte;
+  return difference === 0;
+};
+type Secrets = ReadonlyArray<Redacted.Redacted<string> | undefined>;
+const oneOf = (supplied: string | undefined, secrets: Secrets) =>
+  supplied !== undefined &&
+  secrets.some((secret) => secret !== undefined && sameSecret(supplied, secret));
+
+export const bearerMatches = (authorization: string | undefined, secrets: Secrets) =>
+  authorization?.startsWith("Bearer ") === true &&
+  oneOf(authorization.slice("Bearer ".length), secrets);
+
+export const localCredential = (
+  config: Pick<ServerConfig, "apiKey" | "password">,
+  supplied: string | undefined,
+) => oneOf(supplied, [config.apiKey, config.password]);
+
+export const localBearer = (
+  config: Pick<ServerConfig, "apiKey" | "password">,
+  authorization: string | undefined,
+) => bearerMatches(authorization, [config.apiKey, config.password]);
+
 export const localRequest = (port: number, browserOrigin?: string) =>
   Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
@@ -179,12 +229,6 @@ export const localRequest = (port: number, browserOrigin?: string) =>
     return request;
   });
 
-/**
- * Choose only a configured origin; proxy forwarding headers never establish trust.
- * A loopback proxy speaking HTTP/2 sends the listener address as Host and the public host in
- * X-Forwarded-Host. That header only selects the configured origin, and only on a request
- * whose Host is this loopback listener, which a foreign or rebinding page cannot send.
- */
 export const requestOrigin = (
   config: ServerConfig,
   request: HttpServerRequest.HttpServerRequest,
@@ -200,7 +244,6 @@ export const requestOrigin = (
     : `http://127.0.0.1:${config.port}`;
 };
 
-/** Pair another browser from an authenticated dashboard or a programmatic bearer client. */
 export const authHandlers = (auth: LocalAuth, config: ServerConfig) => {
   const name = sessionCookie(config);
   const options = { httpOnly: true, sameSite: "strict" as const, path: "/" };
@@ -247,7 +290,7 @@ export const authHandlers = (auth: LocalAuth, config: ServerConfig) => {
         Effect.gen(function* () {
           const request = yield* localRequest(config.port, config.browserOrigin);
           if (request.headers.origin === undefined) {
-            if (request.headers.authorization !== `Bearer ${Redacted.value(config.apiKey)}`)
+            if (!localBearer(config, request.headers.authorization))
               return yield* new PairingUnauthorized();
           } else if (!(yield* auth.valid(request.cookies[name]))) {
             return yield* new AuthForbidden();

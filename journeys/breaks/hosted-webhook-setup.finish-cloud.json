@@ -1,0 +1,4 @@
+{
+  "fails": "ready",
+  "why": "Finish setup leaves the webhook disabled instead of active, so it never says it is ready."
+}

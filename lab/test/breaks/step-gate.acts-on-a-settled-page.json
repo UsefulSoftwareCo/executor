@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With act waiting only for the page to hydrate, a step acts on a page still loading or on a document that has decided to leave, and the journeys that only passed by acting early pass again."
+}

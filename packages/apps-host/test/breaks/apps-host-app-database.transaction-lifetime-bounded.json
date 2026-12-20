@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If only the gap between commands were bounded, an app could hold a transaction open past 30 s and Cloudflare would reset the app host object, failing every call it had open."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without core.abbrev=40, git prints seven-character ids, and one made only of digits is left unmasked in the transcript and numbered later from wherever it next appears."
+}

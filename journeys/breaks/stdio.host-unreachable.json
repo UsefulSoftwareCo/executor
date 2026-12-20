@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "When the host does not answer, the relay no longer says so, so the person sees a server that ended with no reason."
+}

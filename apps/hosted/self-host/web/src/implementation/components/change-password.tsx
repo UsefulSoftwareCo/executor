@@ -15,6 +15,7 @@ import {
 import { AccountSettingPending, accountSettingClass } from "@executor-js/hosted-web/account";
 import { changePasswordAtom } from "@executor-js/hosted-web/contracts/account";
 import { securityErrorMessage } from "@executor-js/hosted-web/pages/security";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 const title = "Password";
 const description = "Used with your email to sign in to this instance.";
@@ -23,7 +24,6 @@ const minLength = 8;
 const inputClass =
   "w-[min(100%,_520px)] h-9 rounded-[6px] bg-transparent shadow-none max-[640px]:h-10 max-[640px]:text-[16px]";
 
-/** The security card while the self-host bundle loads. */
 export function ChangePasswordPending() {
   return (
     <AccountSettingPending
@@ -35,9 +35,8 @@ export function ChangePasswordPending() {
   );
 }
 
-/** Self-host accounts sign in with a password; the server checks the current one. */
 export function ChangePassword() {
-  const change = useAtomSet(changePasswordAtom, { mode: "promiseExit" });
+  const change = useSettled(useAtomSet(changePasswordAtom, { mode: "promiseExit" }));
   const state = useAtomValue(changePasswordAtom);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");

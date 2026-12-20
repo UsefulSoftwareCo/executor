@@ -1,0 +1,4 @@
+{
+  "fails": "connected",
+  "why": "Executor treats every sign-in returning from the service as already used, so approving there connects no account."
+}

@@ -1,4 +1,4 @@
-import { AppProviderFailed, type App } from "@executor-js/sdk";
+import { AppProviderFailed, type App, activeId } from "@executor-js/sdk";
 import { ProviderErrorNotice } from "@executor-js/ui/dashboard/provider-error-notice";
 import { Cause, Option, Schema } from "effect";
 import type { UserFacingError } from "@executor-js/utils/user-facing-error";
@@ -16,17 +16,11 @@ import type { RequirementAccounts } from "@executor-js/ui/contracts/app-accounts
 import { ErrorNotice } from "@executor-js/ui/dashboard/error-notice";
 import { Empty } from "@executor-js/ui/dashboard/common";
 import { AppSectionHeader, AppSectionTitle } from "@executor-js/ui/dashboard/app-section-header";
-import {
-  appError,
-  callToolAtom,
-  toolDetailAtom,
-  toolCatalogAtom,
-  toolRunApprovalAtoms,
-} from "../../contracts/apps.ts";
+import { appError, callToolAtom, toolRunApprovalAtoms } from "../../contracts/apps.ts";
+import { toolDetailAtom, toolCatalogAtom } from "../../contracts/tools.ts";
 import type { HostedError } from "../../contracts/errors.ts";
 import { useOrganizationRoute } from "../components/organization.tsx";
 
-/** Discover and run tools with the accounts linked to the app. */
 export function AppTools({
   app,
   requirements,
@@ -42,7 +36,7 @@ export function AppTools({
   const catalog = {
     organization,
     app: app.id,
-    deployment: app.activeDeployment ?? undefined,
+    version: activeId(app) ?? undefined,
   };
   if (readiness.state === "not-deployed")
     return <p className="p-5 text-sm text-muted-foreground">Deploy this app to load its tools.</p>;
@@ -63,7 +57,7 @@ export function AppTools({
     );
   return (
     <ToolBrowser
-      key={`${app.id}:${app.activeDeployment}`}
+      key={`${app.id}:${activeId(app)}`}
       query={toolCatalogAtom(catalog)}
       detail={(tool) => toolDetailAtom({ ...catalog, tool: tool.name })}
       Failure={ToolsFailure}
@@ -89,7 +83,7 @@ export function AppTools({
           call={callToolAtom({
             organization,
             app: app.id,
-            deployment: app.activeDeployment ?? undefined,
+            version: activeId(app) ?? undefined,
             tool: tool.name,
             kind: tool.readOnly === true ? "query" : "mutation",
           })}
@@ -103,7 +97,6 @@ export function AppTools({
   );
 }
 
-/** Tool discovery keeps each expected error's explanation and safe recovery prompt. */
 function ToolsFailure<E extends UserFacingError>({ cause, retry, retrying }: FailureProps<E>) {
   const href = useRouterState({ select: (state) => state.location.href });
   const error = Option.getOrElse(Cause.findErrorOption(cause), () => undeclaredError(cause));
@@ -131,7 +124,6 @@ function ToolsFailure<E extends UserFacingError>({ cause, retry, retrying }: Fai
     </div>
   );
 }
-/** Tool failures keep the hosted API's safe copy; provider failures are shared by the runner. */
 function ToolCallFailure({ cause }: FailureProps<HostedError>) {
   return (
     <p role="alert" className="text-destructive text-[13px]">

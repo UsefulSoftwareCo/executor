@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the event were finished outside the transaction that removes its link, a link removal that fails would leave the unlink delivered with its link still in place."
+}

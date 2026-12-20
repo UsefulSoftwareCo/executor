@@ -1,6 +1,6 @@
+import { withLegacyKeys } from "@executor-js/utils/legacy-keys";
 import { RequiredAction } from "./authorization.ts";
-/** Authored app operations, scoped to an explicit hosted organization and configured app. */
-import { AppDataErrors, AppDataSnapshot, AppId, DeploymentId, Json } from "@executor-js/sdk/core";
+import { AppDataErrors, AppDataSnapshot, AppId, VersionId, Json } from "@executor-js/sdk/core";
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 import {
@@ -12,10 +12,10 @@ import { AuthenticationUnavailable, Unauthorized } from "./auth.ts";
 
 const params = { organization: OrganizationReference, app: AppId };
 const payload = Schema.Struct({
-  deployment: Schema.optional(DeploymentId),
+  version: Schema.optional(VersionId),
   name: Schema.NonEmptyString,
   input: Json,
-});
+}).pipe(withLegacyKeys({ version: "deployment" }));
 const errors = [
   AppDataErrors,
   OrganizationForbidden,
@@ -23,7 +23,6 @@ const errors = [
   Unauthorized,
 ] as const;
 const prefix = "/api/organizations/:organization/apps/:app/data";
-/** Members may query; mutations follow hosted execution's administrator policy. */
 export const HostedAppData = HttpApiGroup.make("appData")
   .add(
     HttpApiEndpoint.post("query", `${prefix}/query`, {

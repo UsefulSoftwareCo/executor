@@ -26,15 +26,14 @@ import {
 import { openConnectionOAuth } from "../account-connections.ts";
 import { openOAuth } from "../oauth.ts";
 import { ConnectionLinkFailure, Failure } from "../components/common.tsx";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 type FieldsProps = AccountOAuthProps & {
   readonly provider: Provider;
   readonly account?: Account;
-  /** Where the sign-in goes once saved; the shared form shows it above Connect. */
   readonly access?: ReactNode;
 };
 
-/** A sign-in for an app requirement on its app page; the browser returns to that app. */
 export function AppOAuthFields({
   app,
   atoms,
@@ -45,7 +44,7 @@ export function AppOAuthFields({
   readonly atoms: ReturnType<typeof appConnectionAtoms>;
   readonly onSaved: (account: Account) => void;
 }) {
-  const start = useAtomSet(atoms.startOAuth, { mode: "promiseExit" });
+  const start = useSettled(useAtomSet(atoms.startOAuth, { mode: "promiseExit" }));
   const reconnect = props.account !== undefined;
   return (
     <Fields
@@ -59,7 +58,6 @@ export function AppOAuthFields({
   );
 }
 
-/** A sign-in on an agent's connection link page, which keeps its grant across the redirect. */
 export function LinkOAuthFields({
   grant,
   onSaved,
@@ -68,7 +66,7 @@ export function LinkOAuthFields({
   readonly grant: ConnectionGrant;
   readonly onSaved: (account: Account) => void;
 }) {
-  const start = useAtomSet(startConnectionOAuthAtom, { mode: "promiseExit" });
+  const start = useSettled(useAtomSet(startConnectionOAuthAtom, { mode: "promiseExit" }));
   return (
     <Fields
       {...props}
@@ -88,6 +86,7 @@ function Fields<E, S extends OAuthStartResult = OAuthStartResult>({
   onPendingChange,
   access,
   disabled,
+  clientGuide,
   query,
   Failure,
   start,
@@ -105,6 +104,7 @@ function Fields<E, S extends OAuthStartResult = OAuthStartResult>({
       {({ setup, action, refresh }) => (
         <SharedFields<S, E>
           providerName={provider.definition.name}
+          clientGuide={clientGuide}
           {...(account ? { account } : {})}
           Failure={Failure}
           setup={setup}

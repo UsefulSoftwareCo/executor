@@ -1,0 +1,13 @@
+diff --git a/lab/src/implementation/normalise.ts b/lab/src/implementation/normalise.ts
+index c44f989941..66dc40a40e 100644
+--- a/lab/src/implementation/normalise.ts
++++ b/lab/src/implementation/normalise.ts
+@@ -16,7 +16,7 @@ const shownTime = new RegExp(
+   String.raw`\b${month} \d{1,2}(?:, \d{4})?(?:,? ${clock})?|\b\d{1,2}/\d{1,2}/\d{4}(?:, ${clock})?|(?<![\d:])\b${clock}\b`,
+   "g",
+ );
+-const shownCode = /^(\s*- code: )"?([0-9a-f]{7,12})"?$/gm;
++const shownCode = /^(\s*- code: )"?((?=[0-9a-f]*[a-f])[0-9a-f]{7,12})"?$/gm;
+ const shortCommit = /(?<![\w-])(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,12}(?![\w-])/g;
+ const keyStart = /\b(exp_)[A-Za-z0-9_-]{1,8}…/g;
+ const keyValue = /\b(exp_)[A-Za-z0-9_-]{48,}(?![A-Za-z0-9_-])/g;

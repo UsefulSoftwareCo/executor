@@ -1,0 +1,5 @@
+- main:
+  - text: executor
+  - heading "Connection cancelled" [level=1]
+  - paragraph: No credentials were saved.
+  - paragraph: You can return to your agent.

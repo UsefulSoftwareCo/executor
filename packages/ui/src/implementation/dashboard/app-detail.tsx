@@ -12,6 +12,8 @@ import {
   ToolsIcon,
   PackageIcon,
   Settings05Icon,
+  Activity01Icon,
+  ActivityIcon,
 } from "@hugeicons/core-free-icons";
 import { DisabledTooltip } from "../components/disabled-tooltip.tsx";
 import { Skeleton } from "../components/skeleton.tsx";
@@ -31,14 +33,22 @@ const sections = [
   { view: "schedules", label: "Schedules" },
   { view: "webhooks", label: "Webhooks" },
   { view: "source", label: "Source" },
-  { view: "deployments", label: "Deployments" },
+  { view: "versions", label: "Versions" },
   { view: "settings", label: "Settings" },
-] as const;
-/**
- * Read at render. Server bundles can split icons into a chunk that imports this one back, so a
- * module-level table could capture them before that chunk initializes.
- */
-const sectionIcon = (view: (typeof sections)[number]["view"]) => {
+] as const satisfies readonly { readonly view: AppView; readonly label: string }[];
+type Section = { readonly view: AppView; readonly label: string };
+export const newFormatSections: readonly Section[] = [
+  { view: "overview", label: "Overview" },
+  { view: "accounts", label: "Accounts" },
+  { view: "tools", label: "Tools" },
+  { view: "skills", label: "Skills" },
+  { view: "runs", label: "Runs" },
+  { view: "calls", label: "Calls" },
+  { view: "source", label: "Source" },
+  { view: "versions", label: "Versions" },
+  { view: "settings", label: "Settings" },
+];
+const sectionIcon = (view: AppView) => {
   switch (view) {
     case "overview":
       return GridViewIcon;
@@ -56,10 +66,16 @@ const sectionIcon = (view: (typeof sections)[number]["view"]) => {
       return WebhookIcon;
     case "source":
       return SourceCodeIcon;
-    case "deployments":
+    case "versions":
       return PackageIcon;
     case "settings":
       return Settings05Icon;
+    case "runs":
+      return ActivityIcon;
+    case "calls":
+      return Activity01Icon;
+    case "history":
+      return SourceCodeIcon;
   }
 };
 const contentClasses = {
@@ -74,10 +90,11 @@ const contentClasses = {
   accounts: "min-h-0 min-w-0 flex-1 overflow-auto",
   source: "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
   history: "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
-  deployments: "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
+  versions: "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
+  runs: "min-h-0 min-w-0 flex-1 overflow-auto",
+  calls: "min-h-0 min-w-0 flex-1 overflow-auto",
 } as const;
 
-/** A stable app heading and linked section tabs frame each product's app details. */
 export function AppDetailLayout({
   app,
   view,
@@ -86,7 +103,9 @@ export function AppDetailLayout({
   back,
   actions,
   children,
+  shown = sections,
 }: {
+  readonly shown?: readonly Section[];
   readonly app: App | undefined;
   readonly view: AppView;
   readonly canInspectSource: boolean;
@@ -103,7 +122,7 @@ export function AppDetailLayout({
           {back}
         </div>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-4 max-[740px]:min-w-0 max-[740px]:flex-1 max-[740px]:gap-y-2 max-[740px]:py-1.5">
-          <div className="flex min-w-0 flex-1 items-center gap-4 max-[740px]:gap-2.5 max-[740px]:[&_.provider-icon-large]:size-8 max-[740px]:[&_.provider-icon-large]:rounded-[7px] max-[740px]:[&_.provider-icon-large_img]:size-5">
+          <div className="flex min-w-0 flex-1 items-center gap-4 max-[740px]:gap-2.5 max-[740px]:[&_.provider-icon-large]:size-8 max-[740px]:[&_.provider-icon-large]:rounded-[7px]">
             <AppIcon app={app} large />
             <h1
               className="min-w-0 truncate text-2xl font-semibold tracking-tight max-[740px]:text-lg"
@@ -129,8 +148,6 @@ export function AppDetailLayout({
             <div
               className={cn(
                 "ml-auto flex min-h-9 flex-wrap items-center justify-end gap-1 empty:hidden max-[740px]:min-h-11 max-[640px]:ml-0 max-[640px]:w-full max-[640px]:justify-start max-[640px]:gap-2",
-                // Hosts with known actions supply their placeholder before metadata arrives.
-                // Do not invent an actions row for products that have none.
                 app === undefined && !actions && "max-[640px]:hidden",
               )}
             >
@@ -148,7 +165,7 @@ export function AppDetailLayout({
           aria-label="App navigation"
           className="-mb-px flex gap-1 overflow-x-auto px-7 max-[740px]:px-4"
         >
-          {sections.map((section) => {
+          {shown.map((section) => {
             const classes = cn(
               "relative flex min-h-11 shrink-0 items-center gap-2 rounded-t-lg border border-transparent px-4 text-[13px] text-muted-foreground transition-colors hover:bg-muted/30 hover:text-foreground focus-visible:outline-ring focus-visible:-outline-offset-4 max-[740px]:px-3",
               (view === section.view || (view === "history" && section.view === "source")) &&
@@ -166,7 +183,7 @@ export function AppDetailLayout({
                 {section.label}
               </>
             );
-            if (!canInspectSource && (section.view === "source" || section.view === "deployments"))
+            if (!canInspectSource && (section.view === "source" || section.view === "versions"))
               return (
                 <DisabledTooltip
                   key={section.view}
@@ -204,7 +221,6 @@ export function AppDetailLayout({
   );
 }
 
-/** Unknown app metadata can render its frame before product navigation bindings are ready. */
 function BoundAppLink(props: AppLinkProps) {
   const { AppLink } = useDashboard();
   return <AppLink {...props} />;

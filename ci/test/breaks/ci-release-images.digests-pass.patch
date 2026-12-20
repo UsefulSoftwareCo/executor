@@ -1,0 +1,12 @@
+diff --git a/ci/src/contracts/release-images.ts b/ci/src/contracts/release-images.ts
+index 240f825..da2c4e3 100644
+--- a/ci/src/contracts/release-images.ts
++++ b/ci/src/contracts/release-images.ts
+@@ -25,7 +25,6 @@ export const dockerfileReferences = (path: string, text: string): ReadonlyArray<
+         const image = from[1] ?? "";
+         if (image !== "scratch" && !stages.has(image) && !image.includes("${"))
+           references.push({ where, reference: image });
+-        if (from[2] !== undefined) stages.add(from[2]);
+         return;
+       }
+       for (const copied of line.matchAll(/--from=(\S+)/giu)) {

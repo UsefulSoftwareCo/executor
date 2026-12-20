@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A rule that accepts every recording lets a Cloud journey record the Apps page with or without the default app, as far as provisioning has got, so its proof passes in one run and fails in the next."
+}

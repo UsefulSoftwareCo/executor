@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "Listing accounts returns every owner's accounts except the caller's own, so a connected account is missing and another owner's are shown."
+}

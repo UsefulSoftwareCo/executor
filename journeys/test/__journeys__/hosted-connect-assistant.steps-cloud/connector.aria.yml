@@ -1,0 +1,43 @@
+- dialog "Connect Full access":
+  - heading "Connect Full access" [level=2]
+  - paragraph: This URL reaches every app. Make a new connection to limit what an agent sees.
+  - tablist "Setup method":
+    - tab "Assistant" [selected]
+    - tab "Prompt"
+    - tab "MCP URL"
+    - tab "Command"
+    - tab "Personal access token"
+  - tabpanel "Assistant":
+    - region "Connect an assistant":
+      - heading "Connect an assistant" [level=2]
+      - group "Choose your assistant":
+        - button "Claude" [pressed]
+        - button "ChatGPT"
+        - button "OpenCode"
+        - button "Claude Code"
+        - button "Codex"
+        - button "Devin"
+        - button "Grok Bot"
+        - button "Grok"
+        - button "Muse"
+        - button "Other"
+      - article "Claude setup":
+        - heading "Add Executor to Claude" [level=3]
+        - paragraph: Custom connector
+        - link "Open Claude connectors":
+          - /url: https://claude.ai/customize/connectors
+        - list:
+          - listitem: Open Customize›Connectors, then Add connector›Add custom connector.
+          - listitem:
+            - text: Name it Executor, paste your MCP URL and click Continue.
+            - code: http://<loopback>/mcp
+            - button "Copy MCP URL": Copy
+          - listitem: Keep Sign in now and Register automatically selected, then click Add.
+          - listitem: Sign in to Executor, choose your team and approve access. Then ask Claude to list Executor’s tools.
+        - figure "Claude’s Add custom connector dialog":
+          - 'button "Enlarge screenshot: Claude’s Add custom connector dialog"':
+            - img "Claude's Add custom connector dialog with Executor entered"
+            - text: Enlarge
+          - text: Claude’s Add custom connector dialog
+        - text: On Team or Enterprise, an Owner first adds Executor under Organization settings›Connectors (Add › Custom › Web). Members then click Connect next to Executor.
+  - button "Close"

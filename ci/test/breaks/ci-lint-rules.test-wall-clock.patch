@@ -1,0 +1,13 @@
+diff --git a/.oxlintrc.jsonc b/.oxlintrc.jsonc
+index d79a8042de..a09872f3d8 100644
+--- a/.oxlintrc.jsonc
++++ b/.oxlintrc.jsonc
+@@ -130,7 +130,7 @@
+       "files": ["**/test/**", "**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts", "**/*.spec.tsx"],
+       "rules": {
+         "executor/no-test-waiting": "error",
+-        "executor/no-test-wall-clock": "error",
++        "executor/no-test-wall-clock": "off",
+         "executor/no-test-timeout-or-retry": "error",
+         "executor/no-skipped-or-focused-tests": "error",
+         "executor/no-pixel-assertions": "error",

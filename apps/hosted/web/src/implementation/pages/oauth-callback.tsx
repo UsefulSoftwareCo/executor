@@ -1,7 +1,8 @@
 import { AtomRegistry } from "effect/reactivity";
 import { RegistryContext } from "@effect/atom-react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Effect, Exit, Option, Redacted, Schema, Cause } from "effect";
+import { Exit, Option, Redacted, Schema, Cause } from "effect";
+import { runSettled } from "@executor-js/ui/hooks/settle";
 import {
   AccountConnectionClosed,
   AccountConnectionTargetChanged,
@@ -22,9 +23,9 @@ import {
   resolveOAuthCallbackAtom,
 } from "../../contracts/apps.ts";
 import { accountToNameAtom } from "../../contracts/accounts.ts";
+import { returnToApp, type ConnectionReturnPath } from "./connection-dialog.tsx";
 import type { HostedError } from "../../contracts/errors.ts";
 
-/** The SDK decides recovery for every completion reason; `setup` means the connection itself ended. */
 type Recovery = Exclude<OAuthCompletionRecovery, "cancelled"> | "setup";
 
 type CallbackState =
@@ -37,13 +38,9 @@ type CallbackState =
       readonly fixPrompt?: string | undefined;
     };
 
-/**
- * Complete provider OAuth in whichever tab or browser the provider opened. Some services sign in
- * through an emailed link, so the callback cannot rely on the starting tab's session storage: the
- * server finds the pending connection from the callback's state and checks that the signed-in
- * user created it. The starting tab's context only adds its manual-client retry hint.
- */
-export function OAuthCallbackPage() {
+export function OAuthCallbackPage({
+  returnPath,
+}: { readonly returnPath?: ConnectionReturnPath | undefined } = {}) {
   const navigate = useNavigate();
   const registry = useContext(RegistryContext);
   const started = useRef(false);
@@ -52,12 +49,9 @@ export function OAuthCallbackPage() {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    // The server renders this page too and cannot see the tab's storage, so the context is read
-    // once the page has hydrated; until then both render the same neutral progress.
     const stored = Schema.decodeUnknownOption(Schema.fromJsonString(PendingOAuth))(
       sessionStorage.getItem("executor:hosted:oauth"),
     );
-    // oxlint-disable-next-line react/set-state-in-effect -- one-time callback handling on mount
     setPending(stored);
     const callbackSearch = window.location.search;
     window.history.replaceState(null, "", "/oauth/callback");
@@ -70,7 +64,6 @@ export function OAuthCallbackPage() {
       });
       return;
     }
-    /** Map a failed step to the SDK's recovery for its reason. */
     const fail = (cause: Cause.Cause<HostedError>) => {
       const error = Cause.findErrorOption(cause);
       const completion = Option.filter(error, Schema.is(OAuthCompletionFailed));
@@ -112,11 +105,10 @@ export function OAuthCallbackPage() {
       const received = new URL("/oauth/callback", window.location.origin);
       received.search = callbackSearch;
       registry.set(resolveOAuthCallbackAtom, Redacted.make(received.href));
-      const resolved = await Effect.runPromiseExit(
+      const resolved = await runSettled(
         AtomRegistry.getResult(registry, resolveOAuthCallbackAtom, { suspendOnWaiting: true }),
       );
       if (Exit.isFailure(resolved)) {
-        // Only the member who started a connection may finish it.
         if (
           Option.exists(
             Cause.findErrorOption(resolved.cause),
@@ -132,35 +124,42 @@ export function OAuthCallbackPage() {
         return fail(resolved.cause);
       }
       const { organizationSlug, connection, app, reconnect } = resolved.value;
-      // The organization's pages key their state by the route's slug reference.
       const organization = organizationSlug;
+      const started = Option.filter(stored, (value) => value.connection === connection);
+      const registeredClient = Option.flatMapNullishOr(started, (value) => value.registeredClient);
+      const returnTo = Option.getOrUndefined(started)?.returnTo;
       const context = {
         ...resolved.value,
         organization,
-        manualClient: Option.exists(
-          stored,
-          (value) => value.connection === connection && value.manualClient === true,
-        ),
+        manualClient: Option.exists(started, (value) => value.manualClient === true),
+        ...(Option.isSome(registeredClient) ? { registeredClient: registeredClient.value } : {}),
+        ...(returnTo === undefined ? {} : { returnTo }),
       };
       setPending(Option.some(context));
       const callback = new URL(context.redirectUri);
       callback.search = callbackSearch;
       const mutation = completeOAuthAtom({ organization, connection });
       registry.set(mutation, { callbackUrl: Redacted.make(callback.href), app });
-      const result = await Effect.runPromiseExit(
+      const result = await runSettled(
         AtomRegistry.getResult(registry, mutation, { suspendOnWaiting: true }),
       );
       if (Exit.isFailure(result)) return fail(result.cause);
       sessionStorage.removeItem("executor:hosted:oauth");
-      // Reconnects keep their name; a new account is named on the page that follows.
+      if (returnTo === undefined && (await returnToApp(connection, returnPath))) return;
       if (!reconnect) registry.set(accountToNameAtom, { organization, account: result.value.id });
-      await navigate({
-        to: "/org/$organizationSlug/apps/$appId",
-        params: { organizationSlug, appId: app },
-        search: { view: "accounts" },
-      });
+      await (returnTo !== undefined
+        ? navigate({
+            to: "/org/$organizationSlug/setup/accounts",
+            params: { organizationSlug },
+            search: returnTo.handoff ?? {},
+          })
+        : navigate({
+            to: "/org/$organizationSlug/apps/$appId",
+            params: { organizationSlug, appId: app },
+            search: { view: "accounts" },
+          }));
     })();
-  }, [registry, navigate]);
+  }, [registry, navigate, returnPath]);
   return (
     <ConnectionStatusPage
       status={state.status}
@@ -184,7 +183,6 @@ export function OAuthCallbackPage() {
   );
 }
 
-/** Recovery links resume the original connection or return to its owning app. */
 function OAuthRecoveryActions({
   pending,
   recovery,
@@ -201,15 +199,17 @@ function OAuthRecoveryActions({
       </Button>
     );
   const context = pending.value;
-  // Entered clients are saved only after a successful sign-in, so a retry reopens their fields.
+  const registered = context.registeredClient;
   const retry =
     recovery === "restart" || recovery === "client"
       ? {
           label: recovery === "client" ? "Update client details" : "Try again",
           search:
-            recovery === "client" || context.manualClient === true
-              ? { client: "change" as const }
-              : {},
+            recovery === "client"
+              ? { client: registered ?? ("change" as const) }
+              : context.manualClient === true
+                ? { client: "change" as const }
+                : {},
         }
       : undefined;
   const primary = retry === undefined && fixPrompt === undefined;
@@ -240,14 +240,38 @@ function OAuthRecoveryActions({
         </Button>
       )}
       <Button variant={primary ? "default" : "outline"} asChild>
-        <Link
-          to="/org/$organizationSlug/apps/$appId"
-          params={{ organizationSlug: context.organizationSlug, appId: context.app }}
-          search={{ view: "accounts" }}
-        >
-          Back to app
-        </Link>
+        {context.returnTo !== undefined ? (
+          <Link
+            to="/org/$organizationSlug/setup/accounts"
+            params={{ organizationSlug: context.organizationSlug }}
+            search={context.returnTo.handoff ?? {}}
+          >
+            Back to setup
+          </Link>
+        ) : (
+          <Link
+            to="/org/$organizationSlug/apps/$appId"
+            params={{ organizationSlug: context.organizationSlug, appId: context.app }}
+            search={{ view: "accounts" }}
+          >
+            Back to app
+          </Link>
+        )}
       </Button>
+      {registered !== undefined && recovery !== "client" && (
+        <Button variant="link" size="sm" className="text-muted-foreground" asChild>
+          <Link
+            to="/org/$organizationSlug/connections/$connectionId"
+            params={{
+              organizationSlug: context.organizationSlug,
+              connectionId: context.connection,
+            }}
+            search={{ client: registered }}
+          >
+            Edit client details
+          </Link>
+        </Button>
+      )}
     </>
   );
 }

@@ -1,0 +1,4 @@
+{
+  "fails": "statuses",
+  "why": "A declined call is labelled Failed instead of Denied."
+}

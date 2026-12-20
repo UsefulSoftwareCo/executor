@@ -1,108 +1,134 @@
-import { accountOAuthRedirectUri } from "./auth.ts";
+import { accountOAuthRedirectUri } from "./account-oauth-redirect.ts";
+import { audited } from "./security-audit.ts";
 import { ScheduleWakeup } from "../contracts/schedules.ts";
-import { CurrentAuthorization } from "../contracts/authorization.ts";
-import { permittedAppIds } from "@executor-js/authorization";
+import { CurrentPolicy } from "../contracts/authorization.ts";
+import { permittedAppIds, permittedTargets } from "@executor-js/authorization";
 import { OrganizationForbidden } from "../contracts/organization.ts";
 import {
   recordConnection,
   checkConnection,
-  checkDestination,
   createdConnectionOrganization,
 } from "./connection-policy.ts";
-import { accountDestination } from "./resource-lifecycle.ts";
 import { AccountGrants } from "./proofs/account-access.ts";
 import { AccountTargets } from "../contracts/account-grants.ts";
 import {
   currentResourceAuthority,
   policyDatabase,
   requireAppAccess,
+  usableAppLinks,
+  usableLinks,
   visibleApps,
   visibleAccounts,
 } from "./resource-policy.ts";
-import type { ConnectionDestination } from "../contracts/resource-access.ts";
-/** Account use cases, connection grants and OAuth routes share the same ownership checks. */
 import {
+  accountNeeds,
+  AccountHealthReadAhead,
+  AppId,
   type AccountConnectionId,
   type AccountScope,
   type AccountHealth,
   type AccountId,
   type App,
-  type AppId,
   type Executor,
   type OwnerId,
   type OAuthClientSelection,
+  type JsonObject,
   StorageError,
 } from "@executor-js/sdk/core";
 import { connectionClient, usableOAuthClients } from "./oauth-clients.ts";
-import { Effect, Schema } from "effect";
+import { Effect, Option, Redacted, Schema } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { HostedApi } from "../contracts/api.ts";
-import { ApiAuthentication, Authentication, CurrentPrincipal } from "../contracts/auth.ts";
 import {
-  CurrentOrganization,
+  BearerAuthentication,
+  SessionAuthentication,
+  CurrentPrincipal,
+  CurrentUserId,
+} from "../contracts/auth.ts";
+import {
+  OrganizationReference,
   OrganizationSlug,
   organizationOwner,
 } from "../contracts/organization.ts";
 import { HostedExecutor } from "../contracts/executor.ts";
-import { currentOwner, ownedConnection } from "./access.ts";
-import { appLinkApps, appLinkedAccounts, callerLinkedAccounts } from "./app-accounts.ts";
-import { AccountLinkedToApp } from "../contracts/accounts.ts";
+import { currentOrganizationSlug, currentOwner, ownedConnection } from "./access.ts";
+import { appLinkApps } from "./app-accounts.ts";
+import { AccountLinkedToApp, ExecutorKeyRefused } from "../contracts/accounts.ts";
+import { visibleAccountRefusal } from "./webhooks.ts";
 import { RequirementMismatch } from "../contracts/app-accounts.ts";
 
-/** The apps the caller can use and linked this account to, or that link it for everyone. */
+const LinkedApp = Schema.Struct({ app: AppId, personal: Schema.Boolean });
 const linkedApps = (owner: OwnerId, account: AccountId) =>
   Effect.gen(function* () {
     const executor = yield* Effect.flatten(HostedExecutor);
-    const policy = yield* CurrentAuthorization;
-    const apps = yield* executor.apps
-      .list({ owner, ids: permittedAppIds(policy) })
-      .pipe(Effect.flatMap(visibleApps));
-    const ids = apps.map((app) => app.id);
-    const linked = new Set(
-      [
-        ...(yield* callerLinkedAccounts(ids)),
-        ...(yield* appLinkedAccounts(yield* policyDatabase, ids)),
-      ]
-        .filter((entry) => entry.id === account)
-        .map((entry) => entry.app),
+    const policy = yield* CurrentPolicy;
+    const subject = yield* CurrentUserId;
+    if (subject === undefined) return yield* new OrganizationForbidden();
+    const sql = yield* policyDatabase;
+    const rows = yield* sql`select l.app, true as personal
+        from ${usableLinks(sql, { subject, account })}
+      union
+      select l.app, false as personal from ${usableAppLinks(sql, { account })}`.pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(LinkedApp))),
+      Effect.catchTags({
+        SqlError: () => new StorageError(),
+        SchemaError: () => new StorageError(),
+      }),
     );
-    return apps.filter((app) => linked.has(app.id));
+    const permitted = permittedAppIds(policy);
+    const ids = [
+      ...new Set(
+        rows.flatMap((row) => {
+          if (permitted !== undefined && !permitted.includes(row.app)) return [];
+          if (!row.personal) return [row.app];
+          const targets = permittedTargets(policy.tools, row.app);
+          return targets === undefined || targets.accounts.has(account) ? [row.app] : [];
+        }),
+      ),
+    ].sort();
+    if (ids.length === 0) return [];
+    return yield* executor.apps.list({ owner, ids }).pipe(Effect.flatMap(visibleApps));
   });
-/**
- * Read provider metadata through the public SDK, including for accounts with no remaining apps.
- * App-scoped tokens reach this only through an app they can use; see RequireAccountGrant.
- */
 export const getAccount = Effect.gen(function* () {
-  const { owner, account, access } = yield* AccountGrants.inspect;
+  const { owner, account } = yield* AccountGrants.inspect;
   const executor = yield* Effect.flatten(HostedExecutor);
-  const metadata = yield* executor.accounts.get({ owner, account });
-  const provider = yield* executor.accounts.provider({ owner, account });
-  const apps = yield* linkedApps(owner, account);
-  const health = yield* executor.accounts.health({
-    owner,
-    account,
-    apps: apps.map((app) => app.id),
-  });
-  // An unreadable grant is unreadable storage to this view.
-  const { revocation } = yield* executor.accounts
-    .revocation({ owner, account })
-    .pipe(Effect.catchTag("CredentialsError", () => new StorageError()));
+  const [metadata, provider, apps] = yield* Effect.all(
+    [
+      executor.accounts.get({ owner, account }),
+      executor.accounts.provider({ owner, account }),
+      linkedApps(owner, account),
+    ],
+    { concurrency: "unbounded" },
+  );
+  const [health, { revocation }] = yield* Effect.all(
+    [
+      executor.accounts
+        .health({
+          owner,
+          account,
+          apps: apps.map((app) => app.id),
+        })
+        .pipe(Effect.provideService(AccountHealthReadAhead, { apps })),
+      executor.accounts
+        .revocation({ owner, account })
+        .pipe(Effect.catchTag("CredentialsError", () => new StorageError())),
+    ],
+    { concurrency: "unbounded" },
+  );
   return {
     account: metadata,
     provider,
     apps,
     health: visibleHealth(health, apps),
     revocation,
-    canManage: access.canManage,
+    canManage: true,
   };
 });
-/** Keep only the checks of apps the caller can see. */
 const visibleHealth = (health: AccountHealth, apps: readonly App[]): AccountHealth => {
   const visible = new Set(apps.map((app) => app.id));
   return { ...health, apps: health.apps.filter((entry) => visible.has(entry.app)) };
 };
-/** Check unsaved credentials with an app the caller can use; nothing is saved. */
 export const checkCredentials = (
   owner: OwnerId,
   input: Omit<Parameters<Executor["apps"]["checkCredentials"]>[0], "owner">,
@@ -112,36 +138,27 @@ export const checkCredentials = (
     yield* requireAppAccess(input.app, "use");
     return yield* executor.apps.checkCredentials({ ...input, owner });
   });
-/** Run the checks of the apps the caller linked the account to, with their own account access. */
 export const checkAccount = Effect.gen(function* () {
   const { owner, account } = yield* AccountGrants.use;
   const executor = yield* Effect.flatten(HostedExecutor);
   const apps = yield* linkedApps(owner, account);
-  const health = yield* executor.accounts.check({
-    owner,
-    account,
-    apps: apps.map((app) => app.id),
-  });
+  const health = yield* executor.accounts
+    .check({ owner, account, apps: apps.map((app) => app.id) })
+    .pipe(audited("credential.read", { kind: "account", id: () => account }, { purpose: "check" }));
   return visibleHealth(health, apps);
 });
-/**
- * Check only providers reachable through the caller's app or account access. Lists the registered
- * clients the caller may use, as metadata; never a client secret.
- */
 export const oauthSetup = (
   owner: OwnerId,
   input: Omit<Parameters<Executor["accountConnections"]["oauthSetup"]>[0], "owner">,
 ) =>
   Effect.gen(function* () {
     const executor = yield* Effect.flatten(HostedExecutor);
-    const policy = yield* CurrentAuthorization;
+    const policy = yield* CurrentPolicy;
     const apps = yield* executor.apps
       .list({ owner, ids: permittedAppIds(policy) })
       .pipe(Effect.flatMap(visibleApps));
     const installed = apps.some((app) =>
-      Object.values(app.requirements.accounts).some(
-        (requirement) => requirement.provider === input.provider,
-      ),
+      accountNeeds(app).some((need) => need.provider === input.provider),
     );
     if (
       !installed &&
@@ -152,7 +169,6 @@ export const oauthSetup = (
     )
       return yield* new OrganizationForbidden();
     const setup = yield* executor.accountConnections.oauthSetup({ ...input, owner });
-    // Client credentials clients are each account's own; only browser sign-in shares clients.
     const clients =
       setup.grant === "client_credentials"
         ? []
@@ -160,21 +176,28 @@ export const oauthSetup = (
     return { ...setup, clients };
   });
 
-/**
- * Delete saved credentials and remove their user links through the transactional lifecycle hook.
- * An account linked to an app for everyone is refused until it is unlinked: the app uses it for
- * every caller.
- */
-export const disconnectAccount = Effect.gen(function* () {
-  const { owner, account } = yield* AccountGrants.delete;
-  const executor = yield* Effect.flatten(HostedExecutor);
-  yield* executor.accounts.get({ owner, account });
-  const [first, ...rest] = yield* appLinkApps(yield* policyDatabase, account);
-  if (first !== undefined)
-    return yield* new AccountLinkedToApp({ account, apps: [first, ...rest] });
-  return yield* executor.accounts.remove({ owner, account });
-});
-/** Update the label or description using the owner-filtered SDK primitive. */
+export const removeAccount = ({
+  owner,
+  account,
+}: {
+  readonly owner: OwnerId;
+  readonly account: AccountId;
+}) =>
+  Effect.gen(function* () {
+    const executor = yield* Effect.flatten(HostedExecutor);
+    yield* executor.accounts.get({ owner, account });
+    const [first, ...rest] = yield* appLinkApps(yield* policyDatabase, account);
+    if (first !== undefined)
+      return yield* new AccountLinkedToApp({ account, apps: [first, ...rest] });
+    return yield* executor.accounts
+      .remove({ owner, account })
+      .pipe(
+        Effect.catchTag("AccountWebhooksActive", (refusal) =>
+          Effect.flatMap(visibleAccountRefusal(executor, refusal), Effect.fail),
+        ),
+      );
+  });
+export const disconnectAccount = Effect.flatMap(AccountGrants.delete, removeAccount);
 export const updateAccount = (metadata: {
   readonly label?: string | undefined;
   readonly description?: string | null | undefined;
@@ -184,19 +207,12 @@ export const updateAccount = (metadata: {
     const executor = yield* Effect.flatten(HostedExecutor);
     return yield* executor.accounts.update({ ...metadata, owner, account });
   });
-/**
- * Create a sign-in request for an app requirement in the scope the route names. Completing it
- * links the new account to the requirement: for the caller for a user requirement, for everyone for
- * an app requirement, which only people who can edit the app may do. With `account`, it replaces
- * that account's credentials; there is no reconnect outside an app.
- */
 export const connectAccount = (
   owner: OwnerId,
   input: {
     readonly app: AppId;
     readonly requirement: string;
     readonly scope: AccountScope;
-    readonly destination?: typeof ConnectionDestination.Type | undefined;
     readonly account?: AccountId | undefined;
   },
 ) =>
@@ -204,9 +220,12 @@ export const connectAccount = (
     const executor = yield* Effect.flatten(HostedExecutor);
     yield* requireAppAccess(input.app, input.scope === "app" ? "manage" : "use");
     const app = yield* executor.apps.get({ owner, app: input.app });
-    const required = Object.hasOwn(app.requirements.accounts, input.requirement)
-      ? app.requirements.accounts[input.requirement]
-      : undefined;
+    const required =
+      app.accounts !== undefined || app.hostDeployment !== undefined
+        ? accountNeeds(app).find((need) => need.name === input.requirement)
+        : Object.hasOwn(app.requirements.accounts, input.requirement)
+          ? app.requirements.accounts[input.requirement]
+          : undefined;
     if (required === undefined || required.scope !== input.scope)
       return yield* new RequirementMismatch({
         app: input.app,
@@ -214,44 +233,27 @@ export const connectAccount = (
         scope: input.scope,
         reason: "requirement",
       });
-    // A reconnect keeps the account where it is shared; a new account goes where the caller asks.
-    const reconnect =
-      input.account === undefined
-        ? undefined
-        : yield* AccountGrants.reconnect.pipe(
-            Effect.provideService(AccountTargets.reconnect, { account: input.account }),
-          );
-    const destination =
-      reconnect === undefined
-        ? (input.destination ?? ({ kind: "personal" } as const))
-        : reconnect.access.ownership.kind === "personal"
-          ? ({ kind: "personal" } as const)
-          : reconnect.access.ownership;
-    yield* checkDestination(destination);
+    if (input.account !== undefined)
+      yield* AccountGrants.reconnect.pipe(
+        Effect.provideService(AccountTargets.reconnect, { account: input.account }),
+      );
     return yield* executor.accountConnections
       .create({
         owner,
         target: { app: input.app, requirement: input.requirement, scope: input.scope },
         ...(input.account === undefined ? {} : { account: input.account }),
       })
-      .pipe(Effect.flatMap((connection) => recordConnection(connection, destination, input.scope)));
+      .pipe(Effect.flatMap((connection) => recordConnection(connection, input.scope)));
   });
-/** The dashboard page where a connection's creator finishes it, under the caller's slug. */
 export const connectionUrl = (
-  auth: Authentication["Service"],
-  api: ApiAuthentication["Service"],
+  auth: SessionAuthentication["Service"],
+  api: BearerAuthentication["Service"],
   connection: AccountConnectionId,
 ) =>
   Effect.gen(function* () {
-    const request = yield* HttpServerRequest.HttpServerRequest;
-    const headers = new Headers(request.headers);
-    const organization = yield* CurrentOrganization;
-    const slug = headers.has("authorization")
-      ? (yield* api.authenticate(headers, organization.organization)).organizationSlug
-      : yield* auth.organizationSlug(headers, organization.organization);
+    const slug = yield* currentOrganizationSlug(auth, api);
     return `${auth.origin}/org/${encodeURIComponent(slug)}/connections/${encodeURIComponent(connection)}`;
   });
-/** Connection metadata never grants access to another organization's request or app. */
 export const getConnection = (
   owner: OwnerId,
   input: Omit<Parameters<Executor["accountConnections"]["get"]>[0], "owner">,
@@ -262,25 +264,67 @@ export const getConnection = (
     yield* checkConnection(connection);
     return connection;
   });
-/** Save credentials and complete the connection's selected app requirement. */
+const ExecutorKeyFields = Schema.Struct({ token: Schema.String, organization: Schema.String });
+const checkExecutorKey = (owner: OwnerId, app: AppId, fields: Redacted.Redacted<JsonObject>) =>
+  Effect.gen(function* () {
+    if (!owner.startsWith("organization:")) return;
+    const sql = yield* policyDatabase;
+    const rows = yield* sql`select id from "organization"
+      where id = ${owner.slice("organization:".length)}
+      and metadata::jsonb -> 'executorDefaults' ->> 'app' = ${app}`.pipe(
+      Effect.mapError(() => new StorageError()),
+    );
+    if (rows.length === 0) return;
+    const entered = Option.getOrUndefined(
+      Schema.decodeUnknownOption(ExecutorKeyFields)(Redacted.value(fields)),
+    );
+    if (entered === undefined) return;
+    const organization = Option.getOrUndefined(
+      Schema.decodeUnknownOption(OrganizationReference)(entered.organization),
+    );
+    if (organization === undefined)
+      return yield* new ExecutorKeyRefused({ reason: "organization" });
+    const api = yield* BearerAuthentication;
+    yield* api
+      .authenticate(
+        new Headers({
+          authorization: `Bearer ${entered.token}`,
+          "x-executor-organization": organization,
+        }),
+        organization,
+      )
+      .pipe(
+        Effect.catchTags({
+          Unauthorized: () => new ExecutorKeyRefused({ reason: "token" }),
+          OrganizationForbidden: () =>
+            Effect.gen(function* () {
+              const user = yield* CurrentUserId;
+              const named =
+                yield* sql`select o.id from "organization" o join member m on m."organizationId" = o.id
+                where m."userId" = ${user ?? null} and o.name = ${entered.organization} limit 1`.pipe(
+                  Effect.mapError(() => new StorageError()),
+                );
+              return yield* new ExecutorKeyRefused({
+                reason: named.length === 0 ? "unreachable" : "organization",
+              });
+            }),
+        }),
+      );
+  });
 export const submitConnection = (
   owner: OwnerId,
   input: Omit<Parameters<Executor["accountConnections"]["submit"]>[0], "owner">,
 ) =>
   Effect.gen(function* () {
     const executor = yield* Effect.flatten(HostedExecutor);
-    const intent = yield* checkConnection(
-      yield* ownedConnection(executor, owner, input.connection),
-    );
-    return yield* executor.accountConnections.submit({ ...input, owner }).pipe(
-      accountDestination(intent.destination),
-      Effect.tap(() => Effect.flatten(ScheduleWakeup)),
-    );
+    const connection = yield* ownedConnection(executor, owner, input.connection);
+    yield* checkConnection(connection);
+    if (input.method === "apiKey")
+      yield* checkExecutorKey(owner, connection.target.app, input.fields);
+    return yield* executor.accountConnections
+      .submit({ ...input, owner })
+      .pipe(Effect.tap(() => Effect.flatten(ScheduleWakeup)));
   });
-/**
- * The member's client choice is checked against its audience here, then named to the SDK, which
- * keeps client secrets and protocol state. Entered clients sign in this account only.
- */
 export const startOAuth = (
   owner: OwnerId,
   input: Omit<Parameters<Executor["accountConnections"]["startOAuth"]>[0], "owner" | "client"> & {
@@ -289,36 +333,31 @@ export const startOAuth = (
 ) =>
   Effect.gen(function* () {
     const executor = yield* Effect.flatten(HostedExecutor);
-    const intent = yield* checkConnection(
-      yield* ownedConnection(executor, owner, input.connection),
-    );
+    yield* checkConnection(yield* ownedConnection(executor, owner, input.connection));
     const client = yield* connectionClient(executor, owner, input);
     const { client: _selected, ...rest } = input;
-    return yield* executor.accountConnections
-      .startOAuth({ ...rest, owner, ...(client === undefined ? {} : { client }) })
-      .pipe(accountDestination(intent.destination));
+    return yield* executor.accountConnections.startOAuth({
+      ...rest,
+      owner,
+      ...(client === undefined ? {} : { client }),
+    });
   });
-/** Completion rechecks connection and target ownership before saving provider credentials. */
 export const completeOAuth = (
   owner: OwnerId,
   input: Omit<Parameters<Executor["accountConnections"]["completeOAuth"]>[0], "owner">,
 ) =>
   Effect.gen(function* () {
     const executor = yield* Effect.flatten(HostedExecutor);
-    const intent = yield* checkConnection(
-      yield* ownedConnection(executor, owner, input.connection),
-    );
-    return yield* executor.accountConnections.completeOAuth({ ...input, owner }).pipe(
-      accountDestination(intent.destination),
-      Effect.tap(() => Effect.flatten(ScheduleWakeup)),
-    );
+    yield* checkConnection(yield* ownedConnection(executor, owner, input.connection));
+    return yield* executor.accountConnections
+      .completeOAuth({ ...input, owner })
+      .pipe(Effect.tap(() => Effect.flatten(ScheduleWakeup)));
   });
 
-/** Account policy and persisted connection ownership protect management and OAuth return requests. */
 export const hostedAccountHandlers = HttpApiBuilder.group(HostedApi, "accounts", (handlers) =>
   Effect.gen(function* () {
-    const auth = yield* Authentication;
-    const api = yield* ApiAuthentication;
+    const auth = yield* SessionAuthentication;
+    const api = yield* BearerAuthentication;
     const redirectUri = accountOAuthRedirectUri(auth);
     return handlers
       .handle("get", () => getAccount)
@@ -343,18 +382,20 @@ export const hostedAccountHandlers = HttpApiBuilder.group(HostedApi, "accounts",
           const app = yield* Effect.flatten(HostedExecutor).pipe(
             Effect.flatMap((executor) => executor.apps.get({ owner, app: target.app })),
           );
-          const requirement = app.requirements.accounts[target.requirement];
+          const need = accountNeeds(app).find((entry) => entry.name === target.requirement);
           return {
             ...connection,
             url: yield* connectionUrl(auth, api, connection.id),
             redirectUri,
-            checkable: requirement?.health === true,
+            checkable: need?.health === true,
           };
         }),
       )
       .handle("submit", ({ params, payload }) =>
         Effect.flatMap(currentOwner, (owner) =>
-          submitConnection(owner, { connection: params.connection, ...payload }),
+          submitConnection(owner, { connection: params.connection, ...payload }).pipe(
+            Effect.provideService(BearerAuthentication, api),
+          ),
         ),
       )
       .handle("startOAuth", ({ params, payload }) =>
@@ -370,17 +411,12 @@ export const hostedAccountHandlers = HttpApiBuilder.group(HostedApi, "accounts",
   }),
 );
 
-/**
- * A provider's link can open in a tab or browser without the page that started sign-in. The
- * callback's state finds the pending connection, which only its creator, still a member of its
- * organization, may resume. Completion then runs the organization route's full checks.
- */
 export const hostedOAuthCallbackHandlers = HttpApiBuilder.group(
   HostedApi,
   "oauthCallback",
   (handlers) =>
     Effect.gen(function* () {
-      const auth = yield* Authentication;
+      const auth = yield* SessionAuthentication;
       return handlers.handle("resolve", ({ payload }) =>
         Effect.gen(function* () {
           const principal = yield* CurrentPrincipal;
@@ -404,7 +440,6 @@ export const hostedOAuthCallbackHandlers = HttpApiBuilder.group(
             organizationSlug,
             connection: connection.id,
             app: connection.target.app,
-            // The callback this sign-in sent, which a saved client may have kept from before.
             redirectUri: connection.redirectUri,
             reconnect: connection.reconnectAccount !== null,
           };
@@ -413,9 +448,8 @@ export const hostedOAuthCallbackHandlers = HttpApiBuilder.group(
     }),
 );
 
-/** Keep the existing provider redirect URL. Completion still requires the browser session and membership. */
 export const hostedOAuthCallback = Effect.gen(function* () {
-  const { origin } = yield* Authentication;
+  const { origin } = yield* SessionAuthentication;
   const request = yield* HttpServerRequest.HttpServerRequest;
   const url = new URL(request.url, "https://callback.internal");
   return HttpServerResponse.redirect(`${origin}/oauth/callback${url.search}`).pipe(

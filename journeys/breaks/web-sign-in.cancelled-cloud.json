@@ -1,0 +1,4 @@
+{
+  "fails": "cancelled",
+  "why": "If the sign-in page no longer says that denying at the provider canceled the sign-in, the person is not told why they are back on it."
+}

@@ -1,0 +1,17 @@
+diff --git a/apps/local/server/src/implementation/dashboard.ts b/apps/local/server/src/implementation/dashboard.ts
+index 9c76146df1..3b68a352c4 100644
+--- a/apps/local/server/src/implementation/dashboard.ts
++++ b/apps/local/server/src/implementation/dashboard.ts
+@@ -334,8 +334,10 @@ export const dashboard = (
+   });
+   const appDetail = (appId: AppId) =>
+     Effect.gen(function* () {
+-      const app = yield* shownApp(executor, { app: appId });
+-      const versions = yield* executor.apps.versions({ app: appId });
++      const app = yield* shownApp(executor, { app: appId }).pipe(
++        Effect.catchTag("AppNotFound", () => executor.apps.get({ app: managedApp })),
++      );
++      const versions = yield* executor.apps.versions({ app: app.id });
+       const pages = yield* uiPages(app).pipe(Effect.mapError(() => new StorageError()));
+       const served = app.owner === owner;
+       const facts = appsHost === undefined ? undefined : yield* appsHost.facts(app.id);

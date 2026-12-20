@@ -1,0 +1,13 @@
+diff --git a/apps/local/web/src/implementation/pages/connect-account.tsx b/apps/local/web/src/implementation/pages/connect-account.tsx
+index 732bf26ab6..2a70525e2f 100644
+--- a/apps/local/web/src/implementation/pages/connect-account.tsx
++++ b/apps/local/web/src/implementation/pages/connect-account.tsx
+@@ -116,7 +116,7 @@ function ConnectionForm({
+           large
+         />
+         <h1 className="text-[22px] font-semibold tracking-[-0.035em] leading-[1.35] [&>span]:text-muted-foreground [&>span]:text-[13px] [&>span]:font-mono [&>span]:font-normal [&>span]:ml-[8px] [&>span]:align-middle">
+-          Connect {connection.provider.definition.name}
++          Connect an account
+         </h1>
+         <p className="text-[13px] text-muted-foreground">For {connection.target.name}</p>
+       </header>

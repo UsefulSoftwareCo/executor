@@ -1,0 +1,13 @@
+diff --git a/packages/apps/src/implementation/openapi-request.ts b/packages/apps/src/implementation/openapi-request.ts
+index dcadcde724..13bbff38d8 100644
+--- a/packages/apps/src/implementation/openapi-request.ts
++++ b/packages/apps/src/implementation/openapi-request.ts
+@@ -262,7 +262,7 @@ export function createRequest(config: {
+       .map(Object.keys)
+       .filter((keys) => keys.every((key) => Object.hasOwn(authorized, key)));
+     const credentialed = met.find((keys) => keys.length > 0);
+-    const keys = security.length === 0 ? [] : (credentialed ?? met[0]);
++    const keys = security.length === 0 ? [] : credentialed;
+     return keys === undefined
+       ? undefined
+       : Object.fromEntries(keys.map((key) => [key, authorized[key]]));

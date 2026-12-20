@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the step does not skip an app whose build already speaks contract 2, it redeploys apps that need nothing and no run ever settles to rebuilding nothing."
+}

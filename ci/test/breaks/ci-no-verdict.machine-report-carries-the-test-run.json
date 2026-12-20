@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A report that reads only each journey's own result file shows a journey as passed when its test failed after it, so the machine fails with no journey named."
+}

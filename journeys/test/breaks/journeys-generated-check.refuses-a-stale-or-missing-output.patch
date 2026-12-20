@@ -1,0 +1,13 @@
+diff --git a/journeys/src/implementation/generated.ts b/journeys/src/implementation/generated.ts
+index 7e1fa1b077..b9e409372f 100644
+--- a/journeys/src/implementation/generated.ts
++++ b/journeys/src/implementation/generated.ts
+@@ -14,7 +14,7 @@ export const staleOutputs = (root: string, outputs: ReadonlyArray<GeneratedOutpu
+         continue;
+       }
+       if ((yield* fs.readFileString(target)) !== output.content)
+-        problems.push(`${output.file} is stale. Run \`bun run features\` to regenerate it.`);
++        continue;
+     }
+     return problems;
+   });

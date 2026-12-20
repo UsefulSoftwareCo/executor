@@ -1,0 +1,42 @@
+# The 1 typed endpoints of the catalog API group served by the self-hosted server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+GET /api/catalog  200 Success
+GET /api/catalog  200 application/json.apps: Array<closed object>
+GET /api/catalog  200 application/json.apps[].auth: Array<closed object>
+GET /api/catalog  200 application/json.apps[].auth[].kind: "secrets" | "oauth2"
+GET /api/catalog  200 application/json.apps[].auth[].label?: string
+GET /api/catalog  200 application/json.apps[].auth[].method: string (minLength 1)
+GET /api/catalog  200 application/json.apps[].auth[]: closed object
+GET /api/catalog  200 application/json.apps[].category?: string
+GET /api/catalog  200 application/json.apps[].description: string
+GET /api/catalog  200 application/json.apps[].icons: Array<closed object>
+GET /api/catalog  200 application/json.apps[].icons[].mimeType?: string
+GET /api/catalog  200 application/json.apps[].icons[].src: string (minLength 1)
+GET /api/catalog  200 application/json.apps[].icons[].theme?: "light" | "dark"
+GET /api/catalog  200 application/json.apps[].icons[]: closed object
+GET /api/catalog  200 application/json.apps[].id: string (minLength 1)
+GET /api/catalog  200 application/json.apps[].name: string (minLength 1)
+GET /api/catalog  200 application/json.apps[].package: string (minLength 1)
+GET /api/catalog  200 application/json.apps[]: closed object
+GET /api/catalog  200 application/json.feed: closed object | closed object | closed object
+GET /api/catalog  200 application/json.feed|1.status: "listed"
+GET /api/catalog  200 application/json.feed|1: closed object
+GET /api/catalog  200 application/json.feed|2.message: string
+GET /api/catalog  200 application/json.feed|2.status: "off"
+GET /api/catalog  200 application/json.feed|2: closed object
+GET /api/catalog  200 application/json.feed|3.error: CatalogFeedUnavailableEncoded
+GET /api/catalog  200 application/json.feed|3.status: "unavailable"
+GET /api/catalog  200 application/json.feed|3: closed object
+GET /api/catalog  200 application/json: closed object
+GET /api/catalog  api middleware executor/RequestRejection
+GET /api/catalog  api middleware hosted/RequireBrowserSession
+GET /api/catalog  endpoint catalog.list
+GET /api/catalog  error 400: RequestInvalid
+GET /api/catalog  error 401: Unauthorized
+GET /api/catalog  error 403: Forbidden
+GET /api/catalog  error 503: AuthenticationUnavailable
+GET /api/catalog  query limit? description: The most entries to return after filtering: a whole number from 1 to 1000. Without it, every match.
+GET /api/catalog  query limit?: string
+GET /api/catalog  query search? description: Case-insensitive text, trimmed, matched as a substring of each entry's id, name or package. Matches keep the catalog's order. Blank text matches every entry.
+GET /api/catalog  query search?: string

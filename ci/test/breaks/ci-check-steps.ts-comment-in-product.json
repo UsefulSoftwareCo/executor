@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With typescript/ban-ts-comment off, @ts-ignore directives can silence type errors in product code."
+}

@@ -1,0 +1,13 @@
+diff --git a/lab/src/implementation/npm-registry-server.ts b/lab/src/implementation/npm-registry-server.ts
+index 5174875..71742ff 100644
+--- a/lab/src/implementation/npm-registry-server.ts
++++ b/lab/src/implementation/npm-registry-server.ts
+@@ -94,7 +94,7 @@ export const npmRegistryHandler = (packed: PackedPackage, served: (entry: Served
+       });
+     };
+     const readable = method === "GET" || method === "HEAD";
+-    if (readable && path === packagePath && host !== undefined) {
++    if (host !== undefined && path !== tarballPath) {
+       const short = accept !== null && accept.includes(abbreviated);
+       const shown = document(`http://${host}`, short);
+       answer(

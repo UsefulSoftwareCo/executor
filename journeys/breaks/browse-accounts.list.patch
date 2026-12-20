@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/account-health.tsx b/packages/ui/src/implementation/dashboard/account-health.tsx
+index 8f5176e551..3679ad26a6 100644
+--- a/packages/ui/src/implementation/dashboard/account-health.tsx
++++ b/packages/ui/src/implementation/dashboard/account-health.tsx
+@@ -13,7 +13,7 @@ type AccountInfo = NonNullable<AccountHealth["info"]>;
+ 
+ export const describeAccountCheck = (status: AccountCheckStatus) =>
+   Match.value(status).pipe(
+-    Match.when("healthy", () => ({ label: "Working", tone: "good" as const })),
++    Match.when("healthy", () => ({ label: "Unknown", tone: "good" as const })),
+     Match.when("credentials_rejected", () => ({
+       label: "Credentials not working",
+       tone: "bad" as const,

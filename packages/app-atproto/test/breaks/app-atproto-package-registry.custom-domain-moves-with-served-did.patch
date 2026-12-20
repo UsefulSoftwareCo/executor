@@ -1,0 +1,15 @@
+diff --git a/packages/app-atproto/src/implementation/memory-repository.ts b/packages/app-atproto/src/implementation/memory-repository.ts
+index 80643feed9..d36ae7cefe 100644
+--- a/packages/app-atproto/src/implementation/memory-repository.ts
++++ b/packages/app-atproto/src/implementation/memory-repository.ts
+@@ -27,10 +27,6 @@ export const makeMemoryRepository = Effect.sync((): PackageRepository => {
+       Effect.sync(() => {
+         const identity = publishers.get(owner);
+         if (identity === undefined) return null;
+-        if (handle !== null)
+-          for (const [holder, entry] of publishers)
+-            if (holder !== owner && entry.customHandle === handle)
+-              publishers.set(holder, { ...entry, customHandle: null });
+         const updated = { ...identity, customHandle: handle };
+         publishers.set(owner, updated);
+         return updated;

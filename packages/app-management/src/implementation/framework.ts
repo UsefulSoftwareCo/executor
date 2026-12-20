@@ -1,5 +1,4 @@
-/** Framework lookups over the reference this server ships. No app evaluation or account is involved. */
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Layer, Option, Schema } from "effect";
 import type { HttpApiMiddleware } from "effect/http-api";
 import { HttpApi, HttpApiBuilder } from "effect/http-api";
 import { appsVersion } from "@executor-js/app-templates";
@@ -7,40 +6,44 @@ import {
   FrameworkDocumentation,
   FrameworkReference,
   FrameworkVersionMismatch,
+  NewFormatFrameworkDocumentation,
   type frameworkApi,
 } from "../contracts/framework.ts";
 
-/**
- * Decode the packaged `framework-reference.json` from a host's authoring assets and keep it.
- * Concurrent first lookups each decode their own copy instead of waiting on one another: on
- * Workers a waiter resumed by another request's fiber runs in that request's I/O context, and
- * its response then fails.
- */
+const decodedOnce = (content: Effect.Effect<string>): Effect.Effect<FrameworkReference> => {
+  let kept: FrameworkReference | undefined;
+  const load = Effect.flatMap(content, (text) =>
+    Schema.decodeUnknownEffect(Schema.fromJsonString(FrameworkReference))(text).pipe(Effect.orDie),
+  );
+  return Effect.suspend(() =>
+    kept === undefined
+      ? Effect.map(load, (reference) => (kept ??= reference))
+      : Effect.succeed(kept),
+  );
+};
+
 export const frameworkDocumentation = (
   files: Effect.Effect<readonly { readonly path: string; readonly content: string }[]>,
 ) =>
-  Layer.sync(FrameworkDocumentation, () => {
-    let kept: FrameworkReference | undefined;
-    const load = Effect.gen(function* () {
-      const file = (yield* files).find((item) => item.path === "framework-reference.json");
-      if (file === undefined) return yield* Effect.die(new Error("Framework reference missing"));
-      return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(FrameworkReference))(
-        file.content,
-      ).pipe(Effect.orDie);
-    });
-    return Effect.suspend(() =>
-      kept === undefined
-        ? Effect.map(load, (reference) => (kept ??= reference))
-        : Effect.succeed(kept),
-    );
-  });
+  Layer.sync(FrameworkDocumentation, () =>
+    decodedOnce(
+      Effect.flatMap(files, (items) => {
+        const file = items.find((item) => item.path === "framework-reference.json");
+        return file === undefined
+          ? Effect.die(new Error("Framework reference missing"))
+          : Effect.succeed(file.content);
+      }),
+    ),
+  );
+
+export const newFormatFrameworkDocumentation = (content: Effect.Effect<string>) =>
+  Layer.sync(NewFormatFrameworkDocumentation, () => decodedOnce(content));
 
 const identity = (reference: FrameworkReference) => ({
   version: reference.version,
   digest: reference.digest,
 });
 
-/** Reject a lookup that names another build, so stale references are never answered silently. */
 const select = (
   reference: FrameworkReference,
   selection: { readonly version?: string | undefined; readonly digest?: string | undefined },
@@ -56,7 +59,6 @@ const select = (
       )
     : Effect.void;
 
-/** Exact symbols rank first, then name matches, then documentation matches. */
 const rank = (reference: FrameworkReference, text: string) => {
   const terms = text
     .replace(/([a-z])([A-Z])/g, "$1 $2")
@@ -89,14 +91,19 @@ export const frameworkHandlers = <I extends HttpApiMiddleware.AnyId, S, Id exten
 ) =>
   HttpApiBuilder.group(HttpApi.make(apiId).addHttpApi(api), "framework", (handlers) =>
     Effect.gen(function* () {
-      // Read on the first lookup and kept; later lookups never touch I/O.
-      const documentation = yield* FrameworkDocumentation;
-      // The apps release this host runs; builds that do not declare it name the same version.
+      const today = yield* FrameworkDocumentation;
+      const newFormat = yield* Effect.serviceOption(NewFormatFrameworkDocumentation);
+      const documentation = (query: { readonly version?: string | undefined }) =>
+        Option.isNone(newFormat) || query.version === undefined
+          ? today
+          : Effect.flatMap(newFormat.value, (reference) =>
+              reference.version === query.version ? Effect.succeed(reference) : today,
+            );
       return handlers
         .handle("release", () => Effect.succeed({ version: appsVersion }))
         .handle("search", ({ query }) =>
           Effect.gen(function* () {
-            const reference = yield* documentation;
+            const reference = yield* documentation(query);
             yield* select(reference, query);
             const offset = Math.max(0, query.offset ?? 0);
             const ranked = rank(reference, query.text ?? "");
@@ -114,7 +121,7 @@ export const frameworkHandlers = <I extends HttpApiMiddleware.AnyId, S, Id exten
         )
         .handle("describe", ({ query }) =>
           Effect.gen(function* () {
-            const reference = yield* documentation;
+            const reference = yield* documentation(query);
             yield* select(reference, query);
             const suffixed = reference.entries.filter((entry) =>
               [".", "/"].some((separator) => entry.symbol.endsWith(separator + query.symbol)),
@@ -150,7 +157,6 @@ export const frameworkHandlers = <I extends HttpApiMiddleware.AnyId, S, Id exten
     }),
   );
 
-/** Standalone routes for hosts that serve this group as its own HttpApi, as local does. */
 export const frameworkRoutes = <I extends HttpApiMiddleware.AnyId, S>(
   api: ReturnType<typeof frameworkApi<I, S>>,
 ) => HttpApiBuilder.layer(api).pipe(Layer.provide(frameworkHandlers(api, api.identifier)));

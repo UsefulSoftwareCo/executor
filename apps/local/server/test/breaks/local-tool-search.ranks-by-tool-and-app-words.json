@@ -1,0 +1,4 @@
+{
+  "fails": "snapshot",
+  "why": "A search that no longer matches tools by their app's name finds none of an app's tools by its name."
+}

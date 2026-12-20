@@ -1,5 +1,5 @@
-/** Workflow actions share the read-only browser and keep independent mutation state. */
 import { Json, type HostedWorkflow, type WorkflowRun } from "@executor-js/sdk";
+import { randomUuid } from "@executor-js/utils/random-uuid";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { AsyncResult, type Atom } from "effect/reactivity";
 import { Exit, Schema } from "effect";
@@ -8,6 +8,7 @@ import type { FailureProps } from "../../contracts/dashboard.ts";
 import { Code } from "./code.tsx";
 import { Button } from "../components/button.tsx";
 import { Textarea } from "../components/textarea.tsx";
+import { useSettled, useSettling } from "../hooks/settle.ts";
 type Start<E> = Atom.AtomResultFn<
   { readonly workflow: string; readonly input: Json; readonly key: string },
   WorkflowRun,
@@ -27,11 +28,11 @@ export function WorkflowStart<E>({
   readonly onStarted: () => void;
 }) {
   const [input, setInput] = useState("{}");
-  const [key, setKey] = useState(() => crypto.randomUUID());
+  const [key, setKey] = useState(() => randomUuid());
   const [invalid, setInvalid] = useState(false);
   const [result, setResult] = useState<Exit.Exit<WorkflowRun, E>>();
   const [pending, setPending] = useState(false);
-  const submit = useAtomSet(start, { mode: "promiseExit" });
+  const submit = useSettled(useAtomSet(start, { mode: "promiseExit" }));
   return (
     <div className="mt-3 space-y-3">
       <details>
@@ -51,7 +52,7 @@ export function WorkflowStart<E>({
           setPending(false);
           setResult(result);
           if (Exit.isSuccess(result)) {
-            setKey(crypto.randomUUID());
+            setKey(randomUuid());
             onStarted();
           }
         }}
@@ -68,7 +69,7 @@ export function WorkflowStart<E>({
             }
             onChange={(event) => {
               setInput(event.target.value);
-              setKey(crypto.randomUUID());
+              setKey(randomUuid());
             }}
             spellCheck={false}
           />
@@ -111,6 +112,7 @@ export function WorkflowTerminate<E>({
 }) {
   const stop = useAtomSet(terminate),
     result = useAtomValue(terminate);
+  useSettling(result.waiting);
   const terminal =
     run.status === "complete" || run.status === "errored" || run.status === "terminated";
   return (

@@ -1,15 +1,16 @@
-/** Paired-dashboard access to workflow history and webhook lifecycle metadata. */
+import { withLegacyKeys } from "@executor-js/utils/legacy-keys";
 import {
   AccountId,
   AppId,
-  DeploymentId,
+  VersionId,
   WorkflowRunId,
   HostedWorkflow,
   WorkflowRun,
   WorkflowRunPage,
-  StartWorkflow,
+  StartWorkflowFields,
   ListWorkflowRuns,
   WorkflowErrors,
+  WorkflowDefinitionErrors,
   WebhookSubscription,
   WebhookErrors,
   WebhookId,
@@ -21,23 +22,23 @@ import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 const app = { app: AppId };
 const path = "/dashboard/api/apps/:app";
-/**
- * The paired browser has the same workflow capabilities as the local SDK. Runs use the accounts
- * linked to the app.
- */
 export const DashboardWorkflows = HttpApiGroup.make("workflows")
   .add(
     HttpApiEndpoint.get("definitions", `${path}/workflows`, {
       params: app,
-      query: { deployment: Schema.optional(DeploymentId) },
+      query: Schema.Struct({ version: Schema.optional(VersionId) }).pipe(
+        withLegacyKeys({ version: "deployment" }),
+      ),
       success: Schema.Array(HostedWorkflow),
-      error: WorkflowErrors,
+      error: WorkflowDefinitionErrors,
     }),
   )
   .add(
     HttpApiEndpoint.post("start", `${path}/workflow-runs`, {
       params: app,
-      payload: StartWorkflow.mapFields(({ app: _app, accounts: _accounts, ...fields }) => fields),
+      payload: StartWorkflowFields.mapFields(
+        ({ app: _app, accounts: _accounts, ...fields }) => fields,
+      ).pipe(withLegacyKeys({ version: "deployment" })),
       success: WorkflowRun,
       error: WorkflowErrors,
     }),
@@ -57,7 +58,6 @@ export const DashboardWorkflows = HttpApiGroup.make("workflows")
       error: WorkflowErrors,
     }),
   );
-/** Setup secrets remain behind the existing browser-only webhook setup route. */
 export const DashboardWebhooks = HttpApiGroup.make("webhooks")
   .add(
     HttpApiEndpoint.get("list", `${path}/webhooks`, {

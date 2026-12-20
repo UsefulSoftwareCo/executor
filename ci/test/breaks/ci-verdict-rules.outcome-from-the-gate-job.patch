@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/verdict.ts b/ci/src/contracts/verdict.ts
+index ed29948fad..a81b02b815 100644
+--- a/ci/src/contracts/verdict.ts
++++ b/ci/src/contracts/verdict.ts
+@@ -716,7 +716,7 @@ export const decide = (
+     );
+   const proofSays =
+     facts.proof !== undefined && finished(facts.proof) ? facts.proof.description : "";
+-  const inconclusive = manifest?.verdict === "inconclusive" || /Inconclusive/u.test(proofSays);
++  const inconclusive = manifest?.verdict === "inconclusive";
+ 
+   if (gate.conclusion === "success") {
+     if (storedGate !== undefined && storedGate.verdict !== "pass")

@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "Reading an app id that does not exist fails as a storage error (500) instead of answering AppNotFound."
+}

@@ -1,3 +1,4 @@
+import { isDeployed } from "@executor-js/sdk";
 import { EmptyState } from "./empty-state.tsx";
 import { OverviewCatalog } from "./overview-catalog.tsx";
 import type { App, HostedWorkflow } from "@executor-js/sdk";
@@ -9,16 +10,17 @@ import { OverviewCardLoading } from "./app-loading.tsx";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowRight02Icon } from "@hugeicons/core-free-icons";
 
-/** Preview the actual skills and workflow descriptions, with entry points to their full views. */
 export function AppOverviewEntries<E>({
   app,
   bindings,
   Failure,
   workflows,
+  workflowsView = "workflows",
 }: {
   readonly app: App;
   readonly bindings: SkillBindings<E>;
   readonly workflows: ReactNode;
+  readonly workflowsView?: "workflows" | "runs";
   readonly Failure: ComponentType<FailureProps<E>>;
 }) {
   return (
@@ -29,8 +31,8 @@ export function AppOverviewEntries<E>({
       >
         <EntryHeader app={app} view="skills" label="Skills" />
         <div className="flex min-h-0 flex-1 flex-col overflow-auto">
-          {app.activeDeployment === null ? (
-            <EmptyState size="card" heading="h3" title="No deployment yet">
+          {!isDeployed(app) ? (
+            <EmptyState size="card" heading="h3" title="No version yet">
               Deploy this app to view its skills.
             </EmptyState>
           ) : (
@@ -46,13 +48,17 @@ export function AppOverviewEntries<E>({
       </section>
       <section
         className="flex h-60 min-w-0 flex-col overflow-hidden rounded-lg border bg-background p-5 max-[740px]:p-4"
-        aria-label="App workflows preview"
+        aria-label={workflowsView === "runs" ? "App runs preview" : "App workflows preview"}
       >
-        <EntryHeader app={app} view="workflows" label="Workflows" />
+        <EntryHeader
+          app={app}
+          view={workflowsView}
+          label={workflowsView === "runs" ? "Runs" : "Workflows"}
+        />
         <div className="flex min-h-0 flex-1 flex-col overflow-auto">
-          {app.activeDeployment === null ? (
-            <EmptyState size="card" heading="h3" title="No deployment yet">
-              Deploy this app to view its workflows.
+          {!isDeployed(app) ? (
+            <EmptyState size="card" heading="h3" title="No version yet">
+              Deploy this app to view its {workflowsView === "runs" ? "runs" : "workflows"}.
             </EmptyState>
           ) : (
             workflows
@@ -62,7 +68,6 @@ export function AppOverviewEntries<E>({
     </>
   );
 }
-/** Workflow descriptions appear once across the available account catalogs. */
 export function AppWorkflowPreview<E>({
   sources,
   Failure,
@@ -94,14 +99,14 @@ function EntryHeader({
   label,
 }: {
   readonly app: App;
-  readonly view: "skills" | "workflows";
+  readonly view: "skills" | "workflows" | "runs";
   readonly label: string;
 }) {
   const { AppLink } = useDashboard();
   return (
     <div className="mb-1 flex min-h-9 shrink-0 items-center justify-between gap-3 border-b pb-3">
       <h3 className="text-sm font-medium">{label}</h3>
-      {app.activeDeployment !== null && (
+      {isDeployed(app) && (
         <AppLink
           app={app.id}
           view={view}

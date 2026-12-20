@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If requests from another origin are let through and the API key wins over the browser check, a foreign page with the key gets a link."
+}

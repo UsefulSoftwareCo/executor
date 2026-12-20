@@ -1,0 +1,25 @@
+- main:
+  - link "Executor home":
+    - /url: /
+  - heading "Sign in" [level=1]
+  - text: Email
+  - textbox "Email" [disabled]:
+    - /placeholder: Your email address
+    - text: <person>
+  - paragraph: Enter the code sent to <person>. It expires in five minutes.
+  - text: Sign-in code
+  - textbox "Sign-in code"
+  - button "Sign in"
+  - button "Use another email or send a new code"
+  - button "Continue with Google"
+  - button "Continue with GitHub"
+  - paragraph:
+    - text: Don't have an account?
+    - link "Sign up":
+      - /url: /login?mode=signup&redirect=%2F
+  - button "Sign in with a passkey"
+  - paragraph:
+    - link "Privacy":
+      - /url: /privacy
+    - link "Terms":
+      - /url: /terms

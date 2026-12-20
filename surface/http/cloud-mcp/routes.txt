@@ -1,0 +1,15 @@
+# HTTP routes Executor Cloud's API Worker mounts for the MCP role host: 9 routes.
+# Read from the source of apps/hosted/cloud/src/main.ts with the TypeScript checker, following each route layer
+# into the modules that define it; lists of pages computed at load time are read by importing their module.
+# Typed endpoints of ExecutorCloudApi are described in the API group files of http/cloud. The Worker cannot be
+# booted without Cloudflare bindings, so who gets in is not probed, router middleware is not counted, and
+# app domains (apps on their own hostnames) and the v1 AuthKit host, which bypass these routers, are not listed.
+* /mcp  raw router handler
+* /org/:organization/mcp  raw router handler
+GET /.well-known/oauth-authorization-server  raw router handler
+GET /.well-known/oauth-authorization-server/api/auth  raw router handler
+GET /.well-known/oauth-protected-resource  raw router handler
+GET /.well-known/oauth-protected-resource/mcp  raw router handler
+GET /.well-known/openai-apps-challenge  raw router handler
+GET /.well-known/security.txt  raw router handler
+GET /mcp/whoami  raw router handler

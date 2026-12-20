@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the check that a version showing the preview is not yanked, a withdrawn version's preview stays served."
+}

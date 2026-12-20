@@ -1,0 +1,401 @@
+# The 6 typed endpoints of the tools API group served by the local server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+GET /v1/tools  200 Success
+GET /v1/tools  200 application/json.accounts.app: Record<string (minLength 1), Array<string (pattern "^acc_", minLength 3)>>
+GET /v1/tools  200 application/json.accounts.user?: Record<string (minLength 1), Array<string (pattern "^acc_", minLength 3)>>
+GET /v1/tools  200 application/json.accounts: closed object
+GET /v1/tools  200 application/json.deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/tools  200 application/json.items: Array<closed object>
+GET /v1/tools  200 application/json.items[]._meta?: object
+GET /v1/tools  200 application/json.items[].annotations?.destructiveHint?: boolean
+GET /v1/tools  200 application/json.items[].annotations?.idempotentHint?: boolean
+GET /v1/tools  200 application/json.items[].annotations?.openWorldHint?: boolean
+GET /v1/tools  200 application/json.items[].annotations?.readOnlyHint?: boolean
+GET /v1/tools  200 application/json.items[].annotations?.title?: string
+GET /v1/tools  200 application/json.items[].annotations?: closed object
+GET /v1/tools  200 application/json.items[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/tools  200 application/json.items[].app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/tools  200 application/json.items[].deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/tools  200 application/json.items[].description: string
+GET /v1/tools  200 application/json.items[].inputSchema: object
+GET /v1/tools  200 application/json.items[].kindConfirmed?: boolean
+GET /v1/tools  200 application/json.items[].name: string (minLength 1)
+GET /v1/tools  200 application/json.items[].outputSchema?: object
+GET /v1/tools  200 application/json.items[].readOnly?: boolean
+GET /v1/tools  200 application/json.items[].router?: string (minLength 1)
+GET /v1/tools  200 application/json.items[].schedules?: Array<closed object>
+GET /v1/tools  200 application/json.items[].schedules?[].input: unknown
+GET /v1/tools  200 application/json.items[].schedules?[].name: string (minLength 1)
+GET /v1/tools  200 application/json.items[].schedules?[].scope?: "app"
+GET /v1/tools  200 application/json.items[].schedules?[].timing: closed object | closed object
+GET /v1/tools  200 application/json.items[].schedules?[].timing|1.kind: "interval"
+GET /v1/tools  200 application/json.items[].schedules?[].timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /v1/tools  200 application/json.items[].schedules?[].timing|1: closed object
+GET /v1/tools  200 application/json.items[].schedules?[].timing|2.calendar.expression: string (minLength 1)
+GET /v1/tools  200 application/json.items[].schedules?[].timing|2.calendar.timezone: string (minLength 1)
+GET /v1/tools  200 application/json.items[].schedules?[].timing|2.calendar: closed object
+GET /v1/tools  200 application/json.items[].schedules?[].timing|2.kind: "cron"
+GET /v1/tools  200 application/json.items[].schedules?[].timing|2: closed object
+GET /v1/tools  200 application/json.items[].schedules?[]: closed object
+GET /v1/tools  200 application/json.items[].tags?: Array<string (minLength 1)>
+GET /v1/tools  200 application/json.items[].title?: string
+GET /v1/tools  200 application/json.items[].version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/tools  200 application/json.items[]: closed object
+GET /v1/tools  200 application/json.next?: string (minLength 1) | null
+GET /v1/tools  200 application/json.routers: Array<closed object>
+GET /v1/tools  200 application/json.routers[].description?: string
+GET /v1/tools  200 application/json.routers[].error?: closed object | closed object | closed object | closed object | closed object
+GET /v1/tools  200 application/json.routers[].error?|1._tag: "ProviderError"
+GET /v1/tools  200 application/json.routers[].error?|1.accountId?: string (pattern "^acc_", minLength 3) | null
+GET /v1/tools  200 application/json.routers[].error?|1.phase?: "connect" | "discover" | "call" | null
+GET /v1/tools  200 application/json.routers[].error?|1.reason: "unauthorized" | "forbidden" | "rate_limited" | "unavailable" | "rejected"
+GET /v1/tools  200 application/json.routers[].error?|1.status?: integer (minimum 100, maximum 599) | null
+GET /v1/tools  200 application/json.routers[].error?|1.upstream?: closed object | null
+GET /v1/tools  200 application/json.routers[].error?|1.upstream?|1.code: integer (minimum -9007199254740991, maximum 9007199254740991) | string (minLength 1, maxLength 128)
+GET /v1/tools  200 application/json.routers[].error?|1.upstream?|1.message?: string (maxLength 1024)
+GET /v1/tools  200 application/json.routers[].error?|1.upstream?|1: closed object
+GET /v1/tools  200 application/json.routers[].error?|1: closed object
+GET /v1/tools  200 application/json.routers[].error?|2._tag: "McpError"
+GET /v1/tools  200 application/json.routers[].error?|2.phase: "connect" | "discover" | "call" | "schema" | "transport"
+GET /v1/tools  200 application/json.routers[].error?|2.reason: "request" | "unauthorized" | "invalid_response" | "timeout" | "invalid_input"
+GET /v1/tools  200 application/json.routers[].error?|2.session?: true | null
+GET /v1/tools  200 application/json.routers[].error?|2.status?: number | "Infinity" | "-Infinity" | "NaN" | null
+GET /v1/tools  200 application/json.routers[].error?|2.upstream?: closed object | null
+GET /v1/tools  200 application/json.routers[].error?|2.upstream?|1.code: integer (minimum -9007199254740991, maximum 9007199254740991) | string (minLength 1, maxLength 128)
+GET /v1/tools  200 application/json.routers[].error?|2.upstream?|1.message?: string (maxLength 1024)
+GET /v1/tools  200 application/json.routers[].error?|2.upstream?|1: closed object
+GET /v1/tools  200 application/json.routers[].error?|2: closed object
+GET /v1/tools  200 application/json.routers[].error?|3._tag: "SkillLoadFailed"
+GET /v1/tools  200 application/json.routers[].error?|3.message?: string (maxLength 500) | null
+GET /v1/tools  200 application/json.routers[].error?|3.missing?: "repository" | "ref" | null
+GET /v1/tools  200 application/json.routers[].error?|3.reason: "source" | "request" | "rate_limited" | "document" | "limit" | "changed" | "encoding"
+GET /v1/tools  200 application/json.routers[].error?|3.status?: integer (minimum 100, maximum 599) | null
+GET /v1/tools  200 application/json.routers[].error?|3: closed object
+GET /v1/tools  200 application/json.routers[].error?|4._tag: "HostDeclarationInvalid"
+GET /v1/tools  200 application/json.routers[].error?|4.code?: string (maxLength 128)
+GET /v1/tools  200 application/json.routers[].error?|4.errorName?: string (maxLength 128)
+GET /v1/tools  200 application/json.routers[].error?|4.fields?: Record<string, string (maxLength 256) | number | boolean> (maxProperties 8)
+GET /v1/tools  200 application/json.routers[].error?|4.message?: string (maxLength 2048)
+GET /v1/tools  200 application/json.routers[].error?|4.source?: "app" | "storage" | "service"
+GET /v1/tools  200 application/json.routers[].error?|4: closed object
+GET /v1/tools  200 application/json.routers[].error?|5._tag: "HostEvaluationFailed"
+GET /v1/tools  200 application/json.routers[].error?|5.code?: string (maxLength 128)
+GET /v1/tools  200 application/json.routers[].error?|5.errorName?: string (maxLength 128)
+GET /v1/tools  200 application/json.routers[].error?|5.fields?: Record<string, string (maxLength 256) | number | boolean> (maxProperties 8)
+GET /v1/tools  200 application/json.routers[].error?|5.message?: string (maxLength 2048)
+GET /v1/tools  200 application/json.routers[].error?|5.source?: "app" | "storage" | "service"
+GET /v1/tools  200 application/json.routers[].error?|5: closed object
+GET /v1/tools  200 application/json.routers[].icons?: Array<closed object>
+GET /v1/tools  200 application/json.routers[].icons?[].mimeType?: string
+GET /v1/tools  200 application/json.routers[].icons?[].sizes?: Array<string>
+GET /v1/tools  200 application/json.routers[].icons?[].src: string (minLength 1)
+GET /v1/tools  200 application/json.routers[].icons?[].theme?: "light" | "dark"
+GET /v1/tools  200 application/json.routers[].icons?[]: closed object
+GET /v1/tools  200 application/json.routers[].path: string
+GET /v1/tools  200 application/json.routers[].skill?: string (minLength 1)
+GET /v1/tools  200 application/json.routers[].tags?: Record<string (minLength 1), string>
+GET /v1/tools  200 application/json.routers[].title?: string
+GET /v1/tools  200 application/json.routers[]: closed object
+GET /v1/tools  200 application/json.version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/tools  200 application/json: closed object
+GET /v1/tools  api middleware executor/RequestRejection
+GET /v1/tools  description: Inspect an app current tools. Returns the active version and a cursor for the next page.
+GET /v1/tools  endpoint tools.list
+GET /v1/tools  error 400: AccountChoiceUnsupported | RequestInvalid
+GET /v1/tools  error 404: AccountNotFound | AppNotFound | VersionNotFound
+GET /v1/tools  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired
+GET /v1/tools  error 422: AccountSelectionInvalid
+GET /v1/tools  error 500: CredentialsError | StorageError
+GET /v1/tools  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+GET /v1/tools  error 504: ToolListingTimedOut
+GET /v1/tools  query accounts?: string
+GET /v1/tools  query app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/tools  query app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/tools  query cursor?: string (minLength 1)
+GET /v1/tools  query deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/tools  query limit?: string
+GET /v1/tools  query version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/tools/get  200 Success
+GET /v1/tools/get  200 application/json._meta?: object
+GET /v1/tools/get  200 application/json.annotations?.destructiveHint?: boolean
+GET /v1/tools/get  200 application/json.annotations?.idempotentHint?: boolean
+GET /v1/tools/get  200 application/json.annotations?.openWorldHint?: boolean
+GET /v1/tools/get  200 application/json.annotations?.readOnlyHint?: boolean
+GET /v1/tools/get  200 application/json.annotations?.title?: string
+GET /v1/tools/get  200 application/json.annotations?: closed object
+GET /v1/tools/get  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/tools/get  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/tools/get  200 application/json.deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/tools/get  200 application/json.description: string
+GET /v1/tools/get  200 application/json.inputSchema: object
+GET /v1/tools/get  200 application/json.kindConfirmed?: boolean
+GET /v1/tools/get  200 application/json.name: string (minLength 1)
+GET /v1/tools/get  200 application/json.outputSchema?: object
+GET /v1/tools/get  200 application/json.readOnly?: boolean
+GET /v1/tools/get  200 application/json.router?: string (minLength 1)
+GET /v1/tools/get  200 application/json.schedules?: Array<closed object>
+GET /v1/tools/get  200 application/json.schedules?[].input: unknown
+GET /v1/tools/get  200 application/json.schedules?[].name: string (minLength 1)
+GET /v1/tools/get  200 application/json.schedules?[].scope?: "app"
+GET /v1/tools/get  200 application/json.schedules?[].timing: closed object | closed object
+GET /v1/tools/get  200 application/json.schedules?[].timing|1.kind: "interval"
+GET /v1/tools/get  200 application/json.schedules?[].timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /v1/tools/get  200 application/json.schedules?[].timing|1: closed object
+GET /v1/tools/get  200 application/json.schedules?[].timing|2.calendar.expression: string (minLength 1)
+GET /v1/tools/get  200 application/json.schedules?[].timing|2.calendar.timezone: string (minLength 1)
+GET /v1/tools/get  200 application/json.schedules?[].timing|2.calendar: closed object
+GET /v1/tools/get  200 application/json.schedules?[].timing|2.kind: "cron"
+GET /v1/tools/get  200 application/json.schedules?[].timing|2: closed object
+GET /v1/tools/get  200 application/json.schedules?[]: closed object
+GET /v1/tools/get  200 application/json.tags?: Array<string (minLength 1)>
+GET /v1/tools/get  200 application/json.title?: string
+GET /v1/tools/get  200 application/json.version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/tools/get  200 application/json: closed object
+GET /v1/tools/get  api middleware executor/RequestRejection
+GET /v1/tools/get  description: Describe one of an app's current tools, including its schemas.
+GET /v1/tools/get  endpoint tools.get
+GET /v1/tools/get  error 400: AccountChoiceUnsupported | RequestInvalid
+GET /v1/tools/get  error 404: AccountNotFound | AppNotFound | ToolNotFound | VersionNotFound
+GET /v1/tools/get  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired
+GET /v1/tools/get  error 422: AccountSelectionInvalid
+GET /v1/tools/get  error 500: CredentialsError | StorageError
+GET /v1/tools/get  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+GET /v1/tools/get  error 504: ToolListingTimedOut
+GET /v1/tools/get  query accounts?: string
+GET /v1/tools/get  query app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/tools/get  query app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/tools/get  query deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/tools/get  query tool: string (minLength 1)
+GET /v1/tools/get  query version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/tools/index  200 Success
+GET /v1/tools/index  200 application/json.accounts.app: Record<string (minLength 1), Array<string (pattern "^acc_", minLength 3)>>
+GET /v1/tools/index  200 application/json.accounts.user?: Record<string (minLength 1), Array<string (pattern "^acc_", minLength 3)>>
+GET /v1/tools/index  200 application/json.accounts: closed object
+GET /v1/tools/index  200 application/json.deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/tools/index  200 application/json.items: Array<closed object>
+GET /v1/tools/index  200 application/json.items[].annotations?.destructiveHint?: boolean
+GET /v1/tools/index  200 application/json.items[].annotations?.idempotentHint?: boolean
+GET /v1/tools/index  200 application/json.items[].annotations?.openWorldHint?: boolean
+GET /v1/tools/index  200 application/json.items[].annotations?.readOnlyHint?: boolean
+GET /v1/tools/index  200 application/json.items[].annotations?.title?: string
+GET /v1/tools/index  200 application/json.items[].annotations?: closed object
+GET /v1/tools/index  200 application/json.items[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/tools/index  200 application/json.items[].app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/tools/index  200 application/json.items[].deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/tools/index  200 application/json.items[].description: string
+GET /v1/tools/index  200 application/json.items[].kindConfirmed?: boolean
+GET /v1/tools/index  200 application/json.items[].name: string (minLength 1)
+GET /v1/tools/index  200 application/json.items[].readOnly?: boolean
+GET /v1/tools/index  200 application/json.items[].router?: string (minLength 1)
+GET /v1/tools/index  200 application/json.items[].schedules?: Array<closed object>
+GET /v1/tools/index  200 application/json.items[].schedules?[].input: unknown
+GET /v1/tools/index  200 application/json.items[].schedules?[].name: string (minLength 1)
+GET /v1/tools/index  200 application/json.items[].schedules?[].scope?: "app"
+GET /v1/tools/index  200 application/json.items[].schedules?[].timing: closed object | closed object
+GET /v1/tools/index  200 application/json.items[].schedules?[].timing|1.kind: "interval"
+GET /v1/tools/index  200 application/json.items[].schedules?[].timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /v1/tools/index  200 application/json.items[].schedules?[].timing|1: closed object
+GET /v1/tools/index  200 application/json.items[].schedules?[].timing|2.calendar.expression: string (minLength 1)
+GET /v1/tools/index  200 application/json.items[].schedules?[].timing|2.calendar.timezone: string (minLength 1)
+GET /v1/tools/index  200 application/json.items[].schedules?[].timing|2.calendar: closed object
+GET /v1/tools/index  200 application/json.items[].schedules?[].timing|2.kind: "cron"
+GET /v1/tools/index  200 application/json.items[].schedules?[].timing|2: closed object
+GET /v1/tools/index  200 application/json.items[].schedules?[]: closed object
+GET /v1/tools/index  200 application/json.items[].tags?: Array<string (minLength 1)>
+GET /v1/tools/index  200 application/json.items[].title?: string
+GET /v1/tools/index  200 application/json.items[].version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/tools/index  200 application/json.items[]: closed object
+GET /v1/tools/index  200 application/json.routers: Array<closed object>
+GET /v1/tools/index  200 application/json.routers[].description?: string
+GET /v1/tools/index  200 application/json.routers[].error?: closed object | closed object | closed object | closed object | closed object
+GET /v1/tools/index  200 application/json.routers[].error?|1._tag: "ProviderError"
+GET /v1/tools/index  200 application/json.routers[].error?|1.accountId?: string (pattern "^acc_", minLength 3) | null
+GET /v1/tools/index  200 application/json.routers[].error?|1.phase?: "connect" | "discover" | "call" | null
+GET /v1/tools/index  200 application/json.routers[].error?|1.reason: "unauthorized" | "forbidden" | "rate_limited" | "unavailable" | "rejected"
+GET /v1/tools/index  200 application/json.routers[].error?|1.status?: integer (minimum 100, maximum 599) | null
+GET /v1/tools/index  200 application/json.routers[].error?|1.upstream?: closed object | null
+GET /v1/tools/index  200 application/json.routers[].error?|1.upstream?|1.code: integer (minimum -9007199254740991, maximum 9007199254740991) | string (minLength 1, maxLength 128)
+GET /v1/tools/index  200 application/json.routers[].error?|1.upstream?|1.message?: string (maxLength 1024)
+GET /v1/tools/index  200 application/json.routers[].error?|1.upstream?|1: closed object
+GET /v1/tools/index  200 application/json.routers[].error?|1: closed object
+GET /v1/tools/index  200 application/json.routers[].error?|2._tag: "McpError"
+GET /v1/tools/index  200 application/json.routers[].error?|2.phase: "connect" | "discover" | "call" | "schema" | "transport"
+GET /v1/tools/index  200 application/json.routers[].error?|2.reason: "request" | "unauthorized" | "invalid_response" | "timeout" | "invalid_input"
+GET /v1/tools/index  200 application/json.routers[].error?|2.session?: true | null
+GET /v1/tools/index  200 application/json.routers[].error?|2.status?: number | "Infinity" | "-Infinity" | "NaN" | null
+GET /v1/tools/index  200 application/json.routers[].error?|2.upstream?: closed object | null
+GET /v1/tools/index  200 application/json.routers[].error?|2.upstream?|1.code: integer (minimum -9007199254740991, maximum 9007199254740991) | string (minLength 1, maxLength 128)
+GET /v1/tools/index  200 application/json.routers[].error?|2.upstream?|1.message?: string (maxLength 1024)
+GET /v1/tools/index  200 application/json.routers[].error?|2.upstream?|1: closed object
+GET /v1/tools/index  200 application/json.routers[].error?|2: closed object
+GET /v1/tools/index  200 application/json.routers[].error?|3._tag: "SkillLoadFailed"
+GET /v1/tools/index  200 application/json.routers[].error?|3.message?: string (maxLength 500) | null
+GET /v1/tools/index  200 application/json.routers[].error?|3.missing?: "repository" | "ref" | null
+GET /v1/tools/index  200 application/json.routers[].error?|3.reason: "source" | "request" | "rate_limited" | "document" | "limit" | "changed" | "encoding"
+GET /v1/tools/index  200 application/json.routers[].error?|3.status?: integer (minimum 100, maximum 599) | null
+GET /v1/tools/index  200 application/json.routers[].error?|3: closed object
+GET /v1/tools/index  200 application/json.routers[].error?|4._tag: "HostDeclarationInvalid"
+GET /v1/tools/index  200 application/json.routers[].error?|4.code?: string (maxLength 128)
+GET /v1/tools/index  200 application/json.routers[].error?|4.errorName?: string (maxLength 128)
+GET /v1/tools/index  200 application/json.routers[].error?|4.fields?: Record<string, string (maxLength 256) | number | boolean> (maxProperties 8)
+GET /v1/tools/index  200 application/json.routers[].error?|4.message?: string (maxLength 2048)
+GET /v1/tools/index  200 application/json.routers[].error?|4.source?: "app" | "storage" | "service"
+GET /v1/tools/index  200 application/json.routers[].error?|4: closed object
+GET /v1/tools/index  200 application/json.routers[].error?|5._tag: "HostEvaluationFailed"
+GET /v1/tools/index  200 application/json.routers[].error?|5.code?: string (maxLength 128)
+GET /v1/tools/index  200 application/json.routers[].error?|5.errorName?: string (maxLength 128)
+GET /v1/tools/index  200 application/json.routers[].error?|5.fields?: Record<string, string (maxLength 256) | number | boolean> (maxProperties 8)
+GET /v1/tools/index  200 application/json.routers[].error?|5.message?: string (maxLength 2048)
+GET /v1/tools/index  200 application/json.routers[].error?|5.source?: "app" | "storage" | "service"
+GET /v1/tools/index  200 application/json.routers[].error?|5: closed object
+GET /v1/tools/index  200 application/json.routers[].icons?: Array<closed object>
+GET /v1/tools/index  200 application/json.routers[].icons?[].mimeType?: string
+GET /v1/tools/index  200 application/json.routers[].icons?[].sizes?: Array<string>
+GET /v1/tools/index  200 application/json.routers[].icons?[].src: string (minLength 1)
+GET /v1/tools/index  200 application/json.routers[].icons?[].theme?: "light" | "dark"
+GET /v1/tools/index  200 application/json.routers[].icons?[]: closed object
+GET /v1/tools/index  200 application/json.routers[].path: string
+GET /v1/tools/index  200 application/json.routers[].skill?: string (minLength 1)
+GET /v1/tools/index  200 application/json.routers[].tags?: Record<string (minLength 1), string>
+GET /v1/tools/index  200 application/json.routers[].title?: string
+GET /v1/tools/index  200 application/json.routers[]: closed object
+GET /v1/tools/index  200 application/json.version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/tools/index  200 application/json: closed object
+GET /v1/tools/index  api middleware executor/RequestRejection
+GET /v1/tools/index  description: List an app's current tools without their schemas. Read one tool's schemas with get.
+GET /v1/tools/index  endpoint tools.index
+GET /v1/tools/index  error 400: AccountChoiceUnsupported | RequestInvalid
+GET /v1/tools/index  error 404: AccountNotFound | AppNotFound | VersionNotFound
+GET /v1/tools/index  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired
+GET /v1/tools/index  error 422: AccountSelectionInvalid
+GET /v1/tools/index  error 500: CredentialsError | StorageError
+GET /v1/tools/index  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+GET /v1/tools/index  error 504: ToolListingTimedOut
+GET /v1/tools/index  query accounts?: string
+GET /v1/tools/index  query app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/tools/index  query app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/tools/index  query deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/tools/index  query version?: string (pattern "^dpl_[\\s\\S]+$")
+POST /v1/tools/approvals/prune  200 <No Content>
+POST /v1/tools/approvals/prune  api middleware executor/RequestRejection
+POST /v1/tools/approvals/prune  body application/json.owner?: string (minLength 1) | null
+POST /v1/tools/approvals/prune  body application/json: closed object
+POST /v1/tools/approvals/prune  endpoint tools.pruneApprovals
+POST /v1/tools/approvals/prune  error 400: RequestInvalid
+POST /v1/tools/approvals/prune  error 500: StorageError
+POST /v1/tools/call  200 Success
+POST /v1/tools/call  200 application/json: closed object | closed object
+POST /v1/tools/call  200 application/json|1.status: "completed"
+POST /v1/tools/call  200 application/json|1.toolError?: true
+POST /v1/tools/call  200 application/json|1.value: unknown
+POST /v1/tools/call  200 application/json|1: closed object
+POST /v1/tools/call  200 application/json|2.elicitation._meta?: object | null
+POST /v1/tools/call  200 application/json|2.elicitation.message: string
+POST /v1/tools/call  200 application/json|2.elicitation.mode: "form"
+POST /v1/tools/call  200 application/json|2.elicitation.requestedSchema.properties: closed object
+POST /v1/tools/call  200 application/json|2.elicitation.requestedSchema.type: "object"
+POST /v1/tools/call  200 application/json|2.elicitation.requestedSchema: closed object
+POST /v1/tools/call  200 application/json|2.elicitation: closed object
+POST /v1/tools/call  200 application/json|2.expiresAt: number | "Infinity" | "-Infinity" | "NaN"
+POST /v1/tools/call  200 application/json|2.invocation.accounts.app.*: closed object | Array<closed object>
+POST /v1/tools/call  200 application/json|2.invocation.accounts.app.*|1.id: string (pattern "^acc_", minLength 3)
+POST /v1/tools/call  200 application/json|2.invocation.accounts.app.*|1.method: string
+POST /v1/tools/call  200 application/json|2.invocation.accounts.app.*|1.owner: string (minLength 1)
+POST /v1/tools/call  200 application/json|2.invocation.accounts.app.*|1.provider: string (pattern "^prv_[\\s\\S]+$")
+POST /v1/tools/call  200 application/json|2.invocation.accounts.app.*|1: closed object
+POST /v1/tools/call  200 application/json|2.invocation.accounts.app.*|2: Array<closed object>
+POST /v1/tools/call  200 application/json|2.invocation.accounts.app.*|2[].id: string (pattern "^acc_", minLength 3)
+POST /v1/tools/call  200 application/json|2.invocation.accounts.app.*|2[].method: string
+POST /v1/tools/call  200 application/json|2.invocation.accounts.app.*|2[].owner: string (minLength 1)
+POST /v1/tools/call  200 application/json|2.invocation.accounts.app.*|2[].provider: string (pattern "^prv_[\\s\\S]+$")
+POST /v1/tools/call  200 application/json|2.invocation.accounts.app.*|2[]: closed object
+POST /v1/tools/call  200 application/json|2.invocation.accounts.app: Record<string, closed object | Array<closed object>>
+POST /v1/tools/call  200 application/json|2.invocation.accounts.user?.*: closed object | Array<closed object>
+POST /v1/tools/call  200 application/json|2.invocation.accounts.user?.*|1.id: string (pattern "^acc_", minLength 3)
+POST /v1/tools/call  200 application/json|2.invocation.accounts.user?.*|1.method: string
+POST /v1/tools/call  200 application/json|2.invocation.accounts.user?.*|1.owner: string (minLength 1)
+POST /v1/tools/call  200 application/json|2.invocation.accounts.user?.*|1.provider: string (pattern "^prv_[\\s\\S]+$")
+POST /v1/tools/call  200 application/json|2.invocation.accounts.user?.*|1: closed object
+POST /v1/tools/call  200 application/json|2.invocation.accounts.user?.*|2: Array<closed object>
+POST /v1/tools/call  200 application/json|2.invocation.accounts.user?.*|2[].id: string (pattern "^acc_", minLength 3)
+POST /v1/tools/call  200 application/json|2.invocation.accounts.user?.*|2[].method: string
+POST /v1/tools/call  200 application/json|2.invocation.accounts.user?.*|2[].owner: string (minLength 1)
+POST /v1/tools/call  200 application/json|2.invocation.accounts.user?.*|2[].provider: string (pattern "^prv_[\\s\\S]+$")
+POST /v1/tools/call  200 application/json|2.invocation.accounts.user?.*|2[]: closed object
+POST /v1/tools/call  200 application/json|2.invocation.accounts.user?: Record<string, closed object | Array<closed object>>
+POST /v1/tools/call  200 application/json|2.invocation.accounts: closed object
+POST /v1/tools/call  200 application/json|2.invocation.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /v1/tools/call  200 application/json|2.invocation.app: string (pattern "^app_[\\s\\S]+$")
+POST /v1/tools/call  200 application/json|2.invocation.deployment?: string (pattern "^dpl_[\\s\\S]+$")
+POST /v1/tools/call  200 application/json|2.invocation.input: unknown
+POST /v1/tools/call  200 application/json|2.invocation.kind?: "query" | "mutation"
+POST /v1/tools/call  200 application/json|2.invocation.owner: string (minLength 1)
+POST /v1/tools/call  200 application/json|2.invocation.tool: string (minLength 1)
+POST /v1/tools/call  200 application/json|2.invocation.version?: string (pattern "^dpl_[\\s\\S]+$")
+POST /v1/tools/call  200 application/json|2.invocation: closed object
+POST /v1/tools/call  200 application/json|2.requestId: string (pattern "^apr_[\\s\\S]+$")
+POST /v1/tools/call  200 application/json|2.status: "approval-required"
+POST /v1/tools/call  200 application/json|2: closed object
+POST /v1/tools/call  api middleware executor/RequestRejection
+POST /v1/tools/call  body application/json.accounts?: closed object | null
+POST /v1/tools/call  body application/json.accounts?|1.app: Record<string (minLength 1), Array<string (pattern "^acc_", minLength 3)>>
+POST /v1/tools/call  body application/json.accounts?|1.user?: Record<string (minLength 1), Array<string (pattern "^acc_", minLength 3)>>
+POST /v1/tools/call  body application/json.accounts?|1: closed object
+POST /v1/tools/call  body application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /v1/tools/call  body application/json.app: string (pattern "^app_[\\s\\S]+$")
+POST /v1/tools/call  body application/json.deployment?: string (pattern "^dpl_[\\s\\S]+$") | null
+POST /v1/tools/call  body application/json.input?: unknown | null
+POST /v1/tools/call  body application/json.kind?: "query" | "mutation" | null
+POST /v1/tools/call  body application/json.tool: string (minLength 1)
+POST /v1/tools/call  body application/json.version?: string (pattern "^dpl_[\\s\\S]+$") | null
+POST /v1/tools/call  body application/json: closed object
+POST /v1/tools/call  endpoint tools.call
+POST /v1/tools/call  error 400: AccountChoiceUnsupported | RequestInvalid
+POST /v1/tools/call  error 403: ToolBlocked
+POST /v1/tools/call  error 404: AccountNotFound | AppNotFound | ToolNotFound | VersionNotFound
+POST /v1/tools/call  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ToolApprovalRequired | ToolKindMismatch
+POST /v1/tools/call  error 422: AccountSelectionInvalid | InputInvalid | ToolElicitationFailed
+POST /v1/tools/call  error 500: CredentialsError | StorageError | ToolPolicyFailed
+POST /v1/tools/call  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed | ToolCallFailed
+POST /v1/tools/resume  200 Success
+POST /v1/tools/resume  200 application/json: closed object | closed object | closed object | closed object | closed object | closed object
+POST /v1/tools/resume  200 application/json|1.status: "completed"
+POST /v1/tools/resume  200 application/json|1.toolError?: true
+POST /v1/tools/resume  200 application/json|1.value: unknown
+POST /v1/tools/resume  200 application/json|1: closed object
+POST /v1/tools/resume  200 application/json|2.requestId: string (pattern "^apr_[\\s\\S]+$")
+POST /v1/tools/resume  200 application/json|2.status: "denied"
+POST /v1/tools/resume  200 application/json|2: closed object
+POST /v1/tools/resume  200 application/json|3.requestId: string (pattern "^apr_[\\s\\S]+$")
+POST /v1/tools/resume  200 application/json|3.status: "cancelled"
+POST /v1/tools/resume  200 application/json|3: closed object
+POST /v1/tools/resume  200 application/json|4.reason: "expired" | "context-changed"
+POST /v1/tools/resume  200 application/json|4.requestId: string (pattern "^apr_[\\s\\S]+$")
+POST /v1/tools/resume  200 application/json|4.status: "failed"
+POST /v1/tools/resume  200 application/json|4: closed object
+POST /v1/tools/resume  200 application/json|5.context?: "unconfirmed"
+POST /v1/tools/resume  200 application/json|5.error: StorageErrorEncoded | CredentialsErrorEncoded | AppNotFoundEncoded | AppNotDeployedEncoded | VersionNotFoundEncoded | AppEvaluationFailedEncoded | AppProviderFailedEncoded | AccountNotFoundEncoded | AccountRequiredEncoded | AccountChoiceUnsupportedEncoded | AccountSelectionInvalidEncoded | ToolNotFoundEncoded | ToolKindMismatchEncoded | InputInvalidEncoded | ToolCallFailedEncoded | OAuthReconnectRequiredEncoded | OAuthRenewalFailedEncoded | ToolBlockedEncoded | ToolApprovalRequiredEncoded | ToolPolicyFailedEncoded | ToolElicitationFailedEncoded | RequestInvalidEncoded
+POST /v1/tools/resume  200 application/json|5.reason: "execution-failed"
+POST /v1/tools/resume  200 application/json|5.requestId: string (pattern "^apr_[\\s\\S]+$")
+POST /v1/tools/resume  200 application/json|5.status: "failed"
+POST /v1/tools/resume  200 application/json|5: closed object
+POST /v1/tools/resume  200 application/json|6.requestId: string (pattern "^apr_[\\s\\S]+$")
+POST /v1/tools/resume  200 application/json|6.status: "already-consumed"
+POST /v1/tools/resume  200 application/json|6: closed object
+POST /v1/tools/resume  api middleware executor/RequestRejection
+POST /v1/tools/resume  body application/json.owner?: string (minLength 1) | null
+POST /v1/tools/resume  body application/json.requestId: string (pattern "^apr_[\\s\\S]+$")
+POST /v1/tools/resume  body application/json.response: closed object | closed object
+POST /v1/tools/resume  body application/json.response|1._meta?: object | null
+POST /v1/tools/resume  body application/json.response|1.action: "accept"
+POST /v1/tools/resume  body application/json.response|1.content?: Record<string, string | number | boolean | Array<string>>
+POST /v1/tools/resume  body application/json.response|1: closed object
+POST /v1/tools/resume  body application/json.response|2._meta?: object | null
+POST /v1/tools/resume  body application/json.response|2.action: "cancel" | "decline"
+POST /v1/tools/resume  body application/json.response|2: closed object
+POST /v1/tools/resume  body application/json: closed object
+POST /v1/tools/resume  endpoint tools.resume
+POST /v1/tools/resume  error 400: RequestInvalid
+POST /v1/tools/resume  error 404: ToolApprovalNotFound
+POST /v1/tools/resume  error 500: CredentialsError | StorageError

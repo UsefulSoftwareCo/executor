@@ -1,0 +1,4 @@
+{
+  "fails": "waiting",
+  "why": "The waiting list names every run's app as unavailable, so a person cannot tell which app's run is waiting."
+}

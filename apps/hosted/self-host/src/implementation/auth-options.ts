@@ -1,11 +1,16 @@
-/** Self-host credentials and optional operator-owned OpenID Connect configuration. */
-import { authOptions, authSettings, singleResourceOrigin } from "@executor-js/hosted-server";
+import {
+  authOptions,
+  authSettings,
+  singleResourceOrigin,
+  type GrantObservers,
+} from "@executor-js/hosted-server";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
 import { organization } from "better-auth/plugins/organization";
 import { Config, Effect, Option, Redacted, Schema } from "effect";
+import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 
-const Sso = Schema.Struct({
-  discoveryUrl: Schema.String.check(
+const httpsUrl = (message: string) =>
+  Schema.String.check(
     Schema.makeFilter(
       (value) => {
         try {
@@ -14,18 +19,19 @@ const Sso = Schema.Struct({
           return false;
         }
       },
-      { message: "SSO discovery must use HTTPS" },
+      { message },
     ),
-  ),
+  );
+
+const Sso = Schema.Struct({
+  discoveryUrl: httpsUrl("SSO discovery must use HTTPS"),
   clientId: Schema.NonEmptyString,
   clientSecret: Schema.Redacted(Schema.NonEmptyString),
   allowedDomains: Schema.Array(Schema.NonEmptyString).check(Schema.isMinLength(1)),
 });
 
-/** SSO stays disabled unless explicitly configured; partial configuration fails startup. */
 export const selfHostAuthSettings = Effect.gen(function* () {
   const settings = yield* authSettings;
-  // Self-host serves its MCP and API resources and its issuer on its single browser origin.
   const base = {
     ...settings,
     resourceOrigins: singleResourceOrigin(settings.url),
@@ -49,12 +55,62 @@ export const selfHostAuthSettings = Effect.gen(function* () {
   return { ...base, sso };
 });
 
-/** Public registration is handled by the atomic setup/invitation endpoints. */
+const endpoint = httpsUrl("Every endpoint must be an absolute HTTPS URL");
+const SsoDiscovery = Schema.Struct({
+  issuer: endpoint,
+  authorization_endpoint: endpoint,
+  token_endpoint: endpoint,
+  jwks_uri: endpoint,
+  userinfo_endpoint: Schema.optionalKey(endpoint),
+  end_session_endpoint: Schema.optionalKey(endpoint),
+  id_token_signing_alg_values_supported: Schema.NonEmptyArray(Schema.NonEmptyString),
+});
+
+class SsoDiscoveryUnusable extends Schema.TaggedError<SsoDiscoveryUnusable>()(
+  "SsoDiscoveryUnusable",
+  { reason: Schema.String },
+) {}
+
+export const selfHostSsoDiscovery = (settings: Effect.Success<typeof selfHostAuthSettings>) => {
+  if (settings.sso === null) return Effect.succeed(null);
+  const { discoveryUrl } = settings.sso;
+  return Effect.gen(function* () {
+    const http = (yield* HttpClient.HttpClient).pipe(
+      HttpClient.filterOrFail(
+        (response) => response.status < 300 || response.status >= 400,
+        (response) =>
+          new SsoDiscoveryUnusable({
+            reason: `It redirected (HTTP ${response.status}). SSO does not follow redirects; set SSO_DISCOVERY_URL to the final HTTPS URL.`,
+          }),
+      ),
+      HttpClient.filterStatusOk,
+    );
+    return yield* http
+      .get(discoveryUrl)
+      .pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(SsoDiscovery)));
+  }).pipe(
+    Effect.timeout("10 seconds"),
+    Effect.provide(FetchHttpClient.layer),
+    Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
+    Effect.catchTag(["HttpClientError", "SchemaError", "TimeoutError"], (error) =>
+      Effect.fail(new SsoDiscoveryUnusable({ reason: error.message })),
+    ),
+    Effect.catchTag("SsoDiscoveryUnusable", (error) =>
+      Effect.logError(
+        `SSO is unavailable: discovery at ${discoveryUrl} is not usable. Fix it and restart.`,
+        error.reason,
+      ).pipe(Effect.as(null)),
+    ),
+  );
+};
+
 export const selfHostAuthOptions = (
   settings: Effect.Success<typeof selfHostAuthSettings>,
   ipAddressHeaders: string[],
+  discovery: typeof SsoDiscovery.Type | null,
+  observers: GrantObservers = {},
 ) => {
-  const base = authOptions(settings, ipAddressHeaders);
+  const base = authOptions(settings, ipAddressHeaders, observers);
   return {
     ...base,
     emailAndPassword: { enabled: true, disableSignUp: true },
@@ -63,13 +119,13 @@ export const selfHostAuthOptions = (
       ...base.plugins,
       genericOAuth({
         config:
-          settings.sso === null
+          settings.sso === null || discovery === null
             ? []
             : [
                 {
                   providerId: "sso",
                   name: "Single sign-on",
-                  discoveryUrl: settings.sso.discoveryUrl,
+                  discoveryDocument: discovery,
                   clientId: settings.sso.clientId,
                   clientSecret: Redacted.value(settings.sso.clientSecret),
                   requireIdTokenVerification: true,

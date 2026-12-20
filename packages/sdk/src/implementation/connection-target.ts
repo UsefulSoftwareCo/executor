@@ -1,37 +1,59 @@
-/** Capture and apply one app requirement, independently of account authentication. */
 import { Effect } from "effect";
 import {
+  AccountConnectionRefused,
   AccountConnectionTargetChanged,
   type CreateAccountConnection,
 } from "../contracts/account-connection.ts";
-import { AccountSelectionInvalid } from "../contracts/apps.ts";
+import { AccountSelectionInvalid, AppNotFound } from "../contracts/apps.ts";
 import type { Account } from "../contracts/account.ts";
 import type { ResourceLifecycle } from "../contracts/executor.ts";
+import type { NewFormatAccounts, NewFormatRequirement } from "../contracts/new-format-accounts.ts";
 import { StorageError, type AccountConnectionId, type ProviderId } from "../contracts/shared.ts";
-import type { StoredConnectionTarget } from "../contracts/storage.ts";
-import { lockApp, storedApp, storedDeployment } from "./apps.ts";
+import type { StoredApp, StoredConnectionTarget } from "../contracts/storage.ts";
+import { lockApp, storedApp, storedVersion } from "./stored-apps.ts";
 import { query, type Query } from "./database.ts";
 
-/**
- * Resolve a provider from the deployed requirement without evaluating account-dependent app code.
- * The requirement's scope is kept with the target. A caller that started the connection for a
- * scope finds the requirement moved if it has another one now.
- */
-export const captureConnectionTarget = (
+type TargetFormat = NonNullable<StoredConnectionTarget["format"]> | "old";
+
+const requirementOf = (
   db: Query,
-  target: typeof CreateAccountConnection.Type.target,
+  newFormat: NewFormatAccounts | undefined,
+  app: StoredApp,
+  name: string,
 ) =>
   Effect.gen(function* () {
-    const app = yield* storedApp(db, target);
-    const deployment = yield* storedDeployment(db, app).pipe(
-      Effect.mapError(() => new StorageError()),
+    if (app.activeVersion === null && newFormat !== undefined) {
+      const declared = yield* newFormat.requirement({ id: app.id, owner: app.owner }, name);
+      if (declared !== undefined) return { declared, format: "new" as TargetFormat };
+    }
+    const version = yield* storedVersion(db, app);
+    const required: NewFormatRequirement | null = Object.hasOwn(version.requirements.accounts, name)
+      ? (version.requirements.accounts[name] ?? null)
+      : null;
+    return { declared: required, format: "old" as TargetFormat };
+  });
+
+const formatOf = (target: StoredConnectionTarget): TargetFormat => target.format ?? "old";
+
+export const captureConnectionTarget = (
+  db: Query,
+  input: Pick<typeof CreateAccountConnection.Type, "owner" | "target">,
+  newFormat?: NewFormatAccounts,
+) =>
+  Effect.gen(function* () {
+    const target = input.target;
+    const app = yield* storedApp(db, { app: target.app });
+    if (app.owner !== input.owner) return yield* new AppNotFound({ app: target.app });
+    const found = yield* requirementOf(db, newFormat, app, target.requirement).pipe(
+      Effect.catchTags({
+        VersionNotFound: () => Effect.fail(new StorageError()),
+        AppNotDeployed: () => Effect.fail(new StorageError()),
+      }),
     );
-    const requirement = Object.hasOwn(deployment.requirements.accounts, target.requirement)
-      ? deployment.requirements.accounts[target.requirement]
-      : undefined;
+    const requirement = found.declared;
     const invalid = (reason: AccountSelectionInvalid["reason"]) =>
       new AccountSelectionInvalid({ app: app.id, slot: target.requirement, reason });
-    if (requirement === undefined) return yield* invalid("unknown_slot");
+    if (requirement === null) return yield* invalid("unknown_slot");
     if (target.scope !== undefined && target.scope !== requirement.scope)
       return yield* new AccountConnectionTargetChanged({
         app: app.id,
@@ -43,47 +65,42 @@ export const captureConnectionTarget = (
       scope: requirement.scope,
       name: app.name,
       owner: app.owner,
+      ...(found.format === "new" ? { format: "new" as const } : {}),
     };
     return { provider: requirement.provider, snapshot };
   });
 
-/**
- * The provider as the target app declares it now, with the hosts connecting will grant. Undefined
- * when the app no longer requires this provider for the slot, or requires it in another scope; the
- * request can then never complete.
- */
-export const targetProvider = (db: Query, target: StoredConnectionTarget, provider: ProviderId) =>
+export const targetProvider = (
+  db: Query,
+  target: StoredConnectionTarget,
+  provider: ProviderId,
+  newFormat?: NewFormatAccounts,
+) =>
   Effect.gen(function* () {
     const app = yield* storedApp(db, { app: target.app, owner: target.owner }).pipe(
       Effect.catchTag("AppNotFound", () => Effect.succeed(undefined)),
     );
     if (app === undefined) return undefined;
-    const deployment = yield* storedDeployment(db, app).pipe(
+    const found = yield* requirementOf(db, newFormat, app, target.requirement).pipe(
       Effect.catchTags({
-        DeploymentNotFound: () => Effect.succeed(undefined),
+        VersionNotFound: () => Effect.succeed(undefined),
         AppNotDeployed: () => Effect.succeed(undefined),
       }),
     );
-    const required =
-      deployment !== undefined &&
-      Object.hasOwn(deployment.requirements.accounts, target.requirement)
-        ? deployment.requirements.accounts[target.requirement]
-        : undefined;
+    if (found === undefined || found.format !== formatOf(target)) return undefined;
+    const required = found.declared ?? undefined;
     return required?.provider === provider && required.scope === target.scope
       ? { id: provider, definition: required.definition }
       : undefined;
   });
 
-/**
- * A request whose app no longer requires its provider for the slot can never complete. Report that
- * before showing the old provider's sign-in, validating its fields or contacting its service.
- */
 export const requireTargetProvider = (
   db: Query,
   row: { readonly target: StoredConnectionTarget; readonly provider: ProviderId },
+  newFormat?: NewFormatAccounts,
 ) =>
   Effect.gen(function* () {
-    const shown = yield* targetProvider(db, row.target, row.provider);
+    const shown = yield* targetProvider(db, row.target, row.provider, newFormat);
     if (shown === undefined)
       return yield* new AccountConnectionTargetChanged({
         app: row.target.app,
@@ -92,12 +109,6 @@ export const requireTargetProvider = (
     return shown;
   });
 
-/**
- * Run in the account-save transaction, under the app's lock. The product links the account to the
- * requirement in the scope the connection started for, in the same transaction. A changed target,
- * including a requirement that moved to the other scope since, rolls back the credentials and the
- * link together.
- */
 export const applyConnectionTarget = (
   db: Query,
   connection: AccountConnectionId,
@@ -112,23 +123,31 @@ export const applyConnectionTarget = (
     const app = yield* lockApp(db, { app: target.app, owner: target.owner }).pipe(
       Effect.catchTag("AppNotFound", () => Effect.fail(changed())),
     );
-    const deployment = yield* storedDeployment(db, app).pipe(
+    if (account.owner !== app.owner) return yield* new AccountConnectionRefused(target);
+    const newFormat = lifecycle?.newFormatAccounts;
+    const found = yield* requirementOf(db, newFormat, app, target.requirement).pipe(
       Effect.catchTags({
-        DeploymentNotFound: () => Effect.fail(changed()),
+        VersionNotFound: () => Effect.fail(changed()),
         AppNotDeployed: () => Effect.fail(changed()),
       }),
     );
-    const required = Object.hasOwn(deployment.requirements.accounts, target.requirement)
-      ? deployment.requirements.accounts[target.requirement]
-      : undefined;
+    const required = found.declared;
     if (
-      required === undefined ||
+      found.format !== formatOf(target) ||
+      required === null ||
       required.provider !== provider ||
       required.provider !== account.provider ||
       required.scope !== target.scope
     )
       return yield* changed();
-    // Connecting for this app grants the hosts it declares, replacing any earlier grant.
+    if (found.format === "new" && newFormat !== undefined)
+      return yield* newFormat.connected({
+        connection,
+        app: { id: app.id, owner: app.owner },
+        requirement: target.requirement,
+        scope: target.scope,
+        account: { id: account.id, owner: account.owner },
+      });
     yield* query(() =>
       db.updateMany("accounts", {
         where: (b) => b("id", "=", account.id),

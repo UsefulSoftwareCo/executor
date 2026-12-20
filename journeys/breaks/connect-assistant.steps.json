@@ -1,0 +1,4 @@
+{
+  "fails": "connector",
+  "why": "The setup steps show an address other than this server's MCP URL."
+}

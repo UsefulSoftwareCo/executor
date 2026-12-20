@@ -1,6 +1,6 @@
-/** Electron composition root. No Electron or Node capability is exposed to the renderer. */
+import { homedir } from "node:os";
 import { resolve } from "node:path";
-import { app, BrowserWindow, dialog, Menu, nativeTheme, session, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, session, shell } from "electron";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { rotatingJsonLogger } from "@executor-js/telemetry/files";
 import { startProcessMetrics } from "@executor-js/telemetry/process";
@@ -8,6 +8,7 @@ import {
   Cause,
   Config,
   Deferred,
+  Duration,
   Effect,
   Exit,
   FiberSet,
@@ -17,17 +18,26 @@ import {
   Path,
   Redacted,
   Ref,
+  Result,
   Schema,
-  Stream,
 } from "effect";
+import type { ChildProcessSpawner } from "effect/process";
 import { OAuthCallbackPath } from "@executor-js/local-server/contracts";
+import { desktopReturnHeader } from "../../server/src/contracts/desktop-return.ts";
+import { ServiceFailed } from "../../server/src/contracts/service.ts";
 import { DesktopFailed, externalUrl, type DesktopRecovery } from "./contracts/desktop.ts";
-import { startBackend } from "./implementation/backend.ts";
 import { release } from "../../../../scripts/releases/config.ts";
 import { makeUpdater } from "./implementation/updates.ts";
+import {
+  type DesktopUpdate,
+  desktopUpdateRestartUrl,
+  desktopUpdateScript,
+} from "../../web/src/contracts/desktop-update.ts";
 import { makeOpenBrowserAction } from "./implementation/browser.ts";
 import { startupUrl } from "./implementation/startup.ts";
-import { makeSupervisor } from "./implementation/supervisor.ts";
+import { makeConnection, type Connection } from "./implementation/connection.ts";
+import { holdsData } from "./implementation/data-directory.ts";
+import { developmentRuntime, packagedRuntime } from "./implementation/runtime.ts";
 import {
   isRecoveryLink,
   recoveryAction,
@@ -35,15 +45,24 @@ import {
   recoveryUrl,
 } from "./implementation/recovery.ts";
 import { makeResetAction } from "./implementation/reset.ts";
-import { makePortAction, readSettings, type PortSource } from "./implementation/settings.ts";
+import { makePortAction, portSource } from "./implementation/settings.ts";
 import { makeExportDiagnosticsAction } from "./implementation/diagnostics.ts";
-import { makeRotateKeyAction, rotateAfterStop } from "./implementation/rotation.ts";
-import type { ChildProcessSpawner } from "effect/process";
+import { makeQuitRecord } from "./implementation/quitting.ts";
+import { announceRotation, makeRotateKeyAction, rotateKey } from "./implementation/rotation.ts";
+import { makeInstalledApps } from "./implementation/installed-apps.ts";
+import { launchedAtLogin } from "./implementation/login-item.ts";
+import { makeHostedServers, serverOrigin } from "./implementation/hosted-servers.ts";
+import { isInstallLink, makeInstallLinks } from "./implementation/install-links.ts";
+import { makeAccounts, readPreferences } from "./implementation/accounts.ts";
+import { cloudDashboardOrigin, cloudOriginVariable } from "./contracts/servers.ts";
+import { desktopChannels } from "./contracts/bridge-channels.ts";
+import { appProtocol, parseAppLink } from "./contracts/installed-apps.ts";
 
 const root = app.isPackaged
   ? resolve(process.resourcesPath, "runtime")
   : resolve(__dirname, "../../../..");
 app.setName(app.isPackaged ? release.desktop.productName : "Executor (Dev)");
+if (app.isPackaged && process.platform === "win32") app.setAppUserModelId(release.desktop.appId);
 if (process.env.EXECUTOR_DESKTOP_PROFILE_DIR !== undefined)
   app.setPath("userData", resolve(process.env.EXECUTOR_DESKTOP_PROFILE_DIR));
 else
@@ -54,140 +73,273 @@ else
       : resolve(root, ".local/desktop-shell"),
   );
 
-/** Renderer crashes reload the window this many times per window before the app gives up. */
+if (process.platform === "darwin")
+  app.commandLine.appendSwitch("enable-features", "MacLoopbackAudioForScreenShare");
+
+const quitting = makeQuitRecord();
+process.on("uncaughtExceptionMonitor", quitting.exception);
+
+const appLinks = (values: ReadonlyArray<string>) =>
+  values.filter((value) => parseAppLink(value) !== undefined || isInstallLink(value));
+
 const rendererReloads = 3;
 const rendererReloadWindowMillis = 60_000;
 
-/** The dashboard's `--background` token for the system appearance, painted before content loads. */
+const dashboardAttempts = 3;
+const dashboardLoadTimeout = Duration.seconds(30);
+const dashboardRetryDelay = Duration.seconds(2);
+
 const windowBackground = () => (nativeTheme.shouldUseDarkColors ? "#0a0a0a" : "#ffffff");
 
-/** Electron's `loadURL` rejection names the URL whose main-frame load failed. */
-const FailedLoad = Schema.Struct({ url: Schema.String });
+const newWindow = (browserSession: Electron.Session) =>
+  new BrowserWindow({
+    width: 1180,
+    height: 800,
+    minWidth: 760,
+    minHeight: 540,
+    title: "Executor",
+    show: false,
+    backgroundColor: windowBackground(),
+    webPreferences: {
+      backgroundThrottling: false,
+      session: browserSession,
+      preload: resolve(__dirname, "preload-host.cjs"),
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      webSecurity: true,
+    },
+  });
 
-/** What the window shows. A pairing link is one-use, so it is cleared once loaded. */
+// external: Electron destroys a closing window's page, and fails its pending load, before the window reports isDestroyed().
+const windowGone = (window: BrowserWindow) =>
+  window.isDestroyed() || window.webContents.isDestroyed();
+
+const FailedLoad = Schema.Struct({ url: Schema.String });
+const LoadError = Schema.Struct({ code: Schema.String, errno: Schema.Number });
+type LoadError = typeof LoadError.Type;
+
+const applicationMenu = (items: {
+  readonly file: ReadonlyArray<Electron.MenuItemConstructorOptions>;
+  readonly updates: ReadonlyArray<Electron.MenuItemConstructorOptions>;
+  readonly help: ReadonlyArray<Electron.MenuItemConstructorOptions>;
+}) =>
+  Menu.buildFromTemplate([
+    ...(process.platform === "darwin" ? [{ role: "appMenu" as const }] : []),
+    {
+      label: "File",
+      submenu: [
+        ...items.file,
+        ...(items.file.length === 0 ? [] : [{ type: "separator" as const }]),
+        { role: process.platform === "darwin" ? "close" : "quit" },
+      ],
+    },
+    ...(items.updates.length === 0 ? [] : [{ label: "Updates", submenu: [...items.updates] }]),
+    { role: "editMenu" },
+    { role: "viewMenu" },
+    { role: "windowMenu" },
+    ...(items.help.length === 0 ? [] : [{ role: "help" as const, submenu: [...items.help] }]),
+  ]);
+
+interface EarlyPage {
+  readonly url: string;
+  readonly loading: Promise<void>;
+  failed: boolean;
+}
+
 type View =
   | { readonly kind: "starting" }
-  | { readonly kind: "ready"; readonly origin: string; readonly pairing: string | undefined }
+  | {
+      readonly kind: "ready";
+      readonly origin: string;
+      readonly pairing: string | undefined;
+      readonly signedIn: boolean;
+    }
   | { readonly kind: "recovery"; readonly recovery: DesktopRecovery };
 
+const dataDirectory = Effect.gen(function* () {
+  const path = yield* Path.Path;
+  const chosen = yield* Config.String("EXECUTOR_DESKTOP_DATA_DIR").pipe(Config.option);
+  const shared = Option.isSome(chosen)
+    ? chosen.value
+    : app.isPackaged
+      ? path.join(homedir(), ".executor", "v2", "cli")
+      : yield* Config.String("EXECUTOR_DATA_DIR").pipe(
+          Config.withDefault(path.join(root, ".local/dev/local")),
+        );
+  return path.resolve(shared);
+});
+
 const desktop = Effect.gen(function* () {
+  const launchLinks = appLinks(process.argv);
+  let openLink = (url: string) => {
+    launchLinks.push(url);
+  };
+  const openUrl = (event: Electron.Event, url: string) => {
+    event.preventDefault();
+    openLink(url);
+  };
+  app.on("open-url", openUrl);
+  yield* Effect.addFinalizer(() => Effect.sync(() => app.removeListener("open-url", openUrl)));
   const quit = yield* Deferred.make<void, DesktopFailed>();
   const path = yield* Path.Path;
-  const fs = yield* FileSystem.FileSystem;
-  const directory = path.resolve(
-    yield* Config.String("EXECUTOR_DESKTOP_DATA_DIR").pipe(
-      Config.withDefault(
-        app.isPackaged
-          ? path.join(app.getPath("userData"), "data")
-          : path.join(root, ".local/desktop"),
-      ),
-    ),
-  );
+  const services = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
+  const directory = yield* dataDirectory;
   const diagnostics = path.join(directory, "diagnostics");
-  // Beside the data directory, so a reset is a same-volume rename.
   const backups = path.join(path.dirname(directory), "backups");
-  yield* fs.makeDirectory(directory, { recursive: true });
-  const log = yield* rotatingJsonLogger(diagnostics, "executor-desktop");
-  const environmentPort = yield* Config.String("EXECUTOR_PORT").pipe(Config.option);
-  const source: PortSource = Option.isSome(environmentPort)
-    ? { kind: "environment", port: environmentPort.value }
-    : Option.match(
-        yield* readSettings(directory).pipe(
-          Effect.mapError(() => new DesktopFailed({ stage: "configuration" })),
-        ),
-        {
-          onNone: () => ({ kind: "default" }),
-          onSome: (settings) => ({ kind: "setting", port: settings.port }),
-        },
-      );
-  const backendEntry = {
-    executable: app.isPackaged
-      ? path.join(root, "node", process.platform === "win32" ? "node.exe" : "node")
-      : process.execPath,
-    entry: path.join(
-      root,
-      app.isPackaged ? "desktop-server.mjs" : "apps/local/desktop/src/server.ts",
-    ),
-    cwd: root,
-    directory,
+  const stop = (reason: string) => {
+    quitting.began(reason);
+    Effect.runSync(Deferred.succeed(quit, undefined));
   };
+  const beforeQuit = (event: Electron.Event) => {
+    event.preventDefault();
+    stop("before-quit");
+  };
+  const onSignal = (signal: NodeJS.Signals) => stop(signal);
+  app.on("before-quit", beforeQuit);
+  process.on("SIGTERM", onSignal);
+  process.on("SIGINT", onSignal);
+  yield* Effect.addFinalizer(() =>
+    Effect.sync(() => {
+      app.removeListener("before-quit", beforeQuit);
+      process.removeListener("SIGTERM", onSignal);
+      process.removeListener("SIGINT", onSignal);
+    }),
+  );
+  yield* Effect.tryPromise({
+    try: () => app.whenReady(),
+    catch: () => new DesktopFailed({ stage: "window" }),
+  });
+  const browserSession = session.fromPartition("executor-desktop");
+  let hostServer = (_event: Electron.IpcMainEvent): string | null => null;
+  const answerHostServer = (event: Electron.IpcMainEvent) => {
+    event.returnValue = hostServer(event);
+  };
+  ipcMain.on(desktopChannels.hostServer, answerHostServer);
+  yield* Effect.addFinalizer(() =>
+    Effect.sync(() => ipcMain.removeListener(desktopChannels.hostServer, answerHostServer)),
+  );
+  if (app.isPackaged && (process.platform === "darwin" || process.platform === "win32"))
+    app.setAsDefaultProtocolClient(appProtocol);
+  Menu.setApplicationMenu(applicationMenu({ file: [], updates: [], help: [] }));
+  const atLogin = launchedAtLogin();
+  const profile = app.getPath("userData");
+  const preferences = yield* readPreferences(profile);
+  let localRunning = preferences.local || (yield* holdsData(directory));
+  const hostedFirst = preferences.lastUsed !== null && preferences.lastUsed !== "local";
+  let early: BrowserWindow | undefined = localRunning ? newWindow(browserSession) : undefined;
+  const painted = new WeakSet<BrowserWindow>();
+  const opening = early;
+  opening?.once("ready-to-show", () => {
+    painted.add(opening);
+    if (!opening.isDestroyed() && !hostedFirst && !atLogin) opening.show();
+  });
+  const stay = (event: Electron.Event) => event.preventDefault();
+  opening?.webContents.on("will-navigate", stay);
+  opening?.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  let earlyPage: EarlyPage | undefined;
+  const showEarly = (url: string) => {
+    if (opening === undefined || opening.isDestroyed()) return;
+    const page: EarlyPage = { url, loading: opening.loadURL(url), failed: false };
+    page.loading.catch(() => {
+      page.failed = true;
+    });
+    earlyPage = page;
+  };
+  showEarly(startupUrl);
+  const log = yield* rotatingJsonLogger(diagnostics, "executor-desktop");
+  quitting.useLog(path.join(diagnostics, "executor-desktop.jsonl"));
+  const closing = (name: string) =>
+    Effect.addFinalizer(() => Effect.sync(() => quitting.closing(name)));
+  yield* closing("its log and quit listeners");
+  const environmentPort = yield* Config.String("EXECUTOR_PORT").pipe(Config.option);
   return yield* Effect.gen(function* () {
     yield* startProcessMetrics("executor-desktop");
-    const run = yield* FiberSet.makeRuntime();
-    yield* Effect.logInfo("Starting Executor desktop");
-    const onException = (error: Error) => {
-      run(Effect.logError("Desktop uncaught exception", Cause.die(error)));
+    yield* closing("its process metrics");
+    const run = yield* FiberSet.makeRuntime<
+      FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
+    >();
+    yield* closing("its running menu, window and recovery actions");
+    let rebuildMenu = () => {};
+    let accountsChanged = () => {};
+    let signInAgain = (_account: string) => {};
+    let askToRunLocally = (_message: string) => {};
+    let dashboardClosed = (_account: string, _byDesktop: boolean) => {};
+    let localWindow = (): BrowserWindow | undefined => undefined;
+    let openLocal = (_bounds: Electron.Rectangle | undefined): BrowserWindow | undefined =>
+      undefined;
+    let startLocal = () => {};
+    const changed = () => {
+      rebuildMenu();
+      accountsChanged();
     };
-    process.on("uncaughtExceptionMonitor", onException);
-    yield* Effect.addFinalizer(() =>
-      Effect.sync(() => process.removeListener("uncaughtExceptionMonitor", onException)),
+    const cloudOrigin = yield* Config.String(cloudOriginVariable).pipe(
+      Config.withDefault(cloudDashboardOrigin),
+      Effect.map((value) => serverOrigin(value)?.origin ?? cloudDashboardOrigin),
     );
-    // Updates, restarts and key rotation run after every window and the local server have shut
-    // down. Each yields the final synchronous step that ends this process.
-    const afterStop = yield* Ref.make(
-      Option.none<Effect.Effect<() => void, never, ChildProcessSpawner.ChildProcessSpawner>>(),
-    );
-    const relaunch = () => {
-      app.relaunch();
-      app.exit(0);
-    };
-    const stop = () => {
-      Effect.runSync(Deferred.succeed(quit, undefined));
+    const installedApps = yield* makeInstalledApps({
+      session: browserSession,
+      profile,
+      changed,
+      signInAgain: (account) => signInAgain(account),
+      askToRunLocally: (message) => askToRunLocally(message),
+    });
+    const hostedServers = yield* makeHostedServers({
+      profile,
+      installedApps,
+      cloudOrigin,
+      changed,
+      dashboardClosed: (account, byDesktop) => dashboardClosed(account, byDesktop),
+    });
+    const accounts = yield* makeAccounts({
+      profile,
+      preferences,
+      hosted: hostedServers,
+      installedApps,
+      local: {
+        running: () => localRunning,
+        start: () => startLocal(),
+        window: () => localWindow(),
+        painted: (window) => painted.has(window),
+        open: (bounds) => openLocal(bounds),
+      },
+    });
+    accountsChanged = accounts.push;
+    signInAgain = accounts.signInAgain;
+    askToRunLocally = accounts.askToRunLocally;
+    dashboardClosed = accounts.dashboardClosed;
+    const installLinks = yield* makeInstallLinks({
+      installedApps,
+      hostedServers,
+      localRunning: () => localRunning,
+      prompt: accounts.prompt,
+      chooseAccount: accounts.chooseAccount,
+      askToRunLocally: accounts.askToRunLocally,
+      signIn: accounts.signInForLink,
+    });
+    hostServer = installedApps.hostServer;
+    const handleLink = (url: string) =>
+      isInstallLink(url) ? installLinks.open(url) : installedApps.openLink(url);
+    yield* closing("its installed apps");
+    yield* Effect.logInfo("Starting Executor desktop").pipe(Effect.annotateLogs({ directory }));
+    const afterStop = yield* Ref.make(Option.none<() => void>());
+    const after = (step: () => void) => {
+      Effect.runSync(Ref.set(afterStop, Option.some(step)));
+      stop("restart");
     };
     const failed = (stage: (typeof DesktopFailed.Type)["stage"]) => {
+      quitting.began(`failed at ${stage}`);
       Effect.runSync(Deferred.fail(quit, new DesktopFailed({ stage })));
     };
-    const beforeQuit = (event: Electron.Event) => {
-      event.preventDefault();
-      stop();
-    };
-    app.on("before-quit", beforeQuit);
-    process.on("SIGTERM", stop);
-    process.on("SIGINT", stop);
-    yield* Effect.addFinalizer(() =>
-      Effect.sync(() => {
-        app.removeListener("before-quit", beforeQuit);
-        process.removeListener("SIGTERM", stop);
-        process.removeListener("SIGINT", stop);
-      }),
-    );
+    if (yield* Deferred.isDone(quit)) return Option.none<() => void>();
     yield* Effect.raceFirst(
       Effect.gen(function* () {
-        yield* Effect.tryPromise({
-          try: () => app.whenReady(),
-          catch: () => new DesktopFailed({ stage: "window" }),
-        });
-        const browserSession = session.fromPartition("executor-desktop");
-        const windowOptions = {
-          width: 1180,
-          height: 800,
-          minWidth: 760,
-          minHeight: 540,
-          title: "Executor",
-          show: false,
-          webPreferences: {
-            backgroundThrottling: false,
-            session: browserSession,
-            sandbox: true,
-            contextIsolation: true,
-            nodeIntegration: false,
-            webSecurity: true,
-          },
-        };
-
         let view: View = { kind: "starting" };
         let everReady = false;
         let window: BrowserWindow | undefined;
-        let pendingOAuthState: string | undefined;
+        const activeWindow = () => (accounts.isActive("local") ? window : undefined);
         const origin = () => (view.kind === "ready" ? view.origin : undefined);
-        // The dashboard's copy buttons need clipboard writes; every other permission stays denied.
-        browserSession.setPermissionRequestHandler((_contents, permission, callback, details) =>
-          callback(
-            permission === "clipboard-sanitized-write" &&
-              new URL(details.requestingUrl).origin === origin(),
-          ),
-        );
-        browserSession.setPermissionCheckHandler(() => false);
+        installedApps.attachSession(browserSession, origin);
         const viewUrl = () => {
           switch (view.kind) {
             case "starting":
@@ -201,119 +353,207 @@ const desktop = Effect.gen(function* () {
             }
           }
         };
-        // A newer load supersedes an older one; only the current load's failure matters.
         let loads = 0;
-        const load = (current: BrowserWindow, url: string) => {
-          const generation = ++loads;
-          void current.loadURL(url).catch((error: unknown) => {
-            if (current.isDestroyed() || generation !== loads) return;
-            // The dashboard may be mid-restart. Its own failure can name its normalized or
-            // redirected URL, so any failure is reported.
-            if (!url.startsWith("data:")) {
-              run(Effect.logWarning("Desktop window could not load the dashboard"));
+        let requested: string | undefined;
+        let dashboardFailures = 0;
+        const followDashboard = (
+          current: BrowserWindow,
+          generation: number,
+          loading: Promise<void>,
+        ) =>
+          Effect.gen(function* () {
+            const outcome = yield* Effect.tryPromise({
+              try: () => loading,
+              catch: Schema.decodeUnknownOption(LoadError),
+            }).pipe(Effect.timeoutOption(dashboardLoadTimeout), Effect.result);
+            const replaced = () => windowGone(current) || generation !== loads;
+            if (replaced()) return;
+            if (Result.isSuccess(outcome) && Option.isSome(outcome.success)) {
+              dashboardFailures = 0;
               return;
             }
-            // The app's own documents must load. Electron rejects a load when any main-frame load
-            // fails before it finishes, also the replaced document's: on Windows a dashboard still
-            // loading when its server exits reports its abort after this page has committed. A
-            // data: document never redirects, so a failure naming another URL is not its own.
-            if (Schema.is(FailedLoad)(error) && !error.url.startsWith("data:")) return;
+            const error = Result.isFailure(outcome) ? outcome.failure : Option.none<LoadError>();
+            if (Option.isSome(error) && error.value.code === "ERR_ABORTED") return;
+            let failure = Result.isSuccess(outcome)
+              ? `it did not finish loading within ${Duration.toSeconds(dashboardLoadTimeout)} seconds`
+              : Option.match(error, {
+                  onNone: () => "its load failed",
+                  onSome: ({ code, errno }) => `${code} (${errno})`,
+                });
+            while (view.kind === "ready") {
+              dashboardFailures += 1;
+              yield* Effect.logWarning("Desktop window could not load the dashboard").pipe(
+                Effect.annotateLogs({ failure, attempt: dashboardFailures }),
+              );
+              if (dashboardFailures >= dashboardAttempts)
+                return yield* showRecovery({
+                  stage: "dashboard",
+                  detail: `The Executor window could not load the dashboard from ${view.origin} ${dashboardFailures} times in a row. The last time: ${failure}.`,
+                });
+              yield* Effect.sleep(dashboardRetryDelay);
+              if (replaced()) return;
+              if (view.signedIn) return showView();
+              const pairing = yield* connection.pairWindow.pipe(Effect.option);
+              if (replaced() || view.kind !== "ready") return;
+              if (Option.isSome(pairing)) {
+                view = { ...view, pairing: pairing.value };
+                return showView();
+              }
+              failure = "the background Executor did not give the window a pairing link";
+            }
+          });
+        const follow = (current: BrowserWindow, url: string, loading: Promise<void>) => {
+          const generation = ++loads;
+          requested = url;
+          if (!url.startsWith("data:")) {
+            run(followDashboard(current, generation, loading));
+            return;
+          }
+          void loading.catch((error: unknown) => {
+            if (windowGone(current) || generation !== loads) return;
+            if (Schema.is(FailedLoad)(error) && error.url !== url) return;
             failed("window");
           });
         };
+        const load = (current: BrowserWindow, url: string) =>
+          follow(current, url, current.loadURL(url));
         const showView = () => {
-          if (window !== undefined && !window.isDestroyed()) load(window, viewUrl());
-        };
-
-        const openExternal = (value: string) => {
-          const url = externalUrl(value);
-          if (url === undefined) return;
-          const redirect = url.searchParams.get("redirect_uri");
-          const state = url.searchParams.get("state");
-          if (redirect === `${origin()}${OAuthCallbackPath}` && state !== null)
-            pendingOAuthState = state;
-          void shell.openExternal(url.href).catch(() => {
-            if (!Deferred.isDoneUnsafe(quit)) failed("oauth");
-          });
+          if (window === undefined || window.isDestroyed()) return;
+          const url = viewUrl();
+          if (url.startsWith("data:") && url === requested) return;
+          load(window, url);
         };
         const showLogs = () =>
           shell.showItemInFolder(path.join(diagnostics, "executor-desktop.jsonl"));
+        const showRecovery = (recovery: DesktopRecovery) =>
+          Effect.gen(function* () {
+            yield* Effect.logWarning("Showing desktop recovery").pipe(
+              Effect.annotateLogs({
+                recovery: {
+                  stage: recovery.stage,
+                  ...("reason" in recovery ? { reason: recovery.reason } : {}),
+                },
+              }),
+            );
+            view = { kind: "recovery", recovery };
+            if (window === undefined || window.isDestroyed()) {
+              if (accounts.isActive("local") || early !== undefined) createWindow(undefined);
+            } else showView();
+          });
 
-        const supervisor = yield* makeSupervisor({
-          start: (token) =>
-            startBackend({
-              ...backendEntry,
-              port: source.kind === "setting" ? source.port : undefined,
-              collectorBundle: app.isPackaged
-                ? path.join(root, "packages/telemetry/dist/motel")
-                : path.join(__dirname, "motel"),
-              development: !app.isPackaged && process.argv.includes("--dev"),
-              token,
-            }),
-          quitting: Deferred.isDone(quit),
+        const runtime = app.isPackaged
+          ? yield* packagedRuntime({
+              source: root,
+              staging: path.join(app.getPath("userData"), "runtime"),
+            })
+          : yield* developmentRuntime(root);
+        yield* closing("its server runtime");
+        const connection: Connection = yield* makeConnection({
+          directory,
+          runtime,
           onStarting: Effect.sync(() => {
-            const shown = window !== undefined && !window.isDestroyed() ? window : undefined;
+            installedApps.serverGone();
             view = { kind: "starting" };
-            if (shown !== undefined && shown.webContents.getURL() !== startupUrl) showView();
+            showView();
           }),
-          onReady: (backend, ready) =>
+          onStopped: Effect.sync(() => {
+            installedApps.serverGone();
+            view = { kind: "recovery", recovery: { stage: "stopped" } };
+            showView();
+          }),
+          onReady: ({ origin: ready, pairing }) =>
             Effect.gen(function* () {
-              view = { kind: "ready", origin: ready, pairing: backend.pairingUrl(ready) };
+              const signedIn = yield* installedApps.serverReady(ready, connection.pairWindow);
+              view = {
+                kind: "ready",
+                origin: ready,
+                pairing: signedIn ? undefined : pairing,
+                signedIn,
+              };
               everReady = true;
+              dashboardFailures = 0;
               showView();
-              yield* backend.callbacks.pipe(
-                Stream.runForEach(({ url }) =>
-                  Effect.gen(function* () {
-                    const callback = new URL(Redacted.value(url));
-                    if (
-                      callback.origin !== ready ||
-                      callback.pathname !== OAuthCallbackPath ||
-                      pendingOAuthState === undefined ||
-                      callback.searchParams.get("state") !== pendingOAuthState
-                    )
-                      return;
-                    pendingOAuthState = undefined;
-                    const current = window;
-                    if (current === undefined || current.isDestroyed()) return;
-                    yield* Effect.tryPromise({
-                      try: () =>
-                        current.loadURL(callback.href, {
-                          extraHeaders: "x-executor-desktop-return: 1\r\n",
-                        }),
-                      catch: () => new DesktopFailed({ stage: "oauth" }),
-                    });
-                    current.show();
-                    current.focus();
-                  }),
-                ),
-                Effect.catch((error) => Deferred.fail(quit, error)),
-                Effect.forkScoped,
-              );
               yield* Effect.logInfo("Executor desktop ready").pipe(
                 Effect.annotateLogs({ origin: ready }),
               );
             }),
-          onRecovery: (recovery) =>
+          onReturn: (url) =>
             Effect.gen(function* () {
-              yield* Effect.logWarning("Showing desktop recovery").pipe(
-                Effect.annotateLogs({ recovery }),
+              const callback = new URL(Redacted.value(url));
+              const current = window;
+              if (
+                callback.origin !== origin() ||
+                callback.pathname !== OAuthCallbackPath ||
+                current === undefined ||
+                current.isDestroyed()
+              )
+                return;
+              loads += 1;
+              requested = callback.href;
+              yield* Effect.tryPromise({
+                try: () =>
+                  current.loadURL(callback.href, {
+                    extraHeaders: `${desktopReturnHeader}: 1\r\n`,
+                  }),
+                catch: () => new DesktopFailed({ stage: "oauth" }),
+              }).pipe(
+                Effect.catch(() =>
+                  Effect.logWarning("Desktop window could not load an OAuth return"),
+                ),
               );
-              view = { kind: "recovery", recovery };
-              createWindow();
+              accounts.showLocal();
             }),
+          onRecovery: showRecovery,
         });
+        yield* closing("its background server connection");
+
+        const openExternal = (value: string) => {
+          const url = externalUrl(value);
+          if (url === undefined) return;
+          const state = url.searchParams.get("state");
+          const current = origin();
+          const returns =
+            current !== undefined &&
+            url.searchParams.get("redirect_uri") === `${current}${OAuthCallbackPath}`;
+          run(
+            Effect.gen(function* () {
+              if (returns && state !== null) {
+                const expected = yield* connection.expectReturn(state).pipe(Effect.result);
+                if (Result.isFailure(expected)) {
+                  yield* Effect.logWarning("The background Executor did not expect the sign-in");
+                  yield* Effect.promise(() =>
+                    dialog.showMessageBox({
+                      type: "error",
+                      message: "Executor could not start this sign-in.",
+                      detail:
+                        "Its local server did not answer. Wait for Executor to finish starting, then try again.",
+                    }),
+                  );
+                  return;
+                }
+              }
+              yield* Effect.tryPromise(() => shell.openExternal(url.href)).pipe(
+                Effect.catch(() =>
+                  Effect.sync(() => {
+                    if (!Deferred.isDoneUnsafe(quit)) failed("oauth");
+                  }),
+                ),
+              );
+            }),
+          );
+        };
+
         const reset = yield* makeResetAction({
-          supervisor,
+          connection,
           directory,
           backups,
           appVersion: app.getVersion(),
           whileMoving: log.whileMoving,
-          window: () => window,
+          window: activeWindow,
         });
 
         const recover = (current: BrowserWindow, url: string) => {
           const action = recoveryAction(url);
-          // Only the recovery page itself can trigger its actions, and only those it offered.
           if (
             Option.isNone(action) ||
             view.kind !== "recovery" ||
@@ -322,16 +562,43 @@ const desktop = Effect.gen(function* () {
           )
             return;
           switch (action.value) {
+            case "start":
             case "restart":
-              return run(supervisor.start);
+              return run(connection.start);
             case "logs":
               return showLogs();
             case "reset":
               return run(reset);
             case "quit":
-              return stop();
+              return stop("recovery page");
           }
         };
+
+        const showsDashboard = (current: BrowserWindow) => {
+          const dashboard = origin();
+          if (current.isDestroyed() || dashboard === undefined) return false;
+          return URL.parse(current.webContents.getURL())?.origin === dashboard;
+        };
+        let update = Option.none<DesktopUpdate>();
+        const showUpdate = (current: BrowserWindow) => {
+          if (!showsDashboard(current)) return;
+          const script = desktopUpdateScript(Option.getOrUndefined(update));
+          run(
+            Effect.tryPromise(() => current.webContents.executeJavaScript(script)).pipe(
+              Effect.catch(() => Effect.logWarning("Desktop window could not show the update")),
+            ),
+          );
+        };
+        let menu: ((update: Option.Option<DesktopUpdate>) => Menu) | undefined;
+        const updater = yield* makeUpdater({
+          restart: after,
+          show: (next) => {
+            update = next;
+            if (window !== undefined) showUpdate(window);
+            if (menu !== undefined) installedApps.setBaseMenu(menu(update));
+          },
+        });
+        yield* closing("its updater");
 
         const followAppearance = () => {
           if (window !== undefined && !window.isDestroyed())
@@ -341,37 +608,48 @@ const desktop = Effect.gen(function* () {
         yield* Effect.addFinalizer(() =>
           Effect.sync(() => nativeTheme.removeListener("updated", followAppearance)),
         );
-        const createWindow = () => {
+        const createWindow = (bounds: Electron.Rectangle | undefined) => {
           if (window !== undefined && !window.isDestroyed()) {
             showView();
-            window.show();
-            window.focus();
-            return;
+            return window;
           }
-          const current = new BrowserWindow({
-            ...windowOptions,
-            backgroundColor: windowBackground(),
-          });
+          const adopted = early !== undefined && !early.isDestroyed() ? early : undefined;
+          const current = adopted ?? newWindow(browserSession);
+          if (adopted === undefined && bounds !== undefined) current.setBounds(bounds);
+          const shownEarly = adopted === undefined ? undefined : earlyPage;
+          early = undefined;
+          current.webContents.removeListener("will-navigate", stay);
           window = current;
           if (process.argv.includes("--devtools"))
             current.webContents.openDevTools({ mode: "detach" });
           current.once("ready-to-show", () => {
-            if (!current.isDestroyed()) current.show();
+            painted.add(current);
+            if (
+              !current.isDestroyed() &&
+              accounts.isActive("local") &&
+              !(atLogin && adopted !== undefined)
+            )
+              current.show();
           });
+          current.webContents.on("dom-ready", () => showUpdate(current));
           current.webContents.on("did-finish-load", () => {
             if (!current.isDestroyed() && origin() !== undefined)
               current.webContents.setBackgroundThrottling(true);
           });
           current.once("closed", () => {
             if (window === current) window = undefined;
-            // Closing the window before the server was ever ready ends the launch.
-            if (!everReady) stop();
+            if (!everReady && accounts.isActive("local")) stop("window closed before ready");
           });
           current.webContents.on("will-attach-webview", (event) => event.preventDefault());
           const navigate = (event: Electron.Event, url: string) => {
             if (isRecoveryLink(url)) {
               event.preventDefault();
               recover(current, url);
+              return;
+            }
+            if (url === desktopUpdateRestartUrl) {
+              event.preventDefault();
+              if (showsDashboard(current)) run(updater.install);
               return;
             }
             if (new URL(url).origin !== origin()) {
@@ -411,86 +689,125 @@ const desktop = Effect.gen(function* () {
               ),
             );
           });
-          load(current, viewUrl());
+          const url = viewUrl();
+          if (shownEarly !== undefined && shownEarly.url === url && !shownEarly.failed)
+            follow(current, url, shownEarly.loading);
+          else load(current, url);
+          return current;
         };
+        localWindow = () => (window === undefined || window.isDestroyed() ? undefined : window);
+        openLocal = createWindow;
         const allClosed = () => {
-          if (process.platform !== "darwin") stop();
+          if (process.platform !== "darwin") stop("last window closed");
         };
-        app.on("activate", createWindow);
-        app.on("second-instance", createWindow);
+        const showCurrent = () => accounts.showCurrent();
+        const secondInstance = (_event: Electron.Event, argv: ReadonlyArray<string>) => {
+          const links = appLinks(argv);
+          if (links.length === 0) return showCurrent();
+          for (const link of links) openLink(link);
+        };
+        app.on("activate", showCurrent);
+        app.on("second-instance", secondInstance);
         app.on("window-all-closed", allClosed);
         yield* Effect.addFinalizer(() =>
           Effect.sync(() => {
-            app.removeListener("activate", createWindow);
-            app.removeListener("second-instance", createWindow);
+            app.removeListener("activate", showCurrent);
+            app.removeListener("second-instance", secondInstance);
             app.removeListener("window-all-closed", allClosed);
             for (const current of BrowserWindow.getAllWindows()) current.destroy();
           }),
         );
-        const after = (
-          step: Effect.Effect<() => void, never, ChildProcessSpawner.ChildProcessSpawner>,
-        ) => {
-          Effect.runSync(Ref.set(afterStop, Option.some(step)));
-          stop();
-        };
-        const checkForUpdates = yield* makeUpdater((install) => after(Effect.succeed(install)));
+        yield* closing("its windows");
+
         const openBrowser = yield* makeOpenBrowserAction(browserSession, origin);
-        const changePort = yield* makePortAction({
-          directory,
-          current: () => {
-            const current = origin();
-            return current === undefined ? undefined : Number(new URL(current).port);
-          },
-          source,
-          parent: () => window,
-          restart: () => after(Effect.succeed(relaunch)),
-        });
-        const rotateKey = yield* makeRotateKeyAction(() =>
-          after(rotateAfterStop(backendEntry).pipe(Effect.as(relaunch))),
-        );
         const exportDiagnostics = yield* makeExportDiagnosticsAction({
           directory,
           origin,
-          source,
+          portSource: portSource(directory, environmentPort).pipe(Effect.provideContext(services)),
         });
-        Menu.setApplicationMenu(
-          Menu.buildFromTemplate([
-            ...(process.platform === "darwin" ? [{ role: "appMenu" as const }] : []),
-            {
-              label: "File",
-              submenu: [
-                { label: "Open in browser", click: () => run(openBrowser) },
-                { type: "separator" },
-                { label: "Server port…", click: () => run(changePort) },
-                { label: "Rotate local API key…", click: () => run(rotateKey) },
-                { type: "separator" },
-                { role: process.platform === "darwin" ? "close" : "quit" },
-              ],
+        const dataActions = yield* Effect.gen(function* () {
+          const changePort = yield* makePortAction({
+            directory,
+            platform: process.platform,
+            environment: environmentPort,
+            current: () => {
+              const current = origin();
+              return current === undefined ? undefined : Number(new URL(current).port);
             },
-            ...(app.isPackaged
-              ? [
-                  {
-                    label: "Updates",
-                    submenu: [{ label: "Check for updates…", click: () => run(checkForUpdates) }],
-                  },
-                ]
-              : []),
-            { role: "editMenu" },
-            { role: "viewMenu" },
-            { role: "windowMenu" },
-            {
-              role: "help",
-              submenu: [
-                { label: "Show diagnostics folder", click: () => void shell.openPath(diagnostics) },
-                { label: "Export diagnostics…", click: () => run(exportDiagnostics) },
-                { type: "separator" },
-                { label: "Reset Executor data…", click: () => run(reset) },
-              ],
-            },
-          ]),
-        );
-        createWindow();
-        yield* supervisor.start;
+            parent: activeWindow,
+            restart: () => run(connection.whileStopped(Effect.void).pipe(Effect.ignore)),
+          });
+          const rotate = connection
+            .whileStopped(
+              Effect.flatMap(runtime.program, ({ command, env }) =>
+                rotateKey({ command, env, directory }),
+              ),
+            )
+            .pipe(
+              Effect.catch((error) =>
+                Effect.succeed({
+                  rotated: false,
+                  message:
+                    Schema.is(ServiceFailed)(error) && error.reason === "directory-in-use"
+                      ? `${error.message} The API key was not changed.`
+                      : "Executor's background server did not stop. The API key was not changed.",
+                }),
+              ),
+              Effect.flatMap(announceRotation),
+            );
+          const rotateKeyAction = yield* makeRotateKeyAction(() => run(rotate));
+          return [
+            { type: "separator" as const },
+            { label: "Server port…", click: () => run(changePort) },
+            { label: "Rotate local API key…", click: () => run(rotateKeyAction) },
+          ];
+        });
+        menu = (current) =>
+          applicationMenu({
+            file: localRunning
+              ? [{ label: "Open in browser", click: () => run(openBrowser) }, ...dataActions]
+              : [],
+            updates: [
+              ...Option.toArray(Option.filter(current, ({ state }) => state === "ready")).map(
+                ({ version }) => ({
+                  label: `Restart to update (v${version})`,
+                  click: () => run(updater.install),
+                }),
+              ),
+              ...(app.isPackaged || updater.configured
+                ? [{ label: "Check for updates…", click: () => run(updater.check) }]
+                : []),
+            ],
+            help: [
+              { label: "Show diagnostics folder", click: () => void shell.openPath(diagnostics) },
+              { label: "Export diagnostics…", click: () => run(exportDiagnostics) },
+              ...(!localRunning
+                ? []
+                : [
+                    { type: "separator" as const },
+                    { label: "Reset Executor data…", click: () => run(reset) },
+                  ]),
+            ],
+          });
+        rebuildMenu = () => {
+          if (menu !== undefined) installedApps.setBaseMenu(menu(update));
+        };
+        rebuildMenu();
+        startLocal = () => {
+          localRunning = true;
+          rebuildMenu();
+          run(connection.start);
+        };
+        yield* accounts.launch({ hidden: atLogin });
+        openLink = handleLink;
+        for (const url of launchLinks.splice(0)) openLink(url);
+        if (atLogin) yield* hostedServers.prepared.pipe(Effect.andThen(installedApps.openAtLogin));
+        if (!accounts.isActive("local") && early !== undefined) {
+          const unused = early;
+          early = undefined;
+          if (!unused.isDestroyed()) unused.destroy();
+        }
+        if (localRunning) yield* connection.start;
         return yield* Effect.never;
       }),
       Deferred.await(quit),
@@ -498,7 +815,6 @@ const desktop = Effect.gen(function* () {
     return yield* Ref.get(afterStop);
   }).pipe(
     Effect.tapCause((cause) => Effect.logError("Desktop stopped", cause)),
-    // Said before the scope closes, while the diagnostics location is known.
     Effect.tapErrorTag("DesktopFailed", (error) =>
       error.stage === "renderer"
         ? Effect.sync(() =>
@@ -515,29 +831,25 @@ const desktop = Effect.gen(function* () {
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else
-  void Effect.runPromiseExit(
-    Effect.scoped(desktop).pipe(
-      // The step runs after the desktop scope closed, so the backend no longer holds its directory.
-      Effect.flatMap(Effect.transposeOption),
-      Effect.provide(NodeServices.layer),
-    ),
-  ).then((result) => {
-    if (Exit.isFailure(result)) {
-      const error = Cause.findErrorOption(result.cause);
-      const stage =
-        Option.isSome(error) && Schema.is(DesktopFailed)(error.value)
-          ? error.value.stage
-          : "configuration";
-      console.error(`Executor desktop failed at ${stage}.`);
-      // Server failures show the recovery page and a renderer crash loop has its own box.
-      if (stage !== "renderer")
-        dialog.showErrorBox(
-          "Executor could not continue",
-          app.isPackaged
-            ? "The Executor window stopped. Restart Executor Preview."
-            : "The Executor window stopped. Restart with bun run desktop:dev.",
-        );
-    }
-    if (Exit.isSuccess(result) && Option.isSome(result.value)) result.value.value();
-    else app.exit(Exit.isFailure(result) ? 1 : 0);
-  });
+  void Effect.runPromiseExit(Effect.scoped(desktop).pipe(Effect.provide(NodeServices.layer))).then(
+    (result) => {
+      quitting.closed(Exit.isFailure(result) ? "failure" : "success");
+      if (Exit.isFailure(result)) {
+        const error = Cause.findErrorOption(result.cause);
+        const stage =
+          Option.isSome(error) && Schema.is(DesktopFailed)(error.value)
+            ? error.value.stage
+            : "configuration";
+        console.error(`Executor desktop failed at ${stage}.`);
+        if (stage !== "renderer")
+          dialog.showErrorBox(
+            "Executor could not continue",
+            app.isPackaged
+              ? "The Executor window stopped. Restart Executor Preview."
+              : "The Executor window stopped. Restart with bun run desktop:dev.",
+          );
+      }
+      if (Exit.isSuccess(result) && Option.isSome(result.value)) result.value.value();
+      else app.exit(Exit.isFailure(result) ? 1 : 0);
+    },
+  );

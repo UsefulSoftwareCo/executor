@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/contracts/auth.ts b/apps/hosted/web/src/contracts/auth.ts
+index ef98d2f582..d19c0d5256 100644
+--- a/apps/hosted/web/src/contracts/auth.ts
++++ b/apps/hosted/web/src/contracts/auth.ts
+@@ -44,7 +44,7 @@ const authMessage = (code: string | undefined, status: number): string => {
+     return "More than one SSO connection uses this email domain. Contact your administrator for help signing in.";
+   if (status === 401) return "Authentication failed. Start sign-in again.";
+   if (status === 403)
+-    return "Access was denied. Check your invitation or contact an administrator.";
++    return "Sign-in failed. Try again.";
+   return "Something went wrong. Check your details and try again.";
+ };
+ 

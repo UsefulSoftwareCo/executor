@@ -1,0 +1,4 @@
+{
+  "fails": "completed",
+  "why": "Approve declines the scheduled run, so its call never writes the note; the saved page reads the same for both answers."
+}

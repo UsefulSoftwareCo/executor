@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the connection guard admits a name when any one of its addresses is public, a name that also resolves to a private address is admitted."
+}

@@ -1,0 +1,10 @@
+diff --git a/apps/hosted/self-host/scripts/workerd-pin.ts b/apps/hosted/self-host/scripts/workerd-pin.ts
+--- a/apps/hosted/self-host/scripts/workerd-pin.ts
++++ b/apps/hosted/self-host/scripts/workerd-pin.ts
+@@ -64,5 +64,5 @@
+       `${archivesVariable} names ${archives}, but ${file} cannot be read (${error.code ?? error.message}); fill it with \`node apps/hosted/self-host/scripts/fetch-workerd.ts ${archives}\`, or unset ${archivesVariable} to download it from ${workerdUrlOf(pin, asset)}`,
+     );
+   });
+-  return checkedWorkerdArchive(new Uint8Array(bytes), asset, file);
++  return new Uint8Array(bytes);
+ };

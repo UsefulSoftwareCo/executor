@@ -1,0 +1,15 @@
+diff --git a/ci/src/contracts/public-export.ts b/ci/src/contracts/public-export.ts
+index 4bd217c..59f778d 100644
+--- a/ci/src/contracts/public-export.ts
++++ b/ci/src/contracts/public-export.ts
+@@ -127,10 +127,6 @@ export const stampedVersions = (files: ExportStamp) => ({
+ });
+ 
+ export const privateDetails = [
+-  {
+-    what: "an account's workers.dev subdomain",
+-    pattern: /\b[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev\b/iu,
+-  },
+   { what: "a pages.dev project address", pattern: /\b[a-z0-9-]+\.pages\.dev\b/iu },
+   { what: "a tailnet address", pattern: /\b[a-z0-9-]+\.[a-z0-9-]+\.ts\.net\b/iu },
+   { what: "a home directory", pattern: /(?:\/home|\/Users)\/[a-z][a-z0-9_.-]*\//u },

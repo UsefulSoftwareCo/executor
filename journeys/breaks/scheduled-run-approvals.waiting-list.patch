@@ -1,0 +1,12 @@
+diff --git a/packages/ui/src/implementation/dashboard/approvals.tsx b/packages/ui/src/implementation/dashboard/approvals.tsx
+index 1e7aac5d70..39c9800e63 100644
+--- a/packages/ui/src/implementation/dashboard/approvals.tsx
++++ b/packages/ui/src/implementation/dashboard/approvals.tsx
+@@ -33,7 +33,6 @@ export function ApprovalsPage<E>({
+                   <div className="min-w-0">
+                     <p className="text-sm font-medium break-words">{item.app.name}</p>
+                     <p className="mt-1 text-xs text-muted-foreground">
+-                      {item.run.name}
+                       {item.run.expiresAt && (
+                         <>
+                           {" · Expires "}

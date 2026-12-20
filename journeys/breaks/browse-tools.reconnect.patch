@@ -1,0 +1,12 @@
+diff --git a/packages/ui/src/contracts/dashboard.ts b/packages/ui/src/contracts/dashboard.ts
+index 054a25f7e2..4b15476771 100644
+--- a/packages/ui/src/contracts/dashboard.ts
++++ b/packages/ui/src/contracts/dashboard.ts
+@@ -199,7 +199,6 @@ export function appToolReadiness<A extends AccountSummary>(
+   const rejected = selected.filter(
+     (account) => currentAccountCheck(account, app.id)?.status === "credentials_rejected",
+   );
+-  if (rejected.length > 0) return { state: "rejected", accounts: rejected };
+   const warnings = selected.flatMap((account): AccountCheckWarning<A>[] => {
+     const status = currentAccountCheck(account, app.id)?.status;
+     return status === undefined || status === "healthy" || status === "credentials_rejected"

@@ -1,0 +1,11 @@
+diff --git a/lab/src/implementation/journey-failure.ts b/lab/src/implementation/journey-failure.ts
+--- a/lab/src/implementation/journey-failure.ts
++++ b/lab/src/implementation/journey-failure.ts
+@@ -14,7 +14,6 @@
+   kills: MemoryKills = { count: 0, lines: [] },
+ ): { readonly failure: Failure; readonly detail: string } => {
+   const causes = [
+-    ...(kills.count === 0 ? [] : [memoryKilledDetail(kills)]),
+     ...(aborted.length === 0 ? [] : [networkChangedDetail(aborted)]),
+   ];
+   if (causes.length === 0 || (surfaced.kind === "environment" && kills.count === 0))

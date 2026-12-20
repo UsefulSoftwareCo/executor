@@ -1,0 +1,7 @@
+- 'menu "Account: <member>"':
+  - text: <member>
+  - separator
+  - menuitem "Add account"
+  - separator
+  - menuitem "Account settings"
+  - menuitem "Sign out"

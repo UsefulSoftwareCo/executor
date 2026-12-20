@@ -1,0 +1,4 @@
+{
+  "fails": "refused",
+  "why": "Every member may create groups, not only owners and admins."
+}

@@ -1,0 +1,11 @@
+diff --git a/apps/local/server/src/implementation/pair.ts b/apps/local/server/src/implementation/pair.ts
+index cda993d562..7aa5a8932c 100644
+--- a/apps/local/server/src/implementation/pair.ts
++++ b/apps/local/server/src/implementation/pair.ts
+@@ -132,5 +132,5 @@ export const pair = Effect.gen(function* () {
+         }
+       : yield* new PairFailed({ reason: "no-server", directory, keys: "registered" });
+   const link = yield* pairingLink(target);
+-  yield* Console.log(Redacted.value(link.url));
++  yield* Console.log(new URL(Redacted.value(link.url)).origin);
+ });

@@ -1,0 +1,53 @@
+import type { TestFile } from "@executor-js/test-policy";
+
+export default {
+  id: "mcp-tool-surface",
+  kind: "invariant",
+  tests: {
+    "legacy-surface-unchanged": {
+      title:
+        "legacy mode, an executor-cli client under optimized, a grant without its own apps and an unreadable app list keep the five or six generic tools with their descriptions and the host's instructions",
+      invariant: "mcp-tool-surface-legacy-unchanged",
+    },
+    "tools-follow-mode-and-client": {
+      title:
+        "per-app and optimized list one router per app (with executor-cli staying legacy), all-tools pages every tool directly with the generic tools on the first page, with safe unique names, surfaced tools first, search and call indexing connected apps, and descriptors projected for the negotiated protocol",
+      invariant: "mcp-tool-surface-follows-mode-and-client",
+    },
+    "instructions-lead-with-connected-apps": {
+      title:
+        "dynamic instructions open with one line of at most 245 characters naming the connected app slugs, never a heading, stay within 3,500 characters, and match on server/discover",
+      invariant: "mcp-tool-surface-instructions-first-line",
+    },
+    "surface-tools-call-through-call": {
+      title:
+        "calling a router with no operation searches its app, explicit operations (including list) and direct tools run through call with approval and resume and the generic call tool's result, and tools the surface does not show are not found",
+      invariant: "mcp-tool-surface-calls-through-call",
+    },
+    "surface-tools-call-without-session": {
+      title:
+        "a sessionless MCP 2026-07-28 tools/call to a router or direct tool runs it under its own Mcp-Name header, and a header naming another tool is still refused as a mismatch",
+      invariant: "mcp-tool-surface-calls-without-session",
+    },
+    "surface-approvals-follow-mode": {
+      title:
+        "a router operation or direct tool that needs approval completes at once in automatic mode, pauses with an approval link that resumes once answered in browser mode, and in native mode completes on the client's approval and asks the client for input through elicitation",
+      invariant: "mcp-tool-surface-approvals-follow-mode",
+    },
+    "surface-reads-bounded": {
+      title:
+        "initialize, tools/list and tools/call read the backend no more often for a fixed grant in every mode and client than the surface did before it moved onto effect's tool source",
+      invariant: "mcp-tool-surface-reads-bounded",
+    },
+    "surface-reads-in-flight-bounded": {
+      title:
+        "a JSON-RPC batch of tools/list requests never has more than eight catalog reads in flight at once, however many lists and apps it holds",
+      invariant: "mcp-tool-surface-reads-in-flight-bounded",
+    },
+    "surface-follows-grant": {
+      title:
+        "two grants on one server see only their own apps in tools, instructions and calls, and a revoked app's tool stops answering",
+      invariant: "mcp-tool-surface-follows-grant",
+    },
+  },
+} as const satisfies TestFile;

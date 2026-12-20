@@ -1,4 +1,3 @@
-/** Effect-native source generators. The host owns catalog lookup, auth discovery and deployment. */
 export { TemplateError, TemplateErrorCode } from "./contracts/templates.ts";
 export {
   generateMcpSource,
@@ -9,6 +8,7 @@ export { graphqlAppSource, openapiAppSource } from "./implementation/protocol-ap
 export type {
   CredentialPlacement,
   GeneratedAuthMethod,
+  GeneratedFixedAccount,
   GeneratedHealthCheck,
   GeneratedToolRules,
   ProtocolAppOptions,

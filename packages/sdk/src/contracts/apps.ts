@@ -1,13 +1,14 @@
 import { UserFacingError, type ErrorPresentation } from "@executor-js/utils/user-facing-error";
 import { ApiError } from "@executor-js/utils/api-error";
+import { withLegacyKeys } from "@executor-js/utils/legacy-keys";
 import { DeclaredRequirements } from "apps/contracts";
 import { AppSlug } from "./app-slug.ts";
-export { AppSlug, appSlug } from "./app-slug.ts";
+export { AppSlug, appSlug, appSlugFits } from "./app-slug.ts";
 /** Apps own deployed code and declared requirements. Callers choose accounts for each operation. */
 import { Effect, Schema } from "effect";
 import { StorageError } from "./shared.ts";
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
-import { AccountId, AppCodeId, AppId, DeploymentId, OwnerId, ProviderId } from "./shared.ts";
+import { AccountId, AppCodeId, AppId, VersionId, OwnerId, ProviderId } from "./shared.ts";
 import {
   AccountFieldsInput,
   AccountFieldsInvalid,
@@ -23,16 +24,17 @@ import {
   SourceSnapshot,
 } from "./source.ts";
 import { PublicationReference, RegistryError } from "./registry.ts";
+import { MarkdownUnavailable } from "./markdown.ts";
 import {
-  AppDeploymentChanged,
-  Deployment,
-  DeploymentMetadata,
-  DeploymentBuildFailed,
+  AppVersionChanged,
+  Version,
+  VersionMetadata,
+  VersionBuildFailed,
   BuildMemoryExceeded,
-  DeploymentNotFound,
-  DeploymentSummary,
+  VersionNotFound,
+  VersionSummary,
   SourceFiles,
-} from "./deployment.ts";
+} from "./version.ts";
 
 /**
  * Whose accounts fill a requirement. An `app` requirement is filled by the app links, which the
@@ -47,12 +49,12 @@ export type AccountScope = typeof AccountScope.Type;
  * and before the dynamic factory runs. Provider metadata is data, not JS code.
  */
 export const AccountRequirement = Schema.Struct({
-  /** Recorded at deploy. Deployments saved before scopes declared only user requirements. */
+  /** Recorded at deploy. Versions saved before scopes declared only user requirements. */
   scope: AccountScope.pipe(Schema.withDecodingDefaultKey(Effect.succeed("user" as const))),
   provider: ProviderId,
   definition: ProviderDefinition,
   cardinality: Schema.Literals(["one", "many"]),
-  /** This deployment's provider defines an account check for the slot. */
+  /** This version's provider defines an account check for the slot. */
   health: Schema.optionalKey(Schema.Literal(true)),
 });
 
@@ -77,12 +79,12 @@ export type AppRequirements = typeof AppRequirements.Type;
 export const ownsDatabase = (requirements: Pick<AppRequirements, "database" | "sql">) =>
   requirements.sql === true || requirements.database !== undefined;
 
-/** A retained deployment's build metadata and the requirements its code declares. */
-export const RetainedDeployment = Schema.Struct({
-  ...DeploymentMetadata.fields,
+/** A retained version's build metadata and the requirements its code declares. */
+export const RetainedVersion = Schema.Struct({
+  ...VersionMetadata.fields,
   requirements: AppRequirements,
 });
-export type RetainedDeployment = typeof RetainedDeployment.Type;
+export type RetainedVersion = typeof RetainedVersion.Type;
 
 /**
  * Requirement name -> one account ID for a plain requirement, or account IDs for many(). The
@@ -148,11 +150,29 @@ export const sameAccounts = (left: AppAccounts, right: AppAccounts) => {
 /** AppAccounts in a GET query: JSON text, so an empty requirement survives as []. */
 export const AppAccountsQuery = Schema.optional(Schema.fromJsonString(AppAccounts));
 
-/** Display names are nonblank and bounded; they do not replace stable app identities. */
+/** Control characters and line or paragraph separators. */
+const breaks = "\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029";
+/** Spaces that are not line breaks. */
+const blanks = " \\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000";
+/** Format characters, which render as nothing, such as zero-width spaces and joiners. */
+const invisible =
+  "\\u00AD\\u0600-\\u0605\\u061C\\u06DD\\u070F\\u0890\\u0891\\u08E2\\u180E\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2064\\u2066-\\u206F\\uFEFF\\uFFF9-\\uFFFB";
+/** Blanks and invisible characters, then a visible one, then anything on the same line. */
+const oneVisibleLine = new RegExp(
+  `^[${blanks}${invisible}]*[^${breaks}${blanks}${invisible}][^${breaks}]*$`,
+  "u",
+);
+
+/**
+ * Display names are one bounded line with a visible character; they do not replace stable app
+ * identities. Control characters are refused because storage cannot hold NUL, and names made only
+ * of invisible characters would list as blank. Names already stored are read with `NonEmptyString`,
+ * so this only narrows what new writes accept.
+ */
 export const AppName = Schema.String.check(
   Schema.isMinLength(1),
   Schema.isMaxLength(120),
-  Schema.isPattern(/\S/u),
+  Schema.isPattern(oneVisibleLine),
 );
 
 /** Informational origin captured when a copy is made. It never grants access or drives updates. */
@@ -169,30 +189,248 @@ export const AppCopySnapshot = Schema.Struct({
   activation: Schema.Literals(["deploy", "save"]),
 });
 export type AppCopySnapshot = typeof AppCopySnapshot.Type;
-/** One independent app, its source repository and optional active deployment. */
-export const App = Schema.Struct({
+/**
+ * The accounts an app built with apps 2 or later declares, read from its active version where the
+ * answer is made. Absent for an app of today's format. Such an app keeps its links outside
+ * `requirements.accounts`, which stays empty for it: a person links them on the app's Accounts page,
+ * and a tool that needs an unlinked account says so when it is called.
+ */
+export const DeclaredAccounts = Schema.Struct({
+  declared: Schema.Array(
+    Schema.Struct({
+      name: Schema.NonEmptyString,
+      scope: AccountScope,
+      provider: ProviderId,
+      definition: ProviderDefinition,
+      /** The provider declares how Executor reads who an account is. */
+      profile: Schema.Boolean,
+    }),
+  ),
+  /** The app's Accounts page, where a person links them. */
+  url: Schema.NullOr(Schema.String),
+}).annotate({ identifier: "DeclaredAccounts" });
+export type DeclaredAccounts = typeof DeclaredAccounts.Type;
+
+/** One account an app needs, read the same way for both formats. */
+export interface AccountNeed {
+  readonly name: string;
+  readonly scope: AccountScope;
+  readonly provider: ProviderId;
+  readonly definition: typeof ProviderDefinition.Type;
+  readonly cardinality: "one" | "many";
+  /** The provider declares how Executor checks an account. */
+  readonly health: boolean;
+}
+
+/**
+ * The accounts an app needs. For an app of today's format these are its `requirements.accounts`,
+ * unchanged; for an app built with apps 2 or later they are its declared `accounts`, which keep
+ * their links outside today's link tables. It only reads, and never fills `requirements.accounts`.
+ */
+export const accountNeeds = (app: {
+  readonly requirements: { readonly accounts: Readonly<Record<string, AccountRequirement>> };
+  readonly accounts?: DeclaredAccounts | undefined;
+}): ReadonlyArray<AccountNeed> =>
+  app.accounts === undefined
+    ? Object.entries(app.requirements.accounts).map(([name, requirement]) => ({
+        name,
+        scope: requirement.scope,
+        provider: requirement.provider,
+        definition: requirement.definition,
+        cardinality: requirement.cardinality,
+        health: requirement.health === true,
+      }))
+    : app.accounts.declared.map((declared) => ({
+        name: declared.name,
+        scope: declared.scope,
+        provider: declared.provider,
+        definition: declared.definition,
+        cardinality: "one" as const,
+        health: declared.profile,
+      }));
+
+/** Whether an app was built with apps 2 or later, whose accounts are linked on its own Accounts page. */
+export const hasDeclaredAccounts = (app: { readonly accounts?: DeclaredAccounts | undefined }) =>
+  app.accounts !== undefined;
+
+/** The fields that say what is active for an app, in either format. */
+export interface ActiveFields {
+  readonly activeVersion: string | null;
+  readonly hostDeployment?: string | undefined;
+}
+
+/**
+ * What is active for an app: for an app of today's format its active version; for an app built
+ * with apps 2 or later its app host's active deployment, named in `hostDeployment`, as it has no
+ * active version. Undefined while nothing is deployed. Read this instead of either field by hand.
+ */
+export const activeOf = (
+  app: ActiveFields,
+):
+  | { readonly format: "today"; readonly id: string }
+  | { readonly format: "apps-host"; readonly id: string }
+  | undefined =>
+  app.hostDeployment !== undefined
+    ? { format: "apps-host", id: app.hostDeployment }
+    : app.activeVersion !== null
+      ? { format: "today", id: app.activeVersion }
+      : undefined;
+
+/** Whether an app has something deployed, in either format. */
+export const isDeployed = (app: ActiveFields) => activeOf(app) !== undefined;
+
+/** Whether an app is a deployed app built with apps 2 or later, which an app host serves. */
+export const isNewFormat = (app: ActiveFields) => activeOf(app)?.format === "apps-host";
+
+/**
+ * The id of what is active for an app, or null while nothing is deployed: today's active version,
+ * or the app host's active deployment, which the routes that take a version accept for such an app.
+ * A read that decides whether a call or a listing takes today's path must be of an app without
+ * `hostDeployment`, such as `apps.get` or the plain list discovery reads: given an app that names
+ * one, today's path accepts it, and a new-format call would run as today's instead of on its host.
+ */
+export const activeId = (app: ActiveFields): VersionId | null =>
+  (activeOf(app)?.id ?? null) as VersionId | null;
+
+/** The fields of an app, before its wire encoding. */
+export const AppFields = Schema.Struct({
   id: AppId,
   slug: AppSlug,
   code: AppCodeId,
   repository: Schema.NullOr(AppCodeId),
   owner: OwnerId,
   name: Schema.NonEmptyString,
-  activeDeployment: Schema.NullOr(DeploymentId),
+  activeVersion: Schema.NullOr(VersionId),
   copiedFrom: Schema.NullOr(AppCopyOrigin),
   requirements: AppRequirements,
+  accounts: Schema.optionalKey(DeclaredAccounts),
+  /**
+   * The active deployment of an app built with apps 2 or later, which an app host serves. Such an
+   * app has no active version; an app of today's format has no `hostDeployment`.
+   */
+  hostDeployment: Schema.optionalKey(Schema.String),
   createdAt: Schema.Date,
 });
+/**
+ * One independent app, its source repository and optional active version. Callers written before
+ * versions were named read `activeDeployment`.
+ */
+export const App = AppFields.pipe(withLegacyKeys({ activeVersion: "activeDeployment" }));
 
 export type App = typeof App.Type;
 
-/** Operations that just deployed code can return a non-null active deployment. */
-export const DeployedApp = App.mapFields((fields) => ({
+/** An activated app, with what the activation should tell its caller, such as migrations kept. */
+export const ActivatedApp = Schema.Struct({
+  ...AppFields.fields,
+  warnings: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ code: Schema.String, message: Schema.String })),
+  ),
+}).pipe(withLegacyKeys({ activeVersion: "activeDeployment" }));
+
+/**
+ * An app as `apps.get` and the plain list read it, and as today's call path takes it: it never
+ * names an app host's deployment. An app the dashboard's or the API's described list shows may
+ * carry `hostDeployment`; the compiler refuses one here, so such an app never reaches today's path.
+ */
+export type PlainApp = Omit<App, "hostDeployment"> & { readonly hostDeployment?: never };
+
+const DeployedAppFields = AppFields.mapFields((fields) => ({
   ...fields,
-  activeDeployment: DeploymentId,
+  activeVersion: VersionId,
 }));
+/** Operations that just deployed code can return a non-null active version. */
+export const DeployedApp = DeployedAppFields.pipe(
+  withLegacyKeys({ activeVersion: "activeDeployment" }),
+);
 export type DeployedApp = typeof DeployedApp.Type;
 
-/** Deploy complete files or read an existing commit; deployment never edits Git. */
+/**
+ * An app's own address and whether it answers yet. `pending` while the host is still preparing the
+ * address (on Cloud, the organisation's DNS record and certificate), `failed` when it could not, with
+ * a `reason` and a `message` saying what to do.
+ */
+export const AppAddress = Schema.Struct({
+  url: Schema.String,
+  status: Schema.Literals(["ready", "pending", "failed"]).annotate({
+    description:
+      "ready: the address answers. pending: it is being prepared; wait for ready before sending anyone there. The address can start answering before its status says ready, so ready is the certain moment, not the earliest. failed: see reason and message.",
+  }),
+  reason: Schema.optionalKey(Schema.Literals(["too_long", "certificate"])),
+  message: Schema.optionalKey(Schema.String),
+});
+export type AppAddress = typeof AppAddress.Type;
+
+/** The settings an app built with apps 2 or later declares, as its deploy answers them: never a value. */
+export const DeploySettings = Schema.Array(
+  Schema.Struct({
+    name: Schema.String,
+    secret: Schema.Boolean,
+    set: Schema.Boolean,
+  }),
+).annotate({
+  description:
+    "The settings the app declares: each one's name, whether it is a secret, and whether it has a value yet (one a person set, the app's default, or one Executor generates). Never a value. A person sets them on the app's Settings page; empty when the app declares none.",
+});
+
+/** What a deploy of a version of an app built with apps 2 or later says beyond the app, on every way of deploying it. */
+export const NewFormatDeployFacts = {
+  address: Schema.optionalKey(AppAddress),
+  publicPaths: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description:
+        "The paths of the app's address that anyone can reach without signing in, as the app declares them (Access.declare({ public })). Empty when nothing is public.",
+    }),
+  ),
+  settings: Schema.optionalKey(DeploySettings),
+  warnings: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ code: Schema.String, message: Schema.String })),
+  ),
+  accountChanges: Schema.optionalKey(
+    Schema.Struct({
+      required: Schema.Array(Schema.String),
+      noLongerRequired: Schema.Array(Schema.String),
+      needsReconnection: Schema.Array(Schema.String).annotate({
+        description:
+          "The accounts (`name (scope)`) whose existing links now need linking again: the new version asks for a scope a link was neither granted nor asked for, or signs in somewhere else.",
+      }),
+    }),
+  ),
+  accountHooks: Schema.optionalKey(
+    Schema.Struct({ onLink: Schema.Number, onUnlink: Schema.Number }),
+  ),
+};
+
+/** The new-format facts of a deploy's answer, or none for an app in today's format (whose deploys never set `accountChanges`). */
+export const newFormatDeployFacts = (deployed: {
+  readonly warnings?: ReadonlyArray<{ readonly code: string; readonly message: string }>;
+  readonly accountChanges?: {
+    readonly required: ReadonlyArray<string>;
+    readonly noLongerRequired: ReadonlyArray<string>;
+    readonly needsReconnection: ReadonlyArray<string>;
+  };
+  readonly accountHooks?: { readonly onLink: number; readonly onUnlink: number };
+  readonly address?: AppAddress;
+  readonly publicPaths?: ReadonlyArray<string>;
+  readonly settings?: typeof DeploySettings.Type;
+}) =>
+  deployed.accountChanges === undefined
+    ? {}
+    : {
+        ...(deployed.address === undefined ? {} : { address: deployed.address }),
+        ...(deployed.warnings === undefined ? {} : { warnings: deployed.warnings }),
+        accountChanges: deployed.accountChanges,
+        ...(deployed.accountHooks === undefined ? {} : { accountHooks: deployed.accountHooks }),
+        ...(deployed.publicPaths === undefined ? {} : { publicPaths: deployed.publicPaths }),
+        ...(deployed.settings === undefined ? {} : { settings: deployed.settings }),
+      };
+
+/** A deployed app with the new-format deploy facts beside its fields, for answers whose shape is the app itself. */
+export const DeployedAppWithFacts = DeployedAppFields.mapFields((fields) => ({
+  ...fields,
+  ...NewFormatDeployFacts,
+})).pipe(withLegacyKeys({ activeVersion: "activeDeployment" }));
+
+/** Deploy complete files or read an existing commit; deploying never edits Git. */
 export const DeployAppInput = Schema.Union([
   Schema.Struct({
     owner: OwnerId,
@@ -235,19 +473,157 @@ export const AppNotFound = UserFacingError.define({
 /** Parsed AppNotFound failure. */
 export type AppNotFound = typeof AppNotFound.Type;
 
-/** An undeployed app has source but no active executable deployment. */
+/** An undeployed app has source but no active executable version. */
 export const AppNotDeployed = UserFacingError.define({
   tag: "AppNotDeployed",
   status: 409,
   fields: { app: AppId },
   title: "This app is not deployed",
-  description: "The app has no active deployment to load.",
+  description: "The app has no active version to load.",
   recovery: {
     action: "Open Source and deploy the app before using its tools or accounts.",
     instructions:
-      "Check the current app’s source and deployment status. Resolve any build errors and deploy the intended source through the supported app flow. Verify tool discovery after deployment.",
+      "Check the current app’s source and active version. Resolve any build errors and deploy the intended source through the supported app flow. Verify tool discovery after deploying.",
   },
 });
+/**
+ * The host that builds and runs apps did not answer this deploy, or answered with an error of its
+ * own. Nothing was activated; repeating the deploy can succeed. `reason` says which request
+ * failed, how long it waited and what came back.
+ */
+export const newFormatDeployEndsOpenCalls =
+  "For an app built with apps 2 or later, a deploy ends the app's calls still open 5 seconds after it starts. On Executor Cloud a plain HTTP client then sees such a response's body end early with no error, so a long stream should send its own end marker.";
+
+const deployPath = /\/apps(?:\/\{app\})?\/deploy$/u;
+
+/**
+ * An API document with new-format apps on: each deploy operation's description also says what a
+ * deploy does to a new-format app's open calls. With them off, the document is left as it is, so
+ * the deploy tool says nothing about a format that is off.
+ */
+export const withNewFormatDeployNote = <
+  D extends { readonly paths: Record<string, Record<string, unknown>> },
+>(
+  document: D,
+): D => ({
+  ...document,
+  paths: Object.fromEntries(
+    Object.entries(document.paths).map(([path, item]) => {
+      const post = item.post as { readonly description?: string } | undefined;
+      if (!deployPath.test(path) || post === undefined) return [path, item];
+      const description =
+        post.description === undefined
+          ? newFormatDeployEndsOpenCalls
+          : `${post.description} ${newFormatDeployEndsOpenCalls}`;
+      return [path, { ...item, post: { ...post, description } }];
+    }),
+  ),
+});
+
+type DocumentedSchema = {
+  readonly $ref?: string;
+  readonly anyOf?: ReadonlyArray<DocumentedSchema>;
+};
+type DocumentedResponse = {
+  readonly description?: string;
+  readonly content?: Record<string, { readonly schema?: DocumentedSchema }>;
+};
+
+export const withoutAnswers = <
+  D extends {
+    readonly paths: Record<string, Record<string, unknown>>;
+    readonly components?: { readonly schemas?: Record<string, unknown> };
+  },
+>(
+  document: D,
+  tags: ReadonlyArray<string>,
+): D => {
+  const schemas = document.components?.schemas ?? {};
+  const refs = new Set(tags.map((tag) => `#/components/schemas/${tag}Encoded`));
+  const descriptionOf = (schema: DocumentedSchema) =>
+    (
+      schemas[(schema.$ref ?? "").replace("#/components/schemas/", "")] as
+        | { readonly description?: string }
+        | undefined
+    )?.description;
+  const response = (answer: DocumentedResponse): DocumentedResponse | undefined => {
+    const json = answer.content?.["application/json"];
+    const schema = json?.schema;
+    if (schema === undefined) return answer;
+    if (schema.$ref !== undefined) return refs.has(schema.$ref) ? undefined : answer;
+    if (schema.anyOf === undefined) return answer;
+    const kept = schema.anyOf.filter((entry) => entry.$ref === undefined || !refs.has(entry.$ref));
+    if (kept.length === schema.anyOf.length) return answer;
+    if (kept.length === 0) return undefined;
+    const removed = new Set(
+      schema.anyOf
+        .filter((entry) => entry.$ref !== undefined && refs.has(entry.$ref))
+        .map(descriptionOf),
+    );
+    const description = answer.description
+      ?.split(" | ")
+      .filter((part) => !removed.has(part))
+      .join(" | ");
+    const only = kept.length === 1 ? kept[0]! : { ...schema, anyOf: kept };
+    return {
+      ...answer,
+      ...(description === undefined ? {} : { description }),
+      content: { ...answer.content, "application/json": { ...json, schema: only } },
+    };
+  };
+  const paths = Object.fromEntries(
+    Object.entries(document.paths).map(([path, item]) => [
+      path,
+      Object.fromEntries(
+        Object.entries(item).map(([method, operation]) => {
+          const answers = (operation as { readonly responses?: Record<string, DocumentedResponse> })
+            .responses;
+          if (answers === undefined) return [method, operation];
+          const responses = Object.fromEntries(
+            Object.entries(answers).flatMap(([status, answer]) => {
+              const kept = response(answer);
+              return kept === undefined ? [] : [[status, kept]];
+            }),
+          );
+          return [method, { ...(operation as object), responses }];
+        }),
+      ),
+    ]),
+  );
+  const referenced = JSON.stringify(paths);
+  const keptSchemas = Object.fromEntries(
+    Object.entries(schemas).filter(
+      ([name]) =>
+        !tags.some((tag) => `${tag}Encoded` === name) ||
+        referenced.includes(`"#/components/schemas/${name}"`),
+    ),
+  );
+  return {
+    ...document,
+    paths,
+    ...(document.components === undefined
+      ? {}
+      : { components: { ...document.components, schemas: keptSchemas } }),
+  };
+};
+
+export const AppHostUnavailable = UserFacingError.define({
+  tag: "AppHostUnavailable",
+  status: 503,
+  title: "App host unavailable",
+  description:
+    "Executor's app host did not finish this deploy, so the new version was not activated. The reason says which step failed, what came back, and whether the new version's migrations had already changed the app's database. Only a deploy of an app built with apps 2 or later reaches the app host, so only such a deploy answers this.",
+  fields: { reason: Schema.String },
+  recovery: {
+    action: "Try the deploy again in a moment.",
+    instructions:
+      "The app host that builds and runs apps did not answer, or failed on its own side. The app's source was not judged and may be fine. Repeat the same deploy once. If it fails again with the same reason, report it as an Executor problem with that reason.",
+  },
+  retryable: true,
+  agentFixable: false,
+});
+export type AppHostUnavailable = typeof AppHostUnavailable.Type;
+
 /** Parsed undeployed-app failure. */
 export type AppNotDeployed = typeof AppNotDeployed.Type;
 
@@ -295,15 +671,13 @@ export const AccountSelectionInvalid = UserFacingError.define({
     ]),
   },
   recorded: ({ reason }) => `Account selection does not match the app's requirements: ${reason}`,
-  // Every reason except unknown_slot names a slot the app's current deployment declares, so the
-  // slot is the app's own requirement name, not a value the caller chose.
   presentation: ({ slot, reason }) =>
     (
       ({
         unknown_slot: {
           title: "Account requirement not found",
           description:
-            "The app’s current deployment doesn’t declare the account requirement that was selected.",
+            "The app’s current version doesn’t declare the account requirement that was selected.",
           recovery: {
             action: "Open Accounts and choose accounts for the requirements this app declares now.",
             instructions:
@@ -360,7 +734,7 @@ export type AccountSelectionInvalid = typeof AccountSelectionInvalid.Type;
 export const AccountRequired = UserFacingError.define({
   tag: "AccountRequired",
   status: 409,
-  fields: { app: AppId, deployment: DeploymentId, slot: Schema.String, scope: AccountScope },
+  fields: { app: AppId, version: VersionId, slot: Schema.String, scope: AccountScope },
   presentation: ({ slot, scope }) =>
     scope === "app"
       ? {
@@ -419,6 +793,26 @@ export const AppWebhooksActive = ApiError.define({
 });
 export type AppWebhooksActive = typeof AppWebhooksActive.Type;
 
+/** An organisation has made as many deploys this hour as the host allows; failed builds count. */
+export const DeployLimitReached = ApiError.define({
+  tag: "DeployLimitReached",
+  status: 429,
+  fields: { owner: OwnerId, retryAfterSeconds: Schema.Number },
+  message:
+    "This organisation has deployed as often this hour as this Executor allows. Deploy again after retryAfterSeconds.",
+});
+export type DeployLimitReached = typeof DeployLimitReached.Type;
+
+/** With new-format apps switched off, an app deployed while they were on cannot be deleted. */
+export const NewFormatAppsOff = ApiError.define({
+  tag: "NewFormatAppsOff",
+  status: 409,
+  fields: { app: AppId },
+  message:
+    "New-format apps are switched off on this Executor, and this app was deployed while they were on. An administrator turns them on with EXECUTOR_APPS_PLATFORM=true; delete it then.",
+});
+export type NewFormatAppsOff = typeof NewFormatAppsOff.Type;
+
 /** A configured app owns active runs and cannot disappear while they execute. */
 export const AppWorkflowsActive = ApiError.define({
   tag: "AppWorkflowsActive",
@@ -456,7 +850,6 @@ export const AppInputs = {
   revision: Schema.Struct({ app: AppId, owner: Schema.optional(OwnerId), commit: SourceCommit }),
   deploy: DeployAppInput,
   get: Schema.Struct({ app: AppId, owner: Schema.optional(OwnerId) }),
-  // Omitted IDs select all apps for the owner; an empty list selects none.
   list: Schema.Struct({
     owner: Schema.optional(OwnerId),
     ids: Schema.optional(Schema.Array(AppId)),
@@ -465,9 +858,9 @@ export const AppInputs = {
   }),
   activate: Schema.Struct({
     app: AppId,
-    deployment: DeploymentId,
+    version: VersionId,
     owner: Schema.optional(OwnerId),
-    expectedDeployment: Schema.optional(Schema.NullOr(DeploymentId)),
+    expectedVersion: Schema.optional(Schema.NullOr(VersionId)),
   }),
   rename: Schema.Struct({
     app: AppId,
@@ -477,20 +870,46 @@ export const AppInputs = {
   source: Schema.Struct({
     app: AppId,
     owner: Schema.optional(OwnerId),
-    deploymentOwner: Schema.optional(OwnerId),
-    deployment: Schema.optional(DeploymentId),
+    versionOwner: Schema.optional(OwnerId),
+    version: Schema.optional(VersionId),
   }),
-  // `deploymentOwner` is separate from `owner`: owner selects the configured app.
-  deployments: Schema.Struct({
+  versions: Schema.Struct({
     app: AppId,
     owner: Schema.optional(OwnerId),
-    deploymentOwner: Schema.optional(OwnerId),
+    versionOwner: Schema.optional(OwnerId),
   }),
 };
 const appParams = { app: AppInputs.get.fields.app };
 const ownerQuery = { owner: AppInputs.get.fields.owner };
+const versionQuery = Schema.Struct({
+  owner: AppInputs.source.fields.owner,
+  versionOwner: AppInputs.source.fields.versionOwner,
+  version: AppInputs.source.fields.version,
+}).pipe(withLegacyKeys({ versionOwner: "deploymentOwner", version: "deployment" }));
+const versionsQuery = Schema.Struct({
+  owner: AppInputs.versions.fields.owner,
+  versionOwner: AppInputs.versions.fields.versionOwner,
+}).pipe(withLegacyKeys({ versionOwner: "deploymentOwner" }));
+const versionsOptions = {
+  params: appParams,
+  query: versionsQuery,
+  success: Schema.Array(VersionSummary),
+  error: [StorageError, AppNotFound],
+};
+const versionOptions = {
+  params: appParams,
+  query: versionQuery,
+  success: RetainedVersion,
+  error: [StorageError, AppNotFound, AppNotDeployed, VersionNotFound],
+};
 
-/** Creation and deployment share a build pipeline; copies own independent source. */
+/**
+ * Former paths of the version endpoints. Served beside them for callers written before versions
+ * were named, and left out of the Executor interface.
+ */
+export const LegacyVersionEndpoints = ["deployments", "deployment"] as const;
+
+/** Creating and deploying share a build pipeline; copies own independent source. */
 export const AppsGroup = HttpApiGroup.make("apps")
   .add(
     HttpApiEndpoint.post("checkCredentials", "/v1/apps/:app/credential-checks", {
@@ -556,22 +975,61 @@ export const AppsGroup = HttpApiGroup.make("apps")
         AppNotFound,
         AppNameTaken,
         AppSlugTaken,
-        DeploymentNotFound,
+        VersionNotFound,
         AppNotDeployed,
-        DeploymentBuildFailed,
+        VersionBuildFailed,
         BuildMemoryExceeded,
+        MarkdownUnavailable,
+        AppHostUnavailable,
+        DeployLimitReached,
         AccountNotFound,
         AccountSelectionInvalid,
       ],
     }),
     HttpApiEndpoint.post("deploy", "/v1/apps/deploy", {
       payload: AppInputs.deploy,
-      success: Schema.Struct({ app: DeployedApp, deployment: DeploymentMetadata }),
+      success: Schema.Struct({
+        app: DeployedApp,
+        version: VersionMetadata,
+        /** For an app built with apps 2 or later: its own address, and whether it answers yet. */
+        address: Schema.optionalKey(AppAddress),
+        /** For an app built with apps 2 or later: the paths anyone can reach without signing in. */
+        publicPaths: Schema.optionalKey(
+          Schema.Array(Schema.String).annotate({
+            description:
+              "The paths of the app's address that anyone can reach without signing in, as the app declares them (Access.declare({ public })). Empty when nothing is public.",
+          }),
+        ),
+        /** For an app built with apps 2 or later: the settings it declares, never a value. */
+        settings: Schema.optionalKey(DeploySettings),
+        warnings: Schema.optionalKey(
+          Schema.Array(Schema.Struct({ code: Schema.String, message: Schema.String })),
+        ),
+        /** For an app built with apps 2 or later: how many hooks run when an account is linked or unlinked. */
+        accountHooks: Schema.optionalKey(
+          Schema.Struct({ onLink: Schema.Number, onUnlink: Schema.Number }),
+        ),
+        /**
+         * For an app built with apps 2 or later: the accounts (`name (scope)`) this version
+         * requires that the version it replaced did not, and the ones it no longer requires.
+         */
+        accountChanges: Schema.optionalKey(
+          Schema.Struct({
+            required: Schema.Array(Schema.String),
+            noLongerRequired: Schema.Array(Schema.String),
+            /** The accounts whose existing links now need linking again. */
+            needsReconnection: Schema.Array(Schema.String),
+          }),
+        ),
+      }).pipe(withLegacyKeys({ version: "deployment" })),
       error: [
         ...sourceErrors,
         StorageError,
-        DeploymentBuildFailed,
+        VersionBuildFailed,
         BuildMemoryExceeded,
+        MarkdownUnavailable,
+        AppHostUnavailable,
+        DeployLimitReached,
         AppNameTaken,
         AppSlugTaken,
         AppNotFound,
@@ -580,7 +1038,7 @@ export const AppsGroup = HttpApiGroup.make("apps")
       ],
     }).annotate(
       OpenApi.Description,
-      "Deploy app source files. index.ts exports defineApp from apps. Creates a new named app, or deploys files or an existing commit by app ID. Never writes Git. The newest successful deployment activates automatically. Returns the app and the new deployment's metadata; the files are not echoed. Discover tools in the next execute call.",
+      `Deploy app source files. index.ts exports defineApp from apps. Creates a new named app, or deploys files or an existing commit by app ID. Never writes Git. The newest successful version activates automatically. Returns the app and the new version's metadata; the files are not echoed. Discover tools in the next execute call.`,
     ),
   )
   .add(
@@ -597,7 +1055,6 @@ export const AppsGroup = HttpApiGroup.make("apps")
         owner: AppInputs.list.fields.owner,
         name: AppInputs.list.fields.name,
         slug: AppInputs.list.fields.slug,
-        // A JSON query value preserves [] instead of dropping it as an absent query parameter.
         ids: Schema.optional(Schema.fromJsonString(Schema.Array(AppId))),
       },
       success: Schema.Array(App),
@@ -607,16 +1064,15 @@ export const AppsGroup = HttpApiGroup.make("apps")
       "List apps and their requirements. Owner is an optional lookup filter.",
     ),
   )
-  // Idempotent removal of one configured copy; accounts and retained code are independent.
   .add(
     HttpApiEndpoint.delete("remove", "/v1/apps/:app", {
       params: appParams,
       query: ownerQuery,
       success: Schema.Struct({ app: AppId }),
-      error: [StorageError, AppWebhooksActive, AppWorkflowsActive],
+      error: [StorageError, AppWebhooksActive, AppWorkflowsActive, NewFormatAppsOff],
     }).annotate(
       OpenApi.Description,
-      "Delete one app, its schedules and its webhook sources. Saved accounts, retained deployments and other copies are kept. Repeating removal is safe.",
+      "Delete one app, its schedules and its webhook sources. Saved accounts, retained versions and other copies are kept. Repeating removal is safe.",
     ),
   )
   .add(
@@ -638,63 +1094,60 @@ export const AppsGroup = HttpApiGroup.make("apps")
       params: appParams,
       query: ownerQuery,
       payload: Schema.Struct({
-        deployment: AppInputs.activate.fields.deployment,
-        expectedDeployment: AppInputs.activate.fields.expectedDeployment,
-      }),
-      success: App,
-      // Same code lineage only. Managed webhooks re-register for the new deployment.
+        version: AppInputs.activate.fields.version,
+        expectedVersion: AppInputs.activate.fields.expectedVersion,
+      }).pipe(withLegacyKeys({ version: "deployment", expectedVersion: "expectedDeployment" })),
+      success: ActivatedApp,
       error: [
         StorageError,
         AppNotFound,
-        DeploymentNotFound,
+        VersionNotFound,
         AppNotDeployed,
-        AppDeploymentChanged,
+        AppVersionChanged,
+        ...sourceErrors,
+        VersionBuildFailed,
+        BuildMemoryExceeded,
+        MarkdownUnavailable,
+        AppHostUnavailable,
+        DeployLimitReached,
         AccountNotFound,
         AccountSelectionInvalid,
       ],
     }).annotate(
       OpenApi.Description,
-      "Activate a retained deployment in the same code lineage. Managed webhooks re-register for it; calls validate their accounts against the active requirements. expectedDeployment rejects a concurrent activation.",
+      "Activate a retained version in the same code lineage. Managed webhooks re-register for it, except that a manual one whose setup the version still serves keeps its callback URL and secret; calls validate their accounts against the active requirements. expectedVersion rejects a concurrent activation. The former field names `deployment` and `expectedDeployment` are still accepted.",
     ),
   )
   .add(
-    HttpApiEndpoint.get("deployments", "/v1/apps/:app/deployments", {
-      params: appParams,
-      query: {
-        owner: AppInputs.deployments.fields.owner,
-        deploymentOwner: AppInputs.deployments.fields.deploymentOwner,
-      },
-      success: Schema.Array(DeploymentSummary),
-      error: [StorageError, AppNotFound],
-    }).annotate(OpenApi.Description, "List retained deployments in the app code lineage."),
-  )
-  .add(
-    HttpApiEndpoint.get("deployment", "/v1/apps/:app/deployment", {
-      params: appParams,
-      query: {
-        owner: AppInputs.source.fields.owner,
-        deploymentOwner: AppInputs.source.fields.deploymentOwner,
-        deployment: AppInputs.source.fields.deployment,
-      },
-      success: RetainedDeployment,
-      error: [StorageError, AppNotFound, AppNotDeployed, DeploymentNotFound],
-    }).annotate(
+    HttpApiEndpoint.get("versions", "/v1/apps/:app/versions", versionsOptions).annotate(
       OpenApi.Description,
-      "Read a retained deployment's build metadata and account requirements without fetching source files.",
+      "List retained versions in the app code lineage.",
     ),
+  )
+  .add(
+    HttpApiEndpoint.get("version", "/v1/apps/:app/version", versionOptions).annotate(
+      OpenApi.Description,
+      "Read a retained version's build metadata and account requirements without fetching source files.",
+    ),
+  )
+  .add(
+    HttpApiEndpoint.get("deployments", "/v1/apps/:app/deployments", versionsOptions)
+      .annotate(OpenApi.Description, "Former path of `GET /v1/apps/:app/versions`.")
+      .annotate(OpenApi.Deprecated, true),
+  )
+  .add(
+    HttpApiEndpoint.get("deployment", "/v1/apps/:app/deployment", versionOptions)
+      .annotate(OpenApi.Description, "Former path of `GET /v1/apps/:app/version`.")
+      .annotate(OpenApi.Deprecated, true),
   )
   .add(
     HttpApiEndpoint.get("source", "/v1/apps/:app/source", {
       params: { app: AppId },
-      query: {
-        owner: AppInputs.source.fields.owner,
-        deploymentOwner: AppInputs.source.fields.deploymentOwner,
-        deployment: AppInputs.source.fields.deployment,
-      },
-      success: Deployment,
-      error: [StorageError, AppNotFound, AppNotDeployed, DeploymentNotFound],
+      query: versionQuery,
+      success: Version,
+      error: [StorageError, AppNotFound, AppNotDeployed, VersionNotFound],
     }).annotate(
       OpenApi.Description,
-      "Read source files for a retained deployment in the app code lineage.",
+      "Read source files for a retained version in the app code lineage.",
     ),
   );

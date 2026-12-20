@@ -1,0 +1,13 @@
+diff --git a/package.json b/package.json
+index 23c3cf505c..5326073caa 100644
+--- a/package.json
++++ b/package.json
+@@ -81,7 +81,7 @@
+     "viewer:build": "bun run --cwd packages/telemetry/viewer build",
+     "format": "oxfmt .",
+     "format:check": "oxfmt --check .",
+-    "lint": "oxlint -c .oxlintrc.jsonc . --deny-warnings --report-unused-disable-directives",
++    "lint": "oxlint -c .oxlintrc.jsonc . --deny-warnings",
+     "lint:fix": "oxlint -c .oxlintrc.jsonc --fix .",
+     "check": "node scripts/check.ts",
+     "features": "node journeys/scripts/features.ts",

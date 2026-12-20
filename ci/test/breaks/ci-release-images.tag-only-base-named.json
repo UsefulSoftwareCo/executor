@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a tag passes for a digest, a base image tag moved on the registry changes what the release builds from without any change here."
+}

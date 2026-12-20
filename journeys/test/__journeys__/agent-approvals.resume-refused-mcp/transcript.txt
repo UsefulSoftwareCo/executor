@@ -1,0 +1,69 @@
+→ initialize
+← {"name":"Executor","version":"0.1.0"}
+
+→ tools/call call
+  {
+    "calls": [
+      {
+        "path": "tools.notebook.record",
+        "input": {
+          "message": "Water the plants"
+        }
+      }
+    ]
+  }
+← ok
+  {
+    "status": "approval-required",
+    "requestId": "<id:6>",
+    "invocation": {
+      "app": "<id:1>",
+      "owner": "local",
+      "version": "<id:3>",
+      "deployment": "<id:3>",
+      "tool": "record",
+      "kind": "mutation",
+      "input": {
+        "message": "Water the plants"
+      },
+      "accounts": {
+        "app": {},
+        "user": {}
+      }
+    },
+    "elicitation": {
+      "mode": "form",
+      "message": "Approve record?\n\nArguments:\n{\n  \"message\": \"Water the plants\"\n}",
+      "requestedSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    "expiresAt": "<time>"
+  }
+
+→ tools/call resume
+  {
+    "requestId": "<id:7>",
+    "response": {
+      "action": "accept",
+      "content": {}
+    }
+  }
+← ok
+  {
+    "status": "unavailable",
+    "requestId": "<id:7>",
+    "reason": "not-found",
+    "message": "Executor has no retained record of this request for this caller, so it cannot say whether it was issued or what became of it. It may belong to another user, grant, scoped connection or approval mode, or the ID may be mistyped. A record can also be missing after Executor restarted, after it pruned old requests, or when its storage was unavailable. pending lists this caller's open requests. In model mode, a new MCP session on the same grant can still answer its requests. Earlier calls in the program, and code a tool ran before asking for approval, may already have made changes: check current state with a safe read before starting a new execute, and never rerun the program automatically.",
+    "pending": [
+      {
+        "requestId": "<id:6>",
+        "status": "approval-required",
+        "app": "<id:1>",
+        "tool": "record",
+        "expiresAt": "<time>"
+      }
+    ]
+  }
+

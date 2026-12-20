@@ -1,38 +1,55 @@
 import type { AuthContext } from "@better-auth/core";
+import { CurrentToolCallCaller } from "../contracts/tool-call-log.ts";
 import type { Principal } from "../contracts/auth.ts";
-import { accountOAuthRedirectUri } from "./auth.ts";
+import { requestAuthentication, requestTombstones } from "./batch-authentication.ts";
+import { accountOAuthRedirectUri } from "./account-oauth-redirect.ts";
 import {
   CurrentUsage,
   isReadMethod,
   observeProductOperation,
   traceProductRead,
 } from "../contracts/product-analytics.ts";
-import { RequiredAction, CurrentAuthorization } from "../contracts/authorization.ts";
+import { RequiredAction, CurrentPolicy, DesktopReadable } from "../contracts/authorization.ts";
 import {
   fullAuthority,
   permitsAction,
   permitsApp,
   permittedAppIds,
 } from "@executor-js/authorization";
-import { AppId } from "@executor-js/sdk/core";
+import { AppId, RequestInvalid } from "@executor-js/sdk/core";
 import { Context } from "effect";
-import { currentResourceAuthority, visibleAccountsAs, visibleAppsAs } from "./resource-policy.ts";
+import {
+  currentResourceAuthority,
+  policyDatabase,
+  visibleAccountsAs,
+  visibleAppsAs,
+} from "./resource-policy.ts";
 import { readOrganizationIconUpload } from "./organization-icons.ts";
 import { OrganizationTombstones } from "../contracts/organization-removal.ts";
 import { requireOrganizationAdmin } from "./access.ts";
-import { callerLinkedAccounts } from "./app-accounts.ts";
-import { CurrentPrincipal, CurrentUserId } from "../contracts/auth.ts";
+import { appLinkedAccounts, callerLinkedAccounts } from "./app-accounts.ts";
+import { CurrentPrincipal, CurrentUserId, CurrentUserProfile } from "../contracts/auth.ts";
+import {
+  recordCaller,
+  recordNoSession,
+  recordSessionCredential,
+  refuse,
+  refusedAs,
+} from "./auth-telemetry.ts";
 import { APIError } from "better-auth/api";
-import { ErrorReporter, Effect, Layer, Schema } from "effect";
+import { ErrorReporter, Effect, Layer, Option, Schema } from "effect";
+import { sessionGrantResource } from "@executor-js/mcp-auth/oauth";
 import { HttpApiBuilder } from "effect/http-api";
 import type { OwnerId } from "@executor-js/sdk/core";
 import { HostedApi } from "../contracts/api.ts";
+import { CatalogUnavailable, filterCatalog } from "@executor-js/catalog/contracts";
 import { HostedCatalog } from "../contracts/catalog.ts";
 import { HostedExecutor } from "../contracts/executor.ts";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import {
-  ApiAuthentication,
-  Authentication,
+  type AlsoAccepted,
+  BearerAuthentication,
+  SessionAuthentication,
   AuthenticationUnavailable,
   Forbidden,
   Unauthorized,
@@ -42,16 +59,60 @@ import {
   CurrentOrganizationNamespace,
   OrganizationIcons,
   OrganizationId,
+  OrganizationMemberId,
   OrganizationForbidden,
   OrganizationReference,
   OrganizationRole,
   RequireOrganization,
   organizationOwner,
   publishingScope,
+  routeOrganization,
+  type CurrentOrganizationAccess,
 } from "../contracts/organization.ts";
 
-/** Read current membership once after native session verification; never retain roles between requests. */
+export const sessionPin = (
+  adapter: Pick<AuthContext["adapter"], "findOne">,
+  principal: Principal,
+) =>
+  sessionGrantResource(adapter, principal.sessionId).pipe(
+    Effect.mapError((error) =>
+      error.status === "UNAUTHORIZED"
+        ? new OrganizationForbidden()
+        : new AuthenticationUnavailable(),
+    ),
+  );
+
+const pinnedTo = (
+  adapter: Pick<AuthContext["adapter"], "findOne">,
+  principal: Principal,
+  organization: OrganizationId,
+) =>
+  sessionPin(adapter, principal).pipe(
+    Effect.flatMap((pinned) =>
+      Option.isSome(pinned) && pinned.value !== organization
+        ? Effect.fail(new OrganizationForbidden())
+        : Effect.void,
+    ),
+  );
+
 export const lookupMembership = (
+  adapter: Pick<AuthContext["adapter"], "findOne">,
+  principal: Principal,
+  organization: OrganizationId,
+) =>
+  Effect.zipWith(
+    pinnedTo(adapter, principal, organization),
+    memberRole(adapter, principal, organization),
+    (_, member) => member,
+    { concurrent: true },
+  );
+
+const MemberRole = Schema.Struct({
+  id: OrganizationMemberId,
+  role: OrganizationRole,
+});
+
+const memberRole = (
   adapter: Pick<AuthContext["adapter"], "findOne">,
   principal: Principal,
   organization: OrganizationId,
@@ -64,18 +125,18 @@ export const lookupMembership = (
           { field: "userId", value: principal.userId },
           { field: "organizationId", value: organization },
         ],
-        select: ["role"],
+        select: ["id", "role"],
       }),
     catch: () => new AuthenticationUnavailable(),
   }).pipe(
     Effect.flatMap((member) =>
-      Schema.decodeUnknownEffect(Schema.Struct({ role: OrganizationRole }))(member).pipe(
+      Schema.decodeUnknownEffect(MemberRole)(member).pipe(
         Effect.mapError(() => new OrganizationForbidden()),
       ),
     ),
+    Effect.map((member) => ({ role: member.role, memberId: member.id })),
   );
 
-/** Resolve a checked organization ID for canonical return links without session selection. */
 export const lookupOrganizationSlug = (call: () => Promise<unknown>) =>
   Effect.tryPromise({
     try: call,
@@ -89,64 +150,66 @@ export const lookupOrganizationSlug = (call: () => Promise<unknown>) =>
     Effect.catchTag("SchemaError", () => Effect.fail(new AuthenticationUnavailable())),
   );
 
-/**
- * The single choke point for a removed organization. Removal is durable and
- * asynchronous, so a tombstone stands in for the records its workflow has not
- * deleted yet. Both authentication paths pass through here, so one check hides
- * the organization from membership, inventory, apps, accounts and MCP alike.
- * A tombstone read that fails refuses the request rather than serving an
- * organization that is being erased.
- */
 const refuseRemoved = (organization: OrganizationId) =>
-  Effect.flatMap(OrganizationTombstones, (removed) => removed(organization)).pipe(
+  Effect.flatMap(requestTombstones, (removed) => removed(organization)).pipe(
     Effect.mapError(() => new AuthenticationUnavailable()),
-    Effect.flatMap((gone) => (gone ? Effect.fail(new OrganizationForbidden()) : Effect.void)),
+    Effect.flatMap((gone) =>
+      gone ? refuse("organization_not_found", new OrganizationForbidden()) : Effect.void,
+    ),
   );
 
-/** Access resolves only the explicit route ID or slug. Shared session preferences never participate. */
 export const withOrganizationRequest = <E, R>(
   response: (
     namespace: Effect.Effect<string, AuthenticationUnavailable | OrganizationForbidden>,
   ) => Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
   action?: import("@executor-js/authorization").Action,
+  also: AlsoAccepted = {},
 ) =>
   Effect.gen(function* () {
-    const auth = yield* Authentication;
-    const api = yield* ApiAuthentication;
+    const auth = yield* SessionAuthentication;
+    const api = yield* BearerAuthentication;
     const request = yield* HttpServerRequest.HttpServerRequest;
     const headers = new Headers(request.headers);
     const params = yield* HttpRouter.params;
     const reference = yield* Schema.decodeUnknownEffect(OrganizationReference)(
       params.organization,
-    ).pipe(Effect.mapError(() => new OrganizationForbidden()));
+    ).pipe(
+      Effect.mapError(() => new OrganizationForbidden()),
+      refusedAs("organization_not_found"),
+    );
     if (headers.has("authorization")) {
       if (request.headers.origin !== undefined && request.headers.origin !== auth.origin)
-        return yield* new Forbidden();
-      const grant = yield* api.authenticate(headers, reference);
-      // The request's span records the organization's opaque ID, never the route's reference,
-      // which can be its slug.
-      yield* Effect.annotateCurrentSpan("executor.organization.id", grant.access.organization);
-      yield* refuseRemoved(grant.access.organization);
-      if (!permitsAction(grant.policy, action)) return yield* new OrganizationForbidden();
+        return yield* refuse("origin_mismatch", new Forbidden());
+      const grant = yield* api.authenticate(headers, reference, also);
+      const routed = yield* routeOrganization(grant.access.organization);
+      if (routed !== undefined) return routed;
+      yield* recordCaller(grant.access.organization, grant.userId);
+      if (grant.desktop !== true && !permitsAction(grant.policy, action))
+        return yield* refuse("insufficient_scope", new OrganizationForbidden());
       if (params.app !== undefined) {
         const app = yield* Schema.decodeUnknownEffect(AppId)(params.app).pipe(
-          Effect.mapError(() => new OrganizationForbidden()),
+          Effect.mapError(() => new RequestInvalid({ part: "path" })),
         );
-        if (!permitsApp(grant.policy, app)) return yield* new OrganizationForbidden();
+        if (!permitsApp(grant.policy, app))
+          return yield* refuse("insufficient_scope", new OrganizationForbidden());
       }
       if (grant.key !== undefined)
-        yield* Effect.annotateCurrentSpan({
-          "executor.api_key.id": grant.key.id,
-          "executor.user.id": grant.userId,
-        });
+        yield* Effect.annotateCurrentSpan("executor.api_key.id", grant.key.id);
       const scope = Effect.succeed(publishingScope(grant.organizationSlug));
       return (yield* response(scope).pipe(
         Effect.tapCause(ErrorReporter.report),
-        Effect.provideService(CurrentAuthorization, grant.policy),
+        Effect.provideService(CurrentPolicy, grant.policy),
         Effect.provideService(CurrentOrganization, grant.access),
         Effect.provideService(CurrentOrganizationNamespace, scope),
         Effect.provideService(CurrentUserId, grant.userId),
+        Effect.provideService(CurrentUserProfile, grant.user),
         Effect.provideService(CurrentUsage, { source: "api" }),
+        Effect.provideService(
+          CurrentToolCallCaller,
+          grant.key !== undefined
+            ? { source: "api-key", sourceId: grant.key.id }
+            : { source: "agent", sourceId: grant.grant?.id },
+        ),
       )).pipe(HttpServerResponse.setHeader("cache-control", "no-store"));
     }
     if (
@@ -154,39 +217,51 @@ export const withOrganizationRequest = <E, R>(
       request.method !== "HEAD" &&
       request.headers.origin !== auth.origin
     )
-      return yield* new Forbidden();
-    const principal = yield* auth.current(headers);
-    if (principal === null) return yield* new Unauthorized();
-    const organization = yield* auth.organization(reference);
-    yield* Effect.annotateCurrentSpan("executor.organization.id", organization);
-    // Removal is reported before membership. The reads run one after the other: on Cloud they
-    // share the event's one SQL connection, and overlapping them would open a second one, a TLS
-    // login that costs far more than the few milliseconds the second read waits.
-    yield* refuseRemoved(organization);
-    const membership = yield* auth.membership(principal, organization);
-    const access = {
+      return yield* refuse("origin_mismatch", new Forbidden());
+    const identity = yield* requestAuthentication(auth);
+    const principal = yield* identity.current(headers);
+    if (principal === null)
+      return yield* Effect.andThen(recordNoSession(headers), Effect.fail(new Unauthorized()));
+    yield* recordSessionCredential(principal);
+    const resolved = yield* identity
+      .organization(reference)
+      .pipe(refusedAs("organization_not_found"));
+    const organization = resolved.id;
+    const [membership] = yield* Effect.all(
+      [
+        identity.membership(principal, organization).pipe(refusedAs("not_member")),
+        refuseRemoved(organization),
+      ],
+      { concurrency: 2 },
+    );
+    const routed = yield* routeOrganization(organization);
+    if (routed !== undefined) return routed;
+    yield* recordCaller(organization, principal.userId);
+    const access: CurrentOrganizationAccess = {
       organization,
       owner: organizationOwner(organization),
       role: membership.role,
+      memberId: membership.memberId,
+      slug: resolved.slug,
     };
-    const scope = auth.organizationSlug(headers, organization).pipe(Effect.map(publishingScope));
+    const scope = Effect.succeed(publishingScope(resolved.slug));
     return (yield* response(scope).pipe(
       Effect.tapCause(ErrorReporter.report),
       Effect.provideService(CurrentOrganization, access),
       Effect.provideService(CurrentOrganizationNamespace, scope),
       Effect.provideService(CurrentUserId, principal.userId),
       Effect.provideService(CurrentUsage, { source: "dashboard" }),
+      Effect.provideService(CurrentToolCallCaller, { source: "dashboard" }),
       Effect.provideService(CurrentPrincipal, principal),
-      Effect.provideService(CurrentAuthorization, fullAuthority),
+      Effect.provideService(CurrentPolicy, fullAuthority),
     )).pipe(HttpServerResponse.setHeader("cache-control", "no-store"));
   });
 
-/** Apply the current organization checks without translating away product failures. */
 export const requireOrganizationLive = Layer.effect(
   RequireOrganization,
   Effect.gen(function* () {
-    const auth = yield* Authentication;
-    const api = yield* ApiAuthentication;
+    const auth = yield* SessionAuthentication;
+    const api = yield* BearerAuthentication;
     const tombstones = yield* OrganizationTombstones;
     return (response, { endpoint, group }) =>
       withOrganizationRequest(
@@ -205,66 +280,92 @@ export const requireOrganizationLive = Layer.effect(
               }));
         },
         Context.getOrUndefined(endpoint.annotations, RequiredAction),
+        { desktop: Context.get(endpoint.annotations, DesktopReadable) },
       ).pipe(
-        Effect.provideService(Authentication, auth),
-        Effect.provideService(ApiAuthentication, api),
+        Effect.provideService(SessionAuthentication, auth),
+        Effect.provideService(BearerAuthentication, api),
         Effect.provideService(OrganizationTombstones, tombstones),
       );
   }),
 );
 
-/** A host that cannot remove organizations, such as self-host: every organization it serves is live. */
 export const noOrganizationRemovals = Layer.succeed(OrganizationTombstones, () =>
   Effect.succeed(false),
 );
 
-/** List organization metadata through the SDK without evaluating app code. */
 export const inventory = (owner: OwnerId) =>
   Effect.gen(function* () {
     const executor = yield* Effect.flatten(HostedExecutor);
-    const policy = yield* CurrentAuthorization;
-    const listedApps = yield* executor.apps.list({ owner, ids: permittedAppIds(policy) });
-    // Membership is read once for both the app and the account policies.
-    const actor = yield* currentResourceAuthority;
-    const apps = yield* visibleAppsAs(actor, listedApps);
-    const accounts = permitsAction(policy, "read")
-      ? yield* executor.accounts
-          .list({ owner })
-          .pipe(Effect.flatMap((listed) => visibleAccountsAs(actor, listed)))
-      : [];
-    const linked = yield* callerLinkedAccounts(apps.map((app) => app.id));
-    // An account linked to several requirements of one app is listed once for it.
+    const policy = yield* CurrentPolicy;
+    const canReadAccounts = permitsAction(policy, "read");
+    const sql = yield* policyDatabase;
+    const [actor, listedApps, listedAccounts] = yield* Effect.all(
+      [
+        currentResourceAuthority,
+        executor.apps.list({ owner, ids: permittedAppIds(policy) }),
+        canReadAccounts ? executor.accounts.list({ owner }) : Effect.succeed([]),
+      ],
+      { concurrency: 3 },
+    );
+    const [apps, accounts] = yield* Effect.all(
+      [
+        visibleAppsAs(actor, listedApps),
+        canReadAccounts ? visibleAccountsAs(actor, listedAccounts) : Effect.succeed([]),
+      ],
+      { concurrency: 2 },
+    );
+    const ids = apps.map((app) => app.id);
+    const [linked, appLinked] = yield* Effect.all(
+      [callerLinkedAccounts(ids), appLinkedAccounts(sql, ids)],
+      { concurrency: 2 },
+    );
     const links = [
       ...new Map(
         linked.map((link) => [`${link.app}\u0000${link.id}`, { app: link.app, account: link.id }]),
       ).values(),
     ];
-    // Checks are reported for the apps the caller linked each account to.
+    const appLinks = appLinked.map((link) => ({
+      app: link.app,
+      requirement: link.requirement,
+      account: link.id,
+      provider: link.provider,
+      label: link.label,
+    }));
+    const checked = [
+      ...new Map(
+        [...links, ...appLinks].map((link) => [
+          `${link.app}\u0000${link.account}`,
+          { app: link.app, account: link.account },
+        ]),
+      ).values(),
+    ];
     const health = new Map(
-      (accounts.length === 0 ? [] : yield* executor.accounts.listHealth({ owner, links })).map(
-        (entry) => [entry.account, entry],
-      ),
+      (accounts.length === 0
+        ? []
+        : yield* executor.accounts.listHealth({ owner, links: checked })
+      ).map((entry) => [entry.account, entry]),
     );
     const withHealth = (listedAccounts: typeof accounts) =>
       listedAccounts.map((account) => {
         const checks = health.get(account.id);
         return checks === undefined ? account : { ...account, health: checks };
       });
-    if (policy.tools.kind === "all") return { apps, accounts: withHealth(accounts), links };
+    if (policy.tools.kind === "all")
+      return { apps, accounts: withHealth(accounts), links, appLinks };
     const selected = new Set(links.map((link) => link.account));
     return {
       apps,
       accounts: withHealth(accounts.filter((account) => selected.has(account.id))),
       links,
+      appLinks,
     };
   });
-/** Organization routes do not own app/account operations. */
 export const hostedOrganizationHandlers = HttpApiBuilder.group(
   HostedApi,
   "organization",
   (handlers) =>
     Effect.gen(function* () {
-      const authentication = yield* Authentication;
+      const authentication = yield* SessionAuthentication;
       return handlers
         .handleRaw("uploadIcon", () =>
           Effect.gen(function* () {
@@ -286,8 +387,22 @@ export const hostedOrganizationHandlers = HttpApiBuilder.group(
             });
           }),
         )
-        .handle("catalog", () => Effect.flatMap(HostedCatalog, (catalog) => catalog.list))
-        .handle("access", () => CurrentOrganization)
+        .handle("catalog", ({ query }) =>
+          Effect.flatMap(HostedCatalog, (catalog) => catalog.list).pipe(
+            Effect.flatMap((listing) =>
+              listing.feed.status === "unavailable"
+                ? Effect.fail(new CatalogUnavailable())
+                : Effect.succeed(filterCatalog(listing.apps, query)),
+            ),
+          ),
+        )
+        .handle("access", () =>
+          Effect.map(CurrentOrganization, ({ organization, owner, role }) => ({
+            organization,
+            owner,
+            role,
+          })),
+        )
         .handle("inventory", () =>
           Effect.gen(function* () {
             const organization = yield* CurrentOrganization;

@@ -10,18 +10,16 @@ import {
   NameAccountModal,
   suggestedAccountName,
 } from "@executor-js/ui/dashboard/name-account";
+import { accountAtom } from "../../contracts/account-detail.ts";
 import {
-  accountAtom,
   accountToNameAtom,
   checkAccountAtom,
   updateAccountAtom,
 } from "../../contracts/accounts.ts";
 import { useOrganizationRoute } from "../components/organization.tsx";
 import { HostedFailure } from "../components/dashboard-bindings.tsx";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
-// The organization layout mounts this on every page, so it imports only what the prompt needs.
-
-/** Prompt for a name for the organization's newly connected account, over whatever page follows. */
 export function NameAccountDialog() {
   const { organization } = useOrganizationRoute();
   const pending = useAtomValue(accountToNameAtom);
@@ -53,7 +51,6 @@ export function NameAccountDialog() {
   );
 }
 
-/** After an OAuth return the prompt has only the account ID, so it reads the account first. */
 function LoadedNameAccount({
   accountId,
   onPendingChange,
@@ -92,7 +89,6 @@ function LoadedNameAccount({
   );
 }
 
-/** Name a just-connected account through the organization's account API. */
 function HostedNameAccount({
   account,
   providerName,
@@ -105,13 +101,16 @@ function HostedNameAccount({
   readonly onDone: () => void;
 }) {
   const { organization } = useOrganizationRoute();
-  const update = useAtomSet(updateAccountAtom({ organization, account: account.id }), {
-    mode: "promiseExit",
-  });
-  const check = useAtomSet(checkAccountAtom({ organization, account: account.id }), {
-    mode: "promiseExit",
-  });
-  // A targeted connection is selected before this prompt opens, so one check can name it.
+  const update = useSettled(
+    useAtomSet(updateAccountAtom({ organization, account: account.id }), {
+      mode: "promiseExit",
+    }),
+  );
+  const check = useSettled(
+    useAtomSet(checkAccountAtom({ organization, account: account.id }), {
+      mode: "promiseExit",
+    }),
+  );
   const [identity, setIdentity] = useState<
     { readonly resolving: true } | { readonly resolving: false; readonly name: string | undefined }
   >({ resolving: true });

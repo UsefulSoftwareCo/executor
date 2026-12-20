@@ -1,0 +1,4 @@
+{
+  "fails": "activated",
+  "why": "Activate version keeps the newer version running instead of the one chosen."
+}

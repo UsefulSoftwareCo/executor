@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/contracts/account.ts b/apps/hosted/web/src/contracts/account.ts
+index 09f14f7a0c..7dd32a43ab 100644
+--- a/apps/hosted/web/src/contracts/account.ts
++++ b/apps/hosted/web/src/contracts/account.ts
+@@ -48,7 +48,7 @@ const request = <A>(
+   );
+ 
+ export const renameUserAtom = BrowserAtoms.fn((name: string, get) =>
+-  request("rename", (options) => accountOperations(options).rename(name)).pipe(
++  request("rename", (options) => accountOperations(options).rename(name.split(" ")[0] ?? name)).pipe(
+     Effect.tap(() =>
+       Effect.sync(() =>
+         acknowledge(get, sessionAtom, (current) =>

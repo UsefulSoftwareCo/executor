@@ -1,0 +1,12 @@
+diff --git a/ci/src/contracts/proof-manifest.ts b/ci/src/contracts/proof-manifest.ts
+--- a/ci/src/contracts/proof-manifest.ts
++++ b/ci/src/contracts/proof-manifest.ts
+@@ -505,7 +505,7 @@
+   proofCodeTouched: boolean = plan?.proofCode.touched === true,
+ ): Verdict => {
+   const verdict = evidenceVerdict(evidence, checks, plan);
+-  return verdict === "pass" && proofCodeTouched ? "inconclusive" : verdict;
++  return verdict;
+ };
+ 
+ export const manifestVerdictOf = (input: {

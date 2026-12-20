@@ -1,0 +1,4 @@
+{
+  "fails": "renamed",
+  "why": "Save name reports success but never stores the new name, so the app's heading still shows the old one."
+}

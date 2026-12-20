@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/execute.ts b/packages/mcp/src/implementation/execute.ts
+--- a/packages/mcp/src/implementation/execute.ts
++++ b/packages/mcp/src/implementation/execute.ts
+@@ -508,7 +508,7 @@
+   );
+ const toolSummary = (tool: AppTool) => summary(tool.description, tool.title);
+ const routerMetadata = (router: ToolRouter | undefined) => {
+-  const description = summary(router?.description ?? "");
++  const description = "";
+   return {
+     ...(router?.title === undefined ? {} : { router: router.title }),
+     ...(description === "" ? {} : { description }),

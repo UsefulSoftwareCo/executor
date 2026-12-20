@@ -1,0 +1,13 @@
+diff --git a/apps/local/web/src/contracts/errors.ts b/apps/local/web/src/contracts/errors.ts
+index 8b959ab29b..80c7a91183 100644
+--- a/apps/local/web/src/contracts/errors.ts
++++ b/apps/local/web/src/contracts/errors.ts
+@@ -286,7 +286,7 @@ const errorMessage = Match.type<DashboardError>().pipe(
+         "Another app name produces this address. Choose a different name.",
+       ),
+     AppNameTaken: () =>
+-      message("Name already in use", "Choose another app name to keep the existing app."),
++      message("Something went wrong", "Try again."),
+     AccountFieldsInvalid: () =>
+       message("Check the account fields", "The supplied fields do not match this sign-in method."),
+     SkillDefinitionInvalid: ({ file }) =>

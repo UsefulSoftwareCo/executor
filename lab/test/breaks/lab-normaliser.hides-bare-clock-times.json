@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A normaliser that hides only times shown with a date leaves Expires at 7:37:54 AM on the approval page, so its recording differs on every run."
+}

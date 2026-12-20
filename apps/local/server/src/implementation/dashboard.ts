@@ -1,3 +1,13 @@
+import { orNewFormatAccounts, refuseServedApp } from "@executor-js/apps-host";
+import { recordCallDetails } from "@executor-js/sdk/tool-call-log";
+import type { LocalToolCallLog } from "./tool-call-log.ts";
+import {
+  newFormatLink,
+  newFormatLinks,
+  newFormatRequireRequirement,
+  newFormatRequirement,
+  newFormatUnlink,
+} from "./new-format-app-accounts.ts";
 import { sourceDisplay, sourceDisplayFile } from "@executor-js/app-management/source-display";
 import { connectOptions, connectionClient } from "./oauth-clients.ts";
 import { localResourceHandlers } from "./resources.ts";
@@ -12,7 +22,6 @@ import {
   unlinkAccount,
 } from "./app-accounts.ts";
 import { appOrigin } from "../contracts/app-ui.ts";
-/** Product projections over the existing SDK and retained deployment storage. */
 import {
   StorageError,
   AppNameTaken,
@@ -26,29 +35,28 @@ import {
   ToolApprovalNotFound,
   invocationEntries,
   type App,
+  type AppAddress,
   type AppId,
   type ApprovalRequestId,
   type AccountId,
   type ExecutorDatabase,
-  type Cursor,
-  type DeploymentId,
-  type Tool,
-  type ToolRouter,
   type Executor,
+  shownApp,
+  VersionId,
 } from "@executor-js/sdk/core";
-import { Effect, Layer, Redacted, Result, Schema, Stream } from "effect";
+import { Effect, Layer, Result, Schema, Stream, Context } from "effect";
 import type { SqlClient } from "effect/sql";
 import { ApprovalResponse, approvalElicitation } from "apps/contracts";
+import { type AppUiPages, type UiFailed } from "apps/ui/contracts";
 import {
   ToolRunApprovalRefused,
   type BrowserApprovalView,
   type BrowserToolRun,
 } from "@executor-js/mcp/browser";
-import { HttpServerResponse } from "effect/http";
+import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
-import { localRequest, requestOrigin, sessionCookie, type LocalAuth } from "./auth.ts";
+import { localBearer, localRequest, requestOrigin, sessionCookie, type LocalAuth } from "./auth.ts";
 import { createCatalog, deployedCopy } from "@executor-js/catalog";
-import type { LocalOwnerMigration } from "@executor-js/app-management/contracts/local-owners";
 import { connectForApp } from "./account-connections.ts";
 import { localOwner as owner, localOwners } from "./owners.ts";
 import type { HostEgress } from "@executor-js/utils/url-policy";
@@ -67,11 +75,9 @@ import {
   AppAccountLinksBlocked,
   AccountManagementBlocked,
   AccountLinkedToApp,
-  ToolCatalogChanged,
   type AppAccountTarget,
 } from "../contracts/dashboard.ts";
 
-/** A person's own decisions come from their paired browser, never from the API key. */
 export const browserOnly = (config: ServerConfig, auth: LocalAuth) =>
   Effect.gen(function* () {
     const request = yield* localRequest(config.port, config.browserOrigin).pipe(
@@ -82,29 +88,34 @@ export const browserOnly = (config: ServerConfig, auth: LocalAuth) =>
       (request.method === "POST" && request.headers.origin !== requestOrigin(config, request))
     )
       return yield* new DashboardForbidden();
-    if (!(yield* auth.valid(request.cookies[sessionCookie(config)])))
-      return yield* new DashboardUnauthorized();
+    const known = yield* DashboardAccessState;
+    const valid =
+      known === undefined
+        ? yield* auth.valid(request.cookies[sessionCookie(config)])
+        : known.session;
+    if (!valid) return yield* new DashboardUnauthorized();
   });
-/**
- * The paired browser's own runs. Their approvals are saved with this issuer, so only the dashboard
- * can read or answer them; MCP, schedules and `/v1/tools/call` save no issuer.
- */
 const dashboardRun = ToolApprovalIssuer.make("dashboard");
-/** Authenticate local browser and bearer requests using the same session boundary. */
+const signInConcurrency = 6;
+const DashboardAccessState = Context.Reference<
+  { readonly bearer: boolean; readonly session: boolean } | undefined
+>("local/DashboardAccess", { defaultValue: () => undefined });
 export const dashboardAccess = (config: ServerConfig, auth: LocalAuth) =>
   Layer.succeed(DashboardAccess, (response) =>
     Effect.gen(function* () {
       const request = yield* localRequest(config.port, config.browserOrigin).pipe(
         Effect.mapError(() => new DashboardForbidden()),
       );
-      const bearer = request.headers.authorization === `Bearer ${Redacted.value(config.apiKey)}`;
-      const session = yield* auth.valid(request.cookies[sessionCookie(config)]);
+      const bearer = localBearer(config, request.headers.authorization);
+      const session = bearer ? false : yield* auth.valid(request.cookies[sessionCookie(config)]);
       if (!bearer && !session) return yield* Effect.fail(new DashboardUnauthorized());
-      return (yield* response).pipe(HttpServerResponse.setHeader("cache-control", "no-store"));
+      return yield* response.pipe(
+        Effect.provideService(DashboardAccessState, { bearer, session }),
+        Effect.map(HttpServerResponse.setHeader("cache-control", "no-store")),
+      );
     }),
   );
 
-/** Serve authenticated read endpoints without granting browser access to SDK mutations. */
 export const dashboard = (
   executor: Executor,
   sql: SqlClient.SqlClient,
@@ -116,17 +127,52 @@ export const dashboard = (
     catalogFeedUrl,
     managedApp,
     managedAccount,
-    ownerMigration,
     wakeWebhookSources,
+    uiPages,
+    uiIcon,
+    appsHost,
+    toolCallLog,
   }: {
-    /** The official app feed's index.json; without one the catalog lists no apps. */
     readonly catalogFeedUrl?: string | undefined;
     readonly managedApp?: AppId;
     readonly managedAccount?: AccountId;
-    /** Why this start did not move other owners' records to `local`, if it did not. */
-    readonly ownerMigration: Effect.Effect<LocalOwnerMigration | null>;
-    /** Wakes webhook source reconciliation after saved intent commits. */
     readonly wakeWebhookSources: Effect.Effect<void>;
+    readonly toolCallLog: LocalToolCallLog;
+    readonly uiPages: (app: App) => Effect.Effect<AppUiPages, UiFailed>;
+    readonly uiIcon: (
+      app: App,
+    ) => Effect.Effect<
+      HttpServerResponse.HttpServerResponse,
+      never,
+      HttpServerRequest.HttpServerRequest
+    >;
+    readonly appsHost?: {
+      readonly facts: (app: AppId) => Effect.Effect<
+        | {
+            readonly format: "next";
+            readonly needsSetup: {
+              readonly app: AppId;
+              readonly message: string;
+              readonly settings: ReadonlyArray<string>;
+            } | null;
+            readonly databaseFull: {
+              readonly bytes: number;
+              readonly limit: number;
+              readonly at: Date;
+              readonly message: string;
+            } | null;
+            readonly address: AppAddress;
+          }
+        | undefined
+      >;
+      readonly setup: Effect.Effect<
+        ReadonlyArray<{
+          readonly app: AppId;
+          readonly message: string;
+          readonly settings: ReadonlyArray<string>;
+        }>
+      >;
+    };
   },
 ) => {
   const appCatalog = createCatalog({
@@ -134,7 +180,6 @@ export const dashboard = (
     clientMetadataUrl: config.oauthClientMetadataUrl,
     feedUrl: catalogFeedUrl,
   });
-  /** Only status and a non-refreshable expiry leave the trusted host. */
   const signIn = (account: AccountId) =>
     executor.accounts.signIn({ account }).pipe(
       Effect.map((state) =>
@@ -146,18 +191,14 @@ export const dashboard = (
     );
   const manage = <A, E, R>(account: AccountId, operation: Effect.Effect<A, E, R>) =>
     account === managedAccount ? Effect.fail(new AccountManagementBlocked({ account })) : operation;
-  /**
-   * The server links its own Executor app to its managed account when it starts; that app's tools
-   * fail without it. Its links are never changed through these routes.
-   */
-  const changeLinks = <A, E, R>(app: AppId, operation: Effect.Effect<A, E, R>) =>
-    app === managedApp ? Effect.fail(new AppAccountLinksBlocked({ app })) : operation;
-  /**
-   * Every dashboard sign-in fills an app requirement in the route's scope; completing it links the
-   * account to the app in that scope, or refuses if the requirement has moved to the other one. A
-   * reconnect names the account, which the local server's own account cannot be, and the server's
-   * own app is never connected this way.
-   */
+  const changeLinks = <A, E, R, A2, E2, R2>(
+    app: AppId,
+    operation: Effect.Effect<A, E, R>,
+    newFormat: Effect.Effect<A2, E2, R2>,
+  ) =>
+    app === managedApp
+      ? Effect.fail(new AppAccountLinksBlocked({ app }))
+      : orNewFormatAccounts(executor, app, newFormat)(operation);
   const appConnection = (
     params: { readonly app: AppId; readonly requirement: string },
     scope: AccountScope,
@@ -165,7 +206,11 @@ export const dashboard = (
   ) =>
     Effect.gen(function* () {
       if (params.app === managedApp) return yield* new AppAccountLinksBlocked({ app: params.app });
-      yield* requireScopedRequirement(executor, { ...params, scope });
+      yield* orNewFormatAccounts(
+        executor,
+        params.app,
+        newFormatRequireRequirement(executor, { ...params, scope }),
+      )(requireScopedRequirement(executor, { ...params, scope }));
       const connectionTarget = { app: params.app, requirement: params.requirement, scope };
       return yield* target.account === undefined
         ? connectForApp(executor, managedApp, { target: connectionTarget })
@@ -177,7 +222,6 @@ export const dashboard = (
             }),
           );
     });
-  /** A connected account is linked to its requirement, which may change the webhook sources. */
   const connectWithFields = (
     params: { readonly app: AppId; readonly requirement: string },
     scope: AccountScope,
@@ -204,10 +248,11 @@ export const dashboard = (
       readonly method: typeof AuthMethodName.Type;
       readonly label?: string | undefined;
       readonly client?: OAuthClientSelection | undefined;
+      readonly chooseAgain?: true | undefined;
     },
   ) =>
     Effect.gen(function* () {
-      const { method, label, client, ...target } = payload;
+      const { method, label, client, chooseAgain, ...target } = payload;
       const request = yield* localRequest(config.port, config.browserOrigin).pipe(
         Effect.mapError(() => new DashboardForbidden()),
       );
@@ -218,17 +263,16 @@ export const dashboard = (
         method,
         ...(label === undefined ? {} : { label }),
         ...(chosen === undefined ? {} : { client: chosen }),
+        ...(chooseAgain === true ? { chooseAgain } : {}),
         redirectUri: new URL(OAuthCallbackPath, requestOrigin(config, request)).href,
       });
       return { ...signIn, connection: connection.id };
     });
   const access = dashboardAccess(config, auth);
-  /** Only the dashboard's own runs are reviewed here. The arguments shown and resumed are the saved invocation's. */
   const reviewedTool = (app: AppId, requestId: ApprovalRequestId) =>
     Effect.gen(function* () {
       yield* browserOnly(config, auth);
       const pending = yield* executor.tools.approval({ requestId, owner });
-      // MCP, scheduled and API approvals are answered only in their own flow.
       if (pending.issuer !== dashboardRun)
         return yield* new ToolRunApprovalRefused({
           reason: pending.issuer === undefined ? "unrecorded" : "another-person",
@@ -237,23 +281,25 @@ export const dashboard = (
       const found = yield* executor.apps.get({ app });
       return { ...pending, appName: found.name };
     });
-  // Database reads infer dependencies in the shared storage service, including reads in SDK calls.
   const overview = Effect.gen(function* () {
-    const { apps, accounts, providers } = yield* Effect.all(
-      {
-        apps: executor.apps.list(),
-        accounts: Effect.forEach(localOwners, (each) =>
-          executor.accounts.list({ owner: each }),
-        ).pipe(Effect.map((lists) => lists.flat())),
-        providers: Effect.forEach(localOwners, (each) =>
-          executor.accounts.providers({ owner: each }),
-        ).pipe(Effect.map((lists) => lists.flat())),
-      },
-      { concurrency: 4 },
+    const [{ apps, accounts, providers }, all] = yield* Effect.all(
+      [
+        Effect.all(
+          {
+            apps: executor.apps.list(),
+            accounts: Effect.forEach(localOwners, (each) =>
+              executor.accounts.list({ owner: each }),
+            ).pipe(Effect.map((lists) => lists.flat())),
+            providers: Effect.forEach(localOwners, (each) =>
+              executor.accounts.providers({ owner: each }),
+            ).pipe(Effect.map((lists) => lists.flat())),
+          },
+          { concurrency: "unbounded" },
+        ),
+        accountLinks(sql, executor),
+      ],
+      { concurrency: "unbounded" },
     );
-    // An account's checks are those of the apps that link it, in either scope; the inventory
-    // lists the user links, each app and account once.
-    const all = yield* accountLinks(sql, executor);
     const pairs = (subjectScoped: boolean) => {
       const seen = new Set<string>();
       return all.flatMap((link) => {
@@ -264,8 +310,33 @@ export const dashboard = (
       });
     };
     const links = pairs(true);
-    const health = yield* executor.accounts.listHealth({ links: pairs(false) });
+    const listed = new Map(accounts.map((account) => [account.id, account]));
+    const appLinks = all.flatMap((link) => {
+      const account = listed.get(link.account);
+      return link.subject !== null || account === undefined
+        ? []
+        : [
+            {
+              app: link.app,
+              requirement: link.requirement,
+              account: account.id,
+              provider: account.provider,
+              label: account.label,
+            },
+          ];
+    });
+    const [health, setup, signIns] = yield* Effect.all(
+      [
+        executor.accounts.listHealth({ links: pairs(false) }),
+        appsHost === undefined ? Effect.succeed([]) : appsHost.setup,
+        Effect.forEach(accounts, (account) => signIn(account.id), {
+          concurrency: signInConcurrency,
+        }),
+      ],
+      { concurrency: "unbounded" },
+    );
     const checks = new Map(health.map((entry) => [entry.account, entry]));
+    const signInsById = new Map(accounts.map((account, index) => [account.id, signIns[index]]));
     const definitions = new Map(providers.map((provider) => [provider.id, provider.definition]));
     const display = [];
     for (const account of accounts) {
@@ -276,36 +347,45 @@ export const dashboard = (
         ...account,
         providerName: definition.name,
         providerUrl: providerDisplayUrl(definition),
-        signIn: yield* signIn(account.id),
+        signIn: signInsById.get(account.id) ?? { state: "unavailable" as const },
         ...(health === undefined ? {} : { health }),
       });
     }
-    return { apps, links, accounts: display };
+    return {
+      apps,
+      links,
+      appLinks,
+      accounts: display,
+      ...(setup.length === 0 ? {} : { setup }),
+    };
   });
   const appDetail = (appId: AppId) =>
     Effect.gen(function* () {
-      const app = yield* executor.apps.get({ app: appId });
-      const deployments = yield* executor.apps.deployments({ app: appId });
-      const source =
-        app.activeDeployment === null
-          ? null
-          : yield* executor.apps.source({ app: appId }).pipe(
-              Effect.catchTags({
-                DeploymentNotFound: () => new StorageError(),
-                AppNotDeployed: () => new StorageError(),
-              }),
-            );
+      const app = yield* shownApp(executor, { app: appId });
+      const versions = yield* executor.apps.versions({ app: appId });
+      const pages = yield* uiPages(app).pipe(Effect.mapError(() => new StorageError()));
+      const served = app.owner === owner;
+      const facts = appsHost === undefined ? undefined : yield* appsHost.facts(app.id);
       return {
         app,
-        uiUrl:
-          source !== null && source.files.some((file) => file.path === "ui/index.html")
-            ? HttpUrl.make(appOrigin(app.id, config.port))
-            : null,
+        uiUrl: served && pages.main ? HttpUrl.make(appOrigin(app.id, config.port)) : null,
+        uiIcon: pages.icon,
+        uiMenuBar: served && pages.menuBar,
         canDelete: app.id !== managedApp,
-        deployments,
+        versions,
+        ...(facts === undefined
+          ? {}
+          : {
+              format: facts.format,
+              address: facts.address,
+              needsSetup: facts.needsSetup,
+              databaseFull:
+                facts.databaseFull === null
+                  ? null
+                  : { ...facts.databaseFull, at: facts.databaseFull.at.toISOString() },
+            }),
       };
     });
-  /** The apps an account is linked to, in either scope. */
   const linkedApps = (account: AccountId) =>
     Effect.gen(function* () {
       const found = yield* executor.accounts.get({ account });
@@ -314,7 +394,6 @@ export const dashboard = (
       );
       return (yield* executor.apps.list()).filter((app) => linked.has(app.id));
     });
-  /** The app and the accounts a call or listing runs with. */
   const resolved = (appId: AppId) =>
     Effect.gen(function* () {
       const app: App = yield* executor.apps.get({ app: appId });
@@ -323,29 +402,39 @@ export const dashboard = (
   const accountDetail = (accountId: AccountId) =>
     Effect.gen(function* () {
       const account = yield* executor.accounts.get({ account: accountId });
-      const provider = yield* executor.accounts
-        .provider({ account: accountId })
-        .pipe(Effect.catchTag("ProviderNotFound", () => new StorageError()));
-      const apps = yield* linkedApps(account.id);
-      const health = yield* executor.accounts.health({
-        account: account.id,
-        apps: apps.map((app) => app.id),
-      });
-      // An unreadable grant is unreadable storage to this view.
-      const { revocation } = yield* executor.accounts
-        .revocation({ account: account.id })
-        .pipe(Effect.catchTag("CredentialsError", () => new StorageError()));
+      const [provider, apps, revocation] = yield* Effect.all(
+        [
+          executor.accounts
+            .provider({ account: accountId })
+            .pipe(Effect.catchTag("ProviderNotFound", () => new StorageError())),
+          linkedApps(account.id),
+          executor.accounts
+            .revocation({ account: account.id })
+            .pipe(Effect.catchTag("CredentialsError", () => new StorageError())),
+        ],
+        { concurrency: "unbounded" },
+      );
+      const [health, signInState] = yield* Effect.all(
+        [
+          executor.accounts.health({
+            account: account.id,
+            apps: apps.map((app) => app.id),
+          }),
+          signIn(account.id),
+        ],
+        { concurrency: "unbounded" },
+      );
       return {
         account: {
           ...account,
           providerName: provider.definition.name,
           providerUrl: providerDisplayUrl(provider.definition),
-          signIn: yield* signIn(account.id),
+          signIn: signInState,
         },
         provider,
         apps,
         health,
-        revocation,
+        revocation: revocation.revocation,
         canManage: account.id !== managedAccount,
       };
     });
@@ -364,7 +453,7 @@ export const dashboard = (
       const request = yield* localRequest(config.port, config.browserOrigin).pipe(
         Effect.mapError(() => new DashboardForbidden()),
       );
-      const bearer = request.headers.authorization === `Bearer ${Redacted.value(config.apiKey)}`;
+      const bearer = localBearer(config, request.headers.authorization);
       const cookie = request.cookies[sessionCookie(config)];
       const authorize: LiveAccess = bearer
         ? Effect.void
@@ -386,7 +475,6 @@ export const dashboard = (
         ),
         Stream.mapEffect((snapshot) =>
           Effect.gen(function* () {
-            // Idle sessions are rechecked too; a revoked browser session cannot retain a subscription.
             yield* authorize;
             return snapshot;
           }),
@@ -398,62 +486,35 @@ export const dashboard = (
       reactivity.subscribe(authorize.pipe(Effect.andThen(Effect.result(read)))),
     );
 
-  // Only this app's execution inputs can trigger expensive upstream discovery. The cheap
-  // tracked query may rerun after any account write, but credentials never enter a response.
   const toolInputs = (appId: AppId) =>
     Effect.gen(function* () {
       const { app, accounts: selections } = yield* resolved(appId);
       const ids = [...new Set(invocationEntries(selections).flatMap(([, used]) => used))];
-      // The fingerprint stands in for the credential bytes: any credential write changes it, so the
-      // catalog is listed again exactly when its inputs changed.
-      const accounts = yield* Effect.forEach(ids, (id) =>
-        Effect.gen(function* () {
-          const account = yield* executor.accounts
-            .get({ account: id })
-            .pipe(Effect.catchTag("AccountNotFound", () => Effect.succeed(null)));
-          if (account === null) return null;
-          const state = yield* executor.accounts.signIn({ account: id });
-          return {
-            id: account.id,
-            provider: account.provider,
-            method: account.method,
-            credentials: state.credentialsFingerprint,
-            reconnect: state.state === "reconnect",
-          };
-        }),
+      const accounts = yield* Effect.forEach(
+        ids,
+        (id) =>
+          Effect.gen(function* () {
+            const account = yield* executor.accounts
+              .get({ account: id })
+              .pipe(Effect.catchTag("AccountNotFound", () => Effect.succeed(null)));
+            if (account === null) return null;
+            const state = yield* executor.accounts.signIn({ account: id });
+            return {
+              id: account.id,
+              provider: account.provider,
+              method: account.method,
+              credentials: state.credentialsFingerprint,
+              reconnect: state.state === "reconnect",
+            };
+          }),
+        { concurrency: signInConcurrency },
       );
-      return { deployment: app.activeDeployment, selections, accounts };
+      return { version: app.activeVersion, selections, accounts };
     });
-  const allTools = (app: AppId) =>
-    Effect.gen(function* () {
-      const { accounts } = yield* resolved(app);
-      let cursor: Cursor | undefined;
-      let deployment: DeploymentId | undefined;
-      const cursors = new Set<Cursor>();
-      const tools: Tool[] = [];
-      // Every page lists the whole catalog's routers.
-      let routers: readonly ToolRouter[] = [];
-      do {
-        const page = yield* executor.tools.list({
-          app,
-          accounts,
-          limit: 2_000,
-          ...(cursor === undefined ? {} : { cursor }),
-          ...(deployment === undefined ? {} : { deployment }),
-        });
-        if (deployment !== undefined && page.deployment !== deployment)
-          return yield* new ToolCatalogChanged({ app });
-        deployment = page.deployment;
-        tools.push(...page.items);
-        routers = page.routers;
-        cursor = page.next;
-        if (cursor !== undefined) {
-          if (cursors.has(cursor)) return yield* new ToolCatalogChanged({ app });
-          cursors.add(cursor);
-        }
-      } while (cursor !== undefined);
-      return { tools, routers };
-    }).pipe(
+  const toolIndex = (app: AppId) =>
+    resolved(app).pipe(
+      Effect.flatMap(({ accounts }) => executor.tools.index({ app, accounts })),
+      Effect.map((index) => ({ tools: index.items, routers: index.routers })),
       Effect.timeoutOrElse({
         duration: config.mcp.timeoutMs,
         orElse: () => Effect.fail(new ToolDiscoveryTimedOut({ app })),
@@ -489,7 +550,7 @@ export const dashboard = (
                   const result =
                     value._tag === "Failure"
                       ? Result.fail(value.failure)
-                      : yield* Effect.result(allTools(params.app));
+                      : yield* Effect.result(toolIndex(params.app));
                   return { revision, value: result };
                 }),
               ),
@@ -497,16 +558,25 @@ export const dashboard = (
         ),
       )
       .handle("overview", () => overview)
-      .handle("ownerMigration", () => ownerMigration)
       .handle("app", ({ params }) => appDetail(params.app))
-      // Links change webhook sources and the accounts calls and schedules run with.
+      .handle("appIcon", ({ params }) =>
+        executor.apps.get({ app: params.app }).pipe(Effect.flatMap(uiIcon)),
+      )
       .handle("appList", ({ params }) =>
-        executor.apps
-          .get(params)
-          .pipe(Effect.flatMap((app) => appAccountLinks(sql, executor, app, "app"))),
+        executor.apps.get(params).pipe(
+          Effect.tap((app) => refuseServedApp(executor, app)),
+          Effect.flatMap((app) => appAccountLinks(sql, executor, app, "app")),
+          Effect.catchTag("NewFormatAppAccounts", () =>
+            newFormatLinks(executor, params.app, "app"),
+          ),
+        ),
       )
       .handle("appGet", ({ params }) =>
-        appAccountRequirement(sql, executor, { ...params, scope: "app" }),
+        orNewFormatAccounts(
+          executor,
+          params.app,
+          newFormatRequirement(executor, { ...params, scope: "app" }),
+        )(appAccountRequirement(sql, executor, { ...params, scope: "app" })),
       )
       .handle("appLink", ({ params }) =>
         changeLinks(
@@ -514,6 +584,7 @@ export const dashboard = (
           linkAccount(sql, executor, { ...params, scope: "app" }).pipe(
             Effect.tap(() => wakeWebhookSources),
           ),
+          newFormatLink(executor, { ...params, scope: "app" }),
         ),
       )
       .handle("appUnlink", ({ params }) =>
@@ -522,17 +593,26 @@ export const dashboard = (
           unlinkAccount(sql, executor, { ...params, scope: "app" }).pipe(
             Effect.tap(() => wakeWebhookSources),
           ),
+          newFormatUnlink(executor, { ...params, scope: "app" }),
         ),
       )
       .handle("appConnect", ({ params, payload }) => connectWithFields(params, "app", payload))
       .handle("appConnectOAuth", ({ params, payload }) => connectWithOAuth(params, "app", payload))
       .handle("userList", ({ params }) =>
-        executor.apps
-          .get(params)
-          .pipe(Effect.flatMap((app) => appAccountLinks(sql, executor, app, "user"))),
+        executor.apps.get(params).pipe(
+          Effect.tap((app) => refuseServedApp(executor, app)),
+          Effect.flatMap((app) => appAccountLinks(sql, executor, app, "user")),
+          Effect.catchTag("NewFormatAppAccounts", () =>
+            newFormatLinks(executor, params.app, "user"),
+          ),
+        ),
       )
       .handle("userGet", ({ params }) =>
-        appAccountRequirement(sql, executor, { ...params, scope: "user" }),
+        orNewFormatAccounts(
+          executor,
+          params.app,
+          newFormatRequirement(executor, { ...params, scope: "user" }),
+        )(appAccountRequirement(sql, executor, { ...params, scope: "user" })),
       )
       .handle("userLink", ({ params }) =>
         changeLinks(
@@ -540,6 +620,7 @@ export const dashboard = (
           linkAccount(sql, executor, { ...params, scope: "user" }).pipe(
             Effect.tap(() => wakeWebhookSources),
           ),
+          newFormatLink(executor, { ...params, scope: "user" }),
         ),
       )
       .handle("userUnlink", ({ params }) =>
@@ -548,6 +629,7 @@ export const dashboard = (
           unlinkAccount(sql, executor, { ...params, scope: "user" }).pipe(
             Effect.tap(() => wakeWebhookSources),
           ),
+          newFormatUnlink(executor, { ...params, scope: "user" }),
         ),
       )
       .handle("userConnect", ({ params, payload }) => connectWithFields(params, "user", payload))
@@ -579,7 +661,6 @@ export const dashboard = (
           const existing = yield* executor.apps.list({ owner, name: payload.name });
           if (existing.length > 0) return yield* new AppNameTaken({ owner, name: payload.name });
           const generated = yield* appCatalog.prepare(payload);
-          // An official app is installed as a copy, the way a published app is.
           if (generated.origin !== undefined)
             return yield* executor.apps
               .copy({
@@ -588,10 +669,9 @@ export const dashboard = (
                 name: payload.name,
               })
               .pipe(
-                // A snapshot reads no registry or earlier app; those failures belong to other copy sources.
                 Effect.catchTags({
                   RegistryError: Effect.die,
-                  DeploymentNotFound: Effect.die,
+                  VersionNotFound: Effect.die,
                   AppNotDeployed: Effect.die,
                 }),
                 Effect.flatMap(deployedCopy),
@@ -618,7 +698,6 @@ export const dashboard = (
       .handle("updateAccount", ({ params, payload }) =>
         manage(params.account, executor.accounts.update({ ...params, ...payload })),
       )
-      // An app uses an app link for every call, so it must be unlinked first.
       .handle("disconnectAccount", ({ params }) =>
         manage(
           params.account,
@@ -670,18 +749,33 @@ export const dashboard = (
           Effect.tap(() => wakeWebhookSources),
         ),
       )
-      // The paired browser is the person running the tool, so approval waits for their review.
       .handle("runTool", ({ params, payload }) =>
-        Effect.andThen(browserOnly(config, auth), resolved(params.app)).pipe(
-          Effect.flatMap(({ accounts }) =>
-            executor.tools.call({ ...params, ...payload, accounts }, { issuer: dashboardRun }),
+        toolCallLog
+          .call(
+            { source: "dashboard" },
+            { app: params.app, tool: payload.tool, kind: payload.kind },
+            Effect.andThen(browserOnly(config, auth), resolved(params.app)).pipe(
+              Effect.tap(({ app, accounts }) =>
+                recordCallDetails({
+                  version:
+                    payload.version ??
+                    (app.activeVersion === null ? undefined : VersionId.make(app.activeVersion)),
+                  accounts,
+                }),
+              ),
+              Effect.flatMap(({ accounts }) =>
+                executor.tools.call({ ...params, ...payload, accounts }, { issuer: dashboardRun }),
+              ),
+            ),
+          )
+          .pipe(
+            Effect.flatMap(({ exit }) => exit),
+            Effect.map((result): BrowserToolRun =>
+              result.status === "approval-required"
+                ? { status: result.status, requestId: result.requestId }
+                : { status: result.status, value: result.value },
+            ),
           ),
-          Effect.map((result): BrowserToolRun =>
-            result.status === "approval-required"
-              ? { status: result.status, requestId: result.requestId }
-              : { status: result.status, value: result.value },
-          ),
-        ),
       )
       .handle("toolApproval", ({ params }) =>
         reviewedTool(params.app, params.requestId).pipe(
@@ -692,8 +786,6 @@ export const dashboard = (
               status: "approval-required",
               requestId: params.requestId,
               invocation,
-              // Built from the saved call, so it describes what approval resumes; the review card
-              // shows the exact arguments from the invocation.
               elicitation: approvalElicitation(invocation.tool, invocation.input),
               expiresAt,
             },
@@ -709,11 +801,14 @@ export const dashboard = (
           const response = yield* Schema.decodeUnknownEffect(ApprovalResponse)(
             payload.response,
           ).pipe(Effect.mapError(() => new RequestInvalid()));
-          // The SDK checks the issuer again before it consumes the request.
-          const result = yield* executor.tools.resume(
-            { requestId: params.requestId, owner, response },
-            { issuer: dashboardRun },
+          const logged = yield* toolCallLog.resume(
+            params.requestId,
+            executor.tools.resume(
+              { requestId: params.requestId, owner, response },
+              { issuer: dashboardRun },
+            ),
           );
+          const result = yield* logged.exit;
           return result.status === "already-consumed" ||
             (result.status === "failed" && result.reason === "expired")
             ? { status: "unavailable" as const }
@@ -730,6 +825,15 @@ export const dashboard = (
           Effect.timeoutOrElse({
             duration: config.mcp.timeoutMs,
             orElse: () => Effect.fail(new ToolDiscoveryTimedOut(params)),
+          }),
+        ),
+      )
+      .handle("tool", ({ params, query }) =>
+        resolved(params.app).pipe(
+          Effect.flatMap(({ accounts }) => executor.tools.get({ ...params, ...query, accounts })),
+          Effect.timeoutOrElse({
+            duration: config.mcp.timeoutMs,
+            orElse: () => Effect.fail(new ToolDiscoveryTimedOut({ app: params.app })),
           }),
         ),
       ),

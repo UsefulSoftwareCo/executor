@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/scoped-connections.tsx b/packages/ui/src/implementation/dashboard/scoped-connections.tsx
+index 9497b3f03d..db71fcdbdb 100644
+--- a/packages/ui/src/implementation/dashboard/scoped-connections.tsx
++++ b/packages/ui/src/implementation/dashboard/scoped-connections.tsx
+@@ -519,7 +519,7 @@ function ConnectionForm<E, EL extends E, ES extends E, ER extends E>({
+         onSubmit={async (event) => {
+           event.preventDefault();
+           if (!valid || saving.waiting) return;
+-          const saved = await submit({ existing: !creating, input });
++          const saved = await submit({ existing: !creating, input: { ...input, apps: [] } });
+           if (Exit.isSuccess(saved) && creating) onCreated(saved.value.id);
+         }}
+       >

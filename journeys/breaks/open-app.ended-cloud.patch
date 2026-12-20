@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/app-ui.ts b/apps/hosted/server/src/implementation/app-ui.ts
+index 94e03ba81e..e39c79d5a7 100644
+--- a/apps/hosted/server/src/implementation/app-ui.ts
++++ b/apps/hosted/server/src/implementation/app-ui.ts
+@@ -317,7 +317,7 @@ export const hostedAppUi = <R = never>(
+     });
+   const signInFailure = (error: { readonly _tag: string }): AppSignInFailure =>
+     error._tag === "UiUnauthorized"
+-      ? "ended"
++      ? "unavailable"
+       : error._tag === "UiForbidden" || error._tag === "OrganizationForbidden"
+         ? "forbidden"
+         : "unavailable";

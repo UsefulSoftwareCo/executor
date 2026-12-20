@@ -4,7 +4,6 @@ import { collectTelemetry, withRemoteSpan } from "@executor-js/telemetry";
 import {
   HostAccountsInvalid,
   HostInputInvalid,
-  HostResponse,
   InvocationTimingSink,
   TrustedToolApproval,
   type InvocationTiming,
@@ -12,7 +11,10 @@ import {
   type HostContext,
   type ResolvedAccountsInput,
 } from "./contracts/host.ts";
-import { createAppHandler as createNativeHandler } from "./implementation/host.ts";
+import {
+  createAppHandler as createNativeHandler,
+  createAppResultHandler,
+} from "./implementation/host.ts";
 import {
   ElicitationFailed,
   ElicitationReply,
@@ -64,7 +66,7 @@ export const isolatedClock = (): bigint => Effect.runSync(Clock.currentTimeNanos
 
 /** Isolates return bounded, telemetry beside the protocol result; no exporter secret enters app code. */
 export const createIsolatedAppHandler = (app: unknown) => {
-  const handler = createNativeHandler(app);
+  const handler = createAppResultHandler(app);
   return (request: Request, context: HostContext): Promise<Response> =>
     Effect.runPromise(
       Effect.gen(function* () {
@@ -77,20 +79,13 @@ export const createIsolatedAppHandler = (app: unknown) => {
             }),
           ),
         );
-        // oxlint-disable-next-line executor/authored-code-through-adapter -- the app isolate's HTTP response
-        const body = yield* Effect.promise(() => value.json()).pipe(
-          Effect.flatMap(Schema.decodeUnknownEffect(HostResponse)),
-        );
-        // Timing is an additive transport field, like telemetry; hosts that predate it ignore it.
         return Response.json(
-          { ...body, telemetry, ...(timing === undefined ? {} : { timing }) },
+          { ...value.body, telemetry, ...(timing === undefined ? {} : { timing }) },
           { status: value.status },
         );
       }),
       {
         signal: request.signal,
-        // workerd delivers timers in order. A scheduler timer outside a transaction
-        // can block timers inside its closed input gate; microtasks avoid that queue.
         scheduler: new Scheduler.MixedScheduler("sync"),
       },
     );

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the private-name check, claiming printer.local tries to fetch it instead of saying to use a public domain."
+}

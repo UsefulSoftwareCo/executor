@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { LocalConfigurationReason } from "@executor-js/local-server/auth";
+import { ServiceFailed, ServiceSettingInvalid } from "../../../server/src/contracts/service.ts";
 
-/** Only the child server's exact loopback HTTP origin can host the dashboard. */
 export const LocalOrigin = Schema.String.check(
   Schema.makeFilter((value) => {
     try {
@@ -18,70 +18,29 @@ export const LocalOrigin = Schema.String.check(
   }),
 );
 
-/** Safe desktop failures never include process output, bootstrap tokens or callback URLs. */
 export class DesktopFailed extends Schema.TaggedError<DesktopFailed>()("DesktopFailed", {
-  stage: Schema.Literals([
-    "configuration",
-    "start",
-    "ready",
-    "server-exit",
-    "window",
-    "renderer",
-    "oauth",
-  ]),
+  stage: Schema.Literals(["configuration", "runtime", "pairing", "window", "renderer", "oauth"]),
 }) {}
 
-/** Private fd4 message; OAuth response parameters must never be copied to a log. */
-export const DesktopCallback = Schema.Struct({
-  version: Schema.Literal(1),
-  url: Schema.RedactedFromValue(
-    Schema.String.check(
-      Schema.makeFilter((value) => {
-        try {
-          const url = new URL(value);
-          return (
-            url.protocol === "http:" &&
-            url.hostname === "127.0.0.1" &&
-            !url.username &&
-            !url.password
-          );
-        } catch {
-          return false;
-        }
-      }),
-    ),
-  ),
-});
-
-/** Private fd4 message sent before the backend exits because its key setup refused to start. */
-export const DesktopConfigurationFailed = Schema.Struct({
-  version: Schema.Literal(1),
-  configuration: LocalConfigurationReason,
-});
-/** Every fd4 line is one of these. The pipe never carries free-form output. */
-export const DesktopBackendMessage = Schema.Union([DesktopCallback, DesktopConfigurationFailed]);
-
-/**
- * Why the window shows the recovery screen instead of the dashboard. A configuration failure keeps
- * the backend's reason; its message stays in diagnostics.
- */
 export type DesktopRecovery =
-  | { readonly stage: "start" | "ready" | "crash-loop" }
-  | { readonly stage: "configuration"; readonly reason: LocalConfigurationReason };
+  | { readonly stage: "start"; readonly detail: string }
+  | {
+      readonly stage: "configuration";
+      readonly reason: LocalConfigurationReason;
+      readonly detail: string;
+    }
+  | { readonly stage: "runtime" }
+  | { readonly stage: "crash-loop" }
+  | { readonly stage: "dashboard"; readonly detail: string }
+  | { readonly stage: "stopped" };
 
-/** Buttons on the script-free recovery page navigate to `executor-recovery:<action>`. */
-export const RecoveryAction = Schema.Literals(["restart", "logs", "reset", "quit"]);
+export const RecoveryAction = Schema.Literals(["start", "restart", "logs", "reset", "quit"]);
 export type RecoveryAction = typeof RecoveryAction.Type;
 
-/**
- * `executor-backup.json` inside a reset backup. It identifies the OS credential entry that still
- * holds the backup's keys, or says they are in the backup's own `keys.json`; it never contains a key.
- */
 export const BackupManifest = Schema.Struct({
   version: Schema.Literal(1),
   appVersion: Schema.String,
   createdAt: Schema.String,
-  /** The data directory this backup was moved from. */
   source: Schema.String,
   installation: Schema.optionalKey(
     Schema.Struct({
@@ -94,12 +53,10 @@ export const BackupManifest = Schema.Struct({
   ),
 });
 
-/** Reset refuses before moving anything, or after leaving the data in place. */
 export class ResetFailed extends Schema.TaggedError<ResetFailed>()("ResetFailed", {
   stage: Schema.Literals(["stop", "lock", "move"]),
 }) {}
 
-/** Accept ordinary web links; operating-system and executable schemes are not supported. */
 export const externalUrl = (value: string): URL | undefined => {
   try {
     const url = new URL(value);
@@ -111,41 +68,66 @@ export const externalUrl = (value: string): URL | undefined => {
   }
 };
 
-/** Update-provider failures never expose raw release-feed responses. */
 export class UpdateFailed extends Schema.TaggedError<UpdateFailed>()("UpdateFailed", {}) {}
 
-/** Browser launch failures never expose pairing links, session cookies or server responses. */
 export class BrowserOpenFailed extends Schema.TaggedError<BrowserOpenFailed>()(
   "BrowserOpenFailed",
   {},
 ) {}
 
-/** A listener port a user may choose. Privileged ports and port 0 are reserved for other callers. */
 export const DesktopPort = Schema.Number.check(
   Schema.isInt(),
   Schema.isBetween({ minimum: 1024, maximum: 65535 }),
 );
 
-/** `desktop.json` in the desktop data directory. An absent file means the server's default port. */
-export const DesktopSettings = Schema.Struct({
-  version: Schema.Literal(1),
-  port: DesktopPort,
-});
+export class SettingsFailed extends Schema.TaggedError<SettingsFailed>()("SettingsFailed", {}) {}
 
-/** Settings failures never expose the file contents. */
-export class SettingsFailed extends Schema.TaggedError<SettingsFailed>()("SettingsFailed", {
-  reason: Schema.Literals(["invalid", "unavailable", "write"]),
-}) {}
-
-/** Diagnostics export failures never include the files being collected. */
 export class DiagnosticsFailed extends Schema.TaggedError<DiagnosticsFailed>()(
   "DiagnosticsFailed",
   {},
 ) {}
 
-/** The rotation child's one stdout line. `message` is sanitized configuration text, never a key. */
-export const RotationResult = Schema.Struct({
-  version: Schema.Literal(1),
-  rotated: Schema.Boolean,
-  message: Schema.String,
+export const DesktopRuntimeBuild = Schema.Struct({
+  version: Schema.String,
+  build: Schema.String.check(Schema.isPattern(/^[a-f0-9]{12}$/u)),
 });
+export type DesktopRuntimeBuild = typeof DesktopRuntimeBuild.Type;
+export const desktopRuntimeBuildFile = "desktop-runtime.json";
+
+export class StarterDirectoryFailed extends Schema.TaggedError<StarterDirectoryFailed>()(
+  "StarterDirectoryFailed",
+  {},
+) {}
+
+export const StarterCommand = Schema.TaggedUnion({
+  Start: {
+    directory: Schema.String,
+    version: Schema.Literals(["replace", "ignore"]),
+    program: Schema.Struct({
+      command: Schema.Array(Schema.String),
+      version: Schema.String,
+      env: Schema.Record(Schema.String, Schema.String),
+    }),
+  },
+  Stop: {},
+});
+export type StarterCommand = typeof StarterCommand.Type;
+
+export const StarterReport = Schema.TaggedUnion({
+  Starting: { version: Schema.String, previous: Schema.optionalKey(Schema.String) },
+  Ready: {
+    url: Schema.String,
+    version: Schema.String,
+    pid: Schema.Number,
+    password: Schema.RedactedFromValue(Schema.String),
+    browserOrigin: Schema.optional(Schema.String),
+  },
+  Failed: { error: Schema.Union([ServiceFailed, ServiceSettingInvalid, StarterDirectoryFailed]) },
+});
+export type StarterReport = typeof StarterReport.Type;
+
+export const StarterAttempt = Schema.TaggedUnion({
+  AttemptStarted: { pid: Schema.Number },
+  AttemptExited: { pid: Schema.Number },
+});
+export type StarterAttempt = typeof StarterAttempt.Type;

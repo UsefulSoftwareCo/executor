@@ -1,0 +1,32 @@
+# The 4 typed endpoints of the auth API group served by the local server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+DELETE /auth/session  200 Success
+DELETE /auth/session  200 application/json.authenticated: boolean
+DELETE /auth/session  200 application/json: closed object
+DELETE /auth/session  endpoint auth.logout
+DELETE /auth/session  error 403: AuthForbidden
+DELETE /auth/session  error 503: AuthStorageError
+GET /auth/session  200 Success
+GET /auth/session  200 application/json.authenticated: boolean
+GET /auth/session  200 application/json: closed object
+GET /auth/session  endpoint auth.session
+GET /auth/session  error 403: AuthForbidden
+GET /auth/session  error 503: AuthStorageError
+POST /auth/exchange  200 Success
+POST /auth/exchange  200 application/json.authenticated: boolean
+POST /auth/exchange  200 application/json: closed object
+POST /auth/exchange  body application/json.token: string (pattern "^[a-f0-9]{64}$")
+POST /auth/exchange  body application/json: closed object
+POST /auth/exchange  endpoint auth.exchange
+POST /auth/exchange  error 401: PairingRejected
+POST /auth/exchange  error 403: AuthForbidden
+POST /auth/exchange  error 503: AuthStorageError
+POST /auth/pair  200 Success
+POST /auth/pair  200 application/json.expiresAt: string
+POST /auth/pair  200 application/json.url: string
+POST /auth/pair  200 application/json: closed object
+POST /auth/pair  endpoint auth.pair
+POST /auth/pair  error 401: PairingUnauthorized
+POST /auth/pair  error 403: AuthForbidden
+POST /auth/pair  error 503: AuthStorageError

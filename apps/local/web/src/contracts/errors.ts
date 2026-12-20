@@ -1,3 +1,4 @@
+import { CatalogFeedUnavailable } from "@executor-js/catalog/contracts";
 import { registryErrorMessage } from "@executor-js/ui/contracts/registry-error";
 import type { LocalAppManagementApi } from "@executor-js/local-server/app-management";
 import type { LocalWebhookSetupApi } from "@executor-js/local-server/webhook-setup";
@@ -10,31 +11,26 @@ import type { HttpClientError } from "effect/http";
 import { pageOutdated } from "@executor-js/dashboard-start/build-change";
 import type { Sse } from "effect/encoding";
 import type { LiveConnectionLost } from "./api.ts";
-import type { ToolCatalogChanged } from "@executor-js/local-server/contracts";
 
 type Groups =
   | (typeof LocalAppManagementApi.groups)[keyof typeof LocalAppManagementApi.groups]
   | (typeof LocalWebhookSetupApi.groups)[keyof typeof LocalWebhookSetupApi.groups]
   | (typeof DashboardApi.groups)[keyof typeof DashboardApi.groups]
   | (typeof AccountConnectApi.groups)[keyof typeof AccountConnectApi.groups];
-/** Derived from the public HTTP contracts; adding a failure requires a presentation below. */
 export type DashboardError =
   | HttpApiEndpoint.Errors<HttpApiGroup.Endpoints<Groups>>
   | HttpClientError.HttpClientError
   | Schema.SchemaError
   | LiveConnectionLost
   | Cause.NoSuchElementError
-  | ToolCatalogChanged
   | Sse.Retry
   | Sse.SseError;
-/** Safe display fields only. A reconnect action keeps its branded account identity. */
 export interface FailureMessage {
   readonly title: string;
   readonly description: string;
   readonly account?: AccountId;
 }
 const message = (title: string, description: string): FailureMessage => ({ title, description });
-/** A page from a previous build fails against the upgraded server; reloading is the fix. */
 const outdated = () => message("Executor was updated", "Reload this page to use the new version.");
 const unavailable = () =>
   pageOutdated()
@@ -76,6 +72,7 @@ const errorMessage = Match.type<DashboardError>().pipe(
     ScheduleInvalid: () =>
       message("Invalid schedule", "Update the interval or calendar timing in the app source."),
     RegistryError: (error) => message("Public app unavailable", registryErrorMessage(error)),
+    PackageRegistryError: (error) => message("Package unavailable", error.message),
     AppAccessDenied: () =>
       message("Action unavailable", "You do not have permission to change this app."),
     ConnectionLinkRejected: () =>
@@ -94,11 +91,11 @@ const errorMessage = Match.type<DashboardError>().pipe(
         "Account not connected",
         "Connecting this account for the app was refused, so nothing was saved. Start account setup again.",
       ),
+    AccountCheckRefused: (error) => message("Account check failed", error.appMessage),
     OAuthSetupFailed: (error) =>
       message(error.title, `${error.description} ${error.recovery.action}`),
     OAuthCompletionFailed: (error) =>
       message(error.title, `${error.description} ${error.recovery.action}`),
-    // Local has one subject, who manages every app, so an app's own account is theirs to reconnect.
     OAuthReconnectRequired: (error) => ({
       title:
         error.appRequirement === undefined
@@ -157,8 +154,12 @@ const errorMessage = Match.type<DashboardError>().pipe(
         "Managed by Executor",
         "This app is part of the local server, which links its account itself.",
       ),
-    DeploymentNotFound: () =>
-      message("Deployment not found", "Choose another retained deployment."),
+    NewFormatAppAccounts: () =>
+      message(
+        "This app links its accounts on its own Accounts page",
+        "It is built with apps 2 or later; link its accounts on the app's Accounts page.",
+      ),
+    VersionNotFound: () => message("Version not found", "Choose another retained version."),
     AccountRequired: ({ scope }) =>
       scope === "app"
         ? message(
@@ -207,8 +208,16 @@ const errorMessage = Match.type<DashboardError>().pipe(
         "The app took too long",
         "Its tool catalog is still loading in the background. Try again shortly.",
       ),
-    ToolCatalogChanged: () =>
-      message("The tool catalog changed", "Try again to load the current tool catalog."),
+    DeployLimitReached: () =>
+      message(
+        "Deploy limit reached",
+        "Executor allows a set number of deploys an hour. Try again later.",
+      ),
+    NewFormatAppsOff: () =>
+      message(
+        "New-format apps are switched off",
+        "This app was deployed while new-format apps were on. Turn them on with EXECUTOR_APPS_PLATFORM=true, then delete it.",
+      ),
     AppWorkflowsActive: () =>
       message(
         "Workflows are still running",
@@ -280,10 +289,12 @@ const errorMessage = Match.type<DashboardError>().pipe(
         "The selected account could not load",
         "Check the local server's credential configuration.",
       ),
-    CatalogUnavailable: () =>
-      message("Catalog unavailable", "The app catalog could not be reached. Try again."),
-    AppDeploymentChanged: () =>
-      message("App changed", "Reload its source before updating or activating a deployment."),
+    CatalogUnavailable: () => {
+      const { title, description, recovery } = new CatalogFeedUnavailable();
+      return message(title, `${description} ${recovery.action}`);
+    },
+    AppVersionChanged: () =>
+      message("App changed", "Reload its source before updating or activating a version."),
     AppSlugTaken: () =>
       message(
         "App address already in use",
@@ -295,7 +306,7 @@ const errorMessage = Match.type<DashboardError>().pipe(
       message("Check the account fields", "The supplied fields do not match this sign-in method."),
     SkillDefinitionInvalid: ({ file }) =>
       message("Skill could not load", `Fix the skill definition in ${file} and deploy again.`),
-    DeploymentBuildFailed: (error) =>
+    VersionBuildFailed: (error) =>
       message(
         "App could not build",
         error.reason === "App build failed"
@@ -304,6 +315,10 @@ const errorMessage = Match.type<DashboardError>().pipe(
       ),
     BuildMemoryExceeded: (error) =>
       message(error.title, `${error.description} ${error.recovery.action}`),
+    MarkdownUnavailable: (error) =>
+      message(error.title, `${error.description} ${error.recovery.action}`),
+    AppHostUnavailable: (error) =>
+      message(error.title, `${error.description} ${error.recovery.action} (${error.reason})`),
     CatalogImportFailed: (error) => message("App could not be imported", error.reason),
     HttpClientError: unavailable,
     SchemaError: () =>
@@ -340,10 +355,6 @@ const errorMessage = Match.type<DashboardError>().pipe(
   }),
 );
 const newConnectionLink = () => "Ask your agent for a new connection link.";
-/**
- * A connection link page cannot start account setup itself, so a request it can no longer finish
- * needs a new link from the agent instead of the error's dashboard recovery.
- */
 export const connectionLinkRecovery = Match.type<DashboardError>().pipe(
   Match.tags({
     AccountConnectionNotFound: newConnectionLink,
@@ -353,11 +364,6 @@ export const connectionLinkRecovery = Match.type<DashboardError>().pipe(
   }),
   Match.orElse(() => undefined),
 );
-/**
- * Unexpected defects receive safe copy without printing arbitrary cause values. A failed call that
- * may have written shows the presentation every surface shows for it, with the write warning as its
- * action, instead of the fixed copy above, which may advise another call.
- */
 export const failureMessage = (cause: Cause.Cause<DashboardError>): FailureMessage =>
   Option.match(Cause.findErrorOption(cause), {
     onSome: (error) => {

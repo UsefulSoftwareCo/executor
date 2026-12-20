@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a JSON document's text is never escaped, a generated document with a few non-ASCII characters among many ASCII ones is collected as text that is not ASCII."
+}

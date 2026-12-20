@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "executor apps commit keeps files missing from the snapshot instead of deleting them."
+}

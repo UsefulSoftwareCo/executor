@@ -1,0 +1,13 @@
+diff --git a/packages/app-management/src/tools-cli.ts b/packages/app-management/src/tools-cli.ts
+--- a/packages/app-management/src/tools-cli.ts
++++ b/packages/app-management/src/tools-cli.ts
+@@ -186,7 +186,8 @@
+       Command.withHandler(({ origin, profile }) =>
+         Effect.gen(function* () {
+           const host = yield* requiredHost(origin);
+-          const { name, removed } = yield* logout(host, profile);
++          const name = Option.getOrElse(profile, () => "default");
++          const removed = true;
+           const destination = name === "default" ? host : `${host} (profile ${name})`;
+           yield* Console.log(
+             removed ? `Signed out of ${destination}.` : `Not signed in to ${destination}.`,

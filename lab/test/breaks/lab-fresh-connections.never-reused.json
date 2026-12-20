@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A client that keeps connections alive sends the next request on the previous one's connection, which a server closing that connection resets."
+}

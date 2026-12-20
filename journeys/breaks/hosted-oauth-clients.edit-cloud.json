@@ -1,0 +1,4 @@
+{
+  "fails": "edited",
+  "why": "If saving a client keeps its old details, new connections go on signing in with the client the organization replaced."
+}

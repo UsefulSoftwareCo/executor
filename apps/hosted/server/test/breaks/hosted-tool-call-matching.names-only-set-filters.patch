@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/tool-call-log-matching.ts b/apps/hosted/server/src/implementation/tool-call-log-matching.ts
+index 6558a8cf60..578f3832be 100644
+--- a/apps/hosted/server/src/implementation/tool-call-log-matching.ts
++++ b/apps/hosted/server/src/implementation/tool-call-log-matching.ts
+@@ -86,7 +86,7 @@ export const callMatching = (
+           ...equal(sql, sql`c.source`, match.filters.source),
+           ...equal(sql, sql`c.source_id`, match.filters.agent),
+           ...equal(sql, sql`c.connection_id`, match.filters.connection),
+-          ...equal(sql, sql`c.session_id`, match.filters.session),
++          sql`(${match.filters.session ?? null}::text is null or c.session_id = ${match.filters.session ?? null})`,
+           ...equal(sql, sql`c.run_id`, match.filters.run),
+           ...(match.search === undefined ? [] : [searching(sql, match.search)]),
+         ];

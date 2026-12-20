@@ -1,0 +1,563 @@
+# The 7 typed endpoints of the tools API group served by the self-hosted server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+GET /api/organizations/:organization/apps/:app/tools  200 Success
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.accounts.app: Record<string (minLength 1), Array<string (pattern "^acc_", minLength 3)>>
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.accounts.user?: Record<string (minLength 1), Array<string (pattern "^acc_", minLength 3)>>
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.accounts: closed object
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items: Array<closed object>
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[]._meta?: object
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].annotations?.destructiveHint?: boolean
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].annotations?.idempotentHint?: boolean
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].annotations?.openWorldHint?: boolean
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].annotations?.readOnlyHint?: boolean
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].annotations?.title?: string
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].annotations?: closed object
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].app: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].description: string
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].inputSchema: object
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].kindConfirmed?: boolean
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].name: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].outputSchema?: object
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].readOnly?: boolean
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].router?: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].schedules?: Array<closed object>
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].schedules?[].input: unknown
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].schedules?[].name: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].schedules?[].scope?: "app"
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].schedules?[].timing: closed object | closed object
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].schedules?[].timing|1.kind: "interval"
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].schedules?[].timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].schedules?[].timing|1: closed object
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].schedules?[].timing|2.calendar.expression: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].schedules?[].timing|2.calendar.timezone: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].schedules?[].timing|2.calendar: closed object
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].schedules?[].timing|2.kind: "cron"
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].schedules?[].timing|2: closed object
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].schedules?[]: closed object
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].tags?: Array<string (minLength 1)>
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].title?: string
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[].version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.items[]: closed object
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.next?: string (minLength 1) | null
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers: Array<closed object>
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].description?: string
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?: closed object | closed object | closed object | closed object | closed object
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|1._tag: "ProviderError"
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|1.accountId?: string (pattern "^acc_", minLength 3) | null
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|1.phase?: "connect" | "discover" | "call" | null
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|1.reason: "unauthorized" | "forbidden" | "rate_limited" | "unavailable" | "rejected"
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|1.status?: integer (minimum 100, maximum 599) | null
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|1.upstream?: closed object | null
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|1.upstream?|1.code: integer (minimum -9007199254740991, maximum 9007199254740991) | string (minLength 1, maxLength 128)
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|1.upstream?|1.message?: string (maxLength 1024)
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|1.upstream?|1: closed object
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|1: closed object
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|2._tag: "McpError"
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|2.phase: "connect" | "discover" | "call" | "schema" | "transport"
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|2.reason: "request" | "unauthorized" | "invalid_response" | "timeout" | "invalid_input"
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|2.session?: true | null
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|2.status?: number | "Infinity" | "-Infinity" | "NaN" | null
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|2.upstream?: closed object | null
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|2.upstream?|1.code: integer (minimum -9007199254740991, maximum 9007199254740991) | string (minLength 1, maxLength 128)
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|2.upstream?|1.message?: string (maxLength 1024)
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|2.upstream?|1: closed object
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|2: closed object
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|3._tag: "SkillLoadFailed"
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|3.message?: string (maxLength 500) | null
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|3.missing?: "repository" | "ref" | null
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|3.reason: "source" | "request" | "rate_limited" | "document" | "limit" | "changed" | "encoding"
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|3.status?: integer (minimum 100, maximum 599) | null
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|3: closed object
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|4._tag: "HostDeclarationInvalid"
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|4.code?: string (maxLength 128)
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|4.errorName?: string (maxLength 128)
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|4.fields?: Record<string, string (maxLength 256) | number | boolean> (maxProperties 8)
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|4.message?: string (maxLength 2048)
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|4.source?: "app" | "storage" | "service"
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|4: closed object
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|5._tag: "HostEvaluationFailed"
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|5.code?: string (maxLength 128)
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|5.errorName?: string (maxLength 128)
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|5.fields?: Record<string, string (maxLength 256) | number | boolean> (maxProperties 8)
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|5.message?: string (maxLength 2048)
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|5.source?: "app" | "storage" | "service"
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].error?|5: closed object
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].icons?: Array<closed object>
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].icons?[].mimeType?: string
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].icons?[].sizes?: Array<string>
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].icons?[].src: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].icons?[].theme?: "light" | "dark"
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].icons?[]: closed object
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].path: string
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].skill?: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].tags?: Record<string (minLength 1), string>
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[].title?: string
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.routers[]: closed object
+GET /api/organizations/:organization/apps/:app/tools  200 application/json.version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools  200 application/json: closed object
+GET /api/organizations/:organization/apps/:app/tools  api middleware executor/RequestRejection
+GET /api/organizations/:organization/apps/:app/tools  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/apps/:app/tools  endpoint tools.list
+GET /api/organizations/:organization/apps/:app/tools  error 400: AccountChoiceUnsupported | RequestInvalid
+GET /api/organizations/:organization/apps/:app/tools  error 401: Unauthorized
+GET /api/organizations/:organization/apps/:app/tools  error 403: Forbidden | OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/tools  error 404: AccountNotFound | AppNotFound | VersionNotFound
+GET /api/organizations/:organization/apps/:app/tools  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired
+GET /api/organizations/:organization/apps/:app/tools  error 422: AccountSelectionInvalid
+GET /api/organizations/:organization/apps/:app/tools  error 500: CredentialsError | StorageError
+GET /api/organizations/:organization/apps/:app/tools  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+GET /api/organizations/:organization/apps/:app/tools  error 503: AuthenticationUnavailable
+GET /api/organizations/:organization/apps/:app/tools  error 504: ToolListingTimedOut
+GET /api/organizations/:organization/apps/:app/tools  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/apps/:app/tools  path app: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+GET /api/organizations/:organization/apps/:app/tools  query cursor?: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/tools  query deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools  query version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 Success
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json._meta?: object
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.annotations?.destructiveHint?: boolean
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.annotations?.idempotentHint?: boolean
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.annotations?.openWorldHint?: boolean
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.annotations?.readOnlyHint?: boolean
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.annotations?.title?: string
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.annotations?: closed object
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.description: string
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.inputSchema: object
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.kindConfirmed?: boolean
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.name: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.outputSchema?: object
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.readOnly?: boolean
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.router?: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.schedules?: Array<closed object>
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.schedules?[].input: unknown
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.schedules?[].name: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.schedules?[].scope?: "app"
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.schedules?[].timing: closed object | closed object
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.schedules?[].timing|1.kind: "interval"
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.schedules?[].timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.schedules?[].timing|1: closed object
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.schedules?[].timing|2.calendar.expression: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.schedules?[].timing|2.calendar.timezone: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.schedules?[].timing|2.calendar: closed object
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.schedules?[].timing|2.kind: "cron"
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.schedules?[].timing|2: closed object
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.schedules?[]: closed object
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.tags?: Array<string (minLength 1)>
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.title?: string
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json.version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools/:tool  200 application/json: closed object
+GET /api/organizations/:organization/apps/:app/tools/:tool  api middleware executor/RequestRejection
+GET /api/organizations/:organization/apps/:app/tools/:tool  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/apps/:app/tools/:tool  endpoint tools.get
+GET /api/organizations/:organization/apps/:app/tools/:tool  error 400: AccountChoiceUnsupported | RequestInvalid
+GET /api/organizations/:organization/apps/:app/tools/:tool  error 401: Unauthorized
+GET /api/organizations/:organization/apps/:app/tools/:tool  error 403: Forbidden | OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/tools/:tool  error 404: AccountNotFound | AppNotFound | ToolNotFound | VersionNotFound
+GET /api/organizations/:organization/apps/:app/tools/:tool  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired
+GET /api/organizations/:organization/apps/:app/tools/:tool  error 422: AccountSelectionInvalid
+GET /api/organizations/:organization/apps/:app/tools/:tool  error 500: CredentialsError | StorageError
+GET /api/organizations/:organization/apps/:app/tools/:tool  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+GET /api/organizations/:organization/apps/:app/tools/:tool  error 503: AuthenticationUnavailable
+GET /api/organizations/:organization/apps/:app/tools/:tool  error 504: ToolListingTimedOut
+GET /api/organizations/:organization/apps/:app/tools/:tool  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/apps/:app/tools/:tool  path app: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools/:tool  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+GET /api/organizations/:organization/apps/:app/tools/:tool  path tool: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/tools/:tool  query deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools/:tool  query version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 Success
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json: closed object | closed object | closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.appName?: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request: closed object | closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.elicitation._meta?: object | null
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.elicitation.message: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.elicitation.mode: "form"
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.elicitation.requestedSchema.properties: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.elicitation.requestedSchema.type: "object"
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.elicitation.requestedSchema: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.elicitation: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.expiresAt: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.accounts.app.*: closed object | Array<closed object>
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.accounts.app.*|1.id: string (pattern "^acc_", minLength 3)
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.accounts.app.*|1.method: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.accounts.app.*|1.owner: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.accounts.app.*|1.provider: string (pattern "^prv_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.accounts.app.*|1: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.accounts.app.*|2: Array<closed object>
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.accounts.app.*|2[].id: string (pattern "^acc_", minLength 3)
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.accounts.app.*|2[].method: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.accounts.app.*|2[].owner: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.accounts.app.*|2[].provider: string (pattern "^prv_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.accounts.app.*|2[]: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.accounts.app: Record<string, closed object | Array<closed object>>
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.accounts.user?.*: closed object | Array<closed object>
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.accounts.user?.*|1.id: string (pattern "^acc_", minLength 3)
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.accounts.user?.*|1.method: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.accounts.user?.*|1.owner: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.accounts.user?.*|1.provider: string (pattern "^prv_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.accounts.user?.*|1: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.accounts.user?.*|2: Array<closed object>
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.accounts.user?.*|2[].id: string (pattern "^acc_", minLength 3)
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.accounts.user?.*|2[].method: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.accounts.user?.*|2[].owner: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.accounts.user?.*|2[].provider: string (pattern "^prv_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.accounts.user?.*|2[]: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.accounts.user?: Record<string, closed object | Array<closed object>>
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.accounts: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.app: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.input: unknown
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.kind?: "query" | "mutation"
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.owner: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.tool: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation.version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.invocation: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.requestId: string (pattern "^apr_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1.status: "approval-required"
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|1: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation._meta?: object | null
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.message: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.mode: "form"
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.$schema?: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*: closed object | closed object | closed object | closed object | closed object | closed object | closed object | closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|1.default?: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|1.description?: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|1.enum: Array<string>
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|1.enumNames?: Array<string>
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|1.title?: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|1.type: "string"
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|1: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|2.default?: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|2.description?: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|2.enum: Array<string>
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|2.title?: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|2.type: "string"
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|2: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|3.default?: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|3.description?: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|3.oneOf: Array<closed object>
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|3.oneOf[].const: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|3.oneOf[].title: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|3.oneOf[]: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|3.title?: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|3.type: "string"
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|3: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4.default?: Array<string>
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4.description?: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4.items.enum: Array<string>
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4.items.type: "string"
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4.items: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4.maxItems?: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4.minItems?: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4.title?: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4.type: "array"
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.default?: Array<string>
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.description?: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.items.anyOf: Array<closed object>
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.items.anyOf[].const: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.items.anyOf[].title: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.items.anyOf[]: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.items: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.maxItems?: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.minItems?: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.title?: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.type: "array"
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|6.default?: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|6.description?: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|6.format?: "email" | "uri" | "date" | "date-time"
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|6.maxLength?: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|6.minLength?: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|6.title?: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|6.type: "string"
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|6: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|7.default?: number
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|7.description?: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|7.maximum?: number
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|7.minimum?: number
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|7.title?: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|7.type: "number" | "integer"
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|7: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|8.default?: boolean
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|8.description?: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|8.title?: string
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|8.type: "boolean"
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|8: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.properties: Record<string, closed object | closed object | closed object | closed object | closed object | closed object | closed object | closed object>
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.required?: Array<string>
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema.type: "object"
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation.requestedSchema: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.elicitation: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.expiresAt: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.requestId: string (pattern "^elc_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.status: "input-required"
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.tool.accounts?.app: Record<string (minLength 1), Array<string (pattern "^acc_", minLength 3)>>
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.tool.accounts?.user?: Record<string (minLength 1), Array<string (pattern "^acc_", minLength 3)>>
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.tool.accounts?: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.tool.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.tool.app: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.tool.tool: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2.tool: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.request|2: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.status: "pending"
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|2.status: "answered"
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|2: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|3.status: "unavailable"
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|3: closed object
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  api middleware executor/RequestRejection
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  description: Show the signed-in person the saved call their own dashboard run is waiting to approve. Browser session only. Approvals from MCP, schedules, API calls or another person's run are refused.
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  endpoint tools.approval
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 400: AccountChoiceUnsupported | RequestInvalid
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 401: Unauthorized
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 403: Forbidden | OrganizationForbidden | ToolRunApprovalRefused
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 404: AccountNotFound | AppNotFound | ToolNotFound | VersionNotFound
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 422: AccountSelectionInvalid
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 500: CredentialsError | StorageError
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 503: AuthenticationUnavailable
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 504: ToolListingTimedOut
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  path app: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  path requestId: string (pattern "^apr_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools/index  200 Success
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.accounts.app: Record<string (minLength 1), Array<string (pattern "^acc_", minLength 3)>>
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.accounts.user?: Record<string (minLength 1), Array<string (pattern "^acc_", minLength 3)>>
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.accounts: closed object
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items: Array<closed object>
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].annotations?.destructiveHint?: boolean
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].annotations?.idempotentHint?: boolean
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].annotations?.openWorldHint?: boolean
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].annotations?.readOnlyHint?: boolean
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].annotations?.title?: string
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].annotations?: closed object
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].app: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].description: string
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].kindConfirmed?: boolean
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].name: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].readOnly?: boolean
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].router?: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].schedules?: Array<closed object>
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].schedules?[].input: unknown
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].schedules?[].name: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].schedules?[].scope?: "app"
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].schedules?[].timing: closed object | closed object
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].schedules?[].timing|1.kind: "interval"
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].schedules?[].timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].schedules?[].timing|1: closed object
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].schedules?[].timing|2.calendar.expression: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].schedules?[].timing|2.calendar.timezone: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].schedules?[].timing|2.calendar: closed object
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].schedules?[].timing|2.kind: "cron"
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].schedules?[].timing|2: closed object
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].schedules?[]: closed object
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].tags?: Array<string (minLength 1)>
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].title?: string
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[].version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.items[]: closed object
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers: Array<closed object>
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].description?: string
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?: closed object | closed object | closed object | closed object | closed object
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|1._tag: "ProviderError"
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|1.accountId?: string (pattern "^acc_", minLength 3) | null
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|1.phase?: "connect" | "discover" | "call" | null
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|1.reason: "unauthorized" | "forbidden" | "rate_limited" | "unavailable" | "rejected"
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|1.status?: integer (minimum 100, maximum 599) | null
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|1.upstream?: closed object | null
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|1.upstream?|1.code: integer (minimum -9007199254740991, maximum 9007199254740991) | string (minLength 1, maxLength 128)
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|1.upstream?|1.message?: string (maxLength 1024)
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|1.upstream?|1: closed object
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|1: closed object
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|2._tag: "McpError"
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|2.phase: "connect" | "discover" | "call" | "schema" | "transport"
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|2.reason: "request" | "unauthorized" | "invalid_response" | "timeout" | "invalid_input"
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|2.session?: true | null
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|2.status?: number | "Infinity" | "-Infinity" | "NaN" | null
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|2.upstream?: closed object | null
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|2.upstream?|1.code: integer (minimum -9007199254740991, maximum 9007199254740991) | string (minLength 1, maxLength 128)
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|2.upstream?|1.message?: string (maxLength 1024)
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|2.upstream?|1: closed object
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|2: closed object
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|3._tag: "SkillLoadFailed"
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|3.message?: string (maxLength 500) | null
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|3.missing?: "repository" | "ref" | null
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|3.reason: "source" | "request" | "rate_limited" | "document" | "limit" | "changed" | "encoding"
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|3.status?: integer (minimum 100, maximum 599) | null
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|3: closed object
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|4._tag: "HostDeclarationInvalid"
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|4.code?: string (maxLength 128)
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|4.errorName?: string (maxLength 128)
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|4.fields?: Record<string, string (maxLength 256) | number | boolean> (maxProperties 8)
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|4.message?: string (maxLength 2048)
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|4.source?: "app" | "storage" | "service"
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|4: closed object
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|5._tag: "HostEvaluationFailed"
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|5.code?: string (maxLength 128)
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|5.errorName?: string (maxLength 128)
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|5.fields?: Record<string, string (maxLength 256) | number | boolean> (maxProperties 8)
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|5.message?: string (maxLength 2048)
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|5.source?: "app" | "storage" | "service"
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].error?|5: closed object
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].icons?: Array<closed object>
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].icons?[].mimeType?: string
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].icons?[].sizes?: Array<string>
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].icons?[].src: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].icons?[].theme?: "light" | "dark"
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].icons?[]: closed object
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].path: string
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].skill?: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].tags?: Record<string (minLength 1), string>
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[].title?: string
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.routers[]: closed object
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json.version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools/index  200 application/json: closed object
+GET /api/organizations/:organization/apps/:app/tools/index  api middleware executor/RequestRejection
+GET /api/organizations/:organization/apps/:app/tools/index  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/apps/:app/tools/index  endpoint tools.index
+GET /api/organizations/:organization/apps/:app/tools/index  error 400: AccountChoiceUnsupported | RequestInvalid
+GET /api/organizations/:organization/apps/:app/tools/index  error 401: Unauthorized
+GET /api/organizations/:organization/apps/:app/tools/index  error 403: Forbidden | OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/tools/index  error 404: AccountNotFound | AppNotFound | VersionNotFound
+GET /api/organizations/:organization/apps/:app/tools/index  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired
+GET /api/organizations/:organization/apps/:app/tools/index  error 422: AccountSelectionInvalid
+GET /api/organizations/:organization/apps/:app/tools/index  error 500: CredentialsError | StorageError
+GET /api/organizations/:organization/apps/:app/tools/index  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+GET /api/organizations/:organization/apps/:app/tools/index  error 503: AuthenticationUnavailable
+GET /api/organizations/:organization/apps/:app/tools/index  error 504: ToolListingTimedOut
+GET /api/organizations/:organization/apps/:app/tools/index  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/apps/:app/tools/index  path app: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools/index  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+GET /api/organizations/:organization/apps/:app/tools/index  query deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/tools/index  query version?: string (pattern "^dpl_[\\s\\S]+$")
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 Success
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json: closed object | closed object
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.reference?: string (minLength 1, maxLength 128)
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.result: closed object | closed object | closed object | closed object | closed object | closed object
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.result|1.status: "completed"
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.result|1.toolError?: true
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.result|1.value: unknown
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.result|1: closed object
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.result|2.requestId: string (pattern "^apr_[\\s\\S]+$")
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.result|2.status: "denied"
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.result|2: closed object
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.result|3.requestId: string (pattern "^apr_[\\s\\S]+$")
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.result|3.status: "cancelled"
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.result|3: closed object
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.result|4.reason: "expired" | "context-changed"
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.result|4.requestId: string (pattern "^apr_[\\s\\S]+$")
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.result|4.status: "failed"
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.result|4: closed object
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.result|5.context?: "unconfirmed"
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.result|5.error: StorageErrorEncoded | CredentialsErrorEncoded | AppNotFoundEncoded | AppNotDeployedEncoded | VersionNotFoundEncoded | AppEvaluationFailedEncoded | AppProviderFailedEncoded | AccountNotFoundEncoded | AccountRequiredEncoded | AccountChoiceUnsupportedEncoded | AccountSelectionInvalidEncoded | ToolNotFoundEncoded | ToolKindMismatchEncoded | InputInvalidEncoded | ToolCallFailedEncoded | OAuthReconnectRequiredEncoded | OAuthRenewalFailedEncoded | ToolBlockedEncoded | ToolApprovalRequiredEncoded | ToolPolicyFailedEncoded | ToolElicitationFailedEncoded | RequestInvalidEncoded
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.result|5.reason: "execution-failed"
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.result|5.requestId: string (pattern "^apr_[\\s\\S]+$")
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.result|5.status: "failed"
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.result|5: closed object
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.result|6.requestId: string (pattern "^apr_[\\s\\S]+$")
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.result|6.status: "already-consumed"
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.result|6: closed object
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1.status: "answered"
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|1: closed object
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|2.reference?: string (minLength 1, maxLength 128)
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|2.status: "unavailable"
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  200 application/json|2: closed object
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  api middleware executor/RequestRejection
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  api middleware hosted/RequireOrganization
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  body application/json.response: closed object | closed object
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  body application/json.response|1._meta?: object | null
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  body application/json.response|1.action: "accept"
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  body application/json.response|1.content?: Record<string, string | number | boolean | Array<string>>
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  body application/json.response|1: closed object
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  body application/json.response|2._meta?: object | null
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  body application/json.response|2.action: "cancel" | "decline"
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  body application/json.response|2: closed object
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  body application/json: closed object
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  description: Approve or decline the signed-in person's own dashboard run. Browser session only. Approval runs the saved call and returns its result; approvals from other flows are refused.
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  endpoint tools.answer
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 400: AccountChoiceUnsupported | RequestInvalid
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 401: Unauthorized
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 403: Forbidden | OrganizationForbidden | ToolRunApprovalRefused
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 404: AccountNotFound | AppNotFound | ToolNotFound | VersionNotFound
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 422: AccountSelectionInvalid
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 500: CredentialsError | StorageError
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 503: AuthenticationUnavailable
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 504: ToolListingTimedOut
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  path app: string (pattern "^app_[\\s\\S]+$")
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  path requestId: string (pattern "^apr_[\\s\\S]+$")
+POST /api/organizations/:organization/apps/:app/tools/call  200 Success
+POST /api/organizations/:organization/apps/:app/tools/call  200 application/json: unknown
+POST /api/organizations/:organization/apps/:app/tools/call  api middleware executor/RequestRejection
+POST /api/organizations/:organization/apps/:app/tools/call  api middleware hosted/RequireOrganization
+POST /api/organizations/:organization/apps/:app/tools/call  body application/json.deployment?: string (pattern "^dpl_[\\s\\S]+$") | null
+POST /api/organizations/:organization/apps/:app/tools/call  body application/json.input: unknown
+POST /api/organizations/:organization/apps/:app/tools/call  body application/json.kind?: "query" | "mutation" | null
+POST /api/organizations/:organization/apps/:app/tools/call  body application/json.tool: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/tools/call  body application/json.version?: string (pattern "^dpl_[\\s\\S]+$") | null
+POST /api/organizations/:organization/apps/:app/tools/call  body application/json: closed object
+POST /api/organizations/:organization/apps/:app/tools/call  description: Call a tool with the caller's linked accounts. A call that fails returns its error with `reference`, the call's ID in the organization's tool call log, when the call was logged.
+POST /api/organizations/:organization/apps/:app/tools/call  endpoint tools.call
+POST /api/organizations/:organization/apps/:app/tools/call  error 400: AccountChoiceUnsupportedWithReference | RequestInvalid | RequestInvalidWithReference
+POST /api/organizations/:organization/apps/:app/tools/call  error 401: Unauthorized
+POST /api/organizations/:organization/apps/:app/tools/call  error 403: Forbidden | OrganizationForbidden | OrganizationForbiddenWithReference | ToolBlockedWithReference
+POST /api/organizations/:organization/apps/:app/tools/call  error 404: AccountNotFoundWithReference | AppNotFoundWithReference | ToolNotFoundWithReference | VersionNotFoundWithReference
+POST /api/organizations/:organization/apps/:app/tools/call  error 409: AccountRequiredWithReference | AppNotDeployedWithReference | OAuthReconnectRequiredWithReference | ToolApprovalRequiredWithReference | ToolKindMismatchWithReference
+POST /api/organizations/:organization/apps/:app/tools/call  error 422: AccountSelectionInvalidWithReference | InputInvalidWithReference | ToolElicitationFailedWithReference
+POST /api/organizations/:organization/apps/:app/tools/call  error 500: CredentialsErrorWithReference | StorageErrorWithReference | ToolPolicyFailedWithReference
+POST /api/organizations/:organization/apps/:app/tools/call  error 502: AppEvaluationFailedWithReference | AppProviderFailedWithReference | OAuthRenewalFailedWithReference | ToolCallFailedWithReference
+POST /api/organizations/:organization/apps/:app/tools/call  error 503: AuthenticationUnavailable
+POST /api/organizations/:organization/apps/:app/tools/call  error 504: ToolListingTimedOutWithReference
+POST /api/organizations/:organization/apps/:app/tools/call  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /api/organizations/:organization/apps/:app/tools/call  path app: string (pattern "^app_[\\s\\S]+$")
+POST /api/organizations/:organization/apps/:app/tools/call  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+POST /api/organizations/:organization/apps/:app/tools/run  200 Success
+POST /api/organizations/:organization/apps/:app/tools/run  200 application/json: closed object | closed object
+POST /api/organizations/:organization/apps/:app/tools/run  200 application/json|1.reference?: string (minLength 1, maxLength 128)
+POST /api/organizations/:organization/apps/:app/tools/run  200 application/json|1.status: "completed"
+POST /api/organizations/:organization/apps/:app/tools/run  200 application/json|1.value: unknown
+POST /api/organizations/:organization/apps/:app/tools/run  200 application/json|1: closed object
+POST /api/organizations/:organization/apps/:app/tools/run  200 application/json|2.requestId: string (pattern "^apr_[\\s\\S]+$")
+POST /api/organizations/:organization/apps/:app/tools/run  200 application/json|2.status: "approval-required"
+POST /api/organizations/:organization/apps/:app/tools/run  200 application/json|2: closed object
+POST /api/organizations/:organization/apps/:app/tools/run  api middleware executor/RequestRejection
+POST /api/organizations/:organization/apps/:app/tools/run  api middleware hosted/RequireOrganization
+POST /api/organizations/:organization/apps/:app/tools/run  body application/json.deployment?: string (pattern "^dpl_[\\s\\S]+$") | null
+POST /api/organizations/:organization/apps/:app/tools/run  body application/json.input: unknown
+POST /api/organizations/:organization/apps/:app/tools/run  body application/json.kind?: "query" | "mutation" | null
+POST /api/organizations/:organization/apps/:app/tools/run  body application/json.tool: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/tools/run  body application/json.version?: string (pattern "^dpl_[\\s\\S]+$") | null
+POST /api/organizations/:organization/apps/:app/tools/run  body application/json: closed object
+POST /api/organizations/:organization/apps/:app/tools/run  description: Run a tool as the signed-in person, from their browser session only; bearer credentials are refused and use call. A call that needs approval returns a request that only this person's dashboard can review.
+POST /api/organizations/:organization/apps/:app/tools/run  endpoint tools.run
+POST /api/organizations/:organization/apps/:app/tools/run  error 400: AccountChoiceUnsupportedWithReference | RequestInvalid | RequestInvalidWithReference
+POST /api/organizations/:organization/apps/:app/tools/run  error 401: Unauthorized
+POST /api/organizations/:organization/apps/:app/tools/run  error 403: Forbidden | ForbiddenWithReference | OrganizationForbidden | OrganizationForbiddenWithReference | ToolBlockedWithReference
+POST /api/organizations/:organization/apps/:app/tools/run  error 404: AccountNotFoundWithReference | AppNotFoundWithReference | ToolNotFoundWithReference | VersionNotFoundWithReference
+POST /api/organizations/:organization/apps/:app/tools/run  error 409: AccountRequiredWithReference | AppNotDeployedWithReference | OAuthReconnectRequiredWithReference | ToolApprovalRequiredWithReference | ToolKindMismatchWithReference
+POST /api/organizations/:organization/apps/:app/tools/run  error 422: AccountSelectionInvalidWithReference | InputInvalidWithReference | ToolElicitationFailedWithReference
+POST /api/organizations/:organization/apps/:app/tools/run  error 500: CredentialsErrorWithReference | StorageErrorWithReference | ToolPolicyFailedWithReference
+POST /api/organizations/:organization/apps/:app/tools/run  error 502: AppEvaluationFailedWithReference | AppProviderFailedWithReference | OAuthRenewalFailedWithReference | ToolCallFailedWithReference
+POST /api/organizations/:organization/apps/:app/tools/run  error 503: AuthenticationUnavailable
+POST /api/organizations/:organization/apps/:app/tools/run  error 504: ToolListingTimedOutWithReference
+POST /api/organizations/:organization/apps/:app/tools/run  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /api/organizations/:organization/apps/:app/tools/run  path app: string (pattern "^app_[\\s\\S]+$")
+POST /api/organizations/:organization/apps/:app/tools/run  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)

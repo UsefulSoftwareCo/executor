@@ -1,0 +1,10 @@
+diff --git a/packages/apps/src/implementation/skills.ts b/packages/apps/src/implementation/skills.ts
+--- a/packages/apps/src/implementation/skills.ts
++++ b/packages/apps/src/implementation/skills.ts
+@@ -479,5 +479,5 @@
+         stale: "revalidate",
+         prefix,
+-        chunked: true,
++        chunked: false,
+         schema: AppSkillSource,
+         summary: { schema: AppSkillMetadata, of: ({ files: _files, ...metadata }) => metadata },

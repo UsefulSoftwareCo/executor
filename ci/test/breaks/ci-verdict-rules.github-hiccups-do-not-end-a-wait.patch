@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/verdict.ts b/ci/src/contracts/verdict.ts
+index 2a00fa5c22..56303cd2fd 100644
+--- a/ci/src/contracts/verdict.ts
++++ b/ci/src/contracts/verdict.ts
+@@ -58,7 +58,7 @@ export type GithubAnswer = {
+ 
+ export const transientAnswer = (answer: GithubAnswer) =>
+   answer.status === undefined ||
+-  answer.status >= 500 ||
++  answer.status >= 600 ||
+   answer.status === 429 ||
+   (answer.status === 403 && answer.rateLimited);
+ 

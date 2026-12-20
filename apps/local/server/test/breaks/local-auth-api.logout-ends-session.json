@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If logout neither revokes the session nor clears its cookie, the browser stays signed in after logging out."
+}

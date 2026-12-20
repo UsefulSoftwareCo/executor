@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If removed lines are not capped, a change that removes much of the contract outgrows the store's manifest limit and loses its proof."
+}

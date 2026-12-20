@@ -1,0 +1,12 @@
+diff --git a/ci/src/contracts/scoreboard-store.ts b/ci/src/contracts/scoreboard-store.ts
+index cdb2f7da5e..1be4890d64 100644
+--- a/ci/src/contracts/scoreboard-store.ts
++++ b/ci/src/contracts/scoreboard-store.ts
+@@ -272,7 +272,5 @@ export const ownerAccessProblems = (claims: AccessClaims, expected: SignInExpect
+   const audiences = typeof claims.aud === "string" ? [claims.aud] : claims.aud;
+   if (!audiences.includes(expected.audience))
+     problems.push("the sign-in was for another application");
+-  if (claims.email.toLowerCase() !== expected.owner.toLowerCase())
+-    problems.push("only the owner may read the scoreboard");
+   return problems;
+ };

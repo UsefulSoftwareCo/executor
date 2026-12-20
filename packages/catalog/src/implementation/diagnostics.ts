@@ -1,8 +1,10 @@
-/** Catalog traces retain stable failure codes, never source documents, URLs, or authored names. */
 import { Effect, Schema } from "effect";
-import { CatalogImportFailed, CatalogUnavailable } from "../contracts/catalog.ts";
+import {
+  CatalogImportFailed,
+  CatalogUnavailable,
+  type CatalogRecovery,
+} from "../contracts/catalog.ts";
 
-/** Keep the failure stage and safe reason on the span before product error translation. */
 export const catalogStage =
   (stage: "prepare" | "lookup" | "custom") =>
   <A, E, R>(program: Effect.Effect<A, E, R>) =>
@@ -15,4 +17,20 @@ export const catalogStage =
         return Effect.void;
       }),
       Effect.withSpan(`catalog.${stage}`, { attributes: { "catalog.stage": stage } }),
+    );
+
+export const setupRecovery =
+  (recovery: CatalogRecovery) =>
+  <A, E, R>(program: Effect.Effect<A, E | CatalogImportFailed, R>) =>
+    program.pipe(
+      Effect.mapError((error) =>
+        Schema.is(CatalogImportFailed)(error) && error.code === "agent_setup_required"
+          ? new CatalogImportFailed({
+              code: error.code,
+              reason: error.reason,
+              ...(error.detection === undefined ? {} : { detection: error.detection }),
+              recovery,
+            })
+          : error,
+      ),
     );

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A download of an artifact the same run uploads in every attempt passes the check, and a re-run's verdict then reads whichever attempt's copy GitHub numbered highest."
+}

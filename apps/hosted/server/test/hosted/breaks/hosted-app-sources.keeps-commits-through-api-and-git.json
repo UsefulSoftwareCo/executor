@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If history answers only its newest entry, a saved commit shows without the commit before it."
+}

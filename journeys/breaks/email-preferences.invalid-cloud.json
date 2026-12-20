@@ -1,0 +1,4 @@
+{
+  "fails": "invalid",
+  "why": "A link Executor did not sign is answered as a successful unsubscribe."
+}

@@ -1,0 +1,39 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "executor":
+    - /url: /org/second-<unique>/apps
+  - navigation "Main navigation":
+    - link "Apps":
+      - /url: /org/second-<unique>/apps
+    - link "Connections":
+      - /url: /org/second-<unique>/connect
+    - link "Accounts":
+      - /url: /org/second-<unique>/accounts
+    - link "Approvals":
+      - /url: /org/second-<unique>/approvals
+    - link "Groups":
+      - /url: /org/second-<unique>/groups
+    - link "Activity":
+      - /url: /org/second-<unique>/activity
+    - link "Billing":
+      - /url: /org/second-<unique>/billing
+    - link "Settings":
+      - /url: /org/second-<unique>/organization
+  - link "Docs":
+    - /url: http://<loopback>/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - button "Get support"
+  - 'button "Organization: Second <unique>"': Second <unique>
+  - 'button "Account: <person>"': <person>
+- main:
+  - heading "Groups" [level=1]
+  - paragraph: Organize the people in your team.
+  - heading "No groups yet" [level=2]
+  - text: Share apps and OAuth clients with the people in your team.
+  - button "Create group":
+    - img
+    - text: Create group

@@ -1,0 +1,12 @@
+diff --git a/scripts/check-docs.ts b/scripts/check-docs.ts
+--- a/scripts/check-docs.ts
++++ b/scripts/check-docs.ts
+@@ -170,7 +170,7 @@
+       directory === undefined &&
+       script === "ci" &&
+       /^[a-z][a-z-]*$/u.test(tool) &&
+-      !ciTools.has(tool)
++      ciTools.size === 0
+     )
+       problems.push({
+         file,

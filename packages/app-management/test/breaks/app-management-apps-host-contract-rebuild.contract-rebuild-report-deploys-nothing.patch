@@ -1,0 +1,11 @@
+diff --git a/packages/app-management/src/implementation/apps-host-contract-rebuild.ts b/packages/app-management/src/implementation/apps-host-contract-rebuild.ts
+--- a/packages/app-management/src/implementation/apps-host-contract-rebuild.ts
++++ b/packages/app-management/src/implementation/apps-host-contract-rebuild.ts
+@@ -88,7 +88,6 @@
+         ? Option.none()
+         : yield* plane.pages.versions.read(active.app, active.id);
+     if (Option.isNone(kept)) return "source-missing" as const;
+-    if (mode === "report") return "rebuild" as const;
+ 
+     if (!admitted(compiler)) return dataStepPaused;
+     compiler.builds += 1;

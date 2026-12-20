@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A map check that lets a behavior id repeat gives two behaviors of one feature the same id, so a journey proving one of them is counted as proving both."
+}

@@ -1,0 +1,97 @@
+$ executor service status
+stdout:
+  stopped
+exit 0
+
+$ executor mcp
+(an MCP client speaks to it over its standard input and output)
+→ initialize
+← {"name":"Executor","version":"0.1.0"}
+
+→ tools/list
+← skills, search, describe, call, execute, resume
+
+→ tools/call search
+  {
+    "query": "list apps"
+  }
+← ok
+  {
+    "items": [
+      {
+        "path": "tools.executor.appManagement.list",
+        "description": "appManagement.list",
+        "input": "{}"
+      },
+      {
+        "path": "tools.executor.appWorkflows.list",
+        "description": "appWorkflows.list",
+        "input": "{ path: { app: string }, query?: { accounts?: string, version?: string, deployment?: string } }"
+      },
+      {
+        "path": "tools.executor.appWorkflowRuns.list",
+        "description": "appWorkflowRuns.list",
+        "input": "{ path: { app: string }, query?: { workflow?: string, key?: string, limit?: string, cursor?: string } }"
+      },
+      {
+        "path": "tools.executor.apps.list",
+        "description": "List apps and their requirements. Owner is an optional lookup filter.",
+        "input": "{ query?: { owner?: string, name?: string, slug?: string, ids?: string } }"
+      },
+      {
+        "path": "tools.executor.skills.list",
+        "description": "List this app's skill metadata using the chosen accounts. The response identifies its version.",
+        "input": "{ path: { app: string }, query?: { owner?: string, version?: string, deployment?: string, accounts?: string, revision?: string } }"
+      },
+      {
+        "path": "tools.executor.appAccounts.appList",
+        "description": "List the accounts linked to this app's own requirements, oldest first per requirement, with each account's checks by this app. Every call and the app's background work use them.",
+        "input": "{ path: { app: string } }"
+      },
+      {
+        "path": "tools.executor.schedules.list",
+        "description": "schedules.list",
+        "input": "{ path: { app: string } }"
+      },
+      {
+        "path": "tools.executor.appAccounts.userList",
+        "description": "List the accounts linked to this app's user requirements, oldest first per requirement, with each account's checks by this app. Each call uses the one of a plain requirement and every one of a many()…",
+        "input": "{ path: { app: string } }"
+      },
+      {
+        "path": "tools.executor.appManagement.published",
+        "description": "List this publishing account's public apps.",
+        "input": "{}"
+      },
+      {
+        "path": "tools.executor.apps.versions",
+        "description": "List retained versions in the app code lineage.",
+        "input": "{ path: { app: string }, query?: { owner?: string, versionOwner?: string, deploymentOwner?: string } }"
+      }
+    ],
+    "namespaces": [
+      {
+        "path": "tools.executor",
+        "app": "Executor",
+        "accounts": "executor: <id:1> (Local Executor)"
+      }
+    ],
+    "remaining": 57,
+    "next": {
+      "query": "list apps",
+      "offset": 10
+    },
+    "unavailableApps": []
+  }
+
+(the client closes its end of standard input)
+stderr:
+  Starting background Executor...
+exit 0
+
+$ executor service status
+(<pid> stands for the background server's process id)
+stdout:
+  http://<loopback> (version 0.0.0-dev, process <pid>)
+exit 0
+

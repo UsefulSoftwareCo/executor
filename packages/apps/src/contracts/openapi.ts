@@ -151,7 +151,12 @@ export const OpenapiMediaType = Schema.String.check(
  * declared length.
  */
 export class OpenapiError extends Schema.TaggedError<OpenapiError>()("OpenapiError", {
-  reason: Schema.Literals(["invalid_definition", "invalid_input", "request"]),
+  reason: Schema.Literals(["invalid_definition", "invalid_input", "request", "source_fetch"]),
+  /** Only the public document's origin. Paths, query strings and redirect targets can hold secrets. */
+  sourceOrigin: Schema.optionalKey(
+    HttpUrl.check(Schema.makeFilter((url) => URL.parse(url)?.origin === url)),
+  ),
+  sourceProblem: Schema.optionalKey(Schema.Literals(["redirect", "redirect_limit", "too_large"])),
   status: Schema.optional(Schema.Number),
   /** Absent only when the definition itself could not be read. */
   operation: Schema.optional(OpenapiFailedOperation),
@@ -174,6 +179,9 @@ export interface OpenapiTool {
 /** Executable operations keyed by their generated names. */
 export type OpenapiTools = Readonly<Record<string, OpenapiTool>>;
 
+/** Limits for downloading a public definition, independent of the operations it declares. */
+export const openapiDocumentLimits = { maxRedirects: 3, maxBodyBytes: 40_000_000 } as const;
+
 /** Tool calls buffer one bounded result; live event streams require an authored subscription. */
 export const defaultOpenapiResponseLimits = {
   maxBodyBytes: 16_777_216,
@@ -185,10 +193,25 @@ export const defaultOpenapiResponseLimits = {
  */
 export const isOpenapiJsonSequence = (type: string): boolean =>
   /^application\/(?:x-)?(?:ndjson|jsonl|jsonlines|json-seq)\s*(?:;|$)/i.test(type);
-/** Media returned as text rather than a base64 file. JSON sequences remain unparsed text. */
+/** A type or subtype name, as RFC 6838 section 4.2 allows it. */
+const mediaName = "[a-z0-9][a-z0-9!#$&^_.+-]*";
+const jsonMedia = new RegExp(
+  `^(?:(?:application|text)/(?:x-)?json|application/x-amz-json-1\\.[01]|${mediaName}/${mediaName}\\+json)\\s*(?:;|$)`,
+  "i",
+);
+/**
+ * One JSON value: `application/json`, `text/json`, `application/x-json`, AWS's
+ * `application/x-amz-json-1.0` and `1.1`, or a structured `+json` type under any top-level type
+ * (RFC 6839). Not every type that contains "json": Tailscale's `application/hujson`, JSONC and
+ * JSON5 are text with comments, which encoding or parsing as JSON would break.
+ */
+export const isOpenapiJsonMedia = (type: string): boolean => jsonMedia.test(type);
+const yamlMedia = new RegExp(`^application/(?:(?:x-)?yaml|${mediaName}\\+yaml)\\s*(?:;|$)`, "i");
+/** YAML (RFC 9512) and JSON sequences are plain text, preserving comments and record boundaries. */
 export const isOpenapiTextMedia = (type: string): boolean =>
   isOpenapiJsonSequence(type) ||
-  /^(?:text\/|application\/(?:[\w.-]+\+)?(?:json|xml)|application\/(?:javascript|x-www-form-urlencoded))/i.test(
+  yamlMedia.test(type) ||
+  /^(?:text\/|application\/(?:[\w.-]+\+)?(?:json|xml)|application\/(?:hujson|javascript|x-www-form-urlencoded))/i.test(
     type,
   );
 /** A form field that carries raw file bytes: OpenAPI 3.1 `contentMediaType` without an
@@ -209,7 +232,7 @@ export const openapiBinaryResultSchema: JsonObject = {
 
 /** Classify request media for JSON-safe tool arguments; Swagger owns wire serialization. */
 export const openapiMediaKind = (type: string) =>
-  type.includes("json") && !isOpenapiJsonSequence(type)
+  isOpenapiJsonMedia(type)
     ? "json"
     : type === "application/x-www-form-urlencoded"
       ? "form"

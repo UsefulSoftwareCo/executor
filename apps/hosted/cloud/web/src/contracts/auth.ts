@@ -9,20 +9,18 @@ import { Effect, Schema } from "effect";
 import { Atom } from "effect/reactivity";
 import { acknowledge, acknowledgedQuery, invalidate } from "@executor-js/ui/contracts/mutations";
 import { revalidated } from "@executor-js/ui/contracts/refresh";
+import { settles, leaveDocument } from "@executor-js/ui/hooks/settle";
 import { AccountFailed } from "@executor-js/hosted-web/contracts/account";
 import { keepFragment, signInCallback } from "@executor-js/hosted-web/contracts/navigation";
 import { startSsoSignIn } from "./sso.ts";
 
-/** Keep the submitting form mounted until the server selects the next document. */
 export const finishCloudSignIn = (redirect: string) =>
-  window.location.replace(keepFragment(signInCallback(redirect)));
+  leaveDocument((here) => here.replace(keepFragment(signInCallback(redirect))));
 
-/** Cloud-only credentials; shared session queries use the same origin and cookie. */
 export const cloudAuthClient = createAuthClient({
   ...dashboardAuthClientOptions,
   plugins: [passkeyClient(), emailOTPClient()],
 });
-/** Prefer verified company SSO; send a code only when the server confirms no SSO connection. */
 export const beginEmailSignInAtom = BrowserAtoms.fn(
   (input: { readonly email: string; readonly redirect: string }) =>
     startSsoSignIn(input).pipe(
@@ -40,7 +38,6 @@ export const beginEmailSignInAtom = BrowserAtoms.fn(
       Effect.withSpan("ui.auth.beginEmailSignIn"),
     ),
 );
-/** Successful code verification also proves email ownership. */
 export const verifyCodeAtom = BrowserAtoms.fn(
   (input: { email: string; otp: string; redirect: string }) =>
     authRequest((options) =>
@@ -51,15 +48,10 @@ export const verifyCodeAtom = BrowserAtoms.fn(
       Effect.asVoid,
     ),
 );
-/**
- * The host whose passkeys stopped working when the dashboard moved off it, sent with each
- * server-rendered document. Null where the dashboard has not moved.
- */
 export const formerPasskeyHostAtom = Atom.make<string | null>(null).pipe(
   Atom.serializable({ key: "cloud:former-passkey-host", schema: Schema.NullOr(Schema.String) }),
   Atom.keepAlive,
 );
-/** Start the browser's WebAuthn ceremony only after an explicit click. */
 export const passkeySignInAtom = BrowserAtoms.fn((redirect: string) =>
   authRequest((options) => cloudAuthClient.signIn.passkey({}, options)).pipe(
     Effect.withSpan("ui.auth.signIn"),
@@ -67,7 +59,6 @@ export const passkeySignInAtom = BrowserAtoms.fn((redirect: string) =>
     Effect.asVoid,
   ),
 );
-/** A registered passkey; the credential itself never leaves the authenticator. */
 export const PasskeySummary = Schema.Struct({
   id: Schema.String,
   name: Schema.optional(Schema.NullOr(Schema.String)),
@@ -82,19 +73,18 @@ const passkeysQuery = BrowserAtoms.atom(
     Effect.mapError(() => new AccountFailed({ message: "Unable to load your passkeys." })),
     Effect.withSpan("ui.auth.passkeys"),
   ),
-).pipe(revalidated);
-/** The signed-in user's passkeys, for the account security page. */
+).pipe(revalidated, settles);
 export const passkeysAtom = acknowledgedQuery(passkeysQuery);
-/** Register with the server's configured origin and relying-party identity. */
-export const addPasskeyAtom = BrowserAtoms.fn((name: string, get) =>
-  authRequest((options) => cloudAuthClient.passkey.addPasskey({ name }, options)).pipe(
+// external: better-auth sends addPasskey's `name` as the WebAuthn user name, which password managers
+// save as the passkey's username and fill into Email. Without it the user name is the account email.
+export const addPasskeyAtom = BrowserAtoms.fn((_: void, get) =>
+  authRequest((options) => cloudAuthClient.passkey.addPasskey({}, options)).pipe(
     (work) => observeBrowserUsage("auth", "add_passkey", work),
     Effect.tap(() => Effect.sync(() => invalidate(get, passkeysAtom))),
     Effect.withSpan("ui.auth.addPasskey"),
     Effect.asVoid,
   ),
 );
-/** Remove one passkey; the row leaves the list once the server confirms. */
 export const deletePasskeyAtom = Atom.family((id: string) =>
   BrowserAtoms.fn((_: void, get) =>
     authRequest((options) => cloudAuthClient.passkey.deletePasskey({ id }, options)).pipe(
@@ -109,7 +99,6 @@ export const deletePasskeyAtom = Atom.family((id: string) =>
     ),
   ),
 );
-/** SSO users' addresses belong to their identity provider; the server refuses to change them. */
 const emailChangeFailure = (error: AuthFailed) =>
   error.code === "SSO_MANAGED_EMAIL"
     ? new AuthFailed({
@@ -118,13 +107,11 @@ const emailChangeFailure = (error: AuthFailed) =>
           "Your organization's SSO connection manages your email. Ask an administrator to change it.",
       })
     : error;
-/** An email change starts with a code to the current address, which must approve it. */
 export const sendEmailChangeApprovalAtom = BrowserAtoms.fn((email: string) =>
   authRequest((options) =>
     cloudAuthClient.emailOtp.sendVerificationOtp({ email, type: "email-verification" }, options),
   ).pipe(Effect.withSpan("ui.auth.sendEmailChangeApproval"), Effect.asVoid),
 );
-/** The approval code unlocks a code to the new address; nothing changes until that one is used. */
 export const requestEmailChangeAtom = BrowserAtoms.fn(
   (input: { readonly newEmail: string; readonly otp: string }) =>
     authRequest((options) => cloudAuthClient.emailOtp.requestEmailChange(input, options)).pipe(
@@ -133,7 +120,6 @@ export const requestEmailChangeAtom = BrowserAtoms.fn(
       Effect.asVoid,
     ),
 );
-/** The new address's code moves the account, then the session shows the new address. */
 export const changeEmailAtom = BrowserAtoms.fn(
   (input: { readonly newEmail: string; readonly otp: string }, get) =>
     authRequest((options) => cloudAuthClient.emailOtp.changeEmail(input, options)).pipe(

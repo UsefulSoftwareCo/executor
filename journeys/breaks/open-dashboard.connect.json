@@ -1,0 +1,4 @@
+{
+  "fails": "link-reused",
+  "why": "A connection link that is not used up on its first exchange opens the dashboard a second time."
+}

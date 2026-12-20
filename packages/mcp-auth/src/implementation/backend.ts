@@ -1,5 +1,4 @@
-/** Apply one grant at every shared MCP operation; hosts retain their existing resource checks. */
-import type { McpBackend } from "@executor-js/mcp";
+import type { McpBackend, NativeApp } from "@executor-js/mcp";
 import {
   ElicitationFailed,
   invocationAccounts,
@@ -7,13 +6,14 @@ import {
   type AppAccounts,
   type AppId,
   type Cursor,
-  type DeploymentId,
+  type VersionId,
   type ToolKind,
   type ToolName,
   type ToolListOptions,
   type ToolPage,
 } from "@executor-js/sdk/core";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
+import { HttpServerRequest } from "effect/http";
 import {
   appEntryPolicies,
   permitsApp,
@@ -30,36 +30,25 @@ import {
   requiresToolMetadata,
   type AuthorizationPolicy,
 } from "@executor-js/authorization";
+import type { Grant } from "../contracts/grant.ts";
 import {
   GrantForbidden,
   grantAuthorization,
   targetedLinks,
-  type Grant,
   type GrantRefusal,
-} from "../contracts/grant.ts";
+} from "../contracts/grant-enforcement.ts";
 
-/** The exact tool an operation would run, before its live read-only flag is known. */
 interface Invocation {
   readonly app: AppId;
   readonly tool: ToolName;
   readonly accounts?: AppAccounts | undefined;
-  readonly deployment?: DeploymentId | undefined;
+  readonly version?: VersionId | undefined;
   readonly kind?: ToolKind | undefined;
 }
 type ToolListInput = Parameters<McpBackend<never>["listTools"]>[0];
-/**
- * Every user account an operation names: the caller's own accounts, which a grant's targets list.
- * App accounts are bound to the app and authorized by app access, so grants never list them.
- */
 const named = (accounts: AppAccounts | undefined) =>
   accounts === undefined ? [] : [...new Set(Object.values(accounts.user ?? {}).flat())];
 
-/**
- * Re-read authority per operation, including while an execution resumes within one HTTP call.
- * User accounts an operation names must be grant targets; the host checks the accounts it resolves
- * for the rest, narrowing the caller's linked accounts to the targets. App accounts are never
- * targets: app access authorizes them.
- */
 export const restrictMcpBackend = <E extends Error, G extends Error>(
   backend: McpBackend<E>,
   current: Effect.Effect<Grant, G>,
@@ -69,14 +58,12 @@ export const restrictMcpBackend = <E extends Error, G extends Error>(
     refusal === undefined ? Effect.void : Effect.fail(new GrantForbidden({ refusal }));
   const appRefusal = (policy: AuthorizationPolicy, app: AppId): GrantRefusal | undefined =>
     permitsApp(policy, app) ? undefined : { reason: "app", app };
-  /** The grant includes the app, but no entry permits these accounts, or none when empty. */
   const targetRefusal = (app: AppId, ids: readonly AccountId[]): GrantRefusal => {
     const [first, ...rest] = ids;
     return first === undefined
       ? { reason: "target", app }
       : { reason: "target", app, accounts: [first, ...rest] };
   };
-  /** The app, then the accounts: the first one the grant excludes, if either is. */
   const accountsRefusal = (
     policy: AuthorizationPolicy,
     app: AppId,
@@ -84,16 +71,12 @@ export const restrictMcpBackend = <E extends Error, G extends Error>(
   ): GrantRefusal | undefined =>
     appRefusal(policy, app) ??
     (permitsAccounts(policy, app, ids) ? undefined : targetRefusal(app, ids));
+  const appCheck = (policy: AuthorizationPolicy, app: AppId, accounts: AppAccounts | undefined) => {
+    const ids = named(accounts);
+    return refuse(ids.length === 0 ? appRefusal(policy, app) : accountsRefusal(policy, app, ids));
+  };
   const checkApp = (app: AppId, accounts: AppAccounts | undefined) =>
-    authority.pipe(
-      Effect.flatMap((policy) => {
-        const ids = named(accounts);
-        return refuse(
-          ids.length === 0 ? appRefusal(policy, app) : accountsRefusal(policy, app, ids),
-        );
-      }),
-    );
-  /** The page's tools and routers this policy lets the caller discover. */
+    authority.pipe(Effect.flatMap((policy) => appCheck(policy, app, accounts)));
   const permittedPage = (policy: AuthorizationPolicy, app: AppId, page: ToolPage): ToolPage => ({
     ...page,
     items: page.items.filter((tool) => discoversTool(policy, { app, tool })),
@@ -101,25 +84,17 @@ export const restrictMcpBackend = <E extends Error, G extends Error>(
       permitsRouter(policy, { app, path: router.path }, page.items),
     ),
   });
-  /** Every page of one listing, pinned to the first page's deployment. */
   const fullListing = (input: ToolListInput, options: ToolListOptions | undefined) =>
     Effect.gen(function* () {
       let page = yield* backend.listTools(input, options);
-      const deployment = page.deployment;
+      const version = page.version;
       const items = [...page.items];
       while (page.next !== undefined) {
-        page = yield* backend.listTools({ ...input, deployment, cursor: page.next }, options);
+        page = yield* backend.listTools({ ...input, version, cursor: page.next }, options);
         items.push(...page.items);
       }
       return { ...page, items, next: undefined };
     });
-  /**
-   * The catalog an app's grant entries permit together, when no single entry permits every named
-   * account. Each entry lists the catalog with the named accounts it targets, on one deployment,
-   * and contributes the tools and routers it permits; a tool keeps the first entry's description.
-   * A plain requirement whose account an entry does not target leaves that entry out. The page
-   * names the requested accounts: calls choose theirs, and one entry must permit each call.
-   */
   const entryCatalogs = (
     policy: AuthorizationPolicy,
     input: ToolListInput & { readonly accounts: AppAccounts },
@@ -133,7 +108,6 @@ export const restrictMcpBackend = <E extends Error, G extends Error>(
         const targets = permittedTargets(entry.tools, input.app);
         const user: Record<string, ReadonlyArray<AccountId>> = {};
         let usable = true;
-        // Targets narrow the caller's own accounts only; the app's accounts are kept.
         for (const [slot, ids] of Object.entries(input.accounts.user ?? {})) {
           const kept = targets === undefined ? ids : ids.filter((id) => targets.accounts.has(id));
           const many = Object.hasOwn(linked, slot) && linked[slot]?.cardinality === "many";
@@ -166,52 +140,48 @@ export const restrictMcpBackend = <E extends Error, G extends Error>(
         merge(
           part.entry,
           yield* fullListing(
-            { ...input, accounts: part.accounts, deployment: listed.deployment },
+            { ...input, accounts: part.accounts, version: listed.version },
             options,
           ),
         );
       return {
-        deployment: listed.deployment,
+        version: listed.version,
         accounts: input.accounts,
         items: [...items.values()],
         routers: [...routers.values()],
       } satisfies ToolPage;
     });
-  /** Find one tool in the live catalog this invocation would use, pinned to its deployment. */
   const describe = (input: Invocation) =>
     Effect.gen(function* () {
       let cursor: Cursor | undefined;
-      let deployment = input.deployment;
+      let version = input.version;
       do {
-        const page = yield* backend.listTools({
-          app: input.app,
-          accounts: input.accounts,
-          deployment,
-          cursor,
-        });
-        deployment = page.deployment;
+        const page = yield* backend.listTools(
+          { app: input.app, accounts: input.accounts, version, cursor },
+          { unboundedPages: true },
+        );
+        version = page.version;
         const tool = page.items.find((item) => item.name === input.tool);
-        if (tool !== undefined) return { tool, deployment };
+        if (tool !== undefined) return { tool, version };
         cursor = page.next;
       } while (cursor !== undefined);
       return undefined;
     });
-  /**
-   * Check the invocation against the grant. Exact names and all-tools decide from the name;
-   * a read-only rule reads the live catalog, and the call then runs on that same deployment, as a
-   * query: the app refuses it when the tool it resolves when called is a mutation. An invocation
-   * that names a mutation is refused when only a read-only rule permits it. Succeeds with the
-   * deployment and kind the call runs with.
-   */
+  const hostPicked = (policy: AuthorizationPolicy, input: Invocation) =>
+    Effect.gen(function* () {
+      const accounts = named(input.accounts);
+      if (accounts.length > 0 || backend.hostPicksAccounts === undefined) return accounts;
+      const targets = permittedTargets(policy.tools, input.app);
+      if (targets === undefined || targets.accounts.size === 0) return accounts;
+      return (yield* backend.hostPicksAccounts(input.app)) ? [...targets.accounts] : accounts;
+    });
   const authorize = (policy: AuthorizationPolicy, input: Invocation) =>
     Effect.gen(function* () {
-      // The invocation names every account it runs with; one entry must permit them and the tool.
       const request = {
         app: input.app,
         tool: { name: input.tool },
-        accounts: named(input.accounts),
+        accounts: yield* hostPicked(policy, input),
       };
-      // A refused tool names its app or accounts instead when the grant excludes those.
       const toolRefusal = (allowed: boolean): GrantRefusal | undefined =>
         allowed
           ? undefined
@@ -222,9 +192,8 @@ export const restrictMcpBackend = <E extends Error, G extends Error>(
             });
       if (!requiresToolMetadata(policy.tools, input.app)) {
         yield* refuse(toolRefusal(permitsTool(policy, request)));
-        return { deployment: input.deployment, kind: input.kind };
+        return { version: input.version, kind: input.kind };
       }
-      // An unknown tool or a missing flag is never read-only.
       const described = yield* describe(input);
       const permission =
         described === undefined
@@ -234,13 +203,12 @@ export const restrictMcpBackend = <E extends Error, G extends Error>(
         toolRefusal(permission === "any" || (permission === "query" && input.kind !== "mutation")),
       );
       return {
-        deployment: described?.deployment,
+        version: described?.version,
         kind: permission === "query" ? ("query" as const) : input.kind,
       };
     });
   const check = (input: Invocation) =>
     Effect.flatMap(authority, (policy) => authorize(policy, input));
-  /** An event needs the app and a grant that names it, or all of the app's events. */
   const checkEvent = (app: AppId, event: string) =>
     authority.pipe(
       Effect.flatMap((policy) =>
@@ -253,32 +221,183 @@ export const restrictMcpBackend = <E extends Error, G extends Error>(
         ),
       ),
     );
+  const checkSelectedApp = (app: AppId) =>
+    authority.pipe(
+      Effect.flatMap((policy) =>
+        refuse(permitsApp(policy, app) ? undefined : { reason: "app", app }),
+      ),
+    );
+  const acceptsUnlistedTools = backend.acceptsUnlistedTools;
+  const hostPicksAccounts = backend.hostPicksAccounts;
+  const resolvesCallAccounts = backend.resolvesCallAccounts;
+  const hintAppBySlug = backend.hintAppBySlug;
+  const describeTool = backend.describeTool;
+  const eventDefinitions = backend.eventDefinitions;
+  const resumeLostQuestion = backend.resumeLostQuestion;
+  const native = backend.nativeApps;
+  const permittedNative = (policy: AuthorizationPolicy, apps: ReadonlyArray<NativeApp>) =>
+    apps.flatMap((app) => {
+      const id = app.app as AppId;
+      if (!permitsApp(policy, id)) return [];
+      const tools = app.tools.filter((tool) =>
+        discoversTool(policy, {
+          app: id,
+          tool: { name: tool.name as ToolName, readOnly: tool.readOnly },
+        }),
+      );
+      return tools.length === 0 ? [] : [{ ...app, tools }];
+    });
+  const declaredPerRequest = new WeakMap<object, ReadonlyArray<NativeApp>>();
+  const declaredOncePerRequest: Effect.Effect<ReadonlyArray<NativeApp>, E> = Effect.gen(
+    function* () {
+      if (native === undefined) return [];
+      const request = yield* Effect.serviceOption(HttpServerRequest.HttpServerRequest);
+      const kept = Option.isSome(request) ? declaredPerRequest.get(request.value) : undefined;
+      if (kept !== undefined) return kept;
+      const apps = yield* native.declared;
+      if (Option.isSome(request)) declaredPerRequest.set(request.value, apps);
+      return apps;
+    },
+  );
+  const permittedListing = <L extends { readonly app: string }, F>(
+    listing: Effect.Effect<ReadonlyArray<L>, F>,
+  ) =>
+    Effect.gen(function* () {
+      const policy = yield* authority;
+      if (permittedAppIds(policy)?.length === 0) return [];
+      return (yield* listing).filter((app) => permitsApp(policy, app.app as AppId));
+    });
+  const whenSlugPermitted = <A, F>(slug: string, work: Effect.Effect<A | undefined, F>) =>
+    Effect.gen(function* () {
+      if (native === undefined) return undefined;
+      const policy = yield* authority;
+      const app = (yield* native.served).find((served) => served.slug === slug);
+      return app !== undefined && permitsApp(policy, app.app as AppId) ? yield* work : undefined;
+    });
   return {
-    eventDefinitions: (input) =>
-      Effect.gen(function* () {
-        const policy = yield* authority;
-        yield* refuse(
-          permitsApp(policy, input.app) ? undefined : { reason: "app", app: input.app },
-        );
-        const definitions = yield* backend.eventDefinitions(input);
-        return definitions.filter((definition) => permitsEvent(policy, input.app, definition.name));
-      }),
+    ...(native === undefined
+      ? {}
+      : {
+          nativeApps: {
+            declared: declaredOncePerRequest,
+            visible: Effect.gen(function* () {
+              const policy = yield* authority;
+              const permitted = new Set(
+                permittedNative(policy, yield* declaredOncePerRequest).flatMap((app) =>
+                  app.tools.map((tool) => `${app.slug}.${tool.name}`),
+                ),
+              );
+              if (permitted.size === 0) return new Set<string>();
+              const visible = yield* native.visible;
+              return new Set([...visible].filter((name) => permitted.has(name)));
+            }),
+            readPage: (input: { readonly slug: string; readonly uri: string }) =>
+              Effect.gen(function* () {
+                const policy = yield* authority;
+                const permitted = permittedNative(policy, yield* declaredOncePerRequest).some(
+                  (app) =>
+                    app.slug === input.slug &&
+                    app.tools.some((tool) => tool.ui.resourceUri === input.uri),
+                );
+                return permitted ? yield* native.readPage(input) : undefined;
+              }),
+            served: Effect.gen(function* () {
+              const policy = yield* authority;
+              return (yield* native.served).filter((app) => permitsApp(policy, app.app as AppId));
+            }),
+            resources: permittedListing(native.resources),
+            resourceTemplates: permittedListing(native.resourceTemplates),
+            prompts: permittedListing(native.prompts),
+            readResource: (input: Parameters<typeof native.readResource>[0]) =>
+              whenSlugPermitted(input.slug, native.readResource(input)),
+            getPrompt: (input: Parameters<typeof native.getPrompt>[0]) =>
+              whenSlugPermitted(input.slug, native.getPrompt(input)),
+            complete: (input: Parameters<typeof native.complete>[0]) =>
+              whenSlugPermitted(input.slug, native.complete(input)),
+          },
+        }),
+    ...(acceptsUnlistedTools === undefined
+      ? {}
+      : {
+          acceptsUnlistedTools: (app: AppId) =>
+            authority.pipe(
+              Effect.flatMap((policy) =>
+                permitsApp(policy, app) ? acceptsUnlistedTools(app) : Effect.succeed(false),
+              ),
+              Effect.orElseSucceed(() => false),
+            ),
+        }),
+    ...(describeTool === undefined
+      ? {}
+      : {
+          describeTool: (input: Parameters<typeof describeTool>[0]) =>
+            Effect.flatMap(checkSelectedApp(input.app), () => describeTool(input)),
+        }),
+    ...(resumeLostQuestion === undefined ? {} : { resumeLostQuestion }),
+    ...(eventDefinitions === undefined ? {} : { eventDefinitions }),
+    ...(hostPicksAccounts === undefined ? {} : { hostPicksAccounts }),
+    ...(resolvesCallAccounts === undefined
+      ? {}
+      : {
+          resolvesCallAccounts: (app: AppId) =>
+            authority.pipe(
+              Effect.flatMap((policy) => {
+                if (!permitsApp(policy, app) || requiresToolMetadata(policy.tools, app))
+                  return Effect.succeed(false);
+                const targets = permittedTargets(policy.tools, app);
+                if (targets !== undefined && targets.accounts.size > 0)
+                  return Effect.succeed(false);
+                return resolvesCallAccounts(app);
+              }),
+              Effect.orElseSucceed(() => false),
+            ),
+        }),
+    ...(hintAppBySlug === undefined
+      ? {}
+      : {
+          hintAppBySlug: (slug: string) =>
+            authority.pipe(
+              Effect.flatMap((policy) =>
+                hintAppBySlug(slug).pipe(
+                  Effect.map((app) => {
+                    if (app === undefined) return undefined;
+                    if (!permitsApp(policy, app.id) || requiresToolMetadata(policy.tools, app.id))
+                      return undefined;
+                    const targets = permittedTargets(policy.tools, app.id);
+                    if (targets !== undefined && targets.accounts.size > 0) return undefined;
+                    return app;
+                  }),
+                ),
+              ),
+              Effect.orElseSucceed(() => undefined),
+            ),
+        }),
     findEventSubscription: (key) => backend.findEventSubscription(key),
     subscribeEvent: (input) =>
-      checkEvent(input.target.app, input.target.event).pipe(
-        Effect.andThen(() => backend.subscribeEvent(input)),
-      ),
-    // Stopping a subscription needs only the app; a grant narrowed since may still clean up.
+      (input.target.app === null
+        ? authority
+        : input.target.event === null
+          ? checkSelectedApp(input.target.app)
+          : checkEvent(input.target.app, input.target.event)
+      ).pipe(Effect.andThen(() => backend.subscribeEvent(input))),
     unsubscribeEvent: (input) =>
       authority.pipe(
         Effect.flatMap((policy) =>
-          refuse(permitsApp(policy, input.app) ? undefined : { reason: "app", app: input.app }),
+          refuse(
+            input.app === null || permitsApp(policy, input.app)
+              ? undefined
+              : { reason: "app", app: input.app },
+          ),
         ),
         Effect.andThen(() => backend.unsubscribeEvent(input)),
       ),
     listSkills: (input, options) =>
       checkApp(input.app, input.accounts).pipe(
         Effect.andThen(() => backend.listSkills(input, options)),
+      ),
+    bundleSkills: (input, options) =>
+      checkApp(input.app, input.accounts).pipe(
+        Effect.andThen(() => backend.bundleSkills(input, options)),
       ),
     readSkill: (input) =>
       checkApp(input.app, input.accounts).pipe(Effect.andThen(() => backend.readSkill(input))),
@@ -310,26 +429,19 @@ export const restrictMcpBackend = <E extends Error, G extends Error>(
           permitsAccounts(policy, input.app, ids)
         ) {
           const page = yield* backend.listTools(input, options);
-          // The page names the accounts the host resolved; one entry must permit all of them.
           yield* refuse(accountsRefusal(policy, input.app, named(page.accounts)));
           return permittedPage(policy, input.app, page);
         }
-        // No entry permits every named account, such as all of a many() requirement's linked
-        // accounts when entries target different ones. List each entry's catalog with the named
-        // accounts it permits, and merge what each entry permits. Each call is still checked
-        // against one entry.
         if (input.cursor !== undefined)
           return yield* new GrantForbidden({ refusal: targetRefusal(input.app, ids) });
         return yield* entryCatalogs(policy, { ...input, accounts: input.accounts }, options);
       }),
     searchableTools: (input, options) =>
       Effect.gen(function* () {
-        yield* checkApp(input.app, input.accounts);
-        const searchable = yield* backend.searchableTools(input, options);
         const policy = yield* authority;
-        // The listing names the accounts the host resolved; one entry must permit all of them.
+        yield* appCheck(policy, input.app, input.accounts);
+        const searchable = yield* backend.searchableTools(input, options);
         yield* refuse(accountsRefusal(policy, input.app, named(searchable.accounts)));
-        // Failed routers list no tools, so the grant decides them without the catalog.
         return {
           ...searchable,
           routers: searchable.routers.filter((router) =>
@@ -337,7 +449,6 @@ export const restrictMcpBackend = <E extends Error, G extends Error>(
           ),
         };
       }),
-    // A target the grant no longer permits keeps its place with no tools, so result indexes hold.
     searchTools: (input) =>
       Effect.gen(function* () {
         const policy = yield* authority;
@@ -365,14 +476,12 @@ export const restrictMcpBackend = <E extends Error, G extends Error>(
       }),
     callTool: (input, options) =>
       Effect.gen(function* () {
-        const { deployment, kind } = yield* check(input);
+        const { version, kind } = yield* check(input);
         return yield* backend.callTool(
-          { ...input, ...(deployment === undefined ? {} : { deployment }), kind },
+          { ...input, ...(version === undefined ? {} : { version }), kind },
           options,
         );
       }),
-    // A resumed call keeps the kind it was saved with, so a read-only rule permits it only as a
-    // query.
     resumeInvocation: (request, response, options) =>
       Effect.gen(function* () {
         const { invocation } = request;
@@ -380,7 +489,7 @@ export const restrictMcpBackend = <E extends Error, G extends Error>(
           app: invocation.app,
           tool: invocation.tool,
           accounts: invocationAccounts(invocation),
-          deployment: invocation.deployment,
+          version: invocation.version,
           kind: invocation.kind,
         });
         if (kind !== invocation.kind)

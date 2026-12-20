@@ -1,23 +1,28 @@
+import { useSettled, useSettling } from "../hooks/settle.ts";
 import { useQuery } from "./context.tsx";
-import { useEffect, useId, useRef, useState, type ReactNode, type ComponentType } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useCallback,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type ComponentType,
+} from "react";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { AsyncResult, type Atom } from "effect/reactivity";
 import { Exit, Option, type Cause } from "effect";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
 import { RadioGroup } from "radix-ui";
-import type {
-  Account,
-  AccountAppHealth,
-  AccountScope,
-  App,
-  AccountId,
-  AccountRequirement,
-} from "@executor-js/sdk";
+import type { Account, AccountScope, App, AccountId, AccountRequirement } from "@executor-js/sdk";
 import type { RequirementChoice, RequirementLink } from "../../contracts/app-accounts.ts";
 import {
   providerDisplayUrl,
-  accountNeedsSignIn,
+  accountAppStatus,
+  accountSignInWarning,
   type AccountDetail,
   type AccountSummary,
   type FailureProps,
@@ -25,9 +30,10 @@ import {
 } from "../../contracts/dashboard.ts";
 import { AppProviderIcon, ProviderIcon } from "./common.tsx";
 import { AccountAvatar, AccountCheckResult } from "./account-health.tsx";
-import { EmptyState } from "./empty-state.tsx";
+import { CopyButton } from "./code.tsx";
 import { Button } from "../components/button.tsx";
 import { Checkbox } from "../components/checkbox.tsx";
+import { Skeleton } from "../components/skeleton.tsx";
 import { Spinner } from "../components/spinner.tsx";
 import {
   DropdownMenu,
@@ -47,11 +53,6 @@ import { cn } from "../lib/utils.ts";
 
 const accountName = (account: AccountSummary) => account.label || "Unnamed account";
 
-/**
- * An account's actions in this app: the host's items, then unlinking when the host offers it.
- * Unlinking stops using the account for the requirement; the saved account and its other links
- * stay.
- */
 export function LinkedAccountMenu<A, E>({
   label,
   unlink,
@@ -122,7 +123,7 @@ function UnlinkItem<A, E>({
   readonly onStart: () => void;
   readonly onDone: (exit: Exit.Exit<A, E>) => void;
 }) {
-  const run = useAtomSet(unlink, { mode: "promiseExit" });
+  const run = useSettled(useAtomSet(unlink, { mode: "promiseExit" }));
   const result = useAtomValue(unlink);
   return (
     <DropdownMenuItem
@@ -138,10 +139,6 @@ function UnlinkItem<A, E>({
   );
 }
 
-/**
- * Accounts are saved separately from the apps that use them, so unlinking one from an app keeps
- * it. After an unlink leaves no app using an account, offer to delete it.
- */
 export function useUnusedAccountPrompt<E, A>({
   usage,
   remove,
@@ -151,11 +148,10 @@ export function useUnusedAccountPrompt<E, A>({
   readonly remove: (account: AccountId) => Atom.AtomResultFn<void, A, E>;
   readonly Failure: ComponentType<FailureProps<E>>;
 }) {
-  const read = useAtomSet(usage, { mode: "promiseExit" });
+  const read = useSettled(useAtomSet(usage, { mode: "promiseExit" }));
   const [unused, setUnused] = useState<AccountDetail>();
   const check = async (account: AccountId) => {
     const exit = await read(account);
-    // The removal already succeeded; a failed read only skips this optional prompt.
     if (Exit.isSuccess(exit) && exit.value.canManage && exit.value.apps.length === 0)
       setUnused(exit.value);
   };
@@ -184,7 +180,7 @@ function DeleteUnusedAccount<E, A>({
   readonly Failure: ComponentType<FailureProps<E>>;
   readonly onClose: () => void;
 }) {
-  const run = useAtomSet(remove, { mode: "promiseExit" });
+  const run = useSettled(useAtomSet(remove, { mode: "promiseExit" }));
   const result = useAtomValue(remove);
   const pending = AsyncResult.isWaiting(result);
   const provider = data.provider.definition.name;
@@ -233,49 +229,98 @@ function DeleteUnusedAccount<E, A>({
   );
 }
 
-/** How long a check result stays fresh before viewing the app's accounts checks again. */
 const checkFreshFor = 5 * 60 * 1000;
 
-/**
- * Stale while revalidate: rows show the recorded checks at once, and each account this app checks
- * is checked again in the background, once per view, when its result is missing, outdated or older
- * than `checkFreshFor`.
- */
 function useRevalidateChecks(
   app: App,
   scope: AccountScope,
   accounts: readonly AccountSummary[],
-  revalidate: ((account: AccountId) => Promise<unknown>) | undefined,
-) {
-  const started = useRef(new Set<AccountId>());
-  useEffect(() => {
-    if (revalidate === undefined) return;
-    const now = Date.now();
-    for (const requirement of Object.values(app.requirements.accounts)) {
-      if (requirement.health !== true || requirement.scope !== scope) continue;
-      for (const account of accounts) {
-        if (
-          account.provider !== requirement.provider ||
-          account.health === undefined ||
-          started.current.has(account.id) ||
-          accountNeedsSignIn(account) ||
-          account.signIn?.state === "unavailable"
+  revalidate: Revalidate | undefined,
+): Rechecks {
+  const started = useRef(new Set<string>());
+  const [running, setRunning] = useState<ReadonlyMap<AccountId, number>>(new Map());
+  const [failed, setFailed] = useState<ReadonlySet<AccountId>>(new Set());
+  const [opened] = useState(() => Date.now());
+  const retry = useCallback(
+    (id: AccountId) => {
+      if (revalidate === undefined) return;
+      const count = (by: number) =>
+        setRunning((runs) => {
+          const next = new Map(runs);
+          const total = (next.get(id) ?? 0) + by;
+          if (total > 0) next.set(id, total);
+          else next.delete(id);
+          return next;
+        });
+      const fail = (failure: boolean) =>
+        setFailed((ids) => {
+          const next = new Set(ids);
+          if (failure) next.add(id);
+          else next.delete(id);
+          return next;
+        });
+      count(1);
+      fail(false);
+      void revalidate(id)
+        .then(
+          (exit) => fail(Exit.isFailure(exit)),
+          () => fail(true),
         )
-          continue;
-        const entry = account.health.apps.find((item) => item.app === app.id);
-        const checkedAt =
-          entry === undefined ? account.health.infoCheckedAt : (entry.check?.checkedAt ?? null);
-        const fresh =
-          checkedAt !== null &&
-          entry?.check?.current !== false &&
-          now - checkedAt.getTime() < checkFreshFor;
-        if (fresh) continue;
-        started.current.add(account.id);
-        void revalidate(account.id);
+        .finally(() => count(-1));
+    },
+    [revalidate],
+  );
+  const due = useCallback(
+    (now: number) => {
+      const found: Array<{ readonly id: AccountId; readonly result: string }> = [];
+      if (revalidate === undefined) return found;
+      for (const requirement of Object.values(app.requirements.accounts)) {
+        if (requirement.health !== true || requirement.scope !== scope) continue;
+        for (const account of accounts) {
+          if (
+            account.provider !== requirement.provider ||
+            account.health === undefined ||
+            accountSignInWarning(account) !== undefined
+          )
+            continue;
+          const entry = account.health.apps.find((item) => item.app === app.id);
+          if (entry !== undefined && !entry.checkable) continue;
+          const checkedAt =
+            entry === undefined ? account.health.infoCheckedAt : (entry.check?.checkedAt ?? null);
+          const current = entry?.check?.current !== false;
+          if (checkedAt !== null && current && now - checkedAt.getTime() < checkFreshFor) continue;
+          found.push({
+            id: account.id,
+            result: `${account.id}:${checkedAt?.getTime() ?? "none"}:${current}`,
+          });
+        }
       }
+      return found;
+    },
+    [app, scope, accounts, revalidate],
+  );
+  useSettling(running.size > 0 || due(opened).some((account) => !failed.has(account.id)));
+  useEffect(() => {
+    for (const account of due(Date.now())) {
+      if (started.current.has(account.result)) continue;
+      started.current.add(account.result);
+      retry(account.id);
     }
-  });
+  }, [due, retry]);
+  return { running, failed, retry };
 }
+
+type Revalidate = (account: AccountId) => Promise<Exit.Exit<unknown, unknown>>;
+interface Rechecks {
+  readonly running: ReadonlyMap<AccountId, number>;
+  readonly failed: ReadonlySet<AccountId>;
+  readonly retry: (account: AccountId) => void;
+}
+const Checking = createContext<Rechecks>({
+  running: new Map(),
+  failed: new Set(),
+  retry: () => {},
+});
 
 type RequirementEntry = readonly [string, AccountRequirement];
 
@@ -284,30 +329,21 @@ const scoped = (app: App, scope: AccountScope): readonly RequirementEntry[] =>
     ([, requirement]) => requirement.scope === scope,
   );
 
-/** Changing the links of one scope. The host still authorizes every link and connection. */
 export interface LinkEditing<E> {
-  /** One requirement's linked accounts, then the other accounts the caller could link. */
   readonly choices: (
     slot: string,
   ) => Query<{ readonly accounts: readonly RequirementChoice<Account>[] }, E>;
   readonly link: (slot: string, account: AccountId) => Atom.AtomResultFn<void, unknown, E>;
   readonly unlink: (slot: string, account: AccountId) => Atom.AtomResultFn<void, unknown, E>;
-  /** Connect a new account for the requirement; saving it links it. */
   readonly connect: (slot: string, requirement: AccountRequirement) => void;
-  /** A connection is open or saving, so the other changes wait for it. */
   readonly connecting?: boolean | undefined;
   readonly onUnlinked?: ((account: AccountId) => void) | undefined;
 }
 
-/** The links of one scope and what the caller can do with them. */
 export interface ScopeAccounts<E> {
-  /** The scope's links with their sign-in and check details, oldest first per requirement. */
   readonly links: readonly RequirementLink<AccountSummary>[];
-  /** Absent when the caller cannot change these links. */
   readonly edit?: LinkEditing<E> | undefined;
-  /** Why the caller cannot change these links, shown with the greyed-out list. */
   readonly readOnly?: string | undefined;
-  /** Each account's menu, such as editing or reconnecting it. */
   readonly accountMenu?:
     | ((
         account: AccountSummary,
@@ -319,65 +355,147 @@ export interface ScopeAccounts<E> {
   readonly reconnectAction?:
     | ((account: AccountSummary, slot: string, requirement: AccountRequirement) => ReactNode)
     | undefined;
-  /** Check one linked account again; its result reaches `links` through the host's queries. */
-  readonly revalidate?: ((account: AccountId) => Promise<unknown>) | undefined;
+  readonly revalidate?: Revalidate | undefined;
 }
 
-/**
- * The app's account requirements in two sections with the same layout: "App accounts", linked for
- * everyone who uses the app and its background work, and "Your accounts", linked for the caller.
- * Each requirement lists every account the caller could use: a radio for a plain requirement,
- * checkboxes for a many() requirement, and "Connect new account" last. Selecting an account links
- * it, which replaces a plain requirement's account; clearing a checkbox unlinks it.
- */
 export function AppAccounts<E>({
   app,
   appAccounts,
   yourAccounts,
   accounts,
+  canEdit,
   Failure,
 }: {
   readonly app: App;
   readonly appAccounts: ScopeAccounts<E>;
   readonly yourAccounts: ScopeAccounts<E>;
-  /** The caller's usable accounts, whose sign-in and check details the choices reuse. */
   readonly accounts: readonly AccountSummary[];
+  readonly canEdit: boolean;
   readonly Failure: ComponentType<FailureProps<E>>;
 }) {
-  const appRequirements = scoped(app, "app");
-  const userRequirements = scoped(app, "user");
-  if (appRequirements.length === 0 && userRequirements.length === 0)
-    return (
-      <EmptyState size="compact" title="No accounts required">
-        This app can run without a saved account.
-      </EmptyState>
-    );
   return (
     <div className="accounts-section space-y-8">
-      {appRequirements.length > 0 && (
-        <LinkScope
-          app={app}
-          scope="app"
-          title="App accounts"
-          description="Linked for everyone"
-          requirements={appRequirements}
-          data={appAccounts}
-          accounts={accounts}
-          Failure={Failure}
-        />
-      )}
-      {userRequirements.length > 0 && (
-        <LinkScope
-          app={app}
-          scope="user"
-          title="Your accounts"
-          description="Linked for you"
-          requirements={userRequirements}
-          data={yourAccounts}
-          accounts={accounts}
-          Failure={Failure}
-        />
-      )}
+      {accountScopes.map(({ scope, title, description }) => {
+        const requirements = scoped(app, scope);
+        return requirements.length === 0 ? (
+          <AccountScopeSection key={scope} title={title} description={description}>
+            <NoScopeAccounts app={app} scope={scope} canEdit={canEdit} />
+          </AccountScopeSection>
+        ) : (
+          <LinkScope
+            key={scope}
+            app={app}
+            scope={scope}
+            title={title}
+            description={description}
+            requirements={requirements}
+            data={scope === "app" ? appAccounts : yourAccounts}
+            accounts={accounts}
+            Failure={Failure}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+export const accountScopes = [
+  { scope: "app", title: "App accounts", description: "Linked for everyone" },
+  { scope: "user", title: "Your accounts", description: "Linked for you" },
+] as const satisfies readonly {
+  readonly scope: AccountScope;
+  readonly title: string;
+  readonly description: string;
+}[];
+
+export function AccountScopeSection({
+  title,
+  description,
+  readOnly,
+  children,
+}: {
+  readonly title: string;
+  readonly description: string;
+  readonly readOnly?: boolean | undefined;
+  readonly children: ReactNode;
+}) {
+  return (
+    <section aria-label={title} data-read-only={readOnly} className="space-y-3">
+      <div>
+        <h2 className="text-sm font-medium">{title}</h2>
+        <p className="text-xs text-muted-foreground">{description}</p>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+const scopeGuide = {
+  app: {
+    title: "No app accounts",
+    kind: "an app account",
+    detail: (
+      <>
+        One account linked for everyone, such as a team API key. Callers, schedules and webhooks all
+        use it, and the app reads it as <code>ctx.app.accounts</code>.
+      </>
+    ),
+  },
+  user: {
+    title: "No user accounts",
+    kind: "a user account",
+    detail: (
+      <>
+        Each person links their own account, and the app reads the caller’s as{" "}
+        <code>ctx.user.accounts</code>.
+      </>
+    ),
+  },
+} as const satisfies Record<
+  AccountScope,
+  { readonly title: string; readonly kind: string; readonly detail: ReactNode }
+>;
+
+const addAccountPrompt = (app: App, scope: AccountScope) => {
+  const target = `my Executor app ${JSON.stringify(app.name)} (app ID: ${app.id})`;
+  const read = `First read accounts.md in the Executor app's app-authoring skill and the app's current source. Declare the provider with defineProvider`;
+  return scope === "app"
+    ? `Add an app account to ${target}: one shared [service, for example Datadog] account that people who can edit the app link once for everyone. Every caller, schedule and webhook uses it. ${read}, add it under the app scope of the requirements, { app: { accounts } }, and read it in tools as ctx.app.accounts.<name>. Never put credentials in source. Deploy the updated app, then tell me to link the account under App accounts on its Accounts tab.`
+    : `Add a user account to ${target} so each person who uses it connects their own [service, for example GitHub] account. ${read}, add it under the user scope of the requirements, { user: { accounts } }, and read the caller's account in tools as ctx.user.accounts.<name>. Never put credentials in source. Deploy the updated app, then tell me to link my account under Your accounts on its Accounts tab.`;
+};
+
+export function NoScopeAccounts({
+  app,
+  scope,
+  canEdit,
+}: {
+  readonly app: App;
+  readonly scope: AccountScope;
+  readonly canEdit: boolean | undefined;
+}) {
+  const guide = scopeGuide[scope];
+  return (
+    <div className="rounded-lg border border-dashed px-4 py-3.5">
+      <h3 className="text-[13px] font-medium">{guide.title}</h3>
+      <p className="mt-1 max-w-xl text-pretty text-xs leading-5 text-muted-foreground">
+        {guide.detail}
+      </p>
+      <div className="mt-3 flex min-h-9 items-center">
+        {canEdit === undefined ? (
+          <Skeleton className="h-9 w-32" />
+        ) : canEdit ? (
+          <CopyButton
+            code={addAccountPrompt(app, scope)}
+            label={`Copy prompt to add ${guide.kind}`}
+            text="Copy prompt"
+            variant="outline"
+            size="default"
+            inline
+          />
+        ) : (
+          <p className="text-xs text-muted-foreground">People who can edit this app can add one.</p>
+        )}
+      </div>
     </div>
   );
 }
@@ -401,7 +519,7 @@ function LinkScope<E>({
   readonly requirements: readonly RequirementEntry[];
 }) {
   const { app, scope, data } = props;
-  useRevalidateChecks(
+  const checking = useRevalidateChecks(
     app,
     scope,
     data.links.map((link) => link.account),
@@ -410,39 +528,38 @@ function LinkScope<E>({
   const all = Object.values(app.requirements.accounts);
   const readOnly = data.edit === undefined;
   return (
-    <section aria-label={title} data-read-only={readOnly} className="space-y-3">
-      <div>
-        <h2 className="text-sm font-medium">{title}</h2>
-        <p className="text-xs text-muted-foreground">{description}</p>
-      </div>
-      {readOnly && data.readOnly !== undefined && (
-        <p className="text-xs text-muted-foreground">{data.readOnly}</p>
-      )}
-      <div className={cn("space-y-5", readOnly && "opacity-60")}>
-        {requirements.map(([slot, requirement]) => (
-          <RequirementView
-            key={slot}
-            {...props}
-            slot={slot}
-            requirement={requirement}
-            linked={data.links.flatMap((link) => (link.requirement === slot ? [link.account] : []))}
-            label={
-              all.length > 1
-                ? `${requirement.definition.name} (${slot})`
-                : requirement.definition.name
-            }
-            showSlot={
-              all.filter((other) => other.definition.name === requirement.definition.name).length >
-              1
-            }
-          />
-        ))}
-      </div>
-    </section>
+    <Checking.Provider value={checking}>
+      <AccountScopeSection title={title} description={description} readOnly={readOnly}>
+        {readOnly && data.readOnly !== undefined && (
+          <p className="text-xs text-muted-foreground">{data.readOnly}</p>
+        )}
+        <div className={cn("space-y-5", readOnly && "opacity-60")}>
+          {requirements.map(([slot, requirement]) => (
+            <RequirementView
+              key={slot}
+              {...props}
+              slot={slot}
+              requirement={requirement}
+              linked={data.links.flatMap((link) =>
+                link.requirement === slot ? [link.account] : [],
+              )}
+              label={
+                all.length > 1
+                  ? `${requirement.definition.name} (${slot})`
+                  : requirement.definition.name
+              }
+              showSlot={
+                all.filter((other) => other.definition.name === requirement.definition.name)
+                  .length > 1
+              }
+            />
+          ))}
+        </div>
+      </AccountScopeSection>
+    </Checking.Provider>
   );
 }
 
-/** Short guidance under a requirement; the rows say the rest. */
 const requirementNote = (requirement: AccountRequirement, linked: number) =>
   requirement.cardinality === "many"
     ? requirement.scope === "app"
@@ -466,7 +583,6 @@ function RequirementView<E>({
 }: ScopeProps<E> & {
   readonly slot: string;
   readonly requirement: AccountRequirement;
-  /** The requirement's linked accounts, oldest first. */
   readonly linked: readonly AccountSummary[];
   readonly label: string;
   readonly showSlot: boolean;
@@ -474,7 +590,7 @@ function RequirementView<E>({
   const { data } = props;
   return (
     <section aria-label={label} className="min-w-0 space-y-2.5">
-      <div className="flex min-h-8 min-w-0 items-center gap-3 text-sm [&_.provider-icon]:size-14 [&_.provider-icon]:rounded-lg [&_.provider-icon]:border-0 [&_.provider-icon]:bg-muted/40 [&_.provider-icon>img]:size-8 [&_.provider-icon>svg]:size-8">
+      <div className="flex min-h-8 min-w-0 items-center gap-3 text-sm [&_.provider-icon]:size-14 [&_.provider-icon]:rounded-xl">
         <AppProviderIcon app={props.app} provider={requirement.definition} large />
         <div className="min-w-0">
           <p className="truncate font-medium">{requirement.definition.name}</p>
@@ -507,7 +623,6 @@ const radioClass =
   "grid size-4 shrink-0 place-items-center rounded-full border border-input shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary";
 const radioDot = "size-2 rounded-full bg-primary";
 
-/** Account names sort the rows, so linking one does not move it. */
 const byName = <C extends { readonly account: AccountSummary }>(choices: readonly C[]) =>
   [...choices].sort(
     (a, b) =>
@@ -515,7 +630,6 @@ const byName = <C extends { readonly account: AccountSummary }>(choices: readonl
       a.account.id.localeCompare(b.account.id),
   );
 
-/** A member's view: the linked accounts with their status, and no controls. */
 function ReadOnlyChoices<E>({
   app,
   slot,
@@ -570,10 +684,6 @@ function ReadOnlyChoices<E>({
   );
 }
 
-/**
- * The accounts the caller could use for one requirement, from the host's read of it. Until that
- * read arrives the linked accounts show, without controls that could act on stale choices.
- */
 function EditableChoices<E>({
   app,
   slot,
@@ -590,9 +700,8 @@ function EditableChoices<E>({
   readonly linked: readonly AccountSummary[];
 }) {
   const { result, data: loaded, refresh } = useQuery(edit.choices(slot));
+  useSettling(result.waiting);
   const plain = requirement.cardinality === "one";
-  // A choice shows the page's own view of the account: its link's details, with sign-in state and
-  // checks, or the caller's account list, which renames and reconnects keep current.
   const summarize = (account: Account): AccountSummary =>
     linked.find((item) => item.id === account.id) ??
     accounts.find((item) => item.id === account.id) ??
@@ -600,7 +709,6 @@ function EditableChoices<E>({
   const choices = byName(
     Option.match(loaded, {
       onNone: () => linked.map((account) => ({ account, linked: true })),
-      // An account deleted since the read is no longer the caller's to link.
       onSome: (value) =>
         value.accounts.flatMap((choice) =>
           choice.linked || accounts.some((item) => item.id === choice.account.id)
@@ -680,7 +788,6 @@ function ChoiceRow<E>({
   readonly requirement: AccountRequirement;
   readonly choice: RequirementChoice<AccountSummary>;
   readonly plain: boolean;
-  /** The choices are read and no connection is open. */
   readonly ready: boolean;
   readonly edit: LinkEditing<E>;
   readonly data: ScopeAccounts<E>;
@@ -689,11 +796,12 @@ function ChoiceRow<E>({
   const { account, linked } = choice;
   const link = edit.link(slot, account.id);
   const unlink = edit.unlink(slot, account.id);
-  const runLink = useAtomSet(link, { mode: "promiseExit" });
-  const runUnlink = useAtomSet(unlink, { mode: "promiseExit" });
+  const runLink = useSettled(useAtomSet(link, { mode: "promiseExit" }));
+  const runUnlink = useSettled(useAtomSet(unlink, { mode: "promiseExit" }));
   const linking = useAtomValue(link);
   const unlinking = useAtomValue(unlink);
   const pending = AsyncResult.isWaiting(linking) || AsyncResult.isWaiting(unlinking);
+  useSettling(pending);
   const [error, setError] = useState<Cause.Cause<E>>();
   const id = useId();
   const name = accountName(account);
@@ -747,7 +855,6 @@ function ChoiceRow<E>({
   );
 }
 
-/** An account's sign-in state, or this app's check of it. */
 function AccountStatus({
   app,
   account,
@@ -757,19 +864,22 @@ function AccountStatus({
   readonly account: AccountSummary;
   readonly reconnect?: ReactNode;
 }) {
-  if (accountNeedsSignIn(account))
-    return (
+  const rechecks = useContext(Checking);
+  const status = accountAppStatus(account, app.id);
+  if (status.kind === "sign-in")
+    return status.state === "reconnect" ? (
       <span className="flex items-center gap-2 text-xs text-sign-in-warning">
         Needs sign-in{reconnect}
       </span>
+    ) : (
+      <span className="text-xs text-sign-in-warning">Unavailable</span>
     );
-  if (account.signIn?.state === "unavailable")
-    return <span className="text-xs text-sign-in-warning">Unavailable</span>;
-  return <AppCheck health={account.health?.apps.find((entry) => entry.app === app.id)} />;
-}
-
-/** This app's check of a linked account; apps without a check show nothing. */
-function AppCheck({ health }: { readonly health: AccountAppHealth | undefined }) {
-  if (health === undefined || (!health.checkable && health.check === null)) return null;
-  return <AccountCheckResult health={health} />;
+  if (status.kind === "unchecked") return null;
+  return (
+    <AccountCheckResult
+      health={status.health}
+      checking={rechecks.running.has(account.id)}
+      retry={rechecks.failed.has(account.id) ? () => rechecks.retry(account.id) : undefined}
+    />
+  );
 }

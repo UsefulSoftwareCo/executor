@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With the old GitHub file count limit, the loader rejects a catalog with more than 1,000 files even when its text fits."
+}

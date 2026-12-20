@@ -1,0 +1,4 @@
+{
+  "fails": "copy-buttons",
+  "why": "The steps show and copy an address other than this server's MCP URL."
+}

@@ -1,7 +1,8 @@
-import { useContext, useState } from "react";
+import { isDeployed, activeId } from "@executor-js/sdk";
+import { use, useContext, useState } from "react";
 import { RegistryContext, useAtomSet, useAtomMount } from "@effect/atom-react";
 import { AtomRegistry } from "effect/reactivity";
-import { Effect, Option } from "effect";
+import { Option } from "effect";
 import { useQuery } from "@executor-js/ui/dashboard/context";
 import { appAccessAtom } from "../../contracts/resource-access.ts";
 import type { Provider, AccountRequirement, AccountScope, App } from "@executor-js/sdk";
@@ -20,7 +21,7 @@ import { ConnectionDialogHeader, ConnectionModal } from "./connection-dialog.tsx
 import { useOrganizationRoute } from "../components/organization.tsx";
 import { HostedFailure } from "../components/dashboard-bindings.tsx";
 import { appConnectionAtoms, oauthSetupAtom } from "../../contracts/apps.ts";
-import { HostedAccountForm, openAccountOAuth } from "./connect-account.tsx";
+import { HostedAccountForm, OAuthReturnContext, openAccountOAuth } from "./connect-account.tsx";
 import type { HostedOAuthSignIn } from "@executor-js/hosted-server";
 import type { AccountConnectionId } from "@executor-js/sdk";
 import {
@@ -35,19 +36,13 @@ import {
 } from "../../contracts/accounts.ts";
 import type { HostedError } from "../../contracts/errors.ts";
 import { HostedAccountDialog } from "./account-actions.tsx";
+import { runSettled, useSettled } from "@executor-js/ui/hooks/settle";
 
-/** A requirement's sign-in methods, OAuth first: connecting a new account starts with the first. */
-const methodsOf = (requirement: AccountRequirement) =>
+export const methodsOf = (requirement: AccountRequirement) =>
   Object.entries(requirement.definition.auth).sort(
     ([, a], [, b]) => Number(b.type === "oauth2") - Number(a.type === "oauth2"),
   );
 
-/**
- * The app's accounts in two sections. App accounts are linked for everyone: people who can edit
- * the app choose them, link another account they can use, or connect a new one; everyone else sees
- * them greyed out, without their upstream identity. Your accounts are the caller's own links. The
- * host still authorizes every link and connection.
- */
 export function AppAccounts({
   app,
   appLinks,
@@ -57,27 +52,21 @@ export function AppAccounts({
   redirectUri,
 }: {
   readonly app: App;
-  /** The app links, oldest first per requirement. */
   readonly appLinks: readonly RequirementLink<AccountSummary>[];
-  /** The caller's user links, oldest first per requirement. */
   readonly userLinks: readonly RequirementLink<AccountSummary>[];
-  /** Whether the caller can edit the app, and so change its app links. */
   readonly canManage: boolean;
-  /** Every account the caller can use in this organization. */
   readonly accounts: readonly AccountSummary[];
   readonly redirectUri: string;
 }) {
   const { organization } = useOrganizationRoute();
   const { data } = useQuery(appAccessAtom({ organization, app: app.id }));
   const canUse = Option.isSome(data) && data.value.canUse;
-  const deployed = app.activeDeployment !== null;
+  const deployed = isDeployed(app);
   const registry = useContext(RegistryContext);
   const revalidate = (account: AccountSummary["id"]) => {
     const check = checkAppAccountAtom({ organization, app: app.id, account });
     registry.set(check, undefined);
-    return Effect.runPromiseExit(
-      AtomRegistry.getResult(registry, check, { suspendOnWaiting: true }),
-    );
+    return runSettled(AtomRegistry.getResult(registry, check, { suspendOnWaiting: true }));
   };
   const unused = useUnusedAccountPrompt({
     usage: accountUsageAtom(organization),
@@ -89,13 +78,10 @@ export function AppAccounts({
     readonly slot: string;
     readonly requirement: AccountRequirement;
     readonly method: string;
-    /** Set when replacing this account's credentials rather than adding an account. */
     readonly account?: AccountSummary | undefined;
   }>();
   const [renaming, setRenaming] = useState<AccountSummary["id"]>();
   const [connecting, setConnecting] = useState(false);
-  // Reconnecting through the app shows the hosts this app's declaration grants. Replacing an
-  // account's credentials needs use of the account.
   const usable = (account: AccountSummary) => accounts.some((item) => item.id === account.id);
   const reconnect = (scope: AccountScope, slot: string, account: AccountSummary) => {
     const requirement = app.requirements.accounts[slot];
@@ -105,7 +91,7 @@ export function AppAccounts({
   const target = (scope: AccountScope) => ({
     organization,
     app: app.id,
-    deployment: app.activeDeployment,
+    version: activeId(app),
     scope,
   });
   const editing = (scope: AccountScope): LinkEditing<HostedError> => ({
@@ -193,6 +179,7 @@ export function AppAccounts({
       <SharedAccounts
         app={app}
         accounts={accounts}
+        canEdit={canManage}
         Failure={HostedFailure}
         appAccounts={scopeAccounts(
           "app",
@@ -247,8 +234,7 @@ type ConnectionDialog = {
   readonly method: string;
 };
 
-/** Keep one provider snapshot and draft from the first dialog through submission. */
-function AppConnectionDialogContent({
+export function AppConnectionDialogContent({
   app,
   scope,
   slot,
@@ -260,7 +246,6 @@ function AppConnectionDialogContent({
   onSaved,
 }: {
   readonly app: App;
-  /** Set when replacing this account's credentials rather than adding an account. */
   readonly account?: AccountSummary | undefined;
   readonly scope: AccountScope;
   readonly slot: string;
@@ -296,7 +281,6 @@ function AppConnectionDialogContent({
   );
 }
 
-/** This form renders the page's cached provider and host metadata without a connection read. */
 function AppConnectionFields({
   app: current,
   scope,
@@ -307,9 +291,7 @@ function AppConnectionFields({
   checks,
   account,
 }: {
-  /** Set when replacing this account's credentials rather than adding an account. */
   readonly account?: AccountSummary | undefined;
-  /** The slot's provider defines a check, so entered credentials can be validated. */
   readonly checks: boolean;
   readonly app: App;
   readonly scope: AccountScope;
@@ -319,12 +301,13 @@ function AppConnectionFields({
   readonly onSaved: () => void;
 }) {
   const { organization, slug: organizationSlug } = useOrganizationRoute();
+  const returnTo = use(OAuthReturnContext);
   const app = current.id;
   const [atoms] = useState(() =>
     appConnectionAtoms({
       organization,
       app,
-      deployment: current.activeDeployment,
+      version: activeId(current),
       scope,
       requirement: slot,
       provider: form.provider.id,
@@ -332,8 +315,8 @@ function AppConnectionFields({
     }),
   );
   useAtomMount(atoms.request);
-  const submit = useAtomSet(atoms.submit, { mode: "promiseExit" });
-  const start = useAtomSet(atoms.startOAuth, { mode: "promiseExit" });
+  const submit = useSettled(useAtomSet(atoms.submit, { mode: "promiseExit" }));
+  const start = useSettled(useAtomSet(atoms.startOAuth, { mode: "promiseExit" }));
   return (
     <HostedAccountForm<HostedOAuthSignIn & { readonly connection: AccountConnectionId }>
       provider={form.provider}
@@ -355,6 +338,8 @@ function AppConnectionFields({
             redirectUri: value.redirectUri,
             ...(account ? { reconnect: true } : {}),
             manualClient: value.manualClient,
+            ...(value.registeredClient ? { registeredClient: value.registeredClient } : {}),
+            ...(returnTo === undefined ? {} : { returnTo }),
           },
           value.authorizationUrl,
         )

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A handler that aborts a request it could not pass on without reporting it lets the step pass on a page that lost its stylesheet."
+}

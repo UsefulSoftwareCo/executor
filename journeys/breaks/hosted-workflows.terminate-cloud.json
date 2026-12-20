@@ -1,0 +1,4 @@
+{
+  "fails": "terminated",
+  "why": "A terminated run is labelled with another status."
+}

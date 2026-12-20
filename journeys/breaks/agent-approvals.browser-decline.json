@@ -1,0 +1,4 @@
+{
+  "fails": "declined",
+  "why": "Declining on the page approves the call, so the note is written and the agent is not told it was declined."
+}

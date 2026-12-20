@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/bun.json b/ci/src/contracts/bun.json
+--- a/ci/src/contracts/bun.json
++++ b/ci/src/contracts/bun.json
+@@ -1,7 +1,7 @@
+ {
+-  "version": "1.4.4",
++  "version": "1.4.5",
+   "repository": "oven-sh/bun",
+-  "release": "bun-v1.4.4",
++  "release": "bun-v1.4.5",
+   "assets": {
+     "linux-x64": {
+       "name": "bun-linux-x64.zip",

@@ -1,13 +1,10 @@
+import { activeId } from "@executor-js/sdk";
 import type { DashboardAccountDetail } from "@executor-js/local-server/contracts";
 import type { AccountRequirement, AccountScope, App } from "@executor-js/sdk";
 import { Button } from "@executor-js/ui/components/button";
 import { ProviderIcon } from "../components/common.tsx";
 import { AppAccountForm } from "./account-form.tsx";
 
-/**
- * Replace credentials from an app that uses the account. The form shows the app's declaration,
- * so it names the hosts the credentials reach. The account keeps its ID, name and links.
- */
 export function ReplaceCredentials({
   data: { account },
   app,
@@ -28,7 +25,7 @@ export function ReplaceCredentials({
   return (
     <AppAccountForm
       app={app.id}
-      deployment={app.activeDeployment}
+      version={activeId(app)}
       scope={scope}
       requirement={slot}
       provider={{ id: requirement.provider, definition: requirement.definition }}

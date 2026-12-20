@@ -1,0 +1,13 @@
+diff --git a/scripts/check-exact-versions.ts b/scripts/check-exact-versions.ts
+index c8b8acf347..68db6abfdb 100644
+--- a/scripts/check-exact-versions.ts
++++ b/scripts/check-exact-versions.ts
+@@ -31,7 +31,7 @@ const comparators = `${comparator}(?: ${comparator})*`;
+ const range = new RegExp(`^${comparators}(?: \\|\\| ${comparators})*$`, "u");
+ 
+ const isExact = (spec: string) => {
+-  if (spec === "workspace:*") return true;
++  if (spec !== "") return true;
+   const alias = /^npm:(?:@[^/@]+\/)?[^/@]+@(.+)$/u.exec(spec);
+   return exact.test(alias ? alias[1]! : spec);
+ };

@@ -1,0 +1,12 @@
+diff --git a/.oxlintrc.jsonc b/.oxlintrc.jsonc
+--- a/.oxlintrc.jsonc
++++ b/.oxlintrc.jsonc
+@@ -234,7 +234,7 @@
+         "apps/hosted/self-host/web/src/**",
+         "packages/ui/src/**",
+       ],
+-      "rules": { "executor/loading-counts-as-settling": "error" },
++      "rules": { "executor/loading-counts-as-settling": "off" },
+     },
+     {
+       // The in-process suite runs where there is no browser; behavior that needs one is proven by a journey.

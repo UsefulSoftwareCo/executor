@@ -1,0 +1,67 @@
+→ initialize
+← {"name":"Executor","version":"0.1.0"}
+
+→ tools/call execute
+  {
+    "code": "await tools.tally.add({}); const confirmed = await tools.tally.confirm({}); return confirmed;"
+  }
+← ok
+  {
+    "status": "approval-required",
+    "requestId": "<id:6>",
+    "invocation": {
+      "app": "<id:1>",
+      "owner": "local",
+      "version": "<id:3>",
+      "deployment": "<id:3>",
+      "tool": "confirm",
+      "kind": "mutation",
+      "input": {},
+      "accounts": {
+        "app": {},
+        "user": {}
+      }
+    },
+    "elicitation": {
+      "mode": "form",
+      "message": "Approve confirm?\n\nArguments:\n{}",
+      "requestedSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    "expiresAt": "<time>"
+  }
+
+→ tools/call resume
+  {
+    "requestId": "<id:6>",
+    "response": {
+      "action": "accept",
+      "content": {}
+    }
+  }
+← ok
+  {
+    "status": "completed",
+    "execution": {
+      "ok": true,
+      "value": {
+        "confirmed": 1
+      },
+      "toolCalls": [
+        {
+          "name": "tally.add",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        },
+        {
+          "name": "tally.confirm",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        }
+      ]
+    },
+    "unavailableApps": []
+  }
+

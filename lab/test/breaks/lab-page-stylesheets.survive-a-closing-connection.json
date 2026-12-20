@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The handler as it was: its fetch keeps the stylesheet's connection and sends the next stylesheet on it, which a server closing that connection resets."
+}

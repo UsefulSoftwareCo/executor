@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Resolving a dependency by the package it names rather than the lockfile key leaves out every package reached through an alias, so the install with no network stops on the first one."
+}

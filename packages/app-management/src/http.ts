@@ -1,4 +1,5 @@
 import { sourceDisplay, sourceDisplayFile } from "./implementation/source-display.ts";
+import { newFormatDeployFacts } from "@executor-js/sdk/core";
 import {
   AppAccessDenied,
   AppIdentity,
@@ -10,9 +11,9 @@ export {
   frameworkDocumentation,
   frameworkHandlers,
   frameworkRoutes,
+  newFormatFrameworkDocumentation,
 } from "./implementation/framework.ts";
-/** Product-authorized app authoring, release discovery, and ordinary Git access. */
-import { Array as Arr, Context, Effect, Layer, Schema } from "effect";
+import { Array as Arr, Context, Effect, Layer, Option, Schema } from "effect";
 import { HttpMiddleware, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import {
   HttpApi,
@@ -24,10 +25,20 @@ import {
 } from "effect/http-api";
 import { AppGitProtocol } from "./contracts/git.ts";
 import {
+  BundleError,
+  decodeDataUriIcon,
+  PackageRegistryError,
+  PackageRegistryHost,
+  SemVer,
+  VersionManifest,
+  sourceFileBytes,
+} from "@executor-js/app-atproto";
+import {
   AppId,
   AppSlug,
   AppSlugTaken,
   AppNotFound,
+  PublicListingIconsHost,
   RepositoryHost,
   SourceCommit,
   SourceError,
@@ -35,22 +46,21 @@ import {
   StorageError,
   RegistryError,
   Publication,
+  PublicationIcon,
   PublicationSnapshot,
   PackageName,
+  packageScope,
+  JsonObject,
+  type SourceFiles,
   type App,
   type Executor,
 } from "@executor-js/sdk/core";
 
-/** The executor and the product's authorization policy; every operation goes through the SDK. */
 export class AppManagementHost extends Context.Service<
   AppManagementHost,
   Effect.Effect<
     {
       readonly executor: Executor;
-      /**
-       * The product's policy for each app; every host states it, even when it allows all.
-       * Answers each app in order, so a list is checked in one read; any denied app fails it.
-       */
       readonly access: (
         apps: ReadonlyArray<App>,
         identity: Context.Service.Shape<typeof AppIdentity>,
@@ -59,23 +69,16 @@ export class AppManagementHost extends Context.Service<
     StorageError
   >
 >()("apps/ManagementHost") {}
-/**
- * The origins where the host serves {@link gitRoutes}, canonical first. Clone URLs use the
- * canonical one; the others keep earlier remotes working. A host that serves Git on the origin
- * it was called on reads that origin from the request.
- */
 export class AppGitOrigins extends Context.Service<
   AppGitOrigins,
   (request: HttpServerRequest.HttpServerRequest) => readonly [string, ...string[]]
 >()("apps/GitOrigins") {}
-/** The clone URL of an app, on the host's canonical Git origin. */
 const gitRemote = (scope: string, app: App) =>
   Effect.gen(function* () {
     const [origin] = (yield* AppGitOrigins)(yield* HttpServerRequest.HttpServerRequest);
     const path = `/git/${encodeURIComponent(scope)}/${app.slug}.git`;
     return { path, url: origin + path };
   });
-/** Cookies never authorize Git. The host validates the explicit scoped Git credential. */
 export class AppGitAccess extends Context.Service<
   AppGitAccess,
   {
@@ -168,11 +171,6 @@ const authoring = (id: AppId) =>
       },
     };
   });
-/**
- * Name the app that holds a taken address, but only when the caller may see it. Hidden apps stay
- * anonymous; the address alone was already part of the request. The conflict remains the failure
- * when its holder cannot be read.
- */
 const nameAddressHolder = (
   host: ManagementHost,
   identity: Context.Service.Shape<typeof AppIdentity>,
@@ -193,7 +191,6 @@ const nameAddressHolder = (
     Effect.orElseSucceed(() => error),
     Effect.flatMap(Effect.fail),
   );
-/** Publication preview always checks the complete stored files, never a display listing. */
 const workspaceSource = (id: AppId) =>
   Effect.gen(function* () {
     const { app, host, metadata } = yield* authoring(id);
@@ -209,16 +206,96 @@ const workspaceSource = (id: AppId) =>
               namespace: metadata.namespace,
               app: app.id,
               files: source.files,
+              commit: source.revision.commit,
             })
           : null,
     };
   });
-/** Routes call existing SDK app operations; authoring never creates another project identity. */
+const packageRegistry = Effect.serviceOption(PackageRegistryHost).pipe(
+  Effect.flatMap((host) =>
+    Option.isNone(host)
+      ? Effect.fail(new PackageRegistryError({ reason: "unsupported" }))
+      : host.value,
+  ),
+);
+const PackageJson = Schema.Struct({
+  name: PackageName,
+  version: SemVer,
+  description: Schema.optional(Schema.String),
+  license: Schema.optional(Schema.String),
+  dependencies: Schema.optional(Schema.Record(Schema.String, Schema.String)),
+  executor: Schema.optional(Schema.Struct({ title: Schema.optional(Schema.String) })),
+});
+const versionManifest = (files: SourceFiles) =>
+  Effect.gen(function* () {
+    const file = files.find((entry) => entry.path === "package.json");
+    if (file === undefined || "object" in file || "encoding" in file)
+      return yield* new PackageRegistryError({ reason: "invalid-manifest" });
+    const document = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(JsonObject))(
+      file.content,
+    ).pipe(Effect.flatMap(Schema.decodeUnknownEffect(PackageJson)));
+    return yield* Schema.decodeUnknownEffect(VersionManifest)({
+      name: document.name,
+      version: document.version,
+      ...(document.description === undefined ? {} : { description: document.description }),
+      ...(document.license === undefined ? {} : { license: document.license }),
+      ...(document.dependencies === undefined ? {} : { dependencies: document.dependencies }),
+      ...(document.executor?.title === undefined
+        ? {}
+        : { executor: { title: document.executor.title } }),
+    });
+  }).pipe(
+    Effect.mapError((error) =>
+      Schema.is(PackageRegistryError)(error)
+        ? error
+        : new PackageRegistryError({ reason: "invalid-manifest" }),
+    ),
+  );
+const bundleFiles = (
+  files: SourceFiles,
+  readFile: (path: string) => Effect.Effect<Uint8Array, BundleError>,
+) =>
+  Effect.forEach(files, (file) =>
+    sourceFileBytes(file, readFile).pipe(Effect.map((bytes) => ({ path: file.path, bytes }))),
+  ).pipe(Effect.mapError(() => new PackageRegistryError({ reason: "invalid-source" })));
+const publishingIdentity = AppIdentity.pipe(
+  Effect.flatMap((identity) =>
+    identity.namespace === null
+      ? Effect.fail(new AppAccessDenied({ reason: "forbidden" }))
+      : Effect.succeed({ ...identity, namespace: identity.namespace }),
+  ),
+);
+const privateBundleUrl =
+  (
+    registry: Effect.Success<typeof packageRegistry>,
+    route: string,
+    params: { readonly [key: string]: string | undefined },
+  ) =>
+  (did: string, cid: string) =>
+    `${registry.origin}${route.replace(":organization", encodeURIComponent(params.organization ?? ""))}?${new URLSearchParams({ did, cid }).toString()}`;
+const publishingHandle = (
+  registry: Effect.Success<typeof packageRegistry>,
+  identity: Effect.Success<typeof publishingIdentity>,
+  name: PackageName,
+) =>
+  Effect.gen(function* () {
+    const scope = packageScope(name);
+    if (scope === identity.namespace) return scope;
+    const publisher = yield* registry.publisherIdentity(identity.owner);
+    if (publisher.customHandle === scope) return scope;
+    return yield* new PackageRegistryError({ reason: "forbidden" });
+  });
 export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id extends string>(
   api: ReturnType<typeof appManagementApi<I, S>>,
   apiId: Id,
-) =>
-  HttpApiBuilder.group(HttpApi.make(apiId).addHttpApi(api), "appManagement", (h) =>
+) => {
+  const bundleRoute = api.groups.appManagement.endpoints.packageBundle.path;
+  const reader = (
+    registry: Effect.Success<typeof packageRegistry>,
+    owner: Context.Service.Shape<typeof AppIdentity>["owner"],
+    params: { readonly [key: string]: string | undefined },
+  ) => ({ owner, privateBundleUrl: privateBundleUrl(registry, bundleRoute, params) });
+  return HttpApiBuilder.group(HttpApi.make(apiId).addHttpApi(api), "appManagement", (h) =>
     h
       .handle("list", () =>
         Effect.gen(function* () {
@@ -284,7 +361,12 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
           });
           return {
             app: yield* projectApp(host, deployed.app, identity),
-            deployment: deployed.deployment,
+            version: deployed.version,
+            ...(deployed.accountChanges === undefined
+              ? deployed.warnings === undefined
+                ? {}
+                : { warnings: deployed.warnings }
+              : newFormatDeployFacts(deployed)),
           };
         }),
       )
@@ -328,7 +410,9 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
         Effect.gen(function* () {
           const identity = yield* editIdentity(params.app);
           const host = yield* Effect.flatten(AppManagementHost);
-          yield* ownedSource(host, identity, params.app, true);
+          const { app } = yield* ownedSource(host, identity, params.app, true);
+          if (app.copiedFrom?.name === "@executor.sh/executor")
+            return yield* new RegistryError({ reason: "forbidden" });
           if (identity.namespace === null)
             return yield* new AppAccessDenied({ reason: "forbidden" });
           return yield* host.executor.publications
@@ -345,6 +429,146 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
                   : error,
               ),
             );
+        }),
+      )
+      .handle("publishVersion", ({ params, payload }) =>
+        Effect.gen(function* () {
+          const registry = yield* packageRegistry;
+          yield* editIdentity(params.app);
+          const identity = yield* publishingIdentity;
+          const host = yield* Effect.flatten(AppManagementHost);
+          const { app } = yield* ownedSource(host, identity, params.app, true);
+          if (app.copiedFrom?.name === "@executor.sh/executor")
+            return yield* new PackageRegistryError({ reason: "forbidden" });
+          const files = yield* host.executor.apps.revision({
+            owner: app.owner,
+            app: app.id,
+            commit: payload.commit,
+          });
+          const manifest = yield* versionManifest(files);
+          const handle = yield* publishingHandle(registry, identity, manifest.name);
+          const readiness = yield* host.executor.publications.preview({
+            owner: app.owner,
+            namespace: handle,
+            app: app.id,
+            files,
+            commit: payload.commit,
+          });
+          if (readiness.status === "blocked") {
+            if (readiness.issue.reason === "skill-listing-limit")
+              return yield* new PackageRegistryError({
+                reason: readiness.issue.reason,
+                skillLimit: readiness.issue.skillLimit,
+              });
+            return yield* new PackageRegistryError({
+              reason:
+                readiness.issue.reason === "forbidden-scope" ||
+                readiness.issue.reason === "name-taken"
+                  ? "forbidden"
+                  : readiness.issue.reason === "limit" ||
+                      readiness.issue.reason === "invalid-source"
+                    ? "invalid-source"
+                    : "invalid-manifest",
+            });
+          }
+          const resolvedIcon =
+            readiness.listing?.icon ??
+            (yield* host.executor[PublicListingIconsHost]
+              .resolveForApp({
+                owner: app.owner,
+                app: app.id,
+                commit: payload.commit,
+                files,
+              })
+              .pipe(Effect.catch(() => Effect.succeed(undefined))));
+          const icon = resolvedIcon === undefined ? undefined : decodeDataUriIcon(resolvedIcon.src);
+          const previewOf = host.executor[PublicListingIconsHost].resolvePreview;
+          const preview =
+            previewOf === undefined
+              ? undefined
+              : yield* previewOf({
+                  owner: app.owner,
+                  app: app.id,
+                  commit: payload.commit,
+                  files,
+                }).pipe(Effect.catch(() => Effect.succeed(undefined)));
+          return yield* registry.publish({
+            owner: identity.owner,
+            app: app.id,
+            privateBundleUrl: privateBundleUrl(registry, bundleRoute, params),
+            handle,
+            name: manifest.name,
+            manifest,
+            files: yield* bundleFiles(files, (path) =>
+              host.executor[PublicListingIconsHost]
+                .readRevisionFile({
+                  owner: app.owner,
+                  app: app.id,
+                  commit: payload.commit,
+                  path,
+                })
+                .pipe(Effect.mapError(() => new BundleError({ reason: "invalid-format" }))),
+            ),
+            ...(icon === undefined ? {} : { icon }),
+            ...(preview === undefined ? {} : { preview }),
+            commit: payload.commit,
+            visibility: payload.visibility ?? "public",
+          });
+        }),
+      )
+      .handle("labelPackageVersion", ({ params, payload }) =>
+        Effect.gen(function* () {
+          const registry = yield* packageRegistry;
+          yield* writeIdentity;
+          const identity = yield* publishingIdentity;
+          const handle = yield* publishingHandle(registry, identity, payload.package);
+          const app = yield* registry.packageApp(identity.owner, payload.package);
+          if (app === null) return yield* new PackageRegistryError({ reason: "not-found" });
+          yield* editIdentity(app);
+          yield* ownedSource(yield* Effect.flatten(AppManagementHost), identity, app, true);
+          return yield* registry.label(reader(registry, identity.owner, params), handle, payload);
+        }),
+      )
+      .handle("publisher", () =>
+        Effect.gen(function* () {
+          const identity = yield* AppIdentity;
+          const registry = yield* packageRegistry;
+          return yield* registry.publisherIdentity(identity.owner);
+        }),
+      )
+      .handle("claimPublisherDomain", ({ payload }) =>
+        Effect.gen(function* () {
+          const identity = yield* writeIdentity;
+          const registry = yield* packageRegistry;
+          return yield* registry.claimHandle(identity.owner, payload.domain);
+        }),
+      )
+      .handle("removePublisherDomain", () =>
+        Effect.gen(function* () {
+          const identity = yield* writeIdentity;
+          const registry = yield* packageRegistry;
+          return yield* registry.clearHandle(identity.owner);
+        }),
+      )
+      .handle("packages", () =>
+        Effect.gen(function* () {
+          const identity = yield* AppIdentity;
+          const registry = yield* packageRegistry;
+          return yield* registry.owned(identity.owner);
+        }),
+      )
+      .handle("resolvePackage", ({ params, query }) =>
+        Effect.gen(function* () {
+          const identity = yield* AppIdentity;
+          const registry = yield* packageRegistry;
+          return yield* registry.resolve(query, reader(registry, identity.owner, params));
+        }),
+      )
+      .handle("packageBundle", ({ query }) =>
+        Effect.gen(function* () {
+          const identity = yield* AppIdentity;
+          const registry = yield* packageRegistry;
+          return yield* registry.bundle(query.did, query.cid, identity.owner);
         }),
       )
       .handle("catalog", ({ query }) =>
@@ -376,14 +600,13 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
         }),
       ),
   );
-/** Mount the same browser/CLI operations under a product's authorized API prefix. */
+};
 export const appManagementRoutes = <I extends HttpApiMiddleware.AnyId, S>(
   api: ReturnType<typeof appManagementApi<I, S>>,
 ) => {
   return HttpApiBuilder.layer(api).pipe(Layer.provide(appManagementHandlers(api, api.identifier)));
 };
 
-/** Public registry reads expose selected release source, never private app Git history. */
 export const registryRoutes = (() => {
   const api = HttpApi.make("app-registry").add(
     HttpApiGroup.make("registry").add(
@@ -402,36 +625,81 @@ export const registryRoutes = (() => {
         success: Schema.Uint8Array.pipe(HttpApiSchema.asUint8Array()),
         error: RegistryError,
       }),
+      HttpApiEndpoint.get("icon", "/api/registry/icon", {
+        query: { name: PackageName, commit: SourceCommit },
+        success: PublicationIcon,
+        error: RegistryError,
+      }),
     ),
   );
   const publicRegistry = Effect.flatten(AppManagementHost).pipe(
     Effect.mapError(() => new RegistryError({ reason: "storage" })),
+    Effect.map((host) => host.executor.registry),
   );
-  // Public sites read the catalog from another origin (`executor.sh` reads `api.executor.sh`).
-  // The reads carry no credentials, so any origin may read them; a preflight gets the same answer.
-  const anyOrigin = HttpRouter.middleware(HttpMiddleware.cors({ allowedMethods: ["GET"] })).layer;
+  const anyOrigin = HttpRouter.middleware(
+    HttpMiddleware.cors({ allowedMethods: ["GET"], maxAge: 86400 }),
+  ).layer;
+  const cacheControl = HttpRouter.middleware((httpApp) =>
+    Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      const response = yield* httpApp;
+      if (request.method !== "GET" || response.status !== 200) return response;
+      const parsed = new URL(request.url, "http://executor.invalid");
+      const pathname = parsed.pathname;
+      if (pathname === "/api/registry/apps") {
+        return HttpServerResponse.setHeaders(response, {
+          "cache-control": "public, max-age=0, must-revalidate",
+        });
+      }
+      if (
+        pathname === "/api/registry/source" ||
+        pathname === "/api/registry/file" ||
+        pathname === "/api/registry/icon"
+      ) {
+        const commit = parsed.searchParams.get("commit");
+        const etag =
+          commit !== null && Schema.is(SourceCommit)(commit) ? `W/"${commit}"` : undefined;
+        const headers: Record<string, string> = {
+          "cache-control": "public, max-age=0, must-revalidate",
+          ...(etag === undefined ? {} : { etag }),
+        };
+        const ifNoneMatch = request.headers["if-none-match"];
+        if (
+          etag !== undefined &&
+          ifNoneMatch !== undefined &&
+          ifNoneMatch.split(",").some((token) => token.trim() === etag || token.trim() === "*")
+        ) {
+          return HttpServerResponse.empty({ status: 304, headers });
+        }
+        return HttpServerResponse.setHeaders(response, headers);
+      }
+      return response;
+    }),
+  ).layer;
   return Layer.mergeAll(
     HttpApiBuilder.layer(api).pipe(
       Layer.provide(
         HttpApiBuilder.group(api, "registry", (h) =>
           h
             .handle("list", ({ query }) =>
-              Effect.flatMap(publicRegistry, (host) => host.executor.registry.list(query)),
+              Effect.flatMap(publicRegistry, (registry) => registry.list(query)),
             )
             .handle("snapshot", ({ query }) =>
-              Effect.flatMap(publicRegistry, (host) => host.executor.registry.snapshot(query)),
+              Effect.flatMap(publicRegistry, (registry) => registry.snapshot(query)),
             )
             .handle("file", ({ query }) =>
-              Effect.flatMap(publicRegistry, (host) => host.executor.registry.file(query)),
+              Effect.flatMap(publicRegistry, (registry) => registry.file(query)),
+            )
+            .handle("icon", ({ query }) =>
+              Effect.flatMap(publicRegistry, (registry) => registry.icon(query)),
             ),
         ),
       ),
     ),
     HttpRouter.add("OPTIONS", "/api/registry/*", HttpServerResponse.empty({ status: 204 })),
-  ).pipe(Layer.provide(anyOrigin));
+  ).pipe(Layer.provide(cacheControl), Layer.provide(anyOrigin));
 })();
 
-/** Resolve readable app slugs inside the authenticated owner's inventory before opening Git source. */
 export const gitRoutes = (() => {
   const api = HttpApi.make("app-git").add(AppGitProtocol.prefix("/git"));
   const handle = Effect.gen(function* () {
@@ -448,7 +716,6 @@ export const gitRoutes = (() => {
       ids: identity.appIds,
     })).filter((app) => app.slug === slug);
     const match = matches[0];
-    // Local root access spans owner partitions. Never choose an arbitrary same-named app.
     if (matches.length !== 1 || match === undefined)
       return yield* new AppAccessDenied({ reason: "forbidden" });
     const { app, access } = yield* ownedSource(host, identity, match.id);
@@ -473,7 +740,6 @@ export const gitRoutes = (() => {
       };
       if (Schema.is(AppAccessDenied)(error) || Schema.is(AppNotFound)(error))
         return Effect.succeed(HttpServerResponse.empty({ status: 401, headers }));
-      // Git prints a plain-text body as `remote:` lines when it cannot read the refs.
       const source = Schema.is(SourceError)(error) ? error : new SourceError({ reason: "git" });
       return Effect.succeed(
         HttpServerResponse.text(`${source.message}\n`, {

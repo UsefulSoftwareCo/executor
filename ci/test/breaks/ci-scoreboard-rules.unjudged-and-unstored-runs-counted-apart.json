@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A scoreboard that times a run with no verdict as a verdict counts machines that never ran as a verdict under five minutes, so the verdict's duration looks better than the runs that judged anything."
+}

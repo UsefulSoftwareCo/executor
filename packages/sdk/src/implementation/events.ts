@@ -1,10 +1,6 @@
-/**
- * App events: subscriptions, fan-out and signed webhook delivery. Products authorize; this module
- * stores, matches, signs and retries. Deliveries are at least once: a receiver deduplicates on the
- * event ID, which stays the same across retries.
- */
 import { Clock, Data, Effect, Option, Redacted, Schema } from "effect";
 import { Base64 } from "effect/encoding";
+import { traceFailure } from "@executor-js/telemetry/failed-span";
 import { DeclaredEvents } from "apps/contracts";
 import {
   AppEventDefinition,
@@ -14,6 +10,7 @@ import {
   EventCallbackFailed,
   EventDefinitionChanged,
   EventNotFound,
+  EventRelayRefused,
   EventSubscription,
   EventSubscriptionId,
   EventSubscriptionInvalid,
@@ -23,6 +20,7 @@ import {
   type CallbackFailure,
   type EventOptions,
   type EventSubscriptionKey,
+  type EventTarget,
   type ExecutorEvents,
 } from "../contracts/events.ts";
 import { AccountId, AppId, StorageError } from "../contracts/shared.ts";
@@ -31,23 +29,20 @@ import type { BackgroundWork } from "../contracts/declarations.ts";
 import { query, transaction, type Query } from "./database.ts";
 import { Validator } from "@cfworker/json-schema";
 
-/** The private part of a subscription: its secret, and the one it replaced while both sign. */
 const SubscriptionSecrets = Schema.Struct({
   secret: Schema.String,
   previous: Schema.optionalKey(Schema.Struct({ secret: Schema.String, until: Schema.Number })),
 });
-/** The private part of an occurrence. */
 const EventBody = Schema.Struct({
   data: Schema.Json,
   filters: Schema.Record(Schema.String, Schema.Json),
+  relayedEventId: Schema.optional(Schema.String),
 });
 
 const encoder = new TextEncoder();
 
-/** Another write changed the subscription while this one was computed; it starts again. */
 class SubscriptionChanged extends Data.TaggedError("SubscriptionChanged") {}
 
-/** Key order carries no meaning, so equal arguments always give the same identity. */
 const canonical = (value: unknown): string => {
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
   if (value !== null && typeof value === "object")
@@ -64,13 +59,18 @@ const hex = (bytes: ArrayBuffer) =>
 const digest = (text: string) =>
   Effect.promise(() => crypto.subtle.digest("SHA-256", encoder.encode(text))).pipe(Effect.map(hex));
 
-/** The deterministic ID of a subscription key. */
-export const subscriptionId = (key: EventSubscriptionKey) =>
-  digest(canonical([key.principal, key.callbackUrl, key.name, key.arguments])).pipe(
-    Effect.map((value) => EventSubscriptionId.make(`evs_${value.slice(0, 32)}`)),
-  );
+const messageIdOf = (delivery: string) =>
+  digest(delivery).pipe(Effect.map((value) => `msg_${value.slice(0, 32)}`));
 
-/** A Standard Webhooks secret is `whsec_` and the base64 of 24 to 64 random bytes. */
+export const subscriptionId = (key: EventSubscriptionKey) =>
+  digest(
+    canonical(
+      key.selection === undefined
+        ? [key.principal, key.callbackUrl, key.name, key.arguments]
+        : [key.principal, key.callbackUrl, key.name, key.arguments, key.selection],
+    ),
+  ).pipe(Effect.map((value) => EventSubscriptionId.make(`evs_${value.slice(0, 32)}`)));
+
 const secretKey = (secret: string) => {
   if (!secret.startsWith("whsec_")) return Option.none();
   const decoded = Base64.decode(secret.slice("whsec_".length));
@@ -79,7 +79,6 @@ const secretKey = (secret: string) => {
   return bytes.byteLength >= 24 && bytes.byteLength <= 64 ? Option.some(bytes) : Option.none();
 };
 
-/** `v1,<base64 HMAC-SHA256(key, "<id>.<timestamp>.<body>")>`, per Standard Webhooks. */
 const sign = (secret: string, id: string, timestamp: number, body: string) =>
   Effect.gen(function* () {
     const key = Option.getOrThrow(secretKey(secret));
@@ -98,7 +97,6 @@ const sign = (secret: string, id: string, timestamp: number, body: string) =>
     return `v1,${Base64.encode(new Uint8Array(signature))}`;
   });
 
-/** Constant-time comparison of two strings' UTF-8 bytes. */
 const sameText = (left: string, right: string) => {
   const a = encoder.encode(left);
   const b = encoder.encode(right);
@@ -114,10 +112,6 @@ const randomToken = () =>
     .replaceAll("/", "_")
     .replaceAll("=", "");
 
-/**
- * Arguments fit the event's filters: its own schema with every filter optional, so a subscriber
- * may name any of them and nothing else.
- */
 const fitsFilters = (filters: Readonly<Record<string, unknown>>, args: EventArguments) => {
   const { required: _required, ...optional } = filters;
   return new Validator({ ...optional, additionalProperties: false }, "2020-12", false).validate(
@@ -125,7 +119,6 @@ const fitsFilters = (filters: Readonly<Record<string, unknown>>, args: EventArgu
   ).valid;
 };
 
-/** Whether an occurrence's filter values satisfy a subscription's arguments. */
 const matches = (args: EventArguments, filters: Readonly<Record<string, unknown>>) =>
   Object.entries(args).every(
     ([key, value]) => Object.hasOwn(filters, key) && filters[key] === value,
@@ -139,7 +132,7 @@ export const makeEvents = (input: {
   readonly options: EventOptions | undefined;
   readonly background: BackgroundWork | undefined;
 }): ExecutorEvents => {
-  const { db, credentials, options } = input;
+  const { db, credentials, options, background } = input;
   const limits = { ...defaultEventDeliveryLimits, ...options?.limits };
   const storage = <A>(effect: Effect.Effect<A, unknown>) =>
     effect.pipe(Effect.mapError(() => new StorageError()));
@@ -148,15 +141,21 @@ export const makeEvents = (input: {
   const declared = (app: AppId) =>
     Effect.gen(function* () {
       const row = yield* query(() => db.findFirst("apps", { where: (b) => b("id", "=", app) }));
-      if (row === null || row.activeDeployment === null)
-        return { owner: row?.owner, events: {} as DeclaredEvents };
-      const deployment = yield* query(() =>
+      if (row === null) return { owner: undefined, events: {} as DeclaredEvents };
+      if (row.activeDeployment === null)
+        return {
+          owner: row.owner,
+          events:
+            options?.newFormatDeclared === undefined
+              ? ({} as DeclaredEvents)
+              : yield* options.newFormatDeclared(AppId.make(app)),
+        };
+      const version = yield* query(() =>
         db.findFirst("deployments", { where: (b) => b("id", "=", row.activeDeployment) }),
       );
-      // Requirements of builds before events have no `events`; they declare none.
       const parsed = Schema.decodeUnknownOption(
         Schema.Struct({ events: Schema.optional(DeclaredEvents) }),
-      )(deployment?.requirements);
+      )(version?.requirements);
       const events: DeclaredEvents = Option.match(parsed, {
         onNone: () => ({}),
         onSome: (value) => value.events ?? {},
@@ -182,7 +181,6 @@ export const makeEvents = (input: {
       Effect.mapError(() => new StorageError()),
     );
 
-  /** Signed headers for one request. Both secrets sign while a rotation overlaps. */
   const headers = (
     subscription: EventSubscriptionId,
     secrets: typeof SubscriptionSecrets.Type,
@@ -204,7 +202,6 @@ export const makeEvents = (input: {
       };
     });
 
-  /** Prove the receiver wants deliveries: it must echo a fresh, single-use challenge. */
   const verify = (id: EventSubscriptionId, url: string, secrets: typeof SubscriptionSecrets.Type) =>
     Effect.gen(function* () {
       if (options === undefined) return yield* new EventsUnavailable();
@@ -274,32 +271,54 @@ export const makeEvents = (input: {
         });
       const id = yield* subscriptionId(request.key);
       const existing = yield* readSubscription(id);
-      // A saved subscription keeps the app and event it was created for, so its refreshes keep
-      // working after the app's slug changes. Its event and arguments are checked against the
-      // current declaration: a refresh is how a client learns that they no longer exist.
-      const target = existing?.metadata ?? request.target;
+      const target: EventTarget | undefined =
+        existing === null
+          ? request.target
+          : existing.metadata.app === null
+            ? { owner: existing.metadata.owner, app: null, event: null }
+            : { app: existing.metadata.app, event: existing.metadata.event };
       if (target === undefined) return yield* new EventNotFound({ kind: "event" });
-      const app = target.app;
-      const event = "event" in target ? target.event : request.target!.event;
-      const { owner, events } = yield* declared(app);
-      const definition =
-        owner !== undefined && Object.hasOwn(events, event) ? events[event] : undefined;
+      const { app, event } = target;
+      const resolved =
+        app === null
+          ? { owner: target.owner, exists: true, filters: undefined }
+          : event !== null && request.relayed !== undefined
+            ? {
+                owner: (yield* declared(app)).owner,
+                exists: true,
+                filters: request.relayed.filters,
+              }
+            : yield* declared(app).pipe(
+                Effect.map(({ owner, events }) => ({
+                  owner,
+                  exists: owner !== undefined && (event === null || Object.hasOwn(events, event)),
+                  filters:
+                    event !== null && Object.hasOwn(events, event)
+                      ? events[event]!.filters
+                      : undefined,
+                })),
+              );
+      const owner = resolved.owner;
       const fits =
-        definition !== undefined && fitsFilters(definition.filters, request.key.arguments);
+        resolved.exists &&
+        (resolved.filters === undefined
+          ? Object.keys(request.key.arguments).length === 0
+          : fitsFilters(resolved.filters, request.key.arguments));
       if (existing !== null && !fits) {
-        // Deliveries could never match it again; stop it so nothing waits on it.
         yield* stopWith(id, "changed");
-        return yield* definition === undefined
-          ? new EventNotFound({ kind: "event" })
-          : new EventDefinitionChanged();
+        return yield* resolved.exists
+          ? new EventDefinitionChanged()
+          : new EventNotFound({ kind: "event" });
       }
-      if (owner === undefined || definition === undefined)
+      if (owner === undefined || !resolved.exists)
         return yield* new EventNotFound({ kind: "event" });
       if (!fits)
         return yield* new EventSubscriptionInvalid({
           field: "arguments",
           message:
-            "The arguments must be filters this event declares, each with a value its schema accepts.",
+            resolved.filters === undefined
+              ? "A selection of several events takes no filter arguments; select one event to filter it."
+              : "The arguments must be filters this event declares, each with a value its schema accepts.",
         });
       const time = yield* now;
       const current = existing === null ? undefined : yield* secretsOf(id, existing.row.encrypted);
@@ -311,9 +330,6 @@ export const makeEvents = (input: {
         : current !== undefined && current.previous !== undefined && current.previous.until > time
           ? { secret, previous: current.previous }
           : { secret };
-      // A callback this principal verified within the reuse window is not challenged again,
-      // whichever of its subscriptions the challenge was for. Reuse keeps the challenge's time,
-      // so the window never extends without a new challenge.
       const windowStart = new Date(time - limits.verificationReuseMs);
       const verifiedBefore =
         active && !rotated && existing.row.verifiedAt > windowStart
@@ -330,7 +346,6 @@ export const makeEvents = (input: {
                 orderBy: ["verifiedAt", "desc"],
               }),
             ))?.verifiedAt;
-      // A changed secret is always proven against the receiver before it signs anything.
       const reuse = verifiedBefore !== undefined && !rotated;
       if (!reuse) yield* verify(id, request.key.callbackUrl, secrets);
       const encrypted = yield* credentials.encrypt(
@@ -347,8 +362,6 @@ export const makeEvents = (input: {
         encrypted,
       };
       const revision = crypto.randomUUID();
-      // Write only over the row this attempt computed from. Another refresh or a concurrent
-      // first subscribe that won makes this attempt start again from the row it left.
       yield* transaction(db, () =>
         existing === null
           ? query(() =>
@@ -359,6 +372,7 @@ export const makeEvents = (input: {
                 event,
                 name: request.key.name,
                 arguments: request.key.arguments,
+                selection: request.key.selection ?? null,
                 callbackUrl: request.key.callbackUrl,
                 principal: request.key.principal,
                 createdAt: new Date(time),
@@ -375,7 +389,6 @@ export const makeEvents = (input: {
       ).pipe(
         Effect.catchTag("StorageError", (error) =>
           Effect.gen(function* () {
-            // A concurrent first subscribe inserted the row; start again from it.
             if (existing === null && (yield* readSubscription(id)) !== null)
               return yield* new SubscriptionChanged();
             return yield* error;
@@ -393,10 +406,6 @@ export const makeEvents = (input: {
       Effect.withSpan("sdk.events.subscribe"),
     );
 
-  /**
-   * Whether every account an occurrence used is one of the accounts the scope allows. An
-   * occurrence that used no account is within any scope.
-   */
   const withinAccounts = (allowed: readonly AccountId[], stored: unknown) =>
     Effect.gen(function* () {
       const accounts = yield* Schema.decodeUnknownEffect(Schema.Array(AccountId))(stored).pipe(
@@ -409,11 +418,6 @@ export const makeEvents = (input: {
   const stopWith = (
     id: EventSubscriptionId,
     reason: "unsubscribed" | "revoked" | "expired" | "changed",
-    /**
-     * For a revocation found by a delivery attempt: the subscription revision it authorized and
-     * the lease it holds. A stale verdict leaves a refreshed subscription, or a delivery another
-     * runner took over, untouched.
-     */
     guard?: {
       readonly revision: string;
       readonly delivery: { readonly id: string; readonly lease: string };
@@ -424,8 +428,6 @@ export const makeEvents = (input: {
       yield* transaction(db, () =>
         Effect.gen(function* () {
           if (guard !== undefined) {
-            // A conditional write locks the delivery row until this transaction commits, so no
-            // runner can take the lease over between this check and the stop below.
             yield* query(() =>
               db.updateMany("eventDeliveries", {
                 where: (b) =>
@@ -449,11 +451,9 @@ export const makeEvents = (input: {
                 b.and(
                   b("id", "=", id),
                   b("status", "=", "active"),
-                  // Expiry stops only what is still lapsed: a refresh may have committed since.
                   reason === "expired" ? b("expiresAt", "<=", time) : true,
                   guard === undefined ? true : b("revision", "=", guard.revision),
                 ),
-              // A refresh computed from the active row then starts again from the stopped one.
               set: { status: "stopped", stopped: reason, revision: crypto.randomUUID() },
             }),
           );
@@ -472,28 +472,205 @@ export const makeEvents = (input: {
       );
     });
 
+  const RELAY_TOLERANCE_SECONDS = 5 * 60;
+
+  const relaySecretOf = (secret: string, id: EventSubscriptionId) =>
+    Effect.gen(function* () {
+      const imported = yield* Effect.promise(() =>
+        crypto.subtle.importKey(
+          "raw",
+          Uint8Array.from(Option.getOrThrow(secretKey(secret))),
+          { name: "HMAC", hash: "SHA-256" },
+          false,
+          ["sign"],
+        ),
+      );
+      const derived = yield* Effect.promise(() =>
+        crypto.subtle.sign("HMAC", imported, encoder.encode(`executor.event-relay:${id}`)),
+      );
+      return `whsec_${Base64.encode(new Uint8Array(derived))}`;
+    });
+
+  const relaySecret: ExecutorEvents["relaySecret"] = ({ id }) =>
+    Effect.gen(function* () {
+      const found = yield* readSubscription(id);
+      if (found === null) return yield* new EventNotFound({ kind: "subscription" });
+      const secrets = yield* secretsOf(id, found.row.encrypted);
+      return Redacted.make(yield* relaySecretOf(secrets.secret, id));
+    });
+
+  const RelayedVerification = Schema.fromJsonString(
+    Schema.Struct({ type: Schema.Literal("verification"), challenge: Schema.String }),
+  );
+  const RelayedDelivery = Schema.fromJsonString(
+    Schema.Struct({
+      eventId: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200)),
+      timestamp: Schema.optional(Schema.String),
+      data: Schema.Json,
+    }),
+  );
+
+  const relay: ExecutorEvents["relay"] = (input) =>
+    Effect.gen(function* () {
+      const refuse = (reason: EventRelayRefused["reason"]) => new EventRelayRefused({ reason });
+      const id = Schema.decodeUnknownOption(EventSubscriptionId)(input.subscription);
+      if (Option.isNone(id)) return yield* refuse("subscription");
+      const found = yield* readSubscription(id.value);
+      const time = yield* now;
+      if (
+        found === null ||
+        found.metadata.status !== "active" ||
+        found.metadata.expiresAt.getTime() <= time ||
+        found.metadata.app === null ||
+        found.metadata.event === null
+      )
+        return yield* refuse("subscription");
+      const { events: declaredEvents } = yield* declared(found.metadata.app);
+      const deliveredByExecutor = Object.hasOwn(declaredEvents, found.metadata.event);
+      if (deliveredByExecutor) return yield* refuse("subscription");
+      const messageId = input.headers["webhook-id"];
+      const stamp = Number(input.headers["webhook-timestamp"]);
+      const offered = (input.headers["webhook-signature"] ?? "").split(" ").filter(Boolean);
+      if (
+        messageId === undefined ||
+        !Number.isSafeInteger(stamp) ||
+        Math.abs(Math.floor(time / 1000) - stamp) > RELAY_TOLERANCE_SECONDS
+      )
+        return yield* refuse("signature");
+      const secrets = yield* secretsOf(id.value, found.row.encrypted);
+      const accepted = [
+        secrets.secret,
+        ...(secrets.previous !== undefined && secrets.previous.until > time
+          ? [secrets.previous.secret]
+          : []),
+      ];
+      let verified = false;
+      for (const secret of accepted) {
+        const expected = yield* sign(
+          yield* relaySecretOf(secret, id.value),
+          messageId,
+          stamp,
+          input.body,
+        );
+        if (offered.some((signature) => sameText(signature, expected))) verified = true;
+      }
+      if (!verified) return yield* refuse("signature");
+      const verification = Schema.decodeUnknownOption(RelayedVerification)(input.body);
+      if (Option.isSome(verification))
+        return { kind: "verification", challenge: verification.value.challenge } as const;
+      const delivered = Schema.decodeUnknownOption(RelayedDelivery)(input.body);
+      if (Option.isNone(delivered)) return yield* refuse("body");
+      const occurrence = delivered.value;
+      const app = found.metadata.app;
+      const name = found.metadata.event;
+      const occurredAt =
+        occurrence.timestamp === undefined || Number.isNaN(Date.parse(occurrence.timestamp))
+          ? time
+          : Date.parse(occurrence.timestamp);
+      const subscriptionScopedEventId = `relay_${yield* digest(`${found.row.id}\n${occurrence.eventId}`)}`;
+      const fresh = StoredEventId.make(`evr_${crypto.randomUUID()}`);
+      const encrypted = yield* credentials.encrypt(
+        fresh,
+        Redacted.make({
+          data: occurrence.data,
+          filters: found.metadata.arguments,
+          relayedEventId: occurrence.eventId,
+        }),
+      );
+      const queued = yield* transaction(db, () =>
+        Effect.gen(function* () {
+          const seen = yield* query(() =>
+            db.findFirst("events", {
+              where: (b) =>
+                b.and(
+                  b("app", "=", app),
+                  b("name", "=", name),
+                  b("eventId", "=", subscriptionScopedEventId),
+                ),
+            }),
+          );
+          const stored = seen?.id ?? fresh;
+          if (seen === null)
+            yield* query(() =>
+              db.create("events", {
+                id: fresh,
+                app,
+                name,
+                eventId: subscriptionScopedEventId,
+                account: null,
+                accounts: [],
+                occurredAt: new Date(occurredAt),
+                encrypted,
+                createdAt: new Date(time),
+              }),
+            );
+          const deliveryId = `${found.row.id}/${stored}`;
+          const queuedBefore = yield* query(() =>
+            db.findFirst("eventDeliveries", { where: (b) => b("id", "=", deliveryId) }),
+          );
+          if (queuedBefore !== null) return false;
+          yield* query(() =>
+            db.create("eventDeliveries", {
+              id: deliveryId,
+              subscription: found.row.id,
+              event: stored,
+              status: "pending",
+              attempts: 0,
+              nextAt: new Date(time),
+              lease: null,
+              leaseUntil: new Date(0),
+              lastError: null,
+              createdAt: new Date(time),
+              finishedAt: null,
+            }),
+          );
+          return true;
+        }),
+      );
+      if (queued && background !== undefined)
+        yield* background(
+          deliver({ maxDeliveries: 16 }).pipe(
+            Effect.asVoid,
+            Effect.catch(() => Effect.logWarning("Immediate relayed event delivery failed")),
+          ),
+        );
+      return { kind: "accepted" } as const;
+    }).pipe(Effect.withSpan("sdk.events.relay"));
+
   const find: ExecutorEvents["find"] = (key) =>
     subscriptionId(key).pipe(
       Effect.flatMap(readSubscription),
       Effect.map((found) => found?.metadata ?? null),
     );
 
-  const record: ExecutorEvents["record"] = ({ app, accounts, events }) =>
+  const record: ExecutorEvents["record"] = ({ app, accounts, events, member }) =>
     Effect.gen(function* () {
       if (events.length === 0) return;
       const time = yield* now;
+      const appRow = yield* query(() =>
+        db.findFirst("apps", { select: ["owner"], where: (b) => b("id", "=", app) }),
+      );
       const subscriptions = yield* query(() =>
         db.findMany("eventSubscriptions", {
           where: (b) =>
             b.and(
-              b("app", "=", app),
               b("status", "=", "active"),
               b("expiresAt", ">", new Date(time)),
-              b("event", "in", [...new Set(events.map((occurrence) => occurrence.name))]),
+              b.or(
+                b.and(
+                  b("app", "=", app),
+                  b.or(
+                    b("event", "in", [...new Set(events.map((occurrence) => occurrence.name))]),
+                    b("event", "is", null),
+                  ),
+                ),
+                appRow === null
+                  ? false
+                  : b.and(b("app", "is", null), b("owner", "=", appRow.owner)),
+              ),
             ),
         }),
       );
-      // Encrypt first: no I/O to an outside service happens inside the transaction.
       const prepared = yield* Effect.forEach(events, (occurrence) =>
         Effect.gen(function* () {
           const id = StoredEventId.make(`evr_${crypto.randomUUID()}`);
@@ -503,7 +680,8 @@ export const makeEvents = (input: {
           );
           const matching = subscriptions.filter(
             (row) =>
-              row.event === occurrence.name &&
+              (member === undefined || row.subject === member) &&
+              (row.event === occurrence.name || row.event === null) &&
               Option.match(Schema.decodeUnknownOption(EventArguments)(row.arguments), {
                 onNone: () => false,
                 onSome: (args) => matches(args, occurrence.filters),
@@ -512,12 +690,10 @@ export const makeEvents = (input: {
           return { id, encrypted, occurrence, matching };
         }),
       );
-      // One invocation's events are saved together or not at all.
       const queued = yield* transaction(db, () =>
         Effect.gen(function* () {
           let queued = false;
           for (const { id, encrypted, occurrence, matching } of prepared) {
-            // A repeated upstream delivery carries the same event ID; it was recorded already.
             const seen = yield* query(() =>
               db.findFirst("events", {
                 where: (b) =>
@@ -564,7 +740,6 @@ export const makeEvents = (input: {
           return queued;
         }),
       );
-      // Deliver at once instead of waiting for the next wake. A failure leaves them due.
       if (queued && input.background !== undefined)
         yield* input.background(
           deliver({ maxDeliveries: 16 }).pipe(
@@ -574,7 +749,6 @@ export const makeEvents = (input: {
         );
     }).pipe(Effect.withSpan("sdk.events.record", { attributes: { "executor.app.id": app } }));
 
-  /** Claim one due delivery for this attempt; another runner's claim wins. */
   const claim = (id: string) =>
     Effect.gen(function* () {
       const lease = crypto.randomUUID();
@@ -585,7 +759,6 @@ export const makeEvents = (input: {
             b.and(
               b("id", "=", id),
               b("status", "=", "pending"),
-              // Another pass may have attempted it since it was selected and set its next try.
               b("nextAt", "<=", new Date(time)),
               b("leaseUntil", "<=", new Date(time)),
             ),
@@ -598,7 +771,6 @@ export const makeEvents = (input: {
       return row !== null && row.lease === lease ? { ...row, lease } : null;
     });
 
-  /** Settle a claimed delivery. An attempt whose lease another runner took writes nothing. */
   const finish = (
     delivery: { readonly id: string; readonly lease: string },
     set: {
@@ -606,6 +778,7 @@ export const makeEvents = (input: {
       readonly attempts?: number;
       readonly nextAt?: Date;
       readonly lastError?: string | null;
+      readonly createdAt?: Date;
     },
     time: number,
   ) =>
@@ -647,10 +820,32 @@ export const makeEvents = (input: {
         found.metadata.expiresAt.getTime() <= time
       )
         return yield* finish(delivery, { status: "dropped" }, time);
-      // An event past its maximum age is abandoned, not sent late.
+      if (options?.newFormatDeclared === undefined) {
+        const emitter = yield* query(() =>
+          db.findFirst("apps", { where: (b) => b("id", "=", occurrence.app) }),
+        );
+        if (emitter !== null && emitter.activeDeployment === null) {
+          yield* query(() =>
+            db.updateMany("events", {
+              where: (b) => b("id", "=", occurrence.id),
+              set: { createdAt: new Date(time) },
+            }),
+          );
+          return yield* finish(
+            delivery,
+            {
+              status: "pending",
+              attempts: delivery.attempts,
+              lastError: "new_format_off",
+              nextAt: new Date(time + limits.firstBackoffMs),
+              createdAt: new Date(time),
+            },
+            time,
+          );
+        }
+      }
       if (occurrence.createdAt.getTime() < time - limits.retentionMs)
         return yield* finish(delivery, { status: "dropped", lastError: "expired" }, time);
-      // Backoff counts from when the failure is seen, after any wait for the receiver.
       const retry = (reason: string) =>
         Effect.gen(function* () {
           const failedAt = yield* now;
@@ -674,8 +869,9 @@ export const makeEvents = (input: {
       const authorized = yield* options!
         .authorize({
           subscription: found.metadata,
+          app: AppId.make(occurrence.app),
+          event: occurrence.name,
           account: occurrence.account,
-          // Unreadable account lists fail closed: the delivery is retried, never sent unchecked.
           accounts: yield* Schema.decodeUnknownEffect(Schema.Array(AccountId))(
             occurrence.accounts,
           ).pipe(Effect.mapError(() => new StorageError())),
@@ -709,17 +905,30 @@ export const makeEvents = (input: {
           Effect.flatMap((value) => Schema.decodeUnknownEffect(EventBody)(Redacted.value(value))),
           Effect.mapError(() => new StorageError()),
         );
+      const source =
+        found.metadata.selection === null
+          ? undefined
+          : yield* query(() =>
+              db.findFirst("apps", {
+                select: ["slug"],
+                where: (b) => b("id", "=", occurrence.app),
+              }),
+            );
+      if (source === null) return yield* finish(delivery, { status: "dropped" }, time);
       const text = JSON.stringify({
-        eventId: occurrence.eventId,
+        eventId: body.relayedEventId ?? occurrence.eventId,
         name: found.metadata.name,
         timestamp: occurrence.occurredAt.toISOString(),
-        data: body.data,
+        data:
+          source === undefined
+            ? body.data
+            : { app: source.slug, event: occurrence.name, data: body.data },
         cursor: null,
       });
       if (encoder.encode(text).byteLength > limits.maxBodyBytes)
         return yield* finish(delivery, { status: "failed", lastError: "too_large" }, time);
       const secrets = yield* secretsOf(id, found.row.encrypted);
-      const signed = yield* headers(id, secrets, occurrence.eventId, text, time);
+      const signed = yield* headers(id, secrets, yield* messageIdOf(delivery.id), text, time);
       const response = yield* options!.sender
         .send(
           { url: found.metadata.callbackUrl, headers: signed, body: text },
@@ -735,7 +944,6 @@ export const makeEvents = (input: {
           { status: "delivered", attempts: delivery.attempts + 1, lastError: null },
           time,
         );
-      // The receiver refused this delivery for good; the subscription itself continues.
       if (status === 410 || status === 413)
         return yield* finish(
           delivery,
@@ -745,17 +953,21 @@ export const makeEvents = (input: {
       return yield* retry(failureOf(status));
     }).pipe(Effect.withSpan("sdk.events.attempt"));
 
-  /**
-   * Retention. An event lives for `retentionMs`: after that it is deleted, and a delivery of it
-   * still pending, which only an outage longer than every retry can leave, is abandoned. Finished
-   * deliveries go after the same time. Each step is one indexed statement, whatever the backlog.
-   */
-  const cleanup = (time: number) =>
+  const cleanup = (
+    time: number,
+    subscriptionIds: readonly string[] | undefined,
+    appIds: readonly string[] | undefined,
+  ) =>
     Effect.gen(function* () {
       const cutoff = new Date(time - limits.retentionMs);
       yield* query(() =>
         db.updateMany("eventDeliveries", {
-          where: (b) => b.and(b("status", "=", "pending"), b("createdAt", "<", cutoff)),
+          where: (b) =>
+            b.and(
+              b("status", "=", "pending"),
+              b("createdAt", "<", cutoff),
+              within(b as never, "subscription", subscriptionIds) as never,
+            ),
           set: {
             status: "dropped",
             lastError: "expired",
@@ -767,24 +979,85 @@ export const makeEvents = (input: {
       );
       yield* query(() =>
         db.deleteMany("eventDeliveries", {
-          where: (b) => b.and(b("status", "!=", "pending"), b("finishedAt", "<", cutoff)),
+          where: (b) =>
+            b.and(
+              b("status", "!=", "pending"),
+              b("finishedAt", "<", cutoff),
+              within(b as never, "subscription", subscriptionIds) as never,
+            ),
         }),
       );
-      yield* query(() => db.deleteMany("events", { where: (b) => b("createdAt", "<", cutoff) }));
+      yield* query(() =>
+        db.deleteMany("events", {
+          where: (b) =>
+            b.and(b("createdAt", "<", cutoff), within(b as never, "app", appIds) as never),
+        }),
+      );
     });
+
+  const scope = options?.owners;
+  const scopedOwners = scope === undefined ? [] : "only" in scope ? scope.only : scope.except;
+  const ownedSubscriptions = Effect.suspend(() =>
+    scope === undefined
+      ? Effect.succeed(undefined)
+      : scopedOwners.length === 0
+        ? Effect.succeed([] as string[])
+        : query(() =>
+            db.findMany("eventSubscriptions", {
+              select: ["id"],
+              where: (b) => b("owner", "in", [...scopedOwners]),
+            }),
+          ).pipe(Effect.map((rows) => rows.map((row) => row.id))),
+  );
+  const ownedApps = Effect.suspend(() =>
+    scope === undefined
+      ? Effect.succeed(undefined)
+      : scopedOwners.length === 0
+        ? Effect.succeed([] as string[])
+        : query(() =>
+            db.findMany("apps", {
+              select: ["id"],
+              where: (b) => b("owner", "in", [...scopedOwners]),
+            }),
+          ).pipe(Effect.map((rows) => rows.map((row) => String(row.id)))),
+  );
+  const within = <B>(
+    b: B & {
+      (column: string, op: "in" | "not in", values: readonly string[]): unknown;
+    },
+    column: string,
+    ids: readonly string[] | undefined,
+  ) =>
+    ids === undefined || scope === undefined
+      ? true
+      : "only" in scope
+        ? ids.length === 0
+          ? false
+          : b(column, "in", ids)
+        : ids.length === 0
+          ? true
+          : b(column, "not in", ids);
 
   const deliver: ExecutorEvents["deliver"] = ({ maxDeliveries }) =>
     Effect.gen(function* () {
       if (options === undefined) return false;
       const time = yield* now;
-      // Lapsed subscriptions stop, and their pending deliveries with them.
+      const subscriptionIds = yield* ownedSubscriptions;
       const lapsed = yield* query(() =>
         db.findMany("eventSubscriptions", {
-          where: (b) => b.and(b("status", "=", "active"), b("expiresAt", "<=", new Date(time))),
+          where: (b) =>
+            b.and(
+              b("status", "=", "active"),
+              b("expiresAt", "<=", new Date(time)),
+              within(b as never, "id", subscriptionIds) as never,
+            ),
           limit: 100,
         }),
       );
-      for (const row of lapsed) yield* stopWith(EventSubscriptionId.make(row.id), "expired");
+      for (const row of lapsed)
+        yield* stopWith(EventSubscriptionId.make(row.id), "expired").pipe(
+          Effect.withTracerEnabled(true),
+        );
       const due = yield* query(() =>
         db.findMany("eventDeliveries", {
           where: (b) =>
@@ -792,6 +1065,7 @@ export const makeEvents = (input: {
               b("status", "=", "pending"),
               b("nextAt", "<=", new Date(time)),
               b("leaseUntil", "<=", new Date(time)),
+              within(b as never, "subscription", subscriptionIds) as never,
             ),
           orderBy: ["nextAt", "asc"],
           limit: maxDeliveries,
@@ -801,13 +1075,18 @@ export const makeEvents = (input: {
         due,
         (row) =>
           claim(row.id).pipe(
-            Effect.flatMap((claimed) => (claimed === null ? Effect.void : attempt(claimed))),
+            traceFailure("sdk.events.claim"),
+            Effect.flatMap((claimed) =>
+              claimed === null
+                ? Effect.void
+                : attempt(claimed).pipe(Effect.withTracerEnabled(true)),
+            ),
             Effect.catch(() => Effect.logWarning("Event delivery attempt failed")),
           ),
         { concurrency: 8, discard: true },
       );
-      // Retention never blocks delivery: it runs after, and its own failure is only logged.
-      yield* cleanup(time).pipe(
+      yield* cleanup(time, subscriptionIds, yield* ownedApps).pipe(
+        traceFailure("sdk.events.retention"),
         Effect.catch(() => Effect.logWarning("Event retention cleanup failed")),
       );
       return due.length === maxDeliveries;
@@ -825,6 +1104,8 @@ export const makeEvents = (input: {
         ),
       ),
     subscribe,
+    relaySecret,
+    relay,
     unsubscribe: (key) =>
       subscriptionId(key).pipe(Effect.flatMap((id) => stopWith(id, "unsubscribed"))),
     find,
@@ -842,11 +1123,17 @@ export const makeEvents = (input: {
     stop: ({ id, reason }) => stopWith(id, reason),
     record,
     deliver,
-    nextWake: query(() =>
-      db.findFirst("eventDeliveries", {
-        where: (b) => b("status", "=", "pending"),
-        orderBy: ["nextAt", "asc"],
-      }),
+    nextWake: Effect.flatMap(ownedSubscriptions, (subscriptionIds) =>
+      query(() =>
+        db.findFirst("eventDeliveries", {
+          where: (b) =>
+            b.and(
+              b("status", "=", "pending"),
+              within(b as never, "subscription", subscriptionIds) as never,
+            ),
+          orderBy: ["nextAt", "asc"],
+        }),
+      ),
     ).pipe(Effect.map((row) => (row === null ? null : row.nextAt))),
   };
 };

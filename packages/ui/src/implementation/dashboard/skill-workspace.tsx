@@ -28,6 +28,7 @@ import { SkillFileEditor, type SkillEditing, type Committed } from "./skill-edit
 import { SkillContent } from "./skill-content.tsx";
 import { SkillSize } from "./skill-size.tsx";
 import { skillDescription, splitSkillDocument } from "./skill-document.ts";
+import { useSettled } from "../hooks/settle.ts";
 
 interface Skill {
   readonly name: string;
@@ -38,13 +39,13 @@ interface Skill {
 type Creating = { readonly kind: "skill" } | { readonly kind: "file"; readonly skill: string };
 type Selection = { readonly skill: string; readonly file: string };
 
-/** Working source is editable before deployment; app-provided skills remain available read-only. */
 export function SkillWorkspace<E>({
   app,
   source,
   catalog,
   editing,
   Failure,
+  status,
   onCommitted,
 }: {
   readonly app: App;
@@ -52,6 +53,7 @@ export function SkillWorkspace<E>({
   readonly catalog?: AppSkillBundle;
   readonly editing: SkillEditing<E>;
   readonly Failure: ComponentType<FailureProps<E>>;
+  readonly status: ReactNode;
   readonly onCommitted: (result: Committed) => void;
 }) {
   const [selection, setSelection] = useState<Selection>();
@@ -95,7 +97,6 @@ export function SkillWorkspace<E>({
     setSelection({ skill, file });
   };
   const create = (next: Creating) => {
-    // Opening the form does not replace the current draft.
     setCreating(next);
   };
   const header = (actions?: ReactNode) => (
@@ -108,7 +109,10 @@ export function SkillWorkspace<E>({
         </span>
         {file !== undefined && <SkillSize contents={[file.content]} className="shrink-0" />}
       </div>
-      <div className="ml-auto flex items-center gap-1">{actions}</div>
+      <div className="ml-auto flex items-center gap-1">
+        {status}
+        {actions}
+      </div>
     </div>
   );
   return (
@@ -334,7 +338,7 @@ function CreateSkillFile<E>({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<Cause.Cause<E>>();
   const [conflict, setConflict] = useState(false);
-  const commit = useAtomSet(editing.atoms.commitFile(app.id), { mode: "promiseExit" });
+  const commit = useSettled(useAtomSet(editing.atoms.commitFile(app.id), { mode: "promiseExit" }));
   const path = isSkill ? `skills/${name}/SKILL.md` : `skills/${creating.skill}/${name}`;
   const validName = isSkill
     ? name === name.toLowerCase() &&

@@ -1,0 +1,37 @@
+→ initialize
+← {"name":"Executor","version":"0.1.0"}
+
+→ tools/call describe
+  {
+    "paths": [
+      "tools.notebook.record",
+      "tools.notebook.recrd"
+    ]
+  }
+← ok
+  {
+    "items": [
+      {
+        "path": "tools.notebook.record",
+        "description": "Write a note into the notebook",
+        "signature": "(input: {\n  /** The note */\n  message: string,\n  [key: string]: unknown,\n}): Promise<unknown>"
+      }
+    ],
+    "namespaces": [
+      {
+        "path": "tools.notebook",
+        "app": "Notebook"
+      }
+    ],
+    "missing": [
+      {
+        "path": "tools.notebook.recrd",
+        "matches": [
+          "tools.notebook.record",
+          "tools.notebook.refuse",
+          "tools.notebook.list"
+        ]
+      }
+    ]
+  }
+

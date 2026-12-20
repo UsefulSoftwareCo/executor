@@ -1,0 +1,662 @@
+# The 2 typed endpoints of the toolCalls API group served by the local server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+GET /dashboard/api/tool-calls  200 Success
+GET /dashboard/api/tool-calls  200 application/json.apps: Array<closed object>
+GET /dashboard/api/tool-calls  200 application/json.apps[].accounts?: DeclaredAccounts
+GET /dashboard/api/tool-calls  200 application/json.apps[].activeDeployment?: string (pattern "^dpl_[\\s\\S]+$") | null
+GET /dashboard/api/tool-calls  200 application/json.apps[].activeVersion?: string (pattern "^dpl_[\\s\\S]+$") | null
+GET /dashboard/api/tool-calls  200 application/json.apps[].code: string (pattern "^code_[\\s\\S]+$")
+GET /dashboard/api/tool-calls  200 application/json.apps[].copiedFrom: closed object | null
+GET /dashboard/api/tool-calls  200 application/json.apps[].copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
+GET /dashboard/api/tool-calls  200 application/json.apps[].copiedFrom|1.name: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].copiedFrom|1.reference: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].copiedFrom|1: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].createdAt: string
+GET /dashboard/api/tool-calls  200 application/json.apps[].hostDeployment?: string
+GET /dashboard/api/tool-calls  200 application/json.apps[].id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /dashboard/api/tool-calls  200 application/json.apps[].id: string (pattern "^app_[\\s\\S]+$")
+GET /dashboard/api/tool-calls  200 application/json.apps[].name: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].owner: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].repository: string (pattern "^code_[\\s\\S]+$") | null
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.cardinality: "one" | "many"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*: closed object | closed object | closed object | closed object | closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.fields: object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.guide?: string
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.label: string
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.plain?: Array<string (minLength 1)>
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.raw?: Array<string (minLength 1)>
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?: Array<closed object | closed object>
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]: closed object | closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|1.in: "header"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]: string | closed object | closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|2: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64[]: string | closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64[]|2: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|1: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|2.in: "query"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|2.name: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]: string | closed object | closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|2: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64[]: string | closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64[]|2: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.request?[]|2: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.type: "secrets"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.authorizationParams?: Record<string, string>
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.authorizationServerMetadataUrl?: string
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.authorizationUrl?: schema
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.clientGuide?: string
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.discover: string
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.grant?: "authorization_code"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.plain?: Array<string (minLength 1)>
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.raw?: Array<string (minLength 1)>
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?: Array<closed object | closed object>
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]: closed object | closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|1.in: "header"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]: string | closed object | closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|2: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64[]: string | closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64[]|2: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|1: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|2.in: "query"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|2.name: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]: string | closed object | closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|2: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64[]: string | closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64[]|2: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.request?[]|2: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.resource?: string | null
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.response: object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.revocationUrl?: schema
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.scopeSeparator?: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.scopes?: Array<string>
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.tokenRequestFormat?: "form" | "json"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.tokenResponse?.path: string
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.tokenResponse?: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.tokenUrl?: schema
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2.type: "oauth2"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|2: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.authorizationParams?: Record<string, string>
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.authorizationServerMetadataUrl?: schema
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.authorizationUrl: string
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.clientGuide?: string
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.discover?: schema
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.grant?: "authorization_code"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.issuer?: string
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.pkce?: false
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.plain?: Array<string (minLength 1)>
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.raw?: Array<string (minLength 1)>
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?: Array<closed object | closed object>
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]: closed object | closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|1.in: "header"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]: string | closed object | closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|2: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64[]: string | closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64[]|2: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|1: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|2.in: "query"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|2.name: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]: string | closed object | closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|2: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64[]: string | closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64[]|2: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.request?[]|2: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.resource?: string | null
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.response: object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.revocationUrl?: string
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.scopeSeparator?: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.scopes: Array<string>
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.tokenRequestFormat?: "form" | "json"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.tokenResponse?.path: string
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.tokenResponse?: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.tokenUrl: string
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3.type: "oauth2"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|3: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.authorizationServerMetadataUrl?: string
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.authorizationUrl?: schema
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.clientGuide?: string
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.discover: string
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.grant: "client_credentials"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.plain?: Array<string (minLength 1)>
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.raw?: Array<string (minLength 1)>
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?: Array<closed object | closed object>
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]: closed object | closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|1.in: "header"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]: string | closed object | closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|2: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64[]: string | closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64[]|2: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|1: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|2.in: "query"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|2.name: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]: string | closed object | closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|2: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64[]: string | closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64[]|2: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.request?[]|2: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.resource?: string | null
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.response: object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.revocationUrl?: schema
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.scopeSeparator?: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.scopes?: Array<string>
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.tokenRequestFormat?: "form" | "json"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.tokenUrl?: schema
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4.type: "oauth2"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|4: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.authorizationServerMetadataUrl?: schema
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.authorizationUrl?: schema
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.clientGuide?: string
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.discover?: schema
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.grant: "client_credentials"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.plain?: Array<string (minLength 1)>
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.raw?: Array<string (minLength 1)>
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?: Array<closed object | closed object>
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]: closed object | closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|1.in: "header"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]: string | closed object | closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|2: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64[]: string | closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64[]|2: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|1: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|2.in: "query"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|2.name: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]: string | closed object | closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|2: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64[]: string | closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64[]|2: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.request?[]|2: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.resource?: string | null
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.response: object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.revocationUrl?: string
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.scopeSeparator?: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.scopes: Array<string>
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.tokenRequestFormat?: "form" | "json"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.tokenUrl: string
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.type: "oauth2"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.hosts?: Array<string | string>
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition.name: string (minLength 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.definition: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.health?: true
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.provider: string (pattern "^prv_[\\s\\S]+$")
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*.scope?: "app" | "user"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts.*: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts: Record<string (minLength 1), closed object>
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.capabilities?.scheduledTools?: true
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.capabilities?.sharedDefinitions?: true
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.capabilities?.skillSources?: true
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.capabilities?.skills: true
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.capabilities?.toolIndex?: true
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.capabilities?: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.database?.*.fields.*.default?: string | number | boolean | null
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.database?.*.fields.*.kind: "string" | "number" | "boolean" | "id" | "userId"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.database?.*.fields.*.optional?: boolean | null
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.database?.*.fields.*.references?: string | null
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.database?.*.fields.*: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.database?.*.fields: Record<string, closed object>
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.database?.*.indexes: Array<closed object>
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.database?.*.indexes[].fields: [string, ...string] (minItems 1)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.database?.*.indexes[].name: string
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.database?.*.indexes[]: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.database?.*: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.database?: Record<string, closed object>
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.events?.*.description: string (minLength 1, maxLength 1000)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.events?.*.filters: object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.events?.*.payload: object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.events?.*: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.events?: Record<string (pattern "^[a-z][a-z0-9_]*(?:\\.[a-z][a-z0-9_]*)*$", maxLength 64), closed object>
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.icons?: Array<closed object> (maxItems 8)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.icons?[].mimeType?: string
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.icons?[].sizes?: Array<string>
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.icons?[].src: string (pattern "^(?:data:image\\/(?:svg\\+xml|png|webp|jpeg);base64,[A-Za-z0-9+/]*={0,2}|https:\\/\\/\\S+)$", maxLength 32768)
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.icons?[].theme?: "light" | "dark"
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.icons?[]: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.sql?: true
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements: closed object
+GET /dashboard/api/tool-calls  200 application/json.apps[].slug: string (pattern "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+GET /dashboard/api/tool-calls  200 application/json.apps[]: closed object
+GET /dashboard/api/tool-calls  200 application/json.items: Array<closed object>
+GET /dashboard/api/tool-calls  200 application/json.items[].accounts: Array<closed object>
+GET /dashboard/api/tool-calls  200 application/json.items[].accounts[].id: string | null
+GET /dashboard/api/tool-calls  200 application/json.items[].accounts[].name: string | null
+GET /dashboard/api/tool-calls  200 application/json.items[].accounts[]: closed object
+GET /dashboard/api/tool-calls  200 application/json.items[].app.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /dashboard/api/tool-calls  200 application/json.items[].app.id: string (pattern "^app_[\\s\\S]+$")
+GET /dashboard/api/tool-calls  200 application/json.items[].app.name: string | null
+GET /dashboard/api/tool-calls  200 application/json.items[].app: closed object
+GET /dashboard/api/tool-calls  200 application/json.items[].approval: closed object | null
+GET /dashboard/api/tool-calls  200 application/json.items[].approval|1.decidedAt: string | null
+GET /dashboard/api/tool-calls  200 application/json.items[].approval|1.decidedBy: closed object | null
+GET /dashboard/api/tool-calls  200 application/json.items[].approval|1.decidedBy|1.email: string | null
+GET /dashboard/api/tool-calls  200 application/json.items[].approval|1.decidedBy|1.id: string | null
+GET /dashboard/api/tool-calls  200 application/json.items[].approval|1.decidedBy|1.image: string | null
+GET /dashboard/api/tool-calls  200 application/json.items[].approval|1.decidedBy|1.member: boolean
+GET /dashboard/api/tool-calls  200 application/json.items[].approval|1.decidedBy|1.name: string | null
+GET /dashboard/api/tool-calls  200 application/json.items[].approval|1.decidedBy|1: closed object
+GET /dashboard/api/tool-calls  200 application/json.items[].approval|1.decision: "pending" | "approved" | "denied" | "expired"
+GET /dashboard/api/tool-calls  200 application/json.items[].approval|1.expiresAt: string
+GET /dashboard/api/tool-calls  200 application/json.items[].approval|1: closed object
+GET /dashboard/api/tool-calls  200 application/json.items[].connection: closed object | null
+GET /dashboard/api/tool-calls  200 application/json.items[].connection|1.id: string
+GET /dashboard/api/tool-calls  200 application/json.items[].connection|1.name: string | null
+GET /dashboard/api/tool-calls  200 application/json.items[].connection|1: closed object
+GET /dashboard/api/tool-calls  200 application/json.items[].durationMs: integer (minimum -9007199254740991, maximum 9007199254740991) | null
+GET /dashboard/api/tool-calls  200 application/json.items[].errorType: string | null
+GET /dashboard/api/tool-calls  200 application/json.items[].id: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+GET /dashboard/api/tool-calls  200 application/json.items[].kind: "query" | "mutation" | null
+GET /dashboard/api/tool-calls  200 application/json.items[].member: closed object | null
+GET /dashboard/api/tool-calls  200 application/json.items[].member|1.email: string | null
+GET /dashboard/api/tool-calls  200 application/json.items[].member|1.id: string | null
+GET /dashboard/api/tool-calls  200 application/json.items[].member|1.image: string | null
+GET /dashboard/api/tool-calls  200 application/json.items[].member|1.member: boolean
+GET /dashboard/api/tool-calls  200 application/json.items[].member|1.name: string | null
+GET /dashboard/api/tool-calls  200 application/json.items[].member|1: closed object
+GET /dashboard/api/tool-calls  200 application/json.items[].run: closed object | null
+GET /dashboard/api/tool-calls  200 application/json.items[].run|1.calls: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /dashboard/api/tool-calls  200 application/json.items[].run|1.id: string
+GET /dashboard/api/tool-calls  200 application/json.items[].run|1: closed object
+GET /dashboard/api/tool-calls  200 application/json.items[].session: string | null
+GET /dashboard/api/tool-calls  200 application/json.items[].source.icon: string | null
+GET /dashboard/api/tool-calls  200 application/json.items[].source.id: string | null
+GET /dashboard/api/tool-calls  200 application/json.items[].source.kind: "agent" | "api-key" | "dashboard" | "schedule" | "webhook" | "workflow"
+GET /dashboard/api/tool-calls  200 application/json.items[].source.name: string | null
+GET /dashboard/api/tool-calls  200 application/json.items[].source: closed object
+GET /dashboard/api/tool-calls  200 application/json.items[].startedAt: string
+GET /dashboard/api/tool-calls  200 application/json.items[].status: "awaiting-approval" | "succeeded" | "failed" | "denied" | "expired"
+GET /dashboard/api/tool-calls  200 application/json.items[].statusCode: integer (minimum -9007199254740991, maximum 9007199254740991) | null
+GET /dashboard/api/tool-calls  200 application/json.items[].tool: string | null
+GET /dashboard/api/tool-calls  200 application/json.items[].version: string | null
+GET /dashboard/api/tool-calls  200 application/json.items[]: closed object
+GET /dashboard/api/tool-calls  200 application/json.next?: string (minLength 1) | null
+GET /dashboard/api/tool-calls  200 application/json.total: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /dashboard/api/tool-calls  200 application/json.totalCapped: boolean
+GET /dashboard/api/tool-calls  200 application/json: closed object
+GET /dashboard/api/tool-calls  api middleware DashboardAccess
+GET /dashboard/api/tool-calls  api middleware executor/RequestRejection
+GET /dashboard/api/tool-calls  endpoint toolCalls.list
+GET /dashboard/api/tool-calls  error 400: RequestInvalid
+GET /dashboard/api/tool-calls  error 401: DashboardUnauthorized
+GET /dashboard/api/tool-calls  error 403: DashboardForbidden
+GET /dashboard/api/tool-calls  error 500: StorageError
+GET /dashboard/api/tool-calls  error 503: AuthStorageError
+GET /dashboard/api/tool-calls  query agent?: string (minLength 1, maxLength 256)
+GET /dashboard/api/tool-calls  query app? description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /dashboard/api/tool-calls  query app?: string (pattern "^app_[\\s\\S]+$")
+GET /dashboard/api/tool-calls  query connection?: string (minLength 1, maxLength 256)
+GET /dashboard/api/tool-calls  query cursor?: string (minLength 1)
+GET /dashboard/api/tool-calls  query limit?: string
+GET /dashboard/api/tool-calls  query member?: string (minLength 1, maxLength 256)
+GET /dashboard/api/tool-calls  query range?: "24h" | "7d" | "30d"
+GET /dashboard/api/tool-calls  query run?: string (minLength 1, maxLength 256)
+GET /dashboard/api/tool-calls  query search?: string (maxLength 200)
+GET /dashboard/api/tool-calls  query session?: string (minLength 1, maxLength 256)
+GET /dashboard/api/tool-calls  query source?: "agent" | "api-key" | "dashboard" | "schedule" | "webhook" | "workflow"
+GET /dashboard/api/tool-calls  query status?: "awaiting-approval" | "succeeded" | "failed" | "denied" | "expired"
+GET /dashboard/api/tool-calls  query tool?: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 Success
+GET /dashboard/api/tool-calls/filters  200 application/json.agents: Array<closed object>
+GET /dashboard/api/tool-calls/filters  200 application/json.agents[].icon: string | null
+GET /dashboard/api/tool-calls/filters  200 application/json.agents[].id: string
+GET /dashboard/api/tool-calls/filters  200 application/json.agents[].name: string | null
+GET /dashboard/api/tool-calls/filters  200 application/json.agents[].source: "agent" | "api-key" | "dashboard" | "schedule" | "webhook" | "workflow"
+GET /dashboard/api/tool-calls/filters  200 application/json.agents[]: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords: Array<closed object>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].accounts?: DeclaredAccounts
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].activeDeployment?: string (pattern "^dpl_[\\s\\S]+$") | null
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].activeVersion?: string (pattern "^dpl_[\\s\\S]+$") | null
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].code: string (pattern "^code_[\\s\\S]+$")
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].copiedFrom: closed object | null
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].copiedFrom|1.name: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].copiedFrom|1.reference: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].copiedFrom|1: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].createdAt: string
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].hostDeployment?: string
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].id: string (pattern "^app_[\\s\\S]+$")
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].name: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].owner: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].repository: string (pattern "^code_[\\s\\S]+$") | null
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.cardinality: "one" | "many"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*: closed object | closed object | closed object | closed object | closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.fields: object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.guide?: string
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.label: string
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.plain?: Array<string (minLength 1)>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.raw?: Array<string (minLength 1)>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.request?: Array<closed object | closed object>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.request?[]: closed object | closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.request?[]|1.in: "header"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]: string | closed object | closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|2: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64[]: string | closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64[]|2: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.request?[]|1: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.request?[]|2.in: "query"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.request?[]|2.name: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]: string | closed object | closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|2: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64[]: string | closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64[]|2: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.request?[]|2: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1.type: "secrets"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|1: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.authorizationParams?: Record<string, string>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.authorizationServerMetadataUrl?: string
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.authorizationUrl?: schema
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.clientGuide?: string
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.discover: string
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.grant?: "authorization_code"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.plain?: Array<string (minLength 1)>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.raw?: Array<string (minLength 1)>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.request?: Array<closed object | closed object>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.request?[]: closed object | closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.request?[]|1.in: "header"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]: string | closed object | closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|2: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64[]: string | closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64[]|2: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.request?[]|1: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.request?[]|2.in: "query"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.request?[]|2.name: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]: string | closed object | closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|2: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64[]: string | closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64[]|2: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.request?[]|2: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.resource?: string | null
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.response: object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.revocationUrl?: schema
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.scopeSeparator?: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.scopes?: Array<string>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.tokenRequestFormat?: "form" | "json"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.tokenResponse?.path: string
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.tokenResponse?: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.tokenUrl?: schema
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2.type: "oauth2"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|2: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.authorizationParams?: Record<string, string>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.authorizationServerMetadataUrl?: schema
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.authorizationUrl: string
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.clientGuide?: string
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.discover?: schema
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.grant?: "authorization_code"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.issuer?: string
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.pkce?: false
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.plain?: Array<string (minLength 1)>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.raw?: Array<string (minLength 1)>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.request?: Array<closed object | closed object>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.request?[]: closed object | closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.request?[]|1.in: "header"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]: string | closed object | closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|2: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64[]: string | closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64[]|2: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.request?[]|1: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.request?[]|2.in: "query"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.request?[]|2.name: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]: string | closed object | closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|2: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64[]: string | closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64[]|2: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.request?[]|2: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.resource?: string | null
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.response: object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.revocationUrl?: string
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.scopeSeparator?: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.scopes: Array<string>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.tokenRequestFormat?: "form" | "json"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.tokenResponse?.path: string
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.tokenResponse?: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.tokenUrl: string
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3.type: "oauth2"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|3: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.authorizationServerMetadataUrl?: string
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.authorizationUrl?: schema
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.clientGuide?: string
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.discover: string
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.grant: "client_credentials"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.plain?: Array<string (minLength 1)>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.raw?: Array<string (minLength 1)>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.request?: Array<closed object | closed object>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.request?[]: closed object | closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.request?[]|1.in: "header"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]: string | closed object | closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|2: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64[]: string | closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64[]|2: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.request?[]|1: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.request?[]|2.in: "query"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.request?[]|2.name: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]: string | closed object | closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|2: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64[]: string | closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64[]|2: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.request?[]|2: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.resource?: string | null
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.response: object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.revocationUrl?: schema
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.scopeSeparator?: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.scopes?: Array<string>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.tokenRequestFormat?: "form" | "json"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.tokenUrl?: schema
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4.type: "oauth2"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|4: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.authorizationServerMetadataUrl?: schema
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.authorizationUrl?: schema
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.clientGuide?: string
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.discover?: schema
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.grant: "client_credentials"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.plain?: Array<string (minLength 1)>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.raw?: Array<string (minLength 1)>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.request?: Array<closed object | closed object>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.request?[]: closed object | closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.request?[]|1.in: "header"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]: string | closed object | closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|2: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64[]: string | closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64[]|2: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.request?[]|1: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.request?[]|2.in: "query"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.request?[]|2.name: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]: string | closed object | closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|2: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64[]: string | closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64[]|2: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.request?[]|2: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.resource?: string | null
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.response: object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.revocationUrl?: string
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.scopeSeparator?: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.scopes: Array<string>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.tokenRequestFormat?: "form" | "json"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.tokenUrl: string
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5.type: "oauth2"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth.*|5: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.hosts?: Array<string | string>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition.name: string (minLength 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.definition: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.health?: true
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.provider: string (pattern "^prv_[\\s\\S]+$")
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*.scope?: "app" | "user"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts.*: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts: Record<string (minLength 1), closed object>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.capabilities?.scheduledTools?: true
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.capabilities?.sharedDefinitions?: true
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.capabilities?.skillSources?: true
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.capabilities?.skills: true
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.capabilities?.toolIndex?: true
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.capabilities?: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.database?.*.fields.*.default?: string | number | boolean | null
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.database?.*.fields.*.kind: "string" | "number" | "boolean" | "id" | "userId"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.database?.*.fields.*.optional?: boolean | null
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.database?.*.fields.*.references?: string | null
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.database?.*.fields.*: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.database?.*.fields: Record<string, closed object>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.database?.*.indexes: Array<closed object>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.database?.*.indexes[].fields: [string, ...string] (minItems 1)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.database?.*.indexes[].name: string
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.database?.*.indexes[]: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.database?.*: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.database?: Record<string, closed object>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.events?.*.description: string (minLength 1, maxLength 1000)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.events?.*.filters: object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.events?.*.payload: object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.events?.*: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.events?: Record<string (pattern "^[a-z][a-z0-9_]*(?:\\.[a-z][a-z0-9_]*)*$", maxLength 64), closed object>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.icons?: Array<closed object> (maxItems 8)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.icons?[].mimeType?: string
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.icons?[].sizes?: Array<string>
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.icons?[].src: string (pattern "^(?:data:image\\/(?:svg\\+xml|png|webp|jpeg);base64,[A-Za-z0-9+/]*={0,2}|https:\\/\\/\\S+)$", maxLength 32768)
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.icons?[].theme?: "light" | "dark"
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.icons?[]: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.sql?: true
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].slug: string (pattern "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[]: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.apps: Array<closed object>
+GET /dashboard/api/tool-calls/filters  200 application/json.apps[].id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /dashboard/api/tool-calls/filters  200 application/json.apps[].id: string (pattern "^app_[\\s\\S]+$")
+GET /dashboard/api/tool-calls/filters  200 application/json.apps[].name: string | null
+GET /dashboard/api/tool-calls/filters  200 application/json.apps[]: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.connections: Array<closed object>
+GET /dashboard/api/tool-calls/filters  200 application/json.connections[].id: string
+GET /dashboard/api/tool-calls/filters  200 application/json.connections[].name: string | null
+GET /dashboard/api/tool-calls/filters  200 application/json.connections[]: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json.members: Array<closed object>
+GET /dashboard/api/tool-calls/filters  200 application/json.members[].email: string | null
+GET /dashboard/api/tool-calls/filters  200 application/json.members[].id: string
+GET /dashboard/api/tool-calls/filters  200 application/json.members[].image: string | null
+GET /dashboard/api/tool-calls/filters  200 application/json.members[].name: string | null
+GET /dashboard/api/tool-calls/filters  200 application/json.members[]: closed object
+GET /dashboard/api/tool-calls/filters  200 application/json: closed object
+GET /dashboard/api/tool-calls/filters  api middleware DashboardAccess
+GET /dashboard/api/tool-calls/filters  api middleware executor/RequestRejection
+GET /dashboard/api/tool-calls/filters  endpoint toolCalls.filters
+GET /dashboard/api/tool-calls/filters  error 400: RequestInvalid
+GET /dashboard/api/tool-calls/filters  error 401: DashboardUnauthorized
+GET /dashboard/api/tool-calls/filters  error 403: DashboardForbidden
+GET /dashboard/api/tool-calls/filters  error 500: StorageError
+GET /dashboard/api/tool-calls/filters  error 503: AuthStorageError
+GET /dashboard/api/tool-calls/filters  query range?: "24h" | "7d" | "30d"

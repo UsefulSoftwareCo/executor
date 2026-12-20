@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/node/account-events.ts b/packages/apps-host/src/node/account-events.ts
+--- a/packages/apps-host/src/node/account-events.ts
++++ b/packages/apps-host/src/node/account-events.ts
+@@ -436,8 +436,7 @@
+           : `${departedCredentialWithheld} The hook also failed: ${error}`;
+       const wait = sql`(${waits}::bigint[])[attempts + 1]`;
+       const retried = sql`(kind <> 'unlinking' and not ${ok}::boolean and ${wait} is not null)`;
+-      const matched = yield* sql
+-        .withTransaction(
++      const matched = yield* (<A>(effect: A) => effect)(
+           Effect.gen(function* () {
+             const rows = yield* sql`update apps_host_account_events set
+                 state = case

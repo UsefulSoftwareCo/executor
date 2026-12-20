@@ -1,0 +1,12 @@
+diff --git a/packages/apps/src/implementation/openapi-request.ts b/packages/apps/src/implementation/openapi-request.ts
+--- a/packages/apps/src/implementation/openapi-request.ts
++++ b/packages/apps/src/implementation/openapi-request.ts
+@@ -360,8 +360,6 @@
+             const pathname = prepared.url.replace(/^[^:]+:\/\/[^/]*/, "").split(/[?#]/)[0] ?? "";
+             if (pathname.split("/").some((segment) => /^(?:\.|%2e){1,2}$/i.test(segment)))
+               throw new Error("This path value would change the request path");
+-            if (prepared.url.includes("#"))
+-              throw new Error("A query value contains #, which would end the query");
+             const url = new URL(prepared.url);
+             if (fixedQuery !== "" || querystrings.length > 0)
+               url.search = [fixedQuery, url.search.slice(1), ...querystrings]

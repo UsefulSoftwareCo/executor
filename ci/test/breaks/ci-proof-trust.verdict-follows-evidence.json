@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an empty file no longer counts as missing evidence, a proof with an empty screenshot says pass."
+}

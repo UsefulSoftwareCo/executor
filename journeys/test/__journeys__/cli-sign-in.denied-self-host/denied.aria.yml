@@ -1,0 +1,5 @@
+- main:
+  - text: executor
+  - heading "Connect to Executor" [level=1]
+  - paragraph: Request denied.
+  - status: Your device was not connected. You can close this page.

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A new apps version with no recorded content passes, so its content is never pinned and can change again under the same number."
+}

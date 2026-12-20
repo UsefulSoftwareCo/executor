@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With executor/no-pixel-assertions off, lint passes code it exists to refuse: pixels differ across fonts, GPUs and hosts."
+}

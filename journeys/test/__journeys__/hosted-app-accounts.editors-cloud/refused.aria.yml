@@ -1,0 +1,76 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "executor":
+    - /url: /org/<team-slug>/apps
+  - navigation "Main navigation":
+    - link "Apps":
+      - /url: /org/<team-slug>/apps
+    - link "Connections":
+      - /url: /org/<team-slug>/connect
+    - link "Accounts":
+      - /url: /org/<team-slug>/accounts
+    - link "Approvals":
+      - /url: /org/<team-slug>/approvals
+    - link "Groups":
+      - /url: /org/<team-slug>/groups
+    - link "Activity":
+      - /url: /org/<team-slug>/activity
+    - link "Billing":
+      - /url: /org/<team-slug>/billing
+    - link "Settings":
+      - /url: /org/<team-slug>/organization
+  - link "Docs":
+    - /url: http://<loopback>/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - button "Get support"
+  - 'button "Organization: <team>"': <team>
+  - 'button "Account: <member>"': <member>
+- main:
+  - link "Back to apps":
+    - /url: /org/<team-slug>/apps
+    - text: Apps
+  - heading "Ledger overview" [level=1]:
+    - link "Ledger overview":
+      - /url: /org/<team-slug>/apps/<id:1>
+      - text: Ledger
+  - button "Publish" [disabled]
+  - navigation "App navigation":
+    - link "Overview":
+      - /url: /org/<team-slug>/apps/<id:1>?view=overview
+    - link "Accounts":
+      - /url: /org/<team-slug>/apps/<id:1>?view=accounts
+    - link "Tools":
+      - /url: /org/<team-slug>/apps/<id:1>?view=tools
+    - link "Skills":
+      - /url: /org/<team-slug>/apps/<id:1>?view=skills
+    - link "Workflows":
+      - /url: /org/<team-slug>/apps/<id:1>?view=workflows
+    - link "Schedules":
+      - /url: /org/<team-slug>/apps/<id:1>?view=schedules
+    - link "Webhooks":
+      - /url: /org/<team-slug>/apps/<id:1>?view=webhooks
+    - button "Source" [disabled]
+    - button "Versions" [disabled]
+    - link "Settings":
+      - /url: /org/<team-slug>/apps/<id:1>?view=settings
+  - region "App accounts":
+    - heading "App accounts" [level=2]
+    - paragraph: Linked for everyone
+    - paragraph: Only people who can edit this app can change these accounts.
+    - region "Notebook service":
+      - paragraph: Notebook service
+      - paragraph: Link an account so the app can run.
+      - paragraph: No account linked
+  - region "Your accounts":
+    - heading "Your accounts" [level=2]
+    - paragraph: Linked for you
+    - heading "No user accounts" [level=3]
+    - paragraph:
+      - text: Each person links their own account, and the app reads the caller’s as
+      - code: ctx.user.accounts
+      - text: .
+    - paragraph: People who can edit this app can add one.

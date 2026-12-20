@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/app-workflows.tsx b/packages/ui/src/implementation/dashboard/app-workflows.tsx
+index 984a66364c..e92ae15ab7 100644
+--- a/packages/ui/src/implementation/dashboard/app-workflows.tsx
++++ b/packages/ui/src/implementation/dashboard/app-workflows.tsx
+@@ -91,7 +91,7 @@ function WorkflowBrowser<E>({
+             {(items) =>
+               items.length === 0 ? (
+                 <EmptyState size="compact" icon={null} title="No workflows">
+-                  This version has no workflows.
++                  Start a workflow below.
+                 </EmptyState>
+               ) : (
+                 items.map((item) => (

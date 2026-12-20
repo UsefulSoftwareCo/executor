@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/accounts.ts b/packages/sdk/src/implementation/accounts.ts
+index bec994b753..0fd8a33449 100644
+--- a/packages/sdk/src/implementation/accounts.ts
++++ b/packages/sdk/src/implementation/accounts.ts
+@@ -304,6 +304,7 @@ export const makeAccounts = (
+           where: (b) =>
+             b.and(
+               b("owner", "=", input.owner),
++              b("method", "!=", "token"),
+               input.provider === undefined ? true : b("provider", "=", input.provider),
+             ),
+           orderBy: ["id", "asc"],

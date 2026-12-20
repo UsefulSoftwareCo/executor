@@ -1,0 +1,158 @@
+$ executor service start
+stdout:
+  http://<loopback>
+stderr:
+  Starting background Executor...
+  EXECUTOR_KEY_STORAGE=file; keys saved to <journey>/instance/data/keys.json
+exit 0
+
+$ executor apps list
+(listed in the product's own order; shown sorted by slug)
+stdout:
+  [
+    {
+      "id": "<id:1>",
+      "slug": "executor",
+      "code": "<id:2>",
+      "repository": null,
+      "owner": "executor-local",
+      "name": "Executor",
+      "activeVersion": "<id:3>",
+      "activeDeployment": "<id:3>",
+      "copiedFrom": null,
+      "requirements": {
+        "capabilities": {
+          "skills": true,
+          "toolIndex": true,
+          "skillSources": true,
+          "scheduledTools": true,
+          "sharedDefinitions": true
+        },
+        "accounts": {
+          "executor": {
+            "scope": "user",
+            "provider": "<id:4>",
+            "definition": {
+              "name": "Executor",
+              "auth": {
+                "apiKey": {
+                  "type": "secrets",
+                  "label": "API key",
+                  "fields": {
+                    "type": "object",
+                    "properties": {
+                      "baseUrl": {
+                        "type": "string"
+                      },
+                      "apiKey": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "baseUrl",
+                      "apiKey"
+                    ],
+                    "additionalProperties": true,
+                    "$defs": {},
+                    "$schema": "https://json-schema.org/draft/2020-12/schema"
+                  }
+                }
+              }
+            },
+            "cardinality": "one"
+          }
+        }
+      },
+      "createdAt": "<time>"
+    }
+  ]
+exit 0
+
+$ executor service rotate-key
+stdout:
+  Rotated the local API key. Run `executor service restart` to use it, then update clients that used the previous key.
+exit 0
+
+$ executor service restart
+stdout:
+  http://<loopback>
+stderr:
+  Starting background Executor...
+exit 0
+
+$ executor apps list
+stdout:
+  {
+    "error": {
+      "code": "NotSignedIn",
+      "status": 401,
+      "message": "Not signed in to this host for app commands. Run executor login, which signs in to hosted Executor and makes later commands use it, or executor login --host <origin> for another host. A self-hosted Executor from before app commands used that sign-in refuses it: update the host. Commands use --host, then EXECUTOR_HOST, then the host you signed in to last, then the local background Executor; for a local server at --host, set EXECUTOR_API_KEY to its API key."
+    }
+  }
+stderr:
+  Error: Not signed in to this host for app commands. Run executor login, which signs in to hosted Executor and makes later commands use it, or executor login --host <origin> for another host. A self-hosted Executor from before app commands used that sign-in refuses it: update the host. Commands use --host, then EXECUTOR_HOST, then the host you signed in to last, then the local background Executor; for a local server at --host, set EXECUTOR_API_KEY to its API key.
+  Code: NotSignedIn (HTTP 401)
+exit 1
+
+$ executor apps list
+(listed in the product's own order; shown sorted by slug)
+stdout:
+  [
+    {
+      "id": "<id:1>",
+      "slug": "executor",
+      "code": "<id:2>",
+      "repository": "<id:2>",
+      "owner": "executor-local",
+      "name": "Executor",
+      "activeVersion": "<id:3>",
+      "activeDeployment": "<id:3>",
+      "copiedFrom": null,
+      "requirements": {
+        "capabilities": {
+          "skills": true,
+          "toolIndex": true,
+          "skillSources": true,
+          "scheduledTools": true,
+          "sharedDefinitions": true
+        },
+        "accounts": {
+          "executor": {
+            "scope": "user",
+            "provider": "<id:4>",
+            "definition": {
+              "name": "Executor",
+              "auth": {
+                "apiKey": {
+                  "type": "secrets",
+                  "label": "API key",
+                  "fields": {
+                    "type": "object",
+                    "properties": {
+                      "baseUrl": {
+                        "type": "string"
+                      },
+                      "apiKey": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "baseUrl",
+                      "apiKey"
+                    ],
+                    "additionalProperties": true,
+                    "$defs": {},
+                    "$schema": "https://json-schema.org/draft/2020-12/schema"
+                  }
+                }
+              }
+            },
+            "cardinality": "one"
+          }
+        }
+      },
+      "createdAt": "<time>"
+    }
+  ]
+exit 0
+

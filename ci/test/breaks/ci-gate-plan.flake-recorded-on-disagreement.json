@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If only the step's outcome is compared, a test that flips while another flips the other way is never counted as flaky."
+}

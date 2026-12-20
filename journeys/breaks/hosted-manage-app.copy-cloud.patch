@@ -1,0 +1,17 @@
+diff --git a/packages/sdk/src/implementation/apps.ts b/packages/sdk/src/implementation/apps.ts
+index 779f445b63..f701837ad0 100644
+--- a/packages/sdk/src/implementation/apps.ts
++++ b/packages/sdk/src/implementation/apps.ts
+@@ -644,11 +644,7 @@ export const makeApps = (
+                 return {
+                   files: yield* readVersionSource(blobs, version.id),
+                   stored: storeBytes(blobs, parent.code),
+-                  origin: {
+-                    reference: `app:${parent.id}`,
+-                    name: parent.name,
+-                    commit: version.sourceCommit,
+-                  },
++                  origin: null,
+                   activation: "deploy" as const,
+                 };
+               }

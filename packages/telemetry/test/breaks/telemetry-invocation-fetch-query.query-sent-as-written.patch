@@ -1,0 +1,10 @@
+diff --git a/packages/telemetry/src/context.ts b/packages/telemetry/src/context.ts
+--- a/packages/telemetry/src/context.ts
++++ b/packages/telemetry/src/context.ts
+@@ -66,5 +66,5 @@
+           const request = yield* Effect.try(() => new Request(input, init));
+           const client = yield* HttpClient.HttpClient;
+-          const response = yield* client.execute(asWritten(request)).pipe(
++          const response = yield* client.execute(HttpClientRequest.fromWeb(request)).pipe(
+             Effect.withSpan(
+               "provider.http.request",

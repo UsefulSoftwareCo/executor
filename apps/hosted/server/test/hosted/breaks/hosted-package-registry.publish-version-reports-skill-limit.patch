@@ -1,0 +1,15 @@
+diff --git a/packages/app-management/src/http.ts b/packages/app-management/src/http.ts
+--- a/packages/app-management/src/http.ts
++++ b/packages/app-management/src/http.ts
+@@ -455,11 +455,6 @@
+             commit: payload.commit,
+           });
+           if (readiness.status === "blocked") {
+-            if (readiness.issue.reason === "skill-listing-limit")
+-              return yield* new PackageRegistryError({
+-                reason: readiness.issue.reason,
+-                skillLimit: readiness.issue.skillLimit,
+-              });
+             return yield* new PackageRegistryError({
+               reason:
+                 readiness.issue.reason === "forbidden-scope" ||

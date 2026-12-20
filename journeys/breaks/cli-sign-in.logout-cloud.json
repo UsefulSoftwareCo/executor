@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "executor logout keeps the CLI's sign-in."
+}

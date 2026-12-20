@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/web/src/implementation/components/delete-user.tsx b/apps/hosted/cloud/web/src/implementation/components/delete-user.tsx
+index 6acf877d6b..d42ab328a7 100644
+--- a/apps/hosted/cloud/web/src/implementation/components/delete-user.tsx
++++ b/apps/hosted/cloud/web/src/implementation/components/delete-user.tsx
+@@ -31,7 +31,7 @@ import {
+ 
+ const count = (value: number, noun: string) => `${value} ${noun}${value === 1 ? "" : "s"}`;
+ const outcomeLabel = {
+-  delete: "Deleted, with everything in it",
++  delete: "You leave; your personal accounts there are deleted",
+   leave: "You leave; your personal accounts there are deleted",
+   blocked: "You are its only owner. Delete it first",
+ } as const;

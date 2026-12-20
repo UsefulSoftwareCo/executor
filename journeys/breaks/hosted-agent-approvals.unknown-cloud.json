@@ -1,0 +1,4 @@
+{
+  "fails": "refused",
+  "why": "An approval link for a request that does not exist no longer says it cannot be opened."
+}

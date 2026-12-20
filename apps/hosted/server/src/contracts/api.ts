@@ -2,28 +2,17 @@ import { HostedAppAccounts } from "./app-accounts.ts";
 import { HostedResourceAccess } from "./resource-access.ts";
 import { HostedOAuthClients } from "./oauth-clients.ts";
 import { HostedSchedules } from "./schedules.ts";
+import { HostedContext } from "./context.ts";
 import { HostedAppAccess, HostedAppManagementApi, HostedFrameworkApi } from "./app-management.ts";
 export { HostedAppManagementApi } from "./app-management.ts";
-/** Common hosted contracts. Product reads require a hosted session. */
-import { CatalogEntry, CatalogUnavailable } from "@executor-js/catalog/contracts";
+import { CatalogListing, CatalogQuery } from "@executor-js/catalog/contracts";
+import { RequestRejection } from "@executor-js/sdk/core";
 import { Context, Schema } from "effect";
 import { HostedGroups } from "./groups.ts";
 import { HostedMcpConnections } from "./mcp-connections.ts";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
-import {
-  AuthenticationUnavailable,
-  BrowserSessionOnly,
-  Principal,
-  RequireUser,
-  Unauthorized,
-} from "./auth.ts";
-import {
-  HostedOrganization,
-  OrganizationForbidden,
-  OrganizationId,
-  OrganizationRole,
-  RequireOrganization,
-} from "./organization.ts";
+import { BrowserSessionOnly, RequireBrowserSession, Viewer } from "./auth.ts";
+import { HostedOrganization, RequireOrganization } from "./organization.ts";
 import { HostedApps } from "./apps.ts";
 import { HostedAccounts, HostedOAuthCallbacks } from "./accounts.ts";
 import { HostedAppData } from "./app-data.ts";
@@ -33,11 +22,10 @@ import { HostedWebhooks } from "./webhooks.ts";
 import { HostedTools } from "./tools.ts";
 import { HostedSkills } from "./skills.ts";
 import { HostedFeedback } from "./feedback.ts";
+import { HostedToolCalls } from "./tool-call-log.ts";
 
-/** Process liveness only; this does not probe the app catalog or future storage. */
 export const Health = Schema.Struct({ status: Schema.Literal("ok") });
 
-/** The Effect snapshot's OpenAPI types omit OAuth2; hosted documents retain that standard scheme explicitly. */
 export interface HostedApiDocument extends Omit<OpenApi.OpenAPISpec, "components"> {
   readonly components: Omit<OpenApi.OpenAPISpec["components"], "securitySchemes"> & {
     readonly securitySchemes: Record<
@@ -57,11 +45,9 @@ export interface HostedApiDocument extends Omit<OpenApi.OpenAPISpec, "components
   };
 }
 
-/** Tool schemas keep parameter schemas, not parameter descriptions, so this rides on the schema. */
 const organizationDescription =
   "Organization ID or slug. Call context.get (GET /api/context) to read the organization for the current credential.";
 
-/** Generate the complete product document; security follows the middleware that serves each endpoint. */
 export const hostedApiDocument = <Id extends string, Groups extends HttpApiGroup.Constraint>(
   api: HttpApi.HttpApi<Id, Groups>,
   origin: string,
@@ -73,13 +59,17 @@ export const hostedApiDocument = <Id extends string, Groups extends HttpApiGroup
     onEndpoint: ({ endpoint, group, middleware, mergedAnnotations }) => {
       if (Context.get(mergedAnnotations, OpenApi.Exclude))
         throw new Error("Product API endpoints must appear in OpenAPI.");
+      if (![...middleware].some((service) => service.key === RequestRejection.key))
+        throw new Error(
+          `Product API endpoint ${group.identifier}.${endpoint.identifier} must declare request rejections.`,
+        );
       const id = Context.getOrElse(endpoint.annotations, OpenApi.Identifier, () =>
         group.topLevel ? endpoint.identifier : `${group.identifier}.${endpoint.identifier}`,
       );
       if (security.has(id)) throw new Error(`Duplicate product API operation: ${id}`);
       security.set(
         id,
-        [...middleware].some((service) => service.key === RequireUser.key) ||
+        [...middleware].some((service) => service.key === RequireBrowserSession.key) ||
           Context.get(mergedAnnotations, BrowserSessionOnly)
           ? [{ browserSession: [] }]
           : [...middleware].some(
@@ -160,7 +150,6 @@ export const hostedApiDocument = <Id extends string, Groups extends HttpApiGroup
   };
 };
 
-/** Common API contract; each host extends it with its own groups. */
 export const HostedApi = HttpApi.make("executor-hosted")
   .add(
     HostedAppAccounts,
@@ -180,39 +169,25 @@ export const HostedApi = HttpApi.make("executor-hosted")
     HostedAppData,
     HostedMcpConnections,
     HostedFeedback,
+    HostedToolCalls,
   )
-  .add(
-    HttpApiGroup.make("context").add(
-      HttpApiEndpoint.get("get", "/api/context", {
-        success: Schema.Struct({
-          organization: OrganizationId,
-          slug: Schema.NonEmptyString,
-          role: OrganizationRole,
-          /**
-           * Where this host serves app Git remotes, canonical first. They may be on other origins
-           * than this API; a client signed in here uses its session for remotes on each of them.
-           */
-          gitOrigins: Schema.NonEmptyArray(Schema.String),
-        }),
-        error: [Unauthorized, OrganizationForbidden, AuthenticationUnavailable],
-      }).annotate(OpenApi.Override, { security: [{ oauth: ["executor"] }] }),
-    ),
-  )
+  .add(HostedContext)
   .add(HttpApiGroup.make("health").add(HttpApiEndpoint.get("get", "/health", { success: Health })))
   .add(
     HttpApiGroup.make("viewer")
-      .add(HttpApiEndpoint.get("get", "/api/viewer", { success: Principal }))
-      .middleware(RequireUser),
+      .add(HttpApiEndpoint.get("get", "/api/viewer", { success: Viewer }))
+      .middleware(RequireBrowserSession),
   )
   .add(
     HttpApiGroup.make("catalog")
       .add(
         HttpApiEndpoint.get("list", "/api/catalog", {
-          success: Schema.Array(CatalogEntry),
-          error: CatalogUnavailable,
+          query: CatalogQuery,
+          success: CatalogListing,
         }),
       )
-      .middleware(RequireUser),
+      .middleware(RequireBrowserSession),
   )
   .addHttpApi(HostedAppManagementApi)
-  .addHttpApi(HostedFrameworkApi);
+  .addHttpApi(HostedFrameworkApi)
+  .middleware(RequestRejection);

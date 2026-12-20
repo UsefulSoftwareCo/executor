@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A documented command that names a script package.json lacks passes, so an agent following the docs runs nothing."
+}

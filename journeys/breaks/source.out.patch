@@ -1,0 +1,13 @@
+diff --git a/packages/app-management/src/cli.ts b/packages/app-management/src/cli.ts
+index 35d109395b..d83e48d847 100644
+--- a/packages/app-management/src/cli.ts
++++ b/packages/app-management/src/cli.ts
+@@ -702,7 +702,7 @@ export const appsCommand = <E = never, R = never>(
+                     Effect.gen(function* () {
+                       const target = path.join(out, ...file.split("/"));
+                       yield* fs.makeDirectory(path.dirname(target), { recursive: true });
+-                      yield* fs.writeFile(target, bytes);
++                      yield* fs.writeFileString(target, new TextDecoder().decode(bytes));
+                     });
+                   const stored = new Map<string, string[]>();
+                   for (const file of source.files) {

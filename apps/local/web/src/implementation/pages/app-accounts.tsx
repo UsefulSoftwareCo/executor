@@ -1,7 +1,9 @@
+import { activeId } from "@executor-js/sdk";
 import { useContext, useState } from "react";
 import { RegistryContext } from "@effect/atom-react";
 import { AtomRegistry } from "effect/reactivity";
-import { Effect } from "effect";
+import { Exit } from "effect";
+import { runSettled } from "@executor-js/ui/hooks/settle";
 import {
   accountAtom,
   accountUsageAtom,
@@ -9,6 +11,7 @@ import {
   disconnectAccountAtom,
 } from "../../contracts/accounts.ts";
 import {
+  acknowledgeLinkChecks,
   linkAccountAtom,
   requirementChoicesAtom,
   unlinkAccountAtom,
@@ -37,12 +40,6 @@ import type { AccountSummary } from "@executor-js/ui/contracts/dashboard";
 import type { AccountId, AccountScope, App, AccountRequirement } from "@executor-js/sdk";
 import type { DashboardError } from "../../contracts/errors.ts";
 
-/**
- * The app's accounts in two sections: App accounts, linked for every call and the app's background
- * work, and Your accounts. Locally the owner changes both: choose a saved account, clear one from a
- * many() requirement, or connect a new account, which saves it and links it in one step. The
- * account stays saved when it is unlinked.
- */
 export function AppAccounts({
   app,
   appLinks,
@@ -50,19 +47,19 @@ export function AppAccounts({
   accounts,
 }: {
   readonly app: App;
-  /** The app links, oldest first per requirement, with their sign-in details. */
   readonly appLinks: readonly RequirementLink<AccountSummary>[];
-  /** The user links, oldest first per requirement, with their sign-in details. */
   readonly userLinks: readonly RequirementLink<AccountSummary>[];
-  /** Every saved account. */
   readonly accounts: readonly AccountSummary[];
 }) {
   const registry = useContext(RegistryContext);
   const revalidate = (account: AccountId) => {
     const check = checkAccountAtom(account);
     registry.set(check, undefined);
-    return Effect.runPromiseExit(
-      AtomRegistry.getResult(registry, check, { suspendOnWaiting: true }),
+    return runSettled(AtomRegistry.getResult(registry, check, { suspendOnWaiting: true })).then(
+      (exit) => {
+        if (Exit.isSuccess(exit)) acknowledgeLinkChecks({ registry }, app.id, exit.value);
+        return exit;
+      },
     );
   };
   const unused = useUnusedAccountPrompt({
@@ -76,7 +73,6 @@ export function AppAccounts({
     readonly requirement: AccountRequirement;
   }>();
   const [connecting, setConnecting] = useState(false);
-  // Credentials are replaced here, where the app shows which hosts receive them.
   const [replacing, setReplacing] = useState<{
     readonly scope: AccountScope;
     readonly slot: string;
@@ -90,7 +86,7 @@ export function AppAccounts({
     replacing.requirement.definition.auth[replacing.account.method]?.type === "oauth2";
   const target = (scope: AccountScope) => ({
     app: app.id,
-    deployment: app.activeDeployment,
+    version: activeId(app),
     scope,
   });
   const scopeAccounts = (
@@ -139,6 +135,7 @@ export function AppAccounts({
       <SharedAccounts
         app={app}
         accounts={accounts}
+        canEdit
         Failure={Failure}
         appAccounts={scopeAccounts("app", appLinks)}
         yourAccounts={scopeAccounts("user", userLinks)}
@@ -151,14 +148,16 @@ export function AppAccounts({
         }}
       >
         <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-[560px]">
-          <DialogTitle>Connect {connection?.requirement.definition.name}</DialogTitle>
+          <DialogTitle className="wrap-anywhere">
+            Connect {connection?.requirement.definition.name}
+          </DialogTitle>
           <DialogDescription className="sr-only">
             Connect an account for {app.name}.
           </DialogDescription>
           {connection && (
             <AppAccountForm
               app={app.id}
-              deployment={app.activeDeployment}
+              version={activeId(app)}
               scope={connection.scope}
               requirement={connection.slot}
               provider={{

@@ -1,0 +1,19 @@
+- dialog "Publish Greeter":
+  - heading "Publish Greeter" [level=2]
+  - paragraph: Anyone can find it on Explore and make their own copy.
+  - alert:
+    - paragraph: This app can’t be published yet
+    - paragraph: Add a package name
+    - paragraph: package.json does not contain a name.
+    - paragraph: Current No name
+    - paragraph:
+      - text: New
+      - code: "@<team-slug>.executor.community/greeter"
+    - paragraph:
+      - text: Renaming saves a new version of
+      - code: package.json
+      - text: . It doesn’t change the running app or its connected accounts. You can also copy a prompt and have your agent do it.
+  - button "Copy prompt for your agent": Copy prompt
+  - button "Cancel"
+  - button "Rename and continue"
+  - button "Close"

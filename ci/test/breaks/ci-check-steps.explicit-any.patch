@@ -1,0 +1,13 @@
+diff --git a/.oxlintrc.jsonc b/.oxlintrc.jsonc
+index d79a8042de..2b38f8a2ba 100644
+--- a/.oxlintrc.jsonc
++++ b/.oxlintrc.jsonc
+@@ -3,7 +3,7 @@
+   "plugins": ["typescript", "react", "unicorn", "oxc"],
+   "jsPlugins": ["./scripts/oxlint-plugin.ts", "./scripts/oxlint-test-policy.ts"],
+   "rules": {
+-    "typescript/no-explicit-any": "error",
++    "typescript/no-explicit-any": "off",
+     // Effect.gen bodies without a yield are valid Effect code.
+     "require-yield": "off",
+     "executor/exportable-schema-pattern": "error",

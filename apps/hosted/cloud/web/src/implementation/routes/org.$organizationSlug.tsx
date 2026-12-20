@@ -7,14 +7,12 @@ import { OrganizationBoundary, OrganizationContent } from "@executor-js/hosted-w
 import { NameAccountDialog } from "@executor-js/hosted-web/pages/name-account-dialog";
 import { HostedNavigation } from "@executor-js/hosted-web/navigation";
 import { CloudSupport } from "../components/support.tsx";
+import { cloudNotes, CloudWhatsNew } from "../components/whats-new.tsx";
 import { CloudNavigation } from "../components/navigation.tsx";
-import { V1ImportNotice } from "../components/v1-import-links.tsx";
 
-/** The URL owns this tab's organization; all product pages inherit this boundary. Cloud records
- * product failures in PostHog, so its error cards can say a failure was tracked. */
 export const Route = createFileRoute("/org/$organizationSlug")({
+  pendingMs: 2000,
   component: OrganizationLayout,
-  // The server streams the dashboard frame and navigation first, then the organization.
   pendingComponent: OrganizationPending,
 });
 function OrganizationLayout() {
@@ -28,8 +26,8 @@ function OrganizationLayout() {
               <CloudNavigation organizationSlug={organizationSlug} />
             </HostedNavigation>
           }
+          news={cloudNotes.length > 0 && <CloudWhatsNew notes={cloudNotes} />}
           support={<CloudSupport />}
-          notice={<V1ImportNotice />}
         >
           <OrganizationContent pending={<CloudPagePending />}>
             <Outlet />

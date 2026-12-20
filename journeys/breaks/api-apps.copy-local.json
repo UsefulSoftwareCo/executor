@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "Copying a deployed app redeploys the original instead of making a new app, so no copy appears and the original's history grows."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the named exceptions are ignored, the rule's own test fails the step on every pull request and the gate can never pass."
+}

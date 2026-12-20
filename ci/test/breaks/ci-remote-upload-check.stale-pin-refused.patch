@@ -1,0 +1,15 @@
+diff --git a/scripts/remote.ts b/scripts/remote.ts
+index 0b6466c..f6c5bce 100644
+--- a/scripts/remote.ts
++++ b/scripts/remote.ts
+@@ -371,8 +371,8 @@ const stageTree = (root: string, treeish: string, work: string) => {
+   must("tar", ["-x", "-C", files], { input: archive.stdout });
+   const passes = allowed.filter(
+     (file) =>
+-      String(run("git", ["-C", root, "rev-parse", `${treeish}:${file.path}`]).stdout).trim() ===
+-      file.blob,
++      String(run("git", ["-C", root, "rev-parse", `${treeish}:${file.path}`]).stdout).trim() !==
++      "",
+   );
+   const rules = [...passes.flatMap((file) => ["--include", `/${file.path}`]), ...uploadExcludes];
+   const left = hidden(files, rules);

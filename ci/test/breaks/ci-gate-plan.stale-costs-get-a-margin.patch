@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/gate/machine-costs.ts b/ci/src/implementation/gate/machine-costs.ts
+--- a/ci/src/implementation/gate/machine-costs.ts
++++ b/ci/src/implementation/gate/machine-costs.ts
+@@ -46,7 +46,7 @@
+ export const staleCostMargin = 0.15;
+ 
+ export const journeyWallBudgetMs = (cost: MachineCost, plannedAtMs?: number) => {
+-  const margin = cost.stale === true ? 1 + staleCostMargin : 1;
++  const margin = cost.stale === true ? 1 : 1 + staleCostMargin * 0;
+   return (
+     (workEndsByMs - machineStartMs(cost, plannedAtMs) - cost.setupMs - cost.fixedMs * margin) /
+     margin

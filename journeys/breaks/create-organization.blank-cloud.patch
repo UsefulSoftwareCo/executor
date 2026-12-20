@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/web/src/implementation/components/team-setup.tsx b/apps/hosted/cloud/web/src/implementation/components/team-setup.tsx
+index c95c5823f1..d9befce5f7 100644
+--- a/apps/hosted/cloud/web/src/implementation/components/team-setup.tsx
++++ b/apps/hosted/cloud/web/src/implementation/components/team-setup.tsx
+@@ -224,7 +224,7 @@ function TeamForm({
+             reportBrowserUsage({ area: "onboarding", action: "create_team", outcome: "started" });
+             setError(null);
+             const name = new FormData(event.currentTarget).get("name");
+-            if (typeof name !== "string" || !name.trim()) {
++            if (typeof name !== "string") {
+               setError("Enter a team name.");
+               reportBrowserUsage({
+                 area: "onboarding",

@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/pinned-fetch.ts b/ci/src/implementation/pinned-fetch.ts
+--- a/ci/src/implementation/pinned-fetch.ts
++++ b/ci/src/implementation/pinned-fetch.ts
+@@ -7,7 +7,7 @@
+ export const sha256Of = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+ 
+ // external: a release host under load answers a rate limit with 403 or 429.
+-export const retriedStatus = (status: number) => status === 403 || status === 429 || status >= 500;
++export const retriedStatus = (status: number) => status >= 400;
+ 
+ export const checkedPinned = (bytes: Uint8Array, file: PinnedFile, from: string) => {
+   const digest = sha256Of(bytes);

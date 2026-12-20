@@ -1,0 +1,4 @@
+{
+  "fails": "refused",
+  "why": "A member is told that admins, not only owners, can delete the organization."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "snapshot",
+  "why": "A skills listing that drops the first skill no longer returns every visible skill."
+}

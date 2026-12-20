@@ -17,33 +17,67 @@ import {
   SelectValue,
 } from "@executor-js/ui/components/select";
 import { useQuery } from "@executor-js/ui/dashboard/context";
+import { useSettling } from "@executor-js/ui/hooks/settle";
 import { Link } from "@tanstack/react-router";
 import { type OrganizationPageReads, useOrganizationRoute } from "../components/organization.tsx";
 import { createAppListAtoms, resourceInventoryAtom } from "../../contracts/resource-access.ts";
 import { groupsAtom } from "../../contracts/groups.ts";
 import { usePreload } from "@executor-js/ui/dashboard/context";
+import { AddAppMenu } from "../components/add-app.tsx";
+import { appsWaitingForSetupAtom } from "../../contracts/apps-host.ts";
+import { Atom, AsyncResult } from "effect/reactivity";
+import { isNewFormat } from "@executor-js/sdk";
 
-/** The groups and the unfiltered list the page opens with. */
 export const appsPageReads: OrganizationPageReads = (organization) => [
   groupsAtom(organization),
   resourceInventoryAtom(organization),
 ];
 
-/** One authorized list, with independent group and explicit management filters. */
-export function AppsPage() {
+export function AppsPage({ appsHost = false }: { readonly appsHost?: boolean } = {}) {
   const { organization, slug: organizationSlug } = useOrganizationRoute();
-  const atoms = useMemo(() => createAppListAtoms(organization), [organization]);
+  const listed = useMemo(() => createAppListAtoms(organization), [organization]);
+  const atoms = useMemo(
+    () =>
+      appsHost
+        ? {
+            ...listed,
+            query: Atom.readable(
+              (get) => {
+                const inventory = get(listed.query);
+                if (
+                  !AsyncResult.isSuccess(inventory) ||
+                  !inventory.value.apps.some((app) => isNewFormat(app))
+                )
+                  return inventory;
+                const waiting = get(appsWaitingForSetupAtom(organization));
+                return AsyncResult.map(inventory, (found) =>
+                  AsyncResult.isSuccess(waiting) ? { ...found, setup: waiting.value.apps } : found,
+                );
+              },
+              (refresh) => {
+                refresh(listed.query);
+                refresh(appsWaitingForSetupAtom(organization));
+              },
+            ),
+          }
+        : listed,
+    [appsHost, listed, organization],
+  );
   const [{ view, group }, setFilters] = useAtom(atoms.filters);
   usePreload(...appsPageReads(organization, {}), atoms.query);
   const groups = useQuery(groupsAtom(organization));
   const { data } = useQuery(atoms.query);
+  const installing = Option.isSome(data) && data.value.pendingApp;
+  useSettling(installing);
   const activeFilters = Number(group !== "all") + Number(view !== "available");
+  const filtered = activeFilters > 0;
+  const clearFilters = () => setFilters({ group: "all", view: "available" });
   return (
     <SharedPage
       query={atoms.query}
       Failure={HostedFailure}
       pending={
-        Option.isSome(data) && data.value.pendingApp ? (
+        installing ? (
           <div role="status" aria-label="Installing app">
             <AppCardSkeleton />
           </div>
@@ -58,49 +92,31 @@ export function AppsPage() {
       }
       empty={
         <EmptyState
-          title={
-            group !== "all" || view === "managed"
-              ? "No apps match these filters"
-              : "No apps available"
-          }
+          title={filtered ? "No apps match these filters" : "No apps available"}
           action={
-            group !== "all" || view === "managed" ? (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setFilters({ group: "all", view: "available" });
-                }}
-              >
+            filtered ? (
+              <Button variant="outline" onClick={clearFilters}>
                 Clear filters
               </Button>
             ) : (
-              <Button asChild>
-                <Link to="/org/$organizationSlug/apps/add" params={{ organizationSlug }}>
-                  Add app
-                </Link>
-              </Button>
+              <AddAppMenu />
             )
           }
         >
-          {group !== "all" || view === "managed"
+          {filtered
             ? "Choose another view to see your apps."
             : "Add an app or ask a teammate to share one with you."}
         </EmptyState>
       }
-      action={
-        <Button asChild>
-          <Link to="/org/$organizationSlug/apps/add" params={{ organizationSlug }}>
-            Add app
-          </Link>
-        </Button>
-      }
+      action={<AddAppMenu />}
+      filtered={filtered}
       filters={
         <Popover>
           <PopoverTrigger asChild>
             <Button variant="outline" className="relative w-full max-[600px]:w-11 max-[600px]:px-0">
               <HugeiconsIcon icon={FilterHorizontalIcon} size={16} aria-hidden />
               <span className="max-[600px]:sr-only">Filters</span>
-              {activeFilters > 0 && (
+              {filtered && (
                 <span className="flex size-5 items-center justify-center rounded-full bg-secondary text-xs text-secondary-foreground max-[600px]:absolute max-[600px]:-top-1.5 max-[600px]:-right-1.5 max-[600px]:size-4 max-[600px]:text-[10px]">
                   {activeFilters}
                   <span className="sr-only"> active</span>
@@ -109,16 +125,10 @@ export function AppsPage() {
             </Button>
           </PopoverTrigger>
           <PopoverContent aria-label="App filters" className="w-72 space-y-4">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex min-h-8 items-center justify-between gap-3 max-[740px]:min-h-11">
               <h2 className="text-sm font-medium">Filters</h2>
-              {activeFilters > 0 && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setFilters({ group: "all", view: "available" });
-                  }}
-                >
+              {filtered && (
+                <Button variant="ghost" size="sm" onClick={clearFilters}>
                   Reset
                 </Button>
               )}

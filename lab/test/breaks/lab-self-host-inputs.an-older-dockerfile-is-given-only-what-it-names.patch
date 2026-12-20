@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/self-host/scripts/image-stages.ts b/apps/hosted/self-host/scripts/image-stages.ts
+--- a/apps/hosted/self-host/scripts/image-stages.ts
++++ b/apps/hosted/self-host/scripts/image-stages.ts
+@@ -132,7 +132,7 @@
+ };
+ 
+ export const takesPackageCache = (dockerfile: string) =>
+-  dockerfileStages(dockerfile).has("packages-cache");
++  dockerfileStages(dockerfile).size > 0;
+ 
+ export const stageTag = (checkout: string, stage: ImageStage, arch: string) =>
+   `${stageRegistry}/${stage}:${stageInputsDigest(checkout, stage, arch).slice(0, 40)}`;

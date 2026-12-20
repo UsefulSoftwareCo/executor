@@ -1,0 +1,24 @@
+diff --git a/lab/src/implementation/forwarder.ts b/lab/src/implementation/forwarder.ts
+index 1ebbf18833..6ac7528046 100644
+--- a/lab/src/implementation/forwarder.ts
++++ b/lab/src/implementation/forwarder.ts
+@@ -80,12 +80,12 @@ export const forwarder = (options: {
+     return {
+       port,
+       target: (next) =>
+-        Effect.sync(() => {
+-          const previous = admitted;
+-          admitted =
+-            options.admit !== undefined && "host" in next ? options.admit(next) : undefined;
+-          previous?.();
+-          target = next;
+-        }),
++        Effect.acquireRelease(
++          Effect.sync(() => {
++            target = next;
++            return options.admit !== undefined && "host" in next ? options.admit(next) : undefined;
++          }),
++          (release) => Effect.sync(() => release?.()),
++        ).pipe(Effect.asVoid),
+     } satisfies Forwarder;
+   });

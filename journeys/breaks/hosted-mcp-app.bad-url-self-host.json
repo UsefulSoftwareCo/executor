@@ -1,0 +1,4 @@
+{
+  "fails": "refused",
+  "why": "The form no longer checks the address itself, so a non-web address is sent to Executor, which answers only with a schema error."
+}

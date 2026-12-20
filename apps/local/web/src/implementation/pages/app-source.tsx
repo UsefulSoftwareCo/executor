@@ -3,41 +3,39 @@ import { AppWorkspace } from "@executor-js/ui/dashboard/app-workspace";
 import { appManagement } from "../../contracts/app-management.ts";
 import { acknowledgeApp } from "../../contracts/apps.ts";
 import { toolsAtom } from "../../contracts/api.ts";
-import { DeploymentId } from "@executor-js/sdk";
+import { VersionId, activeId } from "@executor-js/sdk";
 import type { DashboardApp } from "@executor-js/local-server/contracts";
 import { useMemo, useState } from "react";
 import { sourceAtom, sourceFileAtom } from "../../contracts/api.ts";
-import { AppDeployments as SharedAppDeployments } from "@executor-js/ui/dashboard/app-deployments";
+import { AppVersions as SharedAppVersions } from "@executor-js/ui/dashboard/app-versions";
 import { Failure } from "../components/common.tsx";
 
-/** Inspect immutable source versions; choosing a version never changes the active deployment. */
-export function AppDeployments({ data }: { readonly data: DashboardApp }) {
-  const [selectedDeployment, setSelectedDeployment] = useState<DeploymentId | undefined>(undefined);
-  const deployment = selectedDeployment ?? data.app.activeDeployment;
+export function AppVersions({ data }: { readonly data: DashboardApp }) {
+  const [selectedVersion, setSelectedVersion] = useState<VersionId | undefined>(undefined);
+  const version = selectedVersion ?? activeId(data.app);
   const query = useMemo(
-    () => (deployment === null ? undefined : sourceAtom({ app: data.app.id, deployment })),
-    [data.app.id, deployment],
+    () => (version === null ? undefined : sourceAtom({ app: data.app.id, version })),
+    [data.app.id, version],
   );
-  if (deployment === null || query === undefined)
+  if (version === null || query === undefined)
     return (
-      <EmptyStatePanel title="No deployments yet">
+      <EmptyStatePanel title="No versions yet">
         Deploy from Source when you’re ready.
       </EmptyStatePanel>
     );
   return (
-    <SharedAppDeployments
+    <SharedAppVersions
       app={data.app}
-      deployments={data.deployments}
-      deployment={deployment}
-      onDeploymentChange={setSelectedDeployment}
+      versions={data.versions}
+      version={version}
+      onVersionChange={setSelectedVersion}
       query={query}
-      file={(deployment, path) => sourceFileAtom({ app: data.app.id, deployment, path })}
+      file={(version, path) => sourceFileAtom({ app: data.app.id, version, path })}
       Failure={Failure}
     />
   );
 }
 
-/** Local app source uses shared read-only inspection and the existing live app inventory. */
 export function AppSource({
   data,
   view,
@@ -45,6 +43,7 @@ export function AppSource({
   readonly data: DashboardApp;
   readonly view: "source" | "history";
 }) {
+  const active = activeId(data.app);
   return (
     <AppWorkspace
       Failure={Failure}
@@ -55,11 +54,7 @@ export function AppSource({
         get.refresh(toolsAtom({ app: app.id }));
       }}
       view={view}
-      live={
-        data.app.activeDeployment === null
-          ? undefined
-          : sourceAtom({ app: data.app.id, deployment: data.app.activeDeployment })
-      }
+      live={active === null ? undefined : sourceAtom({ app: data.app.id, version: active })}
     />
   );
 }

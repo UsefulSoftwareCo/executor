@@ -1,0 +1,4 @@
+{
+  "fails": "refused",
+  "why": "Input that is not JSON starts the workflow with an empty input."
+}

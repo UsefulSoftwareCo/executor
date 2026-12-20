@@ -3,15 +3,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./cloudflare": "./src/cloudflare.ts"
+    ".": "./src/index.ts"
   },
   "dependencies": {
-    "effect": "4.0.1"
-  },
-  "devDependencies": {
-    "@effect/sql-sqlite-do": "4.0.1",
-    "esbuild": "0.28.2",
-    "miniflare": "4.20260730.0"
+    "effect": "4.2.1"
   }
 }

@@ -1,0 +1,4 @@
+{
+  "fails": "told-how",
+  "why": "The connection prompt no longer tells a CLI user to run the pair command."
+}

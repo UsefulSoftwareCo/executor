@@ -1,11 +1,18 @@
-import { ApiKeyId } from "../contracts/api-keys.ts";
 import { browserPersonalTokenAccess, apiKeyAccess, requirePinnedOrganization } from "./api-keys.ts";
-import { ApprovalMode, type ConnectionId, GrantId, mcpOAuthResources } from "@executor-js/mcp-auth";
+import {
+  ApprovalMode,
+  ConnectionId,
+  GrantId,
+  ToolMode,
+  desktopResource,
+  mcpOAuthResources,
+} from "@executor-js/mcp-auth";
 
-/** Hosted membership composes with the shared OAuth grant lifecycle. */
 import type { BetterAuthPlugin, GenericEndpointContext } from "@better-auth/core";
 import { APIError, createAuthEndpoint, isAPIError } from "better-auth/api";
-import { Effect, Option, Schema } from "effect";
+import { desktopSessions } from "./desktop-sessions.ts";
+import { PatGrant, patGrant, patGrantPrefix } from "./pat-grants.ts";
+import { Effect, Schema } from "effect";
 import {
   grantOAuthPlugins,
   authCall,
@@ -29,8 +36,13 @@ import {
   type ConnectionPolicy,
 } from "@executor-js/mcp-auth/connections";
 import { ConnectedAgent, ConnectedAgentNotFound } from "@executor-js/mcp-auth/agents";
-import { OrganizationId, OrganizationRole, organizationOwner } from "../contracts/organization.ts";
-const Member = Schema.Struct({ role: OrganizationRole });
+import {
+  OrganizationId,
+  OrganizationMemberId,
+  OrganizationRole,
+  organizationOwner,
+} from "../contracts/organization.ts";
+const Member = Schema.Struct({ id: OrganizationMemberId, role: OrganizationRole });
 const membership = (
   context: GenericEndpointContext["context"],
   userId: string,
@@ -57,43 +69,47 @@ const membership = (
     ),
   );
 
-/**
- * The browser origin serves sign-in and consent; the resource origins name MCP and API audiences;
- * the issuer identifies the authorization server, possibly on another host.
- */
 export type HostedOAuthOrigins = Pick<GrantOAuthOptions, "origin" | "resourceOrigins" | "issuer">;
 
 export type { RefreshRejection };
 
-/** The hosted grant's origins plus the observer told why a refresh grant was refused. */
-export type HostedOAuthOptions = HostedOAuthOrigins & Pick<GrantOAuthOptions, "onRefreshRejected">;
+export type GrantObservers = Pick<
+  GrantOAuthOptions,
+  "onRefreshRejected" | "onGrantCreated" | "resolveResource"
+>;
+
+export type HostedOAuthOptions = HostedOAuthOrigins & GrantObservers;
 
 const hostedGrantOAuth = ({
   origin,
   resourceOrigins,
   issuer,
   onRefreshRejected,
+  onGrantCreated,
+  resolveResource,
 }: HostedOAuthOptions) =>
   grantOAuthPlugins({
     origin,
     resourceOrigins,
     issuer,
     onRefreshRejected,
-    scopes: ["mcp", "executor", "offline_access"],
-    // The CLI signs in on machines without a browser, approving on the dashboard's device page.
+    onGrantCreated,
+    resolveResource,
+    scopes: ["mcp", "executor", "desktop", "offline_access"],
     deviceAuthorization: true,
     resources: [
       ...mcpOAuthResources(resourceOrigins.mcp),
-      ...resourceOrigins.api.map((resourceOrigin) => ({
-        identifier: `${resourceOrigin}/api`,
-        allowedScopes: ["executor", "offline_access"],
-      })),
+      ...resourceOrigins.api.flatMap((resourceOrigin) => [
+        { identifier: `${resourceOrigin}/api`, allowedScopes: ["executor", "offline_access"] },
+        {
+          identifier: desktopResource(resourceOrigin),
+          allowedScopes: ["desktop", "offline_access"],
+        },
+      ]),
     ],
     selectResource: (ctx, userId, required) =>
       Effect.gen(function* () {
         const header = ctx.headers?.get("x-executor-organization") ?? undefined;
-        // A connection belongs to one organization. The consent page may omit the choice,
-        // but it cannot name a different organization.
         const organization = yield* Schema.decodeUnknownEffect(OrganizationId)(
           required ?? header,
         ).pipe(Effect.mapError(() => new APIError("BAD_REQUEST")));
@@ -114,27 +130,6 @@ const hostedGrantOAuth = ({
       ),
   });
 
-export const PatGrant = Schema.Struct({
-  token: ApiKeyId,
-  organization: OrganizationId,
-  mode: ApprovalMode,
-});
-const patGrantPrefix = "pat:";
-/** The PAT a synthetic grant ID names, or none for an OAuth grant ID. */
-export const patGrantOf = (id: string) =>
-  id.startsWith(patGrantPrefix)
-    ? Schema.decodeUnknownOption(Schema.fromJsonString(PatGrant))(
-        (() => {
-          try {
-            return decodeURIComponent(id.slice(patGrantPrefix.length));
-          } catch {
-            return "";
-          }
-        })(),
-      )
-    : Option.none();
-export const patGrantId = (value: typeof PatGrant.Type) =>
-  GrantId.make(patGrantPrefix + encodeURIComponent(JSON.stringify(value)));
 const parsePatGrant = (id: GrantId) =>
   Effect.try({
     try: () => decodeURIComponent(id.slice(patGrantPrefix.length)),
@@ -143,12 +138,12 @@ const parsePatGrant = (id: GrantId) =>
     Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(PatGrant))),
     Effect.mapError(() => new APIError("UNAUTHORIZED")),
   );
-/** Stable metadata identifies the PAT/organization/mode partition; it is never a credential. */
 const projectPatAccess = (
   ctx: GenericEndpointContext,
   identity: Effect.Success<ReturnType<typeof apiKeyAccess>>,
   organization: OrganizationId,
   mode: ApprovalMode,
+  toolMode: ToolMode | undefined,
 ) =>
   Effect.gen(function* () {
     yield* requirePinnedOrganization(identity, organization);
@@ -156,32 +151,27 @@ const projectPatAccess = (
     return McpAccess.make({
       userId: identity.userId,
       clientId: `pat:${identity.key.id}`,
-      grant: {
-        id: patGrantId({ token: identity.key.id, organization, mode }),
-        policy: { kind: "all" },
-        target: { kind: "mcp", mode },
+      grant: patGrant({ token: identity.key.id, organization, mode, toolMode }),
+      access: {
+        organization,
+        owner: organizationOwner(organization),
+        role: member.role,
+        memberId: member.id,
       },
-      access: { organization, owner: organizationOwner(organization), role: member.role },
     });
   });
 
-/** Provision the host's fixed resources before serving OAuth requests. */
 export const provisionHostedOAuthResources = (
   origins: HostedOAuthOrigins,
   context: OAuthResourceSeedContext,
 ) => hostedGrantOAuth(origins).provisionResources(context);
 
-/**
- * Insert one existing connection's missing resources at every resource origin, as a new
- * connection gets them. Existing resource rows are never changed.
- */
 export const provisionHostedConnectionResources = (
   origins: HostedOAuthOrigins,
   context: OAuthResourceSeedContext,
   connection: ConnectionId,
 ) => hostedGrantOAuth(origins).provisionConnectionResources(context, connection);
 
-/** A consent binds a new grant to the selected organization; refresh retains its identity. */
 export const mcpOAuthPlugins = (options: HostedOAuthOptions) => {
   const oauth = hostedGrantOAuth(options);
   const projectAccess = (ctx: GenericEndpointContext, grant: GrantAccess) =>
@@ -194,7 +184,12 @@ export const mcpOAuthPlugins = (options: HostedOAuthOptions) => {
         userId: grant.userId,
         clientId: grant.clientId,
         grant: grant.grant,
-        access: { organization, owner: organizationOwner(organization), role: member.role },
+        access: {
+          organization,
+          owner: organizationOwner(organization),
+          role: member.role,
+          memberId: member.id,
+        },
       });
     });
   const hosted = {
@@ -217,16 +212,26 @@ export const mcpOAuthPlugins = (options: HostedOAuthOptions) => {
                   .pipe(Effect.flatMap((grant) => projectAccess(ctx, grant)));
               const target = yield* parsePatGrant(ctx.body.id);
               const identity = yield* browserPersonalTokenAccess(ctx, options.origin, target.token);
-              return yield* projectPatAccess(ctx, identity, target.organization, target.mode);
+              return yield* projectPatAccess(
+                ctx,
+                identity,
+                target.organization,
+                target.mode,
+                target.toolMode,
+              );
             }),
           ),
       ),
     },
   } satisfies BetterAuthPlugin;
-  return [...oauth.plugins, hosted] as const;
+  const desktop = desktopSessions({
+    origin: options.origin,
+    authenticate: (ctx) => oauth.authenticate(ctx, "desktop"),
+    bindSession: oauth.bindSession,
+  });
+  return [...oauth.plugins, hosted, desktop] as const;
 };
 
-/** Browser approval pages state no cause, so every refusal there is one outcome. */
 export const mcpBrowserGrantError = (cause: unknown) =>
   isAPIError(cause) && cause.statusCode === 403
     ? new McpApprovalForbidden()
@@ -240,8 +245,8 @@ type ConnectionBody = {
   id: string;
   name: string;
   policy: typeof ConnectionPolicy.Encoded;
+  toolMode?: ToolMode;
 };
-/** The server-only Better Auth endpoints that store connections. */
 export interface McpConnectionApi {
   readonly listMcpConnections: (input: {
     body: { userId: string; resource: string };
@@ -260,10 +265,6 @@ export interface McpConnectionApi {
 }
 const storeFailure = (cause: unknown) =>
   isAPIError(cause) ? cause.statusCode : ("unavailable" as const);
-/**
- * Adapt a host's native auth instance to the connection store. Results cross the Better Auth
- * boundary and are parsed again; missing records and storage outages stay distinct.
- */
 export const mcpConnectionStore = (
   call: <A>(run: (api: McpConnectionApi) => Promise<A>) => Effect.Effect<A, unknown>,
 ): McpConnectionStore => {
@@ -304,9 +305,10 @@ export const mcpConnectionStore = (
     revoke: (owner, id) =>
       request(
         (api) => api.revokeMcpConnection({ body: { ...owner, id } }),
-        Schema.Struct({ revoked: Schema.Literal(true) }),
+        Schema.Struct({ revoked: Schema.Literal(true), id: ConnectionId }),
       ).pipe(
-        Effect.asVoid,
+        Effect.map((revoked) => revoked.id),
+        Effect.uninterruptible,
         Effect.mapError((status) =>
           status === 404
             ? new ConnectionNotFound({ connection: id })
@@ -320,9 +322,10 @@ export const mcpConnectionStore = (
     revokeAgent: (owner, id) =>
       request(
         (api) => api.revokeMcpAgent({ body: { ...owner, id } }),
-        Schema.Struct({ revoked: Schema.Literal(true) }),
+        Schema.Struct({ revoked: Schema.Literal(true), id: GrantId }),
       ).pipe(
-        Effect.asVoid,
+        Effect.map((revoked) => revoked.id),
+        Effect.uninterruptible,
         Effect.mapError((status) =>
           status === 404
             ? new ConnectedAgentNotFound({ agent: id })

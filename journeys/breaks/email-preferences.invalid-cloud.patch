@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/email-preferences.ts b/apps/hosted/cloud/src/implementation/email-preferences.ts
+index f11176b052..1929d37ebe 100644
+--- a/apps/hosted/cloud/src/implementation/email-preferences.ts
++++ b/apps/hosted/cloud/src/implementation/email-preferences.ts
+@@ -131,7 +131,7 @@ export const unsubscribeHandler = (
+     const response = yield* unsubscribe(token, yield* secret).pipe(
+       Effect.as("unsubscribed" as const),
+       Effect.catchTags({
+-        InvalidUnsubscribeLink: () => Effect.succeed("invalid" as const),
++        InvalidUnsubscribeLink: () => Effect.succeed("unsubscribed" as const),
+         WelcomeEmailUnavailable: () => Effect.succeed("error" as const),
+       }),
+     );

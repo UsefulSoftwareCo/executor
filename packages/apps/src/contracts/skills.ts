@@ -126,7 +126,6 @@ export class SkillLoadFailed extends Schema.TaggedError<SkillLoadFailed>()("Skil
     "changed",
     "encoding",
   ]),
-  // Error instances read an omitted message as "", so an empty message means none was given.
   message: Schema.optional(Schema.String.check(Schema.isMaxLength(500))),
   status: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 100, maximum: 599 }))),
   missing: Schema.optional(Schema.Literals(["repository", "ref"])),
@@ -139,6 +138,11 @@ export const skillLoadLimits = {
   concurrency: 8,
   /** The request that checks whether a kept catalog's publication changed. */
   checkMillis: 5_000,
+} as const;
+/** GitHub catalogs bound both the retained text and the data read from GitHub. */
+export const githubSkillLoadLimits = {
+  files: 5000,
+  transferBytes: 40_000_000,
 } as const;
 /** Invocation-owned transport and cancellation, supplied by the app context. */
 export interface SkillTransport {
@@ -177,6 +181,11 @@ export type GitHubSkillsAccount = import("./cache.ts").AccountCredential<{
    */
   readonly token: string;
 }>;
+/** A file or skill document omitted while loading one GitHub publication. */
+export type GitHubSkillOmission = { readonly path: string } & (
+  | { readonly reason: "encoding" | "limit" }
+  | { readonly reason: "document"; readonly detail: SkillDefinitionInvalid["reason"] }
+);
 /**
  * A GitHub repository and an optional immutable commit, tag or branch. With a cache, a branch or
  * tag is resolved again once the catalog is past `freshFor`, and each commit's file list is kept.
@@ -187,6 +196,8 @@ export type GitHubSkillsOptions = SkillTransport &
     readonly repo: string;
     readonly path?: string;
     readonly ref?: string;
+    /** Report omitted repository-relative paths when downloading the catalog. */
+    readonly onOmission?: (omission: GitHubSkillOmission) => void;
   };
 /** A published directory index, including its listed skill documents and text references. */
 export interface WellKnownSkillsOptions extends SkillTransport, SkillCacheOptions {

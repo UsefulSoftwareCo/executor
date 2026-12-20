@@ -1,0 +1,68 @@
+→ initialize
+← {"name":"Executor","version":"0.1.0"}
+
+→ tools/call call
+  {
+    "calls": [
+      {
+        "path": "tools.notebook.double",
+        "input": {
+          "value": 4
+        }
+      },
+      {
+        "path": "tools.notebook.refuse",
+        "input": {}
+      }
+    ]
+  }
+← ok
+  {
+    "status": "completed",
+    "execution": {
+      "ok": true,
+      "value": [
+        {
+          "path": "tools.notebook.double",
+          "ok": true,
+          "value": {
+            "value": 8
+          }
+        },
+        {
+          "path": "tools.notebook.refuse",
+          "ok": false,
+          "error": {
+            "kind": "ToolFailure",
+            "message": "ToolCallFailed (HTTP 502): The app threw Error: The notebook is closed today. Recovery: Read the error to determine whether input, app code, configuration or Executor needs attention. Retryable (unchanged call): yes. Phase: call. Reference: <id:6>.",
+            "response": {
+              "code": "ToolCallFailed",
+              "status": 502,
+              "message": "The app threw Error: The notebook is closed today.",
+              "recovery": {
+                "action": "Read the error to determine whether input, app code, configuration or Executor needs attention.",
+                "instructions": "This error arose while running the app’s tool. Corrected input is a new call. For a read with an uncertain temporary cause, one further attempt may help."
+              },
+              "retryable": true,
+              "phase": "call",
+              "reference": "<id:6>"
+            }
+          }
+        }
+      ],
+      "toolCalls": [
+        {
+          "name": "tools.notebook.double",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        },
+        {
+          "name": "tools.notebook.refuse",
+          "outcome": "failure",
+          "durationMs": "<duration>"
+        }
+      ]
+    },
+    "unavailableApps": []
+  }
+

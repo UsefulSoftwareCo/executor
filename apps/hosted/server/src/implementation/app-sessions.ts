@@ -1,8 +1,8 @@
 import { resolveOrganizationReference } from "./organization-reference.ts";
-/** Better Auth owns persistence and atomic consume; no schema or dashboard-token copies are introduced. */
 import type { AuthContext } from "@better-auth/core";
 import { AppSignInId } from "apps/ui/auth/contracts";
 import { UiFailed, UiForbidden, UiUnauthorized } from "apps/ui/contracts";
+import { refuse } from "./auth-telemetry.ts";
 import { Clock, Effect, Redacted, Result, Schema } from "effect";
 import {
   AppUiAttempt,
@@ -10,8 +10,10 @@ import {
   AppUiRecord,
   AppUiSession,
   HostedAppSessions,
+  type AppUiParent,
   type AppUiTarget,
 } from "../contracts/app-ui.ts";
+import { GrantPolicy } from "@executor-js/mcp-auth/grants";
 import { Principal } from "../contracts/auth.ts";
 import {
   OrganizationId,
@@ -26,12 +28,28 @@ const sameTarget = (a: AppUiTarget, b: AppUiTarget) =>
   a.organization === b.organization &&
   a.origin === b.origin &&
   a.slug === b.slug;
-const Parent = Schema.Struct({ userId: Principal.fields.userId, expiresAt: Schema.Date });
+const Parent = Schema.Struct({
+  userId: Principal.fields.userId,
+  expiresAt: Schema.Date,
+  impersonatedBy: Schema.optional(Schema.NullOr(Principal.fields.userId)),
+});
+const Grant = Schema.Struct({
+  userId: Principal.fields.userId,
+  clientId: Schema.String,
+  resource: OrganizationId,
+  revoked: Schema.Boolean,
+  connection: Schema.NullOr(Schema.String),
+  policy: Schema.fromJsonString(GrantPolicy),
+});
+const Client = Schema.Struct({
+  clientDiscoveryId: Schema.optional(Schema.NullOr(Schema.String)),
+  disabled: Schema.optional(Schema.NullOr(Schema.Boolean)),
+});
+const sessionLimitMs = 7 * 24 * 60 * 60_000;
 const Organization = Schema.Struct({ id: OrganizationId, slug: OrganizationSlug });
 const Membership = Schema.Struct({ role: OrganizationRole });
 const Stored = Schema.Struct({ value: Schema.String, expiresAt: Schema.Date });
 const recordJson = Schema.fromJsonString(AppUiRecord);
-/** Run two checks together but report the first one's failure first, as if they ran in order. */
 const inOrder = <A, B, E1, E2>(first: Effect.Effect<A, E1>, second: Effect.Effect<B, E2>) =>
   Effect.all([Effect.result(first), Effect.result(second)], { concurrency: "unbounded" }).pipe(
     Effect.flatMap(([a, b]) =>
@@ -43,7 +61,6 @@ const inOrder = <A, B, E1, E2>(first: Effect.Effect<A, E1>, second: Effect.Effec
     ),
   );
 
-/** Adapt one existing Better Auth context. Persisted state works across restarts and serving processes. */
 export const hostedAppSessions = (
   context: {
     readonly internalAdapter: Pick<
@@ -90,35 +107,83 @@ export const hostedAppSessions = (
           ? context.internalAdapter.consumeVerificationValue(identifier)
           : context.internalAdapter.findVerificationValue(identifier),
       );
-      if (row === null) return yield* new UiUnauthorized();
+      if (row === null) return yield* refuse("unknown", new UiUnauthorized());
       const stored = yield* Schema.decodeUnknownEffect(Stored)(row).pipe(
         Effect.mapError(unavailable),
       );
       if (stored.expiresAt.getTime() <= (yield* Clock.currentTimeMillis))
-        return yield* new UiUnauthorized();
+        return yield* refuse("expired", new UiUnauthorized());
       return yield* Schema.decodeUnknownEffect(recordJson)(stored.value).pipe(
         Effect.mapError(unavailable),
       );
     });
-  const parent = (id: typeof Principal.Type.sessionId, user: typeof Principal.Type.userId) =>
+  const signInSession = (id: typeof Principal.Type.sessionId, user: typeof Principal.Type.userId) =>
     Effect.gen(function* () {
       const row = yield* query(() =>
         context.adapter.findOne({
           model: "session",
           where: [{ field: "id", value: id }],
-          select: ["userId", "expiresAt"],
+          select: ["userId", "expiresAt", "impersonatedBy"],
         }),
       );
-      if (row === null) return yield* new UiUnauthorized();
+      if (row === null) return yield* refuse("revoked", new UiUnauthorized());
       const session = yield* Schema.decodeUnknownEffect(Parent)(row).pipe(
         Effect.mapError(unavailable),
       );
-      if (
-        session.userId !== user ||
-        session.expiresAt.getTime() <= (yield* Clock.currentTimeMillis)
-      )
-        return yield* new UiUnauthorized();
-      return session;
+      if (session.userId !== user) return yield* refuse("wrong_resource", new UiUnauthorized());
+      if (session.expiresAt.getTime() <= (yield* Clock.currentTimeMillis))
+        return yield* refuse("expired", new UiUnauthorized());
+      return { expiresAt: session.expiresAt, impersonatedBy: session.impersonatedBy };
+    });
+  const oauthGrant = (
+    id: Extract<AppUiParent, { readonly grant: unknown }>["grant"],
+    user: typeof Principal.Type.userId,
+    target: Pick<AppUiTarget, "organization">,
+  ) =>
+    Effect.gen(function* () {
+      const row = yield* query(() =>
+        context.adapter.findOne({
+          model: "mcpGrant",
+          where: [{ field: "id", value: id }],
+          select: ["userId", "clientId", "resource", "revoked", "connection", "policy"],
+        }),
+      );
+      if (row === null) return yield* refuse("revoked", new UiUnauthorized());
+      const grant = yield* Schema.decodeUnknownEffect(Grant)(row).pipe(
+        Effect.mapError(unavailable),
+      );
+      if (grant.revoked) return yield* refuse("revoked", new UiUnauthorized());
+      if (grant.userId !== user || grant.resource !== target.organization)
+        return yield* refuse("wrong_resource", new UiUnauthorized());
+      if (grant.connection !== null || grant.policy.kind !== "all")
+        return yield* refuse("resource_denied", new UiForbidden());
+      const clientRow = yield* query(() =>
+        context.adapter.findOne({
+          model: "oauthClient",
+          where: [{ field: "clientId", value: grant.clientId }],
+          select: ["clientDiscoveryId", "disabled"],
+        }),
+      );
+      if (clientRow === null) return yield* refuse("revoked", new UiUnauthorized());
+      const client = yield* Schema.decodeUnknownEffect(Client)(clientRow).pipe(
+        Effect.mapError(unavailable),
+      );
+      if (typeof client.clientDiscoveryId === "string" || client.disabled === true)
+        return yield* refuse("revoked", new UiUnauthorized());
+      return {
+        expiresAt: new Date((yield* Clock.currentTimeMillis) + sessionLimitMs),
+        impersonatedBy: undefined,
+      };
+    });
+  const parent = (
+    from: AppUiParent,
+    user: typeof Principal.Type.userId,
+    target: Pick<AppUiTarget, "organization">,
+  ) =>
+    Effect.gen(function* () {
+      return typeof from === "string"
+        ? yield* signInSession(from, user)
+        : yield* oauthGrant(from.grant, user, target);
     });
   const membership = (
     user: typeof Principal.Type.userId,
@@ -135,7 +200,7 @@ export const hostedAppSessions = (
           select: ["role"],
         }),
       );
-      if (row === null) return yield* new UiForbidden();
+      if (row === null) return yield* refuse("not_member", new UiForbidden());
       const member = yield* Schema.decodeUnknownEffect(Membership)(row).pipe(
         Effect.mapError(() => new UiForbidden()),
       );
@@ -145,11 +210,14 @@ export const hostedAppSessions = (
         role: member.role,
       };
     });
-  const access = (principal: typeof Principal.Type, target: Pick<AppUiTarget, "organization">) =>
-    inOrder(
-      parent(principal.sessionId, principal.userId),
-      membership(principal.userId, target),
-    ).pipe(Effect.map(([, access]) => access));
+  const access = (
+    from: AppUiParent,
+    user: typeof Principal.Type.userId,
+    target: Pick<AppUiTarget, "organization">,
+  ) =>
+    inOrder(parent(from, user, target), membership(user, target)).pipe(
+      Effect.map(([, access]) => access),
+    );
   return HostedAppSessions.of({
     organization: (find) =>
       Effect.gen(function* () {
@@ -158,7 +226,8 @@ export const hostedAppSessions = (
             ? {
                 id: yield* resolveOrganizationReference(context.adapter, find.reference).pipe(
                   Effect.catchTags({
-                    OrganizationForbidden: () => Effect.fail(new UiForbidden()),
+                    OrganizationForbidden: () =>
+                      refuse("organization_not_found", new UiForbidden()),
                     AuthenticationUnavailable: () => Effect.fail(unavailable()),
                   }),
                 ),
@@ -175,7 +244,7 @@ export const hostedAppSessions = (
             select: ["id", "slug"],
           }),
         );
-        if (row === null) return yield* new UiForbidden();
+        if (row === null) return yield* refuse("organization_not_found", new UiForbidden());
         return yield* Schema.decodeUnknownEffect(Organization)(row).pipe(
           Effect.mapError(unavailable),
         );
@@ -196,16 +265,16 @@ export const hostedAppSessions = (
       read(key("attempt", request)).pipe(
         Effect.flatMap((attempt) =>
           Schema.is(AppUiAttempt)(attempt)
-            ? Effect.succeed(attempt.target)
+            ? Effect.succeed({ target: attempt.target, returnTo: attempt.returnTo })
             : Effect.fail(unavailable()),
         ),
       ),
-    grant: (request, target, principal) =>
+    grant: (request, target, from, user) =>
       Effect.gen(function* () {
         const code = yield* nonce;
         yield* put(
           key("grant", yield* digest(code)),
-          { kind: "grant", request, target, parent: principal.sessionId, user: principal.userId },
+          { kind: "grant", request, target, parent: from, user },
           new Date((yield* Clock.currentTimeMillis) + 60_000),
         );
         return code;
@@ -228,19 +297,15 @@ export const hostedAppSessions = (
         )
           return yield* new UiUnauthorized();
         const [session] = yield* inOrder(
-          parent(grant.parent, grant.user),
+          parent(grant.parent, grant.user, target),
           membership(grant.user, target),
         );
-        // Only one callback across all issued codes may consume this browser attempt.
         yield* Effect.all([read(attemptKey, true), read(grantKey, true)], {
           concurrency: "unbounded",
         });
         const token = yield* nonce;
         const expiresAt = new Date(
-          Math.min(
-            session.expiresAt.getTime(),
-            (yield* Clock.currentTimeMillis) + 7 * 24 * 60 * 60_000,
-          ),
+          Math.min(session.expiresAt.getTime(), (yield* Clock.currentTimeMillis) + sessionLimitMs),
         );
         yield* put(
           key("session", yield* digest(token)),
@@ -253,11 +318,13 @@ export const hostedAppSessions = (
       Effect.gen(function* () {
         const session = yield* read(key("session", yield* digest(token)));
         if (!Schema.is(AppUiSession)(session) || !sameTarget(session.target, target))
-          return yield* new UiUnauthorized();
-        yield* parent(session.parent, session.user);
-        // The serving host checks current membership together with app/account
-        // permissions. A second lookup here adds no authority to that decision.
-        return { userId: session.user };
+          return yield* refuse("wrong_resource", new UiUnauthorized());
+        const login = yield* parent(session.parent, session.user, target).pipe(
+          Effect.catchTag("UiForbidden", () => Effect.fail(new UiUnauthorized())),
+        );
+        return typeof login.impersonatedBy === "string"
+          ? { userId: session.user, impersonatedBy: login.impersonatedBy }
+          : { userId: session.user };
       }),
   });
 };

@@ -1,23 +1,21 @@
 import { hydrated } from "@executor-js/ui/contracts/http";
+import { settles } from "@executor-js/ui/hooks/settle";
 import { revalidated } from "@executor-js/ui/contracts/refresh";
 import { pollingQuery } from "@executor-js/ui/contracts/polling";
 import { refreshAppLinks } from "./app-accounts.ts";
 import { discoveryTarget, refreshAppDiscovery } from "./app-discovery.ts";
 import { refreshResourceDirectory } from "./resource-access.ts";
 import { protectedQuery } from "./protected-query.ts";
-/** Organization-specific app queries and mutations use the shared hosted API. */
 import {
   AppId,
-  AppEvaluationFailed,
-  type Tool,
-  type Cursor,
-  DeploymentId,
+  VersionId,
   AccountConnectionId,
   AccountConnectionTargetChanged,
   type AccountConnection,
   type AccountScope,
   type ProviderId,
   HttpUrl,
+  OAuthClientId,
   type App,
   type Account,
   type AccountId,
@@ -33,19 +31,19 @@ import { OrganizationReference } from "@executor-js/hosted-server/organization";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { Cause, Data, Effect, Option, Schema, type Redacted } from "effect";
 import { HostedClient } from "./api.ts";
+import { SetupHandoff } from "./navigation.ts";
 import {
   acknowledge,
   acknowledgedQuery,
-  currentQuery,
   upsert,
   invalidate,
 } from "@executor-js/ui/contracts/mutations";
 import { inventoryAtom } from "./organization.ts";
-import { accountAtom, acknowledgeAccount } from "./accounts.ts";
-import type { ToolCatalog } from "@executor-js/ui/contracts/dashboard";
+import { accountAtom } from "./account-detail.ts";
+import { acknowledgeAccount } from "./accounts.ts";
+import { toolsAtom } from "./tools.ts";
 import { linkedAccountIds } from "@executor-js/ui/contracts/app-accounts";
 
-/** App data is never reused between organizations. */
 class AppKey extends Data.Class<{
   readonly organization: OrganizationReference;
   readonly app: AppId;
@@ -53,12 +51,12 @@ class AppKey extends Data.Class<{
 class SourceKey extends Data.Class<{
   readonly organization: OrganizationReference;
   readonly app: AppId;
-  readonly deployment: DeploymentId;
+  readonly version: VersionId;
 }> {}
 class SourceFileKey extends Data.Class<{
   readonly organization: OrganizationReference;
   readonly app: AppId;
-  readonly deployment: DeploymentId;
+  readonly version: VersionId;
   readonly path: string;
 }> {}
 class ConnectionKey extends Data.Class<{
@@ -72,9 +70,11 @@ class OAuthSetupKey extends Data.Class<{
   readonly method: string;
 }> {}
 const oauthSetupQuery = Atom.family((key: OAuthSetupKey) =>
-  HostedClient.query("accounts", "oauthSetup", hydrated({ params: key })).pipe(revalidated),
+  HostedClient.query("accounts", "oauthSetup", hydrated({ params: key })).pipe(
+    revalidated,
+    settles,
+  ),
 );
-/** Safe client capability hints are shared across forms for the same organization, provider, and method. */
 export const oauthSetupAtom = (key: {
   organization: OrganizationReference;
   provider: ProviderId;
@@ -83,10 +83,14 @@ export const oauthSetupAtom = (key: {
 
 const appQuery = Atom.family(
   (key: { readonly organization: OrganizationReference; readonly app: AppId }) =>
-    HostedClient.query("apps", "get", hydrated({ params: key })).pipe(revalidated, protectedQuery),
+    HostedClient.query("apps", "get", hydrated({ params: key })).pipe(
+      revalidated,
+      settles,
+      protectedQuery,
+    ),
 );
-const deploymentsQuery = Atom.family((key: AppKey) =>
-  HostedClient.query("apps", "deployments", hydrated({ params: key })).pipe(revalidated),
+const versionsQuery = Atom.family((key: AppKey) =>
+  HostedClient.query("apps", "versions", hydrated({ params: key })).pipe(revalidated, settles),
 );
 const sourceQuery = Atom.family((key: SourceKey) =>
   HostedClient.query(
@@ -94,68 +98,38 @@ const sourceQuery = Atom.family((key: SourceKey) =>
     "sourceDisplay",
     hydrated({
       params: { organization: key.organization, app: key.app },
-      query: { deployment: key.deployment },
+      query: { version: key.version },
     }),
-  ).pipe(Atom.setIdleTTL("5 minutes")),
+  ).pipe(Atom.setIdleTTL("5 minutes"), settles),
 );
 const sourceFileQuery = Atom.family((key: SourceFileKey) =>
   HostedClient.query(
     "apps",
     "sourceDisplayFile",
     hydrated({
-      params: { organization: key.organization, app: key.app, deployment: key.deployment },
+      params: { organization: key.organization, app: key.app, version: key.version },
       query: { path: key.path },
     }),
-  ).pipe(Atom.setIdleTTL("5 minutes")),
+  ).pipe(Atom.setIdleTTL("5 minutes"), settles),
 );
-/**
- * One page evaluates the current app catalog with the app's linked accounts, read again after the
- * caller links, unlinks or connects one.
- */
-class ToolKey extends Data.Class<{
-  readonly organization: OrganizationReference;
-  readonly app: AppId;
-  readonly deployment?: DeploymentId | undefined;
-}> {}
-/**
- * Browsing reads the schema-free index; one tool's schemas load when it is selected. A refresh
- * shows the catalog loading rather than the previous one: the key does not name the linked
- * accounts, so a retained catalog may belong to accounts that are no longer linked.
- */
-const toolsQuery = Atom.family((key: ToolKey) =>
-  HostedClient.query(
-    "tools",
-    "index",
-    hydrated({
-      params: key,
-      query: { deployment: key.deployment },
-    }),
-  ).pipe(revalidated, currentQuery),
-);
-/**
- * Pending credentials are fetched without reading saved secrets. A request whose app changed can
- * never complete, so a read reporting that drops the old form instead of showing it beside the error.
- */
 const connectionQuery = Atom.family((key: ConnectionKey) =>
   acknowledgedQuery(
-    HostedClient.query("accounts", "connection", hydrated({ params: key })),
+    settles(HostedClient.query("accounts", "connection", hydrated({ params: key }))),
     (cause) =>
       !Option.exists(Cause.findErrorOption(cause), Schema.is(AccountConnectionTargetChanged)),
   ),
 );
-/** A write that reports a changed app reads the request again, so the change replaces its form. */
 const reloadConnection = (get: Atom.FnContext, key: ConnectionKey) =>
   Effect.sync(() => get.refresh(connectionQuery(key)));
-/** Catalog installation, selection, connection and execution actions. */
 const activateApp = Atom.family((key: AppKey) =>
   HostedClient.runtime.fn(
-    (payload: { deployment: DeploymentId; expectedDeployment: DeploymentId | null }, get) =>
+    (payload: { version: VersionId; expectedVersion: VersionId | null }, get) =>
       Effect.flatMap(HostedClient, (client) => client.apps.activate({ params: key, payload })).pipe(
         Effect.tap((saved) =>
           Effect.sync(() => {
             acknowledgeApp(get, key.organization, saved);
             get.refresh(toolsAtom(key));
-            get.refresh(deploymentsAtom(key));
+            get.refresh(versionsAtom(key));
           }),
         ),
       ),
@@ -179,9 +153,16 @@ const removeApp = Atom.family((key: AppKey) =>
             ...data,
             apps: data.apps.filter((app) => app.id !== key.app),
             links: data.links.filter((link) => link.app !== key.app),
+            appLinks: data.appLinks.filter((link) => link.app !== key.app),
           }));
+          const shared = Option.isSome(current)
+            ? current.value.appLinks.flatMap((link) => (link.app === key.app ? [link.account] : []))
+            : [];
           if (Option.isSome(current))
-            for (const account of linkedAccountIds(current.value.links, key.app))
+            for (const account of new Set([
+              ...linkedAccountIds(current.value.links, key.app),
+              ...shared,
+            ]))
               acknowledge(
                 get,
                 accountAtom({ organization: key.organization, account }),
@@ -194,27 +175,19 @@ const removeApp = Atom.family((key: AppKey) =>
     ),
   ),
 );
-/** Mutations are keyed by their target, so another app cannot cancel an in-flight write. */
 export const activateAppAtom = (key: { organization: OrganizationReference; app: AppId }) =>
   activateApp(new AppKey(key));
 export const renameAppAtom = (key: { organization: OrganizationReference; app: AppId }) =>
   renameApp(new AppKey(key));
 export const removeAppAtom = (key: { organization: OrganizationReference; app: AppId }) =>
   removeApp(new AppKey(key));
-/**
- * A dialog owns one submission attempt. Reopening it gets a fresh request; retries keep its
- * connection. Completing a connection started from the app saves the account and links it to the
- * requirement in the scope the dialog names.
- */
 export function appConnectionAtoms(key: {
   readonly organization: OrganizationReference;
   readonly app: AppId;
-  /** The deployment whose discovery the page shows, read again once the account is linked. */
-  readonly deployment: DeploymentId | null;
+  readonly version: VersionId | null;
   readonly scope: AccountScope;
   readonly requirement: string;
   readonly provider: ProviderId;
-  /** Replace this account's credentials instead of adding an account. */
   readonly account?: AccountId | undefined;
 }) {
   const request = Atom.make<AccountConnection | undefined>(undefined);
@@ -232,7 +205,6 @@ export function appConnectionAtoms(key: {
           ? client.appAccounts.appConnect(args)
           : client.appAccounts.userConnect(args));
       if (current === undefined) get.set(request, saved);
-      // Cached form definitions cannot send credentials to a different provider after an app edit.
       if (saved.provider.id !== key.provider) {
         get.refresh(appAtom({ organization: key.organization, app: key.app }));
         get.refresh(inventoryAtom(key.organization));
@@ -316,14 +288,12 @@ const completeOAuth = Atom.family((key: ConnectionKey) =>
     ),
   ),
 );
-/** The callback's OAuth state, not the browser tab, identifies the connection it completes. */
 export const resolveOAuthCallbackAtom = HostedClient.runtime.fn(
   (callbackUrl: Redacted.Redacted<string>) =>
     Effect.flatMap(HostedClient, (client) =>
       client.oauthCallback.resolve({ payload: { callbackUrl } }),
     ),
 );
-/** Completion reconciles account and target data before the view navigates. */
 export const submitConnectionAtom = (key: {
   organization: OrganizationReference;
   connection: AccountConnectionId;
@@ -338,6 +308,7 @@ const startOAuth = Atom.family((key: ConnectionKey) =>
       payload: {
         readonly method: string;
         readonly client?: OAuthClientSelection;
+        readonly chooseAgain?: true;
       },
       get,
     ) =>
@@ -361,7 +332,6 @@ const startOAuth = Atom.family((key: ConnectionKey) =>
       ),
   ),
 );
-/** Retry or manual setup belongs to one connection and cannot supersede another provider's sign-in. */
 export const startOAuthAtom = (key: {
   organization: OrganizationReference;
   connection: AccountConnectionId;
@@ -369,7 +339,7 @@ export const startOAuthAtom = (key: {
 class CallKey extends Data.Class<{
   readonly organization: OrganizationReference;
   readonly app: AppId;
-  readonly deployment?: DeploymentId | undefined;
+  readonly version?: VersionId | undefined;
   readonly tool: ToolName;
   readonly kind: "query" | "mutation";
 }> {}
@@ -383,11 +353,9 @@ const calls = Atom.family(({ organization, app, ...target }: CallKey) =>
     ),
   ),
 );
-/** Each operation owns its invocation state. */
 export const callToolAtom = (key: ConstructorParameters<typeof CallKey>[0]) =>
   calls(new CallKey(key));
 const toolRunApprovals = Atom.family((endpoint: string) => toolRunApproval(BrowserAtoms, endpoint));
-/** One pending dashboard run's review; each request owns its answer state. */
 export const toolRunApprovalAtoms = (key: {
   readonly organization: OrganizationReference;
   readonly app: AppId;
@@ -397,56 +365,53 @@ export const toolRunApprovalAtoms = (key: {
     `/api/organizations/${encodeURIComponent(key.organization)}/apps/${encodeURIComponent(key.app)}/tools/approvals/${encodeURIComponent(key.requestId)}`,
   );
 
-/** Return context from the tab that started sign-in; the callback page resolves it from the server. */
+export const OAuthReturn = Schema.Struct({
+  page: Schema.Literal("setup"),
+  handoff: Schema.optionalKey(SetupHandoff),
+});
+export type OAuthReturn = typeof OAuthReturn.Type;
 export const PendingOAuth = Schema.Struct({
   organization: OrganizationReference,
   organizationSlug: Schema.NonEmptyString,
   connection: AccountConnectionId,
   app: AppId,
   redirectUri: HttpUrl,
-  /** A reconnect keeps its account name, so completion does not ask for one. */
   reconnect: Schema.optionalKey(Schema.Boolean),
   manualClient: Schema.optionalKey(Schema.Boolean),
+  registeredClient: Schema.optionalKey(OAuthClientId),
+  returnTo: Schema.optionalKey(OAuthReturn),
 });
 export { appError } from "./errors.ts";
 
 const liveApps = Atom.family((key: AppKey) => pollingQuery(appQuery(key)));
-/** Open app pages follow activations from another tab or caller without evaluating app code. */
 export const liveAppAtom = (key: ConstructorParameters<typeof AppKey>[0]) =>
   liveApps(new AppKey(key));
 
-/** Structural keys keep each query stable across React renders. */
 export const appAtom = (key: {
   readonly organization: OrganizationReference;
   readonly app: AppId;
 }) => appQuery(new AppKey(key));
-export const toolsAtom = (key: ConstructorParameters<typeof ToolKey>[0]) =>
-  toolsQuery(new ToolKey(key));
 export const connectionAtom = (key: {
   readonly organization: OrganizationReference;
   readonly connection: AccountConnectionId;
 }) => connectionQuery(new ConnectionKey(key));
 
-/** Retained source is immutable; its atom includes both app and deployment identity. */
 export const sourceAtom = (key: {
   readonly organization: OrganizationReference;
   readonly app: AppId;
-  readonly deployment: DeploymentId;
+  readonly version: VersionId;
 }) => sourceQuery(new SourceKey(key));
-/** One display file of a retained deployment, read when the listing did not inline it. */
 export const sourceFileAtom = (key: {
   readonly organization: OrganizationReference;
   readonly app: AppId;
-  readonly deployment: DeploymentId;
+  readonly version: VersionId;
   readonly path: string;
 }) => sourceFileQuery(new SourceFileKey(key));
-/** History remains separate from the inexpensive app metadata query. */
-export const deploymentsAtom = (key: {
+export const versionsAtom = (key: {
   readonly organization: OrganizationReference;
   readonly app: AppId;
-}) => deploymentsQuery(new AppKey(key));
+}) => versionsQuery(new AppKey(key));
 
-/** Apply a complete saved app to metadata readers; unknown tool results must be reloaded. */
 export function acknowledgeApp(
   get: Atom.FnContext,
   organization: OrganizationReference,
@@ -470,10 +435,6 @@ export function acknowledgeApp(
     }));
 }
 
-/**
- * A saved connection for an app requirement links its account to the requirement, so the app's
- * links, its requirements' choices and its discovery are read again.
- */
 function connectionSaved(
   get: Atom.FnContext,
   key: ConnectionKey,
@@ -492,78 +453,5 @@ function connectionSaved(
     get.refresh(toolsAtom(target));
     if (current !== undefined) refreshAppDiscovery(get, discoveryTarget(key.organization, current));
   }
-  // The inventory response contains linked accounts, which the account response does not.
   get.refresh(inventoryAtom(key.organization));
 }
-
-const toolCatalogs = Atom.family((key: ToolKey) =>
-  Atom.map(
-    toolsQuery(key),
-    AsyncResult.map((page): ToolCatalog => ({ tools: page.items, routers: page.routers })),
-  ),
-);
-/** Shared browser view for the page's accounts, with the routers that group its tools. */
-export const toolCatalogAtom = (key: ConstructorParameters<typeof ToolKey>[0]) =>
-  toolCatalogs(new ToolKey(key));
-class ToolDetailKey extends Data.Class<
-  ConstructorParameters<typeof ToolKey>[0] & { readonly tool: ToolName }
-> {}
-const toolDetailQueries = Atom.family((key: ToolDetailKey) =>
-  HostedClient.query(
-    "tools",
-    "get",
-    hydrated({
-      params: { organization: key.organization, app: key.app, tool: key.tool },
-      query: { deployment: key.deployment },
-    }),
-  ).pipe(revalidated),
-);
-const toolDetails = Atom.family((key: ToolDetailKey) =>
-  HostedClient.runtime.atom((get) =>
-    get
-      .result(toolDetailQueries(key))
-      // A tool that left the catalog since the list was read is not a failure.
-      .pipe(Effect.catchTag("ToolNotFound", () => Effect.succeed(undefined))),
-  ),
-);
-/** One tool's schemas for the same catalog identity as the list. */
-export const toolDetailAtom = (key: ConstructorParameters<typeof ToolDetailKey>[0]) =>
-  toolDetails(new ToolDetailKey(key));
-
-const connectionToolLists = Atom.family((key: ToolKey) =>
-  HostedClient.runtime
-    .atom(
-      Effect.gen(function* () {
-        const client = yield* HostedClient;
-        const tools: Tool[] = [];
-        const cursors = new Set<Cursor>();
-        let cursor: Cursor | undefined;
-        let deployment = key.deployment;
-        do {
-          const page = yield* client.tools.list({
-            params: { organization: key.organization, app: key.app },
-            query: { deployment, cursor },
-          });
-          if (
-            (deployment !== undefined && deployment !== page.deployment) ||
-            (page.next !== undefined && cursors.has(page.next))
-          ) {
-            return yield* new AppEvaluationFailed({
-              app: key.app,
-              deployment: page.deployment,
-              reason: "The tool catalog changed while loading. Try again.",
-            });
-          }
-          deployment = page.deployment;
-          tools.push(...page.items);
-          cursor = page.next;
-          if (cursor !== undefined) cursors.add(cursor);
-        } while (cursor !== undefined);
-        return tools;
-      }),
-    )
-    .pipe(Atom.setIdleTTL("5 minutes")),
-);
-/** Load the complete catalog on demand so connection search includes every tool. */
-export const connectionToolListAtom = (key: ConstructorParameters<typeof ToolKey>[0]) =>
-  connectionToolLists(new ToolKey(key));

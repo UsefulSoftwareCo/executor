@@ -1,0 +1,12 @@
+diff --git a/lab/src/implementation/sign-in-store.ts b/lab/src/implementation/sign-in-store.ts
+--- a/lab/src/implementation/sign-in-store.ts
++++ b/lab/src/implementation/sign-in-store.ts
+@@ -30,7 +30,7 @@
+   command: string,
+   args: ReadonlyArray<string>,
+ ): SignInStore => {
+-  if (host.platform !== "linux") return { kind: "os" };
++  if (host.platform !== "linux" || host.perl) return { kind: "os" };
+   const syscall = keyctl[host.arch];
+   if (syscall === undefined)
+     return {

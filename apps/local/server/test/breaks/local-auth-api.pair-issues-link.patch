@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/auth.ts b/apps/local/server/src/implementation/auth.ts
+index 471081b3ad..0188206b64 100644
+--- a/apps/local/server/src/implementation/auth.ts
++++ b/apps/local/server/src/implementation/auth.ts
+@@ -59,7 +59,7 @@ export const makeLocalAuth = (crypto: Crypto, directory: string) =>
+         const credential = supplied ?? (yield* token);
+         const key = yield* hash(credential);
+         const now = yield* Clock.currentTimeMillis;
+-        const expiresAt = new Date(now + (access === "dashboard" ? 5 * 60_000 : 60_000));
++        const expiresAt = new Date(now + (access === "dashboard" ? 10 * 60_000 : 60_000));
+         yield* Ref.update(grants, (entries) => {
+           const next = new Map([...entries].filter(([, grant]) => grant.expiresAt.getTime() > now));
+           const group = [...next].filter(

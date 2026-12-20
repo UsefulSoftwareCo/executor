@@ -1,0 +1,12 @@
+diff --git a/scripts/check-workflows.ts b/scripts/check-workflows.ts
+--- a/scripts/check-workflows.ts
++++ b/scripts/check-workflows.ts
+@@ -99,7 +99,7 @@
+ const checkArtifactAttempts = (file: string, jobs: Record<string, unknown>) => {
+   const uploads = artifactSteps(jobs, "upload-artifact");
+   for (const download of artifactSteps(jobs, "download-artifact")) {
+-    if (download.spec.includes("github.run_attempt")) continue;
++    if (download.spec !== "") continue;
+     const upload = uploads.find((candidate) => matchesUpload(download.spec, candidate.spec));
+     if (upload !== undefined)
+       problems.push(

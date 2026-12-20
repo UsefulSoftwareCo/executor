@@ -1,4 +1,4 @@
-/** Point a retained document's resources at its deployment while links keep the page's own URL. */
+/** Point a retained document's resources at its version while links keep the page's own URL. */
 import {
   isTokenAtKeyword,
   isTokenFunction,
@@ -57,19 +57,28 @@ const retained = (url: string) => url !== "" && !/^(?:[a-z][a-z\d+.-]*:|[/#?])/i
  * Rewrite each candidate URL as the HTML `srcset` parser splits them: a URL is a run of
  * non-whitespace whose trailing commas end the candidate, and descriptors end at a comma outside
  * parentheses. Commas inside a URL, as in `data:` URLs, are part of it.
+ *
+ * Every step reads forward from `index`, and trailing commas are counted back from the token's
+ * end, so the time taken is linear in the attribute's length whatever it holds.
  */
 const rewriteSrcset = (value: string, resolve: (url: string) => string) => {
+  const separators = /[\s,]*/y;
+  const tokens = /\S+/y;
   let output = "";
   let index = 0;
   while (index < value.length) {
-    const separator = /^[\s,]*/.exec(value.slice(index))?.[0] ?? "";
+    separators.lastIndex = index;
+    const separator = separators.exec(value)?.[0] ?? "";
     output += separator;
     index += separator.length;
-    const token = /^\S+/.exec(value.slice(index))?.[0];
+    tokens.lastIndex = index;
+    const token = tokens.exec(value)?.[0];
     if (token === undefined) break;
     index += token.length;
-    const commas = /,*$/.exec(token)?.[0] ?? "";
-    output += resolve(token.slice(0, token.length - commas.length)) + commas;
+    let url = token.length;
+    while (url > 0 && token[url - 1] === ",") url--;
+    const commas = token.slice(url);
+    output += resolve(token.slice(0, url)) + commas;
     if (commas !== "") continue;
     let depth = 0;
     let end = index;
@@ -124,11 +133,11 @@ const rewriteCss = (css: string, resolve: (url: string) => string) => {
 };
 
 /**
- * Retained files sit at the deployment's asset root. Resolving path-relative resource URLs there,
+ * Retained files sit at the version's asset root. Resolving path-relative resource URLs there,
  * instead of with `<base>`, leaves the document base as the page URL for links, history and forms.
  */
-export const deploymentDocument = (html: string, deployment: string) => {
-  const root = `/_executor/assets/${encodeURIComponent(deployment)}/`;
+export const versionDocument = (html: string, version: string) => {
+  const root = `/_executor/assets/${encodeURIComponent(version)}/`;
   const resolve = (url: string) => {
     if (!retained(url) || !URL.canParse(url, "https://deployment.invalid/")) return url;
     const resolved = new URL(url, "https://deployment.invalid/");
@@ -136,6 +145,12 @@ export const deploymentDocument = (html: string, deployment: string) => {
   };
   const document = parse(html);
   for (const element of elements(document)) {
+    if (
+      element.tagName === "script" &&
+      element.attrs.some(({ name, value }) => name === "src" && /^\/(?!\/)/u.test(value.trim())) &&
+      !element.attrs.some(({ name }) => name === "data-executor-app-script")
+    )
+      element.attrs.push({ name: "data-executor-app-script", value: "" });
     if (element.tagName === "style")
       for (const node of element.childNodes)
         if (node.nodeName === "#text" && "value" in node)

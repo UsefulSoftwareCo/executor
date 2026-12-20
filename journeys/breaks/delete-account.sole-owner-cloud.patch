@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/web/src/implementation/components/delete-user.tsx b/apps/hosted/cloud/web/src/implementation/components/delete-user.tsx
+index 6acf877d6b..c635847467 100644
+--- a/apps/hosted/cloud/web/src/implementation/components/delete-user.tsx
++++ b/apps/hosted/cloud/web/src/implementation/components/delete-user.tsx
+@@ -103,7 +103,7 @@ export function DeleteUser({ email }: { readonly email: string }) {
+     held === undefined
+       ? "Checking what deleting your account would remove."
+       : blocked
+-        ? "Delete the organizations you are the only owner of first."
++        ? "Your account cannot be deleted."
+         : undefined;
+   return (
+     <Card className="gap-0 border-destructive/40 py-0">

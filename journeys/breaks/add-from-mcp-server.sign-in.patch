@@ -1,0 +1,17 @@
+diff --git a/apps/local/web/src/implementation/pages/app-tools.tsx b/apps/local/web/src/implementation/pages/app-tools.tsx
+index 3f4157e5b3..a149b79773 100644
+--- a/apps/local/web/src/implementation/pages/app-tools.tsx
++++ b/apps/local/web/src/implementation/pages/app-tools.tsx
+@@ -152,11 +152,7 @@ function LiveAppTools({ app, requirements, selected }: AppToolsProps) {
+       query={toolCatalogAtom(catalog)}
+       detail={(tool) => toolDetailAtom({ ...catalog, tool: tool.name })}
+       selected={selected}
+-      empty={
+-        emptyManyRequirements(requirements).length > 0 ? (
+-          <AccountSetup app={app} disconnected={false} />
+-        ) : undefined
+-      }
++      empty={undefined}
+       onSelect={(tool) => {
+         void navigate({
+           to: "/apps/$appId",

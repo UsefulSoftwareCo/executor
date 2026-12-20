@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the origin check lets another origin through, a foreign page can exchange a link."
+}

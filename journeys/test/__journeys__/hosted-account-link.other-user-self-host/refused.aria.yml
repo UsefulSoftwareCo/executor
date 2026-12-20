@@ -1,0 +1,9 @@
+- main:
+  - text: executor
+  - region "Account not connected":
+    - heading "Account not connected" [level=1]
+    - alert: Another Executor user started this sign-in. Sign in as that user and open the link again.
+    - link "Back to app":
+      - /url: /org/executor/apps/<id:1>?view=accounts
+    - link "Edit client details":
+      - /url: /org/executor/connections/<id:2>?client=<id:3>

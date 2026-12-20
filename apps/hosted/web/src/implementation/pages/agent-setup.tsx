@@ -1,4 +1,4 @@
-import { Fragment, Suspense, useEffect, useEffectEvent, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import {
@@ -9,21 +9,29 @@ import {
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Option, Schema } from "effect";
-import { AsyncResult } from "effect/reactivity";
+import { AsyncResult, type Atom } from "effect/reactivity";
 import type { ConnectedAgent } from "@executor-js/mcp-auth/agents";
 import type { GrantId } from "@executor-js/mcp-auth/grants";
 import type { AssistantId } from "@executor-js/ui/contracts/dashboard";
+import { executorCatalogPackage } from "@executor-js/hosted-server/catalog";
 import {
   AssistantChoices,
-  AssistantSetupGuide,
+  AssistantGuideLink,
+  AssistantGuideLogo,
+  AssistantGuideSteps,
+  EndpointField,
   assistantName,
+  useAssistantGuide,
 } from "@executor-js/ui/dashboard/connect";
 import { CopyButton } from "@executor-js/ui/dashboard/code";
 import { Button } from "@executor-js/ui/components/button";
+import { Skeleton } from "@executor-js/ui/components/skeleton";
 import { Spinner } from "@executor-js/ui/components/spinner";
 import { useHydrated } from "@executor-js/ui/hooks/hydrated";
-import { SessionMenu } from "../components/auth.tsx";
-import { organizationsAtom } from "../../contracts/organization.ts";
+import { useSettling } from "@executor-js/ui/hooks/settle";
+import { cn } from "@executor-js/ui/lib/utils";
+import { randomUuid } from "@executor-js/utils/random-uuid";
+import { inventoryAtom, organizationsAtom } from "../../contracts/organization.ts";
 import {
   AgentBaseline,
   AgentBaselineRequest,
@@ -34,104 +42,59 @@ import {
   newMcpAgentAtom,
 } from "../../contracts/mcp-connections.ts";
 import { parseAgentSetupSearch } from "../../contracts/navigation.ts";
+import { HostedFailure } from "../components/dashboard-bindings.tsx";
+import { useOrganizationRoute } from "../components/organization.tsx";
+import {
+  SetupActions,
+  SetupBack,
+  SetupCard,
+  SetupLede,
+  SetupNext,
+  SetupPage,
+  SetupTitle,
+} from "../components/setup-page.tsx";
+import { SetupLink, useSetupSequence, useSetupViewed } from "../components/setup-sequence.tsx";
 import { useDocumentationUrl } from "../documentation.ts";
 import { useMcpOrigin } from "../resource-origin.ts";
 
-/**
- * Shared onboarding layout keeps identity controls outside the main instructions. Wide screens pin
- * them to the corner beside the content; narrower ones place them above it, so they never cover
- * the instructions. The content starts at a fixed top, so a step that grows or shrinks never moves
- * what is above it.
- */
-export function SetupPageFrame({ children }: { readonly children: ReactNode }) {
-  return (
-    <main className="flex min-h-dvh flex-col items-center px-6 pt-6 pb-[max(16px,_env(safe-area-inset-bottom))] lg:pt-24 lg:pb-24">
-      <div className="mb-6 w-[200px] max-w-full self-end bg-background lg:fixed lg:bottom-[max(16px,_env(safe-area-inset-bottom))] lg:left-[max(12px,_env(safe-area-inset-left))] lg:mb-0 lg:max-w-[calc(100%-88px)]">
-        <SessionMenu />
-      </div>
-      <div className="flex w-full flex-col items-center">{children}</div>
-    </main>
-  );
-}
-
-/** Moves focus to a screen's heading when it replaces the previous one, without scrolling to it. */
 const focusHeading = (node: HTMLHeadingElement | null) => node?.focus({ preventScroll: true });
 
-/**
- * A reloadable handoff that unlocks the first prompt once an assistant really connects. Each
- * screen the member chooses is a history entry named by the URL: the assistants, one assistant's
- * guide, then the first prompt for the agent that connected. Guides and the prompt are static, so
- * they render at once, also on the server; only the connection status below them waits for data.
- *
- * Next unlocks for an agent that is not in the guide's baseline, a read of the agents already
- * connected that starts as the guide is shown, or while the server renders a guide opened
- * directly, before its instructions reach the browser. The baseline is kept in the entry's history
- * state, so Back, Forward and reload compare with the same one. The first prompt confirms that the
- * member holds a usable MCP grant for its agent, so its URL alone never claims a connection.
- */
 export function AgentSetupPage() {
   const endpoint = `${useMcpOrigin()}/mcp`;
-  const navigate = useNavigate();
-  // The screen and its saved baseline come from one location. The matched route's search can
-  // trail the location by a render, which would pair one entry's URL with another's state.
-  const location = useLocation();
+  const current = useLocation();
+  const here = current.pathname.endsWith("/setup/assistant");
+  const [kept, keep] = useState(current);
+  if (here && current.href !== kept.href) keep(current);
+  const location = here ? current : kept;
   const search = parseAgentSetupSearch(location.search);
-  // History state is browser-only, so the server render and hydration see none.
   const hydrated = useHydrated();
   const saved = hydrated
     ? Option.getOrUndefined(Schema.decodeUnknownOption(AgentBaseline)(location.state.agentSetup))
     : undefined;
-  const capture = useBaselineCapture(
+  const screen =
     search.assistant === undefined
       ? "choose"
       : search.step === "prompt"
         ? `prompt:${search.assistant}:${search.agent}`
-        : `guide:${search.assistant}`,
-  );
+        : `guide:${search.assistant}`;
+  const capture = useBaselineCapture(screen);
+  const sequence = useSetupSequence();
+  const { slug } = useOrganizationRoute();
   return (
-    <SetupPageFrame>
-      <section className="@container w-full max-w-[600px]" aria-labelledby="agent-setup-title">
-        <div className="mb-8 flex items-center gap-2 font-mono text-[15px]">
-          <img src="/favicon.png" alt="" width={20} height={20} className="size-5" />
-          <span>executor</span>
-        </div>
-        {/* Keyed so a new screen mounts its own elements rather than moving the last screen's. */}
+    <SetupPage organization={slug} onSignOut={() => sequence.report("leave_setup", "started")}>
+      <section className="@container w-full" aria-labelledby="agent-setup-title">
         {search.assistant === undefined ? (
-          <Fragment key="choose">
-            <h1
-              id="agent-setup-title"
-              ref={focusHeading}
-              tabIndex={-1}
-              className="text-3xl font-medium tracking-[-0.04em] outline-none"
-            >
-              Connect your assistant
-            </h1>
-            <p className="mt-3 text-sm leading-6 text-muted-foreground">
-              Executor works inside the AI assistant you already use. Pick yours to see how to add
-              it.
-            </p>
-            <div className="mt-6">
-              <AssistantChoices
-                onSelect={(chosen) => void navigate({ to: ".", search: { assistant: chosen } })}
-              />
-            </div>
-            <Link
-              to="/"
-              className="mt-6 inline-block text-[13px] text-muted-foreground hover:text-foreground"
-            >
-              Skip for now
-            </Link>
-          </Fragment>
+          <ChooseStep key={screen} endpoint={endpoint} capture={capture} saved={saved} />
         ) : search.step === "prompt" ? (
           <PromptStep
-            key={`prompt:${search.assistant}:${search.agent}`}
+            key={screen}
             endpoint={endpoint}
             assistant={search.assistant}
             agent={search.agent}
           />
         ) : (
           <GuideStep
-            key={`guide:${search.assistant}`}
+            key={screen}
             endpoint={endpoint}
             assistant={search.assistant}
             capture={capture}
@@ -139,84 +102,171 @@ export function AgentSetupPage() {
           />
         )}
       </section>
-    </SetupPageFrame>
+    </SetupPage>
   );
 }
 
-/**
- * Names the baseline read for the guide on screen. Each screen the page shows starts a new one,
- * so a guide reads the agents already connected when it is shown, including any connected while
- * the assistants were open. The server renders the document's own read with a guide opened
- * directly, so the agents connected before its instructions arrived are known with them.
- */
 function useBaselineCapture(screen: string) {
   const hydrated = useHydrated();
-  const [capture, setCapture] = useState(() => (hydrated ? crypto.randomUUID() : "document"));
+  const [capture, setCapture] = useState(() => (hydrated ? randomUuid() : "document"));
   const [shown, setShown] = useState(screen);
   if (screen !== shown) {
     setShown(screen);
-    setCapture(crypto.randomUUID());
+    setCapture(randomUuid());
   }
   return capture;
 }
 
-/** One assistant's static guide over its connection status and Next. */
-function GuideStep({
-  endpoint,
-  assistant,
-  capture,
-  saved,
-}: {
-  readonly endpoint: string;
-  readonly assistant: AssistantId;
+interface ScreenBaseline {
   readonly capture: string;
   readonly saved: AgentBaseline | undefined;
-}) {
-  const name = assistantName(assistant);
+}
+
+function ChooseStep({ endpoint, ...baseline }: { readonly endpoint: string } & ScreenBaseline) {
+  const navigate = useNavigate();
+  const [agent, setAgent] = useState<ConnectedAgent>();
+  useSetupViewed("setup_assistant");
+  const name = "your assistant";
   return (
     <>
-      <Button variant="ghost" size="sm" className="-ml-2.5 text-muted-foreground" asChild>
-        <Link to="." search={{}}>
-          <HugeiconsIcon icon={ArrowLeft02Icon} strokeWidth={2} aria-hidden />
-          All assistants
-        </Link>
-      </Button>
-      <h1 id="agent-setup-title" ref={focusHeading} tabIndex={-1} className="sr-only">
-        Connect {name}
-      </h1>
-      <div className="mt-3">
-        <AssistantSetupGuide endpoint={endpoint} assistant={assistant} />
+      <SetupTitle id="agent-setup-title" ref={focusHeading}>
+        Connect your assistant
+      </SetupTitle>
+      <SetupLede>
+        Executor works inside the AI assistant you already use. Pick yours to see how to add it.
+      </SetupLede>
+      <div className="mt-6">
+        <AssistantChoices
+          onSelect={(chosen) => void navigate({ to: ".", search: { assistant: chosen } })}
+        />
       </div>
-      {/* The server renders the guide first; its status streams when the baseline is read. */}
-      <Suspense fallback={<GuideStatus assistant={name} state={{ kind: "preparing" }} />}>
-        <GuideConnection assistant={assistant} capture={capture} saved={saved} />
-      </Suspense>
+      <div className="mt-6 flex items-center gap-3 text-xs text-muted-foreground" role="separator">
+        <span className="h-px flex-1 bg-border" />
+        or
+        <span className="h-px flex-1 bg-border" />
+      </div>
+      <SetupCard aria-labelledby="agent-setup-mcp" className="mt-4">
+        <div className="px-4.5 py-4 max-sm:px-6">
+          <h2 id="agent-setup-mcp" className="text-sm font-medium">
+            Add the MCP server
+          </h2>
+          <p className="mt-1 text-[13px] leading-5 text-muted-foreground">
+            Any client that supports remote MCP servers with OAuth sign-in can use this URL.
+          </p>
+          <EndpointField endpoint={endpoint} className="mt-3" />
+        </div>
+        <Suspense fallback={<GuideStatus assistant={name} state={{ kind: "preparing" }} />}>
+          <AgentConnection assistant={name} {...baseline} agent={agent} onConnected={setAgent} />
+        </Suspense>
+      </SetupCard>
+      <SetupActions>
+        <AssistantNext assistant="other" agent={agent} picked={false} />
+      </SetupActions>
     </>
   );
 }
 
-/**
- * The guide's connection status. The entry's saved baseline is used when it has one; otherwise
- * the current capture is read and saved to the entry, never replaced by a later read.
- */
-function GuideConnection({
+function GuideStep({
+  endpoint,
+  assistant,
+  ...baseline
+}: {
+  readonly endpoint: string;
+  readonly assistant: AssistantId;
+} & ScreenBaseline) {
+  useSetupViewed("setup_guide", assistant);
+  const guide = useAssistantGuide(endpoint, assistant);
+  const name = assistantName(assistant);
+  const [agent, setAgent] = useState<ConnectedAgent>();
+  return (
+    <>
+      <SetupTitle id="agent-setup-title" ref={focusHeading}>
+        Add Executor to {name}
+      </SetupTitle>
+      <SetupLede>
+        <span className="max-sm:hidden">Takes about a minute. </span>This page updates once {name}{" "}
+        connects.
+      </SetupLede>
+      <SetupCard aria-label={`${name} setup`}>
+        <div className="px-4.5 py-4 max-sm:px-6">
+          {guide.link && (
+            <AssistantGuideLink guide={guide} className="mb-4">
+              <AssistantGuideLogo guide={guide} className="size-3.5" />
+            </AssistantGuideLink>
+          )}
+          <AssistantGuideSteps guide={guide} className="text-sm leading-6 text-foreground" />
+        </div>
+        <Suspense fallback={<GuideStatus assistant={name} state={{ kind: "preparing" }} />}>
+          <AgentConnection assistant={name} {...baseline} agent={agent} onConnected={setAgent} />
+        </Suspense>
+      </SetupCard>
+      <SetupActions>
+        <SetupBack>
+          <Link to="." search={{}}>
+            <HugeiconsIcon icon={ArrowLeft02Icon} strokeWidth={2} aria-hidden />
+            <span className="max-sm:sr-only">Different assistant</span>
+          </Link>
+        </SetupBack>
+        <AssistantNext assistant={assistant} agent={agent} />
+      </SetupActions>
+    </>
+  );
+}
+
+function AssistantNext({
+  assistant,
+  agent,
+  picked = true,
+}: {
+  readonly assistant: AssistantId;
+  readonly agent: ConnectedAgent | undefined;
+  readonly picked?: boolean;
+}) {
+  const sequence = useSetupSequence();
+  return (
+    <SetupNext done={agent !== undefined} label="Next: connect accounts">
+      {(content) => (
+        <SetupLink
+          to={sequence.after(
+            "assistant",
+            agent === undefined ? undefined : { assistant, agent: agent.id },
+          )}
+          onClick={() =>
+            sequence.report(
+              agent === undefined ? "skip_assistant" : "continue_assistant",
+              "started",
+              picked || agent !== undefined ? assistant : undefined,
+            )
+          }
+        >
+          {content}
+        </SetupLink>
+      )}
+    </SetupNext>
+  );
+}
+
+interface AgentFound {
+  readonly agent: ConnectedAgent | undefined;
+  readonly onConnected: (agent: ConnectedAgent) => void;
+}
+
+function AgentConnection({
   assistant,
   capture,
   saved,
-}: {
-  readonly assistant: AssistantId;
-  readonly capture: string;
-  readonly saved: AgentBaseline | undefined;
-}) {
-  const name = assistantName(assistant);
+  ...found
+}: { readonly assistant: string } & ScreenBaseline & AgentFound) {
   const organizations = useAtomValue(organizationsAtom);
   const retryOrganizations = useAtomRefresh(organizationsAtom);
   if (saved !== undefined)
-    return <AgentWatch assistant={assistant} attempt={new AgentConnectionAttempt(saved)} />;
+    return (
+      <AgentWatch assistant={assistant} attempt={new AgentConnectionAttempt(saved)} {...found} />
+    );
   if (AsyncResult.isFailure(organizations))
     return (
       <GuideStatus
-        assistant={name}
+        assistant={assistant}
         state={{
           kind: "teams-failed",
           retrying: organizations.waiting,
@@ -225,7 +275,7 @@ function GuideConnection({
       />
     );
   if (!AsyncResult.isSuccess(organizations))
-    return <GuideStatus assistant={name} state={{ kind: "preparing" }} />;
+    return <GuideStatus assistant={assistant} state={{ kind: "preparing" }} />;
   return (
     <CapturedBaseline
       assistant={assistant}
@@ -235,30 +285,28 @@ function GuideConnection({
           capture,
         })
       }
+      {...found}
     />
   );
 }
 
-/** Progress the page learns by itself replaces the current entry; only the member's choices add one. */
 function CapturedBaseline({
   assistant,
   request,
+  ...found
 }: {
-  readonly assistant: AssistantId;
+  readonly assistant: string;
   readonly request: AgentBaselineRequest;
-}) {
+} & AgentFound) {
   const navigate = useNavigate();
   const result = useAtomValue(agentBaselineAtom(request));
   const retry = useAtomRefresh(agentBaselineAtom(request));
   const baseline = AsyncResult.isSuccess(result) ? result.value : undefined;
-  // A guide that hydrates with the server's read has not seen its entry's state yet. If the entry
-  // already holds a baseline, the page shows that one once hydrated and this one is never saved.
   const hydrated = useHydrated();
-  // Saves each baseline once; saving changes the location, so it must not run on every render.
   const save = useEffectEvent((agentSetup: AgentBaseline) =>
     navigate({
       to: ".",
-      search: { assistant },
+      search: true,
       state: { agentSetup },
       replace: true,
       resetScroll: false,
@@ -270,32 +318,30 @@ function CapturedBaseline({
   if (AsyncResult.isFailure(result))
     return (
       <GuideStatus
-        assistant={assistantName(assistant)}
+        assistant={assistant}
         state={{ kind: "prepare-failed", retrying: result.waiting, retry }}
       />
     );
   if (baseline === undefined)
-    return <GuideStatus assistant={assistantName(assistant)} state={{ kind: "preparing" }} />;
-  return <AgentWatch assistant={assistant} attempt={new AgentConnectionAttempt(baseline)} />;
+    return <GuideStatus assistant={assistant} state={{ kind: "preparing" }} />;
+  return (
+    <AgentWatch assistant={assistant} attempt={new AgentConnectionAttempt(baseline)} {...found} />
+  );
 }
 
-/** Waits for a new agent, then keeps it, which stops the checks, and unlocks Next. */
 function AgentWatch({
   assistant,
   attempt,
+  agent,
+  onConnected,
 }: {
-  readonly assistant: AssistantId;
+  readonly assistant: string;
   readonly attempt: AgentConnectionAttempt;
-}) {
-  const [agent, setAgent] = useState<ConnectedAgent>();
+} & AgentFound) {
   return agent === undefined ? (
-    <NewAgentWatch assistant={assistant} attempt={attempt} onConnected={setAgent} />
+    <NewAgentWatch assistant={assistant} attempt={attempt} onConnected={onConnected} />
   ) : (
-    <GuideStatus
-      assistant={assistantName(assistant)}
-      state={{ kind: "connected", agent }}
-      next={{ assistant, step: "prompt", agent: agent.id }}
-    />
+    <GuideStatus assistant={assistant} state={{ kind: "connected", agent }} />
   );
 }
 
@@ -304,7 +350,7 @@ function NewAgentWatch({
   attempt,
   onConnected,
 }: {
-  readonly assistant: AssistantId;
+  readonly assistant: string;
   readonly attempt: AgentConnectionAttempt;
   readonly onConnected: (agent: ConnectedAgent) => void;
 }) {
@@ -316,7 +362,7 @@ function NewAgentWatch({
   }, [agent, onConnected]);
   return (
     <GuideStatus
-      assistant={assistantName(assistant)}
+      assistant={assistant}
       state={
         AsyncResult.isFailure(result)
           ? { kind: "check-failed", retrying: result.waiting, retry }
@@ -326,35 +372,35 @@ function NewAgentWatch({
   );
 }
 
-/** The guide's status card, with Next enabled only once `next` names the connected agent. */
 function GuideStatus({
   assistant,
   state,
-  next,
 }: {
   readonly assistant: string;
   readonly state: ConnectionState;
-  readonly next?: {
-    readonly assistant: AssistantId;
-    readonly step: "prompt";
-    readonly agent: GrantId;
-  };
 }) {
-  const navigate = useNavigate();
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border bg-card px-4 py-3">
+    <StatusRow connected={state.kind === "connected"}>
       <ConnectionStatus assistant={assistant} state={state} reserved={guideStates} />
-      <Button
-        size="sm"
-        className="w-full @md:ml-auto @md:w-auto"
-        disabled={next === undefined}
-        onClick={() => {
-          if (next !== undefined) void navigate({ to: ".", search: next });
-        }}
-      >
-        Next: send your first prompt
-        <HugeiconsIcon icon={ArrowRight02Icon} strokeWidth={2} aria-hidden />
-      </Button>
+    </StatusRow>
+  );
+}
+
+function StatusRow({
+  connected,
+  children,
+}: {
+  readonly connected: boolean;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex min-h-12 items-center border-t px-4.5 py-3 transition-colors max-sm:px-6",
+        connected ? "bg-emerald-50 dark:bg-emerald-950/40" : "bg-muted/40",
+      )}
+    >
+      {children}
     </div>
   );
 }
@@ -370,11 +416,6 @@ type ConnectionState =
 
 type ReservedState = "waiting" | "teams-failed" | "prepare-failed" | "check-failed";
 
-/**
- * States that can be taller than the others where the status appears. They stay laid out, hidden,
- * behind the current one, so the card keeps the height of the tallest at every width and moving
- * between them shifts nothing. Preparing, checking and connected are never taller than these.
- */
 const guideStates: readonly ReservedState[] = [
   "waiting",
   "teams-failed",
@@ -383,7 +424,6 @@ const guideStates: readonly ReservedState[] = [
 ];
 const promptStates: readonly ReservedState[] = ["teams-failed", "check-failed"];
 
-/** One status cell: the current state over hidden copies of every reserved one. */
 function ConnectionStatus({
   assistant,
   state,
@@ -393,6 +433,7 @@ function ConnectionStatus({
   readonly state: ConnectionState;
   readonly reserved: readonly ReservedState[];
 }) {
+  useSettling(state.kind === "preparing" || state.kind === "checking");
   return (
     <div role="status" aria-live="polite" className="grid min-w-0 flex-1 basis-64">
       <StatusView key={state.kind} assistant={assistant} state={state} />
@@ -418,7 +459,6 @@ function StatusView({
 }: {
   readonly assistant: string;
   readonly state: ConnectionState;
-  /** A hidden copy that only reserves space keeps a still placeholder in place of the spinner. */
   readonly reserved?: boolean;
 }) {
   const spinner = reserved ? (
@@ -426,7 +466,7 @@ function StatusView({
   ) : (
     <Spinner className="text-muted-foreground" aria-hidden role={undefined} />
   );
-  const failed = <span className="mt-1.5 size-2 rounded-full bg-destructive" aria-hidden />;
+  const failed = <span className="size-2 rounded-full bg-destructive" aria-hidden />;
   switch (state.kind) {
     case "preparing":
       return <StatusLine icon={spinner} title={`Preparing ${assistant} setup…`} />;
@@ -437,7 +477,7 @@ function StatusView({
         <StatusLine
           icon={spinner}
           title={`Waiting for ${assistant} to connect…`}
-          detail="This updates by itself after you approve access. Already connected? Sign in again from your assistant."
+          detail="Updates by itself once you approve. Already connected? Sign in again."
         />
       );
     case "teams-failed":
@@ -496,27 +536,27 @@ function StatusLine({
   readonly icon: ReactNode;
   readonly title: string;
   readonly detail?: string | undefined;
-  /** Keeps a detail of unknown length, such as an agent's name, to one line. */
   readonly singleLineDetail?: boolean;
   readonly children?: ReactNode;
 }) {
   return (
-    <div className="flex min-w-0 items-start gap-3 [grid-area:1/1]">
-      <span className="mt-0.5 flex shrink-0">{icon}</span>
-      <div className="min-w-0 flex-1 text-[13px] leading-5">
-        <p className="font-medium">{title}</p>
-        {detail && (
-          <p className={`text-xs text-muted-foreground${singleLineDetail ? " truncate" : ""}`}>
-            {detail}
-          </p>
-        )}
-        {children}
+    <div className="flex min-w-0 items-center gap-3 [grid-area:1/1]">
+      <div className="flex min-w-0 flex-1 gap-3">
+        <span className="flex h-5 shrink-0 items-center">{icon}</span>
+        <div className="min-w-0 flex-1 text-[13px] leading-5">
+          <p className="font-medium">{title}</p>
+          {detail && (
+            <p className={`text-xs text-muted-foreground${singleLineDetail ? " truncate" : ""}`}>
+              {detail}
+            </p>
+          )}
+        </div>
       </div>
+      {children}
     </div>
   );
 }
 
-/** The icon slot holds either the retry icon or the spinner, so retrying keeps the button's size. */
 function RetryButton({
   retrying,
   retry,
@@ -525,7 +565,7 @@ function RetryButton({
   readonly retry: () => void;
 }) {
   return (
-    <Button variant="outline" size="sm" className="mt-2" disabled={retrying} onClick={retry}>
+    <Button variant="outline" size="sm" className="shrink-0" disabled={retrying} onClick={retry}>
       {retrying ? (
         <Spinner aria-hidden role={undefined} />
       ) : (
@@ -536,11 +576,6 @@ function RetryButton({
   );
 }
 
-/**
- * The first prompt is static and names the exact MCP URL and docs. Below it, the page confirms the
- * member still holds a usable MCP grant for the agent the URL names; one that is not found, such
- * as a revoked agent or an edited link, opens the guide instead.
- */
 function PromptStep({
   endpoint,
   assistant,
@@ -550,48 +585,131 @@ function PromptStep({
   readonly assistant: AssistantId;
   readonly agent: GrantId;
 }) {
+  const { organization, slug } = useOrganizationRoute();
+  const sequence = useSetupSequence();
+  useSetupViewed("setup_prompt", assistant);
   const docsUrl = useDocumentationUrl();
-  const prompt = `Use Executor, which I connected over MCP at ${endpoint}. If you cannot see its tools yet, connect to that server first.\n\nRead the docs to understand the product at ${docsUrl}, then help me get my first app set up.`;
+  const inventory = useAtomValue(inventoryAtom(organization));
+  const retry = useAtomRefresh(inventoryAtom(organization));
+  const connected = Option.map(AsyncResult.value(inventory), connectedAccounts);
   const name = assistantName(assistant);
   return (
     <>
-      <h1
-        id="agent-setup-title"
-        ref={focusHeading}
-        tabIndex={-1}
-        className="text-3xl font-medium tracking-[-0.04em] outline-none"
-      >
+      <SetupTitle id="agent-setup-title" ref={focusHeading}>
         Send your first prompt
-      </h1>
-      <p className="mt-3 text-sm leading-6 text-muted-foreground">
-        Paste this into {name} to set up your first app.
-      </p>
-      <div className="mt-6 overflow-hidden rounded-xl border bg-card">
-        <p className="p-4 text-[13px] leading-6 break-words whitespace-pre-line select-text">
-          {prompt}
-        </p>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t bg-muted/40 px-4 py-2.5">
-          <CopyButton
-            code={prompt}
-            label="Copy starter prompt"
-            text="Copy prompt"
-            variant="default"
-            size="sm"
-            inline
-          />
-          <Link to="/" className="text-[13px] text-muted-foreground hover:text-foreground">
-            Open dashboard &rarr;
+      </SetupTitle>
+      <SetupLede>Paste this into {assistant === "other" ? "your assistant" : name}.</SetupLede>
+      <SetupCard>
+        {Option.match(connected, {
+          onNone: () =>
+            AsyncResult.isFailure(inventory) ? (
+              <div className="p-4 max-sm:px-6">
+                <HostedFailure cause={inventory.cause} retry={retry} layout="compact" />
+              </div>
+            ) : (
+              <div aria-busy="true" aria-label="Loading your prompt">
+                <PromptText>
+                  {promptOpening(endpoint)}
+                  {"\n\n"}
+                  <span className="flex h-6 items-center">
+                    <Skeleton className="h-3.5 w-full" />
+                  </span>
+                  <span className="flex h-6 items-center">
+                    <Skeleton className="h-3.5 w-3/5" />
+                  </span>
+                </PromptText>
+                <PromptCopy prompt={undefined} />
+              </div>
+            ),
+          onSome: (accounts) => {
+            const prompt = firstPrompt(endpoint, docsUrl, accounts);
+            return (
+              <>
+                <PromptText>{prompt}</PromptText>
+                <PromptCopy prompt={prompt} />
+              </>
+            );
+          },
+        })}
+        <StatusRow connected={false}>
+          <Suspense fallback={<PromptStatus assistant={name} state={{ kind: "checking" }} />}>
+            <AgentConfirmationStatus assistant={assistant} agent={agent} />
+          </Suspense>
+        </StatusRow>
+      </SetupCard>
+      <SetupActions>
+        <Button asChild>
+          <Link
+            to="/org/$organizationSlug/apps"
+            params={{ organizationSlug: slug }}
+            onClick={() => sequence.report("finish_setup", "started", assistant)}
+          >
+            Open dashboard
+            <HugeiconsIcon icon={ArrowRight02Icon} strokeWidth={2} aria-hidden />
           </Link>
-        </div>
-      </div>
-      <div className="mt-3 rounded-xl border bg-card px-4 py-3">
-        <Suspense fallback={<PromptStatus assistant={name} state={{ kind: "checking" }} />}>
-          <AgentConfirmationStatus assistant={assistant} agent={agent} />
-        </Suspense>
-      </div>
+        </Button>
+      </SetupActions>
     </>
   );
 }
+
+function PromptText({ children }: { readonly children: ReactNode }) {
+  return (
+    <p className="p-4 text-[13px] leading-6 break-words whitespace-pre-line select-text max-sm:px-6">
+      {children}
+    </p>
+  );
+}
+
+function PromptCopy({ prompt }: { readonly prompt: string | undefined }) {
+  return (
+    <div className="flex items-center border-t bg-muted/40 px-4 py-2.5 max-sm:px-6">
+      <CopyButton
+        code={prompt}
+        label={prompt === undefined ? "Starter prompt loading" : "Copy starter prompt"}
+        text="Copy prompt"
+        variant="outline"
+        size="sm"
+        inline
+      />
+    </div>
+  );
+}
+
+type Inventory = Atom.Success<ReturnType<typeof inventoryAtom>>;
+
+function connectedAccounts(inventory: Inventory) {
+  const apps = inventory.apps.flatMap((app) => {
+    if (app.copiedFrom?.name === executorCatalogPackage) return [];
+    const labels = inventory.links.flatMap((link) =>
+      link.app === app.id
+        ? inventory.accounts
+            .filter((account) => account.id === link.account)
+            .map((account) => account.label)
+        : [],
+    );
+    return labels.length === 0 ? [] : [{ app: app.name, accounts: labels }];
+  });
+  return apps.length === 0 ? undefined : apps;
+}
+
+const list = new Intl.ListFormat("en", { style: "long", type: "conjunction" });
+
+const promptOpening = (endpoint: string) =>
+  `Use Executor, which I connected over MCP at ${endpoint}. If you cannot see its tools yet, connect to that server first.`;
+
+const firstPrompt = (
+  endpoint: string,
+  docsUrl: string,
+  connected: ReturnType<typeof connectedAccounts>,
+) =>
+  `${promptOpening(endpoint)}\n\n${
+    connected === undefined
+      ? `Read the docs to understand the product at ${docsUrl}, then help me get my first app set up.`
+      : `I've connected ${list.format(
+          connected.map(({ app, accounts }) => `${app} (${list.format(accounts)})`),
+        )}. Read the docs to understand the product at ${docsUrl}, then show me what you can do with them.`
+  }`;
 
 function AgentConfirmationStatus({
   assistant,
@@ -641,7 +759,6 @@ function ConfirmedAgent({
   const result = useAtomValue(confirmedMcpAgentAtom(confirmation));
   const retry = useAtomRefresh(confirmedMcpAgentAtom(confirmation));
   const missing = AsyncResult.isSuccess(result) && Option.isNone(result.value);
-  // The prompt's URL named an agent the member does not hold, so its guide takes this entry.
   const openGuide = useEffectEvent(() =>
     navigate({ to: ".", search: { assistant }, replace: true, resetScroll: false }),
   );

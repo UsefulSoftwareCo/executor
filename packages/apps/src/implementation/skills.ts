@@ -1,10 +1,8 @@
-/** Remote skill readers return complete portable bundles, never installed host files. */
-import { Effect, Ref, Schema, Stream } from "effect";
+/** Remote skill readers return portable text bundles, never installed host files. */
+import { Data, Effect, Ref, Result, Schema, Stream } from "effect";
 import { Base64, Hex } from "effect/encoding";
 import { FetchHttpClient, HttpBody, HttpClient } from "effect/http";
 import { skillFromFiles } from "./skill-files.ts";
-import { wrap } from "./schema.ts";
-import { fromPromise, method, toPromise } from "./authoring.ts";
 import { accountProviderError, httpProviderError } from "./provider-error.ts";
 import { InflateLimitExceeded } from "./inflate.ts";
 import { failOnNetworkRefusal } from "./network.ts";
@@ -17,7 +15,7 @@ import {
   treeFetchRequest,
 } from "./git.ts";
 import { catalogCache, catalogScope, type CatalogScopeProblem } from "./catalog-cache.ts";
-import type { AppCache, CacheLoadContext } from "../contracts/cache.ts";
+import type { AppCache } from "../contracts/cache.ts";
 import type { JsonValue } from "../contracts/schema.ts";
 import { NetworkRefused, networkRefusalStatus } from "../contracts/network.ts";
 import { ProviderError } from "../contracts/provider-error.ts";
@@ -28,7 +26,9 @@ import {
   SkillFilePath,
   SkillLoadFailed,
   SkillServiceName,
+  githubSkillLoadLimits,
   skillLoadLimits,
+  type GitHubSkillOmission,
   type GitHubSkillsOptions,
   type SkillCacheOptions,
   type WellKnownSkillsOptions,
@@ -110,12 +110,25 @@ interface ReadRequest {
   readonly refused?: (refused: NetworkRefused) => SkillLoadFailed | NetworkRefused;
 }
 
+class GitHubFileOmitted extends Data.TaggedError("GitHubFileOmitted")<{
+  readonly reason: "encoding" | "limit";
+}> {}
+
 /** One loader invocation owns its byte budget and all of its network requests. */
-export const reader = (transport: SkillTransport) =>
+export const reader = (
+  transport: SkillTransport,
+  transferBytes: number = skillLoadLimits.totalBytes,
+) =>
   Effect.gen(function* () {
     const budget = yield* Ref.make(0);
-    /** Fetch one response body within the per-file and per-load byte limits. */
-    const fetchBytes = (url: string, request: ReadRequest & { readonly body?: Uint8Array } = {}) =>
+    const fetchBody = <A, E>(
+      url: string,
+      request: ReadRequest & { readonly body?: Uint8Array },
+      read: (
+        stream: Stream.Stream<Uint8Array, SkillLoadFailed>,
+        length: string | undefined,
+      ) => Effect.Effect<A, E>,
+    ) =>
       Effect.gen(function* () {
         const parsed = yield* Effect.try({
           try: () => new URL(url),
@@ -144,41 +157,53 @@ export const reader = (transport: SkillTransport) =>
                 body: HttpBody.uint8Array(request.body, request.headers?.["Content-Type"]),
               })
         ).pipe(
-          // `ctx.fetch` rejects with a network refusal; any other failed request got no answer.
           Effect.mapError((error) =>
             Schema.is(NetworkRefused)(error.cause) ? refusal(error.cause) : failed("request"),
           ),
         );
-        // A response marked as a network refusal fails as one, whatever its status.
         yield* failOnNetworkRefusal(response).pipe(Effect.mapError(refusal));
         if (response.status < 200 || response.status >= 300)
           return yield* rejected(response.status, response.headers);
-        const chunks: Uint8Array[] = [];
-        let size = 0;
-        yield* response.stream.pipe(
+        const stream = response.stream.pipe(
           Stream.mapError(() => failed("request")),
-          Stream.runForEach((chunk) =>
-            Effect.gen(function* () {
-              size += chunk.byteLength;
-              const total = yield* Ref.updateAndGet(budget, (total) => total + chunk.byteLength);
-              if (size > skillLoadLimits.fileBytes || total > skillLoadLimits.totalBytes)
-                return yield* failed("limit");
-              chunks.push(chunk);
-            }),
+          Stream.tap((chunk) =>
+            Ref.updateAndGet(budget, (total) => total + chunk.byteLength).pipe(
+              Effect.flatMap((total) =>
+                total > transferBytes ? Effect.fail(failed("limit")) : Effect.void,
+              ),
+            ),
           ),
         );
-        const result = new Uint8Array(size);
-        let offset = 0;
-        for (const chunk of chunks) {
-          result.set(chunk, offset);
-          offset += chunk.byteLength;
-        }
-        return result;
+        return yield* read(stream, response.headers["content-length"]);
       }).pipe(
         Effect.scoped,
         Effect.provide(FetchHttpClient.layer),
         Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
         Effect.provideService(FetchHttpClient.Fetch, transport.fetch ?? globalThis.fetch),
+      );
+    /** Fetch one response body within the per-file and per-load byte limits. */
+    const fetchBytes = (url: string, request: ReadRequest & { readonly body?: Uint8Array } = {}) =>
+      fetchBody(url, request, (stream) =>
+        Effect.gen(function* () {
+          const chunks: Uint8Array[] = [];
+          let size = 0;
+          yield* stream.pipe(
+            Stream.runForEach((chunk) =>
+              Effect.gen(function* () {
+                size += chunk.byteLength;
+                if (size > skillLoadLimits.fileBytes) return yield* failed("limit");
+                chunks.push(chunk);
+              }),
+            ),
+          );
+          const result = new Uint8Array(size);
+          let offset = 0;
+          for (const chunk of chunks) {
+            result.set(chunk, offset);
+            offset += chunk.byteLength;
+          }
+          return result;
+        }),
       );
     const read = (url: string, request: ReadRequest = {}) =>
       fetchBytes(url, request).pipe(
@@ -189,9 +214,40 @@ export const reader = (transport: SkillTransport) =>
           }),
         ),
       );
+    const readGitHubFile = (url: string, request: ReadRequest) =>
+      fetchBody(url, request, (stream, length) =>
+        Effect.gen(function* () {
+          if (Number(length) > skillLoadLimits.fileBytes)
+            return yield* new GitHubFileOmitted({ reason: "limit" });
+          const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+          const parts: string[] = [];
+          let bytes = 0;
+          const decode = (chunk?: Uint8Array) =>
+            Effect.try({
+              try: () => {
+                const text = decoder.decode(chunk, { stream: chunk !== undefined });
+                if (text.includes("\0")) throw new Error("File contains a NUL character");
+                return text;
+              },
+              catch: () => new GitHubFileOmitted({ reason: "encoding" }),
+            });
+          yield* stream.pipe(
+            Stream.runForEach((chunk) =>
+              Effect.gen(function* () {
+                bytes += chunk.byteLength;
+                if (bytes > skillLoadLimits.fileBytes)
+                  return yield* new GitHubFileOmitted({ reason: "limit" });
+                parts.push(yield* decode(chunk));
+              }),
+            ),
+          );
+          parts.push(yield* decode());
+          return { content: parts.join(""), bytes };
+        }),
+      );
     const json = (url: string) =>
       read(url).pipe(Effect.flatMap((text) => parse(Schema.fromJsonString(Schema.Unknown), text)));
-    return { fetchBytes, read, json };
+    return { fetchBytes, read, readGitHubFile, json };
   });
 
 type Remote = Effect.Success<ReturnType<typeof reader>>;
@@ -216,7 +272,6 @@ const githubHosts = ["github.com", "raw.githubusercontent.com"] as const;
  * replaced with the value only on requests to the provider's hosts.
  */
 const githubRequests = (remote: Remote, repo: string, token: string | undefined) => {
-  // The loader names the host it requested, which the app's fetch may have redirected.
   const refused = (host: string) => (refusal: NetworkRefused) =>
     refusal.refusal.reason === "credential_host"
       ? new SkillLoadFailed({
@@ -237,7 +292,7 @@ const githubRequests = (remote: Remote, repo: string, token: string | undefined)
       refused: refused(githubHosts[0]),
     });
   const file = (commit: string, path: string) =>
-    remote.read(pathUrl(`https://${githubHosts[1]}/${repo}/${commit}/`, path), {
+    remote.readGitHubFile(pathUrl(`https://${githubHosts[1]}/${repo}/${commit}/`, path), {
       ...(token === undefined ? {} : { headers: { Authorization: `token ${token}` } }),
       refused: refused(githubHosts[1]),
     });
@@ -257,9 +312,6 @@ const resolveCommit = (github: GitHub, ref: string | undefined) =>
     const response = yield* github.upload(lsRefsRequest(names)).pipe(
       Effect.mapError((error) => {
         if (!Schema.is(SkillLoadFailed)(error) || error.reason !== "request") return error;
-        // Without credentials GitHub asks for them when a repository is missing or private. The
-        // status reached the app's code, which may have replaced the fetch, so the repository is
-        // not claimed missing.
         if (!github.authenticated && (error.status === 404 || error.status === 401))
           return new SkillLoadFailed({
             reason: "source",
@@ -267,8 +319,6 @@ const resolveCommit = (github: GitHub, ref: string | undefined) =>
             status: error.status,
             missing: "repository",
           });
-        // With them, GitHub answers 404 for a repository the token cannot read as for one that
-        // does not exist, and the token is Executor's to send, so neither is claimed.
         if (github.authenticated && error.status === 404)
           return new SkillLoadFailed({
             reason: "request",
@@ -280,7 +330,6 @@ const resolveCommit = (github: GitHub, ref: string | undefined) =>
     );
     const refs = yield* git(() => parseLsRefs(response));
     const commit = names.map((name) => refs.get(name)).find((sha) => sha !== undefined);
-    // The refs read from the repository include none with this name.
     if (commit === undefined)
       return yield* new SkillLoadFailed({
         reason: "source",
@@ -306,20 +355,17 @@ const listFiles = (github: GitHub, commit: string, path: string | undefined) =>
  * Resolve a ref once, then fetch all skill files from that exact commit. No request uses the
  * REST API, whose unauthenticated budget is shared by every client on the same IP address.
  */
-const SkillDirectories = Schema.Array(
-  Schema.Struct({
-    directory: Schema.String,
-    files: Schema.Array(Schema.Struct({ path: Schema.String, mode: Schema.String })),
-  }),
-);
-type SkillDirectories = typeof SkillDirectories.Type;
+const SkillDirectory = Schema.Struct({
+  name: Schema.String,
+  files: Schema.Array(Schema.Struct({ path: Schema.String, mode: Schema.String })),
+});
 
 /** Group the files at a commit by skill directory, within the file limit. */
 const skillDirectories = (
   github: GitHub,
   commit: string,
   path: string | undefined,
-): Effect.Effect<SkillDirectories, SkillLoadFailed | NetworkRefused> =>
+): Effect.Effect<readonly (typeof SkillDirectory.Type)[], SkillLoadFailed | NetworkRefused> =>
   Effect.gen(function* () {
     const files = yield* listFiles(github, commit, path);
     const documents = files.filter(
@@ -327,57 +373,46 @@ const skillDirectories = (
     );
     const directories = documents.map((document) => {
       const directory = document.path.slice(0, -"SKILL.md".length);
-      return { directory, files: files.filter((file) => file.path.startsWith(directory)) };
+      return { name: directory, files: files.filter((file) => file.path.startsWith(directory)) };
     });
-    if (directories.reduce((count, item) => count + item.files.length, 0) > skillLoadLimits.files)
+    if (
+      directories.reduce((count, item) => count + item.files.length, 0) >
+      githubSkillLoadLimits.files
+    )
       return yield* failed("limit");
     return directories;
   });
 
-/**
- * Reuse a commit's skill file list from the app cache. The list is small and never changes for a
- * commit, so the entry stays fresh for the longest retention the cache allows.
- */
+const cacheFailure = (error: unknown) =>
+  loaderFailure(
+    error,
+    () =>
+      new SkillLoadFailed({
+        reason: "request",
+        message: "Executor could not read or update the app cache for skills.",
+      }),
+  );
+
+/** A commit's immutable file list can itself span multiple cache entries. */
 const cachedSkillDirectories = (
   cache: AppCache,
-  transport: SkillTransport,
+  github: GitHub,
   options: GitHubSkillsOptions,
   commit: string,
 ) =>
-  fromPromise(
-    method(cache, "get"),
-    "cache",
-  )<typeof SkillDirectories.Type>({
-    key: ["apps/githubSkills/directories", 1, options.repo, commit, options.path ?? null],
-    schema: wrap(SkillDirectories, false),
+  catalogCache({
+    cache,
+    prefix: ["apps/githubSkills/directories", 2, options.repo, commit, options.path ?? null],
     freshFor: "7 days",
-    // Executor's own loader: the app's cache runs it natively, so only its requests are upstream.
-    load: toPromise(
-      (context: CacheLoadContext) =>
-        // Keep the author's fetch and this read's token, as every other request in it does.
-        reader({ fetch: transport.fetch, signal: context.signal }).pipe(
-          Effect.flatMap((remote) =>
-            skillDirectories(
-              githubRequests(remote, options.repo, options.token),
-              commit,
-              options.path,
-            ),
-          ),
-        ),
-      // A cache may call the loader as a Promise; its own signal cancels that load.
-      (context) => context.signal,
-    ),
+    staleFor: 0,
+    chunked: true,
+    schema: SkillDirectory,
+    summary: { schema: Schema.String, of: ({ name }) => name },
+    load: () =>
+      skillDirectories(github, commit, options.path).pipe(Effect.map((tools) => ({ tools }))),
   }).pipe(
-    Effect.mapError((error) =>
-      loaderFailure(
-        error,
-        () =>
-          new SkillLoadFailed({
-            reason: "request",
-            message: "Executor could not read or update the app cache for skills.",
-          }),
-      ),
-    ),
+    Effect.flatMap((catalog) => catalog.list()),
+    Effect.mapError(cacheFailure),
   );
 
 /**
@@ -405,7 +440,7 @@ const checked = <A, E>(request: Effect.Effect<A, E>) =>
   );
 
 /**
- * Keep a loaded catalog in the app cache, paged like an MCP tool catalog. Past `freshFor` it is
+ * Keep a loaded catalog in chunks that fit the app cache. Past `freshFor` it is
  * never served unchecked: the read awaits one request for the source's publication and loads the
  * source again only when that changed, so a read never answers with a catalog that a background
  * refresh replaces moments later. A failed check fails the read; the kept catalog stays for the
@@ -427,15 +462,27 @@ const cachedCatalog = (
         ...(options.staleFor === undefined ? {} : { staleFor: options.staleFor }),
         stale: "revalidate",
         prefix,
+        chunked: true,
         schema: AppSkillSource,
         summary: { schema: AppSkillMetadata, of: ({ files: _files, ...metadata }) => metadata },
         load: (context, kept) =>
           Effect.gen(function* () {
-            const source = yield* context === undefined
-              ? publication(options, options.cache)
-              : publication({ fetch: options.fetch, signal: context.signal }, context.cache);
+            const [checkedSource, keptCatalog] = yield* Effect.all(
+              [
+                Effect.result(
+                  context === undefined
+                    ? publication(options, options.cache)
+                    : publication({ fetch: options.fetch, signal: context.signal }, context.cache),
+                ),
+                Effect.result(kept ?? Effect.succeed(undefined)),
+              ],
+              { concurrency: "unbounded" },
+            );
+            if (Result.isFailure(checkedSource)) return yield* Effect.fail(checkedSource.failure);
+            const source = checkedSource.success;
             if (source.id === undefined) return { tools: yield* source.load };
-            const previous = kept === undefined ? undefined : yield* kept;
+            if (Result.isFailure(keptCatalog)) return yield* Effect.fail(keptCatalog.failure);
+            const previous = keptCatalog.success;
             const tools =
               previous?.header?.["publication"] === source.id
                 ? yield* previous.tools
@@ -444,16 +491,7 @@ const cachedCatalog = (
           }),
       }).pipe(
         Effect.flatMap((catalog) => catalog.list()),
-        Effect.mapError((error) =>
-          loaderFailure(
-            error,
-            () =>
-              new SkillLoadFailed({
-                reason: "request",
-                message: "Executor could not read or update the app cache for skills.",
-              }),
-          ),
-        ),
+        Effect.mapError(cacheFailure),
       );
 
 /** A token is a header value: visible ASCII, as GitHub tokens and Executor's handles are. */
@@ -524,11 +562,15 @@ const githubPublication = (
   cache: AppCache | undefined,
 ) =>
   Effect.gen(function* () {
-    const github = githubRequests(yield* reader(transport), options.repo, options.token);
+    const github = githubRequests(
+      yield* reader(transport, githubSkillLoadLimits.transferBytes),
+      options.repo,
+      options.token,
+    );
     const commit = yield* checked(resolveCommit(github, options.ref));
     return {
       id: commit,
-      load: githubCatalog(options, github, commit, transport, cache),
+      load: githubCatalog(options, github, commit, cache),
     } satisfies Publication;
   });
 
@@ -536,37 +578,93 @@ const githubCatalog = (
   options: GitHubSkillsOptions,
   github: GitHub,
   commit: string,
-  transport: SkillTransport,
   cache: AppCache | undefined,
 ) =>
   Effect.gen(function* () {
     const resources = yield* cache === undefined
       ? skillDirectories(github, commit, options.path)
-      : cachedSkillDirectories(cache, transport, options, commit);
+      : cachedSkillDirectories(cache, github, options, commit);
+    const budget = yield* Ref.make(0);
+    const omissions: GitHubSkillOmission[] = [];
     const skills = yield* Effect.forEach(
       resources,
-      ({ directory, files }) =>
+      ({ name: directory, files }) =>
         Effect.gen(function* () {
+          const documentPath = `${directory}SKILL.md`;
+          const fetchFile = ({ path, mode }: (typeof files)[number]) =>
+            Effect.gen(function* () {
+              const relative = path.slice(directory.length);
+              if (!resourcePath(path) || !resourcePath(relative) || mode === "120000")
+                return yield* failed("source");
+              return { path: relative, ...(yield* github.file(commit, path)) };
+            }).pipe(
+              Effect.catchTag("GitHubFileOmitted", ({ reason }) =>
+                Effect.sync(() => {
+                  omissions.push({ path, reason });
+                  return undefined;
+                }),
+              ),
+            );
+          const retain = ({
+            path,
+            content,
+            bytes,
+          }: {
+            path: string;
+            content: string;
+            bytes: number;
+          }) =>
+            Effect.gen(function* () {
+              const total = yield* Ref.updateAndGet(budget, (total) => total + bytes);
+              if (total > skillLoadLimits.totalBytes) return yield* failed("limit");
+              return { path, content };
+            });
+          const documentFile = files.find((file) => file.path === documentPath);
+          if (documentFile === undefined) return yield* failed("document");
+          const document = yield* fetchFile(documentFile);
+          if (document === undefined) return undefined;
+          const name = directory.slice(0, -1).split("/").at(-1);
+          const parsed = yield* Effect.result(
+            skillFromFiles(
+              [document],
+              directory === "" || name === undefined
+                ? {}
+                : { name, directory: directory.slice(0, -1) },
+            ),
+          );
+          if (Result.isFailure(parsed)) {
+            omissions.push({
+              path: documentPath,
+              reason: "document",
+              detail: parsed.failure.reason,
+            });
+            return undefined;
+          }
+          const keptDocument = yield* retain(document);
           const sources = yield* Effect.forEach(
             files,
             (file) =>
-              Effect.gen(function* () {
-                const path = file.path.slice(directory.length);
-                if (!resourcePath(file.path) || !resourcePath(path) || file.mode === "120000")
-                  return yield* failed("source");
-                return { path, content: yield* github.file(commit, file.path) };
-              }),
+              file.path === documentPath
+                ? Effect.succeed(keptDocument)
+                : fetchFile(file).pipe(
+                    Effect.flatMap((read) =>
+                      read === undefined ? Effect.succeed(undefined) : retain(read),
+                    ),
+                  ),
             { concurrency: skillLoadLimits.concurrency },
           );
-          const name = directory.slice(0, -1).split("/").at(-1);
-          return yield* skillFromFiles(
-            sources,
-            directory === "" || name === undefined ? {} : { name },
-          ).pipe(Effect.mapError(() => failed("document")));
+          return { ...parsed.success, files: sources.filter((source) => source !== undefined) };
         }),
       { concurrency: 1 },
     );
-    return yield* parse(AppSkills, skills);
+    for (const omission of omissions) options.onOmission?.(omission);
+    const available = skills.filter((skill) => skill !== undefined);
+    if (available.length === 0 && omissions[0] !== undefined)
+      return yield* new SkillLoadFailed({
+        reason: omissions[0].reason,
+        message: `None of the GitHub skill documents could be loaded. First omitted document: ${JSON.stringify(omissions[0].path).slice(0, 200)} (${omissions[0].reason === "document" ? omissions[0].detail : omissions[0].reason}).`,
+      });
+    return yield* parse(AppSkills, available);
   });
 
 const Index = Schema.Struct({

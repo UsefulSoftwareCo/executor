@@ -1,4 +1,3 @@
-/** App-origin sessions read Better Auth's tables without the dashboard's sign-in stack. */
 import { HostedAppSessions } from "@executor-js/hosted-server/app-ui";
 import { createLogger } from "@better-auth/core/env";
 import { generateId } from "@better-auth/core/utils/id";
@@ -7,37 +6,42 @@ import { createInternalAdapter } from "better-auth/db";
 import { getAdapter } from "better-auth/db/adapter";
 import { Effect, Layer } from "effect";
 import { AuthDatabase, appSessionsPerCall, boundAuthAdapter } from "./auth-database.ts";
+import { organizationTables } from "./organization-tables.ts";
 
-/**
- * The organization plugin's columns that app sessions and MCP grant checks read. The
- * dashboard's plugin owns these tables and their migrations; its endpoints are not loaded here.
- */
-export const organizationTables = {
-  id: "organization",
+const grantTable = {
+  id: "mcp-grant",
   schema: {
-    organization: { fields: { slug: { type: "string" } } },
-    member: {
+    mcpGrant: {
       fields: {
-        organizationId: { type: "string" },
         userId: { type: "string" },
-        role: { type: "string" },
+        clientId: { type: "string" },
+        resource: { type: "string" },
+        policy: { type: "string" },
+        revoked: { type: "boolean" },
+        connection: { type: "string", required: false },
+      },
+    },
+    oauthClient: {
+      fields: {
+        clientId: { type: "string" },
+        clientDiscoveryId: { type: "string", required: false },
+        disabled: { type: "boolean", required: false },
       },
     },
   },
 } satisfies BetterAuthPlugin;
 
-/**
- * App pages only keep verification records and read sessions, members and
- * organizations. The dashboard's full Better Auth instance writes the same rows:
- * neither configures verification storage, secondary storage, ID generation or
- * verification hooks, so both adapters read and consume them identically.
- */
+const impersonationColumn = {
+  id: "admin-impersonation",
+  schema: { session: { fields: { impersonatedBy: { type: "string", required: false } } } },
+} satisfies BetterAuthPlugin;
+
 export const cloudAppSessions = Effect.gen(function* () {
   const database = yield* AuthDatabase;
   const options = {
     database: database.options,
-    plugins: [organizationTables],
-    // As in the dashboard: the deployment migration validates the schema, not requests.
+    plugins: [organizationTables, grantTable, impersonationColumn],
+    verification: { disableCleanup: true },
     advanced: { database: { validateSchema: false } },
   } satisfies BetterAuthOptions;
   const makeStore = async () => {
@@ -52,8 +56,6 @@ export const cloudAppSessions = Effect.gen(function* () {
       }),
     };
   };
-  // One adapter per isolate, like the dashboard's Better Auth instance. It holds no
-  // connection: every call binds the calling invocation's pool through `database`.
   let store: Awaited<ReturnType<typeof makeStore>> | undefined;
   return Layer.succeed(
     HostedAppSessions,

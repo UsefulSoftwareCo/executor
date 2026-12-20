@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/tool-runner.tsx b/packages/ui/src/implementation/dashboard/tool-runner.tsx
+index 8edd8a04eb..8ba54b1f09 100644
+--- a/packages/ui/src/implementation/dashboard/tool-runner.tsx
++++ b/packages/ui/src/implementation/dashboard/tool-runner.tsx
+@@ -352,7 +352,7 @@ export function ToolRunner<E>({
+           context={`While running tool ${tool}. Check whether it made changes before trying again.`}
+         />
+       ) : (
+-        error !== undefined && <Failure cause={error} />
++        error !== undefined && <p role="alert">Something went wrong.</p>
+       )}
+       {reference !== undefined && <CallReference reference={reference} />}
+       {review !== undefined && <ToolRunReview key={review} atoms={approval(review)} />}

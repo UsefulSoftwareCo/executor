@@ -1,0 +1,16 @@
+diff --git a/packages/sdk/src/implementation/apps.ts b/packages/sdk/src/implementation/apps.ts
+index 779f445b63..05bd9fb997 100644
+--- a/packages/sdk/src/implementation/apps.ts
++++ b/packages/sdk/src/implementation/apps.ts
+@@ -742,9 +742,10 @@ export const makeApps = (
+             orderBy: ["id", "asc"],
+           }),
+         );
+-        return yield* Effect.forEach(rows, ({ deployment: version, ...app }) =>
++        const projected = yield* Effect.forEach(rows, ({ deployment: version, ...app }) =>
+           projectedApp({ app, version }),
+         );
++        return projected.filter((app) => app.activeVersion !== null);
+       }).pipe(Effect.withSpan("sdk.apps.list")),
+     rename: (input: Parameters<Executor["apps"]["rename"]>[0]) =>
+       transaction(db, (tx) =>

@@ -1,0 +1,16 @@
+diff --git a/packages/dashboard-start/src/implementation/route-drawn.ts b/packages/dashboard-start/src/implementation/route-drawn.ts
+index 3df22b49d4..677c1e12a8 100644
+--- a/packages/dashboard-start/src/implementation/route-drawn.ts
++++ b/packages/dashboard-start/src/implementation/route-drawn.ts
+@@ -16,11 +16,9 @@ const markedViews = new WeakSet<RouteView>();
+ const markedFor = new WeakMap<RouteView, Map<string | undefined, RouteView>>();
+ 
+ const drawn = (View: RouteView, routeId: string | undefined): RouteView => {
+-  if (markedViews.has(View)) return View;
+   const byRoute = markedFor.get(View) ?? new Map<string | undefined, RouteView>();
+   markedFor.set(View, byRoute);
+   const known = byRoute.get(routeId);
+-  if (known !== undefined) return known;
+   const Marked = (props: Record<string, unknown>) =>
+     createElement(Fragment, null, createElement(View, props), createElement(Drawn, { routeId }));
+   const marked =

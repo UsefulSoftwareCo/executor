@@ -6,7 +6,7 @@ import { AppCodeId, type AppId, type OwnerId, type StorageError } from "./shared
 import type { AppNotFound } from "./apps.ts";
 
 /**
- * Canonical relative POSIX path inside a deployment: no absolute paths,
+ * Canonical relative POSIX path inside a version: no absolute paths,
  * backslashes, NUL bytes, or empty/`.`/`..` segments. Plain refined
  * strings — callers need not brand every path.
  */
@@ -25,6 +25,37 @@ export const SourceFilePath = Schema.String.pipe(
 
 export type SourceFilePath = typeof SourceFilePath.Type;
 
+const reservedNames = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?$/iu;
+// eslint-disable-next-line no-control-regex
+const refusedCharacters = /[<>:"|?*\u0000-\u001f]/u;
+const componentBytes = 255;
+
+/**
+ * The first reason a set of source paths cannot be written as written on every disk a host may
+ * use, or undefined when all can: two paths that differ only in case or Unicode normalization (one
+ * file on a case-insensitive Windows or macOS volume), a component longer than 255 bytes, or a
+ * character or name Windows refuses. Checked before anything is written.
+ */
+export const unportablePath = (paths: ReadonlyArray<string>): string | undefined => {
+  const seen = new Map<string, string>();
+  for (const path of paths) {
+    for (const component of path.split("/")) {
+      if (new TextEncoder().encode(component).length > componentBytes)
+        return `${JSON.stringify(path)} has a name longer than ${componentBytes} bytes, which a disk cannot hold.`;
+      if (refusedCharacters.test(component))
+        return `${JSON.stringify(path)} has a character Windows refuses in a file name (< > : " | ? * or a control character).`;
+      if (reservedNames.test(component) || /[. ]$/u.test(component))
+        return `${JSON.stringify(path)} has a name Windows refuses (a device name like CON or NUL, or one ending in a dot or a space).`;
+    }
+    const folded = path.normalize("NFC").toLowerCase();
+    const other = seen.get(folded);
+    if (other !== undefined && other !== path)
+      return `${JSON.stringify(other)} and ${JSON.stringify(path)} differ only in case or Unicode form, so they are one file on a case-insensitive disk.`;
+    seen.set(folded, path);
+  }
+  return undefined;
+};
+
 /**
  * Browser files served as they are, at the app page's origin. They are the only source that may
  * hold bytes that are not UTF-8 text: the host never compiles, evaluates or reads them, and builds
@@ -33,6 +64,43 @@ export type SourceFilePath = typeof SourceFilePath.Type;
 export const publicSourcePrefix = "ui/public/";
 /** Whether a source path is a public file under `ui/public/`. */
 export const isPublicSourcePath = (path: string) => path.startsWith(publicSourcePrefix);
+/**
+ * A page built before the deploy: Vite's output for `ui/`, served as it is by an app built with
+ * apps 2 or later. Like `ui/public/`, never compiled, evaluated or loaded by a build. In an app of
+ * today's format it is ordinary code.
+ */
+export const builtPageSourcePrefix = "ui/dist/";
+/** The `apps` major version from which an app is in the new format. */
+export const NEW_FORMAT_MAJOR = 2;
+const AppManifest = Schema.fromJsonString(
+  Schema.Struct({ dependencies: Schema.optional(Schema.Record(Schema.String, Schema.String)) }),
+);
+/** The major version of `apps` a `package.json`'s dependencies name, if any. */
+export const appsMajorOfManifest = (manifest: string | undefined): number | undefined => {
+  if (manifest === undefined) return undefined;
+  const parsed = Schema.decodeUnknownOption(AppManifest)(manifest);
+  if (parsed._tag === "None") return undefined;
+  const range = parsed.value.dependencies?.apps;
+  const major = range === undefined ? undefined : /^[\^~>=v\s]*(\d+)/u.exec(range)?.[1];
+  return major === undefined ? undefined : Number(major);
+};
+/** The major version of `apps` a source's root `package.json` names, if any. */
+export const appsMajorOfSource = (
+  files: ReadonlyArray<{ readonly path: string; readonly content?: string }>,
+): number | undefined => {
+  const manifest = files.find((file) => file.path === "package.json");
+  return appsMajorOfManifest(
+    manifest === undefined || !("content" in manifest) ? undefined : manifest.content,
+  );
+};
+/** Whether an `apps` major version makes an app new-format. */
+export const isNewFormatMajor = (major: number | undefined) => (major ?? 0) >= NEW_FORMAT_MAJOR;
+/**
+ * Whether a source path is served as it is, so it may hold bytes: `ui/public/` in every app, and
+ * `ui/dist/` in a new-format one.
+ */
+export const isServedAsIsPath = (newFormat: boolean, path: string) =>
+  isPublicSourcePath(path) || (newFormat && path.startsWith(builtPageSourcePrefix));
 
 /** A Git blob's object ID: the SHA-1 of `blob <size>\0` and its bytes. */
 export const GitObjectId = Schema.String.check(Schema.isPattern(/^[a-f0-9]{40}$/u)).annotate({
@@ -83,7 +151,7 @@ export const isTextFile = (file: SourceFile): file is SourceTextFile =>
   !("object" in file) && !("encoding" in file);
 
 /**
- * A deployment's complete source: at least one file, unique paths, and a
+ * A version's complete source: at least one file, unique paths, and a
  * root `index.ts` entrypoint. `package.json` is optional — the host
  * supplies `apps`, and extra dependencies may come from an
  * optional `package.json`. MCP/OpenAPI/GraphQL importers
@@ -99,7 +167,10 @@ export const SourceFiles = Schema.NonEmptyArray(SourceFile).pipe(
       files.some((f) => f.path === "index.ts") ? true : "expected a root index.ts",
     ),
     Schema.makeFilter((files: ReadonlyArray<SourceFile>) => {
-      const misplaced = files.find((file) => !isTextFile(file) && !isPublicSourcePath(file.path));
+      const newFormat = isNewFormatMajor(appsMajorOfSource(files));
+      const misplaced = files.find(
+        (file) => !isTextFile(file) && !isServedAsIsPath(newFormat, file.path),
+      );
       return misplaced === undefined
         ? true
         : `expected ${misplaced.path} to be UTF-8 text: only files under ${publicSourcePrefix} may be binary or stored`;
@@ -133,7 +204,6 @@ export const splitSource = (files: SourceFiles) => {
   const served: SourceFile[] = [];
   for (const file of files) {
     if (isPublicSourcePath(file.path)) served.push(file);
-    // SourceFiles admits only text outside ui/public/.
     else if (isTextFile(file)) code.push(file);
   }
   return { code, public: served };
@@ -297,7 +367,6 @@ export type SourcePathNotUnicode = typeof SourcePathNotUnicode.Type;
  * valid Unicode, or a file's path that is also a folder of another file.
  */
 export const sourcePathsFit = (files: ReadonlyArray<SourceFile>) => {
-  // With the `u` flag, a surrogate pair is one code point, so this matches only a lone surrogate.
   const lone = files.find((file) => /\p{Cs}/u.test(file.path));
   if (lone !== undefined) return Effect.fail(new SourcePathNotUnicode({ path: lone.path }));
   const paths = new Set(files.map((file) => file.path));
@@ -348,7 +417,6 @@ export const removedPaths = (
   const kept = new Set(files.map((file) => file.path));
   const removed = [...previous].filter((path) => !kept.has(path)).sort();
   const paths: string[] = [];
-  // Measure the JSON the list is sent as, where an escaped character can take six bytes.
   let bytes = "[]".length;
   for (const path of removed.slice(0, removalLimits.paths)) {
     bytes += new TextEncoder().encode(JSON.stringify(path)).length + (paths.length > 0 ? 1 : 0);
@@ -358,7 +426,7 @@ export const removedPaths = (
   return { count: removed.length, paths };
 };
 
-/** Hosts must retain successful writes while any deployment or release references them. */
+/** Hosts must retain successful writes while any version or release references them. */
 export interface AppSourceStorage {
   /** Pin one commit's files under a protected branch. Stored files are blobs of `basis`. */
   readonly retain: (
@@ -395,12 +463,13 @@ export const Branch = Schema.String.check(
  * read lists by their blob (`SourceStoredFile`) are not held and do not count here.
  */
 export const sourceLimits = { files: 4096, bytes: 16 * 1024 * 1024 } as const;
+export { compiledFileLimit } from "./compiled-file.ts";
 /**
  * Public files under `ui/public/`, which builds never load and deploys copy one at a time:
  *
  * - `fileBytes`: Cloudflare Artifacts, which stores hosted app source, refuses a file over 32 MB.
  * - `bytes`: an Artifacts repository holds at most 1 GB, so no commit's files can exceed it.
- * - `files`: each deployment lists its public files in one object read when they are served, and
+ * - `files`: each version lists its public files in one object read when they are served, and
  *   each file is a few storage operations at deploy; 10,000 keeps both small.
  */
 export const publicFileLimits = {
@@ -435,9 +504,9 @@ export const GitCommit = Schema.Struct({
 export type GitCommit = typeof GitCommit.Type;
 /**
  * Bounded source: code and inline public bytes within `sourceLimits`, public files within
- * `publicFileLimits`. Generated dependency paths are legal in retained deployment snapshots.
+ * `publicFileLimits`. Generated dependency paths are legal in retained version snapshots.
  */
-export const sourceFiles = <F extends ReadonlyArray<SourceFile>>(files: F) => {
+const fitsLimits = (files: ReadonlyArray<SourceFile>, newFormat: boolean) => {
   let codeFiles = 0;
   let held = 0;
   let publicFiles = 0;
@@ -446,16 +515,22 @@ export const sourceFiles = <F extends ReadonlyArray<SourceFile>>(files: F) => {
   for (const file of files) {
     const size = sourceFileBytes(file);
     if (!("object" in file)) held += size;
-    if (isPublicSourcePath(file.path)) {
+    if (isServedAsIsPath(newFormat, file.path)) {
       publicFiles += 1;
       publicBytes += size;
       largest = Math.max(largest, size);
     } else codeFiles += 1;
   }
-  return sourceFits(codeFiles, held) && publicFits(publicFiles, publicBytes, largest)
+  return sourceFits(codeFiles, held) && publicFits(publicFiles, publicBytes, largest);
+};
+
+/** Whether files fit the limits as today's rule counts them: only `ui/public/` holds public files. */
+export const fitsTodaysLimits = (files: ReadonlyArray<SourceFile>) => fitsLimits(files, false);
+
+export const sourceFiles = <F extends ReadonlyArray<SourceFile>>(files: F) =>
+  fitsLimits(files, isNewFormatMajor(appsMajorOfSource(files)))
     ? Effect.succeed(files)
     : Effect.fail(new SourceError({ reason: "limit" }));
-};
 
 /**
  * A public file's bytes from outside the repository, written into it by a save: a copy's files

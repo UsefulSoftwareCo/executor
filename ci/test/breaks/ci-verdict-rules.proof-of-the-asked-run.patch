@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/verdict.ts b/ci/src/contracts/verdict.ts
+index d682f71cd9..4737ec2132 100644
+--- a/ci/src/contracts/verdict.ts
++++ b/ci/src/contracts/verdict.ts
+@@ -188,7 +188,7 @@ export const ofAskedRun = (facts: VerdictFacts): VerdictFacts => {
+           const target = runIdOf(status.targetUrl);
+           if (target !== undefined) return target === runId;
+           const bundle = bundleOf(status.targetUrl);
+-          return bundle !== undefined && !facts.otherBundles.includes(bundle.viewer);
++          return bundle !== undefined;
+         });
+   return { ...facts, runs, gate, proof };
+ };

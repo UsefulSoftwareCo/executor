@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/contracts/tool-calls.ts b/apps/hosted/web/src/contracts/tool-calls.ts
+index 5a5867917f..29f173c6b5 100644
+--- a/apps/hosted/web/src/contracts/tool-calls.ts
++++ b/apps/hosted/web/src/contracts/tool-calls.ts
+@@ -28,7 +28,7 @@ export const toolCallPageAtom = Atom.family((key: ToolCallPageKey) => {
+   const query: ToolCallQuery = {
+     range: key.range,
+     member: key.member,
+-    app: key.app,
++    app: undefined,
+     status: key.status,
+     agent: key.agent,
+     connection: key.connection,

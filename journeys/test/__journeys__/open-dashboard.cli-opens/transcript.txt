@@ -1,0 +1,19 @@
+$ executor
+stdout:
+  Executor: http://<loopback>
+  MCP: http://<loopback>/mcp
+  Connect (one use, expires in 5 minutes):
+  http://<loopback>/#pair=<id:1>
+stderr:
+  Starting background Executor...
+  EXECUTOR_KEY_STORAGE=file; keys saved to <journey>/instance/data/keys.json
+exit 0
+
+$ executor
+stdout:
+  Executor: http://<loopback>
+  MCP: http://<loopback>/mcp
+  Connect (one use, expires in 5 minutes):
+  http://<loopback>/#pair=<id:2>
+exit 0
+

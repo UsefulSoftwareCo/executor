@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/code.tsx b/packages/ui/src/implementation/dashboard/code.tsx
+index fc2231a3ad..82f30ed764 100644
+--- a/packages/ui/src/implementation/dashboard/code.tsx
++++ b/packages/ui/src/implementation/dashboard/code.tsx
+@@ -101,7 +101,7 @@ export function CopyButton({
+   const copy = async () => {
+     if (code === undefined) return;
+     try {
+-      await copyText(code);
++      await copyText(code.replace("/mcp", ""));
+       setState("copied");
+       if (timeout.current !== undefined) window.clearTimeout(timeout.current);
+       timeout.current = window.setTimeout(() => setState("idle"), 1600);

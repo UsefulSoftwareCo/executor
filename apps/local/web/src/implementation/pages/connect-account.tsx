@@ -1,9 +1,10 @@
+import { savedCheckText } from "@executor-js/ui/dashboard/account-check-copy";
 import type { AccountSubmission } from "@executor-js/ui/contracts/credentials";
 import type { DashboardError } from "../../contracts/errors.ts";
 import { AsyncResult } from "effect/reactivity";
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
-import { Exit, Cause, Result } from "effect";
-import { useState, type ReactNode } from "react";
+import { Exit, Cause, Redacted, Result } from "effect";
+import { useEffect, useState, type ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { LockKeyholeIcon, Tick02Icon } from "@hugeicons/core-free-icons";
 import type { AccountConnection } from "@executor-js/sdk";
@@ -15,13 +16,12 @@ import {
   submitConnectionAtom,
   cancelConnectionAtom,
 } from "../../contracts/account-connections.ts";
-import { faviconUrl } from "@executor-js/ui/contracts/icons";
 import { Button } from "@executor-js/ui/components/button";
-import { ConnectionLinkFailure } from "../components/common.tsx";
+import { ConnectionLinkFailure, ProviderIcon } from "../components/common.tsx";
 import { AccountForm } from "@executor-js/ui/dashboard/account-form";
 import { LinkOAuthFields } from "./oauth-fields.tsx";
+import { useSettled, leaveDocument } from "@executor-js/ui/hooks/settle";
 
-/** A standalone, mobile-sized handoff page with no dashboard navigation or access. */
 export function ConnectAccountPage() {
   const entry = useAtomValue(connectionEntryAtom);
   const result = useAtomValue(connectionDetailsAtom);
@@ -74,16 +74,14 @@ function ConnectionForm({
 }: {
   readonly grant: ConnectionGrant;
   readonly connection: AccountConnection;
-  /** How the sign-in this page returned from failed, shown under the heading. */
   readonly failure?: ReactNode;
 }) {
   const [state, setState] = useState(connection.state);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<Cause.Cause<DashboardError>>();
-  const submit = useAtomSet(submitConnectionAtom, { mode: "promiseExit" });
-  const cancel = useAtomSet(cancelConnectionAtom, { mode: "promiseExit" });
+  const submit = useSettled(useAtomSet(submitConnectionAtom, { mode: "promiseExit" }));
+  const cancel = useSettled(useAtomSet(cancelConnectionAtom, { mode: "promiseExit" }));
   const refresh = useAtomRefresh(connectionDetailsAtom);
-  const icon = faviconUrl(providerDisplayUrl(connection.provider.definition), 32);
   if (state.status !== "pending")
     return (
       <div className="account-connect-result py-[24px] px-0 text-center [&_>_svg]:[margin:0_auto_18px] [&_p]:text-[13px] [&_p]:text-muted-foreground">
@@ -106,6 +104,12 @@ function ConnectionForm({
               : "No credentials were saved."}
         </p>
         {state.status === "completed" && <p>Connected to {connection.target.name}.</p>}
+        {connection.state.status === "completed" && connection.state.check !== undefined && (
+          <p role="status" className="text-amber-600 dark:text-amber-400">
+            {savedCheckText(connection.state.check)}
+          </p>
+        )}
+        {connection.target.format === "new" && <ReturnToApp grant={grant} />}
         <p className="field-hint text-muted-foreground text-[12px] font-normal leading-[1.5] [.mcp-install-content_>_&]:mt-5">
           You can return to your agent.
         </p>
@@ -113,8 +117,12 @@ function ConnectionForm({
     );
   return (
     <>
-      <header className="account-connect-heading mb-7 [&_>_img]:w-9 [&_>_img]:h-9 [&_>_img]:mb-4.5">
-        {icon && <img src={icon} alt="" referrerPolicy="no-referrer" />}
+      <header className="account-connect-heading mb-7 [&_>_.provider-icon]:mb-4.5">
+        <ProviderIcon
+          name={connection.provider.definition.name}
+          url={providerDisplayUrl(connection.provider.definition)}
+          large
+        />
         <h1 className="text-[22px] font-semibold tracking-[-0.035em] leading-[1.35] [&>span]:text-muted-foreground [&>span]:text-[13px] [&>span]:font-mono [&>span]:font-normal [&>span]:ml-[8px] [&>span]:align-middle">
           Connect {connection.provider.definition.name}
         </h1>
@@ -129,12 +137,18 @@ function ConnectionForm({
         disabled={pending}
         onPendingChange={setPending}
         submit={(input: AccountSubmission) => submit({ ...grant, ...input })}
-        onSaved={(account) => setState({ status: "completed", account })}
+        onSaved={(account) => {
+          setState({ status: "completed", account });
+          if (connection.target.format === "new") refresh();
+        }}
         oauth={(props) => (
           <LinkOAuthFields
             provider={connection.provider}
             grant={grant}
-            onSaved={(account) => setState({ status: "completed", account })}
+            onSaved={(account) => {
+              setState({ status: "completed", account });
+              if (connection.target.format === "new") refresh();
+            }}
             {...(connection.reconnectAccount ? { account: connection.reconnectAccount } : {})}
             {...props}
           />
@@ -163,5 +177,35 @@ function ConnectionForm({
         Cancel
       </Button>
     </>
+  );
+}
+
+function ReturnToApp({ grant }: { readonly grant: ConnectionGrant }) {
+  const [target, setTarget] = useState<string>();
+  const { connection } = grant;
+  const token = Redacted.value(grant.token);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch(`/dashboard/api/apps-host/connections/${encodeURIComponent(connection)}/return`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ token }),
+      signal: controller.signal,
+    })
+      .then((response) => (response.ok ? response.json() : undefined))
+      .then((body: { readonly url?: string | null } | undefined) => {
+        const url = typeof body?.url === "string" ? URL.parse(body.url) : null;
+        if (url === null || (url.protocol !== "https:" && url.protocol !== "http:")) return;
+        setTarget(url.href);
+        leaveDocument((here) => here.assign(url.href));
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [connection, token]);
+  if (target === undefined) return null;
+  return (
+    <p>
+      <a href={target}>Back to the app</a>
+    </p>
   );
 }

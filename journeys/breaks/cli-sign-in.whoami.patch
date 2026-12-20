@@ -1,0 +1,12 @@
+diff --git a/packages/app-management/src/tools-cli.ts b/packages/app-management/src/tools-cli.ts
+--- a/packages/app-management/src/tools-cli.ts
++++ b/packages/app-management/src/tools-cli.ts
+@@ -205,7 +205,7 @@
+           const known = yield* whoami(target);
+           yield* printJson({
+             ...(target.profile === undefined ? {} : { profile: target.profile }),
+-            host: target.host,
++            host: target.url,
+             mcp: target.url,
+             ...Schema.encodeSync(McpWhoami)(known),
+           });

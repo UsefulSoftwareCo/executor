@@ -1,0 +1,4 @@
+{
+  "fails": "unused",
+  "why": "Disconnecting an unused account no longer says that no app uses it."
+}

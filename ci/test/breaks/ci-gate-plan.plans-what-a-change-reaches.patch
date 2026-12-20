@@ -1,0 +1,13 @@
+diff --git a/ci/src/implementation/gate/plan.ts b/ci/src/implementation/gate/plan.ts
+index cc7f25d4ee..fb7aa87e9d 100644
+--- a/ci/src/implementation/gate/plan.ts
++++ b/ci/src/implementation/gate/plan.ts
+@@ -308,7 +308,7 @@ export const planJourneys = (input: JourneyPlanInput) => {
+         surface: journey.surface,
+         file: journeyFileOf(journey.id),
+         because: reasons,
+-        expectedChanged: recorded("M"),
++        expectedChanged: recorded("A"),
+         newRecordings: recorded("A"),
+         harnessChanged: harness.length > 0,
+       };

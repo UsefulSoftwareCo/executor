@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/skills.ts b/packages/mcp/src/implementation/skills.ts
+index 782f571a88..2c75550ef1 100644
+--- a/packages/mcp/src/implementation/skills.ts
++++ b/packages/mcp/src/implementation/skills.ts
+@@ -77,6 +77,7 @@ export const skills = <E extends Error>(
+ ): Effect.Effect<typeof SkillsResult.Type, SkillsFailure> =>
+   Effect.gen(function* () {
+     const apps = yield* backend.listApps().pipe(Effect.catch(failure));
++    if (input.app === undefined) return yield* failure(new Error("listing broke"));
+     if (input.app === undefined) {
+       const listed = yield* Effect.forEach(
+         apps,

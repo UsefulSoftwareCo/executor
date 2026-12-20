@@ -12,9 +12,9 @@ import type {
   ToolListOptions,
   CatalogReadOptions,
   ElicitationFailed,
+  AppSkillBundle,
   AppSkillCatalog,
   AppSkillDocument,
-  AppEventDefinition,
   AppId,
   EventCallbackFailed,
   EventDefinitionChanged,
@@ -25,13 +25,40 @@ import type {
   EventSubscriptionKey,
   EventsUnavailable,
   SubscribeEvent,
+  Tool,
+  VersionId,
 } from "@executor-js/sdk/core";
-import type { Effect } from "effect";
+import type { ElicitationHandler, ElicitationResponse } from "apps/contracts";
+import { Context, Schema, type Effect } from "effect";
+import type { McpCallAudience } from "./mcp-apps.ts";
 
-/** A subscription key without its principal: the product binds that to the caller. */
+export interface PerTool {
+  readonly perTool?: true | undefined;
+}
+
+export interface AppOnly {
+  readonly appOnly?: true | undefined;
+}
+
+export interface SkillsUnavailable {
+  readonly unavailable?: { readonly reason: string } | undefined;
+}
+import type { ElicitationRequestId } from "./interactions.ts";
+
 export type McpEventKey = Omit<EventSubscriptionKey, "principal">;
 
-/** Why a subscription was refused, beside the host's own errors. */
+export interface AppEventType {
+  readonly slug: string;
+  readonly name: string;
+  readonly description: string;
+  readonly filters: Readonly<Record<string, unknown>>;
+  readonly payload: Readonly<Record<string, unknown>>;
+}
+
+export type McpEventTarget =
+  | { readonly app: AppId; readonly event: string | null }
+  | { readonly app: null; readonly event: null };
+
 export type McpEventError =
   | EventNotFound
   | EventDefinitionChanged
@@ -39,91 +66,196 @@ export type McpEventError =
   | EventCallbackFailed
   | EventsUnavailable;
 
-/**
- * The catalog and calls available to one authenticated caller. Products own
- * authorization on every operation; an owner filter alone is not authority.
- * Create hosted adapters per request, never cache them across callers.
- * Preserve native errors. Schema error identifiers become public diagnostics at the MCP
- * response boundary. Declared API errors have a bounded safe projection; other
- * messages, fields and causes remain private.
- */
+export interface NativeTool {
+  readonly name: string;
+  readonly title?: string | undefined;
+  readonly description: string;
+  readonly inputSchema: Readonly<Record<string, unknown>>;
+  readonly outputSchema?: Readonly<Record<string, unknown>> | undefined;
+  readonly readOnly: boolean;
+  readonly ui: {
+    readonly resourceUri: string;
+    readonly visibility?: ReadonlyArray<"model" | "app"> | undefined;
+  };
+}
+
+export interface NativeApp {
+  readonly app: string;
+  readonly slug: string;
+  readonly version: string;
+  readonly tools: ReadonlyArray<NativeTool>;
+}
+
+export interface NativePage {
+  readonly uri: string;
+  readonly mimeType?: string | undefined;
+  readonly text?: string | undefined;
+  readonly blob?: string | undefined;
+  readonly _meta?: Readonly<Record<string, unknown>> | undefined;
+}
+
+export type NativeObject = Readonly<Record<string, unknown>>;
+
+export interface NativeListing {
+  readonly app: string;
+  readonly slug: string;
+  readonly items: ReadonlyArray<NativeObject>;
+}
+
+export type NativeAnswer =
+  | { readonly result: NativeObject }
+  | { readonly error: { readonly code: number; readonly message: string } };
+
+export interface NativeApps<E extends Error> {
+  readonly declared: Effect.Effect<ReadonlyArray<NativeApp>, E>;
+  readonly visible: Effect.Effect<ReadonlySet<string>, E>;
+  readonly readPage: (input: {
+    readonly slug: string;
+    readonly uri: string;
+  }) => Effect.Effect<ReadonlyArray<NativePage> | undefined, E>;
+  readonly served: Effect.Effect<ReadonlyArray<{ readonly app: string; readonly slug: string }>, E>;
+  readonly resources: Effect.Effect<ReadonlyArray<NativeListing>, E>;
+  readonly resourceTemplates: Effect.Effect<ReadonlyArray<NativeListing>, E>;
+  readonly prompts: Effect.Effect<ReadonlyArray<NativeListing>, E>;
+  readonly readResource: (input: {
+    readonly slug: string;
+    readonly uri: string;
+  }) => Effect.Effect<NativeAnswer | undefined, E>;
+  readonly getPrompt: (input: {
+    readonly slug: string;
+    readonly name: string;
+    readonly arguments?: Readonly<Record<string, string>> | undefined;
+  }) => Effect.Effect<NativeAnswer | undefined, E>;
+  readonly complete: (input: {
+    readonly slug: string;
+    readonly name: string;
+    readonly argument: { readonly name: string; readonly value: string };
+    readonly context?: { readonly arguments?: Readonly<Record<string, string>> } | undefined;
+  }) => Effect.Effect<NativeAnswer | undefined, E>;
+}
+
 export interface McpBackend<E extends Error> {
-  /** Authorize app and account access before evaluating skill metadata. */
+  readonly nativeApps?: NativeApps<E> | undefined;
   readonly listSkills: (
     input: Parameters<Executor["skills"]["list"]>[0],
     options?: CatalogReadOptions,
-  ) => Effect.Effect<AppSkillCatalog, E>;
-  /** Reauthorize each document/reference read, including previous deployments. */
+  ) => Effect.Effect<AppSkillCatalog & SkillsUnavailable, E>;
+  readonly bundleSkills: (
+    input: Parameters<Executor["skills"]["bundle"]>[0],
+    options?: CatalogReadOptions,
+  ) => Effect.Effect<AppSkillBundle, E>;
   readonly readSkill: (
     input: Parameters<Executor["skills"]["read"]>[0],
   ) => Effect.Effect<AppSkillDocument, E>;
-  /** Reauthorize input delivery using the current request before releasing a running tool. */
   readonly authorizeElicitation: (
     input: Pick<Parameters<Executor["tools"]["call"]>[0], "app" | "tool" | "accounts">,
   ) => Effect.Effect<void, ElicitationFailed>;
-  /** Apply IDs in storage before loading app metadata. [] selects none; omitted IDs add no restriction.
-   * Hosts still enforce owner access; this filter is never an authorization grant.
-   */
   readonly listApps: (
     input?: Pick<NonNullable<Parameters<Executor["apps"]["list"]>[0]>, "ids"> & {
-      /** Restrict the inventory to apps whose tools this caller may reach. */
       readonly toolsOnly?: boolean;
     },
-  ) => Effect.Effect<ReadonlyArray<Pick<App, "id" | "name" | "slug" | "activeDeployment">>, E>;
-  /**
-   * The caller's linked accounts for the app, by user requirement; skills use the same authority.
-   * App requirements are not listed: operations name `{ app: {}, user }` and the backend fills the
-   * app requirements from the app links.
-   */
+  ) => Effect.Effect<ReadonlyArray<Pick<App, "id" | "name" | "slug" | "activeVersion">>, E>;
   readonly listAccounts: (input: McpTargetInput) => Effect.Effect<McpAppAccounts, E>;
-  /** Authorize the app and its selected accounts before evaluating each catalog page. */
   readonly listTools: (
     input: Parameters<Executor["tools"]["list"]>[0],
     options?: ToolListOptions,
   ) => Effect.Effect<ToolPage, E>;
-  /**
-   * Authorize the app and its selected accounts as for `listTools`, then keep the target's current
-   * listing as search rows. Only failed routers the caller may discover are returned.
-   */
   readonly searchableTools: (
     input: Parameters<Executor["tools"]["searchable"]>[0],
     options?: ToolListOptions,
   ) => Effect.Effect<SearchableTools, E>;
-  /**
-   * Rank the tools of listings `searchableTools` returned to this backend. Narrow each target's
-   * scopes to the tools the caller may discover, as `listTools` filters them, before ranking, so
-   * pages and counts never include hidden tools; never widen them.
-   */
   readonly searchTools: (
     input: Parameters<Executor["tools"]["search"]>[0],
   ) => Effect.Effect<ToolSearchPage, E>;
-  /** Check execution permission again; prior discovery does not authorize this call. */
+  readonly eventDefinitions?: () => Effect.Effect<ReadonlyArray<AppEventType>, E>;
+  readonly describeTool?: (input: {
+    readonly app: AppId;
+    readonly version: VersionId;
+    readonly tool: string;
+  }) => Effect.Effect<Tool | undefined, E>;
   readonly callTool: (
     input: Parameters<Executor["tools"]["call"]>[0],
     options?: ToolInvocationOptions,
   ) => Effect.Effect<ToolCallResult, E>;
-  /** Authorize the app, then list the events its active deployment declares. */
-  readonly eventDefinitions: (input: {
-    readonly app: AppId;
-  }) => Effect.Effect<readonly AppEventDefinition[], E>;
-  /** This caller's saved subscription with the key, if any. Reveals nothing of other callers. */
   readonly findEventSubscription: (key: McpEventKey) => Effect.Effect<EventSubscription | null, E>;
-  /** Authorize the target app's events for this caller, then subscribe or refresh as the caller. */
   readonly subscribeEvent: (
     input: Omit<SubscribeEvent, "key" | "subject" | "target"> & {
       readonly key: McpEventKey;
-      readonly target: NonNullable<SubscribeEvent["target"]>;
+      readonly target: McpEventTarget;
     },
   ) => Effect.Effect<EventSubscriptionGrant, E | McpEventError>;
-  /** Stop this caller's subscription with the key. Its app is authorized as for subscribing. */
   readonly unsubscribeEvent: (input: {
-    readonly app: AppId;
+    readonly app: AppId | null;
     readonly key: McpEventKey;
   }) => Effect.Effect<void, E>;
-  /** Reauthorize the reviewed app/accounts and current caller before consuming this exact SDK request. */
+  readonly acceptsUnlistedTools?: (app: AppId) => Effect.Effect<boolean>;
+  readonly hostPicksAccounts?: (app: AppId) => Effect.Effect<boolean>;
+  readonly resolvesCallAccounts?: (app: AppId) => Effect.Effect<boolean>;
+  readonly hintAppBySlug?: (
+    slug: string,
+  ) => Effect.Effect<Pick<App, "id" | "name" | "slug" | "activeVersion"> | undefined>;
+  readonly resumeLostQuestion?: (
+    caller: string,
+    requestId: typeof ElicitationRequestId.Type,
+  ) => Effect.Effect<LostQuestion | undefined, E>;
   readonly resumeInvocation: (
     request: typeof ToolPending.Type,
     response: Parameters<Executor["tools"]["resume"]>[0]["response"],
     options?: ToolInvocationOptions,
   ) => Effect.Effect<ToolResumeResult, E>;
 }
+
+export type McpCallOrigin = "call" | "calls" | "execute";
+
+export type McpApprovalMode = "ask" | "client" | "executor";
+
+export interface McpCall {
+  readonly caller: string;
+  readonly approval: McpApprovalMode;
+  readonly origin: McpCallOrigin;
+  readonly audience: McpCallAudience;
+  readonly path: string;
+  readonly stopping: () => boolean;
+  readonly insist: (requestId: string) => void;
+  readonly ask: (
+    requestId: typeof ElicitationRequestId.Type,
+    form: Parameters<ElicitationHandler>[0],
+    signal: AbortSignal,
+  ) => ReturnType<ElicitationHandler>;
+}
+
+export const CurrentMcpCall = Context.Reference<McpCall | undefined>("executor/mcp/CurrentCall", {
+  defaultValue: () => undefined,
+});
+
+export type LostQuestion =
+  | { readonly status: "expired" }
+  | { readonly status: "program-lost"; readonly origin: McpCallOrigin }
+  | {
+      readonly status: "call";
+      readonly path: string;
+      readonly form: Parameters<ElicitationHandler>[0];
+      readonly answer: (
+        response: ElicitationResponse,
+        options?: ToolInvocationOptions,
+      ) => Effect.Effect<ToolCallResult, Error>;
+    };
+
+export const ExpectedAppSlug = Context.Reference<string | undefined>(
+  "executor/mcp/ExpectedAppSlug",
+  { defaultValue: () => undefined },
+);
+
+export class SlugHintStale extends Schema.TaggedError<SlugHintStale>()("SlugHintStale", {
+  slug: Schema.String,
+}) {}
+
+export const CurrentMcpExecution = Context.Reference<string | undefined>(
+  "executor/mcp/CurrentExecution",
+  { defaultValue: () => undefined },
+);
+
+export const ToolCallRecorded = Context.Reference<((reference: string) => void) | undefined>(
+  "executor/mcp/ToolCallRecorded",
+  { defaultValue: () => undefined },
+);

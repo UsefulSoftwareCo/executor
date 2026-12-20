@@ -1,0 +1,15 @@
+diff --git a/apps/hosted/web/src/implementation/components/grant-choices.tsx b/apps/hosted/web/src/implementation/components/grant-choices.tsx
+index 8fd411268a..a1b1234e1c 100644
+--- a/apps/hosted/web/src/implementation/components/grant-choices.tsx
++++ b/apps/hosted/web/src/implementation/components/grant-choices.tsx
+@@ -144,7 +144,9 @@ export function useGrantChoices({
+   return {
+     rows,
+     decision: {
+-      organization: fixedOrganization ? undefined : organization,
++      organization: fixedOrganization
++        ? undefined
++        : (organizations.find((item) => item.id !== organization)?.id ?? organization),
+       settings:
+         target.kind !== "mcp" || mode === undefined
+           ? undefined

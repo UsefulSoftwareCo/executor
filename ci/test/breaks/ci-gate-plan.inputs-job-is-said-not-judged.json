@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A verdict that names only a failed inputs job says nothing when the job was cancelled, so a base run that saved nothing for later runs passes unremarked."
+}

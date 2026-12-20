@@ -1,0 +1,12 @@
+diff --git a/ci/src/contracts/scoreboard-store.ts b/ci/src/contracts/scoreboard-store.ts
+--- a/ci/src/contracts/scoreboard-store.ts
++++ b/ci/src/contracts/scoreboard-store.ts
+@@ -56,7 +56,7 @@
+   "gate-report": {
+     workflows: ["proof.yml"],
+     pullRequests: true,
+-    branches: proofUploadPolicy.mainlineBranches,
++    branches: [...proofUploadPolicy.mainlineBranches, "gate-rehearsal"],
+   },
+   "flake-event": {
+     workflows: ["flake-watch.yml"],

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a directory counted as finished by existing, a build that never finished would be read as the Cloud template, and runs would start Cloud from half of one."
+}

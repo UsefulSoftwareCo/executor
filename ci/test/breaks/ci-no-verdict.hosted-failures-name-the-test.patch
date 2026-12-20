@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/gate/tests.ts b/ci/src/implementation/gate/tests.ts
+--- a/ci/src/implementation/gate/tests.ts
++++ b/ci/src/implementation/gate/tests.ts
+@@ -30,7 +30,7 @@
+   file?: string,
+   suite = "bun run test",
+ ) =>
+-  `LAB_SEED=${run.seed} LAB_TZ=${run.timeZone} LAB_LANG=${run.locale} ${suite}${file === undefined ? "" : ` ${file}`}`;
++  `LAB_SEED=${run.seed} LAB_TZ=${run.timeZone} LAB_LANG=${run.locale} bun run test${file === undefined ? "" : ` ${file}`}`;
+ 
+ export const summarizeTests = (text: string, suite = "bun run test"): Option.Option<TestSummary> =>
+   Schema.decodeUnknownOption(LabRunJson)(text).pipe(

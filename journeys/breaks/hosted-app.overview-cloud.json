@@ -1,0 +1,4 @@
+{
+  "fails": "overview",
+  "why": "A deployed app's Overview drops its source card, so View files is gone."
+}

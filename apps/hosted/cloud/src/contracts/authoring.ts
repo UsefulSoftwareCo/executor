@@ -1,8 +1,7 @@
-/** The private binding to the Worker that holds the Executor authoring reference. */
 import type { RpcCallError } from "alchemy/Rpc";
 import type { Effect } from "effect";
+import type { BuildReporting } from "./release.ts";
 
-/** The skill documents and `framework-reference.json`, keyed by path, as the build generated them. */
-export type AuthoringReference = {
+export type AuthoringReference = BuildReporting & {
   readonly files: () => Effect.Effect<Readonly<Record<string, string>>, RpcCallError>;
 };

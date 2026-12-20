@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a listing takes any recent build's icon without comparing that build's code to the published commit's, a commit that redrew the icon serves the old one."
+}

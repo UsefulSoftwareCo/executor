@@ -1,0 +1,12 @@
+diff --git a/lab/src/implementation/stand-ins.ts b/lab/src/implementation/stand-ins.ts
+index 1ce5c4cd6a..6d6e043288 100644
+--- a/lab/src/implementation/stand-ins.ts
++++ b/lab/src/implementation/stand-ins.ts
+@@ -112,6 +112,7 @@ export const standInExchanges = (stand: StandIn) =>
+   }).pipe(
+     Effect.map((entries) =>
+       entries
++        .filter((entry) => entry.response.status < 400)
+         .toSorted((left, right) => (left.timestamp < right.timestamp ? -1 : 1))
+         .map((entry) => ({
+           from: stand.service,

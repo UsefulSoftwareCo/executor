@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/verdict.ts b/ci/src/contracts/verdict.ts
+index ac40a95bee..a4a538e818 100644
+--- a/ci/src/contracts/verdict.ts
++++ b/ci/src/contracts/verdict.ts
+@@ -255,7 +255,7 @@ export const causesOf = (
+   if (tests !== undefined && (tests.failures.length > 0 || tests.breaches.length > 0))
+     coveredSteps.add("test");
+   for (const step of report.steps.filter(
+-    (candidate) => !stepPassed(candidate) && stepBlocks(candidate),
++    (candidate) => !stepPassed(candidate),
+   )) {
+     if (coveredSteps.has(step.id)) continue;
+     const reused =

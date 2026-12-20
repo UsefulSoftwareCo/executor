@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/release-rules.ts b/ci/src/contracts/release-rules.ts
+index f6a921eb8c..fcf328a794 100644
+--- a/ci/src/contracts/release-rules.ts
++++ b/ci/src/contracts/release-rules.ts
+@@ -131,7 +131,7 @@ export type PublicationClaim = "take" | "hold" | "refuse";
+ export const publicationClaim = (
+   held: { readonly run: string } | undefined,
+   run: string,
+-): PublicationClaim => (held === undefined ? "take" : held.run === run ? "hold" : "refuse");
++): PublicationClaim => (held === undefined ? "take" : "hold");
+ 
+ export interface CandidateFacts {
+   readonly event: CandidateEvent;

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If account subdomains are not refused, a personal workers.dev address in an allowed file reaches the public repository, as the product store's did."
+}

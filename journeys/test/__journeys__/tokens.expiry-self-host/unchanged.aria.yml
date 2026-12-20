@@ -1,0 +1,53 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "executor":
+    - /url: /
+  - navigation "Main navigation":
+    - link "Profile":
+      - /url: /account/profile
+    - link "Security":
+      - /url: /account/security
+    - link "Tokens":
+      - /url: /account/tokens
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - link "Organizations":
+    - /url: /
+  - 'button "Account: Lab Administrator"': Lab Administrator
+- main:
+  - heading "Tokens" [level=1]
+  - paragraph: Personal access tokens for scripts and agents. They belong to you, not to an organization.
+  - button "Create token"
+  - paragraph: Tokens have your current permissions. Limit a token to one organization, or give it your full account so it can reach every organization you belong to. Membership and role changes apply automatically. Tokens stay active when you sign out.
+  - alert: Check the key details and choose an expiry in the future.
+  - heading "Your tokens" [level=2]
+  - button "Refresh"
+  - table:
+    - rowgroup:
+      - row "Name Scope Last used Expires Status":
+        - columnheader "Name"
+        - columnheader "Scope"
+        - columnheader "Last used"
+        - columnheader "Expires"
+        - columnheader "Status"
+        - columnheader
+    - rowgroup:
+      - row "lab exp_<key-start>… Created by you · <time> Lab Never Never Active Revoke lab":
+        - cell "lab exp_<key-start>… Created by you · <time>":
+          - text: lab
+          - code: exp_<key-start>…
+          - paragraph:
+            - text: Created by you ·
+            - time: <time>
+        - cell "Lab"
+        - cell "Never"
+        - cell "Never"
+        - cell "Active"
+        - cell "Revoke lab":
+          - button "Revoke lab"
+  - paragraph: A token is used against one organization's URLs. Each organization's Connections page shows the MCP and HTTP API addresses to pair it with.

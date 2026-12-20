@@ -1,0 +1,4 @@
+{
+  "fails": "refused",
+  "why": "Input that is not JSON runs the tool with an empty input instead of being refused."
+}

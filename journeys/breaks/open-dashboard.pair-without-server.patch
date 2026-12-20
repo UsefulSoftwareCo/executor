@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/contracts/startup.ts b/apps/local/server/src/contracts/startup.ts
+index b6805f0290..495cfd7fbf 100644
+--- a/apps/local/server/src/contracts/startup.ts
++++ b/apps/local/server/src/contracts/startup.ts
+@@ -95,7 +95,7 @@ export class PairFailed extends Schema.TaggedError<PairFailed>()("PairFailed", {
+     const server = this.server ?? "the registered address";
+     switch (this.reason) {
+       case "no-server":
+-        return `No background Executor is running for ${this.directory}. Start it with \`executor\` or \`executor service start\`. ${desktopPairing} Nothing was changed.`;
++        return `No background Executor is running for ${this.directory}. ${desktopPairing} Nothing was changed.`;
+       case "starting":
+         return `The background Executor on ${server} is still starting. Try again shortly, or run \`executor service status\` to check it. Nothing was changed.`;
+       case "stopping":

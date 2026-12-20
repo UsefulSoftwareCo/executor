@@ -1,0 +1,19 @@
+diff --git a/packages/sdk/src/implementation/account-health.ts b/packages/sdk/src/implementation/account-health.ts
+index 04bad52..a9131c5 100644
+--- a/packages/sdk/src/implementation/account-health.ts
++++ b/packages/sdk/src/implementation/account-health.ts
+@@ -67,12 +67,12 @@ const decodeFields = (fields: Redacted.Redacted<unknown>) =>
+ 
+ const statusOf = (error: unknown): AccountCheckStatus =>
+   Schema.is(OAuthReconnectRequired)(error)
+-    ? "credentials_rejected"
++    ? "upstream_unavailable"
+     : Schema.is(OAuthRenewalFailed)(error)
+       ? "upstream_unavailable"
+       : Schema.is(ProviderError)(error)
+         ? Match.value(error.reason).pipe(
+-            Match.when("unauthorized", () => "credentials_rejected" as const),
++            Match.when("unauthorized", () => "upstream_unavailable" as const),
+             Match.when("forbidden", () => "forbidden" as const),
+             Match.when("unavailable", () => "upstream_unavailable" as const),
+             Match.when("rate_limited", () => "upstream_unavailable" as const),

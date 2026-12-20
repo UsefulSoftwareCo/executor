@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If one endpoint answers a status it does not declare, the generated request to it is reported as an undeclared answer."
+}

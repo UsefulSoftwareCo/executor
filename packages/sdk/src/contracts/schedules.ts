@@ -22,16 +22,19 @@ import {
 } from "./apps.ts";
 import { AccountNotFound } from "./account.ts";
 import { AccountId } from "./shared.ts";
-import { DeploymentNotFound } from "./deployment.ts";
+import { VersionNotFound } from "./version.ts";
 import { OAuthReconnectRequired, OAuthRenewalFailed } from "./oauth.ts";
 import { CredentialsError } from "./shared.ts";
+import { NonEmptyTextInput } from "./text-input.ts";
 import { AppProviderFailed, AppEvaluationFailed, ToolInvocation } from "./tools.ts";
 
-/** Stable configured schedule address, independent of deployment revisions. */
-export const ScheduleId = Schema.NonEmptyString.pipe(Schema.brand("ScheduleId"));
+/** An app declaration name supplied to a schedule operation. */
+export const ScheduleName = NonEmptyTextInput;
+/** Stable configured schedule address, independent of app versions. */
+export const ScheduleId = NonEmptyTextInput.pipe(Schema.brand("ScheduleId"));
 export type ScheduleId = typeof ScheduleId.Type;
 /** One scheduled occurrence or explicit run-now attempt. */
-export const ScheduledRunId = Schema.NonEmptyString.pipe(Schema.brand("ScheduledRunId"));
+export const ScheduledRunId = NonEmptyTextInput.pipe(Schema.brand("ScheduledRunId"));
 export type ScheduledRunId = typeof ScheduledRunId.Type;
 /** Browser review is opt-in. Automatic accepts approval requests, never explicit denials. */
 export const ScheduleApprovalMode = Schema.Literals(["automatic", "browser"]);
@@ -131,7 +134,7 @@ export const ScheduleNotFound = ApiError.define({
   tag: "ScheduleNotFound",
   status: 404,
   message:
-    "The app's current deployment does not declare this schedule, or the schedule run is not waiting for approval.",
+    "The app's current version does not declare this schedule, or the schedule run is not waiting for approval.",
 });
 export type ScheduleNotFound = typeof ScheduleNotFound.Type;
 /** A competing run or reviewer has already advanced this schedule. */
@@ -149,15 +152,18 @@ export const ScheduleInvalid = ApiError.define({
 });
 export type ScheduleInvalid = typeof ScheduleInvalid.Type;
 
+const actor = Schema.optional(NonEmptyTextInput);
+const scheduleParams = { app: AppId, name: ScheduleName };
+const copyParams = { ...scheduleParams, copy: ScheduleId };
 const app = {
   app: AppId,
   owner: Schema.optional(OwnerId),
 };
 const run = { run: ScheduledRunId, owner: Schema.optional(OwnerId) };
 /** One copy, under its declaration. A copy of another declaration is not found. */
-const copy = { ...app, name: Schema.NonEmptyString, copy: ScheduleId };
+const copy = { ...copyParams, owner: Schema.optional(OwnerId) };
 /** The actor's copy of a user declaration, or without an actor an app declaration's schedule. */
-const own = { ...app, name: Schema.NonEmptyString, actor: Schema.optional(Schema.NonEmptyString) };
+const own = { ...scheduleParams, owner: Schema.optional(OwnerId), actor };
 /** Runtime identity is supplied by the serving host; owner filters alone do not authorize changes. */
 export const ScheduleInputs = {
   list: Schema.Struct(app),
@@ -168,7 +174,7 @@ export const ScheduleInputs = {
   definitions: Schema.Struct({
     ...app,
     accounts: Schema.optional(AppAccounts),
-    actor: Schema.optional(Schema.NonEmptyString),
+    actor,
   }),
   /**
    * Configure the actor's copy, adding it when they have none; without an actor, the app
@@ -215,7 +221,7 @@ export const ScheduleErrors = [
   AccountChoiceUnsupported,
   AccountSelectionInvalid,
   AccountNotFound,
-  DeploymentNotFound,
+  VersionNotFound,
   OAuthReconnectRequired,
   OAuthRenewalFailed,
   CredentialsError,
@@ -238,7 +244,7 @@ export const SchedulesGroup = HttpApiGroup.make("schedules")
       query: {
         owner: Schema.optional(OwnerId),
         accounts: AppAccountsQuery,
-        actor: Schema.optional(Schema.NonEmptyString),
+        actor,
       },
       success: Schema.Array(AppSchedule),
       error: ScheduleErrors,
@@ -246,10 +252,10 @@ export const SchedulesGroup = HttpApiGroup.make("schedules")
   )
   .add(
     HttpApiEndpoint.patch("configure", "/v1/apps/:app/schedules/:name", {
-      params: { app: AppId, name: Schema.NonEmptyString },
+      params: scheduleParams,
       payload: Schema.Struct({
         owner: Schema.optional(OwnerId),
-        actor: Schema.optional(Schema.NonEmptyString),
+        actor,
         enabled: Schema.Boolean,
         approvalMode: Schema.optional(ScheduleApprovalMode),
       }),
@@ -259,10 +265,10 @@ export const SchedulesGroup = HttpApiGroup.make("schedules")
   )
   .add(
     HttpApiEndpoint.get("copy", "/v1/apps/:app/schedules/:name/copy", {
-      params: { app: AppId, name: Schema.NonEmptyString },
+      params: scheduleParams,
       query: {
         owner: Schema.optional(OwnerId),
-        actor: Schema.optional(Schema.NonEmptyString),
+        actor,
       },
       success: ScheduleSettings,
       error: ScheduleErrors,
@@ -270,7 +276,7 @@ export const SchedulesGroup = HttpApiGroup.make("schedules")
   )
   .add(
     HttpApiEndpoint.patch("update", "/v1/apps/:app/schedules/:name/copies/:copy", {
-      params: { app: AppId, name: Schema.NonEmptyString, copy: ScheduleId },
+      params: copyParams,
       payload: Schema.Struct({
         owner: Schema.optional(OwnerId),
         enabled: Schema.Boolean,
@@ -282,7 +288,7 @@ export const SchedulesGroup = HttpApiGroup.make("schedules")
   )
   .add(
     HttpApiEndpoint.post("runNow", "/v1/apps/:app/schedules/:name/copies/:copy/run", {
-      params: { app: AppId, name: Schema.NonEmptyString, copy: ScheduleId },
+      params: copyParams,
       payload: Schema.Struct({ owner: Schema.optional(OwnerId) }),
       success: ScheduleSettings,
       error: ScheduleErrors,
@@ -290,7 +296,7 @@ export const SchedulesGroup = HttpApiGroup.make("schedules")
   )
   .add(
     HttpApiEndpoint.delete("remove", "/v1/apps/:app/schedules/:name/copies/:copy", {
-      params: { app: AppId, name: Schema.NonEmptyString, copy: ScheduleId },
+      params: copyParams,
       query: { owner: Schema.optional(OwnerId) },
       success: ScheduleSettings,
       error: ScheduleErrors,

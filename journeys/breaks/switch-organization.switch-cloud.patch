@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/implementation/components/organization.tsx b/apps/hosted/web/src/implementation/components/organization.tsx
+index 14be47db3d..64fec694d4 100644
+--- a/apps/hosted/web/src/implementation/components/organization.tsx
++++ b/apps/hosted/web/src/implementation/components/organization.tsx
+@@ -596,7 +596,7 @@ export function OrganizationSwitcher({ allowCreate = true }: { readonly allowCre
+                   registry.set(organizationTargetAtom(OrganizationSlug.make(item.slug)), item.id);
+                   await navigate({
+                     to: "/org/$organizationSlug/apps",
+-                    params: { organizationSlug: item.slug },
++                    params: { organizationSlug: organizations.value[0]?.slug ?? item.slug },
+                   });
+                 }}
+               >

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A second pass that downloads every artifact again turns one artifact GitHub cannot return into a second failure of all of them, so the proof loses the evidence that had already arrived."
+}

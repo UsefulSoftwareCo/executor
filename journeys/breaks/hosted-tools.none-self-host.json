@@ -1,0 +1,4 @@
+{
+  "fails": "no-tools",
+  "why": "The empty Tools tab no longer says the app exposes no tools."
+}

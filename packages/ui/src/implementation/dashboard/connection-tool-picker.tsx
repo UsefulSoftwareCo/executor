@@ -1,5 +1,5 @@
 import { useDeferredValue, useId, useState } from "react";
-import type { Tool, ToolName } from "@executor-js/sdk";
+import type { ToolName, ToolSummary } from "@executor-js/sdk";
 import type { QueryProps } from "../../contracts/dashboard.ts";
 import { Checkbox } from "../components/checkbox.tsx";
 import { Button } from "../components/button.tsx";
@@ -16,13 +16,12 @@ const filters: readonly { readonly value: Filter; readonly label: string }[] = [
   { value: "selected", label: "Selected" },
 ];
 
-/** Read-only catalog picker; selection edits only the enclosing connection draft. */
 export function ConnectionToolPicker<E>({
   query,
   Failure,
   names,
   onChange,
-}: QueryProps<readonly Tool[], E> & {
+}: QueryProps<readonly ToolSummary[], E> & {
   readonly names: readonly ToolName[];
   readonly onChange: (names: readonly ToolName[]) => void;
 }) {
@@ -46,7 +45,7 @@ function ToolList({
   names,
   onChange,
 }: {
-  readonly tools: readonly Tool[];
+  readonly tools: readonly ToolSummary[];
   readonly names: readonly ToolName[];
   readonly onChange: (names: readonly ToolName[]) => void;
 }) {

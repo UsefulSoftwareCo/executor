@@ -7,7 +7,6 @@ import {
   ListWorkflowRuns,
 } from "../contracts/workflows.ts";
 import { CompleteWebhookSetup } from "../contracts/webhook-setup.ts";
-/** Promise facade parses plain inputs before calling native operations. */
 import {
   CreateWebhook,
   DeliverWebhook,
@@ -69,7 +68,6 @@ const invocationOptions = (
   };
 };
 
-/** Adapt an existing native client; each Promise call runs one decoded operation. */
 export const promiseExecutor = (executor: Executor): PromiseExecutor => {
   return {
     skills: {
@@ -154,8 +152,8 @@ export const promiseExecutor = (executor: Executor): PromiseExecutor => {
       remove: (input) => run(AppInputs.get, input, executor.apps.remove),
       activate: (input) => run(AppInputs.activate, input, executor.apps.activate),
       rename: (input) => run(AppInputs.rename, input, executor.apps.rename),
-      deployments: (input) => run(AppInputs.deployments, input, executor.apps.deployments),
-      deployment: (input) => run(AppInputs.source, input, executor.apps.deployment),
+      versions: (input) => run(AppInputs.versions, input, executor.apps.versions),
+      version: (input) => run(AppInputs.source, input, executor.apps.version),
       source: (input) => run(AppInputs.source, input, executor.apps.source),
       history: (input) => run(AppInputs.history, input, executor.apps.history),
       revision: (input) => run(AppInputs.revision, input, executor.apps.revision),
@@ -172,6 +170,7 @@ export const promiseExecutor = (executor: Executor): PromiseExecutor => {
       list: (input = {}) => run(RegistryInputs.list, input, executor.registry.list),
       snapshot: (input) => run(RegistryInputs.snapshot, input, executor.registry.snapshot),
       file: (input) => run(RegistryInputs.file, input, executor.registry.file),
+      icon: (input) => run(RegistryInputs.icon, input, executor.registry.icon),
     },
     webhookSetup: {
       read: (input) => run(WebhookTarget, input, executor.webhookSetup.read),
@@ -208,7 +207,6 @@ export const promiseExecutor = (executor: Executor): PromiseExecutor => {
         run(ToolInputs.call, input, (value) =>
           executor.tools.call(value, invocationOptions(options)),
         ),
-      // Native resume rejects excess fields before lookup; do not strip them at this boundary.
       resume: (input, options) =>
         Effect.runPromise(executor.tools.resume(input, invocationOptions(options))),
       pruneApprovals: (input = {}) =>

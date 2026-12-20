@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A workflow with a key GitHub does not know passes, and is found only when GitHub refuses it after merging."
+}

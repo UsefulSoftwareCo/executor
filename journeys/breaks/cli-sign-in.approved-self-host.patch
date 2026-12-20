@@ -1,0 +1,12 @@
+diff --git a/packages/ui/src/implementation/dashboard/mcp-consent.tsx b/packages/ui/src/implementation/dashboard/mcp-consent.tsx
+--- a/packages/ui/src/implementation/dashboard/mcp-consent.tsx
++++ b/packages/ui/src/implementation/dashboard/mcp-consent.tsx
+@@ -419,7 +419,7 @@
+   );
+ }
+ 
+-const allAppsDetail = "Every app you can use, including later ones, and deploying apps.";
++const allAppsDetail = "Every app you can use, including later ones.";
+ 
+ export function McpConsentTargetRows({
+   target,

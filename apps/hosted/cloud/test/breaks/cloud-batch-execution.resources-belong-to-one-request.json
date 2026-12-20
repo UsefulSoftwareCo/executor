@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Looking up the execution memo in the current read's scope builds a new pool and executor for every read in one request."
+}

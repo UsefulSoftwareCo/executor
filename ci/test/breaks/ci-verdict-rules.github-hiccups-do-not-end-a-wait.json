@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a 5xx from GitHub counted as its answer, a wait would end with exit 8 on the first moment GitHub could not respond, as it did on the 26th."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Refusing every retained stage's redeploy under another owner, evictable or not, stops a person handing their own retained stage to someone else, which the rule never forbade."
+}

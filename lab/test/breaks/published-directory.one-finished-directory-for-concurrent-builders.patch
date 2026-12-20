@@ -1,0 +1,12 @@
+diff --git a/lab/src/implementation/published-directory.ts b/lab/src/implementation/published-directory.ts
+--- a/lab/src/implementation/published-directory.ts
++++ b/lab/src/implementation/published-directory.ts
+@@ -49,7 +49,7 @@
+ ): Effect.Effect<"built" | "reused", UnfinishedDirectory> =>
+   Effect.gen(function* () {
+     if ((yield* store.rename(staging, target)) === "placed") return "built" as const;
+-    if (yield* store.exists(join(target, completeMarker))) return "reused" as const;
++    if (yield* store.exists(target)) return "reused" as const;
+     return yield* new UnfinishedDirectory({
+       directory: target,
+       message: `${target} exists but was never finished; only a finished build is ever moved there, so something else left it. Remove it and run again.`,

@@ -1,32 +1,29 @@
-import type { ResourceLifecycle } from "../contracts/executor.ts";
-import { AppWorkflowsActive } from "../contracts/apps.ts";
+import type { AppBeforeWrite, ResourceLifecycle } from "../contracts/executor.ts";
+import { AppWorkflowsActive, type PlainApp } from "../contracts/apps.ts";
 import { AppWebhooksActive } from "../contracts/apps.ts";
 import { appSlug } from "../contracts/app-slug.ts";
-/** Durable configured apps and immutable deployments, sharing one execution path. */
-import { Clock, type Crypto, Effect, Schema, Struct } from "effect";
-import { SqlError } from "effect/sql";
+import { Clock, Effect, Schema, Struct } from "effect";
+import type { HostCrypto } from "./host-crypto.ts";
 import {
   App,
   DeployedApp,
   AppNameTaken,
   AppNotFound,
-  AppNotDeployed,
-  AppSlugTaken,
   AppRequirements,
-  RetainedDeployment,
+  RetainedVersion,
   type AppCopyOrigin,
   type AppCopySnapshot,
 } from "../contracts/apps.ts";
 import { makeAppAuthoring } from "./app-authoring.ts";
 import {
-  AppDeploymentChanged,
-  Deployment,
-  DeploymentBuildFailed,
+  AppVersionChanged,
+  Version,
+  VersionBuildFailed,
   BuildMemoryExceeded,
-  DeploymentNotFound,
-  DeploymentSummary,
+  BuildUnanswered,
+  VersionSummary,
   SourceFiles,
-} from "../contracts/deployment.ts";
+} from "../contracts/version.ts";
 import type { Executor } from "../contracts/executor.ts";
 import {
   RuntimeBuildFailed,
@@ -37,15 +34,18 @@ import {
 import {
   AppCodeId,
   AppId,
-  DeploymentId,
+  VersionId,
   OwnerId,
   StorageError,
   JsonObject,
 } from "../contracts/shared.ts";
-import { StoredApp, StoredDeployment } from "../contracts/storage.ts";
+import { StoredApp } from "../contracts/storage.ts";
+import { appWriteFailure, createApp, lockApp, storedApp, storedVersion } from "./stored-apps.ts";
 import { query, transaction, type Query } from "./database.ts";
 import { removeToolSearch } from "./tool-search-store.ts";
 import { identifyProvider } from "./provider.ts";
+import { setupHelp, setupHelpProblems } from "./help-text.ts";
+import type { MarkdownReader } from "../contracts/markdown.ts";
 import {
   CodeFiles,
   SourceError,
@@ -56,8 +56,8 @@ import {
 import type { Registry } from "../contracts/registry.ts";
 import { resolvePublication } from "./registry.ts";
 
-import type { BlobStorage } from "../contracts/blobs.ts";
-import { readDeploymentSource, writeDeploymentSource } from "./deployment-source.ts";
+import { BlobStoreError, type BlobStorage } from "../contracts/blobs.ts";
+import { readVersionSource, writeVersionSource } from "./version-source.ts";
 import { readInitialSource, writeInitialSource } from "./initial-source.ts";
 import {
   releasePublicFiles,
@@ -70,10 +70,7 @@ import {
 
 type DeployInput = NonNullable<Parameters<Executor["apps"]["deploy"]>[0]>;
 
-/** Read a configured app, applying an optional owner constraint. */
-
-/** Carry the runtime's stage, location and underlying failure to the deployer. */
-const deploymentBuildFailed = (owner: OwnerId, name: string, error: RuntimeBuildFailed) => {
+export const versionBuildFailed = (owner: OwnerId, name: string, error: RuntimeBuildFailed) => {
   const { stage, dependency, location } = error;
   const hint =
     dependency === undefined ? undefined : `Add ${dependency} to package.json dependencies.`;
@@ -83,12 +80,11 @@ const deploymentBuildFailed = (owner: OwnerId, name: string, error: RuntimeBuild
       : error.message.length > 0
         ? error.message
         : hint;
-  // Compiler messages already begin with their location.
   const where =
     location === undefined || detail?.includes(location.file) === true
       ? ""
       : ` in ${location.file}${location.line === undefined ? "" : `:${location.line}${location.column === undefined ? "" : `:${location.column}`}`}`;
-  return new DeploymentBuildFailed({
+  return new VersionBuildFailed({
     owner,
     name,
     reason: hint ?? error.declaration?.message ?? "App build failed",
@@ -98,104 +94,44 @@ const deploymentBuildFailed = (owner: OwnerId, name: string, error: RuntimeBuild
   });
 };
 
-export const storedApp = (db: Query, input: Parameters<Executor["apps"]["get"]>[0]) =>
-  Effect.gen(function* () {
-    const row = yield* query(() =>
-      db.findFirst("apps", {
-        where: (b) =>
-          b.and(
-            b("id", "=", input.app),
-            input.owner === undefined ? true : b("owner", "=", input.owner),
-          ),
-      }),
-    );
-    if (row === null) return yield* Effect.fail(new AppNotFound({ app: input.app }));
-    return yield* Schema.decodeUnknownEffect(StoredApp)(row).pipe(
-      Effect.mapError(() => new StorageError()),
-    );
-  });
+const StoredVersionRequirements = Schema.Struct({ requirements: AppRequirements });
 
-/** Lock the app before changing selections or deployment; only write its immutable code identity, then reread. */
-export const lockApp = (db: Query, input: Parameters<Executor["apps"]["get"]>[0]) =>
-  Effect.gen(function* () {
-    const app = yield* storedApp(db, input);
-    yield* query(() =>
-      db.updateMany("apps", {
-        where: (b) => b.and(b("id", "=", app.id), b("code", "=", app.code)),
-        set: { code: app.code },
-      }),
-    );
-    return yield* storedApp(db, input);
-  });
-
-/** Read a deployment from this app's lineage, including its retained source and requirements. */
-export const storedDeployment = (
-  db: Query,
-  app: Pick<StoredApp, "id" | "code" | "activeDeployment">,
-  deployment: DeploymentId | null = app.activeDeployment,
-  deploymentOwner?: OwnerId,
-) =>
-  Effect.gen(function* () {
-    if (deployment === null) return yield* new AppNotDeployed({ app: app.id });
-    const row = yield* query(() =>
-      db.findFirst("deployments", {
-        where: (b) =>
-          b.and(
-            b("id", "=", deployment),
-            b("code", "=", app.code),
-            deploymentOwner === undefined ? true : b("owner", "=", deploymentOwner),
-          ),
-      }),
-    );
-    if (row === null)
-      return yield* Effect.fail(new DeploymentNotFound({ app: app.id, deployment }));
-    return yield* Schema.decodeUnknownEffect(StoredDeployment)(row).pipe(
-      Effect.mapError(() => new StorageError()),
-    );
-  });
-
-const StoredDeploymentRequirements = Schema.Struct({ requirements: AppRequirements });
-
-/** Whether any deployment of the app's code applied SQL migrations. */
 const hadMigrations = (db: Query, code: AppCodeId) =>
   query(() =>
     db.findMany("deployments", { select: ["requirements"], where: (b) => b("code", "=", code) }),
   ).pipe(
     Effect.flatMap((rows) =>
       Effect.forEach(rows, (row) =>
-        Schema.decodeUnknownEffect(StoredDeploymentRequirements)(row).pipe(
+        Schema.decodeUnknownEffect(StoredVersionRequirements)(row).pipe(
           Effect.mapError(() => new StorageError()),
         ),
       ),
     ),
-    Effect.map((deployed) => deployed.some((deployment) => deployment.requirements.sql === true)),
+    Effect.map((deployed) => deployed.some((version) => version.requirements.sql === true)),
   );
 const AppProjection = Schema.Struct({
   app: StoredApp,
-  deployment: Schema.NullOr(StoredDeploymentRequirements),
+  version: Schema.NullOr(StoredVersionRequirements),
 });
-const projectedApp = (row: { readonly app: unknown; readonly deployment: unknown }) =>
+const projectedApp = (row: { readonly app: unknown; readonly version: unknown }) =>
   Schema.decodeUnknownEffect(AppProjection)(row).pipe(
     Effect.mapError(() => new StorageError()),
-    Effect.flatMap(({ app, deployment }) => {
-      if (app.activeDeployment !== null && deployment === null)
-        return Effect.fail(new StorageError());
+    Effect.flatMap(({ app, version }) => {
+      if (app.activeVersion !== null && version === null) return Effect.fail(new StorageError());
       return Effect.succeed({
         ...Struct.omit(app, ["deploySequence", "activatedSequence"]),
-        requirements: deployment === null ? { accounts: {} } : deployment.requirements,
-      });
+        requirements: version === null ? { accounts: {} } : version.requirements,
+      } as PlainApp);
     }),
   );
 
-/** The app `get` returns for a row read with its active deployment joined. */
 export const gotApp = (row: { readonly deployment: unknown }) => {
-  const { deployment, ...app } = row;
-  return projectedApp({ app, deployment });
+  const { deployment: version, ...app } = row;
+  return projectedApp({ app, version });
 };
 
-/** Project an app without reading or decoding its retained source files. */
 function project(db: Query, app: StoredApp) {
-  if (app.activeDeployment === null)
+  if (app.activeVersion === null)
     return Effect.succeed({
       ...Struct.omit(app, ["deploySequence", "activatedSequence"]),
       requirements: { accounts: {} },
@@ -203,115 +139,68 @@ function project(db: Query, app: StoredApp) {
   return query(() =>
     db.findFirst("deployments", {
       select: ["requirements"],
-      where: (b) => b.and(b("id", "=", app.activeDeployment), b("code", "=", app.code)),
+      where: (b) => b.and(b("id", "=", app.activeVersion), b("code", "=", app.code)),
     }),
   ).pipe(
     Effect.flatMap((row) =>
       row === null
         ? Effect.fail(new StorageError())
-        : Schema.decodeUnknownEffect(StoredDeploymentRequirements)(row).pipe(
+        : Schema.decodeUnknownEffect(StoredVersionRequirements)(row).pipe(
             Effect.mapError(() => new StorageError()),
           ),
     ),
 
-    Effect.map((deployment): App => ({
+    Effect.map((version): App => ({
       ...Struct.omit(app, ["deploySequence", "activatedSequence"]),
-      requirements: deployment.requirements,
+      requirements: version.requirements,
     })),
   );
 }
 
-/** Translate atomic name/address constraints without hiding unrelated database failures. */
-const appWriteFailure = (app: Pick<StoredApp, "owner" | "name" | "slug">) => (error: unknown) => {
-  if (SqlError.isSqlError(error) && Schema.is(SqlError.UniqueViolation)(error.reason)) {
-    if (error.reason.constraint === "executor_apps_owner_name")
-      return new AppNameTaken({ owner: app.owner, name: app.name });
-    if (error.reason.constraint === "executor_apps_owner_slug")
-      return new AppSlugTaken({ owner: app.owner, slug: app.slug });
-  }
-  return new StorageError();
-};
-/** Insert app identity while preserving name and derived-slug uniqueness errors. */
-/** A new active deployment re-registers the app's managed webhooks; removed sources keep removing. */
 const webhookSourcesPending = (db: Query, app: AppId) =>
-  query(() =>
-    db.updateMany("webhookSources", {
-      where: (b) => b.and(b("app", "=", app), b("status", "!=", "removing")),
-      set: { status: "pending", failure: null },
-    }),
-  );
+  Effect.gen(function* () {
+    const joined = new Date(yield* Clock.currentTimeMillis);
+    yield* query(() =>
+      db.updateMany("webhookSources", {
+        where: (b) =>
+          b.and(b("app", "=", app), b("status", "!=", "removing"), b("lease", "is", null)),
+        set: { status: "pending", failure: null, retries: 0, leaseUntil: joined },
+      }),
+    );
+    yield* query(() =>
+      db.updateMany("webhookSources", {
+        where: (b) =>
+          b.and(b("app", "=", app), b("status", "!=", "removing"), b("lease", "is not", null)),
+        set: { status: "pending", failure: null, retries: 0 },
+      }),
+    );
+  });
 
-export const createApp = (db: Query, app: StoredApp) =>
-  db.create("apps", app).pipe(Effect.mapError(appWriteFailure(app)));
-
-/** Bind app operations; all network/build work finishes before any database transaction. */
 export const makeApps = (
   db: Query,
   runtime: Runtime,
-  crypto: Crypto.Crypto,
+  crypto: HostCrypto,
   sources: AppSourceStorage,
   repositories: RepositoryBackend,
   registry: Registry,
   blobs: BlobStorage,
+  markdown: MarkdownReader,
   lifecycle?: ResourceLifecycle,
 ) => {
   const authoring = makeAppAuthoring(db, sources, repositories, blobs, crypto, lifecycle);
-  /**
-   * `stored` reads the bytes of stored public files that a copy names from another app; an
-   * existing app's own stored files are read from its repository.
-   */
-  const deploy = (
-    input: DeployInput,
-    copiedFrom: AppCopyOrigin | null = null,
-    stored?: StoredBytes,
-    reserved?: AppId,
+  const buildSource = <E = never>(
+    owner: OwnerId,
+    name: string,
+    suppliedFiles: unknown,
+    options?: { readonly retain?: false; readonly unanswered?: () => E },
   ) =>
     Effect.gen(function* () {
-      // Reserve an order before building. Only successful promotions advance the other counter.
-      const before =
-        input.app === undefined
-          ? null
-          : yield* transaction(db, (tx) =>
-              Effect.gen(function* () {
-                const current = yield* lockApp(tx, { app: input.app, owner: input.owner });
-                const deploySequence = current.deploySequence + 1;
-                yield* query(() =>
-                  tx.updateMany("apps", {
-                    where: (b) => b("id", "=", current.id),
-                    set: { deploySequence },
-                  }),
-                );
-                return { ...current, deploySequence };
-              }),
-            );
-      const deployName = before === null ? input.name : before.name;
-      if (deployName === undefined) return yield* new StorageError();
-      if (before === null) {
-        const taken = yield* query(() =>
-          db.findFirst("apps", {
-            where: (b) => b.and(b("owner", "=", input.owner), b("name", "=", deployName)),
-          }),
-        );
-        if (taken !== null)
-          return yield* new AppNameTaken({ owner: input.owner, name: deployName });
-      }
-      const code =
-        before === null
-          ? AppCodeId.make(
-              `code_${yield* crypto.randomUUIDv4.pipe(Effect.mapError(() => new StorageError()))}`,
-            )
-          : before.code;
-      const sequence = before === null ? 1 : before.deploySequence;
-      const suppliedFiles =
-        input.commit === undefined
-          ? input.files
-          : yield* sources.read({ code, commit: input.commit });
       const files = yield* Schema.decodeUnknownEffect(SourceFiles)(suppliedFiles).pipe(
         Effect.mapError(
           () =>
-            new DeploymentBuildFailed({
-              owner: input.owner,
-              name: deployName,
+            new VersionBuildFailed({
+              owner,
+              name,
               reason: "Invalid source files",
               stage: "source",
               message: "App build failed: the source files are invalid.",
@@ -319,14 +208,13 @@ export const makeApps = (
         ),
       );
       const invalidSource = (message: string) =>
-        new DeploymentBuildFailed({
-          owner: input.owner,
-          name: deployName,
+        new VersionBuildFailed({
+          owner: owner,
+          name: name,
           reason: message,
           stage: "source",
           message: `App build failed: ${message}`,
         });
-      // Builds load only code; public files are copied to the host's store and served from there.
       const split = splitSource(files);
       const codeFiles = yield* Schema.decodeUnknownEffect(CodeFiles)(split.code).pipe(
         Effect.mapError(() => invalidSource("the source files are invalid.")),
@@ -335,29 +223,35 @@ export const makeApps = (
         .build({
           files: codeFiles,
           public: split.public.map((file) => servedPath(file.path)),
+          ...(options?.retain === false ? { retain: false } : {}),
         })
         .pipe(
           Effect.mapError((error) =>
             Schema.is(BuildMemoryExceeded)(error)
               ? error
-              : Schema.is(RuntimeProtocolUnsupported)(error)
-                ? new DeploymentBuildFailed({
-                    owner: input.owner,
-                    name: deployName,
-                    reason: `${error.message} Declare a supported apps version.`,
-                    message: `${error.message} Declare a supported apps version.`,
-                  })
-                : Schema.is(RuntimeAppsDependencyMissing)(error)
-                  ? new DeploymentBuildFailed({
-                      owner: input.owner,
-                      name: deployName,
-                      reason: error.message,
-                      message: error.message,
+              : options?.unanswered !== undefined &&
+                  Schema.is(RuntimeBuildFailed)(error) &&
+                  error.unanswered === true
+                ? options.unanswered()
+                : Schema.is(RuntimeProtocolUnsupported)(error)
+                  ? new VersionBuildFailed({
+                      owner,
+                      name,
+                      reason: `${error.message} Declare a supported apps version.`,
+                      message: `${error.message} Declare a supported apps version.`,
                     })
-                  : deploymentBuildFailed(input.owner, deployName, error),
+                  : Schema.is(RuntimeAppsDependencyMissing)(error)
+                    ? new VersionBuildFailed({
+                        owner,
+                        name,
+                        reason: error.message,
+                        message: error.message,
+                      })
+                    : Schema.is(BlobStoreError)(error)
+                      ? new StorageError()
+                      : versionBuildFailed(owner, name, error),
           ),
         );
-      // Each requirement records its scope; a name is used in one scope only.
       const declared = [
         ...Object.entries(built.requirements.accounts.app).map(
           ([slot, value]) => [slot, "app" as const, value] as const,
@@ -371,9 +265,9 @@ export const makeApps = (
       );
       if (repeated !== undefined) {
         const reason = `The requirement "${repeated[0]}" is declared as both an app and a user account.`;
-        return yield* new DeploymentBuildFailed({
-          owner: input.owner,
-          name: deployName,
+        return yield* new VersionBuildFailed({
+          owner: owner,
+          name: name,
           reason,
           message: reason,
         });
@@ -389,6 +283,23 @@ export const makeApps = (
           })),
         ),
       );
+      const helpProblems = yield* setupHelpProblems(
+        markdown,
+        entries.flatMap(({ slot, provider }) =>
+          setupHelp(provider.definition).map((help) => ({
+            ...help,
+            where: `Requirement "${slot}" (provider "${provider.definition.name}") ${help.where}`,
+          })),
+        ),
+      );
+      if (helpProblems.length > 0)
+        return yield* new VersionBuildFailed({
+          owner,
+          name,
+          reason: "Invalid setup help",
+          stage: "declaration",
+          message: `App build failed: setup help must be Markdown with absolute https links and no HTML or images. ${helpProblems.map((problem) => `${problem}.`).join(" ")}`,
+        });
       const requirements: AppRequirements = {
         ...(built.requirements.capabilities === undefined
           ? {}
@@ -412,18 +323,80 @@ export const makeApps = (
           ]),
         ),
       };
-      // The app's database lives in its data facet, keyed by app ID, so a new app's ID is chosen
-      // before its migrations run. A failed migration fails the deploy before anything activates.
-      const appId =
-        before?.id ??
-        reserved ??
-        AppId.make(
-          `app_${yield* crypto.randomUUIDv4.pipe(Effect.mapError(() => new StorageError()))}`,
+      return { files, built, entries, requirements, codeFiles, split, invalidSource };
+    });
+  const deploy = <E = never, U = never>(
+    input: DeployInput,
+    copiedFrom: AppCopyOrigin | null = null,
+    stored?: StoredBytes,
+    reserved?: AppId,
+    replacing?: {
+      readonly guard: (
+        app: { readonly id: AppId; readonly activeVersion: VersionId | null },
+        activates: boolean,
+      ) => Effect.Effect<void, E>;
+      readonly unanswered: (name: string) => U;
+    },
+    beforeWrite?: (app: AppBeforeWrite, files: SourceFiles) => Effect.Effect<void, E>,
+  ) =>
+    Effect.gen(function* () {
+      const checkedFiles =
+        beforeWrite === undefined || input.app === undefined
+          ? undefined
+          : input.commit === undefined
+            ? input.files
+            : yield* sources.read({
+                code: (yield* storedApp(db, { app: input.app, owner: input.owner })).code,
+                commit: input.commit,
+              });
+      const before =
+        input.app === undefined
+          ? null
+          : yield* transaction(db, (tx) =>
+              Effect.gen(function* () {
+                const current = yield* lockApp(tx, { app: input.app, owner: input.owner });
+                if (replacing !== undefined) yield* replacing.guard(current, true);
+                if (beforeWrite !== undefined && checkedFiles !== undefined)
+                  yield* beforeWrite(current, checkedFiles);
+                const deploySequence = current.deploySequence + 1;
+                yield* query(() =>
+                  tx.updateMany("apps", {
+                    where: (b) => b("id", "=", current.id),
+                    set: { deploySequence },
+                  }),
+                );
+                return { ...current, deploySequence };
+              }),
+            );
+      const deployName = before === null ? input.name : before.name;
+      if (deployName === undefined) return yield* new StorageError();
+      if (before === null) {
+        const taken = yield* query(() =>
+          db.findFirst("apps", {
+            where: (b) => b.and(b("owner", "=", input.owner), b("name", "=", deployName)),
+          }),
         );
-      // Migrations are the database. A build without any would drop the ones an earlier deployment
-      // applied, whichever deployment is active now, so the app's whole deployment history decides.
-      // The build is not asked: bundles of earlier protocols cannot answer. Checked again under the
-      // final app lock, since a concurrent deploy may publish migrations meanwhile.
+        if (taken !== null)
+          return yield* new AppNameTaken({ owner: input.owner, name: deployName });
+      }
+      const code =
+        before === null ? AppCodeId.make(`code_${yield* crypto.random.uuidV4()}`) : before.code;
+      const sequence = before === null ? 1 : before.deploySequence;
+      const suppliedFiles =
+        checkedFiles ??
+        (input.commit === undefined
+          ? input.files
+          : yield* sources.read({ code, commit: input.commit }));
+      const { files, built, entries, requirements, codeFiles, split, invalidSource } =
+        yield* buildSource(
+          input.owner,
+          deployName,
+          suppliedFiles,
+          replacing === undefined
+            ? undefined
+            : { unanswered: () => replacing.unanswered(deployName) },
+        );
+      const appId = before?.id ?? reserved ?? AppId.make(`app_${yield* crypto.random.uuidV4()}`);
       const droppedMigrations = (target: Query, app: AppCodeId) =>
         requirements.sql === true
           ? Effect.void
@@ -431,9 +404,9 @@ export const makeApps = (
               Effect.flatMap((had) => {
                 if (!had) return Effect.void;
                 const message =
-                  "App migration failed: this app's database has applied migrations, but the build has no migrations/. Applied migrations cannot be removed: restore them and deploy again. The previous deployment is still active.";
+                  "App migration failed: this app's database has applied migrations, but the build has no migrations/. Applied migrations cannot be removed: restore them and deploy again. The previous version is still active.";
                 return Effect.fail(
-                  new DeploymentBuildFailed({
+                  new VersionBuildFailed({
                     owner: input.owner,
                     name: deployName,
                     stage: "migrate",
@@ -451,7 +424,7 @@ export const makeApps = (
       ).pipe(
         Effect.catchTag(
           "SourceError",
-          (error): Effect.Effect<never, DeploymentBuildFailed | StorageError> =>
+          (error): Effect.Effect<never, VersionBuildFailed | StorageError> =>
             error.reason === "limit"
               ? Effect.fail(
                   invalidSource(
@@ -478,7 +451,7 @@ export const makeApps = (
         yield* runtime.migrate({ app: appId, build: built.build }).pipe(
           Effect.mapError((error) => {
             const message = `App migration failed${error.message.length === 0 ? "." : `: ${error.message}`}`;
-            return new DeploymentBuildFailed({
+            return new VersionBuildFailed({
               owner: input.owner,
               name: deployName,
               stage: "migrate",
@@ -489,18 +462,15 @@ export const makeApps = (
           Effect.withSpan("sdk.apps.migrate"),
         );
 
-      const deployment = {
-        id: DeploymentId.make(
-          `dpl_${yield* crypto.randomUUIDv4.pipe(Effect.mapError(() => new StorageError()))}`,
-        ),
+      const version = {
+        id: VersionId.make(`dpl_${yield* crypto.random.uuidV4()}`),
         code,
         owner: input.owner,
         sourceCommit: input.commit ?? null,
         build: built.build,
         createdAt: new Date(yield* Clock.currentTimeMillis),
       };
-      yield* writeDeploymentSource(blobs, deployment.id, retainedFiles);
-      // A new app owns an initial workspace independently of this immutable deployment.
+      yield* writeVersionSource(blobs, version.id, retainedFiles);
       if (before === null) yield* writeInitialSource(blobs, code, retainedFiles);
       return yield* transaction(db, (tx) =>
         Effect.gen(function* () {
@@ -525,8 +495,9 @@ export const makeApps = (
           if (existing !== undefined) yield* droppedMigrations(tx, existing.code);
           const createdAt = new Date(yield* Clock.currentTimeMillis);
           const promote = existing === undefined || sequence > existing.activatedSequence;
+          if (replacing !== undefined && existing !== undefined)
+            yield* replacing.guard(existing, promote);
           for (const { provider } of entries) {
-            // Apps sharing a provider ID can declare different hosts; the row keeps what they share.
             const definition = yield* Schema.decodeUnknownEffect(JsonObject)(provider.shared).pipe(
               Effect.mapError(() => new StorageError()),
             );
@@ -543,7 +514,7 @@ export const makeApps = (
           )(requirements).pipe(Effect.mapError(() => new StorageError()));
           yield* query(() =>
             tx.create("deployments", {
-              ...deployment,
+              ...version,
               requirements: encodedRequirements,
               fileCount: files.length,
             }),
@@ -555,7 +526,7 @@ export const makeApps = (
             owner: input.owner,
             name: existing?.name ?? deployName,
             slug: appSlug(existing?.name ?? deployName),
-            activeDeployment: promote ? deployment.id : existing.activeDeployment,
+            activeVersion: promote ? version.id : existing.activeVersion,
             copiedFrom: existing === undefined ? copiedFrom : existing.copiedFrom,
             createdAt: existing === undefined ? createdAt : existing.createdAt,
           };
@@ -571,7 +542,7 @@ export const makeApps = (
             yield* query(() =>
               tx.updateMany("apps", {
                 where: (b) => b("id", "=", app.id),
-                set: { activeDeployment: deployment.id, activatedSequence: sequence },
+                set: { activeDeployment: version.id, activatedSequence: sequence },
               }),
             );
           if (promote) yield* webhookSourcesPending(tx, app.id);
@@ -581,13 +552,113 @@ export const makeApps = (
           const deployedApp = yield* Schema.decodeUnknownEffect(DeployedApp)(projected).pipe(
             Effect.mapError(() => new StorageError()),
           );
-          return { app: deployedApp, deployment };
+          return { app: deployedApp, version };
         }),
       );
     }).pipe(Effect.withSpan("sdk.apps.deploy"));
-  const copy = (
+  const remove = <E = never>(
+    input: Parameters<Executor["apps"]["remove"]>[0],
+    beforeWrite?: (app: AppBeforeWrite) => Effect.Effect<void, E>,
+  ) =>
+    transaction(db, (tx) =>
+      Effect.gen(function* () {
+        const app = yield* query(() =>
+          tx.findFirst("apps", {
+            where: (b) =>
+              input.owner === undefined
+                ? b("id", "=", input.app)
+                : b.and(b("id", "=", input.app), b("owner", "=", input.owner)),
+          }),
+        );
+        if (app !== null) {
+          if (beforeWrite !== undefined)
+            yield* beforeWrite(
+              yield* Schema.decodeUnknownEffect(StoredApp)(app).pipe(
+                Effect.mapError(() => new StorageError()),
+              ),
+            );
+          yield* query(() =>
+            tx.updateMany("apps", {
+              where: (b) => b("id", "=", app.id),
+              set: { createdAt: app.createdAt },
+            }),
+          );
+          const live = yield* query(() =>
+            tx.findFirst("webhooks", {
+              where: (b) => b.and(b("app", "=", app.id), b("status", "!=", "stopped")),
+            }),
+          );
+          if (live !== null) return yield* new AppWebhooksActive({ app: app.id });
+          const run = yield* query(() =>
+            tx.findFirst("workflowRuns", {
+              where: (b) =>
+                b.and(
+                  b("app", "=", app.id),
+                  b.or(b("status", "=", "queued"), b("status", "=", "running")),
+                ),
+            }),
+          );
+          if (run !== null) return yield* new AppWorkflowsActive({ app: app.id });
+          if (lifecycle) yield* lifecycle.appRemoving(app.id);
+          yield* query(() =>
+            tx.deleteMany("workflowRuns", { where: (b) => b("app", "=", app.id) }),
+          );
+
+          yield* query(() => tx.deleteMany("webhooks", { where: (b) => b("app", "=", app.id) }));
+          const subscriptions = yield* query(() =>
+            tx.findMany("eventSubscriptions", {
+              select: ["id"],
+              where: (b) => b("app", "=", app.id),
+            }),
+          );
+          if (subscriptions.length > 0) {
+            yield* query(() =>
+              tx.deleteMany("eventDeliveries", {
+                where: (b) =>
+                  b(
+                    "subscription",
+                    "in",
+                    subscriptions.map((subscription) => subscription.id),
+                  ),
+              }),
+            );
+            yield* query(() =>
+              tx.deleteMany("eventSubscriptions", { where: (b) => b("app", "=", app.id) }),
+            );
+          }
+          yield* query(() => tx.deleteMany("events", { where: (b) => b("app", "=", app.id) }));
+          yield* query(() =>
+            tx.deleteMany("scheduledRuns", { where: (b) => b("app", "=", app.id) }),
+          );
+          yield* query(() => tx.deleteMany("schedules", { where: (b) => b("app", "=", app.id) }));
+          yield* query(() =>
+            tx.deleteMany("webhookSources", { where: (b) => b("app", "=", app.id) }),
+          );
+          yield* query(() =>
+            tx.deleteMany("accountChecks", { where: (b) => b("app", "=", app.id) }),
+          );
+          yield* removeToolSearch(tx, [app.id]);
+          yield* query(() => tx.deleteMany("apps", { where: (b) => b("id", "=", app.id) }));
+        }
+        return { app: input.app, code: app === null ? null : AppCodeId.make(app.code) };
+      }),
+    ).pipe(
+      Effect.tap(({ code }) =>
+        code === null
+          ? Effect.void
+          : releasePublicFiles(blobs, code).pipe(
+              Effect.catch(() =>
+                Effect.logWarning("Releasing a removed app's public files failed", { code }),
+              ),
+            ),
+      ),
+      Effect.map(({ app }) => ({ app })),
+      Effect.withSpan("sdk.apps.remove"),
+    );
+  const copy = <E = never>(
     input: Parameters<Executor["apps"]["copy"]>[0],
     reserved?: { readonly id: AppId; readonly save?: boolean | undefined },
+    beforeWrite?: (app: AppBeforeWrite) => Effect.Effect<void, E>,
   ) =>
     Effect.gen(function* () {
       const from = input.from;
@@ -609,15 +680,16 @@ export const makeApps = (
             : from
           : yield* Effect.gen(function* () {
               const parent = yield* storedApp(db, { app: from });
-              if (parent.activeDeployment !== null) {
-                const deployment = yield* storedDeployment(db, parent, parent.activeDeployment);
+              if (beforeWrite !== undefined) yield* beforeWrite(parent);
+              if (parent.activeVersion !== null) {
+                const version = yield* storedVersion(db, parent, parent.activeVersion);
                 return {
-                  files: yield* readDeploymentSource(blobs, deployment.id),
+                  files: yield* readVersionSource(blobs, version.id),
                   stored: storeBytes(blobs, parent.code),
                   origin: {
                     reference: `app:${parent.id}`,
                     name: parent.name,
-                    commit: deployment.sourceCommit,
+                    commit: version.sourceCommit,
                   },
                   activation: "deploy" as const,
                 };
@@ -652,6 +724,34 @@ export const makeApps = (
   return {
     ...authoring,
     deploy: (input: DeployInput) => deploy(input),
+    deployReplacing: (input: Parameters<Executor["apps"]["deployReplacing"]>[0]) =>
+      deploy(
+        { owner: input.owner, app: input.app, files: input.files },
+        null,
+        undefined,
+        undefined,
+        {
+          guard: (app, activates) =>
+            app.activeVersion === input.expectedVersion && activates
+              ? Effect.void
+              : Effect.fail(
+                  new AppVersionChanged({
+                    app: app.id,
+                    expected: input.expectedVersion,
+                    current: app.activeVersion,
+                  }),
+                ),
+          unanswered: (name) => new BuildUnanswered({ owner: input.owner, name }),
+        },
+      ).pipe(Effect.withSpan("sdk.apps.deploy_replacing")),
+    build: (input: Parameters<Executor["apps"]["build"]>[0]) =>
+      buildSource(input.owner, input.name, input.files, {
+        retain: false,
+        unanswered: () => new BuildUnanswered({ owner: input.owner, name: input.name }),
+      }).pipe(
+        Effect.map(({ requirements }) => ({ requirements })),
+        Effect.withSpan("sdk.apps.build"),
+      ),
     copy: (input: Parameters<Executor["apps"]["copy"]>[0]) => copy(input),
     copyAs: (input: Parameters<Executor["apps"]["copyAs"]>[0]) => copy(input, input),
     get: (input: Parameters<Executor["apps"]["get"]>[0]) =>
@@ -684,8 +784,8 @@ export const makeApps = (
             orderBy: ["id", "asc"],
           }),
         );
-        return yield* Effect.forEach(rows, ({ deployment, ...app }) =>
-          projectedApp({ app, deployment }),
+        return yield* Effect.forEach(rows, ({ deployment: version, ...app }) =>
+          projectedApp({ app, version }),
         );
       }).pipe(Effect.withSpan("sdk.apps.list")),
     rename: (input: Parameters<Executor["apps"]["rename"]>[0]) =>
@@ -700,7 +800,6 @@ export const makeApps = (
           if (taken !== null && taken.id !== app.id)
             return yield* new AppNameTaken({ owner: app.owner, name: input.name });
           const renamed = { ...app, name: input.name, slug: appSlug(input.name) };
-          // The derived key and name move atomically; the unique constraint serializes colliding renames.
           yield* tx
             .updateMany("apps", {
               where: (b) => b("id", "=", app.id),
@@ -710,125 +809,38 @@ export const makeApps = (
           return yield* project(tx, renamed);
         }),
       ).pipe(Effect.withSpan("sdk.apps.rename")),
-    remove: (input: Parameters<Executor["apps"]["remove"]>[0]) =>
-      transaction(db, (tx) =>
-        Effect.gen(function* () {
-          const app = yield* query(() =>
-            tx.findFirst("apps", {
-              where: (b) =>
-                input.owner === undefined
-                  ? b("id", "=", input.app)
-                  : b.and(b("id", "=", input.app), b("owner", "=", input.owner)),
-            }),
-          );
-          if (app !== null) {
-            yield* query(() =>
-              tx.updateMany("apps", {
-                where: (b) => b("id", "=", app.id),
-                set: { createdAt: app.createdAt },
-              }),
-            );
-            const live = yield* query(() =>
-              tx.findFirst("webhooks", {
-                where: (b) => b.and(b("app", "=", app.id), b("status", "!=", "stopped")),
-              }),
-            );
-            if (live !== null) return yield* new AppWebhooksActive({ app: app.id });
-            const run = yield* query(() =>
-              tx.findFirst("workflowRuns", {
-                where: (b) =>
-                  b.and(
-                    b("app", "=", app.id),
-                    b.or(b("status", "=", "queued"), b("status", "=", "running")),
-                  ),
-              }),
-            );
-            if (run !== null) return yield* new AppWorkflowsActive({ app: app.id });
-            if (lifecycle) yield* lifecycle.appRemoving(app.id);
-            yield* query(() =>
-              tx.deleteMany("workflowRuns", { where: (b) => b("app", "=", app.id) }),
-            );
-
-            yield* query(() => tx.deleteMany("webhooks", { where: (b) => b("app", "=", app.id) }));
-            const subscriptions = yield* query(() =>
-              tx.findMany("eventSubscriptions", {
-                select: ["id"],
-                where: (b) => b("app", "=", app.id),
-              }),
-            );
-            // A subscription's ID omits the app, so one left behind would pin its event name
-            // to this app after another app takes the name.
-            if (subscriptions.length > 0) {
-              yield* query(() =>
-                tx.deleteMany("eventDeliveries", {
-                  where: (b) =>
-                    b(
-                      "subscription",
-                      "in",
-                      subscriptions.map((subscription) => subscription.id),
-                    ),
-                }),
-              );
-              yield* query(() =>
-                tx.deleteMany("eventSubscriptions", { where: (b) => b("app", "=", app.id) }),
-              );
-            }
-            yield* query(() => tx.deleteMany("events", { where: (b) => b("app", "=", app.id) }));
-            yield* query(() =>
-              tx.deleteMany("appRecords", { where: (b) => b("app", "=", app.id) }),
-            );
-            yield* query(() =>
-              tx.deleteMany("scheduledRuns", { where: (b) => b("app", "=", app.id) }),
-            );
-            yield* query(() => tx.deleteMany("schedules", { where: (b) => b("app", "=", app.id) }));
-            yield* query(() =>
-              tx.deleteMany("webhookSources", { where: (b) => b("app", "=", app.id) }),
-            );
-            yield* query(() =>
-              tx.deleteMany("accountChecks", { where: (b) => b("app", "=", app.id) }),
-            );
-            yield* removeToolSearch(tx, [app.id]);
-            yield* query(() => tx.deleteMany("apps", { where: (b) => b("id", "=", app.id) }));
-          }
-          return { app: input.app, code: app === null ? null : AppCodeId.make(app.code) };
-        }),
-      ).pipe(
-        // The lineage's public files belong to no other app: release them once its row is gone.
-        // A failed release leaves files no deployment can serve; it does not undo the removal.
-        Effect.tap(({ code }) =>
-          code === null
-            ? Effect.void
-            : releasePublicFiles(blobs, code).pipe(
-                Effect.catch(() =>
-                  Effect.logWarning("Releasing a removed app's public files failed", { code }),
-                ),
-              ),
-        ),
-        Effect.map(({ app }) => ({ app })),
-        Effect.withSpan("sdk.apps.remove"),
-      ),
+    remove: (input: Parameters<Executor["apps"]["remove"]>[0]) => remove(input),
+    removeChecked: <E>(
+      input: Parameters<Executor["apps"]["remove"]>[0],
+      beforeWrite: (app: AppBeforeWrite) => Effect.Effect<void, E>,
+    ) => remove(input, beforeWrite),
+    deployChecked: <E>(
+      input: Parameters<Executor["apps"]["deployChecked"]>[0],
+      beforeWrite: (app: AppBeforeWrite, files: SourceFiles) => Effect.Effect<void, E>,
+    ) => deploy(input, null, undefined, undefined, undefined, beforeWrite),
+    copyChecked: <E>(
+      input: Parameters<Executor["apps"]["copy"]>[0],
+      beforeWrite: (app: AppBeforeWrite) => Effect.Effect<void, E>,
+    ) => copy(input, undefined, beforeWrite),
     activate: (input: Parameters<Executor["apps"]["activate"]>[0]) =>
       transaction(db, (tx) =>
         Effect.gen(function* () {
           const app = yield* lockApp(tx, input);
-          if (
-            input.expectedDeployment !== undefined &&
-            app.activeDeployment !== input.expectedDeployment
-          ) {
+          if (input.expectedVersion !== undefined && app.activeVersion !== input.expectedVersion) {
             return yield* Effect.fail(
-              new AppDeploymentChanged({
+              new AppVersionChanged({
                 app: app.id,
-                expected: input.expectedDeployment,
-                current: app.activeDeployment,
+                expected: input.expectedVersion,
+                current: app.activeVersion,
               }),
             );
           }
-          const deployment = yield* storedDeployment(tx, app, input.deployment);
+          const version = yield* storedVersion(tx, app, input.version);
           yield* query(() =>
             tx.updateMany("apps", {
               where: (b) => b("id", "=", app.id),
               set: {
-                activeDeployment: deployment.id,
+                activeDeployment: version.id,
                 deploySequence: app.deploySequence + 1,
                 activatedSequence: app.deploySequence + 1,
               },
@@ -837,12 +849,12 @@ export const makeApps = (
           yield* webhookSourcesPending(tx, app.id);
           return {
             ...Struct.omit(app, ["deploySequence", "activatedSequence"]),
-            activeDeployment: deployment.id,
-            requirements: deployment.requirements,
+            activeVersion: version.id,
+            requirements: version.requirements,
           };
         }),
       ).pipe(Effect.withSpan("sdk.apps.activate")),
-    deployments: (input: Parameters<Executor["apps"]["deployments"]>[0]) =>
+    versions: (input: Parameters<Executor["apps"]["versions"]>[0]) =>
       transaction(db, (tx) =>
         Effect.gen(function* () {
           const app = yield* storedApp(tx, input);
@@ -852,36 +864,32 @@ export const makeApps = (
               where: (b) =>
                 b.and(
                   b("code", "=", app.code),
-                  input.deploymentOwner === undefined
-                    ? true
-                    : b("owner", "=", input.deploymentOwner),
+                  input.versionOwner === undefined ? true : b("owner", "=", input.versionOwner),
                 ),
               orderBy: ["createdAt", "desc"],
             }),
           );
-          const decoded = yield* Schema.decodeUnknownEffect(Schema.Array(DeploymentSummary))(
+          const decoded = yield* Schema.decodeUnknownEffect(Schema.Array(VersionSummary))(
             rows,
           ).pipe(Effect.mapError(() => new StorageError()));
           return decoded
             .toSorted(
               (a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id.localeCompare(a.id),
             )
-            .map((deployment): DeploymentSummary => ({
-              id: deployment.id,
-              code: deployment.code,
-              owner: deployment.owner,
-              createdAt: deployment.createdAt,
-              fileCount: deployment.fileCount,
+            .map((version): VersionSummary => ({
+              id: version.id,
+              code: version.code,
+              owner: version.owner,
+              createdAt: version.createdAt,
+              fileCount: version.fileCount,
             }));
         }),
       ).pipe(Effect.withSpan("sdk.apps.deployments")),
-    // Code identity and retained deployments are immutable. These bounded reads
-    // need no BEGIN/COMMIT round trips; concurrent removal fails closed.
-    deployment: (input: Parameters<Executor["apps"]["deployment"]>[0]) =>
+    version: (input: Parameters<Executor["apps"]["version"]>[0]) =>
       Effect.gen(function* () {
         const app = yield* storedApp(db, input);
-        const version = yield* storedDeployment(db, app, input.deployment, input.deploymentOwner);
-        return yield* Schema.decodeUnknownEffect(RetainedDeployment)(version).pipe(
+        const version = yield* storedVersion(db, app, input.version, input.versionOwner);
+        return yield* Schema.decodeUnknownEffect(RetainedVersion)(version).pipe(
           Effect.mapError(() => new StorageError()),
         );
       }).pipe(Effect.withSpan("sdk.apps.deployment")),
@@ -889,12 +897,12 @@ export const makeApps = (
       transaction(db, (tx) =>
         Effect.gen(function* () {
           const app = yield* storedApp(tx, input);
-          return yield* storedDeployment(tx, app, input.deployment, input.deploymentOwner);
+          return yield* storedVersion(tx, app, input.version, input.versionOwner);
         }),
       ).pipe(
-        Effect.flatMap((deployment) =>
-          readDeploymentSource(blobs, deployment.id).pipe(
-            Effect.map((files) => Deployment.make({ ...deployment, files })),
+        Effect.flatMap((version) =>
+          readVersionSource(blobs, version.id).pipe(
+            Effect.map((files) => Version.make({ ...version, files })),
             Effect.mapError(() => new StorageError()),
           ),
         ),

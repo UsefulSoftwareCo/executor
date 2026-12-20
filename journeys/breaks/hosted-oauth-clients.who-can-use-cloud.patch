@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/oauth-clients.ts b/apps/hosted/server/src/implementation/oauth-clients.ts
+index 86a5b1a94a..0ebae9275c 100644
+--- a/apps/hosted/server/src/implementation/oauth-clients.ts
++++ b/apps/hosted/server/src/implementation/oauth-clients.ts
+@@ -221,7 +221,6 @@ export const usableOAuthClients = (
+         clients.map((client) => client.id),
+         actor,
+       ))
+-        .filter((access) => access.canUse)
+         .map((access) => access.client),
+     );
+     return clients.filter((client): client is OAuthClient => usable.has(client.id));

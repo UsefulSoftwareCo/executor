@@ -1,0 +1,4 @@
+{
+  "fails": "not-found",
+  "why": "Opening an unknown app id shows the Executor app instead of saying the app was not found."
+}

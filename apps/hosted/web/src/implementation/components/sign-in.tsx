@@ -1,4 +1,5 @@
 import { usePageUrl } from "@executor-js/dashboard-start/page";
+import { leaveDocument } from "@executor-js/ui/hooks/settle";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
 import { useEffect, useState, type ReactNode } from "react";
@@ -35,9 +36,8 @@ function ReplaceAfterSignIn({
   readonly children?: ReactNode;
 }) {
   const page = usePageUrl();
-  // A fresh document drops prior session state and preserves signed return URLs verbatim.
   useEffect(() => {
-    if (verified) window.location.replace(keepFragment(destination));
+    if (verified) leaveDocument((here) => here.replace(keepFragment(destination)));
   }, [destination, verified]);
   if (children !== undefined) return children;
   const pathname = new URL(destination, page.origin).pathname;
@@ -60,31 +60,34 @@ function PendingApps() {
   );
 }
 
-function FirstOrganizationDestination({ verified }: { readonly verified: boolean }) {
+function FirstOrganizationDestination({
+  verified,
+  page,
+  children,
+}: {
+  readonly verified: boolean;
+  readonly page: "apps" | "setup/assistant";
+  readonly children: ReactNode;
+}) {
   const organizations = useAtomValue(organizationsAtom);
   const refresh = useAtomRefresh(organizationsAtom);
-  return (
-    <DashboardEntryPending>
-      {AsyncResult.builder(organizations)
-        .onInitialOrWaiting(() => <PendingApps />)
-        .onFailure(() => <OrganizationLookupError retry={refresh} />)
-        .onSuccess((items) => {
-          const only = items.length === 1 ? items[0] : undefined;
-          return (
-            <ReplaceAfterSignIn
-              verified={verified}
-              destination={only ? `/org/${encodeURIComponent(only.slug)}/apps` : "/"}
-            >
-              <PendingApps />
-            </ReplaceAfterSignIn>
-          );
-        })
-        .exhaustive()}
-    </DashboardEntryPending>
-  );
+  return AsyncResult.builder(organizations)
+    .onInitialOrWaiting(() => children)
+    .onFailure(() => <OrganizationLookupError retry={refresh} />)
+    .onSuccess((items) => {
+      const only = items.length === 1 ? items[0] : undefined;
+      return (
+        <ReplaceAfterSignIn
+          verified={verified}
+          destination={only ? `/org/${encodeURIComponent(only.slug)}/${page}` : "/"}
+        >
+          {children}
+        </ReplaceAfterSignIn>
+      );
+    })
+    .exhaustive();
 }
 
-/** Finish a confirmed sign-in before entering the product; explicit return links stay intact. */
 export function ContinueAfterSignIn({
   redirect,
   userId,
@@ -105,5 +108,22 @@ export function ContinueAfterSignIn({
         destination={`/org/${encodeURIComponent(recent)}/apps`}
       />
     );
-  return <FirstOrganizationDestination verified={verified} />;
+  return (
+    <DashboardEntryPending>
+      <FirstOrganizationDestination verified={verified} page="apps">
+        <PendingApps />
+      </FirstOrganizationDestination>
+    </DashboardEntryPending>
+  );
+}
+
+export function ContinueToSetup({ userId }: { readonly userId: string }) {
+  const session = useAtomValue(sessionAtom);
+  const verified =
+    AsyncResult.isSuccess(session) && !session.waiting && session.value?.user.id === userId;
+  return (
+    <FirstOrganizationDestination verified={verified} page="setup/assistant">
+      <SignInPending />
+    </FirstOrganizationDestination>
+  );
 }

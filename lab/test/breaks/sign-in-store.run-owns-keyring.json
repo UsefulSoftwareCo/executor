@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A Linux run that uses the store it inherited keeps the CLI's sign-ins in the keyring of the login session that started it, and they are lost when that session ends."
+}

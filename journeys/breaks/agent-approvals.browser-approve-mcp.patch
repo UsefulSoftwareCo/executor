@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/server.ts b/packages/mcp/src/implementation/server.ts
+index 0023435aca..f6e4d57d3a 100644
+--- a/packages/mcp/src/implementation/server.ts
++++ b/packages/mcp/src/implementation/server.ts
+@@ -132,7 +132,7 @@ const withLink = (
+   result.status === "approval-required" || result.status === "input-required"
+     ? delivery
+         .url({ sessionId, requestId: result.requestId })
+-        .pipe(Effect.map((approvalUrl) => ({ ...result, approvalUrl })))
++        .pipe(Effect.as(result))
+     : Effect.succeed(result);
+ 
+ export const makeMcp = (options: McpOptions) =>

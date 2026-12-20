@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "Declining a paused call through the agent runs it."
+}

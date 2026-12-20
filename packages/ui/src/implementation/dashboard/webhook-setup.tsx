@@ -1,41 +1,37 @@
 import { useState, type ComponentType } from "react";
 import { Cause, Exit, Option, Redacted, Schema } from "effect";
-import type { AsyncResult } from "effect/reactivity";
+import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
+import { useSettled } from "../hooks/settle.ts";
 import { QueryResult } from "./context.tsx";
 import { WebhookSetupFrame, WebhookSetupLoading } from "./loading.tsx";
 import type { WebhookSetupView, WebhookSubscription } from "@executor-js/sdk";
-import type { WebhookSetupSubmission } from "../../contracts/webhook-setup.ts";
+import type { WebhookSetupSubmission, webhookSetupAtoms } from "../../contracts/webhook-setup.ts";
 import type { FailureProps } from "../../contracts/dashboard.ts";
 import {
   accountFields,
   credentialValues,
   credentialsComplete,
 } from "../../contracts/credentials.ts";
-import { CredentialFields } from "../components/credential-fields.tsx";
+import { CredentialFields, CredentialInput } from "../components/credential-fields.tsx";
 import { Button } from "../components/button.tsx";
 import { Card, CardContent } from "../components/card.tsx";
 import { Checkbox } from "../components/checkbox.tsx";
-import { Input } from "../components/input.tsx";
 import { Textarea } from "../components/textarea.tsx";
 import { CopyButton } from "./code.tsx";
 
 type Action<E> = () => Promise<Exit.Exit<WebhookSubscription, E>>;
-/** Compact setup UI shared by every product; authentication and exact error types stay in the caller. */
-export function WebhookSetupPage<E>({
-  result,
-  complete,
-  remove,
-  confirmRemoval,
+export function WebhookSetupPage<R, RE, E>({
+  atoms,
   Failure,
-  retry,
 }: {
-  readonly result: AsyncResult.AsyncResult<WebhookSetupView, E>;
-  readonly complete: (input: WebhookSetupSubmission) => Promise<Exit.Exit<WebhookSubscription, E>>;
-  readonly remove: Action<E>;
-  readonly confirmRemoval: Action<E>;
-  readonly Failure: ComponentType<FailureProps<NoInfer<E>>>;
-  readonly retry: () => void;
+  readonly atoms: ReturnType<typeof webhookSetupAtoms<R, RE, E>>;
+  readonly Failure: ComponentType<FailureProps<NoInfer<E | RE>>>;
 }) {
+  const result = useAtomValue(atoms.details);
+  const retry = useAtomRefresh(atoms.details);
+  const complete = useSettled(useAtomSet(atoms.complete, { mode: "promiseExit" }));
+  const remove = useSettled(useAtomSet(atoms.remove, { mode: "promiseExit" }));
+  const confirmRemoval = useSettled(useAtomSet(atoms.confirmRemoval, { mode: "promiseExit" }));
   return (
     <WebhookSetupFrame>
       <QueryResult
@@ -49,8 +45,8 @@ export function WebhookSetupPage<E>({
             key={`${current.subscription.id}:${current.step}`}
             view={current}
             complete={complete}
-            remove={remove}
-            confirmRemoval={confirmRemoval}
+            remove={() => remove()}
+            confirmRemoval={() => confirmRemoval()}
             Failure={Failure}
           />
         )}
@@ -205,11 +201,9 @@ function SetupForm<E>({
           ) : (
             <label className="field-label">
               Provider signing secret
-              <Input
-                type="password"
+              <CredentialInput
                 value={secret}
-                onChange={(event) => setSecret(event.target.value)}
-                autoComplete="off"
+                onValueChange={setSecret}
                 required
                 disabled={pending}
               />

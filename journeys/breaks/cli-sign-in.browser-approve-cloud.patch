@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/browser-approval.tsx b/packages/ui/src/implementation/dashboard/browser-approval.tsx
+index dbc381e..da3d840 100644
+--- a/packages/ui/src/implementation/dashboard/browser-approval.tsx
++++ b/packages/ui/src/implementation/dashboard/browser-approval.tsx
+@@ -221,7 +221,7 @@ function ApprovalForm({
+     <form
+       onSubmit={(event) => {
+         event.preventDefault();
+-        void decide("accept");
++        void decide("decline");
+       }}
+       className="space-y-6"
+     >

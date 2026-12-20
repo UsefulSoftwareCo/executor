@@ -1,0 +1,13 @@
+diff --git a/packages/app-management/src/cli.ts b/packages/app-management/src/cli.ts
+index 35d109395b..b9eac829c8 100644
+--- a/packages/app-management/src/cli.ts
++++ b/packages/app-management/src/cli.ts
+@@ -858,7 +858,7 @@ export const appsCommand = <E = never, R = never>(
+                       app: args.app,
+                       expected: head.revision.commit,
+                       files: local,
+-                      message: args.message,
++                      message: "Deploy",
+                       read: head,
+                     });
+                     return saved.revision.commit;

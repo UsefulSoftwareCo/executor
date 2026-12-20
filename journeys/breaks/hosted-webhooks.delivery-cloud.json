@@ -1,0 +1,4 @@
+{
+  "fails": "delivered",
+  "why": "Executor hands the app a delivery without its body, so the app cannot verify or read the event."
+}

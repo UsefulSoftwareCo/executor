@@ -1,9 +1,7 @@
 import { AppProviderFailed } from "../contracts/tools.ts";
-/**
- * Managed webhook registration for each account linked to an app as a webhook source. Linking only
- * saves intent; a lease covers the network work without holding SQL transactions.
- */
-import { Clock, Effect, Exit, Result, Schema, type Crypto } from "effect";
+import { Cause, Clock, Effect, Exit, Result, Schema } from "effect";
+import type { HostCrypto } from "./host-crypto.ts";
+import { Digest } from "effect/crypto";
 import { AccountRequired, AccountSelectionInvalid } from "../contracts/apps.ts";
 import { AccountNotFound } from "../contracts/account.ts";
 import { CurrentActor, type ResourceLifecycle } from "../contracts/executor.ts";
@@ -17,6 +15,7 @@ import {
   WebhookFailed,
   WebhookNotFound,
   WebhookSource,
+  WebhookSourceFields,
   WebhookSourceSummary,
   type WebhookSubscription,
 } from "../contracts/webhooks.ts";
@@ -28,7 +27,7 @@ import {
   type Json,
 } from "../contracts/shared.ts";
 import { query, transaction, type Query } from "./database.ts";
-import { lockApp, storedApp } from "./apps.ts";
+import { lockApp, storedApp } from "./stored-apps.ts";
 import { storedAccount } from "./accounts.ts";
 import { backgroundAccounts } from "./background-accounts.ts";
 import { snapshot, type InvocationSnapshot } from "./tools.ts";
@@ -46,51 +45,72 @@ const canonical = (value: Json): string =>
       : JSON.stringify(value);
 
 const StoredSource = Schema.Struct({
-  ...WebhookSource.fields,
+  ...WebhookSourceFields.fields,
   id: Schema.String,
   revision: Schema.Int,
   lease: Schema.NullOr(Schema.String),
   leaseUntil: Schema.Date,
   retries: Schema.Int,
-});
+}).pipe(Schema.encodeKeys({ reconciledVersion: "reconciledDeployment" }));
 type StoredSource = typeof StoredSource.Type;
 
-/**
- * The wait after a source's `retries`-th failure in a row: 30 seconds, doubling to at most an hour.
- * A failure that persists, such as a service refusing the account's OAuth client, then costs one
- * attempt an hour instead of one a tick. New intent resets the count and runs at once.
- */
 const retryDelay = (retries: number) => Math.min(30_000 * 2 ** (retries - 1), 3_600_000);
 
-/**
- * Keys of managed subscriptions start with `setup-` and hash the definition, source, configuration
- * and deployment, so retries reuse a registration and a new deployment registers again. The
- * actor and its accounts are not part of the key: callbacks resolve them at each delivery.
- */
+export const setupCompleted = (
+  tx: Query,
+  input: { readonly app: AppId; readonly account: AccountId },
+) =>
+  Effect.gen(function* () {
+    const row = yield* query(() =>
+      tx.findFirst("webhookSources", {
+        where: (b) => b.and(b("app", "=", input.app), b("account", "=", input.account)),
+      }),
+    );
+    if (row === null || row.status === "removing") return;
+    const joining =
+      row.lease === null ? { leaseUntil: new Date(yield* Clock.currentTimeMillis) } : {};
+    yield* query(() =>
+      tx.updateMany("webhookSources", {
+        where: (b) => b("id", "=", row.id),
+        set: {
+          status: "pending",
+          failure: null,
+          retries: 0,
+          revision: row.revision + 1,
+          ...joining,
+        },
+      }),
+    );
+  });
+
 export const makeWebhookSources = (
   db: Query,
-  crypto: Crypto.Crypto,
+  crypto: HostCrypto,
   lifecycle: ResourceLifecycle | undefined,
   resources: {
     readonly webhooks: ReturnType<typeof makeWebhooks>["webhooks"];
-    /** Evaluated now, never reused: reconciliation changes upstream registrations. */
     readonly liveDefinitions: ReturnType<typeof makeWebhooks>["liveDefinitions"];
     readonly retarget: ReturnType<typeof makeWebhooks>["retarget"];
-    /** Creates a managed subscription beside a stopped one with the same key. */
     readonly createManaged: ReturnType<typeof makeWebhooks>["createManaged"];
-    /** Stored-state check for an account whose sign-in must reconnect. */
+    readonly removeManaged: ReturnType<typeof makeWebhooks>["removeManaged"];
     readonly accountNeedingReconnect: ReturnType<typeof makeTools>["accountNeedingReconnect"];
   },
 ) => {
   const now = Clock.currentTimeMillis;
-  const keyFor = (value: Json) =>
-    crypto.digest("SHA-256", new TextEncoder().encode(canonical(value))).pipe(
-      Effect.map(
-        (bytes) =>
-          `setup-${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")}`,
-      ),
-      Effect.mapError(() => new StorageError()),
+  const instance = globalThis.crypto.randomUUID();
+  const queued = (source: { readonly lease: string | null }) =>
+    Effect.map(now, (time): { readonly leaseUntil?: Date } =>
+      source.lease === null ? { leaseUntil: new Date(time) } : {},
     );
+  const keyFor = (value: Json) =>
+    crypto.digest
+      .digest(Digest.sha256, new TextEncoder().encode(canonical(value)))
+      .pipe(
+        Effect.map(
+          (bytes) =>
+            `setup-${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")}`,
+        ),
+      );
   const find = (input: { readonly app: AppId; readonly account: AccountId }) =>
     Effect.gen(function* () {
       const row = yield* query(() =>
@@ -106,17 +126,12 @@ export const makeWebhookSources = (
     });
   const view = (row: StoredSource) =>
     Schema.decodeUnknownEffect(WebhookSource)(row).pipe(Effect.mapError(() => new StorageError()));
-  /**
-   * The source's accounts on the active deployment: the account itself, the app links and, for a
-   * user link, the actor's others. An app link's source has no actor.
-   */
   const accountsOf = (source: StoredSource) =>
     backgroundAccounts(db, lifecycle, {
       app: source.app,
       actor: source.actor ?? undefined,
       source: source.account,
     });
-  /** Managed subscriptions this source registered. */
   const managed = (source: StoredSource) =>
     resources.webhooks
       .list({ app: source.app })
@@ -134,7 +149,7 @@ export const makeWebhookSources = (
     automatic = false,
   ) =>
     Effect.gen(function* () {
-      const token = yield* crypto.randomUUIDv4.pipe(Effect.mapError(() => new StorageError()));
+      const token = yield* crypto.random.uuidV4();
       return yield* Effect.acquireUseRelease(
         transaction(db, (tx) =>
           Effect.gen(function* () {
@@ -145,7 +160,7 @@ export const makeWebhookSources = (
             if (
               (current.lease !== null && current.leaseUntil.getTime() > time) ||
               (automatic && current.status !== "pending" && current.leaseUntil.getTime() > time) ||
-              (current.status === "ready" && current.reconciledDeployment === app.activeDeployment)
+              (current.status === "ready" && current.reconciledVersion === app.activeVersion)
             )
               return { app, current, claimed: false };
             yield* query(() =>
@@ -161,10 +176,14 @@ export const makeWebhookSources = (
           Effect.gen(function* () {
             const { app, current } = claim;
             if (current === undefined) return undefined;
-            if (!claim.claimed) return yield* view(current);
+            if (!claim.claimed) {
+              yield* Effect.annotateCurrentSpan("executor.webhooks.source.claimed", false);
+              return yield* view(current);
+            }
             const removing = current.status === "removing";
             let failure: WebhookSource["failure"] = null;
             let status: WebhookSource["status"] = removing ? "removing" : "ready";
+            let served: number | undefined;
             const attempt = yield* Effect.gen(function* () {
               const hooks = yield* managed(current);
               if (removing) {
@@ -178,29 +197,26 @@ export const makeWebhookSources = (
                   }
                 return;
               }
-              if (app.activeDeployment === null) {
+              if (app.activeVersion === null) {
                 status = "needs-setup";
                 failure = "deployment";
                 return;
               }
-              const deployment = app.activeDeployment;
+              const version = app.activeVersion;
+              const activation = app.activatedSequence;
               const accounts = yield* accountsOf(current);
               const state: InvocationSnapshot = yield* snapshot(db, {
                 app: app.id,
-                deployment,
+                version,
                 accounts,
               });
               const source = yield* storedAccount(db, current.account);
               const definitions = yield* resources.liveDefinitions(state);
               const desired = new Set<string>();
               for (const hook of definitions) {
-                const required = Object.hasOwn(state.deployment.requirements.accounts, hook.account)
-                  ? state.deployment.requirements.accounts[hook.account]
+                const required = Object.hasOwn(state.version.requirements.accounts, hook.account)
+                  ? state.version.requirements.accounts[hook.account]
                   : undefined;
-                // Only definitions of the source's scope whose requirement the run resolved to this
-                // account use it as their source: an app link serves the app-account webhooks of the
-                // requirements it is linked to, a user link user-account webhooks. Another
-                // requirement of the same provider is linked to other accounts.
                 const selected = Object.hasOwn(state.accounts, hook.account)
                   ? state.accounts[hook.account]
                   : undefined;
@@ -220,28 +236,31 @@ export const makeWebhookSources = (
                   name: hook.name,
                   account: current.account,
                   config,
-                  deployment,
+                  version,
                 });
-                desired.add(key);
-                // A registration kept from an earlier actor follows the source's current one.
                 const kept = hooks.find(
                   (saved) =>
                     saved.key === key &&
+                    saved.version === version &&
                     (saved.status === "active" ||
                       saved.status === "pending" ||
                       saved.status === "setup-required"),
                 );
-                if (kept !== undefined) yield* resources.retarget(kept.id, current.actor);
                 const created =
                   kept ??
-                  (yield* resources.createManaged({
-                    app: app.id,
-                    actor: current.actor,
-                    name: hook.name,
-                    sourceAccount: current.account,
-                    key,
-                    config,
-                  }));
+                  (yield* resources.createManaged(
+                    {
+                      app: app.id,
+                      actor: current.actor,
+                      name: hook.name,
+                      sourceAccount: current.account,
+                      key,
+                      config,
+                    },
+                    activation,
+                  ));
+                desired.add(created.id);
+                yield* resources.retarget(created.id, current.actor);
                 const subscription =
                   created.status === "pending"
                     ? yield* resources.webhooks.reconcile({
@@ -257,13 +276,13 @@ export const makeWebhookSources = (
                   failure = "registration";
                 }
               }
-              // Old registrations retain the code and state required for their own cleanup.
+              served = desired.size;
               for (const hook of hooks)
-                if (hook.status !== "stopped" && !desired.has(hook.key)) {
-                  const stopped = yield* resources.webhooks.remove({
-                    app: app.id,
-                    subscription: hook.id,
-                  });
+                if (hook.status !== "stopped" && !desired.has(hook.id)) {
+                  const stopped = yield* resources.removeManaged(
+                    { app: app.id, subscription: hook.id },
+                    activation,
+                  );
                   if (stopped.status !== "stopped") {
                     status = "failed";
                     failure = "cleanup";
@@ -295,7 +314,7 @@ export const makeWebhookSources = (
                 failure = "configuration";
               }
             } else if (removing && failure !== null) status = "removing";
-            return yield* transaction(db, (tx) =>
+            const result = yield* transaction(db, (tx) =>
               Effect.gen(function* () {
                 const liveApp = yield* lockApp(tx, { app: input.app });
                 const live = yield* find(input);
@@ -303,9 +322,8 @@ export const makeWebhookSources = (
                   return live === undefined ? undefined : yield* view(live);
                 const changed =
                   live.revision !== current.revision ||
-                  liveApp.activeDeployment !== app.activeDeployment;
+                  liveApp.activatedSequence !== app.activatedSequence;
                 const completedAt = yield* now;
-                // A removed source is deleted once its subscriptions have stopped.
                 if (!changed && removing && failure === null) {
                   yield* query(() =>
                     tx.deleteMany("webhookSources", { where: (b) => b("id", "=", live.id) }),
@@ -317,12 +335,7 @@ export const makeWebhookSources = (
                     ? "removing"
                     : "pending"
                   : status;
-                // Only a failure backs off. A source that needs setup keeps its short delay, so it
-                // runs soon after the setup is done.
-                const retries =
-                  !changed && (next === "failed" || (next === "removing" && failure !== null))
-                    ? live.retries + 1
-                    : 0;
+                const retries = !changed && next !== "ready" ? live.retries + 1 : 0;
                 yield* query(() =>
                   tx.updateMany("webhookSources", {
                     where: (b) => b("id", "=", live.id),
@@ -330,16 +343,9 @@ export const makeWebhookSources = (
                       status: next,
                       failure: changed ? null : failure,
                       lease: null,
-                      leaseUntil: new Date(
-                        completedAt +
-                          (changed || next === "ready"
-                            ? 0
-                            : retries > 0
-                              ? retryDelay(retries)
-                              : 30_000),
-                      ),
+                      leaseUntil: new Date(completedAt + (retries > 0 ? retryDelay(retries) : 0)),
                       retries,
-                      ...(next === "ready" ? { reconciledDeployment: app.activeDeployment } : {}),
+                      ...(next === "ready" ? { reconciledDeployment: app.activeVersion } : {}),
                     },
                   }),
                 );
@@ -347,15 +353,23 @@ export const makeWebhookSources = (
                 return saved === undefined ? undefined : yield* view(saved);
               }),
             );
+            yield* Effect.annotateCurrentSpan({
+              "executor.webhooks.source.claimed": true,
+              "executor.webhooks.source.status": result === undefined ? "gone" : result.status,
+              ...(result === undefined || result.failure === null
+                ? {}
+                : { "executor.webhooks.source.failure": result.failure }),
+              ...(served === undefined ? {} : { "executor.webhooks.source.served": served }),
+            });
+            return result;
           }),
         (claim, exit) =>
           !claim.claimed || claim.current === undefined || Exit.isSuccess(exit)
             ? Effect.void
             : transaction(db, (tx) =>
                 Effect.gen(function* () {
-                  // Acquire/release owns the claim across interruption and defects too.
-                  // A completed or superseded claim must never release another worker's lease.
                   yield* lockApp(tx, { app: input.app });
+                  const queuedAt = new Date(yield* now);
                   yield* query(() =>
                     tx.updateMany("webhookSources", {
                       where: (b) =>
@@ -364,11 +378,14 @@ export const makeWebhookSources = (
                           b("account", "=", input.account),
                           b("lease", "=", token),
                         ),
-                      set: { lease: null, leaseUntil: new Date(0) },
+                      set: { lease: null, leaseUntil: queuedAt },
                     }),
                   );
                 }),
-              ).pipe(Effect.orDie),
+              ).pipe(
+                Effect.catchTag("AppNotFound", () => Effect.void),
+                Effect.orDie,
+              ),
       );
     }).pipe(
       Effect.withSpan("sdk.webhooks.reconcileSource", {
@@ -380,10 +397,6 @@ export const makeWebhookSources = (
       }),
     );
 
-  /**
-   * A source that failed on its accounts waits while they still cannot be used: an account must
-   * reconnect, or a plain requirement has no linked account. Checking reads stored state only.
-   */
   const waiting = (row: StoredSource) =>
     accountsOf(row).pipe(
       Effect.flatMap((accounts) => resources.accountNeedingReconnect({ app: row.app, accounts })),
@@ -417,7 +430,11 @@ export const makeWebhookSources = (
         return yield* Schema.decodeUnknownEffect(Schema.Array(WebhookSourceSummary))(
           rows.map((row) => ({ ...row, label: labels.get(row.account) })),
         ).pipe(Effect.mapError(() => new StorageError()));
-      }),
+      }).pipe(
+        Effect.withSpan("sdk.webhooks.sources", {
+          attributes: { "executor.webhooks.instance": instance },
+        }),
+      ),
     link: (input: typeof LinkWebhookSource.Type) =>
       transaction(db, (tx) =>
         Effect.gen(function* () {
@@ -427,15 +444,12 @@ export const makeWebhookSources = (
           const app = yield* lockApp(tx, parsed);
           yield* storedAccount(tx, parsed.account);
           const existing = yield* find(parsed);
-          // Omitted configuration keeps the saved one.
           const config =
             parsed.config !== undefined
               ? parsed.config
               : existing === undefined
                 ? {}
                 : existing.config;
-          // Without an actor the account is an app link and serves app-account webhooks; with one,
-          // a user link. Linking in the other scope moves the source, as a handover moves its actor.
           const fields = {
             actor: parsed.actor ?? null,
             accounts: {},
@@ -445,7 +459,7 @@ export const makeWebhookSources = (
             retries: 0,
           };
           if (existing === undefined) {
-            const id = `src_${yield* crypto.randomUUIDv4.pipe(Effect.mapError(() => new StorageError()))}`;
+            const id = `src_${yield* crypto.random.uuidV4()}`;
             const createdAt = new Date(yield* now);
             yield* query(() =>
               tx.create("webhookSources", {
@@ -457,26 +471,24 @@ export const makeWebhookSources = (
                 revision: 1,
                 reconciledDeployment: null,
                 lease: null,
-                leaseUntil: new Date(0),
+                leaseUntil: createdAt,
                 createdAt,
               }),
             );
-          } else
+          } else {
+            const joining = yield* queued(existing);
             yield* query(() =>
               tx.updateMany("webhookSources", {
                 where: (b) => b("id", "=", existing.id),
-                set: { ...fields, revision: existing.revision + 1 },
+                set: { ...fields, revision: existing.revision + 1, ...joining },
               }),
             );
+          }
           const saved = yield* find(parsed);
           if (saved === undefined) return yield* new StorageError();
           return yield* view(saved);
         }),
       ),
-    /**
-     * Change a source's configuration under the app's lock, only while it is still the source the
-     * caller authorized: same identity, actor and revision, and not being removed.
-     */
     configureSource: (input: typeof UpdateWebhookSource.Type) =>
       transaction(db, (tx) =>
         Effect.gen(function* () {
@@ -493,6 +505,7 @@ export const makeWebhookSources = (
             existing.revision !== parsed.expected.revision
           )
             return yield* new WebhookConflict();
+          const joining = yield* queued(existing);
           yield* query(() =>
             tx.updateMany("webhookSources", {
               where: (b) => b("id", "=", existing.id),
@@ -503,6 +516,7 @@ export const makeWebhookSources = (
                 failure: null,
                 retries: 0,
                 revision: existing.revision + 1,
+                ...joining,
               },
             }),
           );
@@ -517,9 +531,6 @@ export const makeWebhookSources = (
           yield* lockApp(tx, input);
           const existing = yield* find(input);
           if (existing === undefined) return yield* new WebhookNotFound();
-          // New removal intent runs at once, as new link intent does: it does not wait out the
-          // retry delay a failed or waiting source left in `leaseUntil`. An attempt in progress
-          // keeps its lease, and sees the new revision when it completes.
           const fields = {
             status: "removing" as const,
             failure: null,
@@ -541,8 +552,6 @@ export const makeWebhookSources = (
     tick: (limit: number) =>
       Effect.gen(function* () {
         const time = new Date(yield* now);
-        // New saved intent runs immediately, ahead of retries: a backlog of failed or waiting
-        // sources never delays one someone just changed.
         const intent = yield* query(() =>
           db.findMany("webhookSources", {
             where: (b) => b.and(b("status", "=", "pending"), b("lease", "is", null)),
@@ -556,7 +565,6 @@ export const makeWebhookSources = (
             ),
           ),
         );
-        // An active worker keeps its lease; failed unchanged intent keeps its retry delay.
         const retries =
           intent.length >= limit
             ? []
@@ -578,9 +586,6 @@ export const makeWebhookSources = (
                   ),
                 ),
               );
-        // A source that failed on its accounts cannot succeed while one must reconnect or a
-        // requirement needs a choice. Wait instead, checking stored state once per retry delay;
-        // linking again saves new intent, which runs at once.
         const ready = yield* Effect.filter(retries, (row) =>
           row.failure !== "accounts" || row.lease !== null
             ? Effect.succeed(true)
@@ -596,26 +601,37 @@ export const makeWebhookSources = (
                               b("lease", "is", null),
                               b("leaseUntil", "=", row.leaseUntil),
                             ),
-                          set: { leaseUntil: new Date(time.getTime() + 30_000) },
+                          set: {
+                            leaseUntil: new Date(time.getTime() + retryDelay(row.retries + 1)),
+                            retries: row.retries + 1,
+                          },
                         }),
                       ).pipe(Effect.as(false)),
                 ),
               ),
         );
+        yield* Effect.annotateCurrentSpan({
+          "executor.webhooks.instance": instance,
+          "executor.webhooks.sweep.limit": limit,
+          "executor.webhooks.sweep.taken": intent.length,
+          "executor.webhooks.sweep.retries": ready.length,
+        });
         const reconciled = yield* Effect.forEach(
           [...intent, ...ready],
           (row) =>
             reconcile({ app: row.app, account: row.account }, true).pipe(
               Effect.as(true),
-              Effect.catch(() =>
-                Effect.logError("Webhook source reconciliation failed").pipe(Effect.as(false)),
+              Effect.catchCause((cause) =>
+                Effect.logError(
+                  Cause.hasDies(cause)
+                    ? "Webhook source reconciliation encountered a defect"
+                    : "Webhook source reconciliation failed",
+                ).pipe(Effect.as(false)),
               ),
             ),
           { concurrency: 4 },
         );
-        // A full batch of saved intent may have left more behind. Continue while it makes
-        // progress; a batch whose intent all failed waits for the host's next wake.
         return intent.length >= limit && reconciled.slice(0, intent.length).some(Boolean);
-      }),
+      }).pipe(Effect.withSpan("sdk.webhooks.sweep")),
   };
 };

@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "An apps command with no sign-in no longer says to run executor login."
+}

@@ -1,4 +1,3 @@
-/** Alchemy provisions Axiom; its event scope owns the shared safe Effect exporters. */
 import { TelemetryConfig, telemetryConfig } from "@executor-js/telemetry";
 import { isolateTelemetry } from "@executor-js/telemetry/isolate";
 import { CurrentRuntimeContext } from "alchemy/RuntimeContext";
@@ -14,14 +13,10 @@ import { Config, Effect, Layer, Option, Redacted, Schema } from "effect";
 import { testStage } from "./stage.ts";
 import { InvocationTelemetry } from "./invocation-telemetry.ts";
 import { sqlTracing } from "../implementation/sql-tracing.ts";
+import { workerRelease } from "./release.ts";
 
 const binding = "EXECUTOR_TELEMETRY";
 
-/**
- * Configured stages own their datasets and never adopt the original Executor's telemetry.
- * Test stages share one retained set and are told apart by the environment field, so a
- * destroyed test stage removes only its ingest token.
- */
 export const telemetryDatasets = Effect.gen(function* () {
   const shared = Option.isSome(yield* testStage.pipe(Effect.orDie));
   const owner = shared ? "test" : yield* Stage;
@@ -35,10 +30,17 @@ export const telemetryDatasets = Effect.gen(function* () {
   };
 });
 
+export const telemetryExport = Effect.gen(function* () {
+  if (Option.isNone(yield* testStage)) return true;
+  const telemetry = yield* Config.Literals(["export", "off"], "TEST_STAGE_TELEMETRY").pipe(
+    Config.withDefault("off"),
+  );
+  return telemetry === "export";
+}).pipe(Effect.orDie);
+
 export const telemetryResources = Effect.gen(function* () {
   const stage = yield* Stage;
   const { shared, names } = yield* telemetryDatasets;
-  // Axiom marks ownership per stage; every test stage takes the shared datasets over on deploy.
   const dataset = (
     id: string,
     name: string,
@@ -47,8 +49,6 @@ export const telemetryResources = Effect.gen(function* () {
   const traces = yield* dataset("TelemetryTraces", names.traces, "otel:traces:v1");
   const logs = yield* dataset("TelemetryLogs", names.logs, "otel:logs:v1");
   const metrics = yield* dataset("TelemetryMetrics", names.metrics, "otel:metrics:v1");
-  // Health monitors stay in Axiom. Notification routing requires a separately
-  // chosen destination; an observability deploy must not start messaging people.
   for (const monitor of [
     {
       id: "AppTelemetryRejected",
@@ -66,15 +66,11 @@ export const telemetryResources = Effect.gen(function* () {
       query: `['${names.traces}'] | where ['resource.deployment.environment.name'] == '${stage}' | where name == 'ui.app.result.receive' and ['attributes.custom']['executor.trace.context_valid'] == false | summarize count()`,
     },
     {
-      // A database call reached an AppData without the supervisor's `run` (mixed versions) and
-      // used the shared runner instead. Expected only while an older AppData still serves.
       id: "RunnerFallback",
       title: "database call runner fallback",
       query: `['${names.traces}'] | where ['resource.deployment.environment.name'] == '${stage}' | where isnotempty(tostring(['attributes.custom']['executor.runner.fallback'])) | summarize count()`,
     },
     {
-      // A data supervisor refused a call for another app, or a call that is not a database call.
-      // The product never sends one, so any refusal is a routing bug.
       id: "SupervisorRefusals",
       title: "data supervisor refusals",
       query: `['${names.traces}'] | where ['resource.deployment.environment.name'] == '${stage}' | where isnotempty(tostring(['attributes.custom']['executor.runner.refused'])) or isnotempty(tostring(['attributes.custom']['executor.supervisor.refused'])) | summarize count()`,
@@ -109,13 +105,24 @@ export const telemetryResources = Effect.gen(function* () {
   return { names, traces, logs, metrics, ingest };
 });
 
-/**
- * Export invocation summaries and supplementary platform spans, joined by Ray ID.
- * Tail delivery supplies timings independently of native trace sampling.
- * This does not register a second Effect tracer.
- */
+const platformLogs = {
+  enabled: true,
+  redactQueryString: true,
+  logs: { enabled: true, invocationLogs: true, persist: true },
+};
+
+export const platformObservability = Effect.gen(function* () {
+  if ((yield* AlchemyContext).dev) return {};
+  return { observability: platformLogs };
+});
+
 export const cloudObservability = Effect.gen(function* () {
   if ((yield* AlchemyContext).dev) return {};
+  const native = {
+    ...platformLogs,
+    traces: { enabled: true, headSamplingRate: 1, persist: true },
+  };
+  if (!(yield* telemetryExport)) return { observability: native };
   const stage = yield* Stage;
   const { names, traces, ingest } = yield* telemetryResources;
   const destination = yield* Cloudflare.Workers.ObservabilityDestination("PlatformTraces", {
@@ -130,64 +137,63 @@ export const cloudObservability = Effect.gen(function* () {
   return {
     tailConsumers: [yield* InvocationTelemetry],
     observability: {
-      enabled: true,
-      redactQueryString: true,
-      logs: { enabled: true, invocationLogs: true, persist: true },
-      traces: {
-        enabled: true,
-        headSamplingRate: 1,
-        persist: true,
-        destinations: [destination.slug],
-      },
+      ...native,
+      traces: { ...native.traces, destinations: [destination.slug] },
     },
   };
 }).pipe(Effect.orDie);
 
-/** Worker props own provisioning; local workerd uses only explicit local OTLP settings. */
-export const telemetryBindings = Effect.gen(function* () {
-  if ((yield* AlchemyContext).dev) {
-    const config = yield* telemetryConfig("executor-cloud");
-    const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(TelemetryConfig))(config);
-    return { [binding]: Output.asOutput(Redacted.make(encoded)) };
-  }
-  const { names, traces, logs, metrics, ingest } = yield* telemetryResources;
-  const version = yield* Config.NonEmptyString("EXECUTOR_BUILD_VERSION");
-  const environment = yield* Stage;
-  return {
-    [binding]: Output.all(
-      traces.otelTracesEndpoint,
-      logs.otelLogsEndpoint,
-      metrics.otelMetricsEndpoint,
-      ingest.token,
-    ).pipe(
-      Output.map(([traceUrl, logUrl, metricUrl, token]) => {
-        const target = (url: string, dataset: string) => ({
-          url,
-          headers: { Authorization: `Bearer ${Redacted.value(token)}`, "X-Axiom-Dataset": dataset },
-        });
-        return Redacted.make(
-          JSON.stringify({
-            service: "executor-cloud",
-            clock: "cloudflare-io",
-            version,
-            environment,
-            traces: target(traceUrl, names.traces),
-            logs: target(logUrl, names.logs),
-            metrics: target(metricUrl, names.metrics),
-          }),
-        );
-      }),
-    ),
-  };
-}).pipe(Effect.orDie);
+export const telemetryBindings = (worker: string) =>
+  Effect.gen(function* () {
+    if ((yield* AlchemyContext).dev) {
+      const config = yield* telemetryConfig("executor-cloud");
+      const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(TelemetryConfig))(config);
+      return { [binding]: Output.asOutput(Redacted.make(encoded)) };
+    }
+    const version = yield* workerRelease(worker);
+    const environment = yield* Stage;
+    if (!(yield* telemetryExport)) {
+      const config = {
+        service: "executor-cloud",
+        clock: "cloudflare-io" as const,
+        version,
+        environment,
+      };
+      const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(TelemetryConfig))(config);
+      return { [binding]: Output.asOutput(Redacted.make(encoded)) };
+    }
+    const { names, traces, logs, metrics, ingest } = yield* telemetryResources;
+    return {
+      [binding]: Output.all(
+        traces.otelTracesEndpoint,
+        logs.otelLogsEndpoint,
+        metrics.otelMetricsEndpoint,
+        ingest.token,
+      ).pipe(
+        Output.map(([traceUrl, logUrl, metricUrl, token]) => {
+          const target = (url: string, dataset: string) => ({
+            url,
+            headers: {
+              Authorization: `Bearer ${Redacted.value(token)}`,
+              "X-Axiom-Dataset": dataset,
+            },
+          });
+          return Redacted.make(
+            JSON.stringify({
+              service: "executor-cloud",
+              clock: "cloudflare-io",
+              version,
+              environment,
+              traces: target(traceUrl, names.traces),
+              logs: target(logUrl, names.logs),
+              metrics: target(metricUrl, names.metrics),
+            }),
+          );
+        }),
+      ),
+    };
+  }).pipe(Effect.orDie);
 
-/**
- * The isolate's safe exporters, built once here. Alchemy builds the returned Layer in each
- * Worker/DO event scope, which flushes them through waitUntil.
- * Provide it once, on a Worker's initialization. Each build adds another exporter to the
- * isolate, so a Durable Object constructor must not provide it: every later event in that
- * isolate would export its metrics once more per constructed object.
- */
 export const cloudTelemetry = Layer.unwrap(
   Effect.gen(function* () {
     if (!globalThis.__ALCHEMY_RUNTIME__) return Layer.empty;
@@ -195,14 +201,12 @@ export const cloudTelemetry = Layer.unwrap(
     if (context === undefined)
       return yield* Effect.die(new Error("Telemetry requires an Alchemy runtime"));
     const bound = yield* context.get<unknown>(binding);
-    // Alchemy env props may arrive JSON-decoded; RuntimeContext.set uses a redacted marker.
     const value = Redacted.isRedacted(bound) ? Redacted.value(bound) : bound;
     const config = yield* Schema.decodeUnknownEffect(
       Schema.Union([Schema.fromJsonString(TelemetryConfig), TelemetryConfig]),
     )(value).pipe(Effect.catch(() => Effect.die(new Error("Invalid telemetry configuration"))));
-    // Each event flushes for its entire lifetime, including streamed bodies, and
-    // periodically, so long-lived streams remain observable before disconnect.
-    const exporters = yield* isolateTelemetry({ ...config, clock: "cloudflare-io" });
+    const { waitUntil } = yield* Effect.promise(() => import("cloudflare:workers"));
+    const exporters = yield* isolateTelemetry({ ...config, clock: "cloudflare-io" }, waitUntil);
     return Telemetry.layer(Layer.mergeAll(exporters, sqlTracing));
   }),
 );

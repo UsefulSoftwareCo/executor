@@ -1,5 +1,4 @@
-/** Local composition owns persistent files and its optional bundled collector. */
-import { Config, Effect, Layer, Logger, Path } from "effect";
+import { Deferred, Effect, Layer, Logger, Path, Scope } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientError, HttpClientRequest } from "effect/http";
 import { CurrentTelemetryClient } from "./transport.ts";
 import { telemetryConfig } from "./config.ts";
@@ -8,35 +7,59 @@ import { rotatingJsonLogger } from "./files.ts";
 import { telemetryLayer } from "./layer.ts";
 import { startProcessMetrics } from "./process.ts";
 
-/** Local hosts keep JSONL logs; absent explicit exporters, they own a loopback Motel workerd. */
-export const localTelemetry = (directory: string, service: string) =>
+export interface LocalTelemetryOptions {
+  readonly stderr?: boolean | undefined;
+  readonly collectorScope?: Effect.Effect<Scope.Scope> | undefined;
+}
+
+export const localTelemetry = (
+  directory: string,
+  service: string,
+  options: LocalTelemetryOptions = {},
+) =>
   Layer.unwrap(
     Effect.gen(function* () {
       const path = yield* Path.Path;
       const diagnostics = path.resolve(directory, "diagnostics");
       const { logger: file } = yield* rotatingJsonLogger(diagnostics, service);
-      const stderr = Logger.withConsoleError(Logger.formatJson);
-      const logger = Logger.make((options) => {
-        stderr.log(options);
-        file.log(options);
+      const stderr =
+        options.stderr === false ? undefined : Logger.withConsoleError(Logger.formatJson);
+      const logger = Logger.make((log) => {
+        stderr?.log(log);
+        file.log(log);
       });
       const telemetry = yield* Effect.gen(function* () {
         const config = yield* telemetryConfig(service);
         if (config.traces !== undefined || config.logs !== undefined)
           return telemetryLayer(config, "process", logger);
-        const defaultBundle = yield* path.fromFileUrl(new URL("../dist/motel", import.meta.url));
-        const bundle = yield* Config.String("EXECUTOR_MOTEL_BUNDLE").pipe(
-          Config.withDefault(defaultBundle),
+        const files = {
+          executable: yield* path.fromFileUrl(
+            new URL(
+              `../dist/collector/executor-collector${process.platform === "win32" ? ".exe" : ""}`,
+              import.meta.url,
+            ),
+          ),
+          viewer: yield* path.fromFileUrl(new URL("../dist/viewer", import.meta.url)),
+        };
+        const ready = yield* Deferred.make<string>();
+        const start = startCollector(diagnostics, files).pipe(
+          Effect.flatMap((address) => Deferred.completeWith(ready, address)),
         );
-        const ready = yield* startCollector(diagnostics, bundle);
+        if (options.collectorScope === undefined) yield* start;
+        else
+          yield* options.collectorScope.pipe(
+            Effect.flatMap((scope) => start.pipe(Scope.provide(scope))),
+            Effect.catchCause((cause) =>
+              Effect.logWarning("Local telemetry collector failed", cause),
+            ),
+            Effect.forkScoped,
+          );
         const client = yield* HttpClient.HttpClient.pipe(Effect.provide(FetchHttpClient.layer));
-        // This internal address never reaches the network. Resolve only telemetry
-        // requests after readiness; native exporter buffers/timeouts own delivery.
-        const origin = "http://motel.internal";
+        const origin = "http://collector.internal";
         const transport = client.pipe(
           HttpClient.mapRequestEffect((request) => {
             if (new URL(request.url).origin !== origin) return Effect.succeed(request);
-            return ready.pipe(
+            return Deferred.await(ready).pipe(
               Effect.timeout("3 seconds"),
               Effect.map((url) =>
                 HttpClientRequest.setUrl(request, new URL(new URL(request.url).pathname, url)),
@@ -50,12 +73,6 @@ export const localTelemetry = (directory: string, service: string) =>
             );
           }),
         );
-        // A terminal's Ctrl+C and the desktop's stop signal this process's whole group, so the
-        // bundled collector usually stops at the same moment as this process. Its final flush
-        // then has no listener, and the exporter's retries would hold shutdown for the default
-        // three seconds. A loopback collector that is still running answers within milliseconds.
-        // Metrics are never bundled: an operator's metrics endpoint is remote and keeps the
-        // default bound for its final batch.
         return telemetryLayer(
           { ...config, traces: { url: `${origin}/v1/traces` }, logs: { url: `${origin}/v1/logs` } },
           "process",
@@ -63,7 +80,6 @@ export const localTelemetry = (directory: string, service: string) =>
           { traces: "250 millis", logs: "250 millis" },
         ).pipe(Layer.provideMerge(Layer.succeed(CurrentTelemetryClient, transport)));
       }).pipe(Effect.provide(Logger.layer([logger])));
-      // The sampler uses the same exporters and registry as product operations.
       return Layer.effectDiscard(startProcessMetrics(service)).pipe(Layer.provideMerge(telemetry));
     }),
   );

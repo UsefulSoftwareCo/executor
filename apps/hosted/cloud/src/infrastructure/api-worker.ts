@@ -1,5 +1,7 @@
-/** Bind the API Worker without importing its routes and application initialization. */
 import * as Cloudflare from "alchemy/Cloudflare";
+import { apiWorkerIds } from "../contracts/job-crons.ts";
+import type { McpBrowserGrants } from "../contracts/mcp-browser-grant.ts";
 
-/** Stable native Worker identity; main.ts supplies its implementation and properties. */
-export class Api extends Cloudflare.Worker<Api, {}>()("Api") {}
+export class Api extends Cloudflare.Worker<Api, McpBrowserGrants>()(apiWorkerIds.front) {}
+
+export class ApiApps extends Cloudflare.Worker<ApiApps, {}>()(apiWorkerIds.twin) {}

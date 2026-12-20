@@ -1,7 +1,6 @@
-/** Product host for private app pages. Identity comes from the hostname and app cookie, never request input. */
 import {
-  Deployment,
-  DeploymentId,
+  Version,
+  VersionId,
   AccountNotFound,
   AccountRequired,
   AccountSelectionInvalid,
@@ -13,19 +12,33 @@ import {
   type ExecutorDatabase,
   type Executor,
   type Runtime,
+  activeId,
+  isDeployed,
 } from "@executor-js/sdk/core";
 import {
   AppUiApi,
-  UiDeploymentChanged,
+  appIconRoute,
+  appMenuBarRoute,
+  appUiIcon,
+  type AppUiDocument,
+  UiVersionChanged,
   UiFailed,
   UiForbidden,
   UiUnauthorized,
   type UiOperation,
 } from "apps/ui/contracts";
-import { appDocument, appAsset, appWatchScript, assetPath, storedAppFile } from "apps/ui/serving";
+import {
+  appDocument,
+  appAsset,
+  appFile,
+  appIcon,
+  assetPath,
+  storedAppFile,
+  appUiPages,
+} from "apps/ui/serving";
 import { receiveBrowserTelemetry } from "@executor-js/telemetry/http";
 import { currentTraceContext, recordRoute } from "@executor-js/telemetry";
-import { Effect, Option, Result, Schema, Stream } from "effect";
+import { Effect, Option, Result, Schema, Stream, Context } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import { localOwner } from "./owners.ts";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -38,13 +51,14 @@ import type { SqlClient } from "effect/sql";
 import { callerAccounts } from "./app-accounts.ts";
 
 const failed = (reason: UiFailed["reason"] = "unavailable") => new UiFailed({ reason });
-const UiBuild = Schema.Struct({ id: DeploymentId, build: Deployment.fields.build });
-/** Every account an operation's accounts use, in both scopes. */
+const UiBuild = Schema.Struct({ id: VersionId, build: Version.fields.build });
 const accountIds = (accounts: AppAccounts) => [
   ...new Set(invocationEntries(accounts).flatMap(([, ids]) => ids)),
 ];
+const AuthorizedApp = Context.Reference<
+  Effect.Success<ReturnType<Executor["apps"]["get"]>> | undefined
+>("local/AppUiAuthorizedApp", { defaultValue: () => undefined });
 
-/** Build app handlers and session middleware; the host composition registers their routes. */
 export const appUi = (
   executor: Executor,
   sql: SqlClient.SqlClient,
@@ -61,16 +75,42 @@ export const appUi = (
   const native = runtime;
   const current = (id: AppId) =>
     executor.apps.get({ app: id, owner: localOwner }).pipe(Effect.mapError(() => failed()));
-  const deployment = (app: Effect.Success<ReturnType<typeof current>>, id = app.activeDeployment) =>
+  const readVersion = (app: Effect.Success<ReturnType<typeof current>>, id = activeId(app)) =>
     Effect.gen(function* () {
       if (id === null) return yield* failed();
-      const metadata = yield* executor.apps.deployment({
+      const metadata = yield* executor.apps.version({
         app: app.id,
-        owner: localOwner,
-        deployment: id,
+        owner: app.owner,
+        version: id,
       });
       return UiBuild.make({ id: metadata.id, build: metadata.build });
     }).pipe(Effect.mapError(() => failed()));
+  const dashboardIcon = (app: Effect.Success<ReturnType<typeof current>>) =>
+    !isDeployed(app)
+      ? Effect.succeed(HttpServerResponse.empty({ status: 404, headers: privateHeaders }))
+      : readVersion(app).pipe(
+          Effect.flatMap((version) =>
+            Effect.flatMap(readAsset(version.build, appUiIcon.asset), (asset) =>
+              appIcon(asset, version.build),
+            ),
+          ),
+          Effect.catch((error) =>
+            Effect.logError("Could not read an app's icon", error).pipe(
+              Effect.as(
+                HttpServerResponse.empty({
+                  status: 503,
+                  headers: { ...privateHeaders, "retry-after": "5" },
+                }),
+              ),
+            ),
+          ),
+        );
+  const pages = (app: Effect.Success<ReturnType<typeof current>>) =>
+    !isDeployed(app)
+      ? Effect.succeed({ main: false, menuBar: false, icon: false })
+      : readVersion(app).pipe(
+          Effect.flatMap((version) => appUiPages((path) => readAsset(version.build, path))),
+        );
   const authorize = Effect.gen(function* () {
     const { target, request } = yield* appRequest(config.port);
     const valid = yield* auth
@@ -86,20 +126,19 @@ export const appUi = (
     Schema.is(OAuthReconnectRequired)(error)
       ? failed("account_required")
       : failed("operation_failed");
-  /** Each call runs with the accounts linked to the app now. */
-  const operation = (payload: typeof UiOperation.Type) =>
+  const operation = (payload: typeof UiOperation.Type, reuse = true) =>
     Effect.gen(function* () {
-      const app = yield* authorize;
-      const pinned = yield* Schema.decodeUnknownEffect(DeploymentId)(payload.deployment).pipe(
+      const app = reuse ? ((yield* AuthorizedApp) ?? (yield* authorize)) : yield* authorize;
+      const pinned = yield* Schema.decodeUnknownEffect(VersionId)(payload.version).pipe(
         Effect.mapError(() => failed()),
       );
-      if (app.activeDeployment !== pinned) return yield* new UiDeploymentChanged();
+      if (app.activeVersion !== pinned) return yield* new UiVersionChanged();
       const accounts = yield* callerAccounts(sql, executor, app).pipe(
         Effect.mapError(operationFailure),
       );
       return {
         app: app.id,
-        deployment: pinned,
+        version: pinned,
         accounts,
         name: payload.name,
         input: payload.input,
@@ -132,9 +171,8 @@ export const appUi = (
             ),
             Stream.mapEffect((frame) =>
               Effect.gen(function* () {
-                // The first result belongs to this request, which was just authorized.
                 if (frame.type === "heartbeat" || frame.revision > 0)
-                  yield* operation(payload).pipe(
+                  yield* operation(payload, false).pipe(
                     Effect.withSpan(
                       frame.type === "snapshot"
                         ? "app.ui.snapshot.authorize"
@@ -154,7 +192,7 @@ export const appUi = (
         }),
       ),
   );
-  const readAsset = (build: Deployment["build"], path: string) =>
+  const readAsset = (build: Version["build"], path: string) =>
     native.asset === undefined
       ? Effect.succeed(undefined)
       : native.asset({ build, path }).pipe(
@@ -189,9 +227,12 @@ export const appUi = (
     yield* authorize;
     const request = yield* HttpServerRequest.HttpServerRequest;
     const versions = reactivity.subscribe(authorize).pipe(
-      Stream.map(({ value }) => value.activeDeployment),
+      Stream.map(({ value }) => activeId(value)),
       Stream.changes,
-      Stream.map((deployment) => `event: version\ndata: ${JSON.stringify({ deployment })}\n\n`),
+      Stream.map(
+        (version) =>
+          `event: version\ndata: ${JSON.stringify({ version, deployment: version })}\n\n`,
+      ),
       Stream.merge(Stream.tick("15 seconds").pipe(Stream.map(() => ": heartbeat\n\n"))),
       Stream.mapEffect((event) => authorize.pipe(Effect.as(event))),
       Stream.catch(() => Stream.make("event: revoked\ndata: {}\n\n")),
@@ -204,92 +245,93 @@ export const appUi = (
     });
   }).pipe(htmlResponse);
   const asset = Effect.gen(function* () {
-    // The app's build chose its assets' file names.
-    yield* recordRoute("/_executor/assets/:deployment/:asset");
+    yield* recordRoute("/_executor/assets/:version/:asset");
     const app = yield* authorize;
     const params = yield* HttpRouter.schemaPathParams(
-      Schema.Struct({ deployment: DeploymentId, "*": Schema.NonEmptyString }),
+      Schema.Struct({ version: VersionId, "*": Schema.NonEmptyString }),
     ).pipe(Effect.mapError(() => failed()));
-    const version = yield* deployment(app, params.deployment);
+    const version = yield* readVersion(app, params.version);
     const path = Option.getOrUndefined(assetPath(params["*"]));
     if (path === undefined) return yield* appAsset(undefined, version.build, params["*"]);
     return yield* appAsset(yield* readAsset(version.build, path), version.build, path);
   }).pipe(htmlResponse);
   const dashboard = config.browserOrigin ?? `http://127.0.0.1:${config.port}`;
-  const page = Effect.gen(function* () {
-    // The app chose its pages' paths.
-    yield* recordRoute("/:page");
+  const icon = Effect.gen(function* () {
+    yield* recordRoute(appIconRoute);
     const app = yield* authorize;
-    const { target } = yield* appRequest(config.port);
-    const version = yield* deployment(app);
-    const fix = new URL(`/apps/${app.id}`, dashboard);
-    fix.searchParams.set("view", "accounts");
-    // The page runs with the app's linked accounts and the linked ones; a plain requirement with
-    // none shows what to connect.
-    const resolution = yield* callerAccounts(sql, executor, app).pipe(
-      Effect.map((accounts) => ({ kind: "resolved" as const, accounts })),
-      Effect.catchTag("AccountRequired", (error) =>
-        Effect.succeed({ kind: "missing" as const, slot: error.slot }),
-      ),
-      Effect.mapError(() => failed()),
-    );
-    const accountNotice = Effect.gen(function* () {
-      if (resolution.kind === "missing") {
-        const requirement = app.requirements.accounts[resolution.slot];
-        if (requirement === undefined) return yield* failed();
-        return {
-          app: app.name,
-          problems: [{ provider: requirement.definition.name, reason: "missing" as const }],
-          fix: fix.href,
-        };
+    const version = yield* readVersion(app);
+    return yield* appIcon(yield* readAsset(version.build, appUiIcon.asset), version.build);
+  }).pipe(htmlResponse);
+  const render = (document: AppUiDocument) =>
+    Effect.gen(function* () {
+      yield* recordRoute(document === "main" ? "/:page" : appMenuBarRoute);
+      const app = yield* authorize;
+      const version = yield* readVersion(app);
+      if (document === "main") {
+        const { target } = yield* appRequest(config.port);
+        const file = yield* appFile({
+          origin: target.origin,
+          asset: (path) => readAsset(version.build, path),
+        });
+        if (Option.isSome(file)) return file.value;
       }
-      const used = accountIds(resolution.accounts);
-      if (used.length === 0) return undefined;
-      const found = yield* Effect.forEach(used, (account) =>
-        Effect.all({
-          account: executor.accounts.get({ account }),
-          health: executor.accounts.health({ account, apps: [app.id] }),
-        }).pipe(
-          Effect.map((entry) => [[account, entry] as const]),
-          Effect.catchTag("AccountNotFound", () => Effect.succeed([])),
-          Effect.mapError(() => failed()),
+      const fix = new URL(`/apps/${app.id}`, dashboard);
+      fix.searchParams.set("view", "accounts");
+      const resolution = yield* callerAccounts(sql, executor, app).pipe(
+        Effect.map((accounts) => ({ kind: "resolved" as const, accounts })),
+        Effect.catchTag("AccountRequired", (error) =>
+          Effect.succeed({ kind: "missing" as const, slot: error.slot }),
         ),
+        Effect.mapError(() => failed()),
       );
-      const problems = accountProblems(app, resolution.accounts, new Map(found.flat()));
-      if (problems.length === 0) return undefined;
-      return { app: app.name, problems, fix: fix.href };
-    });
-    return yield* appDocument({
-      // The page names the user requirements' accounts, as hosted does; the app's stay with it.
-      accountIds: resolution.kind === "resolved" ? resolution.accounts.user : undefined,
-      accounts: yield* accountNotice,
-      origin: target.origin,
-      deployment: version.id,
-      asset: (path) => readAsset(version.build, path),
-    });
-  }).pipe(
-    Effect.catchTag("UiUnauthorized", (error) =>
-      Effect.gen(function* () {
-        const request = yield* HttpServerRequest.HttpServerRequest;
-        const navigation =
-          request.headers["sec-fetch-mode"] === "navigate" ||
-          request.headers.accept?.includes("text/html");
-        // This handler is registered only for the SPA, so APIs and retained assets never start sign-in.
-        if (request.method === "GET" && navigation) return yield* beginSignIn;
-        return yield* error;
-      }),
-    ),
-    htmlResponse,
-  );
-  const watch = authorize.pipe(
-    Effect.as(
-      HttpServerResponse.text(appWatchScript, {
-        contentType: "text/javascript",
-        headers: privateHeaders,
-      }),
-    ),
-    htmlResponse,
-  );
+      const accountNotice = Effect.gen(function* () {
+        if (resolution.kind === "missing") {
+          const requirement = app.requirements.accounts[resolution.slot];
+          if (requirement === undefined) return yield* failed();
+          return {
+            app: app.name,
+            problems: [{ provider: requirement.definition.name, reason: "missing" as const }],
+            fix: fix.href,
+          };
+        }
+        const used = accountIds(resolution.accounts);
+        if (used.length === 0) return undefined;
+        const found = yield* Effect.forEach(used, (account) =>
+          Effect.all({
+            account: executor.accounts.get({ account }),
+            health: executor.accounts.health({ account, apps: [app.id] }),
+          }).pipe(
+            Effect.map((entry) => [[account, entry] as const]),
+            Effect.catchTag("AccountNotFound", () => Effect.succeed([])),
+            Effect.mapError(() => failed()),
+          ),
+        );
+        const problems = accountProblems(app, resolution.accounts, new Map(found.flat()));
+        if (problems.length === 0) return undefined;
+        return { app: app.name, problems, fix: fix.href };
+      });
+      return yield* appDocument({
+        document,
+        accountIds: resolution.kind === "resolved" ? resolution.accounts.user : undefined,
+        accounts: yield* accountNotice,
+        version: version.id,
+        asset: (path) => readAsset(version.build, path),
+      });
+    }).pipe(
+      Effect.catchTag("UiUnauthorized", (error) =>
+        Effect.gen(function* () {
+          const request = yield* HttpServerRequest.HttpServerRequest;
+          const navigation =
+            request.headers["sec-fetch-mode"] === "navigate" ||
+            request.headers.accept?.includes("text/html");
+          if (request.method === "GET" && navigation) return yield* beginSignIn;
+          return yield* error;
+        }),
+      ),
+      htmlResponse,
+    );
+  const page = render("main");
+  const menuBar = render("menuBar");
   const authenticated = HttpRouter.middleware((response) =>
     authorize.pipe(
       Effect.result,
@@ -305,19 +347,25 @@ export const appUi = (
                 headers: privateHeaders,
               }),
             )
-          : response,
+          : response.pipe(Effect.provideService(AuthorizedApp, access.success)),
       ),
     ),
   );
   const telemetry = (signal: "traces" | "logs") =>
     authorize.pipe(
-      Effect.flatMap((app) =>
-        receiveBrowserTelemetry(
-          signal,
-          app.activeDeployment === null ? undefined : app.activeDeployment,
-        ),
-      ),
+      Effect.flatMap((app) => receiveBrowserTelemetry(signal, activeId(app) ?? undefined)),
       htmlResponse,
     );
-  return { api: uiHandlers, page, asset, versions, watch, authenticated, telemetry };
+  return {
+    api: uiHandlers,
+    page,
+    menuBar,
+    icon,
+    pages,
+    dashboardIcon,
+    asset,
+    versions,
+    authenticated,
+    telemetry,
+  };
 };

@@ -1,0 +1,12 @@
+- main:
+  - text: executor
+  - paragraph: Notebook · record
+  - heading "Review tool request" [level=1]
+  - text: "Approve record? Arguments: { \"message\": \"Water the plants\" }"
+  - button "Approve"
+  - button "Decline"
+  - button "Cancel"
+  - paragraph:
+    - text: Expires at
+    - time: <time>
+    - text: .

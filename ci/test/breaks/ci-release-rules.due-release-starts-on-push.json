@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The cadence in use acts only on the schedule, so a push that finds a release due starts nothing."
+}

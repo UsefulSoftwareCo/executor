@@ -1,0 +1,12 @@
+diff --git a/lab/src/implementation/postgres.ts b/lab/src/implementation/postgres.ts
+--- a/lab/src/implementation/postgres.ts
++++ b/lab/src/implementation/postgres.ts
+@@ -95,7 +95,7 @@
+   });
+ 
+ export const postgresLogBeside = (productLogFile: string) =>
+-  `${productLogFile.replace(/\.log$/u, "")}-postgres.log`;
++  `${productLogFile.slice(0, productLogFile.lastIndexOf("/"))}/postgres.log`;
+ 
+ export interface Postgres {
+   readonly port: number;

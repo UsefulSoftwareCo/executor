@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the caller-less listing of a per-member app dropped the icons its server declared, the version would store no app icon and the dashboard would fall back to the logo of the app's domain."
+}

@@ -13,6 +13,11 @@
     "@executor-js/sdk": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.1",
     "apps": "workspace:*",
-    "effect": "4.0.1"
+    "effect": "4.2.1"
+  },
+  "devDependencies": {
+    "mdast-util-from-markdown": "2.0.3",
+    "mdast-util-gfm": "3.1.0",
+    "micromark-extension-gfm": "3.0.0"
   }
 }

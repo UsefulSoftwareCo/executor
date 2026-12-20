@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/accounts.tsx b/packages/ui/src/implementation/dashboard/accounts.tsx
+index 12b254562f..917c4d7344 100644
+--- a/packages/ui/src/implementation/dashboard/accounts.tsx
++++ b/packages/ui/src/implementation/dashboard/accounts.tsx
+@@ -99,7 +99,7 @@ function AccountsList({
+           title="No matching accounts"
+           action={
+             <Button variant="outline" onClick={clearSearch}>
+-              Clear search
++              Reset
+             </Button>
+           }
+         >

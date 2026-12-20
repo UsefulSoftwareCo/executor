@@ -4,22 +4,17 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts",
     "./contracts": "./src/contracts/database.ts",
     "./worker-bundle": "./src/contracts/worker-bundle.ts",
     "./cloudflare": "./src/cloudflare.ts",
-    "./evaluated": "./src/contracts/evaluated.ts"
+    "./evaluated": "./src/contracts/evaluated.ts",
+    "./host-api": "./src/contracts/host-api.ts"
   },
   "dependencies": {
     "@executor-js/app-cache": "workspace:*",
-    "effect": "4.0.1"
+    "effect": "4.2.1"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20260729.1",
-    "@effect/platform-node": "4.0.1",
-    "@effect/sql-sqlite-do": "4.0.1",
-    "esbuild": "0.28.2",
-    "miniflare": "4.20260730.0",
-    "undici": "7.16.0"
+    "@cloudflare/workers-types": "5.20260729.1"
   }
 }

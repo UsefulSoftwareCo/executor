@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/emulators.ts b/apps/hosted/cloud/src/infrastructure/emulators.ts
+index ba848b1bad..ef33ef3cce 100644
+--- a/apps/hosted/cloud/src/infrastructure/emulators.ts
++++ b/apps/hosted/cloud/src/infrastructure/emulators.ts
+@@ -9,7 +9,7 @@ export const cloudEmulators = Effect.gen(function* () {
+   const stage = yield* testStage;
+   const origin = new URL(yield* cloudOrigin);
+   const loopbackOrigin = isLoopbackHostname(origin.hostname);
+-  if (!(Option.isSome(stage) && stage.value.name.startsWith("test-e2e-")) && !loopbackOrigin)
++  if (!(Option.isSome(stage) && stage.value.name.startsWith("test-")) && !loopbackOrigin)
+     return yield* Effect.die(
+       new Error("Emulators require Cloud dev or a dedicated test-e2e- stage"),
+     );

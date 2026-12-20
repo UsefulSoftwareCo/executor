@@ -1,0 +1,11 @@
+diff --git a/packages/app-management/src/implementation/node-auth.ts b/packages/app-management/src/implementation/node-auth.ts
+--- a/packages/app-management/src/implementation/node-auth.ts
++++ b/packages/app-management/src/implementation/node-auth.ts
+@@ -403,7 +403,6 @@
+         if (Option.isNone(saved)) return yield* authError();
+         const fresh = yield* refreshDue(host, saved.value);
+         const current = Option.getOrElse(fresh, () => saved.value);
+-        if (Option.isSome(fresh)) yield* writeToolsSession(key, current);
+         return Redacted.make(rememberSession(key, current));
+       }),
+     );

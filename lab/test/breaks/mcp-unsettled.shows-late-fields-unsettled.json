@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A late field marked only at the top of an MCP result stays in the transcript where it is nested, so a journey fails whenever the product fills it before the call returns."
+}

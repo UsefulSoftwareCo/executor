@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/verdict.ts b/ci/src/contracts/verdict.ts
+index 2a00fa5c22..1f432fe319 100644
+--- a/ci/src/contracts/verdict.ts
++++ b/ci/src/contracts/verdict.ts
+@@ -102,7 +102,7 @@ export const afterFailure = (input: {
+     attempts: (input.outage?.attempts ?? 0) + 1,
+     last,
+   };
+-  if (input.nowMs + input.intervalMs > input.deadlineMs)
++  if (input.nowMs > input.deadlineMs + input.intervalMs * 4)
+     return {
+       next: "stop",
+       reason: "bound-spent",

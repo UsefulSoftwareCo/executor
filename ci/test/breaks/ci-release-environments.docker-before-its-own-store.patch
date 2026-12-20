@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/release-environments.ts b/ci/src/contracts/release-environments.ts
+index f248afd..7020cef 100644
+--- a/ci/src/contracts/release-environments.ts
++++ b/ci/src/contracts/release-environments.ts
+@@ -123,7 +123,7 @@ export const unisolatedDockerProblems = (
+         const linux = mayRunOnLinux(job.runsOn);
+         const first = job.steps.findIndex((step) => reaches(step, linux, 0));
+         if (first === -1) return [];
+-        const isolated = job.steps.slice(0, first).some((step) => step.uses === dockerStoreAction);
++        const isolated = job.steps.some((step) => step.uses === dockerStoreAction);
+         if (isolated) return [];
+         const step = job.steps[first];
+         return [

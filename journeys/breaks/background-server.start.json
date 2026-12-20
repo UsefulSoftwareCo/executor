@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "executor service status no longer prints the server's version."
+}

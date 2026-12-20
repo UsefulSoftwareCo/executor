@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/release-rules.ts b/ci/src/contracts/release-rules.ts
+index 09ffbacef7..9f3ad69ad1 100644
+--- a/ci/src/contracts/release-rules.ts
++++ b/ci/src/contracts/release-rules.ts
+@@ -38,7 +38,7 @@ export const releasePath = (
+ ): ReleasePathName =>
+   missing.length === 0
+     ? "promotion"
+-    : missing.every((product) => product.versioned)
++    : missing.some((product) => product.versioned)
+       ? "restamped"
+       : "inline";
+ 

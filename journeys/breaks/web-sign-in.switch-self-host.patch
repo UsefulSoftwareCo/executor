@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/web/src/implementation/components/saved-accounts.tsx b/apps/hosted/web/src/implementation/components/saved-accounts.tsx
+--- a/apps/hosted/web/src/implementation/components/saved-accounts.tsx
++++ b/apps/hosted/web/src/implementation/components/saved-accounts.tsx
+@@ -101,7 +101,7 @@
+         <HugeiconsIcon icon={Add01Icon} strokeWidth={2} size={16} aria-hidden />
+         Add account
+       </DropdownMenuItem>
+-      {includeSignOut && accounts.length > 0 && (
++      {includeSignOut && accounts.length > 1 && (
+         <DropdownMenuItem
+           className="min-h-9 cursor-pointer p-2 text-[13px]"
+           onSelect={() => select({ kind: "sign-out" })}

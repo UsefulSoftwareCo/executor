@@ -1,0 +1,13 @@
+diff --git a/apps/local/web/src/implementation/app.tsx b/apps/local/web/src/implementation/app.tsx
+index 6c9a0f1c8c..72b0ed0fe4 100644
+--- a/apps/local/web/src/implementation/app.tsx
++++ b/apps/local/web/src/implementation/app.tsx
+@@ -109,7 +109,7 @@ function Connect({
+               ? "Check that your local server is running, then refresh this page."
+               : expired
+                 ? "This connection link has expired or was already used."
+-                : "In Executor desktop, choose File → Open in browser. With the CLI, run its pair command and open the link. Then return to this tab."}
++                : "In Executor desktop, choose File → Open in browser. Then return to this tab."}
+         </p>
+         {expired && !connecting && !unavailable && (
+           <p>Choose File → Open in browser in Executor desktop, or run the CLI’s pair command.</p>

@@ -1,0 +1,13 @@
+diff --git a/ci/src/implementation/gate/journey-evidence.ts b/ci/src/implementation/gate/journey-evidence.ts
+index 4b5278cc02..f694a57b3e 100644
+--- a/ci/src/implementation/gate/journey-evidence.ts
++++ b/ci/src/implementation/gate/journey-evidence.ts
+@@ -45,7 +45,7 @@ export const pairExpectationOf = (planned: PlannedJourney, checkpoint: string):
+   planned.expectedChanged.includes(checkpoint)
+     ? "changed"
+     : planned.newRecordings.includes(checkpoint)
+-      ? "new"
++      ? "unchanged"
+       : planned.harnessChanged
+         ? "open"
+         : "unchanged";

@@ -1,0 +1,13 @@
+diff --git a/packages/dashboard-start/src/implementation/split-views.ts b/packages/dashboard-start/src/implementation/split-views.ts
+index 3452fef325..1e8e00a8f0 100644
+--- a/packages/dashboard-start/src/implementation/split-views.ts
++++ b/packages/dashboard-start/src/implementation/split-views.ts
+@@ -77,7 +77,7 @@ const useHeld = <A>(waiting: boolean, identity: unknown, value: A): A => {
+   const committed = useRef<Committed<A>>({ identity, value, handed: undefined });
+   const live = useMemo(() => ({ identity, value }), [identity, value]);
+   const last = committed.current;
+-  const hold = waiting && Object.is(last.identity, identity) && !Object.is(last.value, value);
++  const hold = waiting && !Object.is(last.value, value);
+   const deferred = useDeferredValue(hold ? live : last.handed);
+   const held = hold && deferred !== live;
+   const result = held ? last.value : value;

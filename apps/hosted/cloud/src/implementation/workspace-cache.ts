@@ -1,7 +1,3 @@
-/**
- * Cloud Git reads need a credential coordinator call and a clone. An unchanged workspace is
- * served from one object per app code instead. Git stays authoritative; see `cachedWorkspaces`.
- */
 import {
   SourceCommit,
   SourceError,
@@ -12,7 +8,6 @@ import {
 } from "@executor-js/sdk/core";
 import { Effect, Option, Schedule, Schema } from "effect";
 
-/** A strongly consistent object store with compare-and-swap on the version it returned. */
 export interface WorkspaceObjects {
   readonly get: (
     code: AppCodeId,
@@ -20,9 +15,7 @@ export interface WorkspaceObjects {
     Option.Option<{ readonly etag: string; readonly body: Uint8Array }>,
     BlobStoreError
   >;
-  /** Unconditional replacement; returns the new version. */
   readonly put: (code: AppCodeId, body: Uint8Array) => Effect.Effect<string, BlobStoreError>;
-  /** Replace only the version read earlier; false when anything replaced it since. */
   readonly replace: (
     code: AppCodeId,
     body: Uint8Array,
@@ -30,10 +23,19 @@ export interface WorkspaceObjects {
   ) => Effect.Effect<boolean, BlobStoreError>;
 }
 
-/**
- * An unknown entry carries a fresh marker, so every invalidation changes the stored version and fences
- * a reader that saw the object before the write.
- */
+const commitCacheName = "executor-private-commit-sources-v1";
+const commitRetentionSeconds = 24 * 60 * 60;
+const commitCacheUrl = (code: AppCodeId, commit: string) =>
+  `https://cache.executor.internal/app-source/${encodeURIComponent(code)}/commits/${encodeURIComponent(commit)}.json`;
+
+const openCommitCache = () =>
+  typeof caches === "undefined"
+    ? Effect.succeed<Cache | undefined>(undefined)
+    : Effect.tryPromise({
+        try: () => caches.open(commitCacheName),
+        catch: () => undefined,
+      }).pipe(Effect.catch(() => Effect.succeed<Cache | undefined>(undefined)));
+
 const Entry = Schema.Union([
   Schema.Struct({ commit: SourceCommit, files: SourceFiles }),
   Schema.Struct({ commit: Schema.Null, invalidation: Schema.String }),
@@ -46,13 +48,6 @@ const unknownEntry = Effect.sync(
   () => ({ commit: null, invalidation: crypto.randomUUID() }) as const,
 );
 
-/**
- * Only the working branch is cached. Every host write to it replaces the object with a new
- * unknown entry after Git settles and before the write returns, so later reads miss. A miss
- * reads Git and records the snapshot only if the object still holds the version seen before
- * that read. A hit is rechecked against the Git head in the background, which repairs an entry
- * left behind when an invalidation could not be stored.
- */
 export const cachedWorkspaces = (
   git: RepositoryBackend,
   objects: WorkspaceObjects,
@@ -69,7 +64,6 @@ export const cachedWorkspaces = (
       ),
       Effect.withSpan("source.workspace.cache.invalidate"),
     );
-  /** Storage failures and unreadable objects are misses; they never replace a Git read. */
   const stored = (code: AppCodeId) =>
     objects.get(code).pipe(
       Effect.map(
@@ -114,7 +108,6 @@ export const cachedWorkspaces = (
         yield* background(revalidate(code, hit.value.commit));
         return hit.value;
       }
-      // Claim a version before reading Git. Any write that lands after this point replaces it.
       const version = Option.isSome(current)
         ? Option.some(current.value.etag)
         : yield* unknownEntry.pipe(
@@ -137,16 +130,58 @@ export const cachedWorkspaces = (
         );
       return snapshot;
     }).pipe(Effect.withSpan("source.workspace.cache.read"));
-  /** A commit's files never change, so the current entry also answers reads of that commit. */
+  const readCommitCache = (code: AppCodeId, commit: string) =>
+    Effect.gen(function* () {
+      const cache = yield* openCommitCache();
+      if (cache === undefined) return Option.none<typeof Entry.Type>();
+      const matched = yield* Effect.tryPromise({
+        try: () => cache.match(commitCacheUrl(code, commit)),
+        catch: () => undefined,
+      }).pipe(Effect.catch(() => Effect.succeed<Response | undefined>(undefined)));
+      if (matched === undefined) return Option.none<typeof Entry.Type>();
+      const text = yield* Effect.tryPromise({
+        try: () => matched.text(),
+        catch: () => undefined,
+      }).pipe(Effect.catch(() => Effect.succeed<string | undefined>(undefined)));
+      return text === undefined ? Option.none<typeof Entry.Type>() : decode(text);
+    });
+  const saveCommitCache = (code: AppCodeId, commit: string, body: Uint8Array) =>
+    Effect.gen(function* () {
+      const cache = yield* openCommitCache();
+      if (cache === undefined) return;
+      yield* Effect.tryPromise({
+        try: () =>
+          cache.put(
+            commitCacheUrl(code, commit),
+            new Response(new Uint8Array(body), {
+              headers: {
+                "content-type": "application/json",
+                "cache-control": `public, max-age=${commitRetentionSeconds}`,
+              },
+            }),
+          ),
+        catch: () => undefined,
+      }).pipe(Effect.catch(() => Effect.logWarning("Workspace commit cache write failed")));
+    }).pipe(Effect.withSpan("source.workspace.commit_cache.save"));
   const revision = (code: AppCodeId, commit: string) =>
-    stored(code).pipe(
-      Effect.flatMap((current) => {
-        const entry = Option.flatMap(current, ({ entry }) => entry);
-        return Option.isSome(entry) && entry.value.commit === commit
-          ? Effect.succeed({ commit: entry.value.commit, files: entry.value.files })
-          : git.read(code, commit);
-      }),
-    );
+    Effect.gen(function* () {
+      const cached = yield* readCommitCache(code, commit);
+      const hit = Option.isSome(cached) && cached.value.commit === commit;
+      yield* Effect.annotateCurrentSpan("source.workspace.commit_cache", hit ? "hit" : "miss");
+      if (hit) return { commit: cached.value.commit, files: cached.value.files };
+      const current = yield* stored(code);
+      const entry = Option.flatMap(current, ({ entry }) => entry);
+      if (Option.isSome(entry) && entry.value.commit === commit)
+        return { commit: entry.value.commit, files: entry.value.files };
+      const snapshot = yield* git.read(code, commit);
+      yield* background(
+        encode(snapshot).pipe(
+          Effect.flatMap((body) => saveCommitCache(code, commit, body)),
+          Effect.catchCause(() => Effect.logWarning("Workspace commit cache encode failed")),
+        ),
+      );
+      return snapshot;
+    }).pipe(Effect.withSpan("source.workspace.commit_cache.read"));
   return {
     ...git,
     read: (code, ref) =>
@@ -155,7 +190,6 @@ export const cachedWorkspaces = (
         : Schema.is(SourceCommit)(ref)
           ? revision(code, ref)
           : git.read(code, ref),
-    // A failed or interrupted push may still have landed, so every outcome invalidates.
     commit: (input) =>
       input.branch === "main"
         ? git.commit(input).pipe(Effect.ensuring(invalidate(input.id)))
@@ -164,8 +198,6 @@ export const cachedWorkspaces = (
       new URL(request.url).pathname.endsWith("/git-receive-pack")
         ? Effect.gen(function* () {
             const response = yield* git.request(code, request);
-            // The report arrives after Git updates its refs. Read it before invalidating so the
-            // client cannot observe a completed push while the old snapshot is still stored.
             const body = yield* Effect.tryPromise({
               try: () => response.arrayBuffer(),
               catch: () => new SourceError({ reason: "git" }),

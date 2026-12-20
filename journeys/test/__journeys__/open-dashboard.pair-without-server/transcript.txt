@@ -1,0 +1,5 @@
+$ executor service pair
+stderr:
+  No background Executor is running for <journey>/cli-data. Start it with `executor` or `executor service start`. If Executor desktop is running, use its File > Open in browser menu item instead. Nothing was changed.
+exit 1
+

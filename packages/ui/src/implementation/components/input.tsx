@@ -3,7 +3,6 @@ import * as React from "react";
 import { DisabledTooltip } from "./disabled-tooltip.tsx";
 import { cn } from "../lib/utils.ts";
 
-/** Input primitive; accepts native props and composes caller styles. */
 function Input({
   className,
   type,
@@ -11,7 +10,6 @@ function Input({
   ...props
 }: React.ComponentProps<"input"> & { readonly disabledReason?: string | undefined }) {
   const control = (
-    // oxlint-disable-next-line react/forbid-elements
     <input
       type={type}
       data-slot="input"

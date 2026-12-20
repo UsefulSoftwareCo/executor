@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "The stdio relay forwards to the host without the CLI's key, so the host refuses it and the client gets no tools."
+}

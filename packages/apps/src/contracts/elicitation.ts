@@ -11,11 +11,57 @@ export type ElicitationLimits = typeof ElicitationLimits.Type;
 /** Shared input lifetime for MCP collection and upstream forms. */
 export const defaultElicitationLimits = ElicitationLimits.make({ timeoutMs: 15 * 60 * 1000 });
 
+/**
+ * A titled enum option an app may put in a form: its value and its title. Effect 4.2's MCP schema
+ * also lets an option carry extension metadata; the app protocol does not take it.
+ */
+const FormEnumOption = Schema.Struct({ const: Schema.String, title: Schema.String });
+
+/** A field an app may put in a form, as the app protocol takes it. */
+const FormField = Schema.Union([
+  Schema.Union([
+    McpSchema.LegacyTitledEnum,
+    Schema.Union([
+      McpSchema.UntitledSingleSelectEnum,
+      Schema.Struct({
+        type: Schema.Literal("string"),
+        title: McpSchema.optional(Schema.String),
+        description: McpSchema.optional(Schema.String),
+        oneOf: Schema.Array(FormEnumOption),
+        default: McpSchema.optional(Schema.String),
+      }),
+    ]),
+    Schema.Union([
+      McpSchema.UntitledMultiSelectEnum,
+      Schema.Struct({
+        type: Schema.Literal("array"),
+        title: McpSchema.optional(Schema.String),
+        description: McpSchema.optional(Schema.String),
+        minItems: McpSchema.optional(Schema.Int),
+        maxItems: McpSchema.optional(Schema.Int),
+        items: Schema.Struct({ anyOf: Schema.Array(FormEnumOption) }),
+        default: McpSchema.optional(Schema.Array(Schema.String)),
+      }),
+    ]),
+  ]),
+  McpSchema.ElicitationString,
+  McpSchema.ElicitationNumber,
+  McpSchema.ElicitationBoolean,
+]);
+
+/** A form's requested schema, as the app protocol takes it. */
+const RequestedSchema = Schema.Struct({
+  $schema: McpSchema.optional(Schema.String),
+  type: Schema.Literal("object"),
+  properties: Schema.Record(Schema.String, FormField),
+  required: McpSchema.optional(Schema.Array(Schema.String)),
+});
+
 /** Plain-data form request derived from the pinned MCP protocol schema. */
 export const FormElicitation = Schema.Struct({
   ...McpSchema.ElicitRequestFormParams.fields,
   mode: Schema.Literal("form"),
-  requestedSchema: Schema.toEncoded(McpSchema.ElicitRequestFormParams.fields.requestedSchema),
+  requestedSchema: Schema.toEncoded(RequestedSchema),
   _meta: Schema.optional(JsonObject),
 });
 export type FormElicitation = typeof FormElicitation.Type;
@@ -121,7 +167,6 @@ const write = (value: JsonValue, keep: number, indent: string, output: Output): 
   if (typeof value === "string") {
     if (value.length > keep)
       emit(output, `${JSON.stringify(prefix(value, keep))}… (${characters(value)} characters)`);
-    // A string's JSON is never shorter than the string, so encode only the part that can be shown.
     else
       emit(
         output,
@@ -131,7 +176,6 @@ const write = (value: JsonValue, keep: number, indent: string, output: Output): 
   }
   if (typeof value !== "object" || value === null) return emit(output, JSON.stringify(value));
   const inner = `${indent}  `;
-  // Each item continues only while there is room, so a huge array or object is not walked.
   const member = (index: number, key: string | undefined, entry: JsonValue) => {
     emit(
       output,

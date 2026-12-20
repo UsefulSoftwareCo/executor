@@ -1,0 +1,11 @@
+diff --git a/packages/sdk/src/implementation/storage-migrations.ts b/packages/sdk/src/implementation/storage-migrations.ts
+--- a/packages/sdk/src/implementation/storage-migrations.ts
++++ b/packages/sdk/src/implementation/storage-migrations.ts
+@@ -578,7 +578,6 @@
+       auto.pipe(
+         Effect.map((operations) => [
+           ...operations,
+-          ...version4019Conversion.map((sql) => ({ type: "custom" as const, sql })),
+         ]),
+       ),
+   }),

@@ -1,0 +1,12 @@
+diff --git a/packages/mcp-auth/src/contracts/grant.ts b/packages/mcp-auth/src/contracts/grant.ts
+--- a/packages/mcp-auth/src/contracts/grant.ts
++++ b/packages/mcp-auth/src/contracts/grant.ts
+@@ -158,7 +158,7 @@
+   const modes = url.searchParams.getAll("elicitation_mode");
+   const connections = url.searchParams.getAll("connection");
+   const toolModes = url.searchParams.getAll(toolModeParameter);
+-  if (modes.length > 1 || connections.length > 1 || toolModes.length > 1) return undefined;
++  if (modes.length > 1 || connections.length > 1) return undefined;
+   if (toolModes.length === 1 && !Schema.is(ToolMode)(toolModes[0])) return undefined;
+   const mode = modes.length === 0 ? "model" : modes[0];
+   if (!Schema.is(ApprovalMode)(mode)) return undefined;

@@ -1,21 +1,28 @@
 import { cloudArtifactsTokensLive } from "./artifacts-tokens.ts";
 import { cloudSentry, reportCloudFailure } from "../implementation/error-reporting.ts";
-/** One native Cloudflare workflow routes every run to its retained Dynamic Worker app build. */
 import { cloudAnalytics, recordBackgroundUsage } from "../implementation/product-analytics.ts";
 import * as Cloudflare from "alchemy/Cloudflare";
-import { Clock, Effect, Exit, Schema } from "effect";
+import { Cause, Clock, Effect, Exit, Schema } from "effect";
 import { HostedExecutor } from "@executor-js/hosted-server";
 import {
   WorkflowHost,
   WorkflowRunId,
   type WorkflowDriver,
+  nativeEngineFailure,
   workflowFailureMessage,
 } from "@executor-js/sdk/core";
 import { cloudProduct } from "./product.ts";
 import { appDataSupervisors } from "./app-data.ts";
 import { safe } from "./workflow-runtime.ts";
 
-/** A retryable step failure. The engine serializes its encoded message, so a replay decodes the same. */
+const nativeSleep = (effect: Effect.Effect<void>) =>
+  effect.pipe(
+    Effect.catchCause((cause) => {
+      if (Cause.hasInterrupts(cause)) return Effect.interrupt;
+      return Effect.fail(nativeEngineFailure(Cause.squash(cause)));
+    }),
+  );
+
 class RetryableStepFailure extends Schema.TaggedError<RetryableStepFailure>()(
   "RetryableStepFailure",
   { message: Schema.String },
@@ -49,7 +56,6 @@ const runWorkflow = (input: {
                   },
                 }),
                 Effect.provideContext(services),
-                // The engine retries typed failures and stops at a defect.
                 Effect.catch((error) =>
                   error.retryable
                     ? Effect.fail(new RetryableStepFailure({ message: encode(error) }))
@@ -59,8 +65,8 @@ const runWorkflow = (input: {
             ),
           }),
         ),
-      sleep: (name, duration) => safe(step.sleep(name, duration)),
-      sleepUntil: (name, timestamp) => safe(step.sleepUntil(name, timestamp)),
+      sleep: (name, duration) => nativeSleep(step.sleep(name, duration)),
+      sleepUntil: (name, timestamp) => nativeSleep(step.sleepUntil(name, timestamp)),
     };
     const started = yield* Clock.currentTimeMillis;
     return yield* executor[WorkflowHost].execute(run, driver).pipe(
@@ -76,7 +82,6 @@ const runWorkflow = (input: {
       ),
     );
   }).pipe(Effect.orDie);
-/** Step callbacks run inside the app's Dynamic Worker; the Cloudflare engine owns the journal. */
 export class AppWorkflows extends Cloudflare.Workflow<AppWorkflows>()(
   "AppWorkflows",
   Effect.gen(function* () {

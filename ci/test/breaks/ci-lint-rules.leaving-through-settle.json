@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With executor/loading-counts-as-settling off, lint passes a dashboard navigation that leaves the document without counting it as settling."
+}

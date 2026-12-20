@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A breaks check that does not try the patch lets a journey keep a break that no longer applies, so the journey counts as able to fail when nothing shows it can."
+}

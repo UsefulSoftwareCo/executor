@@ -13,23 +13,19 @@ import {
   type CatalogIcons,
 } from "../../contracts/icons.ts";
 import { providerDisplayUrl } from "../../contracts/dashboard.ts";
-import type { App, ProviderDefinition } from "@executor-js/sdk";
+import { accountNeeds, type App, type ProviderDefinition, isDeployed } from "@executor-js/sdk";
 import type { CatalogIcon } from "@executor-js/catalog/contracts";
 import { Input } from "@executor-js/ui/components/input";
 import { cn } from "@executor-js/ui/lib/utils";
 import { Skeleton } from "../components/skeleton.tsx";
 const noIcons = Atom.make(noCatalogIcons);
+const executorIcon = "/favicon.png";
 
-/** The dashboard's catalog icons, or none outside a dashboard. */
 const useCatalogIcons = (): CatalogIcons => {
   const dashboard = useOptionalDashboard();
   return useAtomValue(dashboard ? dashboard.catalogIcons : noIcons);
 };
 
-/**
- * An app's own icons: those it declares on `defineApp`, else those of the catalog entry it was
- * installed from, matched by package. `pending` while that catalog entry may still arrive.
- */
 export function useAppIconSources(app: App | undefined): {
   readonly sources: AppIconSources | null;
   readonly pending: boolean;
@@ -40,17 +36,14 @@ export function useAppIconSources(app: App | undefined): {
   if (declared !== null) return { sources: declared, pending: false };
   const origin = app.copiedFrom?.name;
   if (origin === undefined) return { sources: null, pending: false };
+  if (origin === "executor")
+    return { sources: { light: executorIcon, dark: executorIcon }, pending: false };
   return {
     sources: catalogIconSources(catalog.byPackage.get(origin)),
     pending: !catalog.settled,
   };
 }
 
-/**
- * An app's own icons when given or known to the catalog by name, otherwise the old product's
- * domain-derived logo, with a neutral fallback on image failure. While an own icon may still
- * arrive, the tile shows the loading skeleton instead of a domain logo that would then be replaced.
- */
 export function ProviderIcon({
   name,
   url,
@@ -63,20 +56,21 @@ export function ProviderIcon({
   readonly url?: string | null | undefined;
   readonly icons?: readonly CatalogIcon[] | undefined;
   readonly large?: boolean;
-  /** An app's own icon, shown before the domain logo. */
   readonly declared?: AppIconSources | null;
-  /** The app's own icon is still loading. */
   readonly pending?: boolean;
 }) {
   const catalogIcons = useCatalogIcons();
   const [failed, setFailed] = useState<readonly string[]>([]);
   const normalized = name.toLowerCase().trim();
-  const size = large ? 24 : 17;
-  const catalog = icons ?? catalogIcons.byName.get(normalized) ?? undefined;
+  const fetchSize = 64;
+  const executor = normalized === "executor";
+  const catalog =
+    icons ?? (executor ? undefined : (catalogIcons.byName.get(normalized) ?? undefined));
   const domain = url ?? (/^[a-z\d-]+(?:\.[a-z\d-]+)+$/i.test(normalized) ? normalized : null);
-  const source = normalized === "executor" ? "/favicon.png" : faviconUrl(domain, size);
+  const source = executor ? executorIcon : faviconUrl(domain, fetchSize);
   const sources = declared ?? catalogIconSources(catalog);
-  const waiting = sources === null && (pending || (icons === undefined && !catalogIcons.settled));
+  const waiting =
+    !executor && sources === null && (pending || (icons === undefined && !catalogIcons.settled));
   const own = sources !== null && !failed.includes(sources.light) ? sources : null;
   const icon =
     own === null && !waiting && source !== null && !failed.includes(source) ? source : null;
@@ -85,15 +79,12 @@ export function ProviderIcon({
   return (
     <span
       className={cn(
-        "provider-icon w-8.5 h-8.5 border border-border rounded-[7px] inline-flex items-center justify-center bg-background shrink-0 [&_img]:w-4.25 [&_img]:h-4.25 [&_img]:object-contain [&_>_svg]:w-4.25 [&_>_svg]:h-4.25 [&_>_svg]:object-contain max-[740px]:[.catalog-row_>_&]:row-[1_/_3]",
-        large &&
-          "provider-icon-large w-11 h-11 rounded-[9px] [&_img]:w-6 [&_img]:h-6 [&_>_svg]:w-6 [&_>_svg]:h-6",
+        "provider-icon inline-flex size-8.5 shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-border bg-background [&_img]:size-[70%] [&_img]:object-contain [&_>_svg]:size-1/2 max-[740px]:[.catalog-row_>_&]:row-[1_/_3]",
+        large && "provider-icon-large size-11 rounded-[10px]",
       )}
       aria-hidden
     >
       {own ? (
-        // The browser picks the variant for the color scheme, so the server renders the same
-        // markup. A srcset ends a URL at whitespace, which a data URI may hold escaped.
         <picture className="contents">
           {own.dark !== own.light && (
             <source
@@ -104,8 +95,8 @@ export function ProviderIcon({
           <img
             src={own.light}
             alt=""
-            width={size}
-            height={size}
+            width={fetchSize}
+            height={fetchSize}
             referrerPolicy="no-referrer"
             data-icon="app"
             onError={fail(own.light)}
@@ -115,8 +106,8 @@ export function ProviderIcon({
         <img
           src={icon}
           alt=""
-          width={size}
-          height={size}
+          width={fetchSize}
+          height={fetchSize}
           referrerPolicy="no-referrer"
           onError={fail(icon)}
         />
@@ -129,36 +120,49 @@ export function ProviderIcon({
   );
 }
 
-/**
- * The app's own icon (see `useAppIconSources`), or its first provider's logo when it has none.
- */
 export function AppIcon({
   app,
   name,
   large = false,
 }: {
   readonly app: App | undefined;
-  /** Shown for the fallback when the app is unavailable. */
   readonly name?: string;
   readonly large?: boolean;
 }) {
-  const provider = app && Object.values(app.requirements.accounts)[0]?.definition;
+  const provider = app && accountNeeds(app)[0]?.definition;
   const { sources, pending } = useAppIconSources(app);
+  const dashboard = useOptionalDashboard();
+  const retained =
+    sources === null && !pending && app !== undefined && isDeployed(app)
+      ? dashboard?.appIconUrl?.(app)
+      : undefined;
+  const [loaded, setLoaded] = useState<string | null>(null);
+  const shown = retained !== undefined && loaded === retained ? retained : null;
   return (
-    <ProviderIcon
-      name={provider?.name ?? app?.name ?? name ?? "App"}
-      url={providerDisplayUrl(provider)}
-      large={large}
-      declared={sources}
-      pending={pending}
-    />
+    <>
+      <ProviderIcon
+        name={provider?.name ?? app?.name ?? name ?? "App"}
+        url={providerDisplayUrl(provider)}
+        large={large}
+        declared={shown === null ? sources : { light: shown, dark: shown }}
+        pending={pending}
+      />
+      {retained !== undefined && shown === null && (
+        <img
+          src={retained}
+          alt=""
+          hidden
+          referrerPolicy="no-referrer"
+          ref={(image) => {
+            if (image?.complete === true && image.naturalWidth > 0) setLoaded(retained);
+          }}
+          onLoad={() => setLoaded(retained)}
+        />
+      )}
+    </>
   );
 }
 
-/**
- * A provider row inside an app. An app with one provider is that provider's product, so the row
- * shows the app's own icon; an app combining several providers shows each one's logo.
- */
 export function AppProviderIcon({
   app,
   provider,
@@ -169,9 +173,7 @@ export function AppProviderIcon({
   readonly large?: boolean;
 }) {
   const { sources, pending } = useAppIconSources(app);
-  const single =
-    new Set(Object.values(app.requirements.accounts).map((slot) => slot.definition.name)).size ===
-    1;
+  const single = new Set(accountNeeds(app).map((need) => need.definition.name)).size === 1;
   return (
     <ProviderIcon
       name={provider.name}
@@ -182,7 +184,6 @@ export function AppProviderIcon({
   );
 }
 
-/** A search field with a consistent accessible label and width. */
 export function SearchInput({
   value,
   onChange,
@@ -212,7 +213,6 @@ export { LoadingRows } from "./context.tsx";
 
 export { EmptyState as Empty } from "./empty-state.tsx";
 
-/** Small section title, aligned with an optional trailing control. */
 export function SectionHeading({
   children,
   action,

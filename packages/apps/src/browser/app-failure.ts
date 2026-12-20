@@ -6,9 +6,6 @@ const install = () => {
     dropped = 0;
   const recent = new Map<string, number>();
   const extension = /^(?:chrome|moz|safari-web)-extension:/;
-  // The Resize Observer spec reports an observer loop as an ErrorEvent with these messages, a null
-  // error and no script position. Browsers dispatch it outside any script, so no app code failed.
-  // A null error alone does not identify it: a muted cross-origin "Script error." looks the same.
   const resizeLoop = new Set([
     "ResizeObserver loop completed with undelivered notifications.",
     "ResizeObserver loop limit exceeded",
@@ -23,7 +20,7 @@ const install = () => {
     "EvalError",
     "AggregateError",
   ]);
-  const sourceAttributes = (filename: string, line = 0, column = 0) => {
+  const sourceAttributes = (filename: string, line = 0, column = 0, declared = false) => {
     const attributes: Array<{
       key: string;
       value: { stringValue: string } | { intValue: string };
@@ -32,8 +29,8 @@ const install = () => {
     const url = new URL(filename);
     if (
       url.origin !== location.origin ||
-      !url.pathname.startsWith("/_executor/assets/") ||
-      !url.pathname.endsWith(".js")
+      (!declared && !url.pathname.startsWith("/_executor/assets/")) ||
+      !/\.[cm]?js$/iu.test(url.pathname)
     )
       return attributes;
     attributes.push({ key: "code.file.path", value: { stringValue: url.pathname } });
@@ -55,7 +52,6 @@ const install = () => {
       reports = 0;
       recent.clear();
     }
-    // Deduplicate locally. Error text never leaves this document.
     const signature = `${kind}:${details.slice(0, 2000)}`;
     const previous = recent.get(signature);
     if ((previous !== undefined && now - previous < 1000) || reports >= 20) {
@@ -128,7 +124,6 @@ const install = () => {
     } else {
       show();
     }
-    // Error text can contain app data. Keep it in this browser; export only a fixed classification.
     void fetch("/_executor/api/telemetry/traces", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -187,11 +182,14 @@ const install = () => {
           attributes,
         );
       } else if (event.target instanceof HTMLScriptElement) {
-        fail(
-          "script",
-          `Could not load script: ${event.target.src}`,
-          sourceAttributes(event.target.src),
+        const attributes = sourceAttributes(
+          event.target.src,
+          0,
+          0,
+          event.target.hasAttribute("data-executor-app-script"),
         );
+        if (attributes.length === 0) return;
+        fail("script", `Could not load script: ${event.target.src}`, attributes);
       }
     },
     true,

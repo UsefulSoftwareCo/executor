@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The sweep as it was: a machine the provider reports idle while its job runs over a connection is deleted from under the run using it."
+}

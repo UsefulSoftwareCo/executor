@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If every README.md is taken for the listing's words, a change to a nested README.md that the code may import as text keeps another build's icon."
+}

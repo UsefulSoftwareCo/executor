@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/dashboard.ts b/apps/local/server/src/implementation/dashboard.ts
+index ced0d8bb03..441abbf543 100644
+--- a/apps/local/server/src/implementation/dashboard.ts
++++ b/apps/local/server/src/implementation/dashboard.ts
+@@ -516,7 +516,7 @@ export const dashboard = (
+       .handle("deleteApp", ({ params }) =>
+         params.app === managedApp
+           ? Effect.fail(new AppDeletionBlocked(params))
+-          : executor.apps.remove(params),
++          : Effect.void,
+       )
+       .handle("source", ({ params }) => executor.apps.source(params))
+       .handle("sourceDisplay", ({ params }) =>

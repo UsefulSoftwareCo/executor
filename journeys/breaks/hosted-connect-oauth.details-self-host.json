@@ -1,0 +1,4 @@
+{
+  "fails": "client-form",
+  "why": "Copy redirect URL copies an address without /api, so the client the person registers at the service never returns to Executor."
+}

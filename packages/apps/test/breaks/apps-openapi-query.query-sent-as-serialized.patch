@@ -1,0 +1,12 @@
+diff --git a/packages/apps/src/implementation/openapi-request.ts b/packages/apps/src/implementation/openapi-request.ts
+--- a/packages/apps/src/implementation/openapi-request.ts
++++ b/packages/apps/src/implementation/openapi-request.ts
+@@ -397,7 +397,7 @@
+                 headers: prepared.headers,
+                 ...(prepared.body === undefined ? {} : { body: prepared.body }),
+               }),
+-            ).pipe(HttpClientRequest.setUrl(url.href + query));
++            ).pipe(HttpClientRequest.setUrl(new URL(url.href + query)));
+           },
+           catch: () => new OpenapiError({ reason: "invalid_input", operation }),
+         });

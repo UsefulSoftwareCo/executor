@@ -8,10 +8,17 @@ access those resources.
 **Provider**:
 A service/auth definition authored in app code, with named authentication
 methods. Matching normalized definitions have the same provider reference and
-can reuse accounts. It has no separately registered owner or slug.
+can reuse accounts; hosts and setup help are not compared. It has no separately
+registered owner or slug.
 
 **Authentication method**:
 One named way to connect an account, such as OAuth or API-key fields.
+
+**Setup help**:
+What an app version tells people connecting an account: a secrets method's
+`guide`, an OAuth method's `clientGuide`, and each field's `title` and
+`description`. It belongs to the version, not the provider.
+_Avoid_: Setup guide for the whole; onboarding uses it for assistant setup.
 
 **Account**:
 An independently owned, reusable saved instance of a provider method.
@@ -20,18 +27,18 @@ _Avoid_: Integration, connection as a replacement name for the saved account.
 
 **App**:
 Software with its own name, owner, source, account selections, and data. An app can
-exist before its first deployment. Configured copies can share code and select
+exist before its first version. Configured copies can share code and select
 different accounts.
 _Avoid_: Integration, artifact project as a separate kind of app.
 
 **Undeployed app**:
-An app with editable source and no active deployment. It is the same app as
-after deployment, not a separate draft resource.
+An app with editable source and no active version. It is the same app as
+after deploying, not a separate draft resource.
 _Avoid_: Draft app.
 
 **Working source**:
 The app's current editable source. Saving changes does not change the running
-deployment.
+version.
 
 **Source revision**:
 An immutable state of an app's source files.
@@ -63,10 +70,11 @@ update it.
 **App code**:
 The authored program and revision history behind configured copies.
 
-**Deployment**:
-An immutable executable version of app code. Activating another deployment
-changes the running code, not stored app data. Configured copies can select
-deployments from the same code lineage.
+**Version**:
+An immutable executable version of app code. Deploying creates a version.
+Activating another version changes the running code, not stored app data.
+Configured copies can select versions from the same code lineage.
+_Avoid_: Deployment as a name for the retained version.
 
 **Account slot**:
 An app-wide named requirement, in one scope. A provider requires one account;
@@ -83,7 +91,7 @@ its background work.
 
 **App link**:
 One `(app, requirement, account)` with no subject, set by someone who can edit
-the app and use the account. It fills an app requirement for everyone.
+the app, with an account of their own. It fills an app requirement for everyone.
 
 **User link**:
 One `(app, requirement, account)` for one member, set by that member. It fills a
@@ -91,32 +99,31 @@ user requirement for their calls. A plain requirement keeps one link per scope
 (and member): linking another replaces it. `.many()` keeps every link.
 
 **Owner**:
-The opaque product identity to which an account, configured app or deployment
+The opaque product identity to which an account, configured app or version
 belongs. Ownership does not grant access to another resource.
 
 **Tool**:
 An operation exposed by a live app evaluation. Availability can depend on the
 configured app's accounts and the service's current capabilities.
 
+**Connection**:
+The access an agent gets to Executor: which apps, tools and events it can reach,
+and who answers its approvals. The Connections page lists them and the agents
+connected through each one.
+_Avoid_: Connection for a saved account; connecting an account creates an Account.
+
 ## Hosted access
 
 **Group**:
-A named set of current members of one organization, used to share apps and accounts.
+A named set of current members of one organization, used to share apps and OAuth clients.
+Accounts are never shared.
 
 **App access**:
 Who can use a hosted app: its creator only, selected groups, or everyone in the organization.
 
 **Personal account**:
-A saved provider account whose metadata and use are private to one organization member.
-
-**Shared account**:
-An organization account with its own group or Everyone access, independent of app access.
-
-**Account offer**:
-A saved account made available for an app requirement, with a default for members who have access.
-
-**Member choice**:
-An explicit On or Off for an offered account. No choice means follow its default.
+A saved provider account owned by one organization member. Every hosted account is personal;
+only its owner, while still a member, can use or manage it.
 
 **Management access**:
 Permission to configure a resource. It does not grant permission to use its credentials.

@@ -1,0 +1,13 @@
+diff --git a/.oxlintrc.jsonc b/.oxlintrc.jsonc
+index d79a8042de..a9b71e4b2a 100644
+--- a/.oxlintrc.jsonc
++++ b/.oxlintrc.jsonc
+@@ -37,7 +37,7 @@
+     {
+       // Workers and servers reuse one module instance across requests.
+       "files": ["apps/**/src/**", "packages/*/src/**"],
+-      "rules": { "executor/no-module-level-mutable-state": "error" },
++      "rules": { "executor/no-module-level-mutable-state": "off" },
+     },
+     {
+       // Product code: a synchronous write to stdout or stderr can hold the process open.

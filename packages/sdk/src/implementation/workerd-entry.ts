@@ -1,4 +1,3 @@
-/** Trusted workerd host. App modules get isolated Workers/facets, never this environment. */
 import { DurableObject, WorkerEntrypoint, WorkflowEntrypoint } from "cloudflare:workers";
 import { NonRetryableError } from "cloudflare:workflows";
 import type {
@@ -34,6 +33,7 @@ import {
 } from "@executor-js/app-data/cloudflare";
 import { EvaluatedCommandJson, EvaluatedReplyJson } from "@executor-js/app-data/evaluated";
 import { makeAppRunner } from "./app-runner.ts";
+import { runnerReply } from "./remote-app-runner.ts";
 import { credentialFetch, credentialKey } from "./credential-handles.ts";
 import {
   defaultAppWorkerLimit,
@@ -41,6 +41,8 @@ import {
   makeAppWorkerResidency,
   type AppWorkerResidency,
 } from "./app-worker-residency.ts";
+import { isPrivateHostname } from "@executor-js/utils/url-policy";
+import { defaultNpmRegistry } from "@executor-js/utils/release-version";
 import { compileWorkerApp } from "../workerd-build.ts";
 import { assembleWorkerBundle } from "./worker-build-storage.ts";
 import { declarationFailed } from "./worker-source-map.ts";
@@ -53,6 +55,7 @@ import {
   type WorkflowHostCommand,
 } from "../contracts/workerd-host.ts";
 import { LoadedWorkerBuild } from "../contracts/worker-build.ts";
+import { HostApiCheck } from "../contracts/host-api.ts";
 import {
   describeBuildCause,
   RuntimeAppsDependencyMissing,
@@ -64,6 +67,7 @@ import {
   workflowFailureDetail,
   workflowFailureMessage,
 } from "../contracts/workflow-errors.ts";
+import { nativeEngineFailure } from "./native-engine-failure.ts";
 
 declare const WebSocketPair: { new (): { 0: NativeWebSocket; 1: NativeWebSocket } };
 
@@ -105,26 +109,15 @@ interface HttpService {
 }
 interface Environment {
   readonly AUTH: string;
-  /**
-   * The secret credential handles are sealed with, derived from the instance's encryption key so
-   * it is the same after a restart and never a value anyone else knows. Only this host's runner
-   * and outbound read it; app code never does.
-   */
   readonly CREDENTIAL_SECRET: string;
-  /** Host decision, not an app capability: apps never see or change this binding. */
   readonly APPS_PRIVATE_FETCH: boolean;
-  /** workerd network service that refuses private, loopback and link-local destinations. */
   readonly PUBLIC_FETCH: HttpService;
-  /** This instance's own dashboard origin, or empty when the host serves none. */
   readonly SELF_ORIGIN: string;
-  /** Reaches the product that serves `SELF_ORIGIN` without the network. */
   readonly SELF?: HttpService;
-  /** The npm registry builds resolve packages from, or empty for the public registry. */
   readonly NPM_REGISTRY: string;
+  readonly APPS_FRAMEWORK: string;
   readonly LOADER: WorkerLoader;
-  /** Most app Workers this process keeps loaded, or null for the default. */
   readonly APP_WORKERS?: number | null;
-  /** Seconds an idle app Worker stays loaded, zero for no idle unloading, or null for the default. */
   readonly APP_WORKER_IDLE_SECONDS?: number | null;
   readonly DATA: {
     getByName(name: string): DataEntrypoint;
@@ -133,34 +126,59 @@ interface Environment {
   readonly RUNS: Workflow<{ run: string }>;
   readonly HOST: Fetcher;
 }
+
+// oxlint-disable-next-line executor/no-module-level-mutable-state -- one token per isolate; it carries no request data
+let resetToken: string | undefined;
+const supervisorReset = () => (resetToken ??= `Data supervisor reset ${crypto.randomUUID()}`);
+const toSupervisor = async <A>(
+  env: Environment,
+  app: string,
+  call: (supervisor: DataEntrypoint) => Promise<A>,
+  resent: () => void = () => undefined,
+): Promise<A> => {
+  try {
+    return await call(env.DATA.getByName(app));
+  } catch (cause) {
+    if (!(cause instanceof Error) || cause.message !== supervisorReset()) throw cause;
+    resent();
+    return call(env.DATA.getByName(app));
+  }
+};
+const supervisorCall = <A>(
+  env: Environment,
+  app: string,
+  call: (supervisor: DataEntrypoint) => Promise<A>,
+) =>
+  Effect.suspend(() => {
+    let resent = false;
+    return Effect.tryPromise({
+      try: () =>
+        toSupervisor(env, app, call, () => {
+          resent = true;
+        }),
+      catch: (cause) => cause,
+    }).pipe(Effect.map((value) => ({ value, resent })));
+  });
+
+const nativeSleep = (work: () => Promise<unknown>) =>
+  Effect.tryPromise({ try: work, catch: nativeEngineFailure }).pipe(Effect.asVoid);
 const failure = () => new WorkflowFailure({ reason: "engine", retryable: true });
-/** The deployer sees the underlying failure; builds bind no accounts. */
 const buildFailed = (stage: RuntimeBuildFailed["stage"], cause: unknown) =>
   new RuntimeBuildFailed({ stage, message: describeBuildCause(cause) });
-/** What the runner binds to one app's outbound network. App code cannot set it. */
-const OutboundProps = Schema.Struct({ app: Schema.NonEmptyString });
+const OutboundProps = Schema.Struct({
+  app: Schema.NonEmptyString,
+  hostApi: Schema.optionalKey(HostApiCheck),
+});
 type OutboundProps = typeof OutboundProps.Type;
-/** Handles are sealed with a key derived from the secret only this host and its runner share. */
 const credentials = (env: Environment) => credentialKey(env.CREDENTIAL_SECRET);
-/**
- * Every app isolate's global `fetch`, bound to its app. It substitutes the credential handles the
- * request carries when its target is allowed; see credential-handles.ts.
- *
- * `global_fetch_strictly_public` cannot do this here: it routes global fetch through workerd's
- * `internet` service, which this runtime configures to allow private addresses. Requests for this
- * instance's own dashboard origin go to the product through a service binding, so the bundled
- * Executor app works when that origin resolves to a private address. Everything else uses the
- * public-only network service unless the operator allows private fetch. Redirects return to the
- * isolate, which sends each hop back here.
- */
 export class AppOutbound extends WorkerEntrypoint<Environment> {
   async fetch(request: Request): Promise<Response> {
     const self = this.env.SELF === undefined ? undefined : URL.parse(this.env.SELF_ORIGIN)?.origin;
+    const props = Schema.decodeUnknownSync(OutboundProps)(this.ctx.props);
     return credentialFetch(request, {
-      app: Schema.decodeUnknownSync(OutboundProps)(this.ctx.props).app,
+      app: props.app,
+      ...(props.hostApi === undefined ? {} : { hostApi: props.hostApi }),
       key: await Effect.runPromise(credentials(this.env)),
-      // Refuse a private destination by name, before the public-only network refuses its
-      // address with an error app code cannot tell apart from any other connection failure.
       egress: { refusePrivateAddresses: !this.env.APPS_PRIVATE_FETCH, selfOrigin: self },
       send: (request) => {
         if (this.env.SELF !== undefined && new URL(request.url).origin === self)
@@ -170,15 +188,27 @@ export class AppOutbound extends WorkerEntrypoint<Environment> {
     });
   }
 }
+class TarballDestinationRefused extends Error {
+  override readonly name = "NetworkRefused";
+}
+const publicTarballFetch =
+  (network: HttpService) =>
+  (input: string, init?: RequestInit): Promise<Response> => {
+    const url = URL.parse(input);
+    if (url === null || isPrivateHostname(url.hostname))
+      return Promise.reject(new TarballDestinationRefused());
+    return network.fetch(new Request(url, init));
+  };
 type OutboundLoopback = (options: { readonly props: OutboundProps }) => Fetcher;
 const OutboundExports = Schema.Struct({
   AppOutbound: Schema.declare((value): value is OutboundLoopback => typeof value === "function"),
 });
-/** The loopback binding to `AppOutbound` that workerd supplies on every context's exports. */
 const appOutbound =
   (context: { readonly exports: unknown }) =>
-  (app: string): Fetcher =>
-    Schema.decodeUnknownSync(OutboundExports)(context.exports).AppOutbound({ props: { app } });
+  (app: string, hostApi: HostApiCheck | undefined): Fetcher =>
+    Schema.decodeUnknownSync(OutboundExports)(context.exports).AppOutbound({
+      props: hostApi === undefined ? { app } : { app, hostApi },
+    });
 const rpcOptions = { onSendError: () => new Error("App runtime request failed") };
 const json = Schema.decodeUnknownSync(Schema.Json);
 const hostRequest = (env: Environment, command: WorkflowHostCommand) =>
@@ -197,13 +227,32 @@ const hostRequest = (env: Environment, command: WorkflowHostCommand) =>
     Effect.flatMap((reply) => (reply.ok ? Effect.succeed(reply.value) : Effect.fail(reply.error))),
   );
 
-/**
- * workerd keeps this isolate, and every app Worker it loads, for the life of the process. One
- * residency, shared by every request, bounds how many app Workers stay loaded.
- */
+const FrameworkFiles = Schema.fromJsonString(Schema.Record(Schema.String, Schema.String));
+// oxlint-disable-next-line executor/no-module-level-mutable-state -- the host's framework files never change while the runtime runs; only a finished read is kept
+let shippedFiles: Readonly<Record<string, string>> | undefined;
+const shippedFramework = (env: Environment) =>
+  Effect.suspend(() =>
+    shippedFiles !== undefined
+      ? Effect.succeed(shippedFiles)
+      : Effect.tryPromise(async () => {
+          const response = await env.HOST.fetch("https://host.internal/framework");
+          if (!response.ok) throw new Error(`framework ${response.status}`);
+          return response.text();
+        }).pipe(
+          Effect.flatMap(Schema.decodeUnknownEffect(FrameworkFiles)),
+          Effect.tap((files) =>
+            Effect.sync(() => {
+              shippedFiles = files;
+            }),
+          ),
+          Effect.mapError(
+            () => new RuntimeBuildFailed({ stage: "dependencies", dependency: "apps" }),
+          ),
+        ),
+  );
+
 // oxlint-disable-next-line executor/no-module-level-mutable-state -- one process-wide residency bounds loaded app Workers across requests
 let residency: AppWorkerResidency | undefined;
-/** The shared runner over this Worker's loader, data supervisors and outbound network. */
 const runner = (env: Environment, context: Pick<ExecutionContext, "waitUntil" | "exports">) =>
   makeAppRunner({
     loader: env.LOADER,
@@ -211,7 +260,6 @@ const runner = (env: Environment, context: Pick<ExecutionContext, "waitUntil" | 
       limit: env.APP_WORKERS ?? defaultAppWorkerLimit,
       idleSeconds: env.APP_WORKER_IDLE_SECONDS ?? defaultAppWorkerIdleSeconds,
     })),
-    // A later call's trim runs this, so the stub is made then, in that call's request.
     unloadFacet: (app, identity) =>
       Effect.tryPromise({
         try: () => env.DATA.getByName(app).unload(identity),
@@ -219,29 +267,33 @@ const runner = (env: Environment, context: Pick<ExecutionContext, "waitUntil" | 
       }),
     outbound: appOutbound(context),
     credentialKey: credentials(env),
-    data: (app) => {
-      const target = env.DATA.getByName(app);
-      return {
-        invoke: (input, load, elicit, controls) =>
-          Effect.tryPromise({
-            try: () => target.invoke(input, load, elicit, controls),
-            catch: (cause) => cause,
-          }),
-        cancel: (id) =>
-          Effect.tryPromise({ try: () => target.cancel(id), catch: (cause) => cause }),
-        cache: (namespace, command) =>
-          Effect.tryPromise({
-            try: () => target.cache(namespace, command),
-            catch: (cause) => cause,
-          }),
-      };
-    },
+    data: (app) => ({
+      invoke: (input, load, elicit, controls) =>
+        Effect.map(
+          supervisorCall(env, app, (supervisor) =>
+            supervisor.invoke(input, load, elicit, controls),
+          ),
+          ({ value, resent }) =>
+            resent && typeof value === "object" && value !== null
+              ? { ...value, resent: true }
+              : value,
+        ),
+      cancel: (id) =>
+        Effect.tryPromise({
+          try: () => env.DATA.getByName(app).cancel(id),
+          catch: (cause) => cause,
+        }),
+      cache: (namespace, command) =>
+        Effect.map(
+          supervisorCall(env, app, (supervisor) => supervisor.cache(namespace, command)),
+          ({ value }) => value,
+        ),
+    }),
     waitUntil: (task) => context.waitUntil(task.then(ignore, ignore)),
   });
 const ignore = () => undefined;
 const encodedJson = Schema.fromJsonString(Schema.Json);
 
-/** Each WebSocket session owns its invocation lifetime and host capabilities. */
 class AppApi extends RpcTarget {
   readonly #env: Environment;
   readonly #lifetime = new AbortController();
@@ -257,25 +309,32 @@ class AppApi extends RpcTarget {
       return Promise.reject(new Error("This app session already has an invocation"));
     const active = Effect.runPromise(work, { signal: this.#lifetime.signal });
     this.#active = active;
-    // Keep cleanup I/O alive if the RPC socket disappears mid-transaction.
-    this.#context.waitUntil(
-      active.then(
-        () => undefined,
-        () => undefined,
-      ),
+    const settled = active.then(
+      () => {
+        if (this.#active === active) this.#active = undefined;
+      },
+      () => {
+        if (this.#active === active) this.#active = undefined;
+      },
     );
+    try {
+      this.#context.waitUntil(settled);
+    } catch {
+      // external: a finished workerd execution context may refuse more waitUntil work
+    }
     return active;
   }
   async cancel(): Promise<void> {
     this.#lifetime.abort();
     try {
       await this.#active;
-    } catch {
-      /* The invocation reports its own failure. */
-    }
+    } catch {}
   }
   [Symbol.dispose]() {
     this.#lifetime.abort();
+  }
+  readRegistry(path: string): Promise<{ readonly status: number; readonly body: string }> {
+    return readRegistry(this.#env, path);
   }
   async compile(input: string): Promise<string> {
     return this.#run(
@@ -285,7 +344,17 @@ class AppApi extends RpcTarget {
         ).pipe(Effect.mapError((cause) => buildFailed("source", cause)));
         const compiled = yield* compileWorkerApp(
           request.files,
-          this.#env.NPM_REGISTRY === "" ? {} : { registry: this.#env.NPM_REGISTRY },
+          {
+            ...(this.#env.NPM_REGISTRY === "" ? {} : { registry: this.#env.NPM_REGISTRY }),
+            ...(this.#env.APPS_PRIVATE_FETCH
+              ? {}
+              : { tarballFetch: publicTarballFetch(this.#env.PUBLIC_FETCH) }),
+            ...(this.#env.APPS_FRAMEWORK === ""
+              ? {}
+              : {
+                  apps: { version: this.#env.APPS_FRAMEWORK, files: shippedFramework(this.#env) },
+                }),
+          },
           request.public ?? [],
         );
         const { bundle, framework, ui, sourceMap } = compiled;
@@ -336,36 +405,54 @@ class AppApi extends RpcTarget {
   }
   async invoke(value: string, callbacks: RpcStub<AppHostCallbacks>): Promise<string> {
     return this.#run(
-      Schema.decodeUnknownEffect(Schema.fromJsonString(WorkerInvocation))(value).pipe(
-        Effect.flatMap(({ elicitation, workflowControls, ...invocation }) =>
-          runner(this.#env, this.#context).invoke(invocation, {
-            load: async () =>
-              Schema.decodeUnknownSync(Schema.fromJsonString(LoadedWorkerBuild))(
-                await callbacks.load(),
-              ),
-            elicit: elicitation
-              ? async (input) =>
-                  Schema.decodeUnknownSync(encodedJson)(
-                    await callbacks.elicit(JSON.stringify(input)),
-                  )
-              : null,
-            controls: workflowControls
-              ? async (input) =>
-                  Schema.decodeUnknownSync(encodedJson)(
-                    await callbacks.control(JSON.stringify(input)),
-                  )
-              : null,
-          }),
+      runnerReply(
+        Schema.decodeUnknownEffect(Schema.fromJsonString(WorkerInvocation))(value).pipe(
+          Effect.flatMap(({ elicitation, workflowControls, ...invocation }) =>
+            runner(this.#env, this.#context).invoke(invocation, {
+              load: async () =>
+                Schema.decodeUnknownSync(Schema.fromJsonString(LoadedWorkerBuild))(
+                  await callbacks.load(),
+                ),
+              ...(invocation.command.operation === "skills"
+                ? {
+                    skillChunk: async (text: string) => {
+                      await callbacks.skillChunk(text);
+                    },
+                  }
+                : {}),
+              elicit: elicitation
+                ? async (input) =>
+                    Schema.decodeUnknownSync(encodedJson)(
+                      await callbacks.elicit(JSON.stringify(input)),
+                    )
+                : null,
+              controls: workflowControls
+                ? async (input) =>
+                    Schema.decodeUnknownSync(encodedJson)(
+                      await callbacks.control(JSON.stringify(input)),
+                    )
+                : null,
+            }),
+          ),
+          Effect.map((value) => ({ value })),
         ),
-        Effect.flatMap(Schema.encodeUnknownEffect(encodedJson)),
       ),
     );
   }
 }
 
-/** Native app data stays in isolated facets and retains its database across code updates. */
 export class AppDataSupervisor extends DurableObject<Environment> {
   readonly #supervisor: Promise<Effect.Success<ReturnType<typeof makeFacetSupervisor>>>;
+  #received = 0;
+  #resetWhenIdle(seen: number) {
+    setTimeout(() => {
+      if (this.#received !== seen) return;
+      if (this.ctx.getWebSockets().length > 0) return;
+      try {
+        this.ctx.abort(supervisorReset());
+      } catch {}
+    }, 0);
+  }
   constructor(ctx: DurableObjectState, env: Environment) {
     super(ctx, env);
     this.#supervisor = Effect.runPromise(
@@ -384,10 +471,10 @@ export class AppDataSupervisor extends DurableObject<Environment> {
     elicit: Callback | null,
     controls: Callback | null,
   ) {
+    this.#received += 1;
     const result = Effect.runPromise(
       (await this.#supervisor).invoke(input, load, elicit, controls),
     );
-    // The supervisor owns rollback even if the original RPC caller disconnects.
     this.ctx.waitUntil(
       result.then(
         () => undefined,
@@ -397,21 +484,29 @@ export class AppDataSupervisor extends DurableObject<Environment> {
     return result;
   }
   async cache(namespace: string, command: unknown) {
+    this.#received += 1;
     return Effect.runPromise((await this.#supervisor).cache(namespace, command));
   }
   async evaluated(command: unknown) {
+    this.#received += 1;
     return Effect.runPromise((await this.#supervisor).evaluated(command));
   }
   async cancel(id: string) {
+    this.#received += 1;
     return Effect.runPromise((await this.#supervisor).cancel(id));
   }
   async unload(identity: string) {
-    return Effect.runPromise((await this.#supervisor).unload(identity));
+    const seen = this.#received;
+    const unloaded = await Effect.runPromise((await this.#supervisor).unload(identity));
+    if (unloaded) this.#resetWhenIdle(seen);
+    return unloaded;
   }
   async alarm() {
+    this.#received += 1;
     return Effect.runPromise((await this.#supervisor).recover);
   }
   async fetch(): Promise<Response> {
+    this.#received += 1;
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
     await Effect.runPromise((await this.#supervisor).initial(pair[1]));
@@ -430,7 +525,6 @@ export class AppDataSupervisor extends DurableObject<Environment> {
   }
 }
 
-/** The workflow body and every durable step execute in workerd; Node supplies only host data. */
 export class AppWorkflows extends WorkflowEntrypoint<Environment, { run: string }> {
   async run(event: Readonly<{ payload: { run: string } }>, step: unknown): Promise<Schema.Json> {
     const lifetime = new AbortController();
@@ -468,8 +562,9 @@ export class AppWorkflows extends WorkflowEntrypoint<Environment, { run: string 
                   Effect.flatMap(Schema.decodeUnknownEffect(WorkflowValue)),
                   Effect.mapError(decodeWorkflowFailure),
                 ),
-              sleep: (name, duration) => native(() => nativeStep.sleep(name, duration)),
-              sleepUntil: (name, timestamp) => native(() => nativeStep.sleepUntil(name, timestamp)),
+              sleep: (name, duration) => nativeSleep(() => nativeStep.sleep(name, duration)),
+              sleepUntil: (name, timestamp) =>
+                nativeSleep(() => nativeStep.sleepUntil(name, timestamp)),
             },
             resolve: () =>
               hostRequest(this.env, { operation: "context", run: seed.runId }).pipe(
@@ -495,13 +590,13 @@ export class AppWorkflows extends WorkflowEntrypoint<Environment, { run: string 
               {
                 app: seed.app,
                 build: seed.build,
+                ...(seed.hostApi === undefined ? {} : { hostApi: seed.hostApi }),
                 database: false,
                 accounts,
                 command: { operation: "workflow-run", name: seed.name, input: seed.input },
                 headers: {},
               },
               {
-                // Only a cold start of the run's Worker reads its build from the product.
                 load: () =>
                   Effect.runPromise(
                     hostRequest(this.env, { operation: "load", run: seed.runId }).pipe(
@@ -532,7 +627,17 @@ export class AppWorkflows extends WorkflowEntrypoint<Environment, { run: string 
             );
           if (!result.ok) {
             const detail = workflowFailureDetail(result.error);
-            if (result.error.reason !== "engine" || !result.error.retryable)
+            const recorded =
+              result.error.reason !== "engine" ||
+              !result.error.retryable ||
+              (detail !== undefined &&
+                (yield* Effect.tryPromise(async () =>
+                  (await this.env.RUNS.get(seed.runId)).status(),
+                ).pipe(
+                  Effect.map((state) => state.status === "running" || state.status === "waiting"),
+                  Effect.orElseSucceed(() => false),
+                )));
+            if (recorded)
               yield* hostRequest(this.env, {
                 operation: "finish",
                 run: seed.runId,
@@ -554,7 +659,23 @@ export class AppWorkflows extends WorkflowEntrypoint<Environment, { run: string 
   }
 }
 
-/** Only the authenticated Node host can reach administration or create an RPC session. */
+const readRegistry = async (
+  env: Environment,
+  path: string,
+): Promise<{ readonly status: number; readonly body: string }> => {
+  if (!path.startsWith("/") || path.startsWith("//")) return { status: 400, body: "" };
+  const registry = (env.NPM_REGISTRY === "" ? defaultNpmRegistry : env.NPM_REGISTRY).replace(
+    /\/+$/u,
+    "",
+  );
+  try {
+    const answer = await fetch(`${registry}${path}`, { redirect: "manual" });
+    return { status: answer.status, body: await answer.text() };
+  } catch {
+    return { status: 502, body: "" };
+  }
+};
+
 export default {
   async fetch(request: Request, env: Environment, context: ExecutionContext): Promise<Response> {
     if (request.headers.get("authorization") !== `Bearer ${env.AUTH}`)
@@ -563,8 +684,9 @@ export default {
     if (url.pathname === "/rpc")
       return newWorkersRpcResponse(request, new AppApi(env, context), rpcOptions);
     if (url.pathname === "/changes")
-      return env.DATA.getByName(url.searchParams.get("app") ?? "").fetch(request);
-    // Evaluated results the host keeps in the app's supervisor, beside its app cache.
+      return toSupervisor(env, url.searchParams.get("app") ?? "", (supervisor) =>
+        supervisor.fetch(request),
+      );
     if (url.pathname === "/evaluated") {
       const command = Schema.decodeUnknownOption(EvaluatedCommandJson)(await request.text());
       if (command._tag === "None") return new Response(null, { status: 400 });
@@ -589,7 +711,6 @@ export default {
         try {
           await handle.terminate();
         } catch (error) {
-          // The run can finish after the status read; terminating a finished instance fails.
           state = await handle.status();
           if (!finished()) throw error;
         }
@@ -603,7 +724,6 @@ export default {
         try {
           await env.RUNS.create({ id: input.run, params: { run: input.run } });
         } catch {
-          // Another request may have created this same retained run meanwhile.
           const retained = await (await env.RUNS.get(input.run)).status();
           if (retained.status === "unknown")
             return Response.json({ error: "engine" }, { status: 503 });

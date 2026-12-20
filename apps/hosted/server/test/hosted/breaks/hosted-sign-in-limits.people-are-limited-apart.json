@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A limiter that reads no client address counts every person in one shared bucket, so the fourth person to ask for a sign-in at once is refused."
+}

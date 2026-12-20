@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "The context endpoint reports every token's role as member, so an organization's owner is told they cannot administer it."
+}

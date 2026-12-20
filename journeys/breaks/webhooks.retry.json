@@ -1,0 +1,4 @@
+{
+  "fails": "active",
+  "why": "Retry webhook fails without registering the subscription again."
+}

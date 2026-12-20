@@ -1,0 +1,118 @@
+# The 3 typed endpoints of the skills API group declared by Executor Cloud.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+GET /api/organizations/:organization/apps/:app/skill-bundle  200 Success
+GET /api/organizations/:organization/apps/:app/skill-bundle  200 application/json.app.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/apps/:app/skill-bundle  200 application/json.app.id: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/skill-bundle  200 application/json.app.name: string
+GET /api/organizations/:organization/apps/:app/skill-bundle  200 application/json.app.slug: string (pattern "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+GET /api/organizations/:organization/apps/:app/skill-bundle  200 application/json.app: closed object
+GET /api/organizations/:organization/apps/:app/skill-bundle  200 application/json.deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/skill-bundle  200 application/json.revision: string (pattern "^[a-f0-9]{64}$")
+GET /api/organizations/:organization/apps/:app/skill-bundle  200 application/json.skills: Array<closed object>
+GET /api/organizations/:organization/apps/:app/skill-bundle  200 application/json.skills[].allowed-tools?: string
+GET /api/organizations/:organization/apps/:app/skill-bundle  200 application/json.skills[].compatibility?: string
+GET /api/organizations/:organization/apps/:app/skill-bundle  200 application/json.skills[].description: string
+GET /api/organizations/:organization/apps/:app/skill-bundle  200 application/json.skills[].files: Array<closed object>
+GET /api/organizations/:organization/apps/:app/skill-bundle  200 application/json.skills[].files[].content: string
+GET /api/organizations/:organization/apps/:app/skill-bundle  200 application/json.skills[].files[].path: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/skill-bundle  200 application/json.skills[].files[]: closed object
+GET /api/organizations/:organization/apps/:app/skill-bundle  200 application/json.skills[].license?: string
+GET /api/organizations/:organization/apps/:app/skill-bundle  200 application/json.skills[].metadata?: Record<string, string>
+GET /api/organizations/:organization/apps/:app/skill-bundle  200 application/json.skills[].name: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/skill-bundle  200 application/json.skills[]: closed object
+GET /api/organizations/:organization/apps/:app/skill-bundle  200 application/json.version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/skill-bundle  200 application/json: closed object
+GET /api/organizations/:organization/apps/:app/skill-bundle  api middleware executor/RequestRejection
+GET /api/organizations/:organization/apps/:app/skill-bundle  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/apps/:app/skill-bundle  endpoint skills.bundle
+GET /api/organizations/:organization/apps/:app/skill-bundle  error 400: AccountChoiceUnsupported | RequestInvalid | SkillDefinitionInvalid
+GET /api/organizations/:organization/apps/:app/skill-bundle  error 401: Unauthorized
+GET /api/organizations/:organization/apps/:app/skill-bundle  error 403: Forbidden | OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/skill-bundle  error 404: AccountNotFound | AppNotFound | VersionNotFound
+GET /api/organizations/:organization/apps/:app/skill-bundle  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | SkillRevisionChanged
+GET /api/organizations/:organization/apps/:app/skill-bundle  error 422: AccountSelectionInvalid
+GET /api/organizations/:organization/apps/:app/skill-bundle  error 500: CredentialsError | StorageError
+GET /api/organizations/:organization/apps/:app/skill-bundle  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+GET /api/organizations/:organization/apps/:app/skill-bundle  error 503: AuthenticationUnavailable
+GET /api/organizations/:organization/apps/:app/skill-bundle  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/apps/:app/skill-bundle  path app: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/skill-bundle  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+GET /api/organizations/:organization/apps/:app/skill-bundle  query deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/skill-bundle  query revision?: string (pattern "^[a-f0-9]{64}$")
+GET /api/organizations/:organization/apps/:app/skill-bundle  query version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/skills  200 Success
+GET /api/organizations/:organization/apps/:app/skills  200 application/json.app.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/apps/:app/skills  200 application/json.app.id: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/skills  200 application/json.app.name: string
+GET /api/organizations/:organization/apps/:app/skills  200 application/json.app.slug: string (pattern "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+GET /api/organizations/:organization/apps/:app/skills  200 application/json.app: closed object
+GET /api/organizations/:organization/apps/:app/skills  200 application/json.deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/skills  200 application/json.revision: string (pattern "^[a-f0-9]{64}$")
+GET /api/organizations/:organization/apps/:app/skills  200 application/json.skills: Array<closed object>
+GET /api/organizations/:organization/apps/:app/skills  200 application/json.skills[].allowed-tools?: string
+GET /api/organizations/:organization/apps/:app/skills  200 application/json.skills[].compatibility?: string
+GET /api/organizations/:organization/apps/:app/skills  200 application/json.skills[].description: string
+GET /api/organizations/:organization/apps/:app/skills  200 application/json.skills[].license?: string
+GET /api/organizations/:organization/apps/:app/skills  200 application/json.skills[].metadata?: Record<string, string>
+GET /api/organizations/:organization/apps/:app/skills  200 application/json.skills[].name: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/skills  200 application/json.skills[]: closed object
+GET /api/organizations/:organization/apps/:app/skills  200 application/json.version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/skills  200 application/json: closed object
+GET /api/organizations/:organization/apps/:app/skills  api middleware executor/RequestRejection
+GET /api/organizations/:organization/apps/:app/skills  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/apps/:app/skills  endpoint skills.list
+GET /api/organizations/:organization/apps/:app/skills  error 400: AccountChoiceUnsupported | RequestInvalid | SkillDefinitionInvalid
+GET /api/organizations/:organization/apps/:app/skills  error 401: Unauthorized
+GET /api/organizations/:organization/apps/:app/skills  error 403: Forbidden | OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/skills  error 404: AccountNotFound | AppNotFound | VersionNotFound
+GET /api/organizations/:organization/apps/:app/skills  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | SkillRevisionChanged
+GET /api/organizations/:organization/apps/:app/skills  error 422: AccountSelectionInvalid
+GET /api/organizations/:organization/apps/:app/skills  error 500: CredentialsError | StorageError
+GET /api/organizations/:organization/apps/:app/skills  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+GET /api/organizations/:organization/apps/:app/skills  error 503: AuthenticationUnavailable
+GET /api/organizations/:organization/apps/:app/skills  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/apps/:app/skills  path app: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/skills  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+GET /api/organizations/:organization/apps/:app/skills  query deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/skills  query revision?: string (pattern "^[a-f0-9]{64}$")
+GET /api/organizations/:organization/apps/:app/skills  query version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/skills/:name  200 Success
+GET /api/organizations/:organization/apps/:app/skills/:name  200 application/json.allowed-tools?: string
+GET /api/organizations/:organization/apps/:app/skills/:name  200 application/json.app.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/apps/:app/skills/:name  200 application/json.app.id: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/skills/:name  200 application/json.app.name: string
+GET /api/organizations/:organization/apps/:app/skills/:name  200 application/json.app.slug: string (pattern "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+GET /api/organizations/:organization/apps/:app/skills/:name  200 application/json.app: closed object
+GET /api/organizations/:organization/apps/:app/skills/:name  200 application/json.compatibility?: string
+GET /api/organizations/:organization/apps/:app/skills/:name  200 application/json.content: string
+GET /api/organizations/:organization/apps/:app/skills/:name  200 application/json.deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/skills/:name  200 application/json.description: string
+GET /api/organizations/:organization/apps/:app/skills/:name  200 application/json.file: string
+GET /api/organizations/:organization/apps/:app/skills/:name  200 application/json.files: Array<string>
+GET /api/organizations/:organization/apps/:app/skills/:name  200 application/json.license?: string
+GET /api/organizations/:organization/apps/:app/skills/:name  200 application/json.metadata?: Record<string, string>
+GET /api/organizations/:organization/apps/:app/skills/:name  200 application/json.name: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/skills/:name  200 application/json.revision: string (pattern "^[a-f0-9]{64}$")
+GET /api/organizations/:organization/apps/:app/skills/:name  200 application/json.version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/skills/:name  200 application/json: closed object
+GET /api/organizations/:organization/apps/:app/skills/:name  api middleware executor/RequestRejection
+GET /api/organizations/:organization/apps/:app/skills/:name  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/apps/:app/skills/:name  endpoint skills.read
+GET /api/organizations/:organization/apps/:app/skills/:name  error 400: AccountChoiceUnsupported | RequestInvalid | SkillDefinitionInvalid
+GET /api/organizations/:organization/apps/:app/skills/:name  error 401: Unauthorized
+GET /api/organizations/:organization/apps/:app/skills/:name  error 403: Forbidden | OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/skills/:name  error 404: AccountNotFound | AppNotFound | AppSkillNotFound | VersionNotFound
+GET /api/organizations/:organization/apps/:app/skills/:name  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | SkillRevisionChanged
+GET /api/organizations/:organization/apps/:app/skills/:name  error 422: AccountSelectionInvalid
+GET /api/organizations/:organization/apps/:app/skills/:name  error 500: CredentialsError | StorageError
+GET /api/organizations/:organization/apps/:app/skills/:name  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+GET /api/organizations/:organization/apps/:app/skills/:name  error 503: AuthenticationUnavailable
+GET /api/organizations/:organization/apps/:app/skills/:name  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/apps/:app/skills/:name  path app: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/skills/:name  path name: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/skills/:name  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+GET /api/organizations/:organization/apps/:app/skills/:name  query deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/skills/:name  query file?: string
+GET /api/organizations/:organization/apps/:app/skills/:name  query revision?: string (pattern "^[a-f0-9]{64}$")
+GET /api/organizations/:organization/apps/:app/skills/:name  query version?: string (pattern "^dpl_[\\s\\S]+$")

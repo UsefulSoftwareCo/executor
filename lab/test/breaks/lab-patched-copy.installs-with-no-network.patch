@@ -1,0 +1,12 @@
+diff --git a/lab/src/implementation/patched-copy.ts b/lab/src/implementation/patched-copy.ts
+index d8990f24ab..ec78ec0196 100644
+--- a/lab/src/implementation/patched-copy.ts
++++ b/lab/src/implementation/patched-copy.ts
+@@ -78,7 +78,6 @@ export const offlineInstall = (options: { readonly root: string; readonly direct
+     yield* inCopy(options.directory, "bun install", "bun", [
+       "install",
+       "--frozen-lockfile",
+-      "--ignore-scripts",
+     ]);
+     yield* Effect.forEach(
+       downloadedByInstallScripts,

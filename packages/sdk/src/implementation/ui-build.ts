@@ -1,11 +1,19 @@
-/** Shared HTML planning and output checks for Node and Worker browser compilers. */
 import { Effect, Path, Schema } from "effect";
 import { parse, serialize, type DefaultTreeAdapterMap } from "parse5";
-import { SourceFilePath } from "../contracts/deployment.ts";
+import {
+  appUiDocuments,
+  appUiIcon,
+  appUiIconMaxBytes,
+  AppUiPagesManifest,
+  appUiPagesAsset,
+  type AppUiDocument,
+} from "apps/ui/contracts";
+import { SourceFilePath } from "../contracts/version.ts";
 import type { CodeFiles } from "../contracts/source.ts";
 import { publicFileContentType } from "../contracts/public-files.ts";
 import { RuntimeBuildFailed } from "../contracts/runtime.ts";
-import type { UiBuildFile, UiBuildPlan } from "../contracts/ui-build.ts";
+import type { UiBuildEntry, UiBuildFile, UiBuildPlan } from "../contracts/ui-build.ts";
+import { uiIconProblem } from "./ui-icon.ts";
 
 type Element = DefaultTreeAdapterMap["element"];
 const elements = (node: DefaultTreeAdapterMap["node"]): Element[] => [
@@ -15,33 +23,34 @@ const elements = (node: DefaultTreeAdapterMap["node"]): Element[] => [
 const failed = () => new RuntimeBuildFailed({ stage: "compile" });
 const browserExports = new Set(["apps", "apps/client", "apps/effect", "apps/react"]);
 
-/** Only these framework subpaths are browser APIs. */
 export const isBrowserAppImport = (specifier: string) => browserExports.has(specifier);
-/** Authored server implementation cannot enter the executable browser graph. */
 export const isServerUiImport = (path: string) => path === "index.ts" || path.startsWith("server/");
-/** Content types for compiled output, from the same table public files are served with. */
 export const uiContentType = (file: string) => publicFileContentType(file, "text/plain");
 
-/** A compiled file and a public file claim one path. */
 class PublicPathTaken extends Schema.TaggedError<PublicPathTaken>()("PublicPathTaken", {
   path: Schema.String,
 }) {}
 
-/**
- * Discover module/style entries without evaluating server code; finish adds the host context
- * marker. `publicPaths` are the public files served beside the build, relative to `ui/public/`:
- * the page may reference them as they are, and no compiled file may take one of their paths.
- */
-export const prepareUiBuild = (
+type Plan = {
+  readonly kind: AppUiDocument;
+  readonly html: string;
+  readonly document: DefaultTreeAdapterMap["document"];
+  readonly entries: ReadonlyArray<{
+    readonly element: Element;
+    readonly attribute: string;
+    readonly source: string;
+  }>;
+};
+
+const planDocument = (
+  kind: AppUiDocument,
+  html: string,
   files: CodeFiles,
-  publicPaths: ReadonlyArray<string> = [],
-): Effect.Effect<UiBuildPlan | undefined, RuntimeBuildFailed> =>
+  served: ReadonlySet<string>,
+) =>
   Effect.gen(function* () {
-    const entry = files.find((file) => file.path === "ui/index.html");
-    if (entry === undefined) return undefined;
     const path = yield* Path.Path;
-    const document = parse(entry.content);
-    const served = new Set(publicPaths);
+    const document = parse(html);
     const entries: Array<{ element: Element; attribute: string; source: string }> = [];
     for (const element of elements(document)) {
       const attribute =
@@ -58,15 +67,96 @@ export const prepareUiBuild = (
       const location = path.resolve("/ui", value.replace(/^\//, ""));
       if (!location.startsWith("/ui/")) return yield* failed();
       if (!files.some((file) => file.path === location.slice(1))) {
-        // A prebuilt script or stylesheet among the public files is served as it is.
         if (served.has(location.slice("/ui/".length))) continue;
         return yield* failed();
       }
       entries.push({ element, attribute, source: location.slice(1) });
     }
+    return { kind, html, document, entries } satisfies Plan;
+  });
+
+const sourceFailure = (file: string, message: string) =>
+  new RuntimeBuildFailed({ stage: "source", location: { file }, message });
+
+const checkIcon = (content: string) =>
+  Effect.gen(function* () {
+    const body = new TextEncoder().encode(content);
+    if (body.length > appUiIconMaxBytes)
+      return yield* sourceFailure(
+        appUiIcon.source,
+        `${appUiIcon.source} is ${body.length} bytes; an icon can be at most ${appUiIconMaxBytes}. Simplify or minify it.`,
+      );
+    const problem = uiIconProblem(content);
+    if (problem !== undefined) return yield* sourceFailure(appUiIcon.source, problem);
+    return { path: appUiIcon.asset, contentType: "image/svg+xml", body } satisfies UiBuildFile;
+  });
+
+const render = (plan: Plan, outputs: readonly UiBuildEntry[], assets: Map<string, UiBuildFile>) =>
+  Effect.gen(function* () {
+    const head = elements(plan.document).find((element) => element.tagName === "head");
+    for (const entry of plan.entries) {
+      const emitted = outputs.find((output) => output.source === entry.source);
+      if (emitted === undefined || !assets.has(emitted.path)) return yield* failed();
+      const attribute = entry.element.attrs.find((attribute) => attribute.name === entry.attribute);
+      if (attribute !== undefined) attribute.value = emitted.path;
+      if (emitted.css !== undefined && head !== undefined) {
+        if (!assets.has(emitted.css)) return yield* failed();
+        const link: Element = {
+          nodeName: "link",
+          tagName: "link",
+          namespaceURI: head.namespaceURI,
+          attrs: [
+            { name: "rel", value: "stylesheet" },
+            { name: "href", value: emitted.css },
+          ],
+          childNodes: [],
+          parentNode: head,
+        };
+        head.childNodes.push(link);
+      }
+    }
+    if (head !== undefined) {
+      head.childNodes = head.childNodes.filter(
+        (node) => !("tagName" in node && node.tagName === "base"),
+      );
+      head.childNodes.unshift({
+        nodeName: "#comment",
+        data: "executor-ui",
+        parentNode: head,
+      });
+    }
     return {
-      html: entry.content,
-      entries: [...new Set(entries.map((entry) => entry.source))],
+      path: appUiDocuments[plan.kind].asset,
+      contentType: "text/html",
+      body: new TextEncoder().encode(serialize(plan.document)),
+    } satisfies UiBuildFile;
+  });
+
+export const prepareUiBuild = (
+  files: CodeFiles,
+  publicPaths: ReadonlyArray<string> = [],
+): Effect.Effect<UiBuildPlan | undefined, RuntimeBuildFailed> =>
+  Effect.gen(function* () {
+    const source = (kind: AppUiDocument) =>
+      files.find((file) => file.path === appUiDocuments[kind].source);
+    const main = source("main");
+    const menuBar = source("menuBar");
+    if (main === undefined) {
+      if (menuBar === undefined) return undefined;
+      return yield* sourceFailure(
+        appUiDocuments.menuBar.source,
+        `${appUiDocuments.menuBar.source} needs ${appUiDocuments.main.source}: a menu-bar page belongs to an app with a main page.`,
+      );
+    }
+    const served = new Set(publicPaths);
+    const plans = [yield* planDocument("main", main.content, files, served)];
+    if (menuBar !== undefined)
+      plans.push(yield* planDocument("menuBar", menuBar.content, files, served));
+    const iconSource = files.find((file) => file.path === appUiIcon.source);
+    const icon = iconSource === undefined ? undefined : yield* checkIcon(iconSource.content);
+    return {
+      documents: plans.map(({ kind, html }) => ({ kind, html })),
+      entries: [...new Set(plans.flatMap((plan) => plan.entries.map((entry) => entry.source)))],
       finish: (compiled, outputs) =>
         Effect.gen(function* () {
           const assets = new Map<string, UiBuildFile>();
@@ -84,44 +174,22 @@ export const prepareUiBuild = (
               return yield* failed();
             assets.set(file.path, file);
           }
-          const head = elements(document).find((element) => element.tagName === "head");
-          for (const entry of entries) {
-            const emitted = outputs.find((output) => output.source === entry.source);
-            if (emitted === undefined || !assets.has(emitted.path)) return yield* failed();
-            const attribute = entry.element.attrs.find(
-              (attribute) => attribute.name === entry.attribute,
-            );
-            if (attribute !== undefined) attribute.value = emitted.path;
-            if (emitted.css !== undefined && head !== undefined) {
-              if (!assets.has(emitted.css)) return yield* failed();
-              const link: Element = {
-                nodeName: "link",
-                tagName: "link",
-                namespaceURI: head.namespaceURI,
-                attrs: [
-                  { name: "rel", value: "stylesheet" },
-                  { name: "href", value: emitted.css },
-                ],
-                childNodes: [],
-                parentNode: head,
-              };
-              head.childNodes.push(link);
-            }
+          for (const plan of plans) {
+            const page = yield* render(plan, outputs, assets);
+            assets.set(page.path, page);
           }
-          if (head !== undefined) {
-            head.childNodes = head.childNodes.filter(
-              (node) => !("tagName" in node && node.tagName === "base"),
-            );
-            head.childNodes.unshift({
-              nodeName: "#comment",
-              data: "executor-ui",
-              parentNode: head,
-            });
-          }
-          assets.set("index.html", {
-            path: "index.html",
-            contentType: "text/html",
-            body: new TextEncoder().encode(serialize(document)),
+          if (icon !== undefined) assets.set(icon.path, icon);
+          assets.set(appUiPagesAsset, {
+            path: appUiPagesAsset,
+            contentType: "application/json",
+            body: new TextEncoder().encode(
+              JSON.stringify(
+                Schema.encodeSync(AppUiPagesManifest)({
+                  menuBar: menuBar !== undefined,
+                  icon: icon !== undefined,
+                }),
+              ),
+            ),
           });
           const taken = [...assets.keys()].find((path) => served.has(path));
           if (taken !== undefined) return yield* new PublicPathTaken({ path: taken });

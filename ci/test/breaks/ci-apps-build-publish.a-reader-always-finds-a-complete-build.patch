@@ -1,0 +1,11 @@
+diff --git a/packages/apps/scripts/publish-build.ts b/packages/apps/scripts/publish-build.ts
+--- a/packages/apps/scripts/publish-build.ts
++++ b/packages/apps/scripts/publish-build.ts
+@@ -52,6 +52,7 @@
+   options: { readonly afterEach?: () => Promise<void> } = {},
+ ) => {
+   const afterEach = options.afterEach ?? (async () => {});
++  await rm(target, { recursive: true, force: true });
+   if ((await kindOf(target)) !== "directory") {
+     await rm(target, { force: true });
+     await mkdir(target, { recursive: true });

@@ -1,0 +1,16 @@
+diff --git a/ci/src/implementation/gate/plan.ts b/ci/src/implementation/gate/plan.ts
+--- a/ci/src/implementation/gate/plan.ts
++++ b/ci/src/implementation/gate/plan.ts
+@@ -97,7 +97,11 @@
+     const parents = history.parentsOf(tested);
+     if (parents.length !== 2)
+       throw new Error(`${tested} is not a pull request merge commit with two parents`);
+-    return { head: history.commit(parents[1]!), base: history.commit(parents[0]!), tested };
++    return {
++      head: history.commit(parents[1]!),
++      base: history.mergeBase(parents[0]!, parents[1]!),
++      tested,
++    };
+   }
+   if (rule.kind === "merge-base")
+     return {

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A planner that assumes machines start at a fixed second plans too few when the plan itself runs slow, so the last machine ends past the verdict's clock."
+}

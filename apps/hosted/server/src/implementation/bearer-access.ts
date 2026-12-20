@@ -1,111 +1,109 @@
-/**
- * MCP and API bearer authentication in one SQL statement.
- *
- * Every MCP request, and every tool call inside `execute`, authenticates its bearer again.
- * Cloud reaches its database across the network, so each statement costs a round trip of
- * 3–6 ms. Better Auth's token check, the grant, consent, connection, membership and
- * organization reads used to run one after another: ten round trips for an OAuth token and
- * five, two of them writes, for a PAT. This module reads every row one authentication
- * needs in one statement and applies the same checks to the result.
- *
- * The checks mirror `@better-auth/oauth-provider`'s opaque access token validation and
- * `@better-auth/api-key`'s verification (both 1.7.5, as configured in `auth.ts` and
- * `api-keys.ts`), followed by the grant rules in `@executor-js/mcp-auth`. Expiry is decided
- * with the application clock after the statement returns, as Better Auth decides it, never
- * with the database clock.
- */
-import { defaultKeyHasher } from "@better-auth/api-key";
-import { fullAuthority, type AuthorizationPolicy } from "@executor-js/authorization";
 import {
+  fullAuthority,
+  selectedAuthority,
+  type AuthorizationPolicy,
+} from "@executor-js/authorization";
+import {
+  ApprovalMode,
+  ConnectionId,
   GrantId,
   GrantPolicy,
   grantAuthorization,
-  grantTarget,
-  type ApprovalMode,
+  grantScope,
+  consentedTarget,
+  recordedTarget,
+  McpWhoami,
+  ToolMode,
+  grantToolMode,
+  withConnectionToolMode,
   type GrantTarget,
 } from "@executor-js/mcp-auth";
 import { ConnectionPolicy, connectionGrantPolicy } from "@executor-js/mcp-auth/connections";
-import { Clock, Context, Effect, Option, Schema } from "effect";
-import { SqlClient } from "effect/sql";
+import { Clock, Context, Effect, Option, Redacted, Schema, Tracer } from "effect";
+import { SqlClient, type SqlError } from "effect/sql";
 import { ApiKeyId, ApiKeyMetadata } from "../contracts/api-keys.ts";
 import {
   OrganizationId,
+  OrganizationMemberId,
   OrganizationReference,
   OrganizationRole,
   organizationOwner,
-  type OrganizationAccess,
+  type CurrentOrganizationAccess,
 } from "../contracts/organization.ts";
-import { McpAccess, McpForbidden, McpForbiddenReason, McpUnauthorized } from "../contracts/mcp.ts";
-import { AuthenticationUnavailable, Unauthorized } from "../contracts/auth.ts";
+import {
+  McpAccess,
+  McpForbidden,
+  McpForbiddenReason,
+  McpUnauthorized,
+  type McpUrlSettings,
+} from "../contracts/mcp.ts";
+import { HostedBackground } from "../contracts/executor.ts";
+import { AuthFailureReason, AuthenticationUnavailable, Unauthorized } from "../contracts/auth.ts";
+import { recordAuthFailure, recordCaller, recordCredential } from "./auth-telemetry.ts";
 import { OrganizationForbidden } from "../contracts/organization.ts";
-import { isApiKey } from "./api-keys.ts";
-import { patGrantId, type HostedOAuthOrigins } from "./mcp-oauth.ts";
+import { hashApiKey, isApiKey } from "./api-key-tokens.ts";
+import type { HostedOAuthOrigins } from "./mcp-oauth.ts";
+import { patGrant } from "./pat-grants.ts";
 
-/**
- * Why a bearer was refused, before translation into the MCP or API contract. A valid credential
- * that may not make the request names why, because each reason needs a different fix.
- */
 class BearerRejected extends Schema.TaggedError<BearerRejected>()("BearerRejected", {
   reason: Schema.Union([Schema.Literals(["unauthorized", "unavailable"]), McpForbiddenReason]),
+  failure: Schema.optionalKey(AuthFailureReason),
 }) {}
 
-const unauthorized = new BearerRejected({ reason: "unauthorized" });
+const unauthorized = (failure: AuthFailureReason) =>
+  new BearerRejected({ reason: "unauthorized", failure });
 const unavailable = new BearerRejected({ reason: "unavailable" });
-const forbidden = (reason: McpForbiddenReason) => new BearerRejected({ reason });
+const forbidden = (reason: McpForbiddenReason, failure: AuthFailureReason) =>
+  new BearerRejected({ reason, failure });
 
-/** What the request names: the presented credential and any organization it selects. */
 export interface BearerRequest {
   readonly headers: Headers;
-  /** The organization in the URL (`/org/<ref>/mcp`) or the API's `organization` parameter. */
   readonly organization?: OrganizationReference | undefined;
+  readonly desktop?: boolean | undefined;
+  readonly tools?: boolean | undefined;
 }
 
 export interface ApiBearerAccess {
   readonly userId: string;
-  readonly access: OrganizationAccess;
+  readonly access: CurrentOrganizationAccess;
   readonly organizationSlug: string;
+  readonly user: { readonly name: string; readonly email: string };
   readonly policy: AuthorizationPolicy;
   readonly key?: { readonly id: typeof ApiKeyId.Type };
+  readonly grant?: { readonly id: GrantId };
+  readonly desktop?: true;
 }
+
+const desktopAuthority = selectedAuthority(["discover"], { kind: "all" });
 
 const bearer = (headers: Headers) => headers.get("authorization")?.match(/^Bearer ([^\s]+)$/i)?.[1];
 
-/**
- * Better Auth stores opaque access tokens and API keys as the unpadded base64url SHA-256 of
- * the credential (oauth-provider's default `storeTokens: "hashed"`, api-key's default hasher).
- */
+const noBearer = (headers: Headers) =>
+  headers.has("authorization")
+    ? Effect.fail(unauthorized("malformed"))
+    : Effect.andThen(recordCredential({ kind: "none" }), Effect.fail(unauthorized("missing")));
+
+const recordRefusal = (error: BearerRejected) =>
+  error.failure === undefined ? Effect.void : recordAuthFailure(error.failure);
+
 const storedHash = (token: string) =>
   Effect.gen(function* () {
     const hashes = yield* BearerHashes;
     const known = hashes?.get(token);
     if (known !== undefined) return known;
     const hash = yield* Effect.tryPromise({
-      try: () => defaultKeyHasher(token),
+      try: () => hashApiKey(token),
       catch: () => unavailable,
     });
     hashes?.set(token, hash);
     return hash;
   });
 
-/**
- * The stored hashes of the bearer tokens one HTTP request has already checked, provided for that
- * request only. Hashing waits for Web Crypto, so a recheck that hashes again sends its statement
- * after an event-loop turn, apart from reads issued with it; from a Worker that second write waits
- * for the first one's acknowledgement, a whole round trip. A hash is a pure function of the
- * token, so reusing it within the request skips no check.
- */
 export const BearerHashes = Context.Reference<Map<string, string> | undefined>(
   "hosted/BearerHashes",
   { defaultValue: () => undefined },
 );
 
-/**
- * A stored `string[]` (a `jsonb` column), as Better Auth reads it: the driver decodes the
- * `jsonb` value, and the Kysely adapter (`supportsArrays: false`) parses it again when that
- * value is a string. A JSON string holding an array therefore reads as the array; anything
- * deeper stays a string and fails the array schema. The api-key plugin reads `metadata` the
- * same way: its output transform parses the text, then a string result is parsed once more.
- */
 const jsonText = (text: string | null): unknown => {
   if (text === null) return null;
   try {
@@ -119,10 +117,6 @@ const Strings = Schema.Array(Schema.String);
 const strings = (text: string | null) =>
   Option.getOrUndefined(Schema.decodeUnknownOption(Strings)(jsonText(text)));
 
-/**
- * The organization a request names, URL first, then `X-Executor-Organization`. Each reference
- * must match exactly one organization by ID or slug, and the two must agree.
- */
 const requestedOrganization = (
   request: BearerRequest,
   header: string | null,
@@ -131,37 +125,31 @@ const requestedOrganization = (
 ) =>
   Effect.gen(function* () {
     if (header !== null && !Schema.is(OrganizationReference)(header))
-      return yield* forbidden("membership");
+      return yield* forbidden("membership", "malformed");
     const resolve = (matches: string) =>
       Schema.decodeUnknownEffect(Schema.Array(OrganizationId))(jsonText(matches)).pipe(
         Effect.mapError(() => unavailable),
         Effect.flatMap((ids) =>
           ids.length === 1 && ids[0] !== undefined
             ? Effect.succeed(ids[0])
-            : Effect.fail(forbidden("membership")),
+            : Effect.fail(forbidden("membership", "organization_not_found")),
         ),
       );
     const byUrl = request.organization === undefined ? undefined : yield* resolve(fromUrl);
     const byHeader = header === null ? undefined : yield* resolve(fromHeader);
     if (byUrl !== undefined && byHeader !== undefined && byUrl !== byHeader)
-      return yield* forbidden("organization_mismatch");
+      return yield* forbidden("organization_mismatch", "organization_mismatch");
     return byUrl ?? byHeader;
   });
 
-/** Organizations matching a reference by ID or slug; two rows prove the reference ambiguous. */
 const matches = (sql: SqlClient.SqlClient, reference: string | null) =>
   sql`(select coalesce(json_agg(o.id), '[]'::json)::text from (
     select id from organization where id = ${reference} or slug = ${reference} limit 2) o)`;
 
-/** Stored resources that a token's audience names: the identifier and its `customClaims`. */
 const ResourceRows = Schema.fromJsonString(
   Schema.Array(Schema.Struct({ identifier: Schema.String, claims: Schema.Unknown })),
 );
 
-/**
- * Timestamps are selected as epoch milliseconds, truncated as the driver truncates them into a
- * `Date`, so the caller can compare them with its own clock.
- */
 const OAuthRow = Schema.Struct({
   expiresAt: Schema.NullOr(Schema.Number),
   revoked: Schema.Boolean,
@@ -182,24 +170,25 @@ const OAuthRow = Schema.Struct({
   grantPolicy: Schema.NullOr(Schema.String),
   grantRevoked: Schema.NullOr(Schema.Boolean),
   grantConnection: Schema.NullOr(Schema.String),
+  grantMode: Schema.NullOr(Schema.String),
+  grantToolMode: Schema.NullOr(Schema.String),
   consentResources: Schema.NullOr(Schema.String),
   role: Schema.NullOr(Schema.String),
   organizationSlug: Schema.NullOr(Schema.String),
+  organizationActive: Schema.Boolean,
+  memberId: Schema.NullOr(Schema.String),
+  userName: Schema.NullOr(Schema.String),
+  userEmail: Schema.NullOr(Schema.String),
   connectionId: Schema.NullOr(Schema.String),
   connectionUser: Schema.NullOr(Schema.String),
   connectionResource: Schema.NullOr(Schema.String),
   connectionPolicy: Schema.NullOr(Schema.String),
   connectionRevoked: Schema.NullOr(Schema.Boolean),
+  connectionToolMode: Schema.NullOr(Schema.String),
   urlOrganizations: Schema.String,
   headerOrganizations: Schema.String,
 });
 
-/**
- * An OAuth access token, its grant, consent and connection, and the grant's membership.
- * Resource rows are every stored resource the token's audience can name; a JSON-string
- * audience (see {@link jsonText}) matches by its quoted identifier, and the caller keeps only
- * the identifiers the decoded audience actually lists.
- */
 const loadOAuth = (
   sql: SqlClient.SqlClient,
   hash: string,
@@ -239,14 +228,23 @@ const loadOAuth = (
     g.policy as "grantPolicy",
     g.revoked as "grantRevoked",
     g.connection as "grantConnection",
+    g.mode as "grantMode",
+    g."toolMode" as "grantToolMode",
     consent.resources::text as "consentResources",
     m.role as role,
+    m.id as "memberId",
     o.slug as "organizationSlug",
+    not exists (
+      select 1 from hosted_organization_removal r where r.organization_id = g.resource
+    ) as "organizationActive",
+    u.name as "userName",
+    u.email as "userEmail",
     mc.id as "connectionId",
     mc."userId" as "connectionUser",
     mc.resource as "connectionResource",
     mc.policy as "connectionPolicy",
     mc.revoked as "connectionRevoked",
+    mc."toolMode" as "connectionToolMode",
     ${matches(sql, url)} as "urlOrganizations",
     ${matches(sql, header)} as "headerOrganizations"
   from "oauthAccessToken" t
@@ -263,35 +261,35 @@ const loadOAuth = (
   left join "mcpConnection" mc on mc.id = g.connection
   where t.token = ${hash}`.pipe(Effect.mapError(() => unavailable));
 
-/** An OAuth grant for `kind`, as `@executor-js/mcp-auth` and hosted membership authorize it. */
 const oauthAccess = (
   sql: SqlClient.SqlClient,
   { origin, resourceOrigins }: HostedOAuthOrigins,
-  kind: "mcp" | "api",
+  accepted: readonly GrantTarget["kind"][],
   token: string,
   request: BearerRequest,
 ) =>
   Effect.gen(function* () {
     const header = request.headers.get("x-executor-organization");
+    yield* recordCredential({ kind: "oauth_access_token" });
     const rows = yield* loadOAuth(
       sql,
       yield* storedHash(token),
       request.organization ?? null,
       header,
     );
-    if (rows[0] === undefined) return yield* unauthorized;
+    if (rows[0] === undefined) return yield* unauthorized("unknown");
     const row = yield* Schema.decodeUnknownEffect(OAuthRow)(rows[0]).pipe(
       Effect.mapError(() => unavailable),
     );
-    // Better Auth's opaque token validation: live token, enabled client, live session. It reads
-    // the clock after its reads, so a token that expires during the round trip is refused.
     const now = yield* Clock.currentTimeMillis;
-    if (row.expiresAt === null || row.expiresAt < now || row.revoked) return yield* unauthorized;
-    if (!row.clientActive || row.bound) return yield* unauthorized;
+    if (row.revoked) return yield* unauthorized("revoked");
+    if (row.expiresAt === null || row.expiresAt < now) return yield* unauthorized("expired");
+    if (!row.clientActive) return yield* unauthorized("revoked");
+    if (row.bound) return yield* unauthorized("wrong_resource");
     if (row.session !== null && (row.sessionExpiresAt === null || row.sessionExpiresAt < now))
-      return yield* unauthorized;
-    if (row.subject === null || row.tokenClient === null) return yield* unauthorized;
-    // Every audience must still name a stored resource; `openid` adds the userinfo audience.
+      return yield* unauthorized("expired");
+    if (row.subject === null || row.tokenClient === null) return yield* unauthorized("revoked");
+    yield* recordCredential({ kind: "oauth_access_token", id: row.tokenClient, user: row.subject });
     const scopes = strings(row.scopes) ?? [];
     const resources = strings(row.resources) ?? [];
     const userInfo = `${origin}/api/auth/oauth2/userinfo`;
@@ -304,15 +302,11 @@ const oauthAccess = (
       resources.length === 0 ||
       resources.some((resource) => resource !== userInfo && !stored.has(resource))
     )
-      return yield* unauthorized;
+      return yield* unauthorized("wrong_resource");
     const audiences =
       scopes.includes("openid") && !resources.includes(userInfo)
         ? [...resources, userInfo]
         : resources;
-    // Better Auth merges each audience resource's `customClaims` over the configured claims, in
-    // audience order, and `grant_id` is not a reserved claim: a resource's `grant_id` selects
-    // the grant. A token is only accepted for the grant it was issued for, so a resource that
-    // names any other grant refuses it.
     const claimedGrant = resources
       .map((resource) => stored.get(resource))
       .filter(
@@ -321,56 +315,88 @@ const oauthAccess = (
       )
       .at(-1);
     if (claimedGrant !== undefined && Reflect.get(claimedGrant, "grant_id") !== row.grantReference)
-      return yield* unauthorized;
-    // The grant this token was issued for, held by the same user and client.
+      return yield* unauthorized("wrong_resource");
     const grantId = yield* Schema.decodeUnknownEffect(GrantId)(row.grantReference).pipe(
-      Effect.mapError(() => unauthorized),
+      Effect.mapError(() => unauthorized("wrong_resource")),
     );
-    if (row.grantId === null || row.grantRevoked !== false) return yield* unauthorized;
+    if (row.grantId === null || row.grantRevoked !== false) return yield* unauthorized("revoked");
     if (
       row.grantUser !== row.subject ||
       row.grantClient !== row.tokenClient ||
       row.grantResource === null ||
       row.grantResource.length === 0
     )
-      return yield* unauthorized;
-    // The consent's one resource, at any of this deployment's origins, is the token's audience.
+      return yield* unauthorized("wrong_resource");
     const consented = row.consentResources === null ? [] : (strings(row.consentResources) ?? []);
-    const target: GrantTarget | undefined = grantTarget(resourceOrigins, consented);
-    if (target === undefined) return yield* unauthorized;
+    const audience: GrantTarget | undefined = consentedTarget(resourceOrigins, consented);
+    if (audience === undefined) return yield* unauthorized("wrong_resource");
     if (
       audiences.length !== 1 ||
       audiences[0] !== consented[0] ||
-      target.kind !== kind ||
-      !scopes.includes(kind === "api" ? "executor" : "mcp")
+      !accepted.includes(audience.kind)
     )
-      return yield* unauthorized;
-    // Live membership in the grant's organization.
+      return yield* unauthorized("wrong_resource");
+    const record = {
+      mode: yield* Schema.decodeUnknownEffect(Schema.NullOr(ApprovalMode))(row.grantMode).pipe(
+        Effect.mapError(() => unauthorized("unknown")),
+      ),
+      connection: yield* Schema.decodeUnknownEffect(Schema.NullOr(ConnectionId))(
+        row.grantConnection,
+      ).pipe(Effect.mapError(() => unauthorized("unknown"))),
+      toolMode: yield* Schema.decodeUnknownEffect(Schema.NullOr(ToolMode))(row.grantToolMode).pipe(
+        Effect.mapError(() => unauthorized("unknown")),
+      ),
+    };
+    const recorded = recordedTarget(record, audience);
+    if (recorded === undefined) return yield* unauthorized("wrong_resource");
+    if (!scopes.includes(grantScope(audience.kind)))
+      return yield* unauthorized("insufficient_scope");
     const organization = yield* Schema.decodeUnknownEffect(OrganizationId)(row.grantResource).pipe(
-      Effect.mapError(() => forbidden("membership")),
+      Effect.mapError(() => forbidden("membership", "not_member")),
     );
+    if (!row.organizationActive) return yield* forbidden("membership", "organization_not_found");
     const role = yield* Schema.decodeUnknownEffect(OrganizationRole)(row.role).pipe(
-      Effect.mapError(() => forbidden("membership")),
+      Effect.mapError(() => forbidden("membership", "not_member")),
     );
-    // A connection grant has no authority of its own; it reads the connection on every use.
-    const connection = row.grantConnection ?? undefined;
-    if (connection !== (target.kind === "mcp" ? target.connection : undefined))
-      return yield* unauthorized;
+    const memberId = yield* Schema.decodeUnknownEffect(OrganizationMemberId)(row.memberId).pipe(
+      Effect.mapError(() => forbidden("membership", "not_member")),
+    );
+    const slug = yield* Schema.decodeUnknownEffect(Schema.NonEmptyString)(
+      row.organizationSlug,
+    ).pipe(Effect.mapError(() => forbidden("membership", "not_member")));
+    const user = {
+      name: yield* Schema.decodeUnknownEffect(Schema.String)(row.userName).pipe(
+        Effect.mapError(() => unauthorized("revoked")),
+      ),
+      email: yield* Schema.decodeUnknownEffect(Schema.String)(row.userEmail).pipe(
+        Effect.mapError(() => unauthorized("revoked")),
+      ),
+    };
+    yield* recordCaller(organization, row.subject);
+    const connection = record.connection ?? undefined;
+    const target =
+      connection === undefined
+        ? recorded
+        : withConnectionToolMode(
+            recorded,
+            yield* Schema.decodeUnknownEffect(Schema.NullOr(ToolMode))(row.connectionToolMode).pipe(
+              Effect.mapError(() => unavailable),
+            ),
+          );
     const policy =
       connection === undefined
         ? yield* Schema.decodeUnknownEffect(Schema.fromJsonString(GrantPolicy))(
             row.grantPolicy,
-          ).pipe(Effect.mapError(() => unauthorized))
-        : row.connectionId === null ||
-            row.connectionRevoked !== false ||
-            row.connectionUser !== row.grantUser ||
-            row.connectionResource !== row.grantResource
-          ? yield* unauthorized
-          : connectionGrantPolicy(
-              yield* Schema.decodeUnknownEffect(Schema.fromJsonString(ConnectionPolicy))(
-                row.connectionPolicy,
-              ).pipe(Effect.mapError(() => unavailable)),
-            );
+          ).pipe(Effect.mapError(() => unauthorized("unknown")))
+        : row.connectionId === null || row.connectionRevoked !== false
+          ? yield* unauthorized("revoked")
+          : row.connectionUser !== row.grantUser || row.connectionResource !== row.grantResource
+            ? yield* unauthorized("wrong_resource")
+            : connectionGrantPolicy(
+                yield* Schema.decodeUnknownEffect(Schema.fromJsonString(ConnectionPolicy))(
+                  row.connectionPolicy,
+                ).pipe(Effect.mapError(() => unavailable)),
+              );
     const requested = yield* requestedOrganization(
       request,
       header,
@@ -378,13 +404,15 @@ const oauthAccess = (
       row.headerOrganizations,
     );
     if (requested !== undefined && requested !== organization)
-      return yield* forbidden("organization_mismatch");
+      return yield* forbidden("organization_mismatch", "organization_mismatch");
     return {
+      kind: audience.kind,
       userId: row.subject,
       clientId: row.tokenClient,
       grant: { id: grantId, policy, target },
-      access: { organization, owner: organizationOwner(organization), role },
-      organizationSlug: row.organizationSlug,
+      access: { organization, owner: organizationOwner(organization), role, memberId, slug },
+      organizationSlug: slug,
+      user,
     };
   });
 
@@ -394,42 +422,27 @@ const PatRow = Schema.Struct({
   metadata: Schema.NullOr(Schema.String),
   expiresAt: Schema.NullOr(Schema.Number),
   usable: Schema.Boolean,
-  contended: Schema.Boolean,
+  expired: Schema.Boolean,
+  unrecorded: Schema.Boolean,
   userExists: Schema.Boolean,
+  userName: Schema.NullOr(Schema.String),
+  userEmail: Schema.NullOr(Schema.String),
   memberships: Schema.String,
   urlOrganizations: Schema.String,
   headerOrganizations: Schema.String,
 });
 const Memberships = Schema.Array(
   Schema.Struct({
+    id: Schema.String,
     organization: Schema.String,
     role: Schema.String,
     slug: Schema.NullOr(Schema.String),
+    removed: Schema.Boolean,
   }),
 );
 
-/**
- * How stale a key's recorded last use may be. API keys list it to the minute; writing it on every
- * request would make each bearer call, reads included, a database write.
- */
 const lastRequestPrecision = 60_000;
 
-/**
- * A personal access token, its owner and the owner's memberships. The statement applies Better
- * Auth's writes with the application clock `at` (epoch milliseconds): a live key records its use
- * (`lastRequest`, `updatedAt`) at most once per `lastRequestPrecision`, and an enabled key past
- * its expiry is deleted, so an expired credential's hash does not outlive its first refused use.
- * The caller still decides expiry with its clock after the statement, as Better Auth does.
- * Executor never sets per-key quotas, so a key with `remaining` set is refused rather than used
- * without consuming its quota.
- *
- * The statement reads the key from its snapshot. A key whose use is already recorded is accepted
- * without a write, so it does not wait for a concurrent revocation that has not committed: as for
- * session reads, a revocation applies to requests whose statement starts after it commits. A key
- * whose use is stale is updated, and the update rechecks the row it locks, so concurrent requests
- * record the use once. When a concurrent commit changed the row first, the update matches nothing
- * and `contended` asks the caller to read the key again from a fresh snapshot.
- */
 const loadPat = (
   sql: SqlClient.SqlClient,
   hash: string,
@@ -438,81 +451,125 @@ const loadPat = (
   header: string | null,
 ) =>
   sql`
-  with k as (
-    select id, "referenceId", metadata, "expiresAt",
-      enabled is not false and remaining is null as usable,
-      enabled is not false and "expiresAt" < to_timestamp(${at}::float8 / 1000) as expired,
-      "lastRequest" > to_timestamp(${at - lastRequestPrecision}::float8 / 1000) as recorded
-    from apikey where key = ${hash}
-  ), used as (
-    update apikey set "lastRequest" = to_timestamp(${at}::float8 / 1000),
-      "updatedAt" = to_timestamp(${at}::float8 / 1000)
-    where id in (select id from k
-      where usable and not coalesce(expired, false) and not coalesce(recorded, false))
-      and enabled is not false and remaining is null
-      and ("expiresAt" is null or "expiresAt" >= to_timestamp(${at}::float8 / 1000))
-      and ("lastRequest" is null
-        or "lastRequest" <= to_timestamp(${at - lastRequestPrecision}::float8 / 1000))
-    returning id
-  ), deleted as (
-    delete from apikey where id in (select id from k where expired) returning id
-  )
   select
     k.id,
     k."referenceId" as "userId",
     k.metadata,
     floor(extract(epoch from k."expiresAt") * 1000)::float8 as "expiresAt",
-    k.usable and not coalesce(k.expired, false)
-      and (coalesce(k.recorded, false) or exists (select 1 from used)) as usable,
-    k.usable and not coalesce(k.expired, false) and not coalesce(k.recorded, false)
-      and not exists (select 1 from used) as contended,
-    exists (select 1 from "user" u where u.id = k."referenceId") as "userExists",
+    k.enabled is not false and k.remaining is null
+      and (k."expiresAt" is null or k."expiresAt" >= to_timestamp(${at}::float8 / 1000)) as usable,
+    k.enabled is not false
+      and coalesce(k."expiresAt" < to_timestamp(${at}::float8 / 1000), false) as expired,
+    k."lastRequest" is null
+      or k."lastRequest" <= to_timestamp(${at - lastRequestPrecision}::float8 / 1000) as unrecorded,
+    u.id is not null as "userExists",
+    u.name as "userName",
+    u.email as "userEmail",
     (select coalesce(json_agg(json_build_object(
-        'organization', m."organizationId", 'role', m.role, 'slug', o.slug)), '[]'::json)::text
+        'id', m.id, 'organization', m."organizationId", 'role', m.role, 'slug', o.slug,
+        'removed', exists (
+          select 1 from hosted_organization_removal r where r.organization_id = m."organizationId"))),
+      '[]'::json)::text
       from member m left join organization o on o.id = m."organizationId"
       where m."userId" = k."referenceId") as memberships,
     ${matches(sql, url)} as "urlOrganizations",
     ${matches(sql, header)} as "headerOrganizations"
-  from k`.pipe(Effect.mapError(() => unavailable));
+  from apikey k left join "user" u on u.id = k."referenceId"
+  where k.key = ${hash}`.pipe(Effect.mapError(() => unavailable));
+
+const recordRequest = (sql: SqlClient.SqlClient, id: string, at: number) =>
+  sql`
+  update apikey set "lastRequest" = to_timestamp(${at}::float8 / 1000),
+    "updatedAt" = to_timestamp(${at}::float8 / 1000)
+  where id = ${id} and enabled is not false and remaining is null
+    and ("expiresAt" is null or "expiresAt" >= to_timestamp(${at}::float8 / 1000))
+    and ("lastRequest" is null
+      or "lastRequest" <= to_timestamp(${at - lastRequestPrecision}::float8 / 1000))`;
+
+const deleteExpired = (sql: SqlClient.SqlClient, id: string, at: number) =>
+  sql`
+  delete from apikey
+  where id = ${id} and enabled is not false and "expiresAt" < to_timestamp(${at}::float8 / 1000)`;
+
+const afterRequest = (write: Effect.Effect<unknown, SqlError.SqlError>) =>
+  Effect.gen(function* () {
+    const tracing = Context.pick(Tracer.Tracer, Tracer.ParentSpan)(yield* Effect.context<never>());
+    const work = write.pipe(
+      Effect.asVoid,
+      Effect.catchCause((cause) => Effect.logWarning("API key bookkeeping failed", cause)),
+      Effect.withSpan("auth.api_key.bookkeeping"),
+      Effect.updateContext<never, never>(() => tracing),
+    );
+    const background = yield* HostedBackground;
+    if (background === undefined || !(yield* background(work))) yield* work;
+  });
 
 const KeyMetadata = Schema.NullOr(ApiKeyMetadata);
 
-const patAccess = (sql: SqlClient.SqlClient, token: string, request: BearerRequest) =>
+const holdsRole = (memberships: string, organization: string) =>
+  Option.match(Schema.decodeUnknownOption(Memberships)(jsonText(memberships)), {
+    onNone: () => false,
+    onSome: (items) =>
+      items.some(
+        (item) =>
+          item.organization === organization &&
+          !item.removed &&
+          Schema.is(OrganizationRole)(item.role),
+      ),
+  });
+
+export interface UnknownApiKeys {
+  readonly store: (
+    token: Redacted.Redacted<string>,
+  ) => Effect.Effect<boolean, AuthenticationUnavailable, SqlClient.SqlClient>;
+}
+
+const patAccess = (
+  sql: SqlClient.SqlClient,
+  token: string,
+  request: BearerRequest,
+  unknownKeys: UnknownApiKeys | undefined,
+) =>
   Effect.gen(function* () {
     const header = request.headers.get("x-executor-organization");
+    yield* recordCredential({ kind: "api_key" });
     const hash = yield* storedHash(token);
-    const load = Effect.gen(function* () {
-      const rows = yield* loadPat(
-        sql,
-        hash,
-        yield* Clock.currentTimeMillis,
-        request.organization ?? null,
-        header,
-      );
-      if (rows[0] === undefined) return yield* unauthorized;
-      return yield* Schema.decodeUnknownEffect(PatRow)(rows[0]).pipe(
+    const read = Effect.gen(function* () {
+      const at = yield* Clock.currentTimeMillis;
+      const rows = yield* loadPat(sql, hash, at, request.organization ?? null, header);
+      if (rows[0] === undefined) return Option.none();
+      const row = yield* Schema.decodeUnknownEffect(PatRow)(rows[0]).pipe(
         Effect.mapError(() => unavailable),
       );
+      if (row.expired) yield* afterRequest(deleteExpired(sql, row.id, at));
+      else if (row.usable && row.unrecorded) yield* afterRequest(recordRequest(sql, row.id, at));
+      return Option.some(row);
     });
-    const first = yield* load;
-    // A concurrent commit changed the key first; its committed state decides. Another change
-    // again is an outage to retry, not a refused key. In a tool call's batch (StatementBatch) only
-    // the first statement joins the batch; this second read runs after it, in its own snapshot.
-    const row = first.contended ? yield* load : first;
-    if (row.contended) return yield* unavailable;
-    // Disabled, expired and deleted-user keys are refused.
+    const found = yield* read;
+    const stored =
+      Option.isNone(found) &&
+      unknownKeys !== undefined &&
+      (yield* unknownKeys.store(Redacted.make(token)).pipe(
+        Effect.provideService(SqlClient.SqlClient, sql),
+        Effect.mapError(() => unavailable),
+      ));
+    const reread = stored ? yield* read : Option.none();
+    const row = Option.isSome(found) ? found.value : Option.getOrUndefined(reread);
+    if (row === undefined) return yield* unauthorized("unknown");
     const now = yield* Clock.currentTimeMillis;
-    if (!row.usable || (row.expiresAt !== null && now > row.expiresAt) || !row.userExists)
-      return yield* unauthorized;
+    yield* recordCredential({ kind: "api_key", id: row.id });
+    if (row.expiresAt !== null && now > row.expiresAt) return yield* unauthorized("expired");
+    if (!row.usable || !row.userExists) return yield* unauthorized("revoked");
     const id = yield* Schema.decodeUnknownEffect(ApiKeyId)(row.id).pipe(
       Effect.mapError(() => unavailable),
     );
-    // Unreadable metadata fails closed: it cannot prove the key is an unpinned PAT.
+    yield* recordCredential({ kind: "api_key", id, user: row.userId });
     const metadata = yield* Schema.decodeUnknownEffect(KeyMetadata)(jsonText(row.metadata)).pipe(
-      Effect.mapError(() => unauthorized),
+      Effect.mapError(() => unauthorized("unknown")),
     );
     const pinned = metadata?.organization;
-    // The named organization, else the one the key is pinned to.
+    if (pinned !== undefined && holdsRole(row.memberships, pinned))
+      yield* recordCaller(pinned, row.userId);
     const organization =
       (yield* requestedOrganization(
         request,
@@ -520,56 +577,81 @@ const patAccess = (sql: SqlClient.SqlClient, token: string, request: BearerReque
         row.urlOrganizations,
         row.headerOrganizations,
       )) ?? pinned;
-    if (organization === undefined) return yield* forbidden("organization_required");
-    // A pinned key never authorizes another organization.
+    if (organization === undefined)
+      return yield* forbidden("organization_required", "organization_required");
     if (pinned !== undefined && pinned !== organization)
-      return yield* forbidden("organization_mismatch");
+      return yield* forbidden("organization_mismatch", "organization_mismatch");
     const memberships = yield* Schema.decodeUnknownEffect(Memberships)(
       jsonText(row.memberships),
     ).pipe(Effect.mapError(() => unavailable));
-    const membership = memberships.find((item) => item.organization === organization);
-    const role = yield* Schema.decodeUnknownEffect(OrganizationRole)(membership?.role).pipe(
-      Effect.mapError(() => forbidden("membership")),
+    const membership = memberships.find(
+      (item) => item.organization === organization && !item.removed,
     );
+    if (membership === undefined)
+      return yield* memberships.some((item) => item.organization === organization)
+        ? forbidden("membership", "organization_not_found")
+        : forbidden("membership", "not_member");
+    const role = yield* Schema.decodeUnknownEffect(OrganizationRole)(membership.role).pipe(
+      Effect.mapError(() => forbidden("membership", "not_member")),
+    );
+    const memberId = yield* Schema.decodeUnknownEffect(OrganizationMemberId)(membership.id).pipe(
+      Effect.mapError(() => forbidden("membership", "not_member")),
+    );
+    const slug = yield* Schema.decodeUnknownEffect(Schema.NonEmptyString)(membership.slug).pipe(
+      Effect.mapError(() => forbidden("membership", "not_member")),
+    );
+    const user = {
+      name: yield* Schema.decodeUnknownEffect(Schema.String)(row.userName).pipe(
+        Effect.mapError(() => unauthorized("revoked")),
+      ),
+      email: yield* Schema.decodeUnknownEffect(Schema.String)(row.userEmail).pipe(
+        Effect.mapError(() => unauthorized("revoked")),
+      ),
+    };
+    if (pinned === undefined) yield* recordCaller(organization, row.userId);
     return {
       userId: row.userId,
       id,
-      access: { organization, owner: organizationOwner(organization), role },
-      organizationSlug: membership?.slug ?? null,
+      access: { organization, owner: organizationOwner(organization), role, memberId, slug },
+      organizationSlug: slug,
+      user,
     };
   });
 
-/** MCP authority for an OAuth grant or a PAT, with live grant, connection and membership. */
 export const mcpBearerAccess = (
   origins: HostedOAuthOrigins,
-  request: BearerRequest & { readonly mode?: ApprovalMode | undefined },
+  request: BearerRequest & McpUrlSettings,
+  unknownKeys?: UnknownApiKeys,
 ) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const token = bearer(request.headers);
-    if (token === undefined) return yield* unauthorized;
+    if (token === undefined) return yield* noBearer(request.headers);
     if (!isApiKey(token)) {
-      const grant = yield* oauthAccess(sql, origins, "mcp", token, request);
+      const grant = yield* oauthAccess(sql, origins, ["mcp"], token, request);
       return McpAccess.make({
         userId: grant.userId,
         clientId: grant.clientId,
         grant: grant.grant,
         access: grant.access,
+        user: grant.user,
       });
     }
-    const key = yield* patAccess(sql, token, request);
-    const mode = request.mode ?? "model";
+    const key = yield* patAccess(sql, token, request, unknownKeys);
     return McpAccess.make({
       userId: key.userId,
       clientId: `pat:${key.id}`,
-      grant: {
-        id: patGrantId({ token: key.id, organization: key.access.organization, mode }),
-        policy: { kind: "all" },
-        target: { kind: "mcp", mode },
-      },
+      grant: patGrant({
+        token: key.id,
+        organization: key.access.organization,
+        mode: request.mode ?? "automatic",
+        toolMode: request.toolMode,
+      }),
       access: key.access,
+      user: key.user,
     });
   }).pipe(
+    Effect.tapError(recordRefusal),
     Effect.mapError(({ reason }) =>
       reason === "unauthorized"
         ? new McpUnauthorized()
@@ -579,42 +661,103 @@ export const mcpBearerAccess = (
     ),
   );
 
-/** Executor API authority for an OAuth grant or a PAT, with the organization's slug. */
-export const apiBearerAccess = (origins: HostedOAuthOrigins, request: BearerRequest) =>
+const WhoamiRow = Schema.Struct({
+  slug: Schema.String,
+  name: Schema.String,
+  connectionName: Schema.NullOr(Schema.String),
+});
+
+export const describeMcpAccess = (access: McpAccess) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const token = bearer(request.headers);
-    if (token === undefined) return yield* unauthorized;
-    const access: Omit<ApiBearerAccess, "organizationSlug"> & {
-      readonly organizationSlug: string | null;
-    } = isApiKey(token)
-      ? yield* patAccess(sql, token, request).pipe(
+    const target = access.grant.target;
+    if (target.kind !== "mcp") return yield* new McpUnauthorized();
+    const connection = target.connection ?? null;
+    const rows = yield* sql`
+      select o.slug, o.name,
+        (select mc.name from "mcpConnection" mc
+          where mc.id = ${connection} and mc.revoked is false) as "connectionName"
+      from organization o where o.id = ${access.access.organization}`.pipe(
+      Effect.mapError(() => new AuthenticationUnavailable()),
+    );
+    const row = yield* Schema.decodeUnknownEffect(WhoamiRow)(rows[0]).pipe(
+      Effect.mapError(() => new AuthenticationUnavailable()),
+    );
+    const policy = access.grant.policy;
+    const apps = policy.kind === "tools" ? policy.apps.length : 0;
+    if (target.connection !== undefined && row.connectionName === null)
+      return yield* new McpUnauthorized();
+    return McpWhoami.make({
+      organization: { id: access.access.organization, slug: row.slug, name: row.name },
+      access:
+        target.connection !== undefined && row.connectionName !== null
+          ? { kind: "connection", id: target.connection, name: row.connectionName, apps }
+          : policy.kind === "tools"
+            ? { kind: "tools", apps }
+            : { kind: "all" },
+      mode: target.mode,
+      toolMode: grantToolMode(target),
+    });
+  });
+
+export const apiBearerAccess = (
+  origins: HostedOAuthOrigins,
+  request: BearerRequest,
+  unknownKeys?: UnknownApiKeys,
+) => {
+  const token = bearer(request.headers);
+  const presentedKey = token !== undefined && isApiKey(token);
+  return Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    if (token === undefined) return yield* noBearer(request.headers);
+    const access: ApiBearerAccess = isApiKey(token)
+      ? yield* patAccess(sql, token, request, unknownKeys).pipe(
           Effect.map((key) => ({
             userId: key.userId,
             key: { id: key.id },
             policy: fullAuthority,
             access: key.access,
             organizationSlug: key.organizationSlug,
+            user: key.user,
           })),
         )
-      : yield* oauthAccess(sql, origins, "api", token, request).pipe(
+      : yield* oauthAccess(
+          sql,
+          origins,
+          [
+            "api",
+            ...(request.desktop === true ? (["desktop"] as const) : []),
+            ...(request.tools === true ? (["mcp"] as const) : []),
+          ],
+          token,
+          request,
+        ).pipe(
           Effect.map((grant) => ({
             userId: grant.userId,
+            grant: { id: grant.grant.id },
             access: grant.access,
-            policy: grantAuthorization(grant.grant.policy),
+            ...(grant.kind === "desktop"
+              ? { policy: desktopAuthority, desktop: true as const }
+              : { policy: grantAuthorization(grant.grant.policy) }),
             organizationSlug: grant.organizationSlug,
+            user: grant.user,
           })),
         );
-    const organizationSlug = access.organizationSlug;
-    if (organizationSlug === null || organizationSlug.length === 0)
-      return yield* forbidden("membership");
-    return { ...access, organizationSlug } satisfies ApiBearerAccess;
+    if (access.organizationSlug.length === 0) return yield* forbidden("membership", "not_member");
+    return access satisfies ApiBearerAccess;
   }).pipe(
-    Effect.mapError(({ reason }) =>
+    Effect.tapError(recordRefusal),
+    Effect.mapError(({ reason, failure }) =>
       reason === "unauthorized"
-        ? new Unauthorized()
+        ? new Unauthorized(
+            presentedKey &&
+              (failure === "unknown" || failure === "revoked" || failure === "expired")
+              ? { credential: "apiKey" }
+              : {},
+          )
         : reason === "unavailable"
           ? new AuthenticationUnavailable()
           : new OrganizationForbidden(),
     ),
   );
+};

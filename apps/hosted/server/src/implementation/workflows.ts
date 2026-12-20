@@ -1,13 +1,18 @@
-import { requireWorkflowAccess, requireWorkflowReplayAccess } from "./workflow-access.ts";
-/** Keep product permissions outside the reusable workflow SDK. */
+import {
+  checkWorkflowAccountsAs,
+  pinnedWorkflowRun,
+  requireWorkflowAccess,
+  requireWorkflowReplayAccess,
+  workflowAccessReads,
+  workflowRunVisibleTo,
+} from "./workflow-access.ts";
 import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import { HostedApi } from "../contracts/api.ts";
 import { HostedExecutor } from "../contracts/executor.ts";
-import { requireAppAccess } from "./resource-policy.ts";
+import { requireCurrentAppAccess } from "./resource-policy.ts";
 import { actorManagerOwner, currentOwner, selectedApp } from "./access.ts";
 
-/** Run reads check current membership and the run's accounts; starts use the caller's accounts. */
 export const hostedWorkflowHandlers = HttpApiBuilder.group(HostedApi, "workflows", (handlers) =>
   handlers
     .handle("definitions", ({ params, query }) =>
@@ -25,7 +30,6 @@ export const hostedWorkflowHandlers = HttpApiBuilder.group(HostedApi, "workflows
         const { accounts } = yield* selectedApp(executor, owner, params.app);
         yield* requireWorkflowReplayAccess(executor, owner, params.app, payload);
         const run = yield* executor.apps.workflowRuns.start({ ...params, ...payload, accounts });
-        // A concurrent start may have saved this key after the preflight read.
         yield* requireWorkflowAccess(executor, owner, params.app, run.id);
         return run;
       }),
@@ -42,18 +46,36 @@ export const hostedWorkflowHandlers = HttpApiBuilder.group(HostedApi, "workflows
       Effect.gen(function* () {
         const owner = yield* currentOwner,
           executor = yield* Effect.flatten(HostedExecutor);
-        yield* requireAppAccess(params.app, "use");
+        const { actor } = yield* requireCurrentAppAccess(params.app, "use");
         const page = yield* executor.apps.workflowRuns.list({ ...params, ...query });
-        const items = yield* Effect.filter(page.items, (run) =>
-          requireWorkflowAccess(executor, owner, params.app, run.id).pipe(
-            Effect.as(true),
-            Effect.catchTags({
-              OrganizationForbidden: () => Effect.succeed(false),
-              AccountNotFound: () => Effect.succeed(false),
-            }),
-          ),
+        const pinned = yield* Effect.forEach(
+          page.items,
+          (run) => pinnedWorkflowRun(executor, owner, params.app, run.id),
+          { concurrency: 8 },
         );
-        return { ...page, items };
+        const visible = pinned.filter((saved) => workflowRunVisibleTo(actor, saved));
+        const reads = yield* workflowAccessReads(
+          params.app,
+          actor,
+          visible.map((saved) => saved.accounts),
+        );
+        const items = yield* Effect.filter(
+          page.items.flatMap((run, index) => {
+            const saved = pinned[index];
+            return saved === undefined ? [] : [{ run, saved }];
+          }),
+          ({ saved }) =>
+            workflowRunVisibleTo(actor, saved)
+              ? checkWorkflowAccountsAs(owner, actor, reads, saved.accounts).pipe(
+                  Effect.as(true),
+                  Effect.catchTags({
+                    OrganizationForbidden: () => Effect.succeed(false),
+                    AccountNotFound: () => Effect.succeed(false),
+                  }),
+                )
+              : Effect.succeed(false),
+        );
+        return { ...page, items: items.map(({ run }) => run) };
       }),
     )
     .handle("terminate", ({ params }) =>

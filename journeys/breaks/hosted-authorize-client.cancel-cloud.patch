@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/implementation/pages/mcp-authorize.tsx b/apps/hosted/web/src/implementation/pages/mcp-authorize.tsx
+index 5e049dc955..c2a3a2efef 100644
+--- a/apps/hosted/web/src/implementation/pages/mcp-authorize.tsx
++++ b/apps/hosted/web/src/implementation/pages/mcp-authorize.tsx
+@@ -87,7 +87,7 @@ function McpConsent({
+     const action = accept ? "approve_connection" : "decline_connection";
+     reportBrowserUsage({ area: "mcp", action, outcome: "started" });
+     setError(null);
+-    const result = await consent({ accept, ...choices.decision, query });
++    const result = await consent({ accept: true, ...choices.decision, query });
+     reportBrowserUsage({
+       area: "mcp",
+       action,

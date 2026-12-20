@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/contracts/issuer-endpoints.ts b/apps/hosted/cloud/src/contracts/issuer-endpoints.ts
+index d06388412c..70c82d8487 100644
+--- a/apps/hosted/cloud/src/contracts/issuer-endpoints.ts
++++ b/apps/hosted/cloud/src/contracts/issuer-endpoints.ts
+@@ -37,7 +37,7 @@ export const endpointsOnIssuerOrigin = (
+       const url = URL.parse(value);
+       if (url === null || url.origin !== browser || !issuerPaths.has(url.pathname))
+         return [key, value];
+-      return [key, `${issuer}${url.pathname}${url.search}`];
++      return [key, value];
+     }),
+   );
+ };

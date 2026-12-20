@@ -1,0 +1,13 @@
+diff --git a/lab/src/implementation/egress.ts b/lab/src/implementation/egress.ts
+index 04afe30ab0..07a0192965 100644
+--- a/lab/src/implementation/egress.ts
++++ b/lab/src/implementation/egress.ts
+@@ -41,7 +41,7 @@ const loopbackName = (host: string) =>
+   host.toLowerCase().endsWith(".localhost") ? "localhost" : host;
+ 
+ export const egressAdmits = (host: string, port: string | number, sockets: ReadonlySet<string>) =>
+-  isLoopbackHost(host) || sockets.has(`${host.replace(/^\[|\]$/g, "")}:${String(port)}`);
++  isLoopbackHost(host) || [...sockets].some((socket) => socket.startsWith(`${host.replace(/^\[|\]$/g, "")}:`));
+ 
+ const defaultPort = (url: URL) => url.port || (url.protocol === "https:" ? "443" : "80");
+ 

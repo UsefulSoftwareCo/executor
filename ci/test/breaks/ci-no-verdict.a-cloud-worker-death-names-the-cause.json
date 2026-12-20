@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A gate that does not fail a machine whose Cloud worker died passes a change whose product crashed under the journeys' load whenever no journey happened to fail, so the crash is never seen as what it is."
+}

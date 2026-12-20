@@ -1,0 +1,12 @@
+- main:
+  - status
+- dialog "Account health":
+  - heading "Account health" [level=2]
+  - paragraph: Account health for this saved account.
+  - list:
+    - listitem:
+      - text: Ledger Working
+      - time: <time>
+  - button "Check now"
+  - button "Close"
+  - button "Close"

@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/implementation/pages/invite.tsx b/apps/hosted/web/src/implementation/pages/invite.tsx
+index 05fba4d6a5..4f593bfafe 100644
+--- a/apps/hosted/web/src/implementation/pages/invite.tsx
++++ b/apps/hosted/web/src/implementation/pages/invite.tsx
+@@ -21,7 +21,7 @@ export function InvitePage({ invitation }: { readonly invitation: string }) {
+   if (joined?.alreadyMember)
+     return (
+       <AlreadyMember
+-        name={joined.alreadyMember.name}
++        name="another organization"
+         onContinue={() => setJoined({ organization: joined.organization })}
+       />
+     );

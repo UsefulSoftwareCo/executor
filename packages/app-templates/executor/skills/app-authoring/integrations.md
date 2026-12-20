@@ -21,28 +21,45 @@ so a stdio-only server needs an HTTP endpoint first.
 
 ## OAuth apps the user registers
 
-Every `oauth2` method needs an OAuth client. Executor gets one itself when the
-authorization server advertises a `registration_endpoint`, or accepts client ID
-metadata documents and the host publishes one: Executor Cloud does, and
-self-host does when its operator turns it on. Otherwise the method needs a
-client from the user: the connect page asks them to create an OAuth app in the
-service's developer settings, add Executor's redirect URI to it, and enter its
-client ID and client secret. Public PKCE clients, declared
-with `tokenEndpointAuthMethod: "none"`, have no secret. Executor saves the
+Every `oauth2` method needs an OAuth client. Before telling the user to register
+one, request the connection and call `accounts.oauthSetup` with its
+`provider.id` and the method name (Cloud and self-host). `mode: "automatic"`
+means Executor can supply a client itself, registering one at sign-in if it
+needs to, and the user only signs in;
+`firstParty: { label }`, such as "Executor for Google", names the host's own
+client. `client-required` means the user supplies one.
+
+Executor looks for a client in this order: one the user already saved, the
+host's first-party client, a client ID metadata document, then dynamic
+registration. Executor Cloud has first-party clients for Google and GitHub;
+self-host has them only when its operator sets their credentials. One applies
+only when the method's authorization and token URLs are exactly its own and
+every requested scope is one it allows, so the same issuer with other endpoints
+or scopes can still need the user's client.
+
+Executor gets a client itself when the authorization server advertises a
+`registration_endpoint`, or accepts client ID metadata documents and the host
+publishes one: Executor Cloud does, and self-host does when its operator turns
+it on. Otherwise the method needs a client from the user: the connect page asks
+them to create an OAuth app in the service's developer settings, add
+Executor's redirect URI to it, and enter its client ID and client secret.
+Public PKCE clients, declared with `tokenEndpointAuthMethod: "none"`, have no
+secret. Executor saves the
 client after a successful connection and reuses it. Give the user the connect
 link as usual; never ask for a client ID or secret in chat.
 
-The redirect URI belongs to the host. The connect page shows it. On hosted
-Executor, `accounts.connection` also returns it as `redirectUri`, so you can tell
-the user what to register before they open the link. The local server uses
+The redirect URI belongs to the host. The connect page shows it. On Cloud and
+self-host, `appAccounts.userConnect`, `appAccounts.appConnect` and
+`accounts.connection` also return it as `redirectUri`, so you can tell the user
+what to register before they open the link. The local server uses
 `/api/oauth/callback` on its own origin.
 
-Expect to need a user's client for Google, GitHub and Slack, which offer no
-registration, and for services such as Fastmail that accept only clients and
-redirect URIs registered in advance. When a service advertises registration but
-refuses it, the first connect attempt fails and the page opens the same client
-form. Client-credentials methods always take the user's client
-([accounts.md](accounts.md#oauth-sign-in)).
+Without a first-party client, expect to need the user's for Google, GitHub and
+Slack, which offer no registration, and for services such as Fastmail that
+accept only clients and redirect URIs registered in advance. When a service
+advertises registration but refuses it, the first connect attempt fails and the
+page opens the same client form. Client-credentials methods always take the
+user's client ([accounts.md](accounts.md#oauth-sign-in)).
 
 ## Approvals for imported tools
 
@@ -74,6 +91,10 @@ withApprovals(await mcpRouter(options), (tool) =>
 );
 ```
 
+To classify an MCP tool yourself, pass `kinds` as `mcpRouter`'s second argument, such as
+`{ get_live_context: "query", run_script: "mutation" }`. Rules see its `readOnlyHint` from that
+classification, not the server's. Mark a tool a query only when you have checked that it reads.
+
 The callback also receives the tool's name relative to the router. Returning
 `undefined` keeps the tool's own approval. With accounts, wrap each account's
 router inside the `accountRouter` callback, so each account keeps its own
@@ -92,10 +113,17 @@ import { mcpRouter } from "apps/mcp";
 export default defineApp({}, async ({ signal }) => ({
   tools: await mcpRouter({
     url: "https://mcp.deepwiki.com/mcp",
-    ...(signal === undefined ? {} : { signal }),
+    signal,
   }),
 }));
 ```
+
+A tool the server marks `readOnlyHint: true` is a query, but that is the
+server's claim, so Executor still treats a failed call to it as one that may
+have written: the agent is told not to repeat it. A second argument, `kinds`,
+keyed by tool name, is the app's own classification: `{ search: "query" }`
+confirms a tool that only reads and keeps a read's retry advice, and
+`"mutation"` corrects a wrong hint. Confirm only tools you know do not write.
 
 Authenticated apps declare `user: { accounts: { service: provider.many() } }`,
 so each member links their own accounts, and combine discovery with
@@ -183,7 +211,8 @@ are generated with this check.
 
 Streamable HTTP and legacy SSE are supported. Every discovery/call owns and
 closes its connection. Session-local workflows do not survive separate tool
-calls. Results retain MCP `content`, `structuredContent`, `isError`, and `_meta`;
+calls. Results retain MCP `content`, `structuredContent`, `isError`, and `_meta`,
+except a text block that only repeats `structuredContent` as JSON, which is dropped;
 remote tool failures are results, while transport failures reject the call.
 A tool's output type describes that whole result, with the server's output schema
 under `structuredContent`, and every result is checked against it. Read typed
@@ -233,7 +262,7 @@ tools: router({
 Call `liveOpenapiRouter` from `apps/openapi` with `ctx.cache`, `ctx.fetch`,
 the signal and an account: each of a `provider.many()` user requirement's
 accounts through `accountRouter`, as for MCP, or a plain app requirement's
-`ctx.app.accounts.service` for one shared account. It returns the router at once, then
+`ctx.app.accounts.service` for one account every caller uses. It returns the router at once, then
 downloads and compiles the definition inside the app when its tools are listed
 or called, caching each revision; no extra dependency is needed. Pass the
 settings the definition cannot be trusted to decide:
@@ -259,7 +288,12 @@ settings the definition cannot be trusted to decide:
   Declare those methods as in [accounts.md](accounts.md#oauth-sign-in),
   preferring `discover`.
 - Optional `fallbackSecurity` when the definition declares no security, and
-  `patches` for mistakes in a definition you do not control.
+  `patches` for mistakes in a definition you do not control. Each patch is
+  `{ op: "add" | "remove" | "replace", path, value }`, with `path` a JSON
+  Pointer through objects only: every segment before the last must name an
+  existing object, so a pointer cannot index into an array. Replace the whole
+  array at its key instead. `add` creates or overwrites a key; `remove` and
+  `replace` need it to exist.
 - Optional `pathPrefix`, such as `/projects/{project}`, when the definition's
   paths omit leading segments. It goes between the server and every path; each
   `{name}` becomes a required path parameter of every tool.
@@ -272,7 +306,10 @@ operationId `listProjects` tagged `projects` becomes
 becomes `accounts.connect`. Both parts are camelCased from their words: tag
 `Team Members` with operationId `list_team_members` becomes
 `teamMembers.listTeamMembers`, and `GetUserByID` becomes `getUserById`.
-Without an operationId the name comes from the method and path. Names that
+Without an operationId the name comes from the method and path. A fixed query
+or fragment in a declared path, as in `/search?type=items`, is not part of the
+name; the query is sent before the operation's parameters and the fragment is
+not sent. Names that
 collide, whether or not they come from operationIds, are told apart in this
 order: first the path's version segment, as in `users.v2.listUsers`; then the
 path segments that differ, so `GET /builds` and `GET /builds/{build_num}` become
@@ -295,7 +332,9 @@ account: call `liveOpenapiRouter` without `accountRouter` and with
 normalized metadata. Use `contentType` to choose an alternate declared request
 media type. Binary request bodies and multipart binary fields take base64
 strings. Binary responses return `{ base64, contentType }`; text and JSON
-sequences (NDJSON, JSON Lines, `json-seq`) return text. Success responses have
+sequences (NDJSON, JSON Lines, `json-seq`) return text. An operation that can
+answer with an event stream or another type asks for the other type; one that
+answers only with an event stream is not a tool. Success responses have
 a 16 MiB / 30-second read bound. Live SSE
 requires an authored subscription.
 
@@ -358,10 +397,13 @@ export const approvals = new Map([["projects.deleteProject", always()]]);
 In `index.ts`, wrap the router with
 `withApprovals(liveOpenapiRouter({ ...options, cache, fetch, signal, account }), (_, name) => approvals.get(name))`.
 After installing the app's packages as in [deploy.md](deploy.md), run this in
-the app directory with Node.js 22.18 or newer:
+the app directory with Bun. Plain `node` cannot run it once `openapi.ts`
+imports a sibling module as `./patches.js`: Node strips types but does not map
+`.js` imports to `.ts` files. On Node, use `npx tsx --input-type=module -e`
+in place of `bun -e`.
 
 ```sh
-node --input-type=module -e '
+bun -e '
 import { openapiToolNames } from "apps/openapi";
 import { approvals, options } from "./openapi.ts";
 const names = new Set((await openapiToolNames(options)).tools.map((tool) => tool.name));
@@ -504,11 +546,11 @@ Use `graphqlRouter` from `apps/graphql` with the endpoint, an account and its
 headers, and optional cancellation signal. Declare `graphql` (currently
 `16.11.0`) in the app's dependencies. Authenticated apps use a `provider.many()`
 user requirement and `accountRouter` as above, or a plain app requirement for
-one shared account; public endpoints need no account.
+one account every caller uses; public endpoints need no account.
 
 Helpers are separate subpath imports. Importing `apps` alone does not load
 MCP or GraphQL. Optional dependencies must appear in the app's manifest and
-resolve from its own installation. A missing peer fails the deployment with
+resolve from its own installation. A missing peer fails the deploy with
 the package to add. A declared `apps` version owns its framework dependencies;
 otherwise the host supplies them.
 

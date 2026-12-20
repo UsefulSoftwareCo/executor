@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/auth.ts b/apps/local/server/src/implementation/auth.ts
+index 471081b3ad..f0b2b46a4f 100644
+--- a/apps/local/server/src/implementation/auth.ts
++++ b/apps/local/server/src/implementation/auth.ts
+@@ -182,7 +182,6 @@ export const localRequest = (port: number, browserOrigin?: string) =>
+     ];
+     if (
+       !origins.some((origin) => new URL(origin).host === request.headers.host) ||
+-      (request.headers.origin !== undefined && !origins.includes(request.headers.origin)) ||
+       (request.headers["sec-fetch-site"] === "cross-site" &&
+         !(
+           request.method === "GET" &&

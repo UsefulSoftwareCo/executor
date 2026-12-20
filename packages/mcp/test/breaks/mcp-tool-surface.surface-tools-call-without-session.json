@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the surface resolves router and direct tools only for a caller with a session, every sessionless MCP 2026-07-28 call to one is refused as an unknown tool."
+}

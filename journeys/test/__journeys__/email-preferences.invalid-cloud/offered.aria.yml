@@ -1,0 +1,5 @@
+- main:
+  - paragraph: Executor
+  - heading "Unsubscribe from optional emails?" [level=1]
+  - paragraph: We’ll stop sending optional emails to this account. You can still request sign-in codes and receive essential account emails.
+  - button "Unsubscribe"

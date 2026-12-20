@@ -1,0 +1,14 @@
+diff --git a/ci/src/contracts/release-rules.ts b/ci/src/contracts/release-rules.ts
+index b5d534f..4ebbddf 100644
+--- a/ci/src/contracts/release-rules.ts
++++ b/ci/src/contracts/release-rules.ts
+@@ -63,8 +63,8 @@ export const publishOrder = [
+   { step: "export", makes: ["public source"], pointsAt: [] },
+   { step: "draft", makes: [], pointsAt: [] },
+   { step: "image", makes: ["image by version"], pointsAt: [] },
+-  { step: "release", makes: ["release assets"], pointsAt: ["public source"] },
+   { step: "npm", makes: [], pointsAt: ["release assets"] },
++  { step: "release", makes: ["release assets"], pointsAt: ["public source"] },
+   { step: "homebrew", makes: [], pointsAt: ["release assets"] },
+   { step: "image-channel", makes: [], pointsAt: ["image by version"] },
+   { step: "feed", makes: [], pointsAt: ["release assets"] },

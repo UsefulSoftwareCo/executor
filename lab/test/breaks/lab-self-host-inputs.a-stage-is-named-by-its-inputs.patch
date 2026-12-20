@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/self-host/scripts/image-stages.ts b/apps/hosted/self-host/scripts/image-stages.ts
+--- a/apps/hosted/self-host/scripts/image-stages.ts
++++ b/apps/hosted/self-host/scripts/image-stages.ts
+@@ -106,7 +106,7 @@
+   const files = new Set(
+     stageInputs(dockerfile, stage).files.flatMap((path) => filesUnder(checkout, path)),
+   );
+-  for (const file of [...files].toSorted()) hash.update(`${fileDigest(checkout, file)}\n`);
++  for (const file of [...files].toSorted()) hash.update(`${file}\n`);
+   return hash.digest("hex");
+ };
+ 

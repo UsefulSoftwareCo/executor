@@ -1,0 +1,24 @@
+diff --git a/packages/sdk/src/implementation/app-authoring.ts b/packages/sdk/src/implementation/app-authoring.ts
+index 2424032015..b55af3d204 100644
+--- a/packages/sdk/src/implementation/app-authoring.ts
++++ b/packages/sdk/src/implementation/app-authoring.ts
+@@ -92,12 +92,17 @@ export const makeAppAuthoring = (
+       }),
+     commit: (input: Parameters<Executor["apps"]["commit"]>[0]) =>
+       Effect.gen(function* () {
+-        const app = yield* storedApp(db, input);
++        const copy = yield* storedApp(db, input);
++        const app =
++          copy.copiedFrom === null
++            ? copy
++            : yield* storedApp(db, { ...input, app: AppId.make(copy.copiedFrom.reference.slice(4)) });
+         yield* initializeAppRepository(db, sources, blobs, app);
+         yield* sourcePathsFit(input.files);
++        const head = (yield* sources.workspace(app.code))?.revision.commit ?? null;
+         const { revision, removed } = yield* sources.commit({
+           code: app.code,
+-          expected: input.expected,
++          expected: copy.copiedFrom === null ? input.expected : head,
+           files: input.files,
+           message: input.message,
+         });
