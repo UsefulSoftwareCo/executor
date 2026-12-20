@@ -1,4 +1,10 @@
-import { AppsPage, DashboardProvider, DesktopAppActions, DesktopDownload } from "./apps-dom.ts";
+import {
+  AppsPage,
+  DashboardProvider,
+  DesktopAppActions,
+  DesktopDownload,
+  InventoryPageSkeleton,
+} from "./apps-dom.ts";
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
 import { App } from "@executor-js/sdk";
@@ -73,7 +79,79 @@ const list = (apps: Inventory["apps"], filtered: boolean, settled = true) => {
   return createElement(DashboardProvider, bindings);
 };
 
+const viewKey = "executor.apps.view";
+const savedView = (value: string) =>
+  Effect.acquireRelease(
+    Effect.sync(() => localStorage.setItem(viewKey, value)),
+    () => Effect.sync(() => localStorage.removeItem(viewKey)),
+  );
+const blockedStorage = Effect.acquireRelease(
+  Effect.sync(() => {
+    const prototype = window.Storage.prototype;
+    const { getItem, setItem } = prototype;
+    const refused: Array<string> = [];
+    const errors: Array<string> = [];
+    const refuse = (method: string) => () => {
+      refused.push(method);
+      throw new window.DOMException("Blocked", "SecurityError");
+    };
+    const report = (event: ErrorEvent) => {
+      errors.push(event.message);
+      event.preventDefault();
+    };
+    prototype.getItem = refuse("getItem");
+    prototype.setItem = refuse("setItem");
+    window.addEventListener("error", report);
+    return {
+      refused,
+      errors,
+      restore: () => {
+        window.removeEventListener("error", report);
+        Object.assign(prototype, { getItem, setItem });
+      },
+    };
+  }),
+  ({ restore }) => Effect.sync(restore),
+);
+
 tests(declarations, {
+  "route-skeleton-saved-view": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        yield* savedView("cards");
+        const { container, render } = yield* page;
+        yield* render(createElement(InventoryPageSkeleton, { kind: "apps" }));
+        const loading = container.querySelector('[aria-label="Loading apps"]');
+        expect(loading?.getAttribute("data-apps-view")).toBe("cards");
+      }),
+    { runs: 1 },
+  ),
+  "blocked-storage": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const storage = yield* blockedStorage;
+        const { container, render } = yield* page;
+        yield* render(list([executor], false));
+        const button = (name: string) =>
+          Array.from(container.querySelectorAll('[aria-label="Apps view"] button')).find(
+            (item) => item.textContent === name,
+          );
+        expect(button("List")?.getAttribute("aria-pressed")).toBe("true");
+        yield* Effect.promise(async () => {
+          await act(async () => {
+            button("Cards")?.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+          });
+        });
+        expect(button("Cards")?.getAttribute("aria-pressed")).toBe("true");
+        expect(container.querySelector(".app-cards")?.getAttribute("data-apps-view")).toBe("cards");
+        expect(storage.refused).toContain("getItem");
+        expect(storage.refused).toContain("setItem");
+        expect(storage.errors).toEqual([]);
+      }),
+    { runs: 1 },
+  ),
   "executor-icon": property(
     {},
     () =>

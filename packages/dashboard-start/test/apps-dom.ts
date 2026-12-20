@@ -24,6 +24,10 @@ Object.assign(globalThis, {
   IS_REACT_ACT_ENVIRONMENT: true,
 });
 Object.defineProperty(globalThis, "navigator", { value: window.navigator, configurable: true });
+Object.defineProperty(globalThis, "localStorage", {
+  value: window.localStorage,
+  configurable: true,
+});
 
 // external: The test runner loads modules with Node, which strips TS but cannot load JSX.
 const hooks = registerHooks({
@@ -43,4 +47,5 @@ export const { AppsPage } = await import("@executor-js/ui/dashboard/apps");
 export const { DashboardProvider } = await import("@executor-js/ui/dashboard/context");
 export const { DesktopAppActions } = await import("@executor-js/ui/dashboard/desktop-app");
 export const { DesktopDownload } = await import("@executor-js/ui/dashboard/desktop-download");
+export const { InventoryPageSkeleton } = await import("@executor-js/ui/dashboard/loading");
 hooks.deregister();

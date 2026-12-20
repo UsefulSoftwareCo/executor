@@ -33,6 +33,20 @@ export const invariants = {
       "The hosted Apps journeys are blocked on default app provisioning and a settled checkpoint cannot distinguish a mounted search field from a replacement that lost focus.",
     imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
   },
+  "apps-route-skeleton-follows-saved-view": {
+    file: "packages/dashboard-start/test/apps-ui.test.ts",
+    rule: "The placeholder the Apps route draws before its data arrives uses the view saved in the browser.",
+    whyNoSurface:
+      "The products render the Apps page on the server, and web journeys cannot hold the inventory on the client to observe the route placeholder before it vanishes.",
+    imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
+  },
+  "apps-view-works-without-storage": {
+    file: "packages/dashboard-start/test/apps-ui.test.ts",
+    rule: "When reading and writing browser storage throws, the Apps page shows the List view, switches to Cards when chosen and reports no error.",
+    whyNoSurface:
+      "Web journeys drive the product in an ordinary browser context and cannot make browser storage throw.",
+    imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
+  },
   "desktop-download-menu-outside-dialog": {
     file: "packages/dashboard-start/test/apps-ui.test.ts",
     rule: "The Install as app dialog opens the two alternate desktop downloads in a menu outside its scroll container with the corresponding release links. The standalone download control keeps its inline disclosure.",
