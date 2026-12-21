@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/web/src/contracts/auth-client.ts b/apps/hosted/web/src/contracts/auth-client.ts
+index f578a3989a..797e5ca83e 100644
+--- a/apps/hosted/web/src/contracts/auth-client.ts
++++ b/apps/hosted/web/src/contracts/auth-client.ts
+@@ -20,7 +20,6 @@ const decisionOptions = (options: AuthCallOptions, input: Decision) => ({
+   ...options,
+   // external: WebKit sends Origin: null for same-origin POSTs under no-referrer.
+   // Send only the origin, never the authorization query or device code.
+-  referrerPolicy: "origin" as const,
+   headers: {
+     ...options.headers,
+     ...(!input.accept || input.organization === undefined
