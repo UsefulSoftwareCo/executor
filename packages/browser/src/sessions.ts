@@ -366,7 +366,7 @@ export const sessions = (
           active.set(key, entry);
         }
         try {
-          const page = await runtime.page(key);
+          const page = await runtime.page(key, owner ? grant.startUrl : undefined);
           const origin = new URL(address).origin;
           const watcher = sources ? await startWatcher(page, origin, sources) : undefined;
           const network =

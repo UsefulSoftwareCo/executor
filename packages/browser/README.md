@@ -83,8 +83,19 @@ Check that the site owns the image hosts. Image requests use GET without
 credentials or redirects. Only raster images up to 5 MiB are allowed. Putting
 the same hosts in `origins` grants broader access.
 
-The viewer stays on the start origin. Frames, popups, service workers, shared
-workers and site WebRTC stay blocked. Some sites need these features to sign in.
+The viewer stays on the start origin. Frames are blocked by default. Popups,
+service workers, shared workers and site WebRTC stay blocked. Some sites need
+these features to sign in.
+
+For sites that use Google reCAPTCHA, set `BROWSER_RECAPTCHA_ORIGINS` on the
+local Executor server to a comma-separated list of exact HTTPS start origins
+(for example, `https://example.com,https://login.example.org`) and restart it.
+This lets every interactive viewer on those origins load scripts and resources
+under `/recaptcha/` on www.google.com and www.gstatic.com and embed Google
+challenge frames. Google receives those requests. Only enable sites you trust.
+The person signing in completes the challenge. This does not grant tools or
+watchers additional page permissions. Leave unset to disable.
+
 With `realtime: true`, Browse uses the installed Chromium version and the
 standard Chrome user-agent token.
 

@@ -45,6 +45,7 @@ export const startBrowserHost = async (options: Options) => {
       profileRoot: tmpdir(),
       maxContexts: 8,
       localPeer: scope.mode === "local",
+      recaptchaOrigins: scope.mode === "local" ? process.env.BROWSER_RECAPTCHA_ORIGINS : undefined,
       ...(options.turn ? { turn: options.turn } : {}),
       partitionProxies: options.partitionProxies,
       tabMs: 120000,

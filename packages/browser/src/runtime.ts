@@ -8,9 +8,11 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { BrowserContext, Page } from "playwright";
 import { captureFiles, type State, type snapshots } from "./state.ts";
+import { recaptchaFrames, recaptchaOrigin, recaptchaRequest, recaptchaSites } from "./recaptcha.ts";
 import { startProxy } from "./proxy.ts";
 
 interface RuntimeOptions {
+  recaptchaOrigins?: string | undefined;
   executablePath: string;
   profileRoot: string;
   maxContexts: number;
@@ -94,6 +96,25 @@ const allowed = (origins: ReadonlySet<string>, address: string) => {
 
 const closePage = (page: Page) => void page.close().catch(() => undefined);
 
+const challenges = new WeakMap<Page, string>();
+
+const challengeRequest = (request: import("playwright").Request) => {
+  const navigation = request.isNavigationRequest();
+  if (!recaptchaRequest(request.url(), navigation)) return false;
+  try {
+    const frame = request.frame();
+    const page = frame.page();
+    const origin = challenges.get(page);
+    return (
+      !!origin &&
+      URL.parse(page.url())?.origin === origin &&
+      (!navigation || frame !== page.mainFrame())
+    );
+  } catch {
+    return false;
+  }
+};
+
 const restrict = async (
   context: BrowserContext | Page,
   origins: ReadonlySet<string>,
@@ -117,12 +138,13 @@ const restrict = async (
   else watch(context);
   await context.route(/.*/, async (route) => {
     const request = route.request();
-    if (!allowed(origins, request.url())) return image(route);
+    const challenge = challengeRequest(request);
+    if (!challenge && !allowed(origins, request.url())) return image(route);
     if (request.isNavigationRequest()) {
       try {
         const frame = request.frame();
         const page = frame.page();
-        if (frame !== page.mainFrame() || (await page.opener()))
+        if ((!challenge && frame !== page.mainFrame()) || (await page.opener()))
           return route.abort("blockedbyclient");
       } catch {
         return route.abort("blockedbyclient");
@@ -173,7 +195,8 @@ const sandbox = {
     "sandbox allow-scripts allow-same-origin allow-forms; worker-src 'none'; object-src 'none'; frame-src 'none'; connect-src https: blob:; form-action https:",
 };
 
-const securePage = async (page: Page, realtime: boolean) => {
+const securePage = async (page: Page, realtime: boolean, challenge?: string) => {
+  if (challenge) challenges.set(page, challenge);
   const context = page.context();
   const policy = realtime
     ? {
@@ -196,7 +219,12 @@ const securePage = async (page: Page, realtime: boolean) => {
       const resume = session.send("Fetch.continueResponse", {
         requestId,
         responseCode: responseStatusCode,
-        responseHeaders: [...responseHeaders, policy],
+        responseHeaders: [
+          ...responseHeaders,
+          challenge && URL.parse(event.request.url)?.origin === challenge
+            ? { ...policy, value: policy.value.replace("frame-src 'none'", recaptchaFrames) }
+            : policy,
+        ],
       });
       void resume.catch(() => closePage(page));
     });
@@ -241,6 +269,11 @@ interface Group {
 }
 
 export const createRuntime = (options: RuntimeOptions) => {
+  // The CONNECT proxy sees only hosts. The page route enforces paths and viewer ownership.
+  const proxySites = (sites: string[]) =>
+    sites.some((site) => recaptchaOrigin(site, options.recaptchaOrigins))
+      ? [...sites, ...recaptchaSites]
+      : sites;
   const groups = new Map<string, Group>();
   const locks = new Map<string, Promise<void>>();
   const bindings = new Map<string, string>();
@@ -273,7 +306,7 @@ export const createRuntime = (options: RuntimeOptions) => {
       const table: string[] = [];
       for (let i = 0; i < (shared ? options.maxContexts : 1); i++) {
         const id = randomUUID();
-        const proxy = await startProxy(shared ? [] : sites);
+        const proxy = await startProxy(shared ? [] : proxySites(sites));
         proxies.set(id, proxy);
         table.push(partitionName(id) + ":" + proxy.port);
       }
@@ -402,7 +435,7 @@ export const createRuntime = (options: RuntimeOptions) => {
             if (!proxy) throw new Error("Unassigned partition");
             const blank = await group.driver.page(partition.contextId);
             try {
-              await proxy.activate(blank, sites);
+              await proxy.activate(blank, proxySites(sites));
             } finally {
               await blank.close();
             }
@@ -438,7 +471,7 @@ export const createRuntime = (options: RuntimeOptions) => {
       }
     });
   };
-  const page = async (key: string) => {
+  const page = async (key: string, viewerUrl?: string) => {
     const policy = bindings.get(key);
     if (!policy) throw new Error("Missing browser profile");
     return serial(policy, async () => {
@@ -448,7 +481,12 @@ export const createRuntime = (options: RuntimeOptions) => {
       member.page = await group.driver.page(member.contextId);
       if (shared)
         await restrict(member.page, new Set(member.sites), member.realtime, member.images);
-      return securePage(member.page, member.realtime);
+      const challenge = recaptchaOrigin(viewerUrl, options.recaptchaOrigins);
+      return securePage(
+        member.page,
+        member.realtime,
+        challenge && member.sites.includes(challenge) ? challenge : undefined,
+      );
     });
   };
   const release = async (key: string, save: boolean) => {

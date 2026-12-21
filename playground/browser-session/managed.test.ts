@@ -15,10 +15,34 @@ import {
   type Grant,
 } from "../../packages/browser/src/policy.ts";
 import { startBrowserHost } from "../../packages/browser/src/host.ts";
+import { recaptchaOrigin, recaptchaRequest } from "../../packages/browser/src/recaptcha.ts";
 import { createRuntime } from "../../packages/browser/src/runtime.ts";
 import { browserServer } from "../../packages/browser/src/server.ts";
 import { sessions } from "../../packages/browser/src/sessions.ts";
 import { digest, snapshots } from "../../packages/browser/src/state.ts";
+
+it("restricts reCAPTCHA to exact viewer origins and challenge paths", () => {
+  const sites = "https://example.org, https://login.example.org";
+  const viewer = "https://login.example.org/start";
+  expect(recaptchaOrigin(viewer, sites)).toBe("https://login.example.org");
+  expect(recaptchaOrigin(viewer, undefined)).toBeUndefined();
+  expect(recaptchaOrigin(undefined, sites)).toBeUndefined();
+  expect(recaptchaOrigin("https://login.example.org.evil.test/", sites)).toBeUndefined();
+  expect(recaptchaOrigin("http://example.org/", sites)).toBeUndefined();
+  const frame = "https://www.google.com/recaptcha/enterprise/anchor";
+  expect(recaptchaRequest(frame, true)).toBe(true);
+  const asset = "https://www.gstatic.com/recaptcha/releases/example.js";
+  expect(recaptchaRequest(asset, false)).toBe(true);
+  expect(recaptchaRequest(asset, true)).toBe(false);
+  for (const url of [
+    "https://www.google.com/recaptcha/../search",
+    "https://www.google.com.evil.test/recaptcha/",
+    "https://user@www.google.com/recaptcha/",
+    "https://www.google.com:444/recaptcha/",
+    "http://www.google.com/recaptcha/",
+  ])
+    expect(recaptchaRequest(url, false)).toBe(false);
+});
 
 const run = async () => {
   const executablePath = process.env.EXECUTOR_BROWSE_BIN;
