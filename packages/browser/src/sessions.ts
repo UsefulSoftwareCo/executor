@@ -17,6 +17,7 @@ interface Active {
   context: BrowserContext;
   tab?: {
     page: Page;
+    reuse?: { key: string; url: string; idle: boolean };
     delivery?: ReturnType<typeof deliverActivity>;
     watcher?: Awaited<ReturnType<typeof startWatcher>>;
     detail?: Awaited<ReturnType<typeof inspect>>;
@@ -112,7 +113,10 @@ export const sessions = (
   const retire = async (key: string, entry: Active, drain = false) => {
     busy.add(key);
     try {
-      await discard(key, drain || !!entry.tab?.viewer || !!entry.tab?.watcher);
+      await discard(
+        key,
+        drain || !!entry.tab?.reuse?.idle || !!entry.tab?.viewer || !!entry.tab?.watcher,
+      );
     } finally {
       busy.delete(key);
     }
@@ -241,6 +245,34 @@ export const sessions = (
         const address = watching ? grant.startUrl : args.url;
         if (typeof address !== "string" || !allowed(address, grant.origins))
           throw new Error("Denied");
+        const reuseKey =
+          !owner &&
+          !watching &&
+          !registered &&
+          args.observeNetwork === undefined &&
+          args.inspection === undefined &&
+          address === grant.startUrl &&
+          typeof args.reuseKey === "string" &&
+          args.reuseKey.length <= 128
+            ? args.reuseKey
+            : undefined;
+        const idle = entry?.tab;
+        if (idle?.reuse?.idle) {
+          if (
+            reuseKey &&
+            idle.reuse.key === reuseKey &&
+            idle.reuse.url === address &&
+            idle.expires > Date.now() &&
+            idle.page.url() === address
+          ) {
+            idle.reuse.idle = false;
+            idle.id = randomUUID();
+            idle.expires = Math.min(Date.now() + options.tabMs, grant.expiresAt);
+            return { ...metadata, tabId: idle.id, url: address };
+          }
+          await discard(key, true);
+          entry = undefined;
+        }
         const sources = watching
           ? watcherSources(args.sources, grant.realtime === true)
           : undefined;
@@ -316,7 +348,12 @@ export const sessions = (
         const inspection = approvals.consume(key, args.inspection);
         if (!entry) {
           const pending = [...busy].filter((id) => !active.has(id)).length;
-          if (active.size + pending > options.maxContexts) throw new Error("Capacity");
+          if (active.size + pending > options.maxContexts) {
+            const victim = [...active].find(([id, item]) => !busy.has(id) && item.tab?.reuse?.idle);
+            if (!victim) throw new Error("Capacity");
+            await retire(...victim);
+            if (revoked(key)) throw new Error("Deleted profile");
+          }
           const context = await runtime.open(
             key,
             grant.origins,
@@ -368,6 +405,7 @@ export const sessions = (
               : undefined;
           entry.tab = {
             page,
+            ...(reuseKey ? { reuse: { key: reuseKey, url: address, idle: false } } : {}),
             ...(watcher ? { watcher } : {}),
             ...(viewer ? { viewer } : {}),
             id,
@@ -412,6 +450,7 @@ export const sessions = (
         !entry ||
         !tab ||
         tab.watcher ||
+        tab.reuse?.idle ||
         tab.viewer?.owner !== owner ||
         tab.id !== args.tabId ||
         tab.expires <= Date.now()
@@ -419,6 +458,11 @@ export const sessions = (
         throw new ViewerEnded("Unknown tab");
       const tabId = tab.id;
       if (method === "browser_close_tab") {
+        if (tab.reuse && args.keepWarm === true && tab.page.url() === tab.reuse.url) {
+          tab.reuse.idle = true;
+          tab.expires = Math.min(tab.expires, grant.expiresAt, Date.now() + 60000);
+          return { ...metadata, tabId, ok: true, session: "pending" as const };
+        }
         try {
           tab.detail?.close();
           tab.network?.close();

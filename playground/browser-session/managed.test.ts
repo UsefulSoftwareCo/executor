@@ -173,7 +173,22 @@ const run = async () => {
     await invoke("action", { tabId, action: "click", selector: "button:first-of-type" });
     const other = { ...grant, app: "app_other" };
     await expect(read(tabId, other)).rejects.toThrow("Unknown tab");
+    const warmOptions = { url: grant.startUrl, reuseKey: "inbox" };
+    const firstLease = (await invoke("open_tab", warmOptions, other)).tabId;
+    await invoke("eval", { tabId: firstLease, expression: "window.warmMarker = 42" }, other);
+    expect(await invoke("close_tab", { tabId: firstLease, keepWarm: true }, other)).toMatchObject({
+      session: "pending",
+    });
+    await expect(read(firstLease, other)).rejects.toThrow("Unknown tab");
+    const nextLease = (await invoke("open_tab", warmOptions, other)).tabId;
+    expect(nextLease).not.toBe(firstLease);
+    await expect(read(firstLease, other)).rejects.toThrow("Unknown tab");
+    const markerOn = (tabId: string) =>
+      invoke("eval", { tabId, expression: "window.warmMarker ?? null" }, other);
+    expect(await markerOn(nextLease)).toMatchObject({ value: 42 });
+    await invoke("close_tab", { tabId: nextLease, keepWarm: true }, other);
     const second = await open(other);
+    expect(await markerOn(second)).toMatchObject({ value: null });
     expect(await read(second, other)).toEqual(["", null]);
     await invoke("close_tab", { tabId });
     await pool.close();

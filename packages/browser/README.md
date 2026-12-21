@@ -384,6 +384,20 @@ Cloud accept up to 47 MiB of native files per profile and 64 MiB per encrypted
 snapshot including encoding overhead. Cloud stores snapshots in R2.
 
 `withPage` returns the handler result even when closing the managed tab fails.
+Managed tools open fresh tabs by default. To reuse a live page across calls, pass
+`reuseKey: "inbox-v1"` beside `account` and `signal` in `withPage`. This is for
+mutually trusted tools on the same profile: the page can continue running
+between calls, including timers, sockets, drafts and in-memory state. Never put
+credentials in the key. Use a new key when incompatible app code ships.
+
+Only successful calls on the exact configured start URL can leave a warm tab.
+The next matching call gets a new handle, not the old call's authority. A
+different key, a viewer, inspection, network observation or a normal fresh call
+retires the idle tab. Idle retention is best effort, at most 60 seconds, subject
+to the grant, tab deadline and capacity. Persistence is `pending` until the tab
+is retired. Do not rely on reuse for correctness or for background activity;
+use a Watcher for that.
+
 Use `withPageResult` for `{ result, session }`. A confirmed checkpoint reports
 `saved`, a profile waiting for its sibling tabs reports `pending`, and a failed
 or timed-out close reports `unconfirmed`. Check the site before repeating any

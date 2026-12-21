@@ -115,6 +115,10 @@ export interface BrowserSession {
 
 /** The managed browser account selected for this user and the host's cancellation signal. */
 export interface ManagedBrowserSession {
+  /** Opt in to sharing a live start page across successful calls on this profile.
+   * Use the same non-secret key only for mutually trusted calls. A retained page
+   * can keep running for up to one minute after close; persistence is pending. */
+  readonly reuseKey?: string;
   /** Collect bounded same-origin fetch/XHR metadata for this tab, starting before navigation. */
   readonly observeNetwork?: boolean;
   readonly inspection?: JsonObject;
@@ -314,6 +318,7 @@ const pagesAt =
     Session extends {
       readonly account: BrowserAccount;
       readonly signal: AbortSignal;
+      readonly reuseKey?: string;
       readonly observeNetwork?: boolean;
       readonly inspection?: JsonObject;
     },
@@ -324,7 +329,7 @@ const pagesAt =
     managed = false,
   ) =>
   <T>(
-    { account, signal, observeNetwork, inspection }: Session,
+    { account, signal, observeNetwork, inspection, reuseKey }: Session,
     url: string,
     run: (page: ManagedBrowserPage) => Promise<T>,
   ): Promise<{ result: T; session: "saved" | "pending" | "unconfirmed" }> =>
@@ -358,6 +363,7 @@ const pagesAt =
           Effect.gen(function* () {
             const opened = yield* call("open", {
               url: site.href,
+              ...(managed && reuseKey && !observeNetwork && !inspection ? { reuseKey } : {}),
               ...(managed && observeNetwork
                 ? { observeNetwork: true, ...(inspection ? { inspection } : {}) }
                 : {}),
@@ -468,7 +474,10 @@ const pagesAt =
             const result = yield* Effect.exit(restore(use));
             ended.abort();
             const closed = yield* Effect.exit(
-              call("close", { tabId }).pipe(Effect.timeout("5 seconds")),
+              call("close", {
+                tabId,
+                ...(managed && reuseKey && Exit.isSuccess(result) ? { keepWarm: true } : {}),
+              }).pipe(Effect.timeout("5 seconds")),
             );
             if (Exit.isFailure(result)) return yield* Effect.failCause(result.cause);
             const confirmed =
