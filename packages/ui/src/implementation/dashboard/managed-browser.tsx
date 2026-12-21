@@ -288,8 +288,14 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
           }
         },
       );
-      setOrigin(openedOrigin);
-      document.title = new URL(openedOrigin).hostname;
+      const showOrigin = (value: string) => {
+        if (signal.aborted || closed.current || session.current !== id) return;
+        const url = URL.parse(value);
+        if (url?.protocol !== "https:") return;
+        setOrigin(url.origin);
+        document.title = url.hostname;
+      };
+      showOrigin(openedOrigin);
       setPhase({ kind: "live", lagging: false });
 
       let retries = 0;
@@ -312,6 +318,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
           }, 200);
         };
         const player = browserStream({
+          origin: showOrigin,
           video: video.current,
           signal: (answer) =>
             post(base, profile, "signal", { session: id, answer }, connection.signal),
@@ -382,6 +389,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
         }
         try {
           const next = await post(base, profile, "frame", { session: id, ...viewport() }, signal);
+          showOrigin(text(next, "url"));
           const src = `data:image/jpeg;base64,${text(next, "image")}`;
           const width = count(next, "width");
           const height = count(next, "height");

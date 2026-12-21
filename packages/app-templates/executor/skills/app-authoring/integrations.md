@@ -32,12 +32,9 @@ Choose a fixed public HTTPS page without credentials, a query or a fragment.
 Executor allows its origin automatically. Declare any extra permissions before
 linking the account. Changing them requires a new account link.
 
-- List exact HTTPS origins for assets and APIs in `origins`.
-- For rotating image hosts, check that the site owns the CDN. Use
-  `imageOrigins: ["https://*.cdn.example.com"]` to match one label. This
-  allows raster images up to 5 MiB without credentials or redirects. Listing
-  the same hosts in `origins` grants broader access.
-- Set `realtime: true` if the site needs dedicated workers or secure WebSockets.
+- Put all additional HTTPS origins in `origins`: assets, APIs, frames, viewer redirects and WebSockets (use HTTPS for socket hosts). Dedicated workers are enabled.
+- A leading wildcard like `https://*.cdn.example.com` matches one label and grants full network access, not just images. Prefer exact origins.
+- Tools can open the start origin and explicitly listed exact origins on the same registrable site, not third-party sign-in pages. Older declarations with `imageOrigins` or `realtime` keep legacy permissions; do not broaden them without review.
 
 Declare `browser.provider.many()` under `app.accounts.browser`. Editors add
 profiles with **Connect new account**. When several profiles are linked, ask
@@ -82,7 +79,7 @@ person signing in. Page notifications do not grant permission or enable Web Push
 
 Use `responsePath` for successful same-origin fetch or XHR requests or `socketPath` for
 incoming WebSocket messages on the same host. Both match an exact path and
-ignore the query string. WebSockets require `realtime: true`.
+ignore the query string.
 
 In `async function handler(ctx, activity)`, check the site before acting.
 `activity.events` holds up to 64 signals with `id`, `source` and `occurredAt`.

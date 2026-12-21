@@ -1,10 +1,11 @@
 interface Playback {
+  origin?: (origin: string) => void;
   video: HTMLVideoElement;
   signal: (answer?: string | false) => Promise<unknown>;
   image: (image: string, width: number, height: number) => void;
 }
 
-export function browserStream({ video, signal, image }: Playback) {
+export function browserStream({ video, signal, origin, image }: Playback) {
   let peer: RTCPeerConnection | undefined;
   let channel: RTCDataChannel | undefined;
   let context: AudioContext | undefined;
@@ -127,6 +128,7 @@ export function browserStream({ video, signal, image }: Playback) {
   };
   const message = (value: unknown) => {
     if (!value || typeof value !== "object" || closed) return;
+    if ("origin" in value && typeof value.origin === "string") origin?.(value.origin);
     if (
       "width" in value &&
       "height" in value &&

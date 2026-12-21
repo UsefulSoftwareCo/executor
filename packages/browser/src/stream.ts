@@ -31,6 +31,9 @@ export function liveStream(
     "x-accel-buffering": "no",
   });
   write({ width: controller.width, height: controller.height });
+  const unfollow = controller.followOrigin((origin) => {
+    if (!write({ origin })) response.destroy();
+  });
   const flush = () => {
     if (!latest || closed || !valid()) return;
     const delay = (direct ? 16 : 33) - (Date.now() - lastImage);
@@ -70,6 +73,7 @@ export function liveStream(
   function close() {
     if (closed) return;
     closed = true;
+    unfollow();
     clearInterval(timer);
     clearTimeout(deferred);
     response.off("drain", flush);

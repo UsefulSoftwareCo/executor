@@ -8,11 +8,10 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { BrowserContext, Page } from "playwright";
 import { captureFiles, type State, type snapshots } from "./state.ts";
-import { recaptchaFrames, recaptchaOrigin, recaptchaRequest, recaptchaSites } from "./recaptcha.ts";
+import { allowsOrigin, wildcardOrigin } from "./policy.ts";
 import { startProxy } from "./proxy.ts";
 
 interface RuntimeOptions {
-  recaptchaOrigins?: string | undefined;
   executablePath: string;
   profileRoot: string;
   maxContexts: number;
@@ -87,37 +86,24 @@ const launch = async (
   }
 };
 
-const allowed = (origins: ReadonlySet<string>, address: string) => {
+const allowed = (origins: readonly string[], address: string) => {
   const url = URL.parse(address);
   return (
-    !!url && url.protocol === "https:" && !url.username && !url.password && origins.has(url.origin)
+    !!url &&
+    url.protocol === "https:" &&
+    !url.username &&
+    !url.password &&
+    allowsOrigin(origins, url.origin)
   );
 };
 
 const closePage = (page: Page) => void page.close().catch(() => undefined);
 
-const challenges = new WeakMap<Page, string>();
-
-const challengeRequest = (request: import("playwright").Request) => {
-  const navigation = request.isNavigationRequest();
-  if (!recaptchaRequest(request.url(), navigation)) return false;
-  try {
-    const frame = request.frame();
-    const page = frame.page();
-    const origin = challenges.get(page);
-    return (
-      !!origin &&
-      URL.parse(page.url())?.origin === origin &&
-      (!navigation || frame !== page.mainFrame())
-    );
-  } catch {
-    return false;
-  }
-};
+const framedPages = new WeakSet<Page>();
 
 const restrict = async (
   context: BrowserContext | Page,
-  origins: ReadonlySet<string>,
+  origins: readonly string[],
   realtime: boolean,
   images: readonly string[],
 ) => {
@@ -138,13 +124,12 @@ const restrict = async (
   else watch(context);
   await context.route(/.*/, async (route) => {
     const request = route.request();
-    const challenge = challengeRequest(request);
-    if (!challenge && !allowed(origins, request.url())) return image(route);
+    if (!allowed(origins, request.url())) return image(route);
     if (request.isNavigationRequest()) {
       try {
         const frame = request.frame();
         const page = frame.page();
-        if ((!challenge && frame !== page.mainFrame()) || (await page.opener()))
+        if ((frame !== page.mainFrame() && !framedPages.has(page)) || (await page.opener()))
           return route.abort("blockedbyclient");
       } catch {
         return route.abort("blockedbyclient");
@@ -159,7 +144,7 @@ const restrict = async (
       url.protocol === "wss:" &&
       !url.username &&
       !url.password &&
-      origins.has("https://" + url.host)
+      allowsOrigin(origins, "https://" + url.host)
     ) {
       socket.connectToServer();
     } else {
@@ -195,10 +180,10 @@ const sandbox = {
     "sandbox allow-scripts allow-same-origin allow-forms; worker-src 'none'; object-src 'none'; frame-src 'none'; connect-src https: blob:; form-action https:",
 };
 
-const securePage = async (page: Page, realtime: boolean, challenge?: string) => {
-  if (challenge) challenges.set(page, challenge);
+const securePage = async (page: Page, realtime: boolean, frames?: readonly string[]) => {
+  if (frames) framedPages.add(page);
   const context = page.context();
-  const policy = realtime
+  const base = realtime
     ? {
         ...sandbox,
         value: sandbox.value
@@ -206,6 +191,9 @@ const securePage = async (page: Page, realtime: boolean, challenge?: string) => 
           .replace("connect-src https:", "connect-src https: wss:"),
       }
     : sandbox;
+  const policy = frames
+    ? { ...base, value: base.value.replace("frame-src 'none'", "frame-src " + frames.join(" ")) }
+    : base;
   try {
     const session = await context.newCDPSession(page);
     session.on("Fetch.requestPaused", (event) => {
@@ -219,12 +207,7 @@ const securePage = async (page: Page, realtime: boolean, challenge?: string) => 
       const resume = session.send("Fetch.continueResponse", {
         requestId,
         responseCode: responseStatusCode,
-        responseHeaders: [
-          ...responseHeaders,
-          challenge && URL.parse(event.request.url)?.origin === challenge
-            ? { ...policy, value: policy.value.replace("frame-src 'none'", recaptchaFrames) }
-            : policy,
-        ],
+        responseHeaders: [...responseHeaders, policy],
       });
       void resume.catch(() => closePage(page));
     });
@@ -269,11 +252,6 @@ interface Group {
 }
 
 export const createRuntime = (options: RuntimeOptions) => {
-  // The CONNECT proxy sees only hosts. The page route enforces paths and viewer ownership.
-  const proxySites = (sites: string[]) =>
-    sites.some((site) => recaptchaOrigin(site, options.recaptchaOrigins))
-      ? [...sites, ...recaptchaSites]
-      : sites;
   const groups = new Map<string, Group>();
   const locks = new Map<string, Promise<void>>();
   const bindings = new Map<string, string>();
@@ -306,7 +284,7 @@ export const createRuntime = (options: RuntimeOptions) => {
       const table: string[] = [];
       for (let i = 0; i < (shared ? options.maxContexts : 1); i++) {
         const id = randomUUID();
-        const proxy = await startProxy(shared ? [] : proxySites(sites));
+        const proxy = await startProxy(shared ? [] : sites);
         proxies.set(id, proxy);
         table.push(partitionName(id) + ":" + proxy.port);
       }
@@ -323,7 +301,7 @@ export const createRuntime = (options: RuntimeOptions) => {
       try {
         const unused = [...proxies.keys()];
         const driver = await partitionDriver(root, profile, shared ? unused : undefined);
-        if (!shared) await restrict(root, new Set(sites), realtime, images);
+        if (!shared) await restrict(root, sites, realtime, images);
         const major = Number.parseInt(browser.version(), 10);
         if (!Number.isInteger(major)) throw new Error("Unknown browser version");
         return { root, driver, major, removeProfile, proxies, unused, members: new Map() };
@@ -397,10 +375,15 @@ export const createRuntime = (options: RuntimeOptions) => {
       !sites.length ||
       sites.some((origin) => {
         const url = new URL(origin);
-        return url.protocol !== "https:" || url.origin !== origin || url.port !== "";
+        return (
+          url.protocol !== "https:" ||
+          url.origin !== origin ||
+          url.port !== "" ||
+          (!/^[a-z0-9.-]+$/u.test(url.hostname) && !wildcardOrigin(origin))
+        );
       })
     )
-      throw new Error("Expected exact HTTPS origins on port 443");
+      throw new Error("Expected HTTPS origins on port 443");
     const permissions = JSON.stringify([sites, realtime, images]);
     return serial(permissions, async () => {
       const policy = shared
@@ -425,7 +408,7 @@ export const createRuntime = (options: RuntimeOptions) => {
         if (!member) {
           if (group.members.size >= options.maxContexts) throw new Error("Capacity");
           const state = await store.load(key);
-          if (state?.origins.some(({ origin }) => !sites.includes(origin)))
+          if (state?.origins.some(({ origin }) => !allowsOrigin(sites, origin)))
             throw new Error("Unexpected storage origin");
           if (state?.browserMajor && state.browserMajor > group.major)
             throw new Error("Browser downgrade refused");
@@ -435,7 +418,7 @@ export const createRuntime = (options: RuntimeOptions) => {
             if (!proxy) throw new Error("Unassigned partition");
             const blank = await group.driver.page(partition.contextId);
             try {
-              await proxy.activate(blank, proxySites(sites));
+              await proxy.activate(blank, sites);
             } finally {
               await blank.close();
             }
@@ -471,7 +454,7 @@ export const createRuntime = (options: RuntimeOptions) => {
       }
     });
   };
-  const page = async (key: string, viewerUrl?: string) => {
+  const page = async (key: string, web = false) => {
     const policy = bindings.get(key);
     if (!policy) throw new Error("Missing browser profile");
     return serial(policy, async () => {
@@ -479,14 +462,8 @@ export const createRuntime = (options: RuntimeOptions) => {
       const member = group?.members.get(key);
       if (!group || !member?.attached || member.page) throw new Error("Invalid browser lease");
       member.page = await group.driver.page(member.contextId);
-      if (shared)
-        await restrict(member.page, new Set(member.sites), member.realtime, member.images);
-      const challenge = recaptchaOrigin(viewerUrl, options.recaptchaOrigins);
-      return securePage(
-        member.page,
-        member.realtime,
-        challenge && member.sites.includes(challenge) ? challenge : undefined,
-      );
+      if (shared) await restrict(member.page, member.sites, member.realtime, member.images);
+      return securePage(member.page, member.realtime, web ? member.sites : undefined);
     });
   };
   const release = async (key: string, save: boolean) => {

@@ -560,7 +560,7 @@
     },
     "packages/apps": {
       "name": "apps",
-      "version": "0.0.1-beta.169",
+      "version": "0.0.1-beta.170",
       "dependencies": {
         "@cfworker/json-schema": "4.1.1",
         "@csstools/css-tokenizer": "4.0.2",
@@ -636,6 +636,7 @@
         "ipaddr.js": "2.5.0",
         "playwright": "1.63.0",
         "sharp": "0.34.5",
+        "tldts": "7.4.13",
         "ws": "8.23.2",
       },
       "devDependencies": {

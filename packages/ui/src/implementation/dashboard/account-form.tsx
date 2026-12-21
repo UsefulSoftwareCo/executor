@@ -515,6 +515,12 @@ export function BrowserProfileForm<E>({
               viewer is closed.
             </span>
           )}
+          {mode === "web" && (
+            <span>
+              Allows frames, redirects, dedicated workers and secure WebSockets on these sites. A
+              wildcard (*) matches one subdomain. Tools can open exact origins on the starting site.
+            </span>
+          )}
           {mode === "realtime" && <span>Allows secure WebSockets and dedicated workers.</span>}
         </div>
       )}

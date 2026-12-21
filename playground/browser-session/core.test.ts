@@ -24,6 +24,26 @@ import { ProviderId } from "../../packages/sdk/src/contracts/shared.ts";
 import { declaredGrant } from "../../packages/browser/src/policy.ts";
 import { snapshots, digest } from "../../packages/browser/src/state.ts";
 
+import {
+  BrowserPolicy,
+  normalizeSite,
+  siteDeclaration,
+} from "../../packages/apps/src/contracts/browser.ts";
+
+it("records origin-only policies separately from legacy browser permissions", () => {
+  const options = { startUrl: "https://example.org/", origins: ["https://*.assets.example.org"] };
+  const web = Schema.decodeUnknownSync(BrowserPolicy)(normalizeSite(options));
+  expect(siteDeclaration(web)).toBe("Browse https://example.org/ web https://*.assets.example.org");
+  expect(() => normalizeSite({ ...options, startUrl: "https://*.example.org/" })).toThrow();
+  expect(() => normalizeSite({ ...options, realtime: true })).toThrow();
+  expect(siteDeclaration(normalizeSite({ startUrl: options.startUrl, realtime: false }))).toBe(
+    "Browse https://example.org/ standard",
+  );
+  expect(siteDeclaration(normalizeSite({ startUrl: options.startUrl, realtime: true }))).toBe(
+    "Browse https://example.org/ realtime",
+  );
+});
+
 const policy = {
   startUrl: "https://example.org/",
   origins: ["https://assets.example.org"],

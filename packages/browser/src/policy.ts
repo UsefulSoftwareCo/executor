@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import { getDomain } from "tldts";
 
 const Id = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{1,128}$/u));
 const Hex = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/u));
@@ -18,9 +19,10 @@ const Origin = Schema.String.check(
     );
   }),
 );
-const imagePattern = /^https:\/\/\*\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,63}$/u;
-const validImageOrigin = (value: string) =>
-  value.length <= 261 && imagePattern.test(value) && !value.endsWith(".localhost");
+const wildcardPattern = /^https:\/\/\*\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/u;
+const validWildcard = (value: string) =>
+  value.length <= 261 && wildcardPattern.test(value) && !value.endsWith(".localhost");
+const validImageOrigin = (value: string) => validWildcard(value) && value.split(".").length >= 4;
 
 export const allowsImage = (patterns: readonly string[] | undefined, url: URL) => {
   const dot = url.hostname.indexOf(".");
@@ -32,6 +34,22 @@ export const allowsImage = (patterns: readonly string[] | undefined, url: URL) =
     dot > 0 &&
     /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u.test(url.hostname.slice(0, dot)) &&
     !!patterns?.includes("https://*" + url.hostname.slice(dot))
+  );
+};
+
+const domain = (host: string) => getDomain(host, { allowPrivateDomains: true });
+export const wildcardOrigin = (value: string) =>
+  validWildcard(value) && !!domain(value.slice("https://*.".length));
+
+export const allowsOrigin = (origins: readonly string[], origin: string) => {
+  const url = URL.parse(origin);
+  return (
+    !!url &&
+    url.origin === origin &&
+    url.protocol === "https:" &&
+    !url.port &&
+    !url.hostname.includes("*") &&
+    (origins.includes(origin) || allowsImage(origins, url))
   );
 };
 
@@ -55,8 +73,21 @@ export type Grant =
   | (typeof Grant.Type & { readonly declared?: never })
   | (Omit<typeof Grant.Type, "tokenHash"> & {
       readonly declared: true;
+      readonly web?: true;
       readonly sharedProfiles: true;
     });
+// Resource and identity-provider permissions must not let a tool open a third-party account.
+export const toolOrigins = (grant: Grant) => {
+  if (!grant.declared || !grant.web || !grant.startUrl) return grant.origins;
+  const start = new URL(grant.startUrl);
+  const site = domain(start.hostname);
+  return grant.origins.filter(
+    (origin) =>
+      origin === start.origin ||
+      (!!site && !origin.includes("*") && domain(new URL(origin).hostname) === site),
+  );
+};
+
 export const Tenant = Schema.Struct({
   organization: Id,
   snapshotKey: Hex,
@@ -128,10 +159,12 @@ export const declaredGrant = (tenant: Tenant, app: string, site: string): Grant 
     start.password ||
     start.search ||
     start.hash ||
-    (mode !== "standard" && mode !== "realtime") ||
+    (mode !== "standard" && mode !== "realtime" && mode !== "web") ||
+    (mode === "web" && imageOrigins.length > 0) ||
     extra.length >= (watchers ? 33 : 32) ||
     !imageOrigins.every(validImageOrigin) ||
-    ![start.origin, ...origins].every(Schema.is(Origin))
+    !Schema.is(Origin)(start.origin) ||
+    !origins.every((value) => Schema.is(Origin)(value) || (mode === "web" && wildcardOrigin(value)))
   )
     throw new Error("Invalid site");
   return {
@@ -143,7 +176,8 @@ export const declaredGrant = (tenant: Tenant, app: string, site: string): Grant 
     origins: [start.origin, ...origins],
     ...(imageOrigins.length ? { imageOrigins } : {}),
     ...(watchers ? { watchers: true } : {}),
-    realtime: mode === "realtime",
+    ...(mode === "web" ? { web: true as const } : {}),
+    realtime: mode !== "standard",
     expiresAt: Date.now() + 31 * 60_000,
   };
 };

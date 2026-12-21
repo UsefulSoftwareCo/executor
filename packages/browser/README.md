@@ -72,32 +72,28 @@ Executor includes the start page's origin. Add only the permissions the site
 needs. Changing the start page or permissions requires a new account link.
 Renaming the app or provider leaves site access unchanged.
 
-| Option         | When to use it                                                                                         |
-| -------------- | ------------------------------------------------------------------------------------------------------ |
-| `origins`      | List exact HTTPS origins the site needs for assets or APIs.                                            |
-| `imageOrigins` | Allow images from rotating hosts, such as `https://*.cdn.example.com`. The wildcard matches one label. |
-| `realtime`     | Allow dedicated workers and secure WebSockets. List socket hosts as HTTPS origins.                     |
-| `watchers`     | Let the app [watch a page](#browser-watchers) while the profile is free.                               |
+Use one `origins` list for resources, APIs, frames, viewer redirects and secure
+WebSockets. List socket hosts as HTTPS origins. Dedicated workers are enabled.
+Popups, service workers, shared workers and site WebRTC remain blocked.
+`watchers` separately opts into [background monitoring](#browser-watchers).
 
-Check that the site owns the image hosts. Image requests use GET without
-credentials or redirects. Only raster images up to 5 MiB are allowed. Putting
-the same hosts in `origins` grants broader access.
+```ts
+const browser = managedBrowserSession({
+  startUrl: "https://login.example.org/",
+  origins: ["https://app.example.org", "https://*.assets.example.org", "https://id.example.net"],
+});
+```
 
-The viewer stays on the start origin. Frames are blocked by default. Popups,
-service workers, shared workers and site WebRTC stay blocked. Some sites need
-these features to sign in.
+A wildcard matches exactly one host label, not the parent or a public suffix.
+Review each site before linking: these are full browser permissions, not just
+image downloads. The viewer can follow declared sign-in redirects. Tools may
+open the start origin or an explicitly listed exact origin on the same
+registrable site (including private suffix rules). A wildcard or third-party
+sign-in frame does not grant a tool access to that page's DOM.
 
-For sites that use Google reCAPTCHA, set `BROWSER_RECAPTCHA_ORIGINS` on the
-local Executor server to a comma-separated list of exact HTTPS start origins
-(for example, `https://example.com,https://login.example.org`) and restart it.
-This lets every interactive viewer on those origins load scripts and resources
-under `/recaptcha/` on www.google.com and www.gstatic.com and embed Google
-challenge frames. Google receives those requests. Only enable sites you trust.
-The person signing in completes the challenge. This does not grant tools or
-watchers additional page permissions. Leave unset to disable.
-
-With `realtime: true`, Browse uses the installed Chromium version and the
-standard Chrome user-agent token.
+Existing declarations with `imageOrigins` or `realtime` keep the legacy rules:
+image-only patterns stay credential-free and frames stay blocked. To migrate,
+review each origin and omit both legacy options. Link a new profile.
 
 ## Building tools with a managed page
 
@@ -213,7 +209,7 @@ export default defineApp(requirements, { webhooks: { monitor } });
 | `selector`      | A matching element appears, disappears or changes after `DOMContentLoaded`.                     |
 | `notifications` | The page calls `new Notification()`.                                                            |
 | `responsePath`  | A same-origin fetch or XHR request succeeds at this path.                                       |
-| `socketPath`    | A secure WebSocket on the same host receives a message at this path. Requires `realtime: true`. |
+| `socketPath`    | A secure WebSocket on the same host receives a message at this path.                              |
 
 Both paths match exactly and ignore the query string. Watching notifications
 does not grant permission to show them. Some sites skip notifications while

@@ -9,39 +9,67 @@ import { vi } from "vitest";
 import { Effect } from "effect";
 import {
   allowsImage,
+  allowsOrigin,
+  toolOrigins,
   declaredGrant,
   profileGrant,
   validateTenant,
   type Grant,
 } from "../../packages/browser/src/policy.ts";
 import { startBrowserHost } from "../../packages/browser/src/host.ts";
-import { recaptchaOrigin, recaptchaRequest } from "../../packages/browser/src/recaptcha.ts";
 import { createRuntime } from "../../packages/browser/src/runtime.ts";
 import { browserServer } from "../../packages/browser/src/server.ts";
 import { sessions } from "../../packages/browser/src/sessions.ts";
 import { digest, snapshots } from "../../packages/browser/src/state.ts";
 
-it("restricts reCAPTCHA to exact viewer origins and challenge paths", () => {
-  const sites = "https://example.org, https://login.example.org";
-  const viewer = "https://login.example.org/start";
-  expect(recaptchaOrigin(viewer, sites)).toBe("https://login.example.org");
-  expect(recaptchaOrigin(viewer, undefined)).toBeUndefined();
-  expect(recaptchaOrigin(undefined, sites)).toBeUndefined();
-  expect(recaptchaOrigin("https://login.example.org.evil.test/", sites)).toBeUndefined();
-  expect(recaptchaOrigin("http://example.org/", sites)).toBeUndefined();
-  const frame = "https://www.google.com/recaptcha/enterprise/anchor";
-  expect(recaptchaRequest(frame, true)).toBe(true);
-  const asset = "https://www.gstatic.com/recaptcha/releases/example.js";
-  expect(recaptchaRequest(asset, false)).toBe(true);
-  expect(recaptchaRequest(asset, true)).toBe(false);
+it("uses a single web allowlist without granting tools third-party page access", () => {
+  const tenant = {
+    automatic: true,
+    organization: "local",
+    snapshotKey: "a".repeat(64),
+    grants: [],
+  };
+  const site = "Browse https://login.example.org/ web";
+  const grant = declaredGrant(
+    tenant,
+    "app_web",
+    site +
+      " https://www.example.org https://id.example.net https://*.cdn.example.org https://*.example-cdn.org",
+  );
+  expect(grant.realtime).toBe(true);
+  expect(toolOrigins(grant)).toEqual(["https://login.example.org", "https://www.example.org"]);
+  expect(allowsOrigin(grant.origins, "https://img.example-cdn.org")).toBe(true);
+  expect(allowsOrigin(grant.origins, "https://id.example.net")).toBe(true);
+  expect(allowsOrigin(grant.origins, "https://img.cdn.example.org")).toBe(true);
   for (const url of [
-    "https://www.google.com/recaptcha/../search",
-    "https://www.google.com.evil.test/recaptcha/",
-    "https://user@www.google.com/recaptcha/",
-    "https://www.google.com:444/recaptcha/",
-    "http://www.google.com/recaptcha/",
-  ])
-    expect(recaptchaRequest(url, false)).toBe(false);
+    "https://cdn.example.org",
+    "https://a.b.cdn.example.org",
+    "https://a.cdn.example.org.evil.test",
+    "https://a.cdn.example.org:444",
+    "https://user@a.cdn.example.org",
+    "http://a.cdn.example.org",
+  ]) {
+    expect(allowsOrigin(grant.origins, url)).toBe(false);
+  }
+  for (const invalid of [
+    "https://*.co.uk",
+    "https://*.github.io",
+    "https://a.*.example.org",
+    "image:https://*.cdn.example.org",
+  ]) {
+    expect(() => declaredGrant(tenant, "app_web", site + " " + invalid)).toThrow();
+  }
+  expect(() => declaredGrant(tenant, "app_web", "Browse https://*.example.org/ web")).toThrow();
+  expect(() =>
+    declaredGrant(tenant, "app_web", "Browse https://example.org/ standard https://*.example.org"),
+  ).toThrow();
+  const legacy = declaredGrant(
+    tenant,
+    "app_web",
+    "Browse https://example.org/ standard image:https://*.cdn.example.org",
+  );
+  expect(legacy.realtime).toBe(false);
+  expect(allowsOrigin(legacy.origins, "https://img.cdn.example.org")).toBe(false);
 });
 
 const run = async () => {

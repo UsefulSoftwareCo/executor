@@ -228,6 +228,19 @@ export const interactive = (page: Page, { width, height } = viewport(undefined, 
       if (closed || event.x >= width || event.y >= height || !session) return undefined;
       return bounded(act(event), 8000);
     },
+    followOrigin(callback: (origin: string) => void) {
+      let last: string | undefined;
+      const changed = (frame: import("playwright").Frame) => {
+        if (frame !== page.mainFrame()) return;
+        const url = URL.parse(frame.url());
+        if (url?.protocol !== "https:" || url.origin === last) return;
+        last = url.origin;
+        callback(last);
+      };
+      page.on("framenavigated", changed);
+      changed(page.mainFrame());
+      return () => page.off("framenavigated", changed);
+    },
     subscribe(callback: (image: string) => void) {
       subscriber = callback;
       ack(held);

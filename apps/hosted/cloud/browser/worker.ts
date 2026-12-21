@@ -7,6 +7,7 @@ import {
   profileGrant,
   declaredGrant,
   allowsImage,
+  allowsOrigin,
   type Grant,
 } from "@executor-js/browser/policy";
 
@@ -177,7 +178,7 @@ const route = async (request: Request, env: Environment, storageOwner?: string) 
     } catch {
       return refused();
     }
-    if (grant.origins.includes(env.BROWSER_ORIGIN)) return refused();
+    if (allowsOrigin(grant.origins, env.BROWSER_ORIGIN)) return refused();
     headers.set("x-executor-browser-site", site);
   }
   if (url.pathname === "/viewer") {
@@ -319,7 +320,9 @@ export class BrowserEgress extends WorkerEntrypoint<Environment> {
     if (
       !tenant.grants.some(
         (g) =>
-          g.expiresAt > Date.now() && g.origins.includes(url.origin) && (!upgrade || g.realtime),
+          g.expiresAt > Date.now() &&
+          allowsOrigin(g.origins, url.origin) &&
+          (!upgrade || g.realtime),
       )
     ) {
       if (!tenant.automatic) return refused();
@@ -351,7 +354,7 @@ export class OrganizationBrowser {
             g.expiresAt > Date.now() &&
             (image
               ? allowsImage(g.imageOrigins, image)
-              : g.origins.includes(origin) && (!realtime || g.realtime)),
+              : allowsOrigin(g.origins, origin) && (!realtime || g.realtime)),
         )
         ? refused(204)
         : refused();

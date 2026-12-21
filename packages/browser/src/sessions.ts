@@ -11,7 +11,7 @@ import { randomUUID } from "node:crypto";
 import type { BrowserContext, Page } from "playwright";
 import type { createRuntime } from "./runtime.ts";
 import { digest, type snapshots } from "./state.ts";
-import type { Grant } from "./policy.ts";
+import { allowsOrigin, toolOrigins, type Grant } from "./policy.ts";
 
 interface Active {
   context: BrowserContext;
@@ -48,9 +48,11 @@ const allowed = (value: string, origins: readonly string[]) => {
     !url.username &&
     !url.password &&
     url.protocol === "https:" &&
-    origins.includes(url.origin)
+    allowsOrigin(origins, url.origin)
   );
 };
+const viewerOrigins = (grant: Grant, origin: string) =>
+  grant.declared && grant.web ? grant.origins : [origin];
 export class ProfileBusy extends Error {}
 export class ViewerEnded extends Error {}
 class DeadlineExceeded extends Error {}
@@ -162,6 +164,7 @@ export const sessions = (
         ...(grant.imageOrigins?.length ? [[...grant.imageOrigins].sort()] : []),
         ...(grant.watchers ? ["watchers"] : []),
         ...(grant.declared ? [grant.startUrl, grant.realtime] : []),
+        ...(grant.declared && grant.web ? ["web"] : []),
         ...(grant.viewerUser ? [grant.viewerUser] : []),
       ]),
     );
@@ -243,7 +246,7 @@ export const sessions = (
       }
       if (method === "browser_open_tab" || watching) {
         const address = watching ? grant.startUrl : args.url;
-        if (typeof address !== "string" || !allowed(address, grant.origins))
+        if (typeof address !== "string" || !allowed(address, toolOrigins(grant)))
           throw new Error("Denied");
         const reuseKey =
           !owner &&
@@ -329,7 +332,8 @@ export const sessions = (
             await discard(key, true);
             entry = undefined;
           } else {
-            if (!allowed(existing.page.url(), [existing.origin])) throw new Error("Origin changed");
+            if (!allowed(existing.page.url(), viewerOrigins(grant, existing.origin)))
+              throw new Error("Origin changed");
             // external: pagehide can deliver a keepalive close after the next window opens.
             viewer.stream?.close();
             existing.id = randomUUID();
@@ -353,7 +357,7 @@ export const sessions = (
             const victim = [...active].find(([id, item]) => !busy.has(id) && item.tab?.reuse?.idle);
             if (!victim) throw new Error("Capacity");
             await retire(...victim);
-            if (revoked(key)) throw new Error("Deleted profile");
+            if (stopped || grant.expiresAt <= Date.now()) throw new Error("Unavailable");
           }
           const context = await runtime.open(
             key,
@@ -366,7 +370,7 @@ export const sessions = (
           active.set(key, entry);
         }
         try {
-          const page = await runtime.page(key, owner ? grant.startUrl : undefined);
+          const page = await runtime.page(key, grant.declared && grant.web === true);
           const origin = new URL(address).origin;
           const watcher = sources ? await startWatcher(page, origin, sources) : undefined;
           const network =
@@ -382,7 +386,7 @@ export const sessions = (
           if (
             !response ||
             (!owner && !response.ok()) ||
-            !allowed(page.url(), [new URL(address).origin]) ||
+            !allowed(page.url(), owner ? viewerOrigins(grant, origin) : [origin]) ||
             grant.expiresAt <= Date.now()
           )
             throw new Error("Unexpected origin");
@@ -497,7 +501,8 @@ export const sessions = (
           throw error;
         }
       }
-      if (!allowed(tab.page.url(), [tab.origin])) throw new Error("Origin changed");
+      if (!allowed(tab.page.url(), tab.viewer ? viewerOrigins(grant, tab.origin) : [tab.origin]))
+        throw new Error("Origin changed");
       if (tab.viewer) {
         tab.expires = Math.min(tab.viewer.deadline, Date.now() + options.tabMs);
         if (method === "signal") {
@@ -518,9 +523,12 @@ export const sessions = (
             return { ...metadata, tabId };
           }
           const frame = await bounded(viewer.controller.frame(), 5000);
-          if (frame.image.length > 2 * 1024 * 1024 || !allowed(frame.url, [tab.origin]))
+          if (
+            frame.image.length > 2 * 1024 * 1024 ||
+            !allowed(frame.url, viewerOrigins(grant, tab.origin))
+          )
             throw new Error("Origin changed");
-          return { ...frame, url: tab.origin, tabId };
+          return { ...frame, url: new URL(frame.url).origin, tabId };
         }
         if (method !== "input") throw new Error("Unavailable");
         await bounded(tab.viewer.controller.input(args.event), 10000);
@@ -670,7 +678,7 @@ export const sessions = (
           tab.id === args.session &&
           !tab.page.isClosed() &&
           tab.expires > Date.now() &&
-          !!allowed(tab.page.url(), [tab.origin]);
+          !!allowed(tab.page.url(), viewerOrigins(grant, tab.origin));
         viewer.stream = liveStream(
           response,
           viewer.controller,
