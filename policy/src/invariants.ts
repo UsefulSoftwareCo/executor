@@ -1,6 +1,17 @@
 import type { Invariant } from "./contracts/test.ts";
 
 export const invariants = {
+  "cloud-retired-test-addresses-skip-the-database": {
+    file: "apps/hosted/cloud/test/retired-test-addresses.test.ts",
+    rule: "Cloud answers 404 for an app address under a generated test stage's name before any handler or database lookup runs. Every other address, including those of a live test stage, reaches the handler.",
+    whyNoSurface:
+      "A visitor sees a refusal either way. Only a counted handler shows that the request stopped before the lookup.",
+    imports: [
+      "../src/infrastructure/retired-test-addresses.ts",
+      "@executor-js/hosted-server/app-ui",
+      "effect/http",
+    ],
+  },
   "mobile-identity-isolation": {
     file: "apps/mobile/test/identities.test.ts",
     rule: "Mobile retains existing grants, isolates refresh and sign-out by grant, and binds approvals, app opens and notification taps to the selected user and organization.",
