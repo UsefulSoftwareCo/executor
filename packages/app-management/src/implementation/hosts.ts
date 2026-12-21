@@ -1,5 +1,6 @@
 import { Config, Effect, FileSystem, Option, Path, Redacted, Schema } from "effect";
 import { type Command, Flag } from "effect/cli";
+import { ChildProcessSpawner } from "effect/process";
 import { hostedExecutorOrigin } from "@executor-js/sdk/core";
 import {
   HostRequestFailed,
@@ -152,7 +153,9 @@ export const toolsTarget = <E, R>(
         ? error
         : new ToolsSignInRequired({ host: origin, profile: source.name });
     const session = yield* toolsSession(origin, source.key).pipe(Effect.mapError(signedIn));
-    const services = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
+    const services = yield* Effect.context<
+      FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
+    >();
     return target({
       host: origin,
       ...(source.showProfile ? { profile: source.name } : {}),

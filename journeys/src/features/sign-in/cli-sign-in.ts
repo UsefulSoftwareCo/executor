@@ -136,6 +136,15 @@ export const feature: Feature = {
       surfaces: ["cli"],
     },
     {
+      id: "locked-store",
+      outcome: "works",
+      observed:
+        "On Linux, when the system credential store is locked and no unlock prompt can be shown, executor login finishes and says it saved the session to a file only that person can read.",
+      proof:
+        "The login exits 0 and the next command works. Signing out removes the file and says the locked store could not be checked.",
+      surfaces: ["cli"],
+    },
+    {
       id: "api-context",
       outcome: "works",
       observed:
