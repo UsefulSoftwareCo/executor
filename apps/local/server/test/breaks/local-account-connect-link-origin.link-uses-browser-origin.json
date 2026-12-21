@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the link is built from the loopback request instead of EXECUTOR_BROWSER_ORIGIN, an agent calling Executor over 127.0.0.1 hands out a link that only opens on the Executor host."
+}

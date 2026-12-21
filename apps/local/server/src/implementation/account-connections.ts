@@ -93,7 +93,7 @@ export const accountConnectHandlers = (
             crypto,
             key,
             connection.id,
-            requestOrigin(config, request),
+            config.browserOrigin ?? requestOrigin(config, request),
           );
           return {
             connection: connection.id,
