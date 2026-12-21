@@ -62,9 +62,11 @@ export default defineApp(requirements, { tools: router({ profiles, title }) });
 **Open app** and **Install as app** open the app's custom UI. An app can use
 browser profiles without a custom UI.
 
-Unlinking a profile leaves its saved data in place. A running tool can keep
-access until its credential expires. To remove the session, sign out on the site
-or revoke the device, then delete the account and its saved snapshot.
+Unlinking a profile or deleting an app leaves saved data in place. A running
+tool can keep access until its credential expires. Deleting the account closes
+its tabs and erases its saved profiles. Deleting an organization erases all its
+profiles. If the browser service is unavailable, cleanup retries when it returns.
+To revoke a session at the site itself, sign out there or revoke the device.
 
 ### Allow access to a site
 
@@ -153,6 +155,8 @@ Call these methods inside `browser.withPage`.
 | `webmcp.list()`, `webmcp.call(name, args, output)`                               | Native main-document tools via CDP, with schema validation on calls. A supported browser can report an empty list.                                                                              |
 | `upload(selector, file)`, `download(selector)`                                   | Base64 in memory. Uploads up to 64 KiB. Downloads up to 512 KiB from direct same-origin or blob links. No machine paths or form downloads.                                                      |
 
+For `fill`, select the editable control directly. Labels and their children cannot stand in for a form control.
+
 Use `webmcpRouter(browser, startUrl, tools)` for an explicit mapping of local tool keys
 to reviewed site names, descriptions, input and output schemas. It requires approval
 for every call. Site descriptions never become app instructions automatically.
@@ -204,12 +208,12 @@ export default defineApp(requirements, { webhooks: { monitor } });
 
 ### Choose what to watch
 
-| Option          | What triggers the handler                                                                       |
-| --------------- | ----------------------------------------------------------------------------------------------- |
-| `selector`      | A matching element appears, disappears or changes after `DOMContentLoaded`.                     |
-| `notifications` | The page calls `new Notification()`.                                                            |
-| `responsePath`  | A same-origin fetch or XHR request succeeds at this path.                                       |
-| `socketPath`    | A secure WebSocket on the same host receives a message at this path.                              |
+| Option          | What triggers the handler                                                   |
+| --------------- | --------------------------------------------------------------------------- |
+| `selector`      | A matching element appears, disappears or changes after `DOMContentLoaded`. |
+| `notifications` | The page calls `new Notification()`.                                        |
+| `responsePath`  | A same-origin fetch or XHR request succeeds at this path.                   |
+| `socketPath`    | A secure WebSocket on the same host receives a message at this path.        |
 
 Both paths match exactly and ignore the query string. Watching notifications
 does not grant permission to show them. Some sites skip notifications while
@@ -285,28 +289,44 @@ The dashboard checks the session, app and tab ID on each request. On Cloud
 the user needs app access. A paired Local dashboard can open all configured
 local profiles. Keep it on loopback and disable development pairing shortcuts.
 
-The viewer expires after two minutes without a heartbeat, frame or input,
-after 30 minutes total or when its grant expires, whichever comes first.
-If Executor misses the close request, tools may have to wait for expiry.
-The viewer exposes neither the browser controls nor the DevTools protocol.
+**Open browser** opens the selected profile in a tab in your current browser.
+Click inside the viewer to enable sound.
 
-The signed-in dashboard opens an authenticated media stream. Click inside the viewer
-to enable sound. Only the selected tab contributes audio. The viewer supports Web Audio
-and media elements which permit capture. Protected media, some cross-origin audio and
-sites using their own playback engines may be silent. Microphone and camera forwarding
-are unavailable.
+On macOS, you can open a separate Browse window with the embedded Local server.
+Add `?native=1` before the profile fragment in the viewer URL. Input, drawing
+and audio stay on the Mac. Close the window to save the profile and return it
+to tools. The same dashboard can focus the window again. Tools and other
+dashboard sessions cannot use that profile while it is open. The window closes
+after 30 minutes or when the grant expires. Older builds of Browse show the
+usual browser toolbar.
 
-Local sends Chromium screencast frames directly over the dashboard connection to
-avoid re-encoding video on the same machine. It uses loopback WebRTC for 48 kHz
-mono Opus audio and ordered input. Cloud WebRTC also encodes the frames as video.
-A short-lived process isolates the native encoder. Browser automation still uses private CDP.
-The dashboard renews access every ten seconds. A lost heartbeat closes the stream
-within 26 seconds. Changing viewer windows invalidates the previous connection.
+## Streamed viewer
 
-Without a peer connection the same authenticated response pushes JPEG frames and
-PCM audio, with input sent through the existing dashboard route. Disable buffering
-in reverse proxies and keep streaming requests open. This fallback uses more bandwidth
-than WebRTC. Older servers support only the original silent frame polling.
+Local, Cloud and self-host stream the selected tab to the dashboard by default.
+
+A temporary extension captures the tab and encodes video in Browse. The dashboard
+decodes H.264 or VP8 with WebCodecs. Resizing the window or moving it to a
+display with a different pixel density updates the same stream. Browse renders
+up to two pixels per CSS pixel on each axis within a 4K pixel budget.
+A 3840 × 2160 window at 1× gets the full layout.
+
+The encoder varies the bitrate with the content. Executor reduces the target
+when delivery slows or the encoder or decoder falls behind. It raises the
+target as playback recovers, up to 20 Mbps. When the page stops moving, a
+lossless PNG restores text and icon detail if it fits within 4 MiB. New video
+frames take precedence over a pending image. If capture or decoding fails, the
+viewer uses Chromium screencast frames. This fallback reconnects on resize
+and limits the viewport to 1920 × 1440. Cloud can encode those frames in a
+separate process. WebRTC carries ordered input and audio when available.
+Without a peer connection, the dashboard sends input over HTTP and receives
+PCM audio alongside the frames. Protected media may be silent. The viewer
+does not forward the microphone or camera.
+
+Keep streaming requests open and disable proxy buffering. The dashboard renews
+access every ten seconds. A lost heartbeat closes the stream within 26 seconds.
+The tab expires after two minutes without activity, after 30 minutes total or
+when its grant expires. Reopening the viewer invalidates the old connection.
+
 Never enable body logging on viewer routes. Frames, audio, signaling credentials and
 input pass through the host.
 
@@ -439,7 +459,9 @@ app, profile and site permissions to identify and encrypt its saved data.
 Live tabs and session storage disappear when the browser exits.
 
 By default, profiles in one organization share a Browse process when they
-allow the same HTTPS origins, image hosts and real-time features. The proxy
+allow the same HTTPS origins, image hosts and real-time features. Profiles with
+watchers enabled use a dedicated process in this mode so that an indefinitely
+renewed tab cannot delay another account's save or hold its partition slot. The proxy
 enforces one set of permissions per process. Profiles with different permissions
 run in separate processes. Never share a process across organizations. A
 browser compromise can affect the whole organization.

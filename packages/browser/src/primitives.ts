@@ -364,8 +364,9 @@ const perform = async (page: Page, origin: string, args: Args, signal: AbortSign
       return true;
     case "fill": {
       if (typeof args.text !== "string") throw new Error("Invalid text");
+      // external: Playwright follows labels to their controls after matching the locator.
       const editable = page.locator(
-        ':not([type="password" i],[type="hidden" i],[autocomplete*="password" i],[autocomplete*="one-time-code" i],[autocomplete*="cc-" i])',
+        ':is(input,textarea,[contenteditable=""],[contenteditable="true" i],[contenteditable="plaintext-only" i]):not([type="password" i],[type="hidden" i],[autocomplete*="password" i],[autocomplete*="one-time-code" i],[autocomplete*="cc-" i])',
       );
       await target(page, selector).and(editable).fill(args.text, { timeout, signal });
       return true;

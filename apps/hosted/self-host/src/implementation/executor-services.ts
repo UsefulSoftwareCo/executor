@@ -1,3 +1,4 @@
+import { selfHostBrowser } from "../contracts/config.ts";
 import { hostedAppCapabilities } from "@executor-js/hosted-server/app-management";
 import { executorSelfHostApiDocument } from "../contracts/api.ts";
 import { AppGitOrigins, AppManagementHost } from "@executor-js/app-management";
@@ -142,6 +143,7 @@ export const selfHostExecutorServices = <E, R, E1 = never, R1 = never, E2 = neve
             );
       const productSql = yield* SqlClient.SqlClient;
       const executor = yield* createExecutor({
+        managedBrowser: yield* selfHostBrowser,
         database: storage,
         secret: key,
         origin,

@@ -1445,6 +1445,23 @@ export const invariants = {
       "@executor-js/sdk/tool-call-log",
     ],
   },
+  "browser-erasure-commits-with-removal": {
+    file: "packages/sdk/test/browser-erasure.test.ts",
+    rule: "A rolled-back account removal leaves no browser cleanup request. A committed deletion leaves a durable request even when the browser service is disabled. Repeated organization deletion replaces it with one tenant sweep.",
+    whyNoSurface:
+      "The account API cannot force an outer transaction to roll back or inspect queued cleanup while the browser service is offline.",
+    imports: [
+      "fumadb-effect/pglite",
+      "../src/contracts/shared.ts",
+      "../src/implementation/accounts.ts",
+      "../src/implementation/owners.ts",
+      "../src/implementation/browser-erasure.ts",
+      "../src/implementation/credentials.ts",
+      "../src/implementation/database.ts",
+      "../src/implementation/host-crypto.ts",
+      "../src/implementation/storage.ts",
+    ],
+  },
   "index-only-storage-versions-change-no-tables": {
     file: "packages/sdk/test/storage-versions.test.ts",
     rule: "A storage version built as index-only has exactly the tables of the version before it, or it is refused; only the index-only versions after the last table change are left for later.",

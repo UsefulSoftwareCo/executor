@@ -1,3 +1,4 @@
+import { browserSettings } from "./managed-browser.ts";
 import { appsPlatformRole, namedEventOwners } from "./organization-route.ts";
 import { newFormatDeclared } from "@executor-js/apps-host/portable";
 import { urlPolicyConfig, type HostEgress } from "@executor-js/utils/url-policy";
@@ -78,6 +79,7 @@ export const cloudExecutor = Effect.fn(function* (
   markdown: MarkdownReader,
   registryFactory?: CloudRegistryFactory,
 ) {
+  const readBrowser = yield* browserSettings;
   const encryptionKey = yield* cloudEncryptionKey.pipe(Effect.orDie);
   const newFormatAccountsFor = yield* CloudExecutorAccounts;
   const origin = yield* cloudOrigin.pipe(Effect.orDie);
@@ -183,6 +185,7 @@ export const cloudExecutor = Effect.fn(function* (
               egress,
             });
       const executor = yield* createExecutor({
+        managedBrowser: readBrowser(),
         database: storage,
         credentials: yield* isolateCredentials(key),
         origin,

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Removing the account without queuing its cleanup leaves no request to retry once the browser service returns."
+}

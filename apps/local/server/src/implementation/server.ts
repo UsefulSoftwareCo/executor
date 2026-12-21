@@ -279,6 +279,7 @@ export const localApi = (
       const oauth = booted.oauth;
       const analytics = booted.analytics;
       const executor = yield* createExecutor({
+        managedBrowser,
         database: storage,
         secret: config.encryptionKey,
         origin: config.webhookOrigin ?? config.browserOrigin ?? `http://localhost:${config.port}`,

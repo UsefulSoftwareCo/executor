@@ -6,6 +6,7 @@ import { AccountWorkflowsActive } from "../contracts/account.ts";
 import { AccountId, OwnerId, WebhookId } from "../contracts/shared.ts";
 import type { RemovedGrant } from "./accounts.ts";
 import { query, transaction, type Query } from "./database.ts";
+import { queueOrganizationErasure } from "./browser-erasure.ts";
 import { removeToolSearch } from "./tool-search-store.ts";
 
 const assertNoWorkInFlight = (tx: Query, owner: OwnerId, accountIds: ReadonlyArray<AccountId>) =>
@@ -217,6 +218,7 @@ export const makeOwners = (
             yield* query(() =>
               tx.deleteMany("deployments", { where: (b) => b("owner", "=", owner) }),
             );
+          yield* queueOrganizationErasure(tx, owner);
           return {
             removed: {
               owner,

@@ -1,3 +1,4 @@
+import { videoType, viewerCodecs } from "./browser-video.ts";
 import { browserStream, viewerInputs, type BrowserInput } from "./browser-stream.ts";
 import { leaveDocument } from "../hooks/settle.ts";
 import { Alert02Icon, ArrowReloadHorizontalIcon } from "@hugeicons/core-free-icons";
@@ -7,6 +8,7 @@ import { Spinner } from "@executor-js/ui/components/spinner";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ClipboardEvent,
@@ -18,13 +20,14 @@ import {
 } from "react";
 
 type Frame = {
-  readonly src: string;
+  readonly src?: string;
   readonly width: number;
   readonly height: number;
 };
 
 type Phase =
   | { readonly kind: "opening" }
+  | { readonly kind: "native"; readonly site: string }
   | {
       readonly kind: "review";
       id: string;
@@ -166,32 +169,36 @@ const decodeFrame = async (src: string) => {
 const pressedKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
   if (event.nativeEvent.isComposing || event.key === "Process" || event.key === "Dead") return;
   if (MODIFIER_KEYS.has(event.key)) return;
-  const shortcut = event.ctrlKey || event.metaKey;
-  if (!shortcut && !NAMED_KEYS.has(event.key)) return;
-  if (
-    event.altKey ||
-    (shortcut && (event.code !== "KeyA" || event.shiftKey)) ||
-    (event.shiftKey && event.key !== "Tab")
-  )
+  if (event.altKey || (event.ctrlKey && event.metaKey)) return;
+  if (event.metaKey || event.ctrlKey) {
+    if (event.code === "KeyA" && !event.shiftKey) return "ControlOrMeta+a";
+    if (event.code === "KeyZ") return event.shiftKey ? "ControlOrMeta+Shift+z" : "ControlOrMeta+z";
+    if (event.key === "Backspace" && !event.shiftKey)
+      return event.metaKey ? "Meta+Backspace" : "Control+Backspace";
+    if (event.metaKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+      const edge = event.key === "ArrowLeft" ? "Home" : "End";
+      return event.shiftKey ? "Shift+" + edge : edge;
+    }
     return;
-
-  const base = event.code.startsWith("Key")
-    ? event.code.slice(3).toLowerCase()
-    : event.code.startsWith("Digit")
-      ? event.code.slice(5)
-      : event.key === " "
-        ? "Space"
-        : event.key;
-  const modifiers = [
-    // external: the remote browser may run on another OS, and Playwright maps ControlOrMeta to its shortcut key.
-    event.metaKey || event.ctrlKey ? "ControlOrMeta" : undefined,
-    event.altKey ? "Alt" : undefined,
-    event.shiftKey ? "Shift" : undefined,
-  ].filter((modifier) => modifier !== undefined);
-  return [...modifiers, base].join("+");
+  }
+  if (!NAMED_KEYS.has(event.key)) return;
+  if (!event.shiftKey) return event.key;
+  if (
+    event.key === "Tab" ||
+    event.key.startsWith("Arrow") ||
+    event.key === "Home" ||
+    event.key === "End"
+  )
+    return "Shift+" + event.key;
 };
 
-export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }) {
+export function ManagedBrowser({
+  endpoint: base,
+  allowNativeWindow = false,
+}: {
+  readonly endpoint: string;
+  readonly allowNativeWindow?: boolean;
+}) {
   const [profile] = useState(() =>
     typeof window === "undefined"
       ? undefined
@@ -209,7 +216,9 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
   const wake = useRef<() => void>(() => {});
   const playback = useRef<ReturnType<typeof browserStream> | undefined>(undefined);
   const video = useRef<HTMLVideoElement>(null);
-  const screen = useRef<HTMLImageElement>(null);
+  const surface = useRef<HTMLCanvasElement>(null);
+  const still = useRef<HTMLImageElement>(null);
+  const screen = useRef<HTMLDivElement>(null);
   const keyboard = useRef<HTMLTextAreaElement>(null);
   const pointer = useRef<
     | { id: number; x: number; y: number; lastX: number; lastY: number; dragging: boolean }
@@ -241,7 +250,18 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
       let openedOrigin: string;
       try {
         // external: an aborted fetch can still start a browser on the server; only its session id lets this page close it.
-        const opened = await post(base, profile, "open", viewport());
+        const opened = await post(base, profile, "open", {
+          ...viewport(),
+          native:
+            allowNativeWindow && new URLSearchParams(window.location.search).get("native") === "1",
+        });
+        if (record(opened).native === true) {
+          if (!signal.aborted) {
+            setPhase({ kind: "native", site: new URL(text(opened, "origin")).hostname });
+            window.close();
+          }
+          return;
+        }
         const review = record(opened).inspection;
         if (review) {
           const fields = record(review).fields;
@@ -299,6 +319,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
       setPhase({ kind: "live", lagging: false });
 
       let retries = 0;
+      let codecs = await viewerCodecs();
       while (
         video.current &&
         !signal.aborted &&
@@ -310,27 +331,63 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
         const abort = () => connection.abort();
         let resizing = false;
         let timer: number | undefined;
-        const resize = () => {
-          window.clearTimeout(timer);
-          timer = window.setTimeout(() => {
+        let ratio = window.devicePixelRatio;
+        let pending = false;
+        let sending = false;
+        const update = async () => {
+          timer = undefined;
+          if (sending || connection.signal.aborted) return;
+          pending = false;
+          ratio = window.devicePixelRatio;
+          sending = true;
+          try {
+            if (!(await player.resize({ ...viewport(), pixelRatio: ratio }))) {
+              resizing = true;
+              abort();
+            }
+          } catch {
             resizing = true;
             abort();
-          }, 200);
+          } finally {
+            sending = false;
+            if (pending && !connection.signal.aborted) resize();
+          }
+        };
+        const resize = () => {
+          pending = true;
+          if (!sending && timer === undefined) timer = window.setTimeout(() => void update(), 80);
+        };
+        const resolution = () => window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+        let density = resolution();
+        const monitor = () => {
+          density.removeEventListener("change", monitor);
+          density = resolution();
+          density.addEventListener("change", monitor);
+          resize();
         };
         const player = browserStream({
           origin: showOrigin,
           video: video.current,
+          surface: surface.current,
+          displayed(width, height) {
+            if (connection.signal.aborted || closed.current || session.current !== id) return;
+            frameSize.current = { width, height };
+            setFrame({
+              width,
+              height,
+            });
+          },
           signal: (answer) =>
             post(base, profile, "signal", { session: id, answer }, connection.signal),
           image(image, width, height) {
             if (signal.aborted || closed.current || session.current !== id) return;
             const src = "data:image/jpeg;base64," + image;
             if (
-              screen.current &&
+              still.current &&
               frameSize.current.width === width &&
               frameSize.current.height === height
             ) {
-              screen.current.src = src;
+              still.current.src = src;
               return;
             }
             frameSize.current = { width, height };
@@ -340,6 +397,11 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
         playback.current = player;
         signal.addEventListener("abort", abort, { once: true });
         window.addEventListener("resize", resize);
+        density.addEventListener("change", monitor);
+        // external: Chromium can change devicePixelRatio without either a resize or media query event.
+        const checkDensity = window.setInterval(() => {
+          if (!document.hidden && window.devicePixelRatio !== ratio) monitor();
+        }, 500);
         try {
           const response = await fetch(
             endpoint(base, "stream"),
@@ -348,32 +410,42 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
               {
                 session: id,
                 ...viewport(),
+                codecs,
+                adaptive: true,
+                pixelRatio: window.devicePixelRatio,
+                lossless: typeof createImageBitmap === "function",
                 rtc: typeof RTCPeerConnection !== "undefined",
               },
               { signal: connection.signal },
             ),
           );
+          const binary = response.headers.get("content-type") === videoType;
           if (
             !response.ok ||
             !response.body ||
-            !response.headers.get("content-type")?.includes("application/x-ndjson")
+            (!binary && !response.headers.get("content-type")?.includes("application/x-ndjson"))
           ) {
             await response.body?.cancel();
             break;
           }
-          const started = await player.read(response.body, connection.signal);
+          const started = await player.read(response.body, connection.signal, binary);
           if (started) retries = 0;
         } catch {
           if (signal.aborted) return;
         } finally {
           signal.removeEventListener("abort", abort);
           window.removeEventListener("resize", resize);
+          density.removeEventListener("change", monitor);
+          window.clearInterval(checkDensity);
           window.clearTimeout(timer);
           abort();
           player.close();
           if (playback.current === player) playback.current = undefined;
         }
-        if (!resizing) await sleep(++retries * 250, signal);
+        if (!resizing) {
+          codecs = [];
+          await sleep(++retries * 250, signal);
+        }
       }
       let failures = 0;
       let unchanged = 0;
@@ -439,7 +511,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
       if (id !== undefined && !closed.current)
         void post(base, profile, "close", { session: id }).catch(() => undefined);
     };
-  }, [base, profile, attempt, end]);
+  }, [base, profile, attempt, end, allowNativeWindow]);
 
   // external: sendBeacon cannot set x-executor-viewer, and only keepalive fetches outlive pagehide.
   useEffect(() => {
@@ -465,6 +537,12 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
       window.removeEventListener("pageshow", resume);
     };
   }, [base, profile]);
+
+  // A remote autofocus does not focus the viewer's local keyboard sink.
+  // Run once per live session, not on each new video frame or resize.
+  useLayoutEffect(() => {
+    if (phase.kind === "live") keyboard.current?.focus({ preventScroll: true });
+  }, [phase.kind]);
 
   const send = (event: BrowserInput) => {
     if (!closed.current && session.current) inputs.current?.(event);
@@ -497,12 +575,12 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
     send({ type: "scroll", ...point, deltaX: scaleDelta(deltaX), deltaY: scaleDelta(deltaY) });
   };
 
-  const onWheel = (event: WheelEvent<HTMLImageElement>) => {
+  const onWheel = (event: WheelEvent<HTMLDivElement>) => {
     const lines = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1;
     queueScroll(event.clientX, event.clientY, event.deltaX * lines, event.deltaY * lines);
   };
 
-  const onPointerDown = (event: PointerEvent<HTMLImageElement>) => {
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     playback.current?.enableSound();
     event.preventDefault();
@@ -517,7 +595,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
     };
   };
 
-  const onPointerMove = (event: PointerEvent<HTMLImageElement>) => {
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const press = pointer.current;
     if (press === undefined || press.id !== event.pointerId) return;
     const moved = Math.hypot(event.clientX - press.x, event.clientY - press.y);
@@ -529,7 +607,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
     press.lastY = event.clientY;
   };
 
-  const onPointerUp = (event: PointerEvent<HTMLImageElement>) => {
+  const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
     const press = pointer.current;
     pointer.current = undefined;
     if (press === undefined || press.id !== event.pointerId || press.dragging) return;
@@ -567,6 +645,12 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
     if (/^[^\p{Cc}\p{Cs}]{1,512}$/u.test(pasted)) send({ type: "text", text: pasted });
   };
 
+  if (phase.kind === "native")
+    return (
+      <main className="grid min-h-dvh place-items-center text-sm text-muted-foreground">
+        <p role="status">{phase.site} opened in Executor Browse. You can close this tab.</p>
+      </main>
+    );
   if (phase.kind === "review" || phase.kind === "reviewed") {
     const decide = async (allow: boolean) => {
       if (phase.kind !== "review") return;
@@ -621,11 +705,10 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
     <div className="fixed inset-0 z-50 bg-background text-foreground">
       <main className="relative grid h-full w-full place-items-center overflow-hidden">
         {frame !== undefined && live && (
-          <img
+          <div
             ref={screen}
-            src={frame.src}
-            alt={`Live view of the browser for ${site}`}
-            draggable={false}
+            role="img"
+            aria-label={`Live view of the browser for ${site}`}
             className="block max-h-dvh max-w-full touch-none select-none object-contain"
             style={{
               width: `min(100vw, ${(100 * frame.width) / frame.height}dvh)`,
@@ -637,8 +720,32 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
             onPointerCancel={() => (pointer.current = undefined)}
             onWheel={onWheel}
             onContextMenu={(event) => event.preventDefault()}
-          />
+          >
+            {frame.src && (
+              <img
+                ref={still}
+                src={frame.src}
+                draggable={false}
+                alt=""
+                className="h-full w-full object-contain"
+              />
+            )}
+          </div>
         )}
+        <canvas
+          ref={surface}
+          hidden
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 m-auto max-h-dvh max-w-full object-contain"
+          style={
+            frame
+              ? {
+                  width: `min(100vw, ${(100 * frame.width) / frame.height}dvh)`,
+                  aspectRatio: `${frame.width} / ${frame.height}`,
+                }
+              : undefined
+          }
+        />
         <video
           ref={video}
           hidden

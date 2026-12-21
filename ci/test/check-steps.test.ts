@@ -230,6 +230,18 @@ tests(declarations, {
     },
     "Released protocol 13 changed (invocation)",
   ),
+  "late-browser-upload": fails(
+    "browser-core",
+    {
+      links: ["node_modules", "packages", "playground/browser-session/vitest.config.ts"],
+      copies: ["playground/browser-session/core.test.ts", "apps/hosted/cloud/browser/snapshots.ts"],
+      edits: {
+        "apps/hosted/cloud/browser/snapshots.ts": (text) =>
+          text.replace("result && (await erased())", "false"),
+      },
+    },
+    "fences a hosted upload",
+  ),
   "stale-browser-scripts": fails(
     "browser-scripts",
     {

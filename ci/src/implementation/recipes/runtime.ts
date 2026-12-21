@@ -26,6 +26,8 @@ const Exports = Schema.Struct({
 });
 
 export const installedPackages = [
+  "playwright",
+  "@roamhq/wrtc",
   "ws",
   "@electric-sql/pglite",
   "workerd",
@@ -286,6 +288,21 @@ export const bundleStandalone = (root: string, outfile: string) =>
 export const bundleNodeRuntime = (root: string, output: string) =>
   Effect.gen(function* () {
     const plugin = yield* sourcePlugin(root);
+    const encoder = yield* Effect.tryPromise(() =>
+      build({
+        absWorkingDir: root,
+        metafile: true,
+        entryPoints: ["packages/browser/src/encoder.ts"],
+        outfile: output + "/encoder.mjs",
+        bundle: true,
+        format: "esm",
+        platform: "node",
+        target: "node24",
+        external: [...installedPackages],
+        minify: true,
+        legalComments: "inline",
+      }),
+    ).pipe(Effect.orDie);
     const bundled = yield* Effect.tryPromise(() =>
       build({
         absWorkingDir: root,
@@ -313,7 +330,10 @@ export const bundleNodeRuntime = (root: string, output: string) =>
       }),
     ).pipe(Effect.orDie);
     yield* refuseUnsandboxedPageBuilds(root, Object.keys(bundled.metafile.outputs));
-    return bundled.metafile;
+    return {
+      inputs: { ...bundled.metafile.inputs, ...encoder.metafile.inputs },
+      outputs: { ...bundled.metafile.outputs, ...encoder.metafile.outputs },
+    };
   });
 
 const supported = (values: ReadonlyArray<string> | undefined, current: string) =>
@@ -322,6 +342,7 @@ const supported = (values: ReadonlyArray<string> | undefined, current: string) =
     (values.includes(current) || values.every((value) => value.startsWith("!"))));
 
 export const nativePackages = (target: Target) => [
+  `@roamhq/wrtc-${target.platform}-${target.arch}`,
   `@cloudflare/workerd-${target.platform === "win32" ? "windows" : target.platform}-${target.arch === "x64" ? "64" : "arm64"}`,
   `@napi-rs/keyring-${target.platform}-${target.arch}${target.platform === "linux" ? "-gnu" : target.platform === "win32" ? "-msvc" : ""}`,
   `@img/sharp-${target.platform}-${target.arch}`,
@@ -447,6 +468,8 @@ export const stageRuntime = (inputs: StageInputs) =>
       path.join(root, "packages/mcp"),
     );
     for (const [name, owner] of [
+      ["playwright", path.join(root, "packages/browser")],
+      ["@roamhq/wrtc", path.join(root, "packages/browser")],
       ["ws", sdk],
       ["workerd", alchemy],
       ["sharp", alchemy],

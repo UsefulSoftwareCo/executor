@@ -68,6 +68,38 @@ export const snapshots = (
   const key = Buffer.from(masterKey, "hex");
   const limit = nativeLimit;
   const versions = new Map<string, string>();
+  const marker = (scope: string) => join(root, ".erased-" + scope);
+  const exists = async (path: string) =>
+    stat(path).then(
+      () => true,
+      (error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") return false;
+        throw error;
+      },
+    );
+  const erasing = new Set<string>();
+  const operations = new Map<Promise<unknown>, string>();
+  const blocked = async (id: string) => {
+    const scope = id.split(".")[0] ?? id;
+    return (
+      erasing.has("all") ||
+      erasing.has(scope) ||
+      (await exists(marker("all"))) ||
+      (await exists(marker(scope)))
+    );
+  };
+  const run = async <A>(id: string, work: () => Promise<A>) => {
+    const operation = (async () => {
+      if (await blocked(id)) throw new Error("Deleted browser profile");
+      return work();
+    })();
+    operations.set(operation, id);
+    try {
+      return await operation;
+    } finally {
+      operations.delete(operation);
+    }
+  };
   const request = async (
     id: string,
     body?: Buffer,
@@ -91,6 +123,11 @@ export const snapshots = (
         ...(body ? { method: "PUT", body: new Uint8Array(body) } : {}),
       }),
     );
+    if (response.status === 410) {
+      versions.delete(id);
+      await rm(pending(id), { force: true });
+      throw new Conflict("Deleted browser profile");
+    }
     if (body && response.status === 412) {
       const existing = await request(id);
       if (existing?.equals(body)) return existing;
@@ -140,44 +177,82 @@ export const snapshots = (
       Buffer.concat([cipher.update(bytes.subarray(28)), cipher.final()]).toString("utf8"),
     );
   };
+  const load = async (id: string): Promise<State | undefined> => {
+    const record = remote && (await readPending(id));
+    if (record) await flush(id, record, true);
+    const bytes = remote
+      ? await request(id)
+      : await readFile(join(root, id)).catch((error: NodeJS.ErrnoException) => {
+          if (error.code !== "ENOENT") throw error;
+          return undefined;
+        });
+    return bytes && decrypt(id, bytes);
+  };
   return {
-    async load(id: string): Promise<State | undefined> {
-      const record = remote && (await readPending(id));
-      if (record) await flush(id, record, true);
-      const bytes = remote
-        ? await request(id)
-        : await readFile(join(root, id)).catch((error: NodeJS.ErrnoException) => {
-            if (error.code !== "ENOENT") throw error;
-            return undefined;
-          });
-      return bytes && decrypt(id, bytes);
+    async erase(scope?: string, legacy: readonly string[] = []) {
+      const keys = scope ? [scope, ...legacy] : ["all"];
+      for (const key of keys) erasing.add(key);
+      await mkdir(root, { recursive: true, mode: 0o700 });
+      await writeFile(marker(scope ?? "all"), "", { mode: 0o600, flush: true });
+      const matches = (id: string) => !scope || keys.includes(id.split(".")[0] ?? id);
+      await Promise.allSettled(
+        [...operations].filter(([, id]) => matches(id)).map(([operation]) => operation),
+      );
+      for (const id of versions.keys()) if (matches(id)) versions.delete(id);
+      for (const file of await readdir(root)) {
+        if (
+          /^[a-f0-9]{64}(?:\.[a-f0-9]{64})?(?:\.(?:pending|[a-f0-9]{24}))?$/u.test(file) &&
+          matches(file)
+        ) {
+          const old = file.split(".")[0];
+          if (scope && old && old !== scope)
+            await writeFile(marker(old), "", { mode: 0o600, flush: true });
+          await rm(join(root, file), { force: true });
+        }
+      }
+    },
+    load(id: string) {
+      return run(id, async () => {
+        const state = await load(id);
+        const legacy = id.split(".")[1];
+        return state ?? (legacy ? load(legacy) : undefined);
+      });
     },
     async save(id: string, state: State, interim = false) {
-      if ((state.nativeFiles?.length ?? 0) > maxFiles) throw new Error("Too many storage files");
-      const iv = randomBytes(12);
-      const cipher = createCipheriv("aes-256-gcm", key, iv);
-      cipher.setAAD(Buffer.from(id));
-      const data = Buffer.concat([cipher.update(JSON.stringify(state)), cipher.final()]);
-      const bytes = Buffer.concat([iv, cipher.getAuthTag(), data]);
-      if (bytes.length > (state.nativeFiles ? limit : maxStateBytes))
-        throw new Error("Snapshot exceeded storage limit");
-      await mkdir(root, { recursive: true, mode: 0o700 });
-      const previous = remote && (await readPending(id));
-      if (previous) await flush(id, previous, true);
-      const record = remote
-        ? Buffer.concat([Buffer.from((versions.get(id) ?? "absent") + "\n"), bytes])
-        : bytes;
-      const temp = join(root, id + "." + randomBytes(12).toString("hex"));
-      try {
-        await writeFile(temp, record, { mode: 0o600, flag: "wx", flush: true });
-        await rename(temp, remote ? pending(id) : join(root, id));
-      } finally {
-        await rm(temp, { force: true });
-      }
-      if (remote) {
-        await flush(id, record);
-        if (!interim) versions.delete(id);
-      }
+      return run(id, async () => {
+        if ((state.nativeFiles?.length ?? 0) > maxFiles) throw new Error("Too many storage files");
+        const iv = randomBytes(12);
+        const cipher = createCipheriv("aes-256-gcm", key, iv);
+        cipher.setAAD(Buffer.from(id));
+        const data = Buffer.concat([cipher.update(JSON.stringify(state)), cipher.final()]);
+        const bytes = Buffer.concat([iv, cipher.getAuthTag(), data]);
+        if (bytes.length > (state.nativeFiles ? limit : maxStateBytes))
+          throw new Error("Snapshot exceeded storage limit");
+        await mkdir(root, { recursive: true, mode: 0o700 });
+        const previous = remote && (await readPending(id));
+        if (previous) await flush(id, previous, true);
+        const record = remote
+          ? Buffer.concat([Buffer.from((versions.get(id) ?? "absent") + "\n"), bytes])
+          : bytes;
+        const temp = join(root, id + "." + randomBytes(12).toString("hex"));
+        try {
+          await writeFile(temp, record, { mode: 0o600, flag: "wx", flush: true });
+          await rename(temp, remote ? pending(id) : join(root, id));
+        } finally {
+          await rm(temp, { force: true });
+        }
+        if (await blocked(id)) {
+          await rm(remote ? pending(id) : join(root, id), { force: true });
+          throw new Error("Deleted browser profile");
+        }
+        if (remote) {
+          await flush(id, record);
+          if (!interim) versions.delete(id);
+        } else {
+          const legacy = id.split(".")[1];
+          if (legacy) await rm(join(root, legacy), { force: true });
+        }
+      });
     },
   };
 };

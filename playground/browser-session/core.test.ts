@@ -1,4 +1,14 @@
-import { streamControls } from "../../packages/browser/src/stream.ts";
+import {
+  packets,
+  videoType,
+} from "../../packages/ui/src/implementation/dashboard/browser-video.ts";
+import {
+  eraseSnapshots,
+  snapshotRequest,
+  type SnapshotBucket,
+} from "../../apps/hosted/cloud/browser/snapshots.ts";
+import { viewport } from "../../packages/browser/src/interactive.ts";
+import { adaptiveRate, videoBudget, streamControls } from "../../packages/browser/src/stream.ts";
 import { viewerInputs } from "../../packages/ui/src/implementation/dashboard/browser-stream.ts";
 import { managedBrowserSession } from "../../packages/apps/src/browser.ts";
 import { AccountId } from "../../packages/apps/src/contracts/schema.ts";
@@ -102,7 +112,7 @@ it.effect(
       const dir = await mkdtemp(join(tmpdir(), "browser-checkpoint-"));
       const key = randomBytes(32).toString("hex");
       const id = digest("profile");
-      let mode: "offline" | "online" | "conflict" | "lost" = "offline";
+      let mode: "offline" | "online" | "conflict" | "lost" | "deleted" = "offline";
       let stored: Uint8Array | undefined;
       let writes = 0;
       const store = () =>
@@ -110,6 +120,7 @@ it.effect(
           url: "https://storage.invalid",
           secret: "test",
           send: async (request) => {
+            if (mode === "deleted") return new Response(null, { status: 410 });
             if (request.method === "PUT") {
               writes++;
               if (mode === "offline") return new Response(null, { status: 503 });
@@ -152,6 +163,11 @@ it.effect(
         await active.save(id, state);
         expect(await readdir(dir)).toEqual([]);
         expect(await active.load(id)).toEqual(state);
+        mode = "offline";
+        await expect(active.save(id, state)).rejects.toThrow();
+        mode = "deleted";
+        await expect(store().load(id)).rejects.toThrow("Deleted");
+        expect(await readdir(dir)).toEqual([]);
       } finally {
         await rm(dir, { recursive: true, force: true });
       }
@@ -232,6 +248,10 @@ it.effect("binds the viewer to the host session and discards app-supplied routin
         globalThis.fetch = async (target, init) => {
           const request = new Request(target, init);
           received.push(request.headers);
+          if (received.length === 2)
+            return new Response(Uint8Array.of(0, 255, 128), {
+              headers: { "content-type": videoType },
+            });
           return new Response("frame\n", { headers: { "content-type": "application/x-ndjson" } });
         };
         const send = (body: string) =>
@@ -259,6 +279,11 @@ it.effect("binds the viewer to the host session and discards app-supplied routin
         expect(received).toHaveLength(0);
         const stream = HttpServerResponse.toWeb(yield* send("{}"));
         expect(yield* Effect.promise(() => stream.text())).toBe("frame\n");
+        const video = HttpServerResponse.toWeb(yield* send(JSON.stringify({ codecs: ["vp8"] })));
+        expect(video.headers.get("content-type")).toBe(videoType);
+        expect(new Uint8Array(yield* Effect.promise(() => video.arrayBuffer()))).toEqual(
+          Uint8Array.of(0, 255, 128),
+        );
         const headers = received[0]!;
         const owner =
           "user" in scope ? [scope.organization, scope.user, app, session] : [app, session];
@@ -330,5 +355,147 @@ it.effect("keeps wheel bursts ahead of clicks and keys on both viewer transports
       ]);
       expect(closed).toBe(false);
     }
+  }),
+);
+
+it.effect("erases every policy of one account and fences late saves across store restarts", () =>
+  Effect.promise(async () => {
+    const dir = await mkdtemp(join(tmpdir(), "browser-erase-"));
+    const key = randomBytes(32).toString("hex");
+    const account = digest("acc_first");
+    const old = digest("legacy");
+    const first = account + "." + old;
+    const second = account + "." + digest("new-policy");
+    const sibling = digest("acc_second") + "." + digest("other");
+    const state = { cookies: [], origins: [] };
+    const store = snapshots(dir, key);
+    try {
+      await store.save(old, state);
+      expect(await store.load(first)).toEqual(state);
+      await store.save(first, state);
+      expect(await store.load(old)).toBeUndefined();
+      await store.save(second, state);
+      await store.save(sibling, state);
+      const late = store.save(first, state);
+      const cleanup = snapshots(dir, key).erase(account, [old]);
+      await Promise.all([late.catch(() => undefined), cleanup]);
+      await expect(store.save(second, state)).rejects.toThrow("Deleted");
+      const fresh = snapshots(dir, key);
+      await expect(fresh.load(first)).rejects.toThrow("Deleted");
+      expect(await fresh.load(sibling)).toEqual(state);
+      expect((await readdir(dir)).filter((file) => !file.startsWith("."))).toEqual([sibling]);
+      await fresh.erase();
+      await expect(store.save(sibling, state)).rejects.toThrow("Deleted");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }),
+);
+
+it.effect("fences a hosted upload that finishes after the deletion sweep", () =>
+  Effect.promise(async () => {
+    const account = digest("acc_first");
+    const legacy = digest("legacy");
+    const sibling = "org/" + digest("sibling") + "." + digest("site");
+    const other = "org_two/" + account + "." + legacy;
+    const objects = new Set([
+      "org/" + legacy,
+      "org/" + account + "." + digest("other-site"),
+      sibling,
+      other,
+    ]);
+    const bucket: SnapshotBucket = {
+      head: async (key) => (objects.has(key) ? {} : null),
+      get: async () => null,
+      put: async (key, body) => {
+        if (typeof body !== "string") await eraseSnapshots(bucket, "org", account, [legacy]);
+        objects.add(key);
+        return { etag: "v1" };
+      },
+      delete: async (keys) => {
+        for (const key of [keys].flat()) objects.delete(key);
+      },
+      list: async ({ prefix, limit }) => ({
+        objects: [...objects]
+          .filter((key) => key.startsWith(prefix))
+          .slice(0, limit)
+          .map((key) => ({ key })),
+      }),
+    };
+    const upload = () =>
+      snapshotRequest(
+        bucket,
+        new Request("https://storage.invalid/", {
+          method: "PUT",
+          body: new Uint8Array(28),
+          headers: { "content-length": "28", "x-snapshot-version": "absent" },
+        }),
+        "org",
+        account,
+        legacy,
+      );
+    expect((await upload()).status).toBe(410);
+    expect((await upload()).status).toBe(410);
+    expect([...objects].filter((key) => key.startsWith("org/"))).toEqual([sibling]);
+    await eraseSnapshots(bucket, "org");
+    expect(objects.has(sibling)).toBe(false);
+    expect(objects.has(other)).toBe(true);
+    expect(
+      (
+        await snapshotRequest(
+          bucket,
+          new Request("https://storage.invalid/"),
+          "org",
+          digest("fresh"),
+        )
+      ).status,
+    ).toBe(410);
+  }),
+);
+
+it.effect("reassembles fragmented video packets and bounds allocations", () =>
+  Effect.sync(() => {
+    const seen: number[][] = [];
+    const read = packets((kind, data) => seen.push([kind, ...data]));
+    read(Uint8Array.of(1, 0, 0));
+    read(Uint8Array.of(0, 2, 7));
+    read(Uint8Array.of(8, 2, 0, 0, 0, 1, 9));
+    expect(seen).toEqual([
+      [1, 7, 8],
+      [2, 9],
+    ]);
+    expect(() => read(Uint8Array.of(1, 0, 64, 0, 1))).toThrow("Invalid video packet");
+  }),
+);
+
+it.effect("reduces video bitrate under pressure and recovers within the viewport budget", () =>
+  Effect.sync(() => {
+    const changes: number[] = [];
+    const rate = adaptiveRate(videoBudget(2560, 1440), (next) => changes.push(next));
+    rate.sample(50, false, true);
+    rate.sample(260, false, true);
+    expect(changes).toEqual([12_902_400]);
+    rate.sample(50, true, true);
+    expect(changes.at(-1)).toBe(9_031_680);
+    rate.sample(51, false, false);
+    expect(changes).toHaveLength(2);
+    rate.resize(videoBudget(1280, 720));
+    expect(changes.at(-1)).toBe(3_920_000);
+    for (let i = 0; i < 20; i++) rate.sample(50, false, true);
+    expect(changes.at(-1)).toBe(8_000_000);
+    for (let i = 0; i < 20; i++) rate.sample(500, true, true);
+    expect(changes.at(-1)).toBe(1_500_000);
+  }),
+);
+
+it.effect("keeps a 4K video viewport and bounds larger displays without stretching", () =>
+  Effect.sync(() => {
+    expect(viewport(3840, 2160, true)).toEqual({ width: 3840, height: 2160 });
+    expect(viewport(5120, 2880, true)).toEqual({ width: 3840, height: 2160 });
+    expect(viewport(2560, 1440, true)).toEqual({ width: 2560, height: 1440 });
+    expect(viewport(3840, 2160)).toEqual({ width: 1920, height: 1080 });
+    const tall = viewport(3840, 2880, true);
+    expect(tall.width / tall.height).toBeCloseTo(4 / 3, 2);
+    expect(tall.width * tall.height).toBeLessThanOrEqual(3840 * 2160);
   }),
 );

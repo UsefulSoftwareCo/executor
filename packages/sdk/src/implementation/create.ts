@@ -24,6 +24,7 @@ import { makeAccountConnections } from "./account-connections.ts";
 import { makeAccounts, storedAccountMetadata } from "./accounts.ts";
 import { makeAccountHealth } from "./account-health.ts";
 import { makeApps } from "./apps.ts";
+import { browserErasures } from "./browser-erasure.ts";
 import { makeOwners } from "./owners.ts";
 import { makeSchedules } from "./schedules.ts";
 import { makeTools } from "./tools.ts";
@@ -45,6 +46,11 @@ export const createExecutor = (
     const credentials =
       options.credentials ?? (yield* aesGcmCredentials(options.secret, globalThis.crypto));
     const db = database(options.database);
+    const erasures = browserErasures(db, options.managedBrowser);
+    const cleanDeleted = (id: string) =>
+      options.database.reactivity.inTransaction.pipe(
+        Effect.flatMap((inside) => (inside ? Effect.void : erasures.attempt(id))),
+      );
     const blobs = withTracedPuts(options.blobs);
     const sources = gitSourceStorage(options.git);
     const origin = options.origin ?? hostedExecutorOrigin;
@@ -198,10 +204,20 @@ export const createExecutor = (
             ),
           ),
         );
+    const owners = makeOwners(db, oauth.revokeGrant, options.ownerRevocationBudget);
     return {
       [WebhookSourceHost]: {
         tick: (limit) =>
-          webhookSources.tick(limit).pipe(Effect.tap(() => webhooks.renewWatchers(limit))),
+          webhookSources.tick(limit).pipe(
+            Effect.tap(() => webhooks.renewWatchers(limit)),
+            Effect.tap(() =>
+              options.background
+                ? options
+                    .background(erasures.retry)
+                    .pipe(Effect.flatMap((started) => (started ? Effect.void : erasures.retry)))
+                : erasures.retry,
+            ),
+          ),
       },
       [WorkflowHost]: workflows.host,
       [RepositoryHost]: {
@@ -236,6 +252,8 @@ export const createExecutor = (
       schedules: schedules.operations,
       accounts: {
         ...accountOperations,
+        remove: (input) =>
+          accountOperations.remove(input).pipe(Effect.tap(() => cleanDeleted(input.account))),
         ...accountHealth,
         revocation: (input) =>
           storedAccountMetadata(db, input.account, input.owner).pipe(
@@ -283,7 +301,10 @@ export const createExecutor = (
         activate: (input) => apps.activate(input).pipe(Effect.tap((app) => activated(app.id))),
         checkCredentials,
       },
-      owners: makeOwners(db, oauth.revokeGrant, options.ownerRevocationBudget),
+      owners: {
+        ...owners,
+        remove: (input) => owners.remove(input).pipe(Effect.tap(() => cleanDeleted(input.owner))),
+      },
       publications: catalog.publications,
       registry: catalog.registry,
       skills: makeSkills(db, runtime, crypto, declarations, blobs),

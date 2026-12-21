@@ -1,17 +1,19 @@
+import { focusWindow } from "./partitions.ts";
 import { deliverActivity, registration, type WatcherTarget } from "./watcher-delivery.ts";
 import { startWatcher, watcherSources } from "./watchers.ts";
 import type { ServerResponse } from "node:http";
 import { tabAudio } from "./audio.ts";
-import { liveStream } from "./stream.ts";
+import { liveStream, videoBudget } from "./stream.ts";
 import { inspect, inspections } from "./inspection.ts";
 import { primitive } from "./primitives.ts";
 import { stepActions, observe, requestJson, RequestDeadlineExceeded } from "./network.ts";
 import { interactive, viewport } from "./interactive.ts";
 import { randomUUID } from "node:crypto";
 import type { BrowserContext, Page } from "playwright";
-import type { createRuntime } from "./runtime.ts";
+import { captureTab, type TabCapture } from "./tab-capture.ts";
+import { NativeWindowUnavailable, viewerExtension, type createRuntime } from "./runtime.ts";
 import { digest, type snapshots } from "./state.ts";
-import { allowsOrigin, toolOrigins, type Grant } from "./policy.ts";
+import { allowsOrigin, profileDescriptor, toolOrigins, type Grant } from "./policy.ts";
 
 interface Active {
   context: BrowserContext;
@@ -25,10 +27,12 @@ interface Active {
     id: string;
     expires: number;
     origin: string;
+    nativeOwner?: string;
     viewer?: {
       owner: string;
       deadline: number;
       audio: Awaited<ReturnType<typeof tabAudio>>;
+      generation?: symbol;
       stream?: ReturnType<typeof liveStream>;
       controller: Awaited<ReturnType<typeof interactive>>;
     };
@@ -77,6 +81,7 @@ export const sessions = (
     watcherTarget?: WatcherTarget;
     turn?: import("./turn.ts").TurnEndpoint;
     localPeer?: boolean;
+    nativeWindow?: boolean;
     organization: string;
     maxContexts: number;
     tabMs: number;
@@ -112,12 +117,17 @@ export const sessions = (
     if (entry?.tab?.viewer) await entry.tab.viewer.controller.close().catch(() => undefined);
     if (entry) await runtime.release(key, save);
   };
+  const checkpoints = new Map<string, Promise<void>>();
   const retire = async (key: string, entry: Active, drain = false) => {
     busy.add(key);
     try {
       await discard(
         key,
-        drain || !!entry.tab?.reuse?.idle || !!entry.tab?.viewer || !!entry.tab?.watcher,
+        drain ||
+          !!entry.tab?.reuse?.idle ||
+          !!entry.tab?.nativeOwner ||
+          !!entry.tab?.viewer ||
+          !!entry.tab?.watcher,
       );
     } finally {
       busy.delete(key);
@@ -126,7 +136,7 @@ export const sessions = (
   const reaper = setInterval(
     () => {
       for (const [key, record] of subscriptions) {
-        if (record.expires <= Date.now()) {
+        if (revoked(key) || record.expires <= Date.now()) {
           subscriptions.delete(key);
           continue;
         }
@@ -144,7 +154,11 @@ export const sessions = (
         );
       }
       for (const [key, entry] of active) {
-        if (!busy.has(key) && entry.tab && entry.tab.expires <= Date.now())
+        if (
+          !busy.has(key) &&
+          entry.tab &&
+          (entry.tab.expires <= Date.now() || (entry.tab.nativeOwner && entry.tab.page.isClosed()))
+        )
           void track(retire(key, entry)).catch(() =>
             console.error("Browser profile retirement failed"),
           );
@@ -154,20 +168,15 @@ export const sessions = (
   );
   reaper.unref();
 
-  const profileKey = (grant: Grant) =>
-    digest(
-      JSON.stringify([
-        options.organization,
-        grant.app,
-        grant.identity,
-        [...grant.origins].sort(),
-        ...(grant.imageOrigins?.length ? [[...grant.imageOrigins].sort()] : []),
-        ...(grant.watchers ? ["watchers"] : []),
-        ...(grant.declared ? [grant.startUrl, grant.realtime] : []),
-        ...(grant.declared && grant.web ? ["web"] : []),
-        ...(grant.viewerUser ? [grant.viewerUser] : []),
-      ]),
-    );
+  const profileKey = (grant: Grant) => {
+    const id = digest(profileDescriptor(options.organization, grant));
+    const account = grant.identity.startsWith("profile:")
+      ? grant.identity.slice(8)
+      : grant.initialAccount;
+    return account ? digest(account) + "." + id : id;
+  };
+  const erased = new Set<string>();
+  const revoked = (key: string) => stopped || erased.has(key.split(".")[0] ?? "");
   const invoke = async (
     grant: Grant,
     method: string,
@@ -176,7 +185,9 @@ export const sessions = (
     resume = false,
   ) => {
     const key = profileKey(grant);
-    if (stopped || grant.expiresAt <= Date.now()) throw new Error("Unavailable");
+    const checkpoint = checkpoints.get(key);
+    if (checkpoint) await checkpoint;
+    if (revoked(key) || grant.expiresAt <= Date.now()) throw new Error("Unavailable");
     if (busy.has(key)) throw new ProfileBusy("Unavailable");
     if (args.identity !== "managed" || args.target !== "headless") throw new Error("Invalid scope");
     if (
@@ -190,7 +201,7 @@ export const sessions = (
     try {
       let entry = active.get(key);
       if (entry?.context.isClosed() || entry?.tab?.page.isClosed()) {
-        await discard(key);
+        await discard(key, !!entry.tab?.nativeOwner);
         entry = undefined;
       }
       const subscribing = method === "browser_subscribe" && !owner;
@@ -326,6 +337,12 @@ export const sessions = (
         }
         const existing = entry?.tab;
         if (existing) {
+          if (existing.nativeOwner) {
+            if (owner !== existing.nativeOwner || existing.expires <= Date.now())
+              throw new ProfileBusy("Denied");
+            await focusWindow(existing.page);
+            return { ...metadata, tabId: "", native: true };
+          }
           const viewer = existing.viewer;
           if (!owner || !viewer || viewer.owner !== owner) throw new ProfileBusy("Denied");
           if (viewer.deadline <= Date.now() || existing.expires <= Date.now()) {
@@ -351,36 +368,55 @@ export const sessions = (
         )
           throw new Error("Invalid inspection scope");
         const inspection = approvals.consume(key, args.inspection);
+        let native = !!owner && options.nativeWindow === true && args.native === true;
         if (!entry) {
           const pending = [...busy].filter((id) => !active.has(id)).length;
           if (active.size + pending > options.maxContexts) {
             const victim = [...active].find(([id, item]) => !busy.has(id) && item.tab?.reuse?.idle);
             if (!victim) throw new Error("Capacity");
             await retire(...victim);
-            if (stopped || grant.expiresAt <= Date.now()) throw new Error("Unavailable");
+            if (revoked(key) || grant.expiresAt <= Date.now()) throw new Error("Unavailable");
           }
-          const context = await runtime.open(
-            key,
-            grant.origins,
-            store,
-            grant.realtime === true,
-            grant.imageOrigins,
-          );
+          const acquire = () =>
+            runtime.open(
+              key,
+              grant.origins,
+              store,
+              grant.realtime === true,
+              grant.imageOrigins,
+              grant.watchers === true,
+              native,
+              !!owner && !native,
+            );
+          const context = await acquire().catch((error) => {
+            if (!native || !(error instanceof NativeWindowUnavailable)) throw error;
+            native = false;
+            return acquire();
+          });
+          if (revoked(key)) {
+            await runtime.release(key, false);
+            throw new Error("Deleted profile");
+          }
           entry = { context };
           active.set(key, entry);
         }
         try {
-          const page = await runtime.page(key, grant.declared && grant.web === true);
           const origin = new URL(address).origin;
+          const page = await runtime.page(
+            key,
+            native ? origin : undefined,
+            grant.declared && grant.web === true,
+            !!owner,
+          );
           const watcher = sources ? await startWatcher(page, origin, sources) : undefined;
           const network =
             !owner && args.observeNetwork === true ? observe(page, origin) : undefined;
           const detail = inspection ? await inspect(page, origin, inspection) : undefined;
           const size = viewport(args.width, args.height);
-          const audio = owner ? await tabAudio(page) : undefined;
-          if (owner) await page.setViewportSize(size);
+          const audio = owner && !native ? await tabAudio(page) : undefined;
+          if (owner && !native) await page.setViewportSize(size);
           const response = await page.goto(address, {
-            waitUntil: "domcontentloaded",
+            waitUntil: owner ? "commit" : "domcontentloaded",
             timeout: 15000,
           });
           if (
@@ -408,6 +444,7 @@ export const sessions = (
                   controller: interactive(page, size),
                 }
               : undefined;
+          if (revoked(key)) throw new Error("Deleted profile");
           entry.tab = {
             page,
             ...(reuseKey
@@ -422,12 +459,27 @@ export const sessions = (
               : {}),
             ...(watcher ? { watcher } : {}),
             ...(viewer ? { viewer } : {}),
+            ...(native && owner ? { nativeOwner: owner } : {}),
             id,
             origin,
             ...(network ? { network } : {}),
             ...(detail ? { detail } : {}),
             expires,
           };
+          if (native) {
+            entry.tab.expires = Math.min(Date.now() + 1800000, grant.expiresAt);
+            const current = entry;
+            page.once("close", () => {
+              if (!stopped && !busy.has(key) && active.get(key) === current) {
+                const saving = track(retire(key, current, true)).finally(() =>
+                  checkpoints.delete(key),
+                );
+                checkpoints.set(key, saving);
+                void saving.catch(() => console.error("Browser window checkpoint failed"));
+              }
+            });
+            return { ...metadata, tabId: "", native: true };
+          }
           if (hook && watcher && target) {
             const tab = entry.tab;
             tab.delivery = deliverActivity(
@@ -436,7 +488,7 @@ export const sessions = (
               hook,
               watcher,
               () =>
-                !stopped &&
+                !revoked(key) &&
                 active.get(key)?.tab === tab &&
                 subscriptions.get(key)?.id === hook.subscription &&
                 tab.expires > Date.now() &&
@@ -464,6 +516,7 @@ export const sessions = (
         !entry ||
         !tab ||
         tab.watcher ||
+        tab.nativeOwner ||
         tab.reuse?.idle ||
         tab.viewer?.owner !== owner ||
         tab.id !== args.tabId ||
@@ -507,7 +560,7 @@ export const sessions = (
         tab.expires = Math.min(tab.viewer.deadline, Date.now() + options.tabMs);
         if (method === "signal") {
           if (!tab.viewer.stream) throw new ViewerEnded("Unknown stream");
-          tab.viewer.stream.signal(args.answer);
+          await tab.viewer.stream.signal(args.answer);
           return { ...metadata, tabId };
         }
         if (method === "frame" || method === "stream") {
@@ -644,6 +697,7 @@ export const sessions = (
             target: "headless",
             url: grant.startUrl,
             tabId: args.session,
+            native: args.native === true,
             event: args.event,
             answer: args.answer,
             width: args.width,
@@ -672,24 +726,93 @@ export const sessions = (
           response.destroyed
         )
           throw new ViewerEnded("Unknown tab");
+        const generation = Symbol();
+        viewer.generation = generation;
+        const controller = viewer.controller;
         const valid = () =>
-          !stopped &&
+          viewer.generation === generation &&
+          controller === viewer.controller &&
+          !revoked(key) &&
           active.get(key)?.tab === tab &&
           tab.id === args.session &&
           !tab.page.isClosed() &&
           tab.expires > Date.now() &&
           !!allowed(tab.page.url(), viewerOrigins(grant, tab.origin));
-        viewer.stream = liveStream(
+        const extension = viewerExtension(tab.page);
+        const offered = args.codecs;
+        const codecs = ["avc1.42E033", "avc1.42E028", "vp8"].filter(
+          (codec) => Array.isArray(offered) && offered.includes(codec),
+        );
+        let stream: ReturnType<typeof liveStream> | undefined;
+        let capture: TabCapture | undefined;
+        let initialRate: number | undefined;
+        // Chromium's tab-capture autoscaler can double the layout viewport of an
+        // out-of-process frame without growing its owner. Use screencast instead.
+        const hasCrossOriginFrame = () => {
+          const main = tab.page.mainFrame();
+          const origin = URL.parse(main.url())?.origin;
+          return tab.page.frames().some((frame) => {
+            if (frame === main) return false;
+            const url = URL.parse(frame.url());
+            return url?.protocol === "https:" && url.origin !== origin;
+          });
+        };
+        if (extension && codecs.length && !hasCrossOriginFrame()) {
+          const pixels = await controller.density(
+            args.pixelRatio,
+            viewport(args.width, args.height, true),
+          );
+          initialRate = videoBudget(pixels.width, pixels.height);
+          const starting = captureTab(tab.page, extension, {
+            ...pixels,
+            codecs,
+            bitrate: initialRate,
+            video: (chunk) => (capture ? (stream?.video(chunk) ?? false) : true),
+            audio: (pcm) => {
+              if (capture) stream?.sound(pcm);
+            },
+          });
+          try {
+            capture = await bounded(starting, 3000);
+          } catch {
+            void starting.then((late) => late.close()).catch(() => undefined);
+          }
+        }
+        if (!capture && valid()) await controller.density(1, viewport(args.width, args.height));
+        if (!valid() || response.destroyed) {
+          await capture?.close();
+          throw new ViewerEnded("Unknown tab");
+        }
+        stream = liveStream(
           response,
           viewer.controller,
           viewer.audio,
           valid,
           (event) => this.view(grant, owner, "input", { session: args.session, event }),
           args.rtc === true ? (options.turn ?? options.localPeer ?? false) : false,
+          capture,
+          args.lossless === true,
+          args.adaptive === true ? initialRate : undefined,
         );
+        viewer.stream = stream;
+        if (capture) {
+          // The viewer reconnects without video codecs when a stream ends. Keep
+          // the tab and profile alive, including frames added after sign-in starts.
+          const video = capture;
+          const fallback = () => {
+            if (valid() && hasCrossOriginFrame()) stream?.close();
+          };
+          const detach = () => tab.page.off("framenavigated", fallback);
+          tab.page.on("framenavigated", fallback);
+          void video.closed.then(detach, detach);
+          fallback();
+        }
         return {};
       }
-      if (action === "open") return { session: result.tabId, origin };
+      if (action === "open")
+        return "native" in result && result.native
+          ? { native: true, origin }
+          : { session: result.tabId, origin };
       if ("image" in result)
         return {
           image: result.image,
@@ -698,6 +821,20 @@ export const sessions = (
           url: result.url,
         };
       return {};
+    },
+    async erase(account?: string, legacy: readonly string[] = []) {
+      const prefix = account && digest(account);
+      if (prefix) {
+        erased.add(prefix);
+        for (const key of legacy) erased.add(key);
+      } else stopped = true;
+      const matches = (key: string) =>
+        !prefix || key.startsWith(prefix + ".") || legacy.includes(key);
+      for (const key of subscriptions.keys()) if (matches(key)) subscriptions.delete(key);
+      await store.erase(prefix, legacy);
+      await runtime.forget(matches);
+      for (const key of active.keys()) if (matches(key)) await discard(key);
+      for (const key of subscriptions.keys()) if (matches(key)) subscriptions.delete(key);
     },
     async close() {
       clearInterval(reaper);

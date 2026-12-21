@@ -301,6 +301,10 @@ export interface HostApi {
 export interface ExecutorInputs {
   /** Executor tables, app data and the catalog live here. Migrated by the host before use. */
   readonly database: ExecutorDatabase;
+  /** Trusted host connection for deleting browser credentials after permanent removal. */
+  readonly managedBrowser?:
+    | import("../implementation/managed-browser.ts").ManagedBrowser
+    | undefined;
   /** Public origin: the address of a stored catalog, and of webhook callbacks by default. */
   readonly origin?: string;
   /**

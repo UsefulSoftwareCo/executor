@@ -181,3 +181,41 @@ export const declaredGrant = (tenant: Tenant, app: string, site: string): Grant 
     expiresAt: Date.now() + 31 * 60_000,
   };
 };
+
+export const profileDescriptor = (organization: string, grant: Grant) =>
+  JSON.stringify([
+    organization,
+    grant.app,
+    grant.identity,
+    [...grant.origins].sort(),
+    ...(grant.imageOrigins?.length ? [[...grant.imageOrigins].sort()] : []),
+    ...(grant.watchers ? ["watchers"] : []),
+    ...(grant.declared ? [grant.startUrl, grant.realtime] : []),
+    ...(grant.declared && grant.web ? ["web"] : []),
+    ...(grant.viewerUser ? [grant.viewerUser] : []),
+  ]);
+
+export const Erasure = Schema.Union([
+  Schema.Struct({ scope: Schema.Literal("organization") }),
+  Schema.Struct({
+    scope: Schema.Literal("account"),
+    account: Schema.String.check(Schema.makeFilter(accountId)),
+    apps: Schema.Array(Id),
+    site: Schema.optionalKey(Schema.String),
+  }),
+]);
+export type Erasure = typeof Erasure.Type;
+
+export const legacyProfiles = (tenant: Tenant, request: Extract<Erasure, { scope: "account" }>) => {
+  const sites: Grant[] = tenant.grants.filter((g) => g.sharedProfiles);
+  if (request.site && tenant.automatic) {
+    for (const app of request.apps) {
+      if (/^app_[a-zA-Z0-9_-]{1,124}$/u.test(app) && !tenant.grants.some((g) => g.app === app))
+        sites.push(declaredGrant(tenant, app, request.site));
+    }
+  }
+  return sites.flatMap((site) => {
+    const grant = profileGrant(site, request.account);
+    return grant ? [profileDescriptor(tenant.organization, grant)] : [];
+  });
+};

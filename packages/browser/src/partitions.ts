@@ -31,6 +31,9 @@ const Cookies = Schema.Struct({
   ),
 });
 
+const windowsByPage = new WeakMap<Page, () => Promise<void>>();
+export const focusWindow = (page: Page) => windowsByPage.get(page)?.() ?? page.bringToFront();
+
 export type PartitionDriver = Awaited<ReturnType<typeof partitionDriver>>;
 
 export const partitionName = (id: string) => digest(id).slice(0, 12).toUpperCase();
@@ -85,10 +88,15 @@ export const partitionDriver = async (root: BrowserContext, profile: string, ids
     }
     return { contextId, path };
   };
-  const page = async (contextId: string): Promise<Page> => {
+  const page = async (contextId: string, native = false): Promise<Page> => {
     const pending = root.waitForEvent("page", { timeout: 5000 }).catch(() => undefined);
     const { targetId } = Schema.decodeUnknownSync(Target)(
-      await send("Executor.createTab", { sessionId, contextId, url: "about:blank" }),
+      await send("Executor.createTab", {
+        sessionId,
+        contextId,
+        url: "about:blank",
+        ...(native ? { muted: false } : {}),
+      }),
     );
     const candidate = await pending;
     try {
@@ -105,6 +113,10 @@ export const partitionDriver = async (root: BrowserContext, profile: string, ids
         candidate.url() !== "about:blank"
       )
         throw new Error("Unexpected browser partition");
+      if (native && features.includes("viewer"))
+        windowsByPage.set(candidate, async () => {
+          await send("Executor.presentTab", { targetId, contextId, title: "Executor Browse" });
+        });
       return candidate;
     } catch (error) {
       await cdp.send("Target.closeTarget", { targetId }).catch(() => undefined);
@@ -128,7 +140,7 @@ export const partitionDriver = async (root: BrowserContext, profile: string, ids
         sameSite: sameSite === "Unspecified" ? "Lax" : sameSite,
       }));
   };
-  return { create, page, cookies };
+  return { create, page, cookies, viewer: features.includes("viewer") };
 };
 
 // external: Linux Browse 0.2.7 exposes persistent tabs only through its original internal shell.
@@ -215,5 +227,5 @@ const linuxDriver = async (
       await blank.close();
     }
   };
-  return { create, page, cookies };
+  return { create, page, cookies, viewer: false };
 };

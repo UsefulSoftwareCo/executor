@@ -89,11 +89,15 @@ const forward = async (
     await response.body?.cancel();
     return HttpServerResponse.empty({ status: response.status, headers });
   }
-  if (action === "stream" && response.headers.get("content-type") === "application/x-ndjson")
+  const media = response.headers.get("content-type");
+  if (
+    action === "stream" &&
+    (media === "application/x-ndjson" || media === "application/vnd.executor.video")
+  )
     return HttpServerResponse.fromWeb(
       new Response(response.body, {
         headers: {
-          "content-type": "application/x-ndjson",
+          "content-type": media,
           "cache-control": "no-store, no-transform",
           "x-content-type-options": "nosniff",
         },

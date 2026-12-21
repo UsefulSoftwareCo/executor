@@ -11,7 +11,11 @@ function BrowserRoute() {
   const { appId } = Route.useParams();
   return (
     <AuthenticationGate>
-      <ManagedBrowser key={appId} endpoint={`/api/managed-browser/${encodeURIComponent(appId)}`} />
+      <ManagedBrowser
+        allowNativeWindow
+        key={appId}
+        endpoint={`/api/managed-browser/${encodeURIComponent(appId)}`}
+      />
     </AuthenticationGate>
   );
 }

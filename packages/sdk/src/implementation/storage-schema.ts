@@ -713,3 +713,14 @@ export const version4019Tables = {
 
 export const version4019ScopedRunKeyIndex =
   "CREATE UNIQUE INDEX IF NOT EXISTS executor_workflow_runs_scope_key ON executor_workflow_runs (app, COALESCE(actor, ''), scope, start_key)";
+
+export const version4021Tables = {
+  ...version4019Tables,
+  browserErasures: table("executor_browser_erasures", {
+    id: idColumn("id", Schema.String, { type: "varchar(255)" }),
+    owner: column("owner", OwnerId, { type: "varchar(255)" }),
+    site: column("site", Schema.NullOr(Schema.String)),
+    apps: column("apps", Schema.Json),
+    retryAt: column("retry_at", Schema.Date),
+  }),
+};

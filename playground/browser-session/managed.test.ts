@@ -1,3 +1,7 @@
+import {
+  packets,
+  videoType,
+} from "../../packages/ui/src/implementation/dashboard/browser-video.ts";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { on, once } from "node:events";
@@ -335,10 +339,14 @@ const run = async () => {
     pool = start();
     const again = await open(secondProfile);
     expect(await read(again, secondProfile)).toEqual(["", "second"]);
-    const restored = await open();
-    expect(await read(restored)).toEqual(["probe=" + marker, marker]);
+    const restored = await open(first);
+    expect(await read(restored, first)).toEqual(["probe=" + marker, marker]);
+    await pool.erase("acc_first");
+    await expect(read(restored, first)).rejects.toThrow();
+    expect(await read(again, secondProfile)).toEqual(["", "second"]);
     await pool.close();
     pool = start();
+    await expect(open(first)).rejects.toThrow();
     await writeFile(join(root, id), encrypted.subarray(1));
     await expect(open()).rejects.toThrow();
   } finally {
@@ -376,7 +384,10 @@ const exercisePrimitives = async () => {
   const runtime = createRuntime(options);
   let closePage: (() => Promise<void>) | undefined;
   const fixture = `<!doctype html><title>Tools</title>
-    <input type="password" value="not-in-the-snapshot">
+    <label for="pwd" id="password-label"><span>Sign in</span></label>
+    <input id="pwd" type="password" value="not-in-the-snapshot">
+    <label id="code-label">Code<input autocomplete="one-time-code"></label>
+    <input id="payment" autocomplete="cc-number">
     <input id="query" type="search"><input id="secret" name="token">
     <input id="upload" type="file">
     <select id="choices"><option value="one">One</option><option value="two">Two</option></select>
@@ -470,6 +481,19 @@ const exercisePrimitives = async () => {
     const snapshot = JSON.stringify(await act("snapshot"));
     expect(snapshot).toContain("Go");
     expect(snapshot).not.toContain("not-in-the-snapshot");
+    for (const selector of ["#password-label", "#password-label span", "#code-label", "#payment"]) {
+      expect(
+        await act("steps", { steps: [{ action: "fill", selector, text: "refused" }] }),
+      ).toEqual({ failed: 0, refused: true });
+    }
+    expect(
+      await pool.invoke(grant, "browser_eval", {
+        ...scope,
+        tabId,
+        expression:
+          'Array.from(document.querySelectorAll("#pwd,#code-label input,#payment"), input => input.value)',
+      }),
+    ).toMatchObject({ value: ["not-in-the-snapshot", "", ""] });
     expect(await act("screenshot")).toMatchObject({
       mimeType: "image/jpeg",
       base64: expect.stringMatching(/^\/9j/u),
@@ -866,6 +890,32 @@ const exerciseOrganizations = async () => {
         host = await start();
       }
     }
+    const erase = (organization: string, secret: string, body: object) =>
+      fetch(new URL("/erase", host.settings.url), {
+        method: "POST",
+        headers: { "x-executor-browser-secret": secret, "x-executor-organization": organization },
+        body: JSON.stringify(body),
+      });
+    const account = {
+      scope: "account",
+      account: "acc_same",
+      site: "Browse " + url + " standard",
+      apps: ["app_same"],
+    };
+    expect((await erase("org_one", token, account)).status).toBe(401);
+    await invoke("org_one", "open_tab", { url });
+    expect((await erase("org_one", host.settings.secret, account)).status).toBe(204);
+    await host.close();
+    host = await start();
+    await expect(invoke("org_one", "open_tab", { url })).rejects.toThrow();
+    const { tabId } = await invoke("org_two", "open_tab", { url });
+    expect(
+      (await invoke("org_two", "eval", { tabId, expression: 'localStorage.getItem("org")' })).value,
+    ).toBe("org_two");
+    expect((await erase("org_two", host.settings.secret, { scope: "organization" })).status).toBe(
+      204,
+    );
+    await expect(invoke("org_two", "open_tab", { url })).rejects.toThrow();
   } finally {
     await host.close();
     await rm(stateDirectory, { recursive: true, force: true });
@@ -876,7 +926,7 @@ it.effect("isolates identical profile IDs across self-host organizations after r
   Effect.promise(exerciseOrganizations),
 );
 
-const exerciseStream = async () => {
+const exerciseStream = async (video = false) => {
   const executablePath = process.env.EXECUTOR_BROWSE_BIN;
   if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN");
   const profileRoot = await mkdtemp(join(tmpdir(), "executor-viewer-stream-"));
@@ -894,6 +944,14 @@ const exerciseStream = async () => {
     maxContexts: 2,
     tabMs: 30000,
   };
+  let rowRendered!: () => void;
+  const rendered = new Promise<void>((resolve) => {
+    rowRendered = resolve;
+  });
+  let finishLoading!: () => void;
+  const deferred = new Promise<void>((resolve) => {
+    finishLoading = resolve;
+  });
   const runtime = createRuntime(settings);
   const pool = sessions(
     {
@@ -904,10 +962,23 @@ const exerciseStream = async () => {
           route.fulfill({
             contentType: "text/html",
             body: `
-      <button style="height:300px;width:400px" onclick="tone()">Play</button>
+      <div id="list" style="height:300px;width:400px;overflow:auto">
+        <div style="height:3000px"></div>
+      </div>
+      <script defer src="/deferred.js"></script>
       <script>
+      const list=document.getElementById("list");
+      list.onscroll=()=>{
+        const top=Math.floor(list.scrollTop/100)*100;
+        if(top!==900)return;
+        list.firstElementChild.innerHTML='<button style="margin-top:900px;width:300px;height:90px" onclick="tone()">Play</button>';
+        fetch("/rendered");
+      };
       let hue=0;
-      setInterval(()=>document.body.style.background="hsl("+(hue++*7%360)+" 100% 50%)",40);
+      const animate=setInterval(()=>{
+        document.body.style.background="hsl("+(hue++*7%360)+" 100% 50%)";
+        if(hue===40)clearInterval(animate);
+      },40);
       function tone(){
         const ctx=new AudioContext();
         const oscillator=ctx.createOscillator();
@@ -918,6 +989,14 @@ const exerciseStream = async () => {
       </script>`,
           }),
         );
+        await context.route("https://stream.example/rendered", (route) => {
+          rowRendered();
+          return route.fulfill({ status: 204 });
+        });
+        await context.route("https://stream.example/deferred.js", async (route) => {
+          await deferred;
+          await route.fulfill({ contentType: "application/javascript", body: "" });
+        });
         return context;
       },
     },
@@ -947,11 +1026,26 @@ const exerciseStream = async () => {
       });
     const { session } = await (await post("open")).json();
     expect((await post("stream", { session }, "2")).status).toBe(410);
-    const stream = await post("stream", { session, rtc: false });
-    expect(stream.headers.get("content-type")).toBe("application/x-ndjson");
+    const stream = await post("stream", {
+      session,
+      rtc: false,
+      adaptive: video,
+      lossless: video,
+      pixelRatio: 2,
+      codecs: video ? ["vp8"] : [],
+    });
+    expect(stream.headers.get("content-type")).toBe(video ? videoType : "application/x-ndjson");
     const body = stream.body;
     if (!body) throw new Error("Missing media stream");
     expect((await post("signal", { session }, "2")).status).toBe(410);
+    if (!video) {
+      const first = await (await post("frame", { session })).json();
+      expect(first.image).toMatch(/^\/9j\//u);
+    }
+    finishLoading();
+    const event = { type: "scroll", x: 50, y: 50, deltaX: 0, deltaY: 900 };
+    expect((await post("input", { session, event })).status).toBe(200);
+    await rendered;
     expect((await post("input", { session, event: { type: "click", x: 50, y: 50 } })).status).toBe(
       200,
     );
@@ -959,24 +1053,70 @@ const exerciseStream = async () => {
     let buffer = "";
     let frames = 0;
     let sound = false;
+    let streamId: string | undefined;
+    let requested = false;
+    let resized = false;
+    let detailed = false;
     let replacement: string | undefined;
+    const decode = packets((kind, data) => {
+      if (kind === 0) {
+        const control = JSON.parse(decoder.decode(data));
+        if (control.streamId) streamId = control.streamId;
+        if (control.audio && Buffer.from(control.audio, "base64").some((x) => x !== 0))
+          sound = true;
+      } else if (kind === 3) {
+        const png = new DataView(data.buffer, data.byteOffset, data.byteLength);
+        expect(png.getUint32(0)).toBe(0x89504e47);
+        if (requested && png.getUint32(16) === 2048) {
+          expect(png.getUint32(20)).toBe(1080);
+          resized = true;
+        } else {
+          expect(png.getUint32(16)).toBe(1280);
+          expect(png.getUint32(20)).toBe(960);
+          detailed = true;
+        }
+      } else {
+        if (!frames) {
+          expect(kind).toBe(1);
+          // external: VP8 key frames store the coded dimensions in little-endian words.
+          const header = new DataView(data.buffer, data.byteOffset, data.byteLength);
+          expect(header.getUint16(6, true) & 0x3fff).toBe(1280);
+          expect(header.getUint16(8, true) & 0x3fff).toBe(960);
+        }
+        frames++;
+      }
+    });
     await body.pipeTo(
       new WritableStream({
         async write(value) {
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split("\n");
-          buffer = lines.pop() ?? "";
-          for (const line of lines) {
-            const message = JSON.parse(line);
-            if (message.image) frames++;
-            if (message.audio && Buffer.from(message.audio, "base64").some((x) => x !== 0))
-              sound = true;
+          if (video) decode(value);
+          else {
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split("\n");
+            buffer = lines.pop() ?? "";
+            for (const line of lines) {
+              const message = JSON.parse(line);
+              if (message.image) frames++;
+              if (message.audio && Buffer.from(message.audio, "base64").some((x) => x !== 0))
+                sound = true;
+            }
           }
-          if (!replacement && sound && frames >= 4)
+          if (video && detailed && !requested) {
+            expect(streamId).toBeTruthy();
+            requested = true;
+            const answer = { streamId, width: 2048, height: 1080, pixelRatio: 1 };
+            expect((await post("signal", { session, answer }, "2")).status).toBe(410);
+            expect((await post("signal", { session, answer })).status).toBe(200);
+          }
+          if (!replacement && sound && frames >= 4 && (!video || resized))
             replacement = (await (await post("open")).json()).session;
         },
       }),
     );
+    if (video) {
+      expect(detailed).toBe(true);
+      expect(resized).toBe(true);
+    }
     expect(sound).toBe(true);
     expect(frames).toBeGreaterThanOrEqual(4);
     expect(replacement).toBeTruthy();
@@ -984,6 +1124,7 @@ const exerciseStream = async () => {
     expect((await post("signal", { session })).status).toBe(410);
     expect((await post("close", { session: replacement })).status).toBe(200);
   } finally {
+    finishLoading();
     server.close();
     server.closeAllConnections();
     await pool.close();
@@ -991,7 +1132,7 @@ const exerciseStream = async () => {
   }
 };
 it.effect("streams moving frames and tab audio only to the current viewer", () =>
-  Effect.promise(exerciseStream),
+  Effect.promise(() => exerciseStream()),
 );
 
 const exerciseWatchers = async () => {
@@ -1009,7 +1150,7 @@ const exerciseWatchers = async () => {
     executablePath,
     profileRoot,
     organization: "watch",
-    maxContexts: 1,
+    maxContexts: 2,
     tabMs: 120000,
   };
   const tenant = {
@@ -1138,8 +1279,35 @@ const exerciseWatchers = async () => {
     const initial = await receive();
     expect(initial.batch.gap).toBe(true);
     initial.response.writeHead(204).end();
+    const notify = trigger;
+    for (const [account, expected] of [
+      ["acc_b", null],
+      ["acc_c", null],
+      ["acc_b", "acc_b"],
+    ] as const) {
+      const sibling = profileGrant(grant, account);
+      if (!sibling) throw new Error("Missing profile");
+      const { tabId } = await pool.invoke(sibling, "browser_open_tab", {
+        ...scope,
+        url: sibling.startUrl,
+      });
+      const previous = await pool.invoke(sibling, "browser_eval", {
+        ...scope,
+        tabId,
+        expression: 'localStorage.getItem("account")',
+      });
+      expect(previous).toMatchObject({ value: expected });
+      await pool.invoke(sibling, "browser_eval", {
+        ...scope,
+        tabId,
+        expression: 'localStorage.setItem("account", "' + account + '")',
+      });
+      expect(await pool.invoke(sibling, "browser_close_tab", { ...scope, tabId })).toMatchObject({
+        session: "saved",
+      });
+    }
     await subscribe();
-    await trigger();
+    await notify();
     const failed = await receive();
     expect(failed.batch.events.map((event) => event.source).sort()).toEqual([
       "dom",
@@ -1154,7 +1322,7 @@ const exerciseWatchers = async () => {
     expect(await pool.invoke(grant, "browser_observe_snapshot", retry.args)).toHaveProperty(
       "snapshot",
     );
-    await trigger();
+    await notify();
     retry.response.writeHead(204).end();
     const next = await receive();
     expect(next.batch.gap).toBe(false);
@@ -1178,3 +1346,81 @@ const exerciseWatchers = async () => {
 it.effect("watches opted-in profiles, bounds signals and yields to viewers and tools", () =>
   Effect.promise(exerciseWatchers),
 );
+
+it.effect("streams encoded tab video and sound to the current viewer", () =>
+  Effect.promise(() => exerciseStream(true)),
+);
+
+if (process.platform === "darwin")
+  it.effect("hands a native window back to tools on close", () =>
+    Effect.promise(async () => {
+      const executablePath = process.env.EXECUTOR_BROWSE_BIN;
+      if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN");
+      const profileRoot = await mkdtemp(join(tmpdir(), "executor-window-"));
+      const opts = {
+        organization: "test",
+        nativeWindow: true,
+        profileRoot,
+        executablePath,
+        maxContexts: 2,
+        tabMs: 30000,
+      };
+      const grant = {
+        app: "app_window",
+        identity: "profile:acc_window",
+        startUrl: "https://window.example/",
+        origins: ["https://window.example"] as const,
+        tokenHash: digest("test"),
+        expiresAt: Number.MAX_SAFE_INTEGER,
+      };
+      const runtime = createRuntime(opts);
+      let page!: import("playwright").Page;
+
+      const pool = sessions(
+        {
+          ...runtime,
+          async page(...args) {
+            page = await runtime.page(...args);
+            await page.route("https://window.example/**", (r) =>
+              r.fulfill({ contentType: "text/html", body: "<title>Window test</title>" }),
+            );
+            return page;
+          },
+        },
+        snapshots(profileRoot, randomBytes(32).toString("hex")),
+        opts,
+      );
+      const open = () =>
+        pool.invoke(grant, "browser_open_tab", {
+          identity: "managed",
+          target: "headless",
+          url: grant.startUrl,
+        });
+      try {
+        expect(await pool.view(grant, "owner", "open", { native: true })).toMatchObject({
+          native: true,
+        });
+        await expect(open()).rejects.toThrow("Denied");
+        await expect(pool.view(grant, "second", "open", { native: true })).rejects.toThrow(
+          "Denied",
+        );
+        expect(await pool.view(grant, "owner", "open", { native: true })).toMatchObject({
+          native: true,
+        });
+        await page.evaluate(() => {
+          document.cookie = "x=hello";
+          localStorage.test = "saved";
+        });
+        await page.close();
+
+        await open();
+        expect(await page.evaluate(() => [document.cookie, localStorage.test])).toEqual([
+          "x=hello",
+          "saved",
+        ]);
+      } finally {
+        await pool.close();
+        await rm(profileRoot, { recursive: true, force: true });
+      }
+    }),
+  );

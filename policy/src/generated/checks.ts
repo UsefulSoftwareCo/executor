@@ -10,6 +10,7 @@ export const checkIds = [
   "apps-subpath-dependencies",
   "apps-version",
   "auth-security",
+  "browser-core",
   "browser-scripts",
   "cloud-build",
   "conflict-markers",

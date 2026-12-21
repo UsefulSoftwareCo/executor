@@ -14,6 +14,7 @@ import { Provider, ProviderNotFound } from "../contracts/provider.ts";
 import { AccountId, StorageError, type OwnerId, type ProviderId } from "../contracts/shared.ts";
 import { StoredAccount, type Credentials } from "../contracts/storage.ts";
 import { query, transaction, type Query } from "./database.ts";
+import { queueBrowserErasure } from "./browser-erasure.ts";
 import { validateFields } from "./provider.ts";
 
 const fingerprint = (bytes: Uint8Array) =>
@@ -337,6 +338,7 @@ export const makeAccounts = (
               yield* query(() =>
                 tx.deleteMany("accountChecks", { where: (b) => b("account", "=", input.account) }),
               );
+              yield* queueBrowserErasure(tx, row);
               yield* query(() =>
                 tx.deleteMany("accounts", { where: (b) => b("id", "=", input.account) }),
               );

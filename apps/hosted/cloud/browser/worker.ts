@@ -1,7 +1,10 @@
+import { eraseSnapshots, snapshotRequest, type SnapshotBucket } from "./snapshots.ts";
 import { turn } from "./turn.ts";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { Schema } from "effect";
 import {
+  Erasure,
+  legacyProfiles,
   Tenant,
   validateTenant,
   profileGrant,
@@ -24,14 +27,7 @@ interface Environment {
   BROWSER_TURN_SECRET?: string;
   BROWSER_PARTITION_PROXIES?: string;
   BROWSERS: { getByName(name: string): Target };
-  SNAPSHOTS: {
-    get(key: string): Promise<{ body: ReadableStream; etag: string } | null>;
-    put(
-      key: string,
-      body: ReadableStream,
-      options: { onlyIf: { etagMatches: string } | { etagDoesNotMatch: string } },
-    ): Promise<{ etag: string } | null>;
-  };
+  SNAPSHOTS: SnapshotBucket;
 }
 interface State {
   exports: { BrowserEgress(options: { props: { organization: string } }): Target };
@@ -117,8 +113,30 @@ const route = async (request: Request, env: Environment, storageOwner?: string) 
   const token = request.headers
     .get("authorization")
     ?.match(/^Bearer ([A-Za-z0-9_-]{43,128})$/u)?.[1];
+  if (url.pathname === "/erase" && storageOwner === undefined) {
+    const org = request.headers.get("x-executor-organization");
+    if (
+      !org ||
+      !/^[a-zA-Z0-9_-]{1,128}$/u.test(org) ||
+      request.method !== "POST" ||
+      !(await equal(
+        request.headers.get("x-executor-browser-secret") ?? "",
+        env.EXECUTOR_BROWSER_SECRET,
+      ))
+    )
+      return refused();
+    return env.BROWSERS.getByName(org).fetch(
+      new Request("https://internal/erase", {
+        method: "POST",
+        headers: { "x-executor-organization": org },
+        body: request.body,
+      }),
+    );
+  }
   if (!token && url.pathname !== "/viewer") return refused();
-  const match = /^\/state\/([a-zA-Z0-9_-]{1,128})\/([a-f0-9]{64})$/u.exec(url.pathname);
+  const match = /^\/state\/([a-zA-Z0-9_-]{1,128})\/([a-f0-9]{64})(?:\.([a-f0-9]{64}))?$/u.exec(
+    url.pathname,
+  );
   if (match) {
     const org = match[1];
     if (
@@ -128,26 +146,8 @@ const route = async (request: Request, env: Environment, storageOwner?: string) 
       !(await equal(token, await derive(env.BROWSER_SNAPSHOT_KEY, "store:" + org)))
     )
       return refused();
-    const key = org + "/" + match[2];
-    if (request.method === "GET") {
-      const data = await env.SNAPSHOTS.get(key);
-      return data
-        ? new Response(data.body, {
-            headers: { "cache-control": "no-store", "x-snapshot-version": data.etag },
-          })
-        : refused(404);
-    }
-    if (request.method !== "PUT" || !request.body) return refused();
-    const size = Number(request.headers.get("content-length"));
-    if (!Number.isSafeInteger(size) || size < 28 || size > 64 * 1024 * 1024) return refused(413);
-    const expected = request.headers.get("x-snapshot-version");
-    if (!expected) return refused(428);
-    const result = await env.SNAPSHOTS.put(key, request.body, {
-      onlyIf: expected === "absent" ? { etagDoesNotMatch: "*" } : { etagMatches: expected },
-    });
-    return result
-      ? new Response(null, { status: 204, headers: { "x-snapshot-version": result.etag } })
-      : refused(412);
+    if (!match[2]) return refused();
+    return snapshotRequest(env.SNAPSHOTS, request, org, match[2], match[3]);
   }
   if (
     (url.pathname !== "/mcp" && url.pathname !== "/viewer") ||
@@ -363,6 +363,36 @@ export class OrganizationBrowser {
     if (!org) return refused();
     const tenant = await organizationTenant(this.env, org);
     if (!tenant) return refused();
+    if (request.url === "https://internal/erase") {
+      const removal = Schema.decodeUnknownSync(Erasure)(await request.json());
+      const bucket = this.env.SNAPSHOTS;
+      const { container, storage } = this.state;
+      if (removal.scope === "organization") {
+        await storage.put("erased", "1");
+        this.sites.clear();
+        await eraseSnapshots(bucket, org);
+        if (container.running) await container.destroy();
+      } else {
+        const scope = await hash(removal.account);
+        const legacy = await Promise.all(legacyProfiles(tenant, removal).map(hash));
+        await eraseSnapshots(bucket, org, scope, legacy);
+        if (container.running) {
+          const response = await container.getTcpPort(8080).fetch("http://container/erase", {
+            method: "POST",
+            headers: {
+              "x-executor-organization": org,
+              "x-executor-browser-secret": await derive(
+                this.env.BROWSER_SNAPSHOT_KEY,
+                "relay:" + org,
+              ),
+            },
+            body: JSON.stringify(removal),
+          });
+          if (response.status !== 204) return refused(503);
+        }
+      }
+      return refused(204);
+    }
     const site = request.headers.get("x-executor-browser-site");
     if (site) {
       const grant = declaredGrant(tenant, request.headers.get("x-executor-app-id") ?? "", site);
@@ -388,6 +418,7 @@ export class OrganizationBrowser {
       ]),
     );
     const port = await this.state.blockConcurrencyWhile(async () => {
+      if (await storage.get("erased")) return undefined;
       if (container.running && (await storage.get("revision")) !== revision) {
         const drained = await container.getTcpPort(8080).fetch("http://container/drain", {
           method: "POST",
@@ -423,6 +454,7 @@ export class OrganizationBrowser {
       await container.setInactivityTimeout(900000);
       return container.getTcpPort(8080);
     });
+    if (!port) return refused(410);
     const headers = new Headers(request.headers);
     headers.set("x-executor-browser-secret", secret);
     for (let n = 0; n < 60; n++) {

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "When the browser check stops running the recovery tests, a write after deletion goes undetected."
+}

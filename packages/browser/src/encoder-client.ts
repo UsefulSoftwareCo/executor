@@ -7,9 +7,14 @@ export function encoder(
   endpoint?: TurnEndpoint,
   direct = false,
 ) {
-  const child = fork(new URL("./encoder.ts", import.meta.url), [], {
+  const entry = import.meta.url.endsWith(".ts")
+    ? new URL("./encoder.ts", import.meta.url)
+    : process.versions.bun
+      ? "--executor-browser-encoder"
+      : new URL("./encoder.mjs", import.meta.url);
+  const child = fork(entry, [], {
     execArgv: [],
-    serialization: "advanced",
+    serialization: "json",
     stdio: ["ignore", "ignore", "ignore", "ipc"],
     env: {
       PATH: process.env.PATH,

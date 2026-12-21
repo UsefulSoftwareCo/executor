@@ -1,17 +1,33 @@
+import { videoPlayback } from "./browser-video.ts";
+interface ViewSize {
+  width: number;
+  height: number;
+  pixelRatio: number;
+}
 interface Playback {
   origin?: (origin: string) => void;
   video: HTMLVideoElement;
-  signal: (answer?: string | false) => Promise<unknown>;
+  surface?: HTMLCanvasElement | null;
+  displayed?: (width: number, height: number) => void;
+  signal: (
+    answer?:
+      | string
+      | false
+      | (ViewSize & { streamId: string })
+      | { streamId: string; probe: number; overloaded: boolean },
+  ) => Promise<unknown>;
   image: (image: string, width: number, height: number) => void;
 }
 
-export function browserStream({ video, signal, origin, image }: Playback) {
+export function browserStream({ video, signal, origin, image, surface, displayed }: Playback) {
+  let playback: ReturnType<typeof videoPlayback> | undefined;
   let peer: RTCPeerConnection | undefined;
   let channel: RTCDataChannel | undefined;
   let context: AudioContext | undefined;
   let time = 0;
   let unlocked = false;
   let closed = false;
+  let streamId: string | undefined;
   let width = 0;
   let height = 0;
   let deadline: number | undefined;
@@ -97,7 +113,7 @@ export function browserStream({ video, signal, origin, image }: Playback) {
     connection.ontrack = ({ track }) => {
       if (peer !== connection) return;
       remote.addTrack(track);
-      if (relay && track.kind !== "video") return;
+      if (relay && !playback && track.kind !== "video") return;
       video.onplaying = () => {
         if (peer !== connection) return;
         window.clearTimeout(deadline);
@@ -138,6 +154,16 @@ export function browserStream({ video, signal, origin, image }: Playback) {
       width = value.width;
       height = value.height;
     }
+    if ("streamId" in value && typeof value.streamId === "string") {
+      streamId = value.streamId;
+      if ("probe" in value && typeof value.probe === "number") {
+        void signal({
+          streamId,
+          probe: value.probe,
+          overloaded: playback?.overloaded() ?? false,
+        }).catch(() => undefined);
+      }
+    }
     if ("offer" in value && typeof value.offer === "string")
       void connect(value.offer, "ice" in value ? value.ice : undefined).catch(fallback);
     if ("fallback" in value) reset();
@@ -150,11 +176,17 @@ export function browserStream({ video, signal, origin, image }: Playback) {
   const close = () => {
     if (closed) return;
     closed = true;
+    playback?.close();
     reset();
     void context?.close().catch(() => undefined);
   };
   return {
     enableSound,
+    async resize(size: ViewSize) {
+      if (!streamId || closed) return false;
+      await signal({ ...size, streamId });
+      return true;
+    },
     close,
     send(event: unknown) {
       if (channel?.readyState !== "open") return false;
@@ -166,7 +198,7 @@ export function browserStream({ video, signal, origin, image }: Playback) {
         return false;
       }
     },
-    async read(body: ReadableStream<Uint8Array>, abort: AbortSignal) {
+    async read(body: ReadableStream<Uint8Array>, abort: AbortSignal, binary = false) {
       const reader = body.getReader();
       const decoder = new TextDecoder();
       const stop = () => void reader.cancel().catch(() => undefined);
@@ -174,9 +206,25 @@ export function browserStream({ video, signal, origin, image }: Playback) {
       abort.addEventListener("abort", stop, { once: true });
       let buffer = "";
       try {
+        if (binary) {
+          if (!surface || !displayed) throw new Error("No browser video surface");
+          playback = videoPlayback(
+            surface,
+            message,
+            (w, h) => {
+              ready = true;
+              displayed(w, h);
+            },
+            stop,
+          );
+        }
         while (!closed && !abort.aborted) {
           const { done, value } = await reader.read();
           if (done) break;
+          if (playback) {
+            playback.push(value);
+            continue;
+          }
           buffer += decoder.decode(value, { stream: true });
           const lines = buffer.split("\n");
           buffer = lines.pop() ?? "";

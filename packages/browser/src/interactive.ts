@@ -1,7 +1,11 @@
 import { Schema } from "effect";
 import type { CDPSession, Page } from "playwright";
 
-export const viewport = (w: unknown, h: unknown) => {
+// external: H.264 level 5.1 supports 4K, but a 3840 × 2880 frame exceeds its macroblock budget.
+const maxScale = (width: number, height: number) =>
+  Math.min(3840 / width, 2880 / height, Math.sqrt((3840 * 2160) / (width * height)));
+
+export const viewport = (w: unknown, h: unknown, video = false) => {
   if (
     typeof w !== "number" ||
     typeof h !== "number" ||
@@ -11,20 +15,21 @@ export const viewport = (w: unknown, h: unknown) => {
     h < 1
   )
     return { width: 1280, height: 800 };
-  const scale = Math.min(1, 1920 / w, 1440 / h);
+  const scale = Math.min(1, video ? maxScale(w, h) : Math.min(1920 / w, 1440 / h));
+  const round = video ? Math.floor : Math.round;
   return {
-    width: Math.max(240, Math.round(w * scale)),
-    height: Math.max(180, Math.round(h * scale)),
+    width: Math.max(240, round(w * scale)),
+    height: Math.max(180, round(h * scale)),
   };
 };
-const quality = 60;
+const quality = 80;
 const trustMs = 1000;
 const settleMs = 100;
 
 const below = (limit: number) =>
   Schema.Finite.check(Schema.makeFilter((value) => value >= 0 && value < limit));
-const X = below(1920);
-const Y = below(1440);
+const X = below(3840);
+const Y = below(2880);
 const Delta = Schema.Finite.check(Schema.makeFilter((value) => Math.abs(value) <= 4000));
 const Key = Schema.Literals([
   "Enter",
@@ -43,6 +48,16 @@ const Key = Schema.Literals([
   "PageUp",
   "PageDown",
   "ControlOrMeta+a",
+  "ControlOrMeta+z",
+  "ControlOrMeta+Shift+z",
+  "Control+Backspace",
+  "Meta+Backspace",
+  "Shift+ArrowLeft",
+  "Shift+ArrowRight",
+  "Shift+ArrowUp",
+  "Shift+ArrowDown",
+  "Shift+Home",
+  "Shift+End",
 ]);
 const Text = Schema.String.check(Schema.isPattern(/^[^\p{Cc}\p{Cs}]{1,512}$/u));
 const Scroll = Schema.Struct({
@@ -75,9 +90,12 @@ const bounded = async <T>(promise: Promise<T>, ms: number) => {
   }
 };
 
-export const interactive = (page: Page, { width, height } = viewport(undefined, undefined)) => {
+export const interactive = (page: Page, initial = viewport(undefined, undefined)) => {
+  let { width, height } = initial;
   let session: CDPSession | undefined;
+  let scale = 1;
   let subscriber: ((image: string) => void) | undefined;
+  let lastCast: string | undefined;
   let latest: string | undefined;
   let stamp = 0;
   let seq = 0;
@@ -92,6 +110,7 @@ export const interactive = (page: Page, { width, height } = viewport(undefined, 
   const drop = async () => {
     const live = session;
     session = undefined;
+    lastCast = undefined;
     latest = undefined;
     held = [];
     lossy = false;
@@ -118,6 +137,12 @@ export const interactive = (page: Page, { width, height } = viewport(undefined, 
       });
       cdp.on("Page.screencastFrame", ({ data, sessionId }) => {
         if (session !== cdp) return;
+        // external: Capturing a full-size still can cause the compositor to resend the same frame.
+        if (subscriber && !waiter && data === lastCast) {
+          ack([sessionId]);
+          return;
+        }
+        lastCast = data;
         seq++;
         latest = data;
         stamp = Date.now();
@@ -136,6 +161,21 @@ export const interactive = (page: Page, { width, height } = viewport(undefined, 
         if (held.length === 8) ack(held.splice(0));
         held.push(sessionId);
       });
+    } catch {
+      await drop();
+    }
+    if (closed) await drop();
+  };
+
+  const ready = start();
+  ready.catch(() => undefined);
+
+  let casting: Promise<void> | undefined;
+  const startCast = async () => {
+    await ready;
+    const cdp = session;
+    if (!cdp || closed) return;
+    try {
       await cdp.send("Page.startScreencast", {
         format: "jpeg",
         quality,
@@ -143,12 +183,9 @@ export const interactive = (page: Page, { width, height } = viewport(undefined, 
         maxHeight: height,
       });
     } catch {
-      await drop();
+      if (session === cdp) await drop();
     }
-    if (closed) await drop();
   };
-  const ready = start();
-  ready.catch(() => undefined);
 
   const next = () =>
     new Promise<string | undefined>((resolve) => {
@@ -169,6 +206,7 @@ export const interactive = (page: Page, { width, height } = viewport(undefined, 
       caret: "initial",
       timeout: 4000,
     });
+    if (at !== seq && latest) return latest;
     const image = buffer.toString("base64");
     if (session && at === seq) {
       latest = image;
@@ -178,7 +216,7 @@ export const interactive = (page: Page, { width, height } = viewport(undefined, 
   };
 
   const grab = async () => {
-    await ready;
+    await (casting ??= startCast());
     if (closed) throw new Error("Interactive tab closed");
     if (session) {
       const dropped = lossy;
@@ -209,7 +247,21 @@ export const interactive = (page: Page, { width, height } = viewport(undefined, 
       await page.mouse.move(event.x, event.y);
       return page.mouse.wheel(event.deltaX, event.deltaY);
     }
-    if (event.type === "key") return page.keyboard.press(event.key);
+    if (event.type === "key") {
+      // On Linux Chromium has no native Cmd+Backspace binding. Send the
+      // editing command, not Ctrl+Backspace (which deletes just one word).
+      if (event.key === "Meta+Backspace" && session) {
+        const key = { key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8, modifiers: 4 };
+        await session.send("Input.dispatchKeyEvent", {
+          ...key,
+          type: "rawKeyDown",
+          commands: ["DeleteToBeginningOfLine"],
+        });
+        await session.send("Input.dispatchKeyEvent", { ...key, type: "keyUp" });
+        return;
+      }
+      return page.keyboard.press(event.key);
+    }
     return page.keyboard.type(event.text);
   };
 
@@ -222,11 +274,48 @@ export const interactive = (page: Page, { width, height } = viewport(undefined, 
   page.once("close", onClose);
 
   return {
-    width,
-    height,
+    get width() {
+      return width;
+    },
+    get height() {
+      return height;
+    },
     wheel(event: typeof Scroll.Type) {
       if (closed || event.x >= width || event.y >= height || !session) return undefined;
       return bounded(act(event), 8000);
+    },
+    ready,
+    async density(pixelRatio: unknown, size = { width, height }) {
+      await ready;
+      const ratio =
+        typeof pixelRatio === "number" && Number.isFinite(pixelRatio)
+          ? Math.max(1, Math.min(2, pixelRatio, maxScale(size.width, size.height)))
+          : 1;
+      if (session && (scale !== ratio || width !== size.width || height !== size.height)) {
+        // external: CDP keeps input in CSS pixels while the compositor draws at display density.
+        await session.send("Emulation.setDeviceMetricsOverride", {
+          ...size,
+          deviceScaleFactor: ratio,
+          mobile: false,
+        });
+        width = size.width;
+        height = size.height;
+        scale = ratio;
+      }
+      return {
+        width: Math.min(3840, Math.ceil(width * scale)),
+        height: Math.min(2880, Math.ceil(height * scale)),
+      };
+    },
+    preview: shot,
+    async still() {
+      if (!session || closed) return;
+      const { data } = await bounded(
+        session.send("Page.captureScreenshot", { format: "png", fromSurface: true }),
+        2000,
+      );
+      if (data.length > Math.ceil((4 * 1024 * 1024) / 3) * 4) return;
+      return Buffer.from(data, "base64");
     },
     followOrigin(callback: (origin: string) => void) {
       let last: string | undefined;
@@ -242,6 +331,8 @@ export const interactive = (page: Page, { width, height } = viewport(undefined, 
       return () => page.off("framenavigated", changed);
     },
     subscribe(callback: (image: string) => void) {
+      casting ??= startCast();
+      void casting.catch(() => undefined);
       subscriber = callback;
       ack(held);
       held = [];
