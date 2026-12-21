@@ -441,7 +441,6 @@ POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connec
 POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  200 application/json.provider.definition.auth.*|5.type: "oauth2"
 POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  200 application/json.provider.definition.auth.*|5: closed object
 POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  200 application/json.provider.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  200 application/json.provider.definition.browser?.origins: Array<string>
 POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  200 application/json.provider.definition.browser?.url: string
 POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  200 application/json.provider.definition.browser?.watchers: boolean
 POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  200 application/json.provider.definition.browser?: closed object
@@ -728,7 +727,6 @@ POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/conne
 POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/connections  200 application/json.provider.definition.auth.*|5.type: "oauth2"
 POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/connections  200 application/json.provider.definition.auth.*|5: closed object
 POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/connections  200 application/json.provider.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/connections  200 application/json.provider.definition.browser?.origins: Array<string>
 POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/connections  200 application/json.provider.definition.browser?.url: string
 POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/connections  200 application/json.provider.definition.browser?.watchers: boolean
 POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/connections  200 application/json.provider.definition.browser?: closed object

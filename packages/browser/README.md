@@ -70,8 +70,7 @@ To revoke a session at the site itself, sign out there or revoke the device.
 
 ### Allow access to a site
 
-Executor includes the start page's origin. Add only the permissions the site
-needs. Changing the start page or permissions requires a new account link.
+Declare one HTTPS URL. Changing it requires a new account link.
 Renaming the app or provider leaves site access unchanged.
 
 In the embedded local web viewer, a human signing in to a browser
@@ -83,25 +82,10 @@ No public access is granted to watchers, inspections or tools. Local sign-in
 requires a dedicated non-shared proxy. Hosted, native and operator-configured viewers
 continue to enforce their existing navigation policies.
 
-Use one `origins` list for tool resources, APIs, frames, restricted viewer redirects and secure
-WebSockets. List socket hosts as HTTPS origins. Dedicated workers are enabled.
-Popups, service workers, shared workers and site WebRTC remain blocked.
-`watchers` separately opts into [background monitoring](#browser-watchers).
-
-```ts
-const browser = managedBrowserSession({
-  url: "https://login.example.org/",
-  origins: ["https://app.example.org", "https://*.assets.example.org", "https://id.example.net"],
-});
-```
-
-A wildcard matches exactly one host label, not the parent or a public suffix.
-Review each site before linking: these are full browser permissions, not just
-image downloads. The viewer can follow declared sign-in redirects. Tools may
-open the start origin or an explicitly listed exact origin on the same
-registrable site (including private suffix rules). A wildcard or third-party
-sign-in frame does not grant a tool access to that page's DOM.
-
+Tool navigation stays on the declared URL's origin. The host can approve additional
+resource hosts via tenant `resources` entries scoped to an exact app ID and URL:
+`{ "app": "app_example", "url": "https://example.org/", "hosts": ["https://cdn.example.org"] }`.
+Applications cannot grant themselves extra network access.
 ## Building tools with a managed page
 
 Use a separate development app to explore a site. Mount
@@ -415,27 +399,11 @@ Cloud accept up to 47 MiB of native files per profile and 64 MiB per encrypted
 snapshot including encoding overhead. Cloud stores snapshots in R2.
 
 `withPage` returns the handler result even when closing the managed tab fails.
-Managed tools open fresh tabs by default. To reuse a live page across calls, pass
-`reuseKey: "inbox-v1"` beside `account` and `signal` in `withPage`. This is for
-mutually trusted tools on the same profile: the page can continue running
-between calls, including timers, sockets, drafts and in-memory state. Never put
-credentials in the key. Use a new key when incompatible app code ships.
-
-Only successful calls on the exact configured start URL can leave a warm tab.
-The next matching call gets a new handle, not the old call's authority. A
-different key, a viewer, inspection, network observation or a normal fresh call
-retires the idle tab. Idle retention defaults to 60 seconds. Set the app default
-when declaring the site, or pass `keepAliveMs` beside `reuseKey` on a call to
-override it. Use whole milliseconds from 0 (fresh tab) to 900000 (15 minutes).
-Setting a timeout alone does not enable reuse.
-
-```ts
-const browser = managedBrowserSession({
-  url: "https://example.com/",
-  keepAliveMs: 15 * 60_000,
-});
-```
-
+Successful managed calls retain the tab automatically for up to 15 minutes.
+Calls on the same profile get new handles. The configured URL resumes the live
+app after same-origin redirects; explicit deep links navigate the existing tab.
+Viewer, inspection, network observation and watcher sessions remain separate.
+Timers and sockets can continue between calls.
 The idle timer starts when a successful call ends, independently of the active
 handle timeout. Grants and capacity can shorten it. Persistence is `pending` until the tab
 is retired. Do not rely on reuse for correctness or for background activity;

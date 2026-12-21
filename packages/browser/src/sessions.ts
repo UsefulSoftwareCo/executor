@@ -26,7 +26,7 @@ interface Active {
   context: BrowserContext;
   tab?: {
     page: Page;
-    reuse?: { key: string; url: string; idle: boolean; grantDeadline: number };
+    reuse?: { idle: boolean; grantDeadline: number };
     delivery?: ReturnType<typeof deliverActivity>;
     watcher?: Awaited<ReturnType<typeof startWatcher>>;
     detail?: Awaited<ReturnType<typeof inspect>>;
@@ -260,31 +260,44 @@ export const sessions = (
         const address = watching ? grant.url : args.url;
         if (typeof address !== "string" || !allowed(address, toolOrigins(grant)))
           throw new Error("Denied");
-        const reuseKey =
+        const reusable =
           !owner &&
           !watching &&
           !registered &&
           args.observeNetwork === undefined &&
-          args.inspection === undefined &&
-          address === grant.url &&
-          typeof args.reuseKey === "string" &&
-          args.reuseKey.length <= 128
-            ? args.reuseKey
-            : undefined;
+          args.inspection === undefined;
         const idle = entry?.tab;
         if (idle?.reuse?.idle) {
           if (
-            reuseKey &&
-            idle.reuse.key === reuseKey &&
-            idle.reuse.url === address &&
+            reusable &&
+            idle.origin === new URL(address).origin &&
             idle.expires > Date.now() &&
-            idle.page.url() === address
+            !idle.page.isClosed() &&
+            allowed(idle.page.url(), [idle.origin])
           ) {
             idle.reuse.idle = false;
+            if (address !== grant.url && idle.page.url() !== address) {
+              try {
+                const response = await idle.page.goto(address, {
+                  waitUntil: "domcontentloaded",
+                  timeout: 15000,
+                });
+                if (
+                  (response && !response.ok()) ||
+                  !allowed(idle.page.url(), [idle.origin]) ||
+                  grant.expiresAt <= Date.now() ||
+                  revoked(key)
+                )
+                  throw new Error("Unexpected origin");
+              } catch (error) {
+                await discard(key, true);
+                throw error;
+              }
+            }
             idle.reuse.grantDeadline = grant.expiresAt;
             idle.id = randomUUID();
             idle.expires = Math.min(Date.now() + options.tabMs, grant.expiresAt);
-            return { ...metadata, tabId: idle.id, url: address };
+            return { ...metadata, tabId: idle.id, url: idle.page.url() };
           }
           await discard(key, true);
           entry = undefined;
@@ -445,11 +458,9 @@ export const sessions = (
           if (revoked(key)) throw new Error("Deleted profile");
           entry.tab = {
             page,
-            ...(reuseKey
+            ...(reusable
               ? {
                   reuse: {
-                    key: reuseKey,
-                    url: address,
                     idle: false,
                     grantDeadline: grant.expiresAt,
                   },
@@ -523,18 +534,9 @@ export const sessions = (
         throw new ViewerEnded("Unknown tab");
       const tabId = tab.id;
       if (method === "browser_close_tab") {
-        const idleMs = args.keepAliveMs === undefined ? 60_000 : args.keepAliveMs;
-        if (
-          tab.reuse &&
-          args.keepWarm === true &&
-          typeof idleMs === "number" &&
-          Number.isInteger(idleMs) &&
-          idleMs > 0 &&
-          idleMs <= 900_000 &&
-          tab.page.url() === tab.reuse.url
-        ) {
+        if (tab.reuse && args.keepWarm === true && allowed(tab.page.url(), [tab.origin])) {
           tab.reuse.idle = true;
-          tab.expires = Math.min(tab.reuse.grantDeadline, grant.expiresAt, Date.now() + idleMs);
+          tab.expires = Math.min(tab.reuse.grantDeadline, grant.expiresAt, Date.now() + 900_000);
           return { ...metadata, tabId, ok: true, session: "pending" as const };
         }
         try {

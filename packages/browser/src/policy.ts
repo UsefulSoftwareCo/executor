@@ -86,22 +86,19 @@ export type Grant =
       readonly sharedProfiles: true;
     });
 // Resource and identity-provider permissions must not let a tool open a third-party account.
-export const toolOrigins = (grant: Grant) => {
-  if (!grant.declared || !grant.url) return grant.origins;
-  const start = new URL(grant.url);
-  const site = domain(start.hostname);
-  return grant.origins.filter(
-    (origin) =>
-      origin === start.origin ||
-      (!!site && !origin.includes("*") && domain(new URL(origin).hostname) === site),
-  );
-};
+export const toolOrigins = (grant: Grant) =>
+  grant.declared && grant.url ? [new URL(grant.url).origin] : grant.origins;
 
 export const Tenant = Schema.Struct({
   organization: Id,
   snapshotKey: Hex,
   grants: Schema.Array(Grant),
   automatic: Schema.optionalKey(Schema.Boolean),
+  resources: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({ app: Id, url: Schema.String, hosts: Schema.Array(Schema.String) }),
+    ),
+  ),
 });
 export type Tenant = typeof Tenant.Type;
 export const decodeTenant = Schema.decodeUnknownSync(Schema.fromJsonString(Tenant));
@@ -150,7 +147,8 @@ export const declaredGrant = (tenant: Tenant, app: string, site: string): Grant 
     throw new Error("Site unavailable");
   const [url, ...extra] = site.split(" ");
   const watchers = extra[0] === "watchers";
-  const origins = watchers ? extra.slice(1) : extra;
+  const origins =
+    tenant.resources?.find((rule) => rule.app === app && rule.url === url)?.hosts ?? [];
   const start = url && URL.parse(url);
   if (
     !start ||
@@ -160,7 +158,8 @@ export const declaredGrant = (tenant: Tenant, app: string, site: string): Grant 
     start.password ||
     start.search ||
     start.hash ||
-    extra.length >= (watchers ? 33 : 32) ||
+    extra.length !== (watchers ? 1 : 0) ||
+    origins.length > 31 ||
     !Schema.is(Origin)(start.origin) ||
     !origins.every((value) => Schema.is(Origin)(value) || wildcardOrigin(value))
   )

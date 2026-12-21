@@ -32,10 +32,9 @@ Choose a fixed public HTTPS page without credentials, a query or a fragment.
 Executor allows its origin automatically. Declare any extra permissions before
 linking the account. Changing them requires a new account link.
 
-- Put the additional HTTPS origins required during tool execution in `origins` (use HTTPS for socket hosts). The embedded local web sign-in viewer can visit public HTTPS sites without granting that access to tools. Do not add an identity provider solely because the human visits it during local sign-in. Restricted viewers still need their redirect origins.
+- Declare just the URL. The host controls resource permissions and automatically reuses the profile's live tab after successful calls.
 - Before asking the user to sign in, preflight the unauthenticated experience in a fresh, isolated development profile. Verify that the page renders, typing and clicks work, and the intended sign-in entry point opens. Check failed request origins, never collect cookies, form contents or redirect query strings, and never submit real credentials. If preflight is unavailable, say exactly what was not tested. After the user saves and closes the viewer, test the approved read-only operation separately.
-- A leading wildcard like `https://*.cdn.example.com` matches one label and grants full network access, not just images. Prefer exact origins.
-- Tools can open the start origin and explicitly listed exact origins on the same registrable site, not third-party sign-in pages.
+- Keep tool navigation on the declared site. Human sign-in does not grant tools access to third-party sites.
 
 Declare `browser.provider.many()` under `app.accounts.browser`. Editors add
 profiles with **Connect new account**. When several profiles are linked, ask

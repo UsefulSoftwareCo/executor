@@ -36,12 +36,25 @@ it("uses a single web allowlist without granting tools third-party page access",
   };
   const site = "https://login.example.org/";
   const grant = declaredGrant(
-    tenant,
+    {
+      ...tenant,
+      resources: [
+        {
+          app: "app_web",
+          url: site,
+          hosts: [
+            "https://www.example.org",
+            "https://id.example.net",
+            "https://*.cdn.example.org",
+            "https://*.example-cdn.org",
+          ],
+        },
+      ],
+    },
     "app_web",
-    site +
-      " https://www.example.org https://id.example.net https://*.cdn.example.org https://*.example-cdn.org",
+    site,
   );
-  expect(toolOrigins(grant)).toEqual(["https://login.example.org", "https://www.example.org"]);
+  expect(toolOrigins(grant)).toEqual(["https://login.example.org"]);
   expect(allowsOrigin(grant.origins, "https://img.example-cdn.org")).toBe(true);
   expect(allowsOrigin(grant.origins, "https://id.example.net")).toBe(true);
   expect(allowsOrigin(grant.origins, "https://img.cdn.example.org")).toBe(true);
@@ -255,12 +268,9 @@ const run = async () => {
       "https://example.com:8443/",
     ])
       expect(() => declaredGrant(tenant, "app_new", invalid)).toThrow();
-    const automatic = declaredGrant(
-      tenant,
-      "app_new",
-      "https://example.com/ https://cdn.example.com",
-    );
-    expect(automatic.origins).toEqual(["https://example.com", "https://cdn.example.com"]);
+    expect(() =>
+      declaredGrant(tenant, "app_new", "https://example.com/ https://cdn.example.com"),
+    ).toThrow();
     await expect(invoke("open_tab", { url: "https://example.org/" })).rejects.toThrow("Denied");
     await expect(open({ ...grant, expiresAt: 0 })).rejects.toThrow("Unavailable");
     const tabId = await open();
@@ -274,9 +284,16 @@ const run = async () => {
     await invoke("action", { tabId, action: "click", selector: "button:first-of-type" });
     const other = { ...grant, app: "app_other" };
     await expect(read(tabId, other)).rejects.toThrow("Unknown tab");
-    const warmOptions = { url: grant.url, reuseKey: "inbox" };
+    const warmOptions = { url: grant.url };
     const firstLease = (await invoke("open_tab", warmOptions, other)).tabId;
-    await invoke("eval", { tabId: firstLease, expression: "window.warmMarker = 42" }, other);
+    await invoke(
+      "eval",
+      {
+        tabId: firstLease,
+        expression: "history.replaceState(null,'','/inbox');window.warmMarker=42",
+      },
+      other,
+    );
     expect(await invoke("close_tab", { tabId: firstLease, keepWarm: true }, other)).toMatchObject({
       session: "pending",
     });
@@ -291,8 +308,8 @@ const run = async () => {
       const now = vi.getRealSystemTime();
       const clock = vi.spyOn(Date, "now").mockReturnValue(now);
       try {
-        await invoke("close_tab", { tabId: nextLease, keepWarm: true, keepAliveMs: 500 }, other);
-        clock.mockReturnValue(now + 500);
+        await invoke("close_tab", { tabId: nextLease, keepWarm: true }, other);
+        clock.mockReturnValue(now + 900_001);
         return (await invoke("open_tab", warmOptions, other)).tabId;
       } finally {
         clock.mockRestore();
@@ -301,7 +318,7 @@ const run = async () => {
     const afterExpiry = await expiredLease();
     expect(await markerOn(afterExpiry)).toMatchObject({ value: null });
     await invoke("eval", { tabId: afterExpiry, expression: "window.warmMarker = 42" }, other);
-    await invoke("close_tab", { tabId: afterExpiry, keepWarm: true, keepAliveMs: 900_000 }, other);
+    await invoke("close_tab", { tabId: afterExpiry }, other);
     const second = await open(other);
     expect(await markerOn(second)).toMatchObject({ value: null });
     expect(await read(second, other)).toEqual(["", null]);

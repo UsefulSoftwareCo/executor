@@ -43,10 +43,10 @@ import {
   siteDeclaration,
 } from "../../packages/apps/src/contracts/browser.ts";
 
-it("normalizes a single browser URL and additional origins", () => {
-  const options = { url: "https://example.org/", origins: ["https://*.assets.example.org"] };
+it("normalizes a single browser URL", () => {
+  const options = { url: "https://example.org/" };
   const web = Schema.decodeUnknownSync(BrowserPolicy)(normalizeSite(options));
-  expect(siteDeclaration(web)).toBe("https://example.org/ https://*.assets.example.org");
+  expect(siteDeclaration(web)).toBe(options.url);
   expect(() => normalizeSite({ ...options, url: "https://*.example.org/" })).toThrow();
   const browser = managedBrowserSession({ url: "https://example.org" });
   expect(browser.url).toBe(options.url);
@@ -56,7 +56,6 @@ it("normalizes a single browser URL and additional origins", () => {
 
 const policy = {
   url: "https://example.org/",
-  origins: ["https://assets.example.org"],
   watchers: false,
 };
 const provider = (name: string, label: string, browser = policy) =>
@@ -84,9 +83,9 @@ it.effect("binds access to the site policy and linked app profile independently 
       "app_test",
       site,
     );
-    expect(grant.origins).toEqual(["https://example.org", ...policy.origins]);
+    expect(grant.origins).toEqual(["https://example.org"]);
     expect(() =>
-      provider("Inbox", "Open", { ...policy, origins: ["https://example.org watchers"] }),
+      provider("Inbox", "Open", { ...policy, url: "https://example.org/?token=1" }),
     ).toThrow();
     const id = ProviderId.make("prv_" + "a".repeat(64));
     const slot = { scope: "app", cardinality: "many", provider: id, definition } as const;

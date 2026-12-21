@@ -210,7 +210,6 @@ apps  BoundAccounts  declared in packages/apps/src/contracts/app.ts, not exporte
 apps  BoundAccounts type parameters: <Slots extends AccountSlots>
 apps  BoundAccounts[string]: AccountsFor<Slots[string]>
 apps  BrowserSite  declared in packages/apps/src/contracts/browser.ts, not exported
-apps  BrowserSite.origins?: ReadonlyArray<string> | undefined
 apps  BrowserSite.url: string
 apps  BrowserSite.watchers?: undefined | boolean
 apps  CacheCommand@packages/app-cache/src/contracts/cache.ts  declared in packages/app-cache/src/contracts/cache.ts, not exported
@@ -3573,9 +3572,7 @@ apps/browser  ManagedBrowserSession  interface
 apps/browser  ManagedBrowserSession.account: object
 apps/browser  ManagedBrowserSession.account: same shape as apps  HookInput.account
 apps/browser  ManagedBrowserSession.inspection?: typeof openapiBinaryResultSchema | undefined
-apps/browser  ManagedBrowserSession.keepAliveMs?: number | undefined
 apps/browser  ManagedBrowserSession.observeNetwork?: undefined | boolean
-apps/browser  ManagedBrowserSession.reuseKey?: string | undefined
 apps/browser  ManagedBrowserSession.signal: AbortSignal
 apps/browser  browserExplorationRouter  const
 apps/browser  browserExplorationRouter  signature: <Slot extends string = "browser">(browser: {1}, slot?: Slot) => RouterDeclaration<unknown, SiteContext<Slot>>
@@ -3612,9 +3609,8 @@ apps/browser  browserSession{1}.provider{1}.token{1}.token: Schema<string, false
 apps/browser  browserSession{1}.withPage: WithPage<BrowserSession, BrowserPage>
 apps/browser  entry packages/apps/src/browser.ts
 apps/browser  managedBrowserSession  const
-apps/browser  managedBrowserSession  signature: (options: BrowserSite & {1}) => {2}
-apps/browser  managedBrowserSession{1}.keepAliveMs?: number | undefined
-apps/browser  managedBrowserSession{2}: same shape as browserExplorationRouter{1}
+apps/browser  managedBrowserSession  signature: (options: BrowserSite) => {1}
+apps/browser  managedBrowserSession{1}: same shape as browserExplorationRouter{1}
 apps/browser  webmcpRouter  const
 apps/browser  webmcpRouter  signature: <Slot extends string = "browser">(browser: {1}, tools: Readonly<Record<string, {2}>>, slot?: Slot) => RouterDeclaration<unknown, SiteMutation<Slot>>
 apps/browser  webmcpRouter{1}: same shape as browserExplorationRouter{1}
@@ -3826,7 +3822,6 @@ apps/contracts  ApprovalResponse  value{2}.action: Literals<readonly ["cancel", 
 apps/contracts  BrowserPolicy  const, type
 apps/contracts  BrowserPolicy  type: (typeof BrowserPolicy)["Type"]
 apps/contracts  BrowserPolicy  value: Struct<{1}>
-apps/contracts  BrowserPolicy  value{1}.origins: $Array<String>
 apps/contracts  BrowserPolicy  value{1}.url: String
 apps/contracts  BrowserPolicy  value{1}.watchers: Boolean
 apps/contracts  CalendarSchedule  const
@@ -4598,7 +4593,6 @@ apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.auth[string]{
 apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.auth[string]{1}|5{1}.request?: ReadonlyArray<(recursive) | (recursive)> | undefined
 apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.auth[string]{1}|5{1}.type: "secrets"
 apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.browser?: undefined | {1}
-apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.browser?{1}.origins: ReadonlyArray<string>
 apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.browser?{1}.url: string
 apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.browser?{1}.watchers: boolean
 apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.hosts?: ReadonlyArray<string> | undefined

@@ -236,7 +236,6 @@ record  ApprovalPayload  value{1}.originalInput: Codec<Json, Json, never, never>
 record  BrowserPolicy  declared in packages/apps/src/contracts/browser.ts
 record  BrowserPolicy  type: (typeof BrowserPolicy)["Type"]
 record  BrowserPolicy  value: Struct<{1}>
-record  BrowserPolicy  value{1}.origins: $Array<String>
 record  BrowserPolicy  value{1}.url: String
 record  BrowserPolicy  value{1}.watchers: Boolean
 record  CalendarSchedule  declared in packages/apps/src/contracts/schedules.ts

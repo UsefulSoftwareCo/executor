@@ -476,7 +476,6 @@ export function BrowserProfileForm<E>({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Cause.Cause<E>>();
   const [start, ...rules] = site?.split(" ") ?? [];
-  const origins = rules.filter((rule) => rule !== "watchers");
   return (
     <form
       className="grid gap-4"
@@ -506,7 +505,6 @@ export function BrowserProfileForm<E>({
       {site && (
         <div className="grid gap-1 break-all text-sm">
           <span>Sign in at {start}</span>
-          {origins.length > 0 && <span>Also allows {origins.join(", ")}</span>}
           {rules.includes("watchers") && (
             <span>
               Allows background Watchers to detect page changes and notification activity while the
@@ -514,8 +512,7 @@ export function BrowserProfileForm<E>({
             </span>
           )}
           <span>
-            Allows frames, redirects, dedicated workers and secure WebSockets on these sites. A
-            wildcard (*) matches one subdomain. Tools can open exact origins on the starting site.
+            Tools can open pages on this site. The host controls access to other resources.
           </span>
         </div>
       )}

@@ -412,14 +412,14 @@
               {
                 "name": "app",
                 "type": {
-                  "$shared": "0cf6c9bae88fdc5a"
+                  "$shared": "73ca8e1e0e9f6787"
                 },
                 "isOptional": false
               },
               {
                 "name": "user",
                 "type": {
-                  "$shared": "0cf6c9bae88fdc5a"
+                  "$shared": "73ca8e1e0e9f6787"
                 },
                 "isOptional": false
               }
@@ -650,14 +650,14 @@
         {
           "name": "app",
           "type": {
-            "$shared": "9dcbfe6c0c66057b"
+            "$shared": "06b78dfcf3840b74"
           },
           "isOptional": false
         },
         {
           "name": "user",
           "type": {
-            "$shared": "9dcbfe6c0c66057b"
+            "$shared": "06b78dfcf3840b74"
           },
           "isOptional": true
         }
@@ -683,73 +683,14 @@
   ],
   "references": {},
   "shared": {
-    "09296ad3d2b74e01": {
-      "parameter": {
-        "_tag": "String",
-        "checks": [
-          {
-            "_tag": "Filter",
-            "representation": {
-              "id": "effect/schema/isMinLength",
-              "payload": {
-                "minLength": 1
-              }
-            }
-          }
-        ]
-      },
-      "type": {
-        "$shared": "b7e2610499a75560"
-      }
-    },
-    "0cf6c9bae88fdc5a": {
+    "06b78dfcf3840b74": {
       "_tag": "Objects",
       "propertySignatures": [],
       "indexSignatures": [
         {
-          "$shared": "aba1f85935308511"
+          "$shared": "fc16077a15b6e170"
         }
       ]
-    },
-    "0e6343d53ad291b0": {
-      "_tag": "Objects",
-      "propertySignatures": [
-        {
-          "$shared": "a8cbcb0b3ec69441"
-        },
-        {
-          "name": "cardinality",
-          "type": {
-            "_tag": "Union",
-            "types": [
-              {
-                "_tag": "Literal",
-                "literal": "one"
-              },
-              {
-                "_tag": "Literal",
-                "literal": "many"
-              }
-            ]
-          },
-          "isOptional": false
-        },
-        {
-          "name": "health",
-          "type": {
-            "_tag": "Literal",
-            "literal": true
-          },
-          "isOptional": true
-        }
-      ]
-    },
-    "120796e297efafb5": {
-      "name": "provider",
-      "type": {
-        "$shared": "cc67ea9abbdb5aa2"
-      },
-      "isOptional": false
     },
     "24303971fc45ad9c": {
       "_tag": "Objects",
@@ -1041,6 +982,111 @@
         }
       ]
     },
+    "244a09d19253cc87": {
+      "_tag": "Objects",
+      "propertySignatures": [
+        {
+          "name": "browser",
+          "type": {
+            "_tag": "Objects",
+            "propertySignatures": [
+              {
+                "name": "url",
+                "type": {
+                  "_tag": "String"
+                },
+                "isOptional": false
+              },
+              {
+                "name": "watchers",
+                "type": {
+                  "_tag": "Boolean"
+                },
+                "isOptional": false
+              }
+            ],
+            "checks": [
+              {
+                "_tag": "Filter"
+              }
+            ]
+          },
+          "isOptional": true
+        },
+        {
+          "name": "name",
+          "type": {
+            "_tag": "String",
+            "checks": [
+              {
+                "_tag": "Filter",
+                "representation": {
+                  "id": "effect/schema/isMinLength",
+                  "payload": {
+                    "minLength": 1
+                  }
+                }
+              }
+            ]
+          },
+          "isOptional": false
+        },
+        {
+          "$shared": "e755f69e762ed5d5"
+        },
+        {
+          "name": "hosts",
+          "type": {
+            "_tag": "Arrays",
+            "rest": [
+              {
+                "_tag": "Union",
+                "types": [
+                  {
+                    "_tag": "String",
+                    "checks": [
+                      {
+                        "_tag": "Filter",
+                        "representation": {
+                          "id": "effect/schema/isPattern",
+                          "payload": {
+                            "source": "^(\\*\\.)?[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*(?::[0-9]{1,5})?$",
+                            "flags": ""
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "_tag": "String",
+                    "checks": [
+                      {
+                        "_tag": "Filter",
+                        "representation": {
+                          "id": "effect/schema/isPattern",
+                          "payload": {
+                            "source": "^(\\*\\.)?[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?(?:\\.[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?)*(?::[0-9]{1,5})?$",
+                            "flags": ""
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "isOptional": true
+        }
+      ]
+    },
+    "24e21066220349da": {
+      "name": "provider",
+      "type": {
+        "$shared": "244a09d19253cc87"
+      },
+      "isOptional": false
+    },
     "3634cfd2d0b776b7": {
       "_tag": "Union",
       "types": [
@@ -1184,6 +1230,116 @@
               "isOptional": false
             }
           ]
+        }
+      ]
+    },
+    "3b090c39a17f1a95": {
+      "parameter": {
+        "_tag": "String",
+        "checks": [
+          {
+            "_tag": "Filter",
+            "representation": {
+              "id": "effect/schema/isMinLength",
+              "payload": {
+                "minLength": 1
+              }
+            }
+          }
+        ]
+      },
+      "type": {
+        "$shared": "ff505872411d57f4"
+      }
+    },
+    "44852fd4c9d31570": {
+      "_tag": "Objects",
+      "propertySignatures": [
+        {
+          "name": "id",
+          "type": {
+            "_tag": "String",
+            "checks": [
+              {
+                "_tag": "Filter",
+                "representation": {
+                  "id": "effect/schema/isStartingWith",
+                  "payload": {
+                    "startsWith": "acc_"
+                  }
+                }
+              },
+              {
+                "_tag": "Filter",
+                "representation": {
+                  "id": "effect/schema/isMinLength",
+                  "payload": {
+                    "minLength": 5
+                  }
+                }
+              }
+            ]
+          },
+          "isOptional": false
+        },
+        {
+          "$shared": "24e21066220349da"
+        },
+        {
+          "name": "method",
+          "type": {
+            "_tag": "String",
+            "checks": [
+              {
+                "_tag": "Filter",
+                "representation": {
+                  "id": "effect/schema/isMinLength",
+                  "payload": {
+                    "minLength": 1
+                  }
+                }
+              }
+            ]
+          },
+          "isOptional": false
+        },
+        {
+          "name": "generation",
+          "type": {
+            "_tag": "Number",
+            "checks": [
+              {
+                "_tag": "Filter",
+                "representation": {
+                  "id": "effect/schema/isInt",
+                  "payload": null
+                }
+              }
+            ]
+          },
+          "isOptional": true
+        },
+        {
+          "name": "fields",
+          "type": {
+            "_tag": "Objects",
+            "propertySignatures": [],
+            "indexSignatures": [
+              {
+                "parameter": {
+                  "_tag": "String"
+                },
+                "type": {
+                  "_tag": "Declaration",
+                  "representation": {
+                    "id": "effect/schema/Json",
+                    "payload": null
+                  }
+                }
+              }
+            ]
+          },
+          "isOptional": false
         }
       ]
     },
@@ -1350,6 +1506,15 @@
             ]
           },
           "isOptional": false
+        }
+      ]
+    },
+    "73ca8e1e0e9f6787": {
+      "_tag": "Objects",
+      "propertySignatures": [],
+      "indexSignatures": [
+        {
+          "$shared": "3b090c39a17f1a95"
         }
       ]
     },
@@ -1592,22 +1757,12 @@
       },
       "isOptional": true
     },
-    "813cf89d90c88270": {
-      "_tag": "Arrays",
-      "rest": [
-        {
-          "$shared": "c5f56b782765b2ca"
-        }
-      ]
-    },
-    "9dcbfe6c0c66057b": {
-      "_tag": "Objects",
-      "propertySignatures": [],
-      "indexSignatures": [
-        {
-          "$shared": "09296ad3d2b74e01"
-        }
-      ]
+    "853be3de07c7b24b": {
+      "name": "definition",
+      "type": {
+        "$shared": "244a09d19253cc87"
+      },
+      "isOptional": false
     },
     "a2cfd530d9a633b5": {
       "_tag": "Objects",
@@ -1924,43 +2079,6 @@
         }
       ]
     },
-    "a8cbcb0b3ec69441": {
-      "name": "definition",
-      "type": {
-        "$shared": "cc67ea9abbdb5aa2"
-      },
-      "isOptional": false
-    },
-    "aba1f85935308511": {
-      "parameter": {
-        "_tag": "String",
-        "checks": [
-          {
-            "_tag": "Filter",
-            "representation": {
-              "id": "effect/schema/isMinLength",
-              "payload": {
-                "minLength": 1
-              }
-            }
-          }
-        ]
-      },
-      "type": {
-        "$shared": "0e6343d53ad291b0"
-      }
-    },
-    "b7e2610499a75560": {
-      "_tag": "Union",
-      "types": [
-        {
-          "$shared": "c5f56b782765b2ca"
-        },
-        {
-          "$shared": "813cf89d90c88270"
-        }
-      ]
-    },
     "bdb650b73e07a5e1": {
       "_tag": "Objects",
       "propertySignatures": [
@@ -2193,213 +2311,23 @@
         }
       ]
     },
-    "c5f56b782765b2ca": {
-      "_tag": "Objects",
-      "propertySignatures": [
-        {
-          "name": "id",
-          "type": {
-            "_tag": "String",
-            "checks": [
-              {
-                "_tag": "Filter",
-                "representation": {
-                  "id": "effect/schema/isStartingWith",
-                  "payload": {
-                    "startsWith": "acc_"
-                  }
-                }
-              },
-              {
-                "_tag": "Filter",
-                "representation": {
-                  "id": "effect/schema/isMinLength",
-                  "payload": {
-                    "minLength": 5
-                  }
-                }
-              }
-            ]
-          },
-          "isOptional": false
-        },
-        {
-          "$shared": "120796e297efafb5"
-        },
-        {
-          "name": "method",
-          "type": {
-            "_tag": "String",
-            "checks": [
-              {
-                "_tag": "Filter",
-                "representation": {
-                  "id": "effect/schema/isMinLength",
-                  "payload": {
-                    "minLength": 1
-                  }
-                }
-              }
-            ]
-          },
-          "isOptional": false
-        },
-        {
-          "name": "generation",
-          "type": {
-            "_tag": "Number",
-            "checks": [
-              {
-                "_tag": "Filter",
-                "representation": {
-                  "id": "effect/schema/isInt",
-                  "payload": null
-                }
-              }
-            ]
-          },
-          "isOptional": true
-        },
-        {
-          "name": "fields",
-          "type": {
-            "_tag": "Objects",
-            "propertySignatures": [],
-            "indexSignatures": [
-              {
-                "parameter": {
-                  "_tag": "String"
-                },
-                "type": {
-                  "_tag": "Declaration",
-                  "representation": {
-                    "id": "effect/schema/Json",
-                    "payload": null
-                  }
-                }
-              }
-            ]
-          },
-          "isOptional": false
-        }
-      ]
-    },
-    "cc67ea9abbdb5aa2": {
-      "_tag": "Objects",
-      "propertySignatures": [
-        {
-          "name": "browser",
-          "type": {
-            "_tag": "Objects",
-            "propertySignatures": [
-              {
-                "name": "url",
-                "type": {
-                  "_tag": "String"
-                },
-                "isOptional": false
-              },
-              {
-                "name": "origins",
-                "type": {
-                  "_tag": "Arrays",
-                  "rest": [
-                    {
-                      "_tag": "String"
-                    }
-                  ]
-                },
-                "isOptional": false
-              },
-              {
-                "name": "watchers",
-                "type": {
-                  "_tag": "Boolean"
-                },
-                "isOptional": false
-              }
-            ],
-            "checks": [
-              {
-                "_tag": "Filter"
-              }
-            ]
-          },
-          "isOptional": true
-        },
-        {
-          "name": "name",
-          "type": {
-            "_tag": "String",
-            "checks": [
-              {
-                "_tag": "Filter",
-                "representation": {
-                  "id": "effect/schema/isMinLength",
-                  "payload": {
-                    "minLength": 1
-                  }
-                }
-              }
-            ]
-          },
-          "isOptional": false
-        },
-        {
-          "$shared": "e755f69e762ed5d5"
-        },
-        {
-          "name": "hosts",
-          "type": {
-            "_tag": "Arrays",
-            "rest": [
-              {
-                "_tag": "Union",
-                "types": [
-                  {
-                    "_tag": "String",
-                    "checks": [
-                      {
-                        "_tag": "Filter",
-                        "representation": {
-                          "id": "effect/schema/isPattern",
-                          "payload": {
-                            "source": "^(\\*\\.)?[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*(?::[0-9]{1,5})?$",
-                            "flags": ""
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "_tag": "String",
-                    "checks": [
-                      {
-                        "_tag": "Filter",
-                        "representation": {
-                          "id": "effect/schema/isPattern",
-                          "payload": {
-                            "source": "^(\\*\\.)?[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?(?:\\.[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?)*(?::[0-9]{1,5})?$",
-                            "flags": ""
-                          }
-                        }
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          "isOptional": true
-        }
-      ]
-    },
     "d9139edb619b7be9": {
       "_tag": "Objects",
       "propertySignatures": [],
       "indexSignatures": [
         {
           "$shared": "4e7495d26fdf46fa"
+        }
+      ]
+    },
+    "da099ba94e69b5ce": {
+      "_tag": "Union",
+      "types": [
+        {
+          "$shared": "44852fd4c9d31570"
+        },
+        {
+          "$shared": "facb73e1be5f30cb"
         }
       ]
     },
@@ -2525,6 +2453,66 @@
         },
         {
           "$shared": "7ed8e66c05334e80"
+        }
+      ]
+    },
+    "facb73e1be5f30cb": {
+      "_tag": "Arrays",
+      "rest": [
+        {
+          "$shared": "44852fd4c9d31570"
+        }
+      ]
+    },
+    "fc16077a15b6e170": {
+      "parameter": {
+        "_tag": "String",
+        "checks": [
+          {
+            "_tag": "Filter",
+            "representation": {
+              "id": "effect/schema/isMinLength",
+              "payload": {
+                "minLength": 1
+              }
+            }
+          }
+        ]
+      },
+      "type": {
+        "$shared": "da099ba94e69b5ce"
+      }
+    },
+    "ff505872411d57f4": {
+      "_tag": "Objects",
+      "propertySignatures": [
+        {
+          "$shared": "853be3de07c7b24b"
+        },
+        {
+          "name": "cardinality",
+          "type": {
+            "_tag": "Union",
+            "types": [
+              {
+                "_tag": "Literal",
+                "literal": "one"
+              },
+              {
+                "_tag": "Literal",
+                "literal": "many"
+              }
+            ]
+          },
+          "isOptional": false
+        },
+        {
+          "name": "health",
+          "type": {
+            "_tag": "Literal",
+            "literal": true
+          },
+          "isOptional": true
         }
       ]
     }
