@@ -393,8 +393,20 @@ credentials in the key. Use a new key when incompatible app code ships.
 Only successful calls on the exact configured start URL can leave a warm tab.
 The next matching call gets a new handle, not the old call's authority. A
 different key, a viewer, inspection, network observation or a normal fresh call
-retires the idle tab. Idle retention is best effort, at most 60 seconds, subject
-to the grant, tab deadline and capacity. Persistence is `pending` until the tab
+retires the idle tab. Idle retention defaults to 60 seconds. Set the app default
+when declaring the site, or pass `keepAliveMs` beside `reuseKey` on a call to
+override it. Use whole milliseconds from 0 (fresh tab) to 900000 (15 minutes).
+Setting a timeout alone does not enable reuse.
+
+```ts
+const browser = managedBrowserSession({
+  startUrl: "https://example.com/",
+  keepAliveMs: 15 * 60_000,
+});
+```
+
+The idle timer starts when a successful call ends, independently of the active
+handle timeout. Grants and capacity can shorten it. Persistence is `pending` until the tab
 is retired. Do not rely on reuse for correctness or for background activity;
 use a Watcher for that.
 

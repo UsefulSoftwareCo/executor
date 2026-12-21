@@ -17,7 +17,7 @@ interface Active {
   context: BrowserContext;
   tab?: {
     page: Page;
-    reuse?: { key: string; url: string; idle: boolean };
+    reuse?: { key: string; url: string; idle: boolean; grantDeadline: number };
     delivery?: ReturnType<typeof deliverActivity>;
     watcher?: Awaited<ReturnType<typeof startWatcher>>;
     detail?: Awaited<ReturnType<typeof inspect>>;
@@ -266,6 +266,7 @@ export const sessions = (
             idle.page.url() === address
           ) {
             idle.reuse.idle = false;
+            idle.reuse.grantDeadline = grant.expiresAt;
             idle.id = randomUUID();
             idle.expires = Math.min(Date.now() + options.tabMs, grant.expiresAt);
             return { ...metadata, tabId: idle.id, url: address };
@@ -405,7 +406,16 @@ export const sessions = (
               : undefined;
           entry.tab = {
             page,
-            ...(reuseKey ? { reuse: { key: reuseKey, url: address, idle: false } } : {}),
+            ...(reuseKey
+              ? {
+                  reuse: {
+                    key: reuseKey,
+                    url: address,
+                    idle: false,
+                    grantDeadline: grant.expiresAt,
+                  },
+                }
+              : {}),
             ...(watcher ? { watcher } : {}),
             ...(viewer ? { viewer } : {}),
             id,
@@ -458,9 +468,18 @@ export const sessions = (
         throw new ViewerEnded("Unknown tab");
       const tabId = tab.id;
       if (method === "browser_close_tab") {
-        if (tab.reuse && args.keepWarm === true && tab.page.url() === tab.reuse.url) {
+        const idleMs = args.keepAliveMs === undefined ? 60_000 : args.keepAliveMs;
+        if (
+          tab.reuse &&
+          args.keepWarm === true &&
+          typeof idleMs === "number" &&
+          Number.isInteger(idleMs) &&
+          idleMs > 0 &&
+          idleMs <= 900_000 &&
+          tab.page.url() === tab.reuse.url
+        ) {
           tab.reuse.idle = true;
-          tab.expires = Math.min(tab.expires, grant.expiresAt, Date.now() + 60000);
+          tab.expires = Math.min(tab.reuse.grantDeadline, grant.expiresAt, Date.now() + idleMs);
           return { ...metadata, tabId, ok: true, session: "pending" as const };
         }
         try {

@@ -5,6 +5,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "@effect/vitest";
+import { vi } from "vitest";
 import { Effect } from "effect";
 import {
   allowsImage,
@@ -186,7 +187,21 @@ const run = async () => {
     const markerOn = (tabId: string) =>
       invoke("eval", { tabId, expression: "window.warmMarker ?? null" }, other);
     expect(await markerOn(nextLease)).toMatchObject({ value: 42 });
-    await invoke("close_tab", { tabId: nextLease, keepWarm: true }, other);
+    const expiredLease = async () => {
+      const now = vi.getRealSystemTime();
+      const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+      try {
+        await invoke("close_tab", { tabId: nextLease, keepWarm: true, keepAliveMs: 500 }, other);
+        clock.mockReturnValue(now + 500);
+        return (await invoke("open_tab", warmOptions, other)).tabId;
+      } finally {
+        clock.mockRestore();
+      }
+    };
+    const afterExpiry = await expiredLease();
+    expect(await markerOn(afterExpiry)).toMatchObject({ value: null });
+    await invoke("eval", { tabId: afterExpiry, expression: "window.warmMarker = 42" }, other);
+    await invoke("close_tab", { tabId: afterExpiry, keepWarm: true, keepAliveMs: 900_000 }, other);
     const second = await open(other);
     expect(await markerOn(second)).toMatchObject({ value: null });
     expect(await read(second, other)).toEqual(["", null]);

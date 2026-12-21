@@ -117,8 +117,10 @@ export interface BrowserSession {
 export interface ManagedBrowserSession {
   /** Opt in to sharing a live start page across successful calls on this profile.
    * Use the same non-secret key only for mutually trusted calls. A retained page
-   * can keep running for up to one minute after close; persistence is pending. */
+   * can keep running after close; persistence is pending. */
   readonly reuseKey?: string;
+  /** Override the app's idle timeout for this call (0–900000 ms). Zero forces a fresh tab. */
+  readonly keepAliveMs?: number;
   /** Collect bounded same-origin fetch/XHR metadata for this tab, starting before navigation. */
   readonly observeNetwork?: boolean;
   readonly inspection?: JsonObject;
@@ -319,6 +321,7 @@ const pagesAt =
       readonly account: BrowserAccount;
       readonly signal: AbortSignal;
       readonly reuseKey?: string;
+      readonly keepAliveMs?: number;
       readonly observeNetwork?: boolean;
       readonly inspection?: JsonObject;
     },
@@ -327,14 +330,25 @@ const pagesAt =
     identityOf: (account: Session["account"]) => string,
     failure: (step: BrowserError["step"]) => BrowserError,
     managed = false,
+    defaultKeepAliveMs = 60_000,
   ) =>
   <T>(
-    { account, signal, observeNetwork, inspection, reuseKey }: Session,
+    {
+      account,
+      signal,
+      observeNetwork,
+      inspection,
+      reuseKey,
+      keepAliveMs = defaultKeepAliveMs,
+    }: Session,
     url: string,
     run: (page: ManagedBrowserPage) => Promise<T>,
   ): Promise<{ result: T; session: "saved" | "pending" | "unconfirmed" }> =>
     Effect.runPromise(
       Effect.gen(function* () {
+        if (managed && (!Number.isInteger(keepAliveMs) || keepAliveMs < 0 || keepAliveMs > 900_000))
+          return yield* failure("open");
+        const reuse = managed && reuseKey && keepAliveMs > 0 && !observeNetwork && !inspection;
         if (!URL.canParse(url)) return yield* failure("origin");
         const site = new URL(url);
         if (site.protocol !== "https:" || site.username || site.password)
@@ -363,7 +377,7 @@ const pagesAt =
           Effect.gen(function* () {
             const opened = yield* call("open", {
               url: site.href,
-              ...(managed && reuseKey && !observeNetwork && !inspection ? { reuseKey } : {}),
+              ...(reuse && reuseKey ? { reuseKey } : {}),
               ...(managed && observeNetwork
                 ? { observeNetwork: true, ...(inspection ? { inspection } : {}) }
                 : {}),
@@ -476,7 +490,7 @@ const pagesAt =
             const closed = yield* Effect.exit(
               call("close", {
                 tabId,
-                ...(managed && reuseKey && Exit.isSuccess(result) ? { keepWarm: true } : {}),
+                ...(reuse && Exit.isSuccess(result) ? { keepWarm: true, keepAliveMs } : {}),
               }).pipe(Effect.timeout("5 seconds")),
             );
             if (Exit.isFailure(result)) return yield* Effect.failCause(result.cause);
@@ -527,7 +541,10 @@ export const browserSession = (port = 7543) => {
  * `browserSession` pages do. Origin checks guard scripts, not network traffic or app code.
  */
 export const managedBrowserSession = (
-  options?: BrowserSite | { readonly sharedProfilesFor: string },
+  options?: (BrowserSite | { readonly sharedProfilesFor: string }) & {
+    /** Default idle time for calls with a reuseKey. 0 disables reuse; maximum 15 minutes. */
+    readonly keepAliveMs?: number;
+  },
 ) => {
   if (
     options &&
@@ -544,6 +561,7 @@ export const managedBrowserSession = (
     () => "managed",
     (step) => new BrowserError({ step, managed: true }),
     true,
+    options?.keepAliveMs,
   );
   const withPage: WithPage<ManagedBrowserSession, ManagedBrowserPage> = async (session, url, run) =>
     // oxlint-disable-next-line executor/authored-code-through-adapter -- pagesAt adapts the handler through fromPromise
