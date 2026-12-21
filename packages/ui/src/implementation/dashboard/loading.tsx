@@ -2,6 +2,7 @@ import { Skeleton } from "../components/skeleton.tsx";
 import { Spinner } from "../components/spinner.tsx";
 import { useEffect, useState, type ReactNode } from "react";
 import { useHydrated } from "../hooks/hydrated.ts";
+import { useAppsView, type AppsView } from "../hooks/apps-view.ts";
 import { useSettling } from "../hooks/settle.ts";
 import { LoadingRows } from "./context.tsx";
 import { PageFrame, PageHeader } from "./page.tsx";
@@ -10,7 +11,7 @@ export function AppCardSkeleton() {
   return (
     <div
       aria-hidden
-      className="flex min-h-[137px] flex-col rounded-lg border p-4 max-[600px]:grid max-[600px]:min-h-0 max-[600px]:grid-cols-[auto_minmax(0,1fr)] max-[600px]:items-center max-[600px]:gap-x-3 max-[600px]:gap-y-1.5 max-[600px]:px-3.5 max-[600px]:py-3"
+      className="app-card-skeleton flex min-h-[137px] flex-col rounded-lg border p-4 max-[600px]:grid max-[600px]:min-h-0 max-[600px]:grid-cols-[auto_minmax(0,1fr)] max-[600px]:items-center max-[600px]:gap-x-3 max-[600px]:gap-y-1.5 max-[600px]:px-3.5 max-[600px]:py-3"
     >
       <div className="flex items-center gap-3 max-[600px]:contents">
         <Skeleton className="size-8.5 shrink-0 rounded-md max-[600px]:row-span-2" />
@@ -21,12 +22,14 @@ export function AppCardSkeleton() {
   );
 }
 
-export function AppCardsSkeleton() {
+export function AppCardsSkeleton({ view }: { readonly view?: AppsView }) {
   useSettling(true);
+  const [saved] = useAppsView();
   return (
     <div
       role="status"
       aria-label="Loading apps"
+      data-apps-view={view ?? saved}
       className="grid grid-cols-3 gap-4 max-[1100px]:grid-cols-2 max-[600px]:grid-cols-1 max-[600px]:gap-2"
     >
       {Array.from({ length: 6 }, (_, index) => (

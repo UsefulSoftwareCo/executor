@@ -1,6 +1,7 @@
 import { PageFrame, PageHeader } from "./page.tsx";
 import { Option } from "effect";
 import { AppCardsSkeleton } from "./loading.tsx";
+import { useAppsView, type AppsView } from "../hooks/apps-view.ts";
 import { Card } from "@executor-js/ui/components/card";
 import { useMemo, useState, type ReactNode } from "react";
 import { QueryResult, useQuery, useDashboard } from "./context.tsx";
@@ -33,6 +34,7 @@ export function AppsPage<E>({
 }) {
   const { result, data, refresh } = useQuery(query);
   const [search, setSearch] = useState("");
+  const [view, chooseView] = useAppsView();
   const showControls =
     !Option.isSome(data) || data.value.apps.length > 0 || Boolean(pending) || filtered;
   return (
@@ -45,7 +47,7 @@ export function AppsPage<E>({
         {connect}
         {showControls && action}
       </PageHeader>
-      <div className="list-toolbar apps-toolbar mb-4 flex flex-wrap items-center gap-4 max-[600px]:mb-3 max-[600px]:flex-nowrap max-[600px]:gap-2">
+      <div className="list-toolbar apps-toolbar mb-4 flex flex-wrap items-center gap-4 max-[600px]:mb-3 max-[600px]:gap-2">
         {(showControls || search.length > 0) && (
           <div className="w-[calc((100%_-_2rem)/3)] shrink-0 max-[1100px]:w-[calc((100%_-_1rem)/2)] max-[600px]:w-auto max-[600px]:min-w-0 max-[600px]:flex-1">
             <SearchInput value={search} onChange={setSearch} placeholder="Search apps…" />
@@ -56,11 +58,38 @@ export function AppsPage<E>({
             {filters}
           </div>
         )}
+        {(showControls || search.length > 0) && (
+          <div
+            role="group"
+            aria-label="Apps view"
+            className="ml-auto flex justify-end max-[600px]:w-full"
+          >
+            <div className="inline-flex rounded-lg border p-1">
+              {(["cards", "list"] as const).map((option) => (
+                <Button
+                  key={option}
+                  size="sm"
+                  variant={view === option ? "secondary" : "ghost"}
+                  aria-pressed={view === option}
+                  onClick={() => chooseView(option)}
+                >
+                  {option === "cards" ? "Cards" : "List"}
+                </Button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
-      <QueryResult result={result} Failure={Failure} retry={refresh} pending={<AppCardsSkeleton />}>
+      <QueryResult
+        result={result}
+        Failure={Failure}
+        retry={refresh}
+        pending={<AppCardsSkeleton view={view} />}
+      >
         {(data) => (
           <AppsList
             data={data}
+            view={view}
             search={search}
             clearSearch={() => setSearch("")}
             pending={search.length === 0 ? pending : undefined}
@@ -81,10 +110,12 @@ function AppsList({
   data,
   search,
   clearSearch,
+  view,
   empty,
   pending,
 }: {
   readonly data: Inventory;
+  readonly view: AppsView;
   readonly search: string;
   readonly clearSearch: () => void;
   readonly empty: ReactNode;
@@ -130,7 +161,10 @@ function AppsList({
           Try another name.
         </Empty>
       ) : (
-        <div className="app-cards grid grid-cols-3 [grid-auto-rows:1fr] gap-4 max-[1100px]:grid-cols-2 max-[600px]:grid-cols-1 max-[600px]:gap-2">
+        <div
+          data-apps-view={view}
+          className="app-cards grid grid-cols-3 [grid-auto-rows:1fr] gap-4 max-[1100px]:grid-cols-2 max-[600px]:grid-cols-1 max-[600px]:gap-2"
+        >
           {pending}
           {apps.map((app) => {
             const own = (id: AccountId) => accountsById.get(id);

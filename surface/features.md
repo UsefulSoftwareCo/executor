@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 411
+- behaviors: 412
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -830,6 +830,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `filter` works: Group and Access narrow the list. Reset appears without moving either filter. When no app matches, the page says No apps match these filters and still shows Search apps and Add app.
 - behavior `filter` proof: Clear filters and Reset each restore all apps that match the current search.
 - behavior `filter` only on: `cloud-web`, `self-host-web`
+- behavior `views` works: The Apps page shows apps as a compact List until Cards is chosen, and keeps the choice.
+- behavior `views` proof: Reloading the page shows the view that was chosen.
+- behavior `views` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `empty` works: With no apps, the page says No apps yet and offers to connect your agent or add an app.
 - behavior `empty` proof: Adding an app replaces the empty state with the app.
 - behavior `empty` only on: `local-web`, `cloud-web`, `self-host-web`

@@ -63,6 +63,14 @@ export const feature: Feature = {
       surfaces: ["cloud-web", "self-host-web"],
     },
     {
+      id: "views",
+      outcome: "works",
+      observed:
+        "The Apps page shows apps as a compact List until Cards is chosen, and keeps the choice.",
+      proof: "Reloading the page shows the view that was chosen.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
       id: "empty",
       outcome: "works",
       observed:

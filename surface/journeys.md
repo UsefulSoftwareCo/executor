@@ -4,9 +4,9 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 
 | Surface         | Behaviors | With a journey | Blocked | Without |
 | --------------- | --------- | -------------- | ------- | ------- |
-| `local-web`     | 140       | 109            | 25      | 6       |
-| `cloud-web`     | 229       | 133            | 91      | 5       |
-| `self-host-web` | 201       | 118            | 78      | 5       |
+| `local-web`     | 141       | 110            | 25      | 6       |
+| `cloud-web`     | 230       | 133            | 92      | 5       |
+| `self-host-web` | 202       | 118            | 79      | 5       |
 | `local-api`     | 34        | 19             | 7       | 8       |
 | `cloud-api`     | 46        | 22             | 8       | 16      |
 | `self-host-api` | 30        | 20             | 6       | 4       |
@@ -76,6 +76,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.browse-apps/empty` (works): blocked: map and product disagree: Local always installs the built-in Executor app and refuses to delete it, so a person never sees an empty Apps page on Local; a lab switch to start without it would prove a state the product cannot reach
 - `apps.browse-apps/list` (works): journey `browse-apps.web`
 - `apps.browse-apps/search` (works): journey `browse-apps.web`
+- `apps.browse-apps/views` (works): journey `browse-apps.views`
 - `apps.copy-app/copy` (works): journey `copy-app.web`
 - `apps.copy-app/independent-history` (works): journey `copy-app.web-history`
 - `apps.create-app/prompt-for-agent` (works): journey `create-app.web`
@@ -232,6 +233,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.browse-apps/filter` (works): blocked: product defect: a new Cloud organisation's Apps page reads as settled while its default Executor app is still waiting for its account, listing it as Needs account and later as Your Executor access (2 of 10 shuffled runs); the installing flag clears when the app exists, before its account lands
 - `apps.browse-apps/list` (works): blocked: product defect: a new Cloud organisation's Apps page reads as settled while its default Executor app is still waiting for its account, listing it as Needs account and later as Your Executor access (2 of 10 shuffled runs); the installing flag clears when the app exists, before its account lands
 - `apps.browse-apps/search` (works): blocked: product defect: a new Cloud organisation's Apps page reads as settled while its default Executor app is still waiting for its account, listing it as Needs account and later as Your Executor access (2 of 10 shuffled runs); the installing flag clears when the app exists, before its account lands
+- `apps.browse-apps/views` (works): blocked: product defect: a new Cloud organisation's Apps page reads as settled while its default Executor app is still waiting for its account, listing it as Needs account and later as Your Executor access (2 of 10 shuffled runs); the installing flag clears when the app exists, before its account lands
 - `apps.copy-app/copy` (works): journey `hosted-manage-app.copy-cloud`
 - `apps.copy-app/independent-history` (works): journey `hosted-manage-app.copy-cloud`
 - `apps.create-app/prompt-for-agent` (works): journey `hosted-manage-app.prompt-cloud`
@@ -464,6 +466,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.browse-apps/filter` (works): blocked: product defect: right after first-run setup, self-host's Apps page can load and read as settled with No apps available and no Installing app status while the organisation's default Executor app is still being installed (the app exists before its access record, and the install flag is false once it exists), and the page does not update when it lands (1 of 10 shuffled runs); its list and search are the default app's card, so they need the npm registry stand-in and meet this window
 - `apps.browse-apps/list` (works): blocked: product defect: right after first-run setup, self-host's Apps page can load and read as settled with No apps available and no Installing app status while the organisation's default Executor app is still being installed (the app exists before its access record, and the install flag is false once it exists), and the page does not update when it lands (1 of 10 shuffled runs); its list and search are the default app's card, so they need the npm registry stand-in and meet this window
 - `apps.browse-apps/search` (works): blocked: product defect: right after first-run setup, self-host's Apps page can load and read as settled with No apps available and no Installing app status while the organisation's default Executor app is still being installed (the app exists before its access record, and the install flag is false once it exists), and the page does not update when it lands (1 of 10 shuffled runs); its list and search are the default app's card, so they need the npm registry stand-in and meet this window
+- `apps.browse-apps/views` (works): blocked: product defect: right after first-run setup, self-host's Apps page can load and read as settled with No apps available and no Installing app status while the organisation's default Executor app is still being installed (the app exists before its access record, and the install flag is false once it exists), and the page does not update when it lands (1 of 10 shuffled runs); its list and search are the default app's card, so they need the npm registry stand-in and meet this window
 - `apps.copy-app/copy` (works): journey `hosted-manage-app.copy-self-host`
 - `apps.copy-app/independent-history` (works): journey `hosted-manage-app.copy-self-host`
 - `apps.create-app/prompt-for-agent` (works): journey `hosted-manage-app.prompt-self-host`

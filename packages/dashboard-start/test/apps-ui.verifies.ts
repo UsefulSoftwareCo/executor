@@ -12,6 +12,14 @@ export default {
       title: "a filter that matches no apps keeps Search apps and Add app in place",
       invariant: "apps-filtered-empty-keeps-controls",
     },
+    "route-skeleton-saved-view": {
+      title: "the Apps route placeholder is drawn in the saved view",
+      invariant: "apps-route-skeleton-follows-saved-view",
+    },
+    "blocked-storage": {
+      title: "with browser storage blocked the Apps page starts as a List and still switches",
+      invariant: "apps-view-works-without-storage",
+    },
     "other-platforms": {
       title: "Other platforms opens both alternate desktop downloads outside the scrolling dialog",
       invariant: "desktop-download-menu-outside-dialog",

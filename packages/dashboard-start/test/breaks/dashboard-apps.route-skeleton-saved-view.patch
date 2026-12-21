@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/loading.tsx b/packages/ui/src/implementation/dashboard/loading.tsx
+index 3f793266f..ca927277d 100644
+--- a/packages/ui/src/implementation/dashboard/loading.tsx
++++ b/packages/ui/src/implementation/dashboard/loading.tsx
+@@ -29,7 +29,7 @@ export function AppCardsSkeleton({ view }: { readonly view?: AppsView }) {
+     <div
+       role="status"
+       aria-label="Loading apps"
+-      data-apps-view={view ?? saved}
++      data-apps-view={view ?? "list"}
+       className="grid grid-cols-3 gap-4 max-[1100px]:grid-cols-2 max-[600px]:grid-cols-1 max-[600px]:gap-2"
+     >
+       {Array.from({ length: 6 }, (_, index) => (

@@ -79,12 +79,14 @@ const on = (
 export const hostedAppsBlocked: ReadonlyArray<Blocked> = [
   ...on("self-host-web", selfHostProvisioning, [
     "apps.browse-apps/list",
+    "apps.browse-apps/views",
     "apps.browse-apps/search",
     "apps.browse-apps/filter",
     "apps.browse-apps/empty",
   ]),
   ...on("cloud-web", cloudProvisioning, [
     "apps.browse-apps/list",
+    "apps.browse-apps/views",
     "apps.browse-apps/search",
     "apps.browse-apps/filter",
     "apps.browse-apps/empty",

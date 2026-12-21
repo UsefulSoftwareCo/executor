@@ -95,6 +95,7 @@ export const behaviorIds = [
   "apps.browse-apps/filter",
   "apps.browse-apps/list",
   "apps.browse-apps/search",
+  "apps.browse-apps/views",
   "apps.copy-app/api-copy",
   "apps.copy-app/copy",
   "apps.copy-app/independent-history",

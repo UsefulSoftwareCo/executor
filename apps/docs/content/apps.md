@@ -3,7 +3,7 @@ title: Apps
 description: "Browse installed apps on the Apps page, navigate an app's ten tabs, and rename or delete apps in Local, Self-host, and Cloud."
 ---
 
-Every service or custom toolset in Executor lives inside an **app** with its own source code, versions, stored data, and account requirements. Open the **Apps** page in the dashboard (`/apps` on **Local**; `/org/<slug>/apps` on **Self-host** and **Cloud**) to search, filter, and open an app card to inspect its available tabs.
+Every service or custom toolset in Executor lives inside an **app** with its own source code, versions, stored data, and account requirements. Open the **Apps** page in the dashboard (`/apps` on **Local**; `/org/<slug>/apps` on **Self-host** and **Cloud**) to search, filter, and open an app to inspect its available tabs.
 
 - **Available on:** Local, Self-host, and Cloud.
 - **Required permissions and prerequisites:** On Self-host and Cloud, any member with app access can use its tools, skills, workflows, and own schedules subject to the applicable account requirements, while only the **app creator** and **organization admins** (`owner` or `admin`) can read **Source** and **Versions**, rename, copy, change **App access**, or delete an app. On Cloud, organization **owners** and **admins** with app edit access can publish apps (Local has no **Publish** action; Self-host shows it disabled). On Local, every non-managed app can be renamed and deleted. For Local CLI commands below, make sure no hosted target is configured or remembered; on Cloud or Self-host, sign in first with `executor apps login --host "$EXECUTOR_ORIGIN"` (use `https://api.executor.sh` for Cloud).
@@ -17,9 +17,9 @@ You'll know it worked when the dashboard **Apps** page shows your apps and their
 
 ## The Apps page
 
-The **Apps** page displays a card grid of apps you can access, with **Search apps…**, **Connect your agent**, and **Add app** controls in the header:
+The **Apps** page shows the apps you can access, with **Search apps…**, **Connect your agent**, and **Add app** controls. It starts in a compact **List** view; choose **Cards** for a grid, and your browser remembers the view you choose. Both views show the same apps with the same search and filters:
 
-- Each card shows the app's name and linked account status: **Needs account** (a required account is missing), **No account required**, **No accounts linked**, or the names of linked accounts (with a warning icon if an account needs sign-in or is unavailable).
+- Each row or card shows the app's name and linked account status: **Needs account** (a required account is missing), **No account required**, **No accounts linked**, or the names of linked accounts (with a warning icon if an account needs sign-in or is unavailable).
 - On **Self-host** and **Cloud**, click **Filters** to narrow the list by **Group** or switch between **Available to me** (apps you can use) and **Manage apps** (apps you created or can manage as an organization admin, even if not shared with you for use). Click **Reset** or **Clear filters** to return to the default list.
 
 ## An app's page and its tabs
