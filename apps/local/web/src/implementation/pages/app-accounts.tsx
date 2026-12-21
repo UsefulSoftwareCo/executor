@@ -1,4 +1,4 @@
-import { activeId, isBrowserProfile } from "@executor-js/sdk";
+import { activeId, browserSite } from "@executor-js/sdk";
 import { useContext, useState } from "react";
 import { RegistryContext } from "@effect/atom-react";
 import { AtomRegistry } from "effect/reactivity";
@@ -117,7 +117,7 @@ export function AppAccounts({
           onUnlinked={() => void unused.check(account.id)}
         >
           <DropdownMenuItem onSelect={() => setRenaming(account.id)}>Edit details</DropdownMenuItem>
-          {!isBrowserProfile(app.id, requirement.definition) && (
+          {!browserSite(requirement.definition) && (
             <DropdownMenuItem onSelect={() => setReplacing({ scope, slot, requirement, account })}>
               {requirement.definition.auth[account.method]?.type === "oauth2"
                 ? "Reconnect"

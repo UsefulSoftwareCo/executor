@@ -79,22 +79,16 @@ const providerAt = (host: string) =>
  */
 const managedHost = "browser.executor.invalid";
 
-const managedProvider = (app?: string, site?: BrowserSite) =>
+const managedProvider = (site: ReturnType<typeof normalizeSite>) =>
   defineProvider({
-    name: site ? "Browser profile" : app ? "Shared browser profile" : "Executor Managed Browser",
+    name: "Browser profile",
     hosts: [managedHost],
-    ...(site ? { browser: normalizeSite(site) } : {}),
+    browser: site,
     auth: {
       token: secrets({
-        label: site
-          ? "Sign in with browser"
-          : app
-            ? "Browser profiles for " + app
-            : "Managed browser access",
+        label: "Sign in with browser",
         guide:
-          app || site
-            ? "Create a profile and sign in to the site. Everyone with access to this app can use the linked session."
-            : "Use the scoped browser grant your operator issued for this app. A connected app can control the pages it opens in the managed browser, including any site it signs in to there.",
+          "Create a profile and sign in. Everyone with access to this app can use the linked session.",
         fields: object({
           token: string({
             title: "Browser token",
@@ -533,7 +527,7 @@ export const browserSession = (port = 7543) => {
 /**
  * Use withPageResult to receive the handler result and session status separately. Check the site
  * before retrying any side effect if persistence is pending or unconfirmed.
- * For shared profiles declare the site with startUrl and use provider.many()
+ * For shared profiles declare the site with url and use provider.many()
  * under app.accounts and choose a linked account by ID for each call.
  * Declare an account for the browser the host manages and open isolated tabs for site tools,
  * for hosts with no local companion. The account holds only a token: the host says which app
@@ -541,27 +535,19 @@ export const browserSession = (port = 7543) => {
  * `browserSession` pages do. Origin checks guard scripts, not network traffic or app code.
  */
 export const managedBrowserSession = (
-  options?: (BrowserSite | { readonly sharedProfilesFor: string }) & {
+  options: BrowserSite & {
     /** Default idle time for calls with a reuseKey. 0 disables reuse; maximum 15 minutes. */
     readonly keepAliveMs?: number;
   },
 ) => {
-  if (
-    options &&
-    "sharedProfilesFor" in options &&
-    !/^app_[a-zA-Z0-9_-]+$/u.test(options.sharedProfilesFor)
-  )
-    throw new TypeError("Expected the deployed app ID");
-  const provider =
-    options && "startUrl" in options
-      ? managedProvider(undefined, options)
-      : managedProvider(options?.sharedProfilesFor);
+  const site = normalizeSite(options);
+  const provider = managedProvider(site);
   const withPageResult = pagesAt<ManagedBrowserSession>(
     `https://${managedHost}/mcp`,
     () => "managed",
     (step) => new BrowserError({ step, managed: true }),
     true,
-    options?.keepAliveMs,
+    options.keepAliveMs,
   );
   const withPage: WithPage<ManagedBrowserSession, ManagedBrowserPage> = async (session, url, run) =>
     // oxlint-disable-next-line executor/authored-code-through-adapter -- pagesAt adapts the handler through fromPromise
@@ -597,8 +583,7 @@ export const managedBrowserSession = (
     input: JsonObject,
   ) =>
     Effect.gen(function* () {
-      if (!options || !("startUrl" in options) || !options.watchers)
-        return yield* new BrowserError({ step: "open", managed: true });
+      if (!options.watchers) return yield* new BrowserError({ step: "open", managed: true });
       const client = yield* mcpClientEffect({
         url: `https://${managedHost}/mcp`,
         headers: account.headers(),
@@ -652,8 +637,7 @@ export const managedBrowserSession = (
     sources: BrowserWatcherSources,
     handler: (context: Context, activity: BrowserActivity) => Promise<void>,
   ) => {
-    if (!options || !("startUrl" in options) || !options.watchers)
-      throw new TypeError("Declare watchers: true on this browser site");
+    if (!options.watchers) throw new TypeError("Declare watchers: true on this browser site");
     const call = <T>(
       input: HookInput,
       method: string,
@@ -751,7 +735,16 @@ export const managedBrowserSession = (
         ),
     };
   };
-  return { provider, withPage, withPageResult, requestInspection, watch, unwatch, watcher };
+  return {
+    url: site.url,
+    provider,
+    withPage,
+    withPageResult,
+    requestInspection,
+    watch,
+    unwatch,
+    watcher,
+  };
 };
 
 type Managed = ReturnType<typeof managedBrowserSession>;
@@ -766,7 +759,6 @@ type SiteMutation<Slot extends string> = MutationContext<{
  */
 export const webmcpRouter = <Slot extends string = "browser">(
   browser: Managed,
-  startUrl: string,
   tools: Readonly<
     Record<
       string,
@@ -797,7 +789,7 @@ export const webmcpRouter = <Slot extends string = "browser">(
               (candidate) => candidate.id === input.profileId,
             );
             if (!account) throw new BrowserError({ step: "connect", managed: true });
-            return browser.withPage({ account, signal }, startUrl, (page) =>
+            return browser.withPage({ account, signal }, browser.url, (page) =>
               page.webmcp.call(tool.name, input.arguments, tool.output),
             );
           },

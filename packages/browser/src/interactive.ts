@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 import type { CDPSession, Page } from "playwright";
+import { blockedNavigation } from "./runtime.ts";
 
 // external: H.264 level 5.1 supports 4K, but a 3840 × 2880 frame exceeds its macroblock budget.
 const maxScale = (width: number, height: number) =>
@@ -317,6 +318,7 @@ export const interactive = (page: Page, initial = viewport(undefined, undefined)
       if (data.length > Math.ceil((4 * 1024 * 1024) / 3) * 4) return;
       return Buffer.from(data, "base64");
     },
+    blockedOrigin: () => blockedNavigation(page),
     followOrigin(callback: (origin: string) => void) {
       let last: string | undefined;
       const changed = (frame: import("playwright").Frame) => {

@@ -189,12 +189,11 @@ export const snapshots = (
     return bytes && decrypt(id, bytes);
   };
   return {
-    async erase(scope?: string, legacy: readonly string[] = []) {
-      const keys = scope ? [scope, ...legacy] : ["all"];
-      for (const key of keys) erasing.add(key);
+    async erase(scope?: string) {
+      erasing.add(scope ?? "all");
       await mkdir(root, { recursive: true, mode: 0o700 });
       await writeFile(marker(scope ?? "all"), "", { mode: 0o600, flush: true });
-      const matches = (id: string) => !scope || keys.includes(id.split(".")[0] ?? id);
+      const matches = (id: string) => !scope || id.split(".")[0] === scope;
       await Promise.allSettled(
         [...operations].filter(([, id]) => matches(id)).map(([operation]) => operation),
       );
@@ -204,19 +203,12 @@ export const snapshots = (
           /^[a-f0-9]{64}(?:\.[a-f0-9]{64})?(?:\.(?:pending|[a-f0-9]{24}))?$/u.test(file) &&
           matches(file)
         ) {
-          const old = file.split(".")[0];
-          if (scope && old && old !== scope)
-            await writeFile(marker(old), "", { mode: 0o600, flush: true });
           await rm(join(root, file), { force: true });
         }
       }
     },
     load(id: string) {
-      return run(id, async () => {
-        const state = await load(id);
-        const legacy = id.split(".")[1];
-        return state ?? (legacy ? load(legacy) : undefined);
-      });
+      return run(id, () => load(id));
     },
     async save(id: string, state: State, interim = false) {
       return run(id, async () => {
@@ -248,9 +240,6 @@ export const snapshots = (
         if (remote) {
           await flush(id, record);
           if (!interim) versions.delete(id);
-        } else {
-          const legacy = id.split(".")[1];
-          if (legacy) await rm(join(root, legacy), { force: true });
         }
       });
     },

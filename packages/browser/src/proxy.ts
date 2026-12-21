@@ -6,11 +6,11 @@ import { createServer } from "node:http";
 import { connect } from "node:net";
 import type { Duplex } from "node:stream";
 import ipaddr from "ipaddr.js";
-import { allowsOrigin } from "./policy.ts";
+import { allowsDestination, publicSignIn, type OriginPolicy } from "./policy.ts";
 
 export const publicAddress = (address: string) => ipaddr.process(address).range() === "unicast";
 
-export const startProxy = async (origins: readonly string[]) => {
+export const startProxy = async (origins: OriginPolicy) => {
   let allowed = origins;
   let challenge: string | undefined;
   let confirmed = false;
@@ -35,12 +35,13 @@ export const startProxy = async (origins: readonly string[]) => {
       socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
       return;
     }
-    if (!host || !allowsOrigin(allowed, "https://" + host)) return socket.destroy();
+    if (!host || !allowsDestination(allowed, "https://" + host)) return socket.destroy();
     void lookup(host, { all: true, family: 4 })
       .then((addresses) => {
         const first = addresses[0];
         // external: With Internet disabled, Cloudflare supplies synthetic addresses for the HTTPS intercept.
-        const intercepted = process.env.BROWSER_CLOUDFLARE_EGRESS === "1";
+        const intercepted =
+          allowed !== publicSignIn && process.env.BROWSER_CLOUDFLARE_EGRESS === "1";
         if (
           socket.destroyed ||
           !first ||
@@ -68,7 +69,8 @@ export const startProxy = async (origins: readonly string[]) => {
     server: "http://127.0.0.1:" + address.port,
     port: address.port,
     async activate(page: Page, sites: readonly string[]) {
-      if (allowed.length || challenge || confirmed) throw new Error("Proxy already assigned");
+      if (allowed === publicSignIn || allowed.length || challenge || confirmed)
+        throw new Error("Proxy already assigned");
       challenge = randomUUID() + ".test";
       try {
         if (!/^about:blank(?:#.*)?$/u.test(page.url()))

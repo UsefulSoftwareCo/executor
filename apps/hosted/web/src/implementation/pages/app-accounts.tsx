@@ -1,4 +1,4 @@
-import { browserSite, isBrowserProfile } from "@executor-js/sdk";
+import { browserSite } from "@executor-js/sdk";
 import { BrowserProfileForm } from "@executor-js/ui/dashboard/account-form";
 import { isDeployed, activeId } from "@executor-js/sdk";
 import { use, useContext, useState } from "react";
@@ -142,7 +142,7 @@ export function AppAccounts({
                     Edit details
                   </DropdownMenuItem>
                 )}
-                {usable(account) && !isBrowserProfile(app.id, requirement.definition) && (
+                {usable(account) && !browserSite(requirement.definition) && (
                   <DropdownMenuItem
                     disabled={connecting}
                     onSelect={() => reconnect(scope, slot, account)}
@@ -324,7 +324,7 @@ function AppConnectionFields({
   useAtomMount(atoms.request);
   const submit = useSettled(useAtomSet(atoms.submit, { mode: "promiseExit" }));
   const start = useSettled(useAtomSet(atoms.startOAuth, { mode: "promiseExit" }));
-  if (scope === "app" && !account && isBrowserProfile(app, form.provider.definition))
+  if (scope === "app" && !account && browserSite(form.provider.definition))
     return (
       <BrowserProfileForm
         site={browserSite(form.provider.definition)}

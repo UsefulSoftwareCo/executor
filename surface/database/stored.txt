@@ -46,6 +46,8 @@ executor_app_records.value  json: no decoding schema found on its read path
 executor_apps.copied_from  json in cloud:cloud, local:executor, self-host:hosted
 executor_apps.copied_from  json: decoded as DeployedApp (the whole row)
 executor_apps.copied_from  json: decoded as StoredApp (the whole row)
+executor_browser_erasures.apps  json in cloud:cloud, local:executor, self-host:hosted
+executor_browser_erasures.apps  json: no decoding schema found on its read path
 executor_deployments.requirements  json in cloud:cloud, local:executor, self-host:hosted
 executor_deployments.requirements  json: decoded as DeployedIcons (the whole row)
 executor_deployments.requirements  json: decoded as RetainedVersion (the whole row)
@@ -91,6 +93,7 @@ executor_profile_app_copies.webhook_config  in no host's database
 executor_profile_app_copies.webhook_config  json: no decoding schema found on its read path
 executor_providers.definition  json in cloud:cloud, local:executor, self-host:hosted
 executor_providers.definition  json: decoded as Provider (the whole row)
+executor_providers.definition  json: decoded as ProviderDefinition
 executor_schedules.timing  json in cloud:cloud, local:executor, self-host:hosted
 executor_schedules.timing  json: decoded as ScheduleSettings (the whole row)
 executor_schedules.timing  json: decoded as ScheduleTiming
@@ -233,10 +236,8 @@ record  ApprovalPayload  value{1}.originalInput: Codec<Json, Json, never, never>
 record  BrowserPolicy  declared in packages/apps/src/contracts/browser.ts
 record  BrowserPolicy  type: (typeof BrowserPolicy)["Type"]
 record  BrowserPolicy  value: Struct<{1}>
-record  BrowserPolicy  value{1}.imageOrigins: $Array<String>
 record  BrowserPolicy  value{1}.origins: $Array<String>
-record  BrowserPolicy  value{1}.realtime: Boolean
-record  BrowserPolicy  value{1}.startUrl: String
+record  BrowserPolicy  value{1}.url: String
 record  BrowserPolicy  value{1}.watchers: Boolean
 record  CalendarSchedule  declared in packages/apps/src/contracts/schedules.ts
 record  CalendarSchedule  value: Struct<{1}>
@@ -573,7 +574,7 @@ record  Provider  type: (typeof Provider)["Type"]
 record  Provider  value: Struct<{1}>
 record  Provider  value{1}.definition: typeof ProviderDefinition
 record  Provider  value{1}.id: brand<String, "prv">
-record  ProviderDefinition  declared in packages/sdk/src/contracts/provider.ts
+record  ProviderDefinition  const, type
 record  ProviderDefinition  type: (typeof ProviderDefinition)["Type"]
 record  ProviderDefinition  value: Struct<{1}>
 record  ProviderDefinition  value{1}.auth: $Record<NonEmptyString, typeof DeclaredAuthMethod>

@@ -13,7 +13,14 @@ import type { BrowserContext, Page } from "playwright";
 import { captureTab, type TabCapture } from "./tab-capture.ts";
 import { NativeWindowUnavailable, viewerExtension, type createRuntime } from "./runtime.ts";
 import { digest, type snapshots } from "./state.ts";
-import { allowsOrigin, profileDescriptor, toolOrigins, type Grant } from "./policy.ts";
+import {
+  allowsDestination,
+  publicSignIn,
+  profileDescriptor,
+  toolOrigins,
+  type Grant,
+  type OriginPolicy,
+} from "./policy.ts";
 
 interface Active {
   context: BrowserContext;
@@ -45,18 +52,16 @@ const isStep = (step: unknown): step is Record<string, unknown> =>
   typeof step.action === "string" &&
   stepActions.has(step.action);
 const metadata = { target: "headless", vaultId: "managed" };
-const allowed = (value: string, origins: readonly string[]) => {
+const allowed = (value: string, origins: OriginPolicy) => {
   const url = URL.parse(value);
   return (
     url &&
     !url.username &&
     !url.password &&
     url.protocol === "https:" &&
-    allowsOrigin(origins, url.origin)
+    allowsDestination(origins, url.origin)
   );
 };
-const viewerOrigins = (grant: Grant, origin: string) =>
-  grant.declared && grant.web ? grant.origins : [origin];
 export class ProfileBusy extends Error {}
 export class ViewerEnded extends Error {}
 class DeadlineExceeded extends Error {}
@@ -81,12 +86,16 @@ export const sessions = (
     watcherTarget?: WatcherTarget;
     turn?: import("./turn.ts").TurnEndpoint;
     localPeer?: boolean;
+    publicViewer?: boolean;
     nativeWindow?: boolean;
     organization: string;
     maxContexts: number;
     tabMs: number;
   },
 ) => {
+  const canSignIn = (grant: Grant) => options.publicViewer === true && grant.declared === true;
+  const viewerOrigins = (grant: Grant, origin: string): OriginPolicy =>
+    canSignIn(grant) ? publicSignIn : grant.declared ? grant.origins : [origin];
   const active = new Map<string, Active>();
   const subscriptions = new Map<
     string,
@@ -170,10 +179,7 @@ export const sessions = (
 
   const profileKey = (grant: Grant) => {
     const id = digest(profileDescriptor(options.organization, grant));
-    const account = grant.identity.startsWith("profile:")
-      ? grant.identity.slice(8)
-      : grant.initialAccount;
-    return account ? digest(account) + "." + id : id;
+    return grant.identity.startsWith("profile:") ? digest(grant.identity.slice(8)) + "." + id : id;
   };
   const erased = new Set<string>();
   const revoked = (key: string) => stopped || erased.has(key.split(".")[0] ?? "");
@@ -190,12 +196,7 @@ export const sessions = (
     if (revoked(key) || grant.expiresAt <= Date.now()) throw new Error("Unavailable");
     if (busy.has(key)) throw new ProfileBusy("Unavailable");
     if (args.identity !== "managed" || args.target !== "headless") throw new Error("Invalid scope");
-    if (
-      method === "browser_request_inspection" &&
-      !owner &&
-      grant.startUrl &&
-      args.url === grant.startUrl
-    )
+    if (method === "browser_request_inspection" && !owner && grant.url && args.url === grant.url)
       return { ...metadata, tabId: "", ...approvals.request(key, args.scope) };
     busy.add(key);
     try {
@@ -246,7 +247,7 @@ export const sessions = (
       if (
         watching &&
         (!grant.watchers ||
-          !grant.startUrl ||
+          !grant.url ||
           args.inspection !== undefined ||
           args.observeNetwork !== undefined)
       )
@@ -256,7 +257,7 @@ export const sessions = (
         return { ...metadata, tabId: "", stopped: true };
       }
       if (method === "browser_open_tab" || watching) {
-        const address = watching ? grant.startUrl : args.url;
+        const address = watching ? grant.url : args.url;
         if (typeof address !== "string" || !allowed(address, toolOrigins(grant)))
           throw new Error("Denied");
         const reuseKey =
@@ -265,7 +266,7 @@ export const sessions = (
           !registered &&
           args.observeNetwork === undefined &&
           args.inspection === undefined &&
-          address === grant.startUrl &&
+          address === grant.url &&
           typeof args.reuseKey === "string" &&
           args.reuseKey.length <= 128
             ? args.reuseKey
@@ -288,9 +289,7 @@ export const sessions = (
           await discard(key, true);
           entry = undefined;
         }
-        const sources = watching
-          ? watcherSources(args.sources, grant.realtime === true)
-          : undefined;
+        const sources = watching ? watcherSources(args.sources) : undefined;
         const hook = subscribing ? registration(args.hook) : undefined;
         const target = options.watcherTarget;
         let activate: (() => void) | undefined;
@@ -364,7 +363,7 @@ export const sessions = (
         }
         if (
           args.inspection !== undefined &&
-          (owner || args.observeNetwork !== true || address !== grant.startUrl)
+          (owner || args.observeNetwork !== true || address !== grant.url)
         )
           throw new Error("Invalid inspection scope");
         const inspection = approvals.consume(key, args.inspection);
@@ -382,11 +381,10 @@ export const sessions = (
               key,
               grant.origins,
               store,
-              grant.realtime === true,
-              grant.imageOrigins,
-              grant.watchers === true,
+              grant.watchers === true || canSignIn(grant),
               native,
               !!owner && !native,
+              owner && !native && canSignIn(grant) ? publicSignIn : undefined,
             );
           const context = await acquire().catch((error) => {
             if (!native || !(error instanceof NativeWindowUnavailable)) throw error;
@@ -405,7 +403,7 @@ export const sessions = (
           const page = await runtime.page(
             key,
             native ? origin : undefined,
-            grant.declared && grant.web === true,
+            !!grant.declared,
             !!owner,
           );
           const watcher = sources ? await startWatcher(page, origin, sources) : undefined;
@@ -581,7 +579,12 @@ export const sessions = (
             !allowed(frame.url, viewerOrigins(grant, tab.origin))
           )
             throw new Error("Origin changed");
-          return { ...frame, url: new URL(frame.url).origin, tabId };
+          return {
+            ...frame,
+            url: new URL(frame.url).origin,
+            tabId,
+            blockedOrigin: viewer.controller.blockedOrigin(),
+          };
         }
         if (method !== "input") throw new Error("Unavailable");
         await bounded(tab.viewer.controller.input(args.event), 10000);
@@ -679,8 +682,8 @@ export const sessions = (
       args: Readonly<Record<string, unknown>>,
       response?: ServerResponse,
     ) {
-      if (!grant.startUrl || !owner) throw new Error("No viewer");
-      const origin = new URL(grant.startUrl).origin;
+      if (!grant.url || !owner) throw new Error("No viewer");
+      const origin = new URL(grant.url).origin;
       if (action === "open") {
         const review = approvals.review(profileKey(grant), args.decision);
         if (review) return { ...review, origin };
@@ -695,7 +698,7 @@ export const sessions = (
           {
             identity: "managed",
             target: "headless",
-            url: grant.startUrl,
+            url: grant.url,
             tabId: args.session,
             native: args.native === true,
             event: args.event,
@@ -812,26 +815,33 @@ export const sessions = (
       if (action === "open")
         return "native" in result && result.native
           ? { native: true, origin }
-          : { session: result.tabId, origin };
+          : {
+              session: result.tabId,
+              origin:
+                "url" in result && typeof result.url === "string"
+                  ? new URL(result.url).origin
+                  : origin,
+              ...(canSignIn(grant) ? { publicSignIn: true } : {}),
+            };
+      if (action === "close" && "session" in result) return { saved: result.session === "saved" };
       if ("image" in result)
         return {
           image: result.image,
+          blockedOrigin: result.blockedOrigin,
           width: result.width,
           height: result.height,
           url: result.url,
         };
       return {};
     },
-    async erase(account?: string, legacy: readonly string[] = []) {
+    async erase(account?: string) {
       const prefix = account && digest(account);
       if (prefix) {
         erased.add(prefix);
-        for (const key of legacy) erased.add(key);
       } else stopped = true;
-      const matches = (key: string) =>
-        !prefix || key.startsWith(prefix + ".") || legacy.includes(key);
+      const matches = (key: string) => !prefix || key.startsWith(prefix + ".");
       for (const key of subscriptions.keys()) if (matches(key)) subscriptions.delete(key);
-      await store.erase(prefix, legacy);
+      await store.erase(prefix);
       await runtime.forget(matches);
       for (const key of active.keys()) if (matches(key)) await discard(key);
       for (const key of subscriptions.keys()) if (matches(key)) subscriptions.delete(key);

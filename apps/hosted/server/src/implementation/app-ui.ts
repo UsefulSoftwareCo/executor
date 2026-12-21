@@ -485,7 +485,7 @@ export const hostedAppUi = <R = never>(
                 app: app.id,
               })).app
             : [];
-          const selected = viewerProfile(app.id, app.requirements.accounts, profile, links);
+          const selected = viewerProfile(app.requirements.accounts, profile, links);
           if (!selected) return yield* new OrganizationForbidden();
           return yield* viewerRequest(
             browser,

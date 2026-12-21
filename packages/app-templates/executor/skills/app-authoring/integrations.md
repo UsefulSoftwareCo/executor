@@ -23,7 +23,7 @@ so a stdio-only server needs an HTTP endpoint first.
 
 ## Browser sessions
 
-Use `managedBrowserSession({ startUrl })` from `apps/browser` to give an app
+Use `managedBrowserSession({ url })` from `apps/browser` to give an app
 access to a website. Each linked app account has its own browser profile.
 Everyone who can use the app shares those profiles. Follow the
 [account naming guidance](accounts.md#naming-apps-and-accounts).
@@ -32,9 +32,10 @@ Choose a fixed public HTTPS page without credentials, a query or a fragment.
 Executor allows its origin automatically. Declare any extra permissions before
 linking the account. Changing them requires a new account link.
 
-- Put all additional HTTPS origins in `origins`: assets, APIs, frames, viewer redirects and WebSockets (use HTTPS for socket hosts). Dedicated workers are enabled.
+- Put the additional HTTPS origins required during tool execution in `origins` (use HTTPS for socket hosts). The embedded local web sign-in viewer can visit public HTTPS sites without granting that access to tools. Do not add an identity provider solely because the human visits it during local sign-in. Restricted viewers still need their redirect origins.
+- Before asking the user to sign in, preflight the unauthenticated experience in a fresh, isolated development profile. Verify that the page renders, typing and clicks work, and the intended sign-in entry point opens. Check failed request origins, never collect cookies, form contents or redirect query strings, and never submit real credentials. If preflight is unavailable, say exactly what was not tested. After the user saves and closes the viewer, test the approved read-only operation separately.
 - A leading wildcard like `https://*.cdn.example.com` matches one label and grants full network access, not just images. Prefer exact origins.
-- Tools can open the start origin and explicitly listed exact origins on the same registrable site, not third-party sign-in pages. Older declarations with `imageOrigins` or `realtime` keep legacy permissions; do not broaden them without review.
+- Tools can open the start origin and explicitly listed exact origins on the same registrable site, not third-party sign-in pages.
 
 Declare `browser.provider.many()` under `app.accounts.browser`. Editors add
 profiles with **Connect new account**. When several profiles are linked, ask
@@ -51,8 +52,8 @@ export default defineApp(
   { app: { accounts } },
   {
     tools: router({
-      mail: browserExplorationRouter(inbox, inboxUrl, "mail"),
-      events: browserExplorationRouter(calendar, calendarUrl, "events"),
+      mail: browserExplorationRouter(inbox, "mail"),
+      events: browserExplorationRouter(calendar, "events"),
     }),
   },
 );
@@ -99,11 +100,11 @@ exploration while the router is mounted.
 import { defineApp, router } from "apps";
 import { browserExplorationRouter, managedBrowserSession } from "apps/browser";
 
-const startUrl = "https://example.com/";
-const browser = managedBrowserSession({ startUrl });
+const url = "https://example.com/";
+const browser = managedBrowserSession({ url });
 const requirements = { app: { accounts: { browser: browser.provider.many() } } };
 export default defineApp(requirements, {
-  tools: router({ explore: browserExplorationRouter(browser, startUrl) }),
+  tools: router({ explore: browserExplorationRouter(browser) }),
 });
 ```
 
@@ -159,7 +160,7 @@ its local name, description and schemas. Import `object` and `string` from
 `router({ site })`. Each call requires approval and takes `{ profileId, arguments }`.
 
 ```ts
-const site = webmcpRouter(browser, startUrl, {
+const site = webmcpRouter(browser, {
   lookup: {
     name: "lookup",
     description: "Look up a record by ID.",
@@ -188,17 +189,7 @@ app. Document the tools and prerequisites. If a workflow breaks, reproduce
 it in the development profile, update the affected tool and test it before
 redeploying. Preserve unrelated tools and account links.
 
-### Personal profiles and local companion
-
-For an existing personal grant, use `managedBrowserSession()` in place of
-`browserSession()` below. Enter the grant in the account form. It gives
-the app control of the allowed sites. Only use reviewed apps.
-
-If the host provides a viewer for the grant, open the app's dashboard URL
-with `/browser` appended. Ask the user to sign in on the site and close the
-window before running tools. The session saves automatically. Managed clicks
-and fills use Playwright. Grants can allow dedicated workers and secure
-WebSockets. Frames and popups stay blocked.
+### Local companion
 
 For a website workflow on Local Executor, use `apps/browser` if the host's framework lists it.
 Run the Executor Browse companion on the same machine. Use a dedicated identity with a token

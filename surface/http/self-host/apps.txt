@@ -251,10 +251,8 @@ GET /api/organizations/:organization/apps/:app  200 application/json.requirement
 GET /api/organizations/:organization/apps/:app  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 GET /api/organizations/:organization/apps/:app  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
 GET /api/organizations/:organization/apps/:app  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-GET /api/organizations/:organization/apps/:app  200 application/json.requirements.accounts.*.definition.browser?.imageOrigins: Array<string>
 GET /api/organizations/:organization/apps/:app  200 application/json.requirements.accounts.*.definition.browser?.origins: Array<string>
-GET /api/organizations/:organization/apps/:app  200 application/json.requirements.accounts.*.definition.browser?.realtime: boolean
-GET /api/organizations/:organization/apps/:app  200 application/json.requirements.accounts.*.definition.browser?.startUrl: string
+GET /api/organizations/:organization/apps/:app  200 application/json.requirements.accounts.*.definition.browser?.url: string
 GET /api/organizations/:organization/apps/:app  200 application/json.requirements.accounts.*.definition.browser?.watchers: boolean
 GET /api/organizations/:organization/apps/:app  200 application/json.requirements.accounts.*.definition.browser?: closed object
 GET /api/organizations/:organization/apps/:app  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
@@ -717,10 +715,8 @@ PATCH /api/organizations/:organization/apps/:app/name  200 application/json.requ
 PATCH /api/organizations/:organization/apps/:app/name  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 PATCH /api/organizations/:organization/apps/:app/name  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
 PATCH /api/organizations/:organization/apps/:app/name  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-PATCH /api/organizations/:organization/apps/:app/name  200 application/json.requirements.accounts.*.definition.browser?.imageOrigins: Array<string>
 PATCH /api/organizations/:organization/apps/:app/name  200 application/json.requirements.accounts.*.definition.browser?.origins: Array<string>
-PATCH /api/organizations/:organization/apps/:app/name  200 application/json.requirements.accounts.*.definition.browser?.realtime: boolean
-PATCH /api/organizations/:organization/apps/:app/name  200 application/json.requirements.accounts.*.definition.browser?.startUrl: string
+PATCH /api/organizations/:organization/apps/:app/name  200 application/json.requirements.accounts.*.definition.browser?.url: string
 PATCH /api/organizations/:organization/apps/:app/name  200 application/json.requirements.accounts.*.definition.browser?.watchers: boolean
 PATCH /api/organizations/:organization/apps/:app/name  200 application/json.requirements.accounts.*.definition.browser?: closed object
 PATCH /api/organizations/:organization/apps/:app/name  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
@@ -1013,10 +1009,8 @@ POST /api/organizations/:organization/apps/:app/activate  200 application/json.r
 POST /api/organizations/:organization/apps/:app/activate  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 POST /api/organizations/:organization/apps/:app/activate  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
 POST /api/organizations/:organization/apps/:app/activate  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-POST /api/organizations/:organization/apps/:app/activate  200 application/json.requirements.accounts.*.definition.browser?.imageOrigins: Array<string>
 POST /api/organizations/:organization/apps/:app/activate  200 application/json.requirements.accounts.*.definition.browser?.origins: Array<string>
-POST /api/organizations/:organization/apps/:app/activate  200 application/json.requirements.accounts.*.definition.browser?.realtime: boolean
-POST /api/organizations/:organization/apps/:app/activate  200 application/json.requirements.accounts.*.definition.browser?.startUrl: string
+POST /api/organizations/:organization/apps/:app/activate  200 application/json.requirements.accounts.*.definition.browser?.url: string
 POST /api/organizations/:organization/apps/:app/activate  200 application/json.requirements.accounts.*.definition.browser?.watchers: boolean
 POST /api/organizations/:organization/apps/:app/activate  200 application/json.requirements.accounts.*.definition.browser?: closed object
 POST /api/organizations/:organization/apps/:app/activate  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
@@ -1334,10 +1328,8 @@ POST /api/organizations/:organization/apps/deploy  200 application/json.requirem
 POST /api/organizations/:organization/apps/deploy  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 POST /api/organizations/:organization/apps/deploy  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
 POST /api/organizations/:organization/apps/deploy  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-POST /api/organizations/:organization/apps/deploy  200 application/json.requirements.accounts.*.definition.browser?.imageOrigins: Array<string>
 POST /api/organizations/:organization/apps/deploy  200 application/json.requirements.accounts.*.definition.browser?.origins: Array<string>
-POST /api/organizations/:organization/apps/deploy  200 application/json.requirements.accounts.*.definition.browser?.realtime: boolean
-POST /api/organizations/:organization/apps/deploy  200 application/json.requirements.accounts.*.definition.browser?.startUrl: string
+POST /api/organizations/:organization/apps/deploy  200 application/json.requirements.accounts.*.definition.browser?.url: string
 POST /api/organizations/:organization/apps/deploy  200 application/json.requirements.accounts.*.definition.browser?.watchers: boolean
 POST /api/organizations/:organization/apps/deploy  200 application/json.requirements.accounts.*.definition.browser?: closed object
 POST /api/organizations/:organization/apps/deploy  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
@@ -1671,10 +1663,8 @@ POST /api/organizations/:organization/apps/import  200 application/json.requirem
 POST /api/organizations/:organization/apps/import  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 POST /api/organizations/:organization/apps/import  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
 POST /api/organizations/:organization/apps/import  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-POST /api/organizations/:organization/apps/import  200 application/json.requirements.accounts.*.definition.browser?.imageOrigins: Array<string>
 POST /api/organizations/:organization/apps/import  200 application/json.requirements.accounts.*.definition.browser?.origins: Array<string>
-POST /api/organizations/:organization/apps/import  200 application/json.requirements.accounts.*.definition.browser?.realtime: boolean
-POST /api/organizations/:organization/apps/import  200 application/json.requirements.accounts.*.definition.browser?.startUrl: string
+POST /api/organizations/:organization/apps/import  200 application/json.requirements.accounts.*.definition.browser?.url: string
 POST /api/organizations/:organization/apps/import  200 application/json.requirements.accounts.*.definition.browser?.watchers: boolean
 POST /api/organizations/:organization/apps/import  200 application/json.requirements.accounts.*.definition.browser?: closed object
 POST /api/organizations/:organization/apps/import  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
@@ -1971,10 +1961,8 @@ POST /api/organizations/:organization/apps/install  200 application/json.require
 POST /api/organizations/:organization/apps/install  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 POST /api/organizations/:organization/apps/install  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
 POST /api/organizations/:organization/apps/install  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-POST /api/organizations/:organization/apps/install  200 application/json.requirements.accounts.*.definition.browser?.imageOrigins: Array<string>
 POST /api/organizations/:organization/apps/install  200 application/json.requirements.accounts.*.definition.browser?.origins: Array<string>
-POST /api/organizations/:organization/apps/install  200 application/json.requirements.accounts.*.definition.browser?.realtime: boolean
-POST /api/organizations/:organization/apps/install  200 application/json.requirements.accounts.*.definition.browser?.startUrl: string
+POST /api/organizations/:organization/apps/install  200 application/json.requirements.accounts.*.definition.browser?.url: string
 POST /api/organizations/:organization/apps/install  200 application/json.requirements.accounts.*.definition.browser?.watchers: boolean
 POST /api/organizations/:organization/apps/install  200 application/json.requirements.accounts.*.definition.browser?: closed object
 POST /api/organizations/:organization/apps/install  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>

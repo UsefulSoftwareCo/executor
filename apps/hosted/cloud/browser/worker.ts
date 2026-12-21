@@ -4,12 +4,10 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import { Schema } from "effect";
 import {
   Erasure,
-  legacyProfiles,
   Tenant,
   validateTenant,
   profileGrant,
   declaredGrant,
-  allowsImage,
   allowsOrigin,
   type Grant,
 } from "@executor-js/browser/policy";
@@ -196,9 +194,7 @@ const route = async (request: Request, env: Environment, storageOwner?: string) 
       return refused();
     grant ??= tenants(env)
       .find((t) => t.organization === org)
-      ?.grants.find(
-        (g) => g.app === app && (g.sharedProfiles || g.viewerUser === user) && g.startUrl,
-      );
+      ?.grants.find((g) => g.app === app && (g.sharedProfiles || g.viewerUser === user) && g.url);
     if (!grant) return refused(404);
     if (grant.expiresAt <= Date.now()) return refused(410);
     if (!profileGrant(grant, profile)) return refused(grant.declared ? 403 : 404);
@@ -277,31 +273,6 @@ export class BrowserEgress extends WorkerEntrypoint<Environment> {
         await result.body?.cancel();
         return new Response(null, { status: result.status });
       }
-      if (url.pathname === "/image") {
-        const target = URL.parse(request.headers.get("x-image-url") ?? "");
-        if (
-          !target ||
-          request.method !== "GET" ||
-          target.origin === url.origin ||
-          !(await equal(
-            request.headers.get("authorization") ?? "",
-            "Bearer " + (await derive(this.env.BROWSER_SNAPSHOT_KEY, "store:" + org)),
-          ))
-        )
-          return refused();
-        if (
-          !tenant.grants.some(
-            (g) => g.expiresAt > Date.now() && allowsImage(g.imageOrigins, target),
-          )
-        ) {
-          if (!tenant.automatic) return refused();
-          const check = await this.env.BROWSERS.getByName(org).fetch("https://internal/egress", {
-            headers: { origin: target.origin, image: "1" },
-          });
-          if (check.status !== 204) return refused();
-        }
-        return fetch(target.href, { redirect: "manual" });
-      }
       if (
         url.pathname === "/turn" &&
         this.env.BROWSER_TURN_HOST &&
@@ -318,16 +289,11 @@ export class BrowserEgress extends WorkerEntrypoint<Environment> {
     const upgrade = request.headers.get("upgrade");
     if (upgrade !== null && upgrade.toLowerCase() !== "websocket") return refused();
     if (
-      !tenant.grants.some(
-        (g) =>
-          g.expiresAt > Date.now() &&
-          allowsOrigin(g.origins, url.origin) &&
-          (!upgrade || g.realtime),
-      )
+      !tenant.grants.some((g) => g.expiresAt > Date.now() && allowsOrigin(g.origins, url.origin))
     ) {
       if (!tenant.automatic) return refused();
       const check = await this.env.BROWSERS.getByName(org).fetch("https://internal/egress", {
-        headers: { origin: url.origin, realtime: upgrade ? "1" : "0" },
+        headers: { origin: url.origin },
       });
       if (check.status !== 204) return refused();
     }
@@ -346,15 +312,9 @@ export class OrganizationBrowser {
   async fetch(request: Request) {
     if (request.url === "https://internal/egress") {
       const origin = request.headers.get("origin");
-      const image = request.headers.get("image") === "1" && origin ? URL.parse(origin) : undefined;
-      const realtime = request.headers.get("realtime") === "1";
       return origin &&
         [...this.sites.values()].some(
-          (g) =>
-            g.expiresAt > Date.now() &&
-            (image
-              ? allowsImage(g.imageOrigins, image)
-              : allowsOrigin(g.origins, origin) && (!realtime || g.realtime)),
+          (g) => g.expiresAt > Date.now() && allowsOrigin(g.origins, origin),
         )
         ? refused(204)
         : refused();
@@ -374,8 +334,7 @@ export class OrganizationBrowser {
         if (container.running) await container.destroy();
       } else {
         const scope = await hash(removal.account);
-        const legacy = await Promise.all(legacyProfiles(tenant, removal).map(hash));
-        await eraseSnapshots(bucket, org, scope, legacy);
+        await eraseSnapshots(bucket, org, scope);
         if (container.running) {
           const response = await container.getTcpPort(8080).fetch("http://container/erase", {
             method: "POST",

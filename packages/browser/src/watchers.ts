@@ -10,13 +10,12 @@ const Sources = Schema.Struct({
 });
 type Sources = typeof Sources.Type;
 
-export const watcherSources = (input: unknown, realtime: boolean): Sources => {
+export const watcherSources = (input: unknown): Sources => {
   const value = Schema.decodeUnknownSync(Sources)(input, { onExcessProperty: "error" });
   if (!value.notifications && !value.selector && !value.responsePath && !value.socketPath)
     throw new Error("Missing watcher source");
   if (value.selector !== undefined && (!value.selector.trim() || value.selector.length > 512))
     throw new Error("Invalid watcher selector");
-  if (value.socketPath !== undefined && !realtime) throw new Error("Realtime required");
   for (const path of [value.responsePath, value.socketPath]) {
     if (
       path !== undefined &&

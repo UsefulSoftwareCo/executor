@@ -248,10 +248,8 @@ GET /v1/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5
 GET /v1/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 GET /v1/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5: closed object
 GET /v1/apps  200 application/json[].requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-GET /v1/apps  200 application/json[].requirements.accounts.*.definition.browser?.imageOrigins: Array<string>
 GET /v1/apps  200 application/json[].requirements.accounts.*.definition.browser?.origins: Array<string>
-GET /v1/apps  200 application/json[].requirements.accounts.*.definition.browser?.realtime: boolean
-GET /v1/apps  200 application/json[].requirements.accounts.*.definition.browser?.startUrl: string
+GET /v1/apps  200 application/json[].requirements.accounts.*.definition.browser?.url: string
 GET /v1/apps  200 application/json[].requirements.accounts.*.definition.browser?.watchers: boolean
 GET /v1/apps  200 application/json[].requirements.accounts.*.definition.browser?: closed object
 GET /v1/apps  200 application/json[].requirements.accounts.*.definition.hosts?: Array<string | string>
@@ -537,10 +535,8 @@ GET /v1/apps/:app  200 application/json.requirements.accounts.*.definition.auth.
 GET /v1/apps/:app  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 GET /v1/apps/:app  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
 GET /v1/apps/:app  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-GET /v1/apps/:app  200 application/json.requirements.accounts.*.definition.browser?.imageOrigins: Array<string>
 GET /v1/apps/:app  200 application/json.requirements.accounts.*.definition.browser?.origins: Array<string>
-GET /v1/apps/:app  200 application/json.requirements.accounts.*.definition.browser?.realtime: boolean
-GET /v1/apps/:app  200 application/json.requirements.accounts.*.definition.browser?.startUrl: string
+GET /v1/apps/:app  200 application/json.requirements.accounts.*.definition.browser?.url: string
 GET /v1/apps/:app  200 application/json.requirements.accounts.*.definition.browser?.watchers: boolean
 GET /v1/apps/:app  200 application/json.requirements.accounts.*.definition.browser?: closed object
 GET /v1/apps/:app  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
@@ -815,10 +811,8 @@ GET /v1/apps/:app/deployment  200 application/json.requirements.accounts.*.defin
 GET /v1/apps/:app/deployment  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 GET /v1/apps/:app/deployment  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
 GET /v1/apps/:app/deployment  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-GET /v1/apps/:app/deployment  200 application/json.requirements.accounts.*.definition.browser?.imageOrigins: Array<string>
 GET /v1/apps/:app/deployment  200 application/json.requirements.accounts.*.definition.browser?.origins: Array<string>
-GET /v1/apps/:app/deployment  200 application/json.requirements.accounts.*.definition.browser?.realtime: boolean
-GET /v1/apps/:app/deployment  200 application/json.requirements.accounts.*.definition.browser?.startUrl: string
+GET /v1/apps/:app/deployment  200 application/json.requirements.accounts.*.definition.browser?.url: string
 GET /v1/apps/:app/deployment  200 application/json.requirements.accounts.*.definition.browser?.watchers: boolean
 GET /v1/apps/:app/deployment  200 application/json.requirements.accounts.*.definition.browser?: closed object
 GET /v1/apps/:app/deployment  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
@@ -1238,10 +1232,8 @@ GET /v1/apps/:app/version  200 application/json.requirements.accounts.*.definiti
 GET /v1/apps/:app/version  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 GET /v1/apps/:app/version  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
 GET /v1/apps/:app/version  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-GET /v1/apps/:app/version  200 application/json.requirements.accounts.*.definition.browser?.imageOrigins: Array<string>
 GET /v1/apps/:app/version  200 application/json.requirements.accounts.*.definition.browser?.origins: Array<string>
-GET /v1/apps/:app/version  200 application/json.requirements.accounts.*.definition.browser?.realtime: boolean
-GET /v1/apps/:app/version  200 application/json.requirements.accounts.*.definition.browser?.startUrl: string
+GET /v1/apps/:app/version  200 application/json.requirements.accounts.*.definition.browser?.url: string
 GET /v1/apps/:app/version  200 application/json.requirements.accounts.*.definition.browser?.watchers: boolean
 GET /v1/apps/:app/version  200 application/json.requirements.accounts.*.definition.browser?: closed object
 GET /v1/apps/:app/version  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
@@ -1599,10 +1591,8 @@ PATCH /v1/apps/:app/name  200 application/json.requirements.accounts.*.definitio
 PATCH /v1/apps/:app/name  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 PATCH /v1/apps/:app/name  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
 PATCH /v1/apps/:app/name  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-PATCH /v1/apps/:app/name  200 application/json.requirements.accounts.*.definition.browser?.imageOrigins: Array<string>
 PATCH /v1/apps/:app/name  200 application/json.requirements.accounts.*.definition.browser?.origins: Array<string>
-PATCH /v1/apps/:app/name  200 application/json.requirements.accounts.*.definition.browser?.realtime: boolean
-PATCH /v1/apps/:app/name  200 application/json.requirements.accounts.*.definition.browser?.startUrl: string
+PATCH /v1/apps/:app/name  200 application/json.requirements.accounts.*.definition.browser?.url: string
 PATCH /v1/apps/:app/name  200 application/json.requirements.accounts.*.definition.browser?.watchers: boolean
 PATCH /v1/apps/:app/name  200 application/json.requirements.accounts.*.definition.browser?: closed object
 PATCH /v1/apps/:app/name  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
@@ -1891,10 +1881,8 @@ POST /v1/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.
 POST /v1/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 POST /v1/apps  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
 POST /v1/apps  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-POST /v1/apps  200 application/json.requirements.accounts.*.definition.browser?.imageOrigins: Array<string>
 POST /v1/apps  200 application/json.requirements.accounts.*.definition.browser?.origins: Array<string>
-POST /v1/apps  200 application/json.requirements.accounts.*.definition.browser?.realtime: boolean
-POST /v1/apps  200 application/json.requirements.accounts.*.definition.browser?.startUrl: string
+POST /v1/apps  200 application/json.requirements.accounts.*.definition.browser?.url: string
 POST /v1/apps  200 application/json.requirements.accounts.*.definition.browser?.watchers: boolean
 POST /v1/apps  200 application/json.requirements.accounts.*.definition.browser?: closed object
 POST /v1/apps  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
@@ -2214,10 +2202,8 @@ POST /v1/apps/:app/activate  200 application/json.requirements.accounts.*.defini
 POST /v1/apps/:app/activate  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 POST /v1/apps/:app/activate  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
 POST /v1/apps/:app/activate  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-POST /v1/apps/:app/activate  200 application/json.requirements.accounts.*.definition.browser?.imageOrigins: Array<string>
 POST /v1/apps/:app/activate  200 application/json.requirements.accounts.*.definition.browser?.origins: Array<string>
-POST /v1/apps/:app/activate  200 application/json.requirements.accounts.*.definition.browser?.realtime: boolean
-POST /v1/apps/:app/activate  200 application/json.requirements.accounts.*.definition.browser?.startUrl: string
+POST /v1/apps/:app/activate  200 application/json.requirements.accounts.*.definition.browser?.url: string
 POST /v1/apps/:app/activate  200 application/json.requirements.accounts.*.definition.browser?.watchers: boolean
 POST /v1/apps/:app/activate  200 application/json.requirements.accounts.*.definition.browser?: closed object
 POST /v1/apps/:app/activate  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
@@ -2602,10 +2588,8 @@ POST /v1/apps/copies  200 application/json.requirements.accounts.*.definition.au
 POST /v1/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 POST /v1/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
 POST /v1/apps/copies  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-POST /v1/apps/copies  200 application/json.requirements.accounts.*.definition.browser?.imageOrigins: Array<string>
 POST /v1/apps/copies  200 application/json.requirements.accounts.*.definition.browser?.origins: Array<string>
-POST /v1/apps/copies  200 application/json.requirements.accounts.*.definition.browser?.realtime: boolean
-POST /v1/apps/copies  200 application/json.requirements.accounts.*.definition.browser?.startUrl: string
+POST /v1/apps/copies  200 application/json.requirements.accounts.*.definition.browser?.url: string
 POST /v1/apps/copies  200 application/json.requirements.accounts.*.definition.browser?.watchers: boolean
 POST /v1/apps/copies  200 application/json.requirements.accounts.*.definition.browser?: closed object
 POST /v1/apps/copies  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
@@ -2950,10 +2934,8 @@ POST /v1/apps/deploy  200 application/json.app.requirements.accounts.*.definitio
 POST /v1/apps/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 POST /v1/apps/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5: closed object
 POST /v1/apps/deploy  200 application/json.app.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-POST /v1/apps/deploy  200 application/json.app.requirements.accounts.*.definition.browser?.imageOrigins: Array<string>
 POST /v1/apps/deploy  200 application/json.app.requirements.accounts.*.definition.browser?.origins: Array<string>
-POST /v1/apps/deploy  200 application/json.app.requirements.accounts.*.definition.browser?.realtime: boolean
-POST /v1/apps/deploy  200 application/json.app.requirements.accounts.*.definition.browser?.startUrl: string
+POST /v1/apps/deploy  200 application/json.app.requirements.accounts.*.definition.browser?.url: string
 POST /v1/apps/deploy  200 application/json.app.requirements.accounts.*.definition.browser?.watchers: boolean
 POST /v1/apps/deploy  200 application/json.app.requirements.accounts.*.definition.browser?: closed object
 POST /v1/apps/deploy  200 application/json.app.requirements.accounts.*.definition.hosts?: Array<string | string>

@@ -12,8 +12,9 @@ import { expect, it } from "@effect/vitest";
 import { vi } from "vitest";
 import { Effect } from "effect";
 import {
-  allowsImage,
   allowsOrigin,
+  allowsDestination,
+  publicSignIn,
   toolOrigins,
   declaredGrant,
   profileGrant,
@@ -33,14 +34,13 @@ it("uses a single web allowlist without granting tools third-party page access",
     snapshotKey: "a".repeat(64),
     grants: [],
   };
-  const site = "Browse https://login.example.org/ web";
+  const site = "https://login.example.org/";
   const grant = declaredGrant(
     tenant,
     "app_web",
     site +
       " https://www.example.org https://id.example.net https://*.cdn.example.org https://*.example-cdn.org",
   );
-  expect(grant.realtime).toBe(true);
   expect(toolOrigins(grant)).toEqual(["https://login.example.org", "https://www.example.org"]);
   expect(allowsOrigin(grant.origins, "https://img.example-cdn.org")).toBe(true);
   expect(allowsOrigin(grant.origins, "https://id.example.net")).toBe(true);
@@ -63,17 +63,87 @@ it("uses a single web allowlist without granting tools third-party page access",
   ]) {
     expect(() => declaredGrant(tenant, "app_web", site + " " + invalid)).toThrow();
   }
-  expect(() => declaredGrant(tenant, "app_web", "Browse https://*.example.org/ web")).toThrow();
-  expect(() =>
-    declaredGrant(tenant, "app_web", "Browse https://example.org/ standard https://*.example.org"),
-  ).toThrow();
-  const legacy = declaredGrant(
-    tenant,
-    "app_web",
-    "Browse https://example.org/ standard image:https://*.cdn.example.org",
+  expect(() => declaredGrant(tenant, "app_web", "https://*.example.org/")).toThrow();
+});
+
+it("keeps public sign-in outside serialized site permissions", () => {
+  expect(allowsDestination(publicSignIn, "https://login.example.net")).toBe(true);
+  expect(allowsDestination(["https://app.example.org"], "https://login.example.net")).toBe(false);
+  for (const origin of [
+    "http://example.org",
+    "https://localhost",
+    "https://example.local",
+    "https://127.0.0.1",
+    "https://[::1]",
+    "https://169.254.169.254",
+    "https://metadata.google.internal",
+    "https://foo.localhost",
+    "https://app.example.org:8443",
+    "https://user@example.org",
+  ])
+    expect(allowsDestination(publicSignIn, origin)).toBe(false);
+});
+
+it("saves the local viewer profile but not its public network access", async () => {
+  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
+  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN to the signed Browse executable");
+  const profileRoot = await mkdtemp(join(tmpdir(), "executor-signin-"));
+  const tenant = {
+    automatic: true,
+    organization: "local",
+    snapshotKey: randomBytes(32).toString("hex"),
+    grants: [],
+  };
+  const grant = declaredGrant(tenant, "app_signin", "https://example.com/");
+  const options = {
+    organization: tenant.organization,
+    executablePath,
+    profileRoot,
+    maxContexts: 1,
+    tabMs: 30000,
+    publicViewer: true,
+  };
+  const runtime = createRuntime(options);
+  const page = vi.spyOn(runtime, "page");
+  const pool = sessions(
+    runtime,
+    snapshots(join(profileRoot, "state"), tenant.snapshotKey),
+    options,
   );
-  expect(legacy.realtime).toBe(false);
-  expect(allowsOrigin(legacy.origins, "https://img.cdn.example.org")).toBe(false);
+  const scope = { identity: "managed", target: "headless" };
+  const open = (url: string) => pool.invoke(grant, "browser_open_tab", { ...scope, url });
+  try {
+    const size = { width: 970, height: 632 };
+    const view = await pool.view(grant, "owner", "open", size);
+    if (!("session" in view) || !view.session) throw new Error("Missing session");
+    const session = view.session;
+    await expect(open("https://example.com/")).rejects.toThrow("Denied");
+    const viewer = await page.mock.results[0]!.value;
+    await viewer.evaluate(() => localStorage.setItem("profile-marker", "saved"));
+    await viewer.goto("https://example.org/");
+    expect(await pool.view(grant, "owner", "frame", { ...size, session })).toMatchObject({
+      url: "https://example.org",
+    });
+    await expect(pool.view(grant, "owner", "close", { session })).resolves.toMatchObject({
+      saved: true,
+    });
+    await expect(open("https://example.org/")).rejects.toThrow("Denied");
+    const tab = await open("https://example.com/");
+    const agent = await page.mock.results[1]!.value;
+    expect(await agent.evaluate(() => localStorage.getItem("profile-marker"))).toBe("saved");
+    expect(
+      await agent.evaluate(() =>
+        fetch("https://example.org/", { mode: "no-cors" }).then(
+          () => true,
+          () => false,
+        ),
+      ),
+    ).toBe(false);
+    await pool.invoke(grant, "browser_close_tab", { ...scope, tabId: tab.tabId });
+  } finally {
+    await pool.close();
+    await rm(profileRoot, { recursive: true, force: true });
+  }
 });
 
 const run = async () => {
@@ -86,7 +156,7 @@ const run = async () => {
   const grant = {
     app: "app_first",
     identity: "user",
-    startUrl: "https://example.com/",
+    url: "https://example.com/",
     tokenHash: digest(token),
     origins: ["https://example.com"] as const,
     expiresAt: Number.MAX_SAFE_INTEGER,
@@ -159,7 +229,7 @@ const run = async () => {
       });
     expect((await viewer("app_expired")).status).toBe(410);
     expect((await viewer("app_missing")).status).toBe(404);
-    const declaration = "Browse https://example.com/ standard";
+    const declaration = "https://example.com/";
     const request = (organization: string, profile?: string) =>
       fetch("http://127.0.0.1:" + address.port + "/mcp", {
         method: "POST",
@@ -184,39 +254,13 @@ const run = async () => {
       "https://u@example.com/",
       "https://example.com:8443/",
     ])
-      expect(() => declaredGrant(tenant, "app_new", "Browse " + invalid + " standard")).toThrow();
+      expect(() => declaredGrant(tenant, "app_new", invalid)).toThrow();
     const automatic = declaredGrant(
       tenant,
       "app_new",
-      "Browse https://example.com/ realtime https://cdn.example.com",
+      "https://example.com/ https://cdn.example.com",
     );
     expect(automatic.origins).toEqual(["https://example.com", "https://cdn.example.com"]);
-    expect(automatic.realtime).toBe(true);
-    const declarationWithImages =
-      "Browse https://example.com/ standard image:https://*.cdn.example.com";
-    const scoped = declaredGrant(tenant, "app_new", declarationWithImages);
-    expect(scoped.origins).toEqual(["https://example.com"]);
-    for (const host of ["edge-1", "edge-2"])
-      expect(
-        allowsImage(scoped.imageOrigins, new URL("https://" + host + ".cdn.example.com/avatar")),
-      ).toBe(true);
-    for (const value of [
-      "cdn.example.com",
-      "a.b.cdn.example.com",
-      "a.cdn.example.com.evil.org",
-      "a.cdn.example.com:444",
-      "user@a.cdn.example.com",
-    ])
-      expect(allowsImage(scoped.imageOrigins, new URL("https://" + value))).toBe(false);
-    for (const value of [
-      "*.example.com",
-      "*.cdn.localhost",
-      "**.cdn.example.com",
-      "*.cdn.example.com/path",
-    ])
-      expect(() =>
-        declaredGrant(tenant, "app_new", declarationWithImages.replace("*.cdn.example.com", value)),
-      ).toThrow();
     await expect(invoke("open_tab", { url: "https://example.org/" })).rejects.toThrow("Denied");
     await expect(open({ ...grant, expiresAt: 0 })).rejects.toThrow("Unavailable");
     const tabId = await open();
@@ -230,7 +274,7 @@ const run = async () => {
     await invoke("action", { tabId, action: "click", selector: "button:first-of-type" });
     const other = { ...grant, app: "app_other" };
     await expect(read(tabId, other)).rejects.toThrow("Unknown tab");
-    const warmOptions = { url: grant.startUrl, reuseKey: "inbox" };
+    const warmOptions = { url: grant.url, reuseKey: "inbox" };
     const firstLease = (await invoke("open_tab", warmOptions, other)).tabId;
     await invoke("eval", { tabId: firstLease, expression: "window.warmMarker = 42" }, other);
     expect(await invoke("close_tab", { tabId: firstLease, keepWarm: true }, other)).toMatchObject({
@@ -309,7 +353,7 @@ const run = async () => {
     const isolated = await open(reassigned);
     expect(await read(isolated, reassigned)).toEqual(["", null]);
     await invoke("close_tab", { tabId: isolated }, reassigned);
-    const site = { ...grant, sharedProfiles: true, initialAccount: "acc_first" };
+    const site = { ...grant, sharedProfiles: true };
     validateTenant({ ...tenant, grants: [site] });
     expect(() =>
       validateTenant({ ...tenant, grants: [{ ...site, viewerUser: "user" }] }),
@@ -321,7 +365,15 @@ const run = async () => {
     if (!first || !secondProfile) throw new Error("Profiles missing");
     const firstTab = await open(first);
     const secondTab = await open(secondProfile);
-    expect(await read(firstTab, first)).toEqual(["probe=" + marker, marker]);
+    expect(await read(firstTab, first)).toEqual(["", null]);
+    await invoke(
+      "eval",
+      {
+        tabId: firstTab,
+        expression: `document.cookie="probe=${marker}";localStorage.setItem("marker","${marker}")`,
+      },
+      first,
+    );
     expect(await read(secondTab, secondProfile)).toEqual(["", null]);
     await expect(read(firstTab, secondProfile)).rejects.toThrow("Unknown tab");
     await invoke(
@@ -368,7 +420,7 @@ const exercisePrimitives = async () => {
   const origin = "https://fixture.example";
   const grant = {
     app: "app_tools",
-    startUrl: origin + "/",
+    url: origin + "/",
     identity: "profile",
     tokenHash: digest(randomUUID()),
     origins: [origin] as const,
@@ -576,7 +628,7 @@ const exercisePrimitives = async () => {
     const ask = async () => {
       const result = await pool.invoke(grant, "browser_request_inspection", {
         ...scope,
-        url: grant.startUrl,
+        url: grant.url,
         scope: inspectionScope,
       });
       if (!("ticket" in result)) throw new Error("No ticket");
@@ -585,7 +637,7 @@ const exercisePrimitives = async () => {
     const inspectTab = async (inspection: unknown, selected = grant) =>
       pool.invoke(selected, "browser_open_tab", {
         ...scope,
-        url: grant.startUrl,
+        url: grant.url,
         observeNetwork: true,
         inspection,
       });
@@ -675,8 +727,8 @@ const exercisePrimitives = async () => {
       });
       await pool.invoke(grant, "browser_close_tab", { ...scope, tabId });
     }
-    const live = { ...grant, app: "app_live", realtime: true, startUrl: origin + "/" };
-    const first = await pool.invoke(live, "browser_open_tab", { ...scope, url: live.startUrl });
+    const live = { ...grant, app: "app_live", url: origin + "/" };
+    const first = await pool.invoke(live, "browser_open_tab", { ...scope, url: live.url });
     await pool.invoke(live, "browser_eval", {
       ...scope,
       tabId: first.tabId,
@@ -699,7 +751,7 @@ const exercisePrimitives = async () => {
       })()`,
     });
     await pool.invoke(live, "browser_close_tab", { ...scope, tabId: first.tabId });
-    const reopened = await pool.invoke(live, "browser_open_tab", { ...scope, url: live.startUrl });
+    const reopened = await pool.invoke(live, "browser_open_tab", { ...scope, url: live.url });
     const result = await pool.invoke(live, "browser_eval", {
       ...scope,
       tabId: reopened.tabId,
@@ -846,7 +898,7 @@ const exerciseOrganizations = async () => {
         "x-executor-browser-secret": host.settings.secret,
         "x-executor-app-id": "app_same",
         "x-executor-browser-profile": "acc_same",
-        "x-executor-browser-site": "Browse " + url + " standard",
+        "x-executor-browser-site": url,
         ...(organization ? { "x-executor-organization": organization } : {}),
       },
       body: JSON.stringify({
@@ -899,8 +951,6 @@ const exerciseOrganizations = async () => {
     const account = {
       scope: "account",
       account: "acc_same",
-      site: "Browse " + url + " standard",
-      apps: ["app_same"],
     };
     expect((await erase("org_one", token, account)).status).toBe(401);
     await invoke("org_one", "open_tab", { url });
@@ -1017,7 +1067,7 @@ const exerciseStream = async (video = false) => {
           "x-executor-browser-secret": secret,
           "x-executor-organization": tenant.organization,
           "x-executor-app-id": "app_stream",
-          "x-executor-browser-site": "Browse https://stream.example/ standard",
+          "x-executor-browser-site": "https://stream.example/",
           "x-executor-browser-profile": "acc_stream",
           "x-executor-viewer-owner": owner.repeat(64),
           "x-executor-viewer-action": action,
@@ -1159,7 +1209,7 @@ const exerciseWatchers = async () => {
     grants: [],
     snapshotKey: randomBytes(32).toString("hex"),
   };
-  const site = "Browse https://fixture.example/ realtime";
+  const site = "https://fixture.example/";
   const grant = declaredGrant(tenant, "app_watch", site + " watchers");
   const runtime = createRuntime(options);
   let trigger: (() => Promise<void>) | undefined;
@@ -1222,9 +1272,6 @@ const exerciseWatchers = async () => {
         sources: { responsePath: "//other.example/api" },
       }),
     ).rejects.toThrow();
-    await expect(
-      pool.invoke({ ...grant, realtime: false }, "browser_watch", { ...scope, sources }),
-    ).rejects.toThrow();
     const first = await read();
     expect(first.events).toEqual([]);
     if (!trigger) throw new Error("No watcher page");
@@ -1245,7 +1292,7 @@ const exerciseWatchers = async () => {
     if (!("session" in viewer)) throw new Error("Expected viewer");
     await pool.view(grant, "viewer", "close", { session: viewer.session });
     expect((await read(batch.cursor)).gap).toBe(true);
-    const tab = await pool.invoke(grant, "browser_open_tab", { ...scope, url: grant.startUrl });
+    const tab = await pool.invoke(grant, "browser_open_tab", { ...scope, url: grant.url });
     await expect(read()).rejects.toThrow();
     await pool.invoke(grant, "browser_close_tab", { ...scope, tabId: tab.tabId });
     const restarted = await read();
@@ -1289,7 +1336,7 @@ const exerciseWatchers = async () => {
       if (!sibling) throw new Error("Missing profile");
       const { tabId } = await pool.invoke(sibling, "browser_open_tab", {
         ...scope,
-        url: sibling.startUrl,
+        url: sibling.url,
       });
       const previous = await pool.invoke(sibling, "browser_eval", {
         ...scope,
@@ -1328,7 +1375,7 @@ const exerciseWatchers = async () => {
     expect(next.batch.gap).toBe(false);
     expect(next.batch.cursor).not.toBe(retry.batch.cursor);
     next.response.writeHead(204).end();
-    const manual = await pool.invoke(grant, "browser_open_tab", { ...scope, url: grant.startUrl });
+    const manual = await pool.invoke(grant, "browser_open_tab", { ...scope, url: grant.url });
     await pool.invoke(grant, "browser_close_tab", { ...scope, tabId: manual.tabId });
     const resumed = await receive();
     expect(resumed.batch.gap).toBe(true);
@@ -1368,7 +1415,7 @@ if (process.platform === "darwin")
       const grant = {
         app: "app_window",
         identity: "profile:acc_window",
-        startUrl: "https://window.example/",
+        url: "https://window.example/",
         origins: ["https://window.example"] as const,
         tokenHash: digest("test"),
         expiresAt: Number.MAX_SAFE_INTEGER,
@@ -1394,7 +1441,7 @@ if (process.platform === "darwin")
         pool.invoke(grant, "browser_open_tab", {
           identity: "managed",
           target: "headless",
-          url: grant.startUrl,
+          url: grant.url,
         });
       try {
         expect(await pool.view(grant, "owner", "open", { native: true })).toMatchObject({

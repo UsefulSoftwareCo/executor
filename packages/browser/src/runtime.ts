@@ -1,5 +1,4 @@
 import { captureExtension, type CaptureExtension } from "./capture-extension.ts";
-import { imageHandler } from "./images.ts";
 import { randomUUID } from "node:crypto";
 import { checkpoint, hydrate } from "./checkpoint.ts";
 import { focusWindow, partitionName, partitionDriver, type PartitionDriver } from "./partitions.ts";
@@ -9,12 +8,19 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { BrowserContext, Page } from "playwright";
 import { captureFiles, type State, type snapshots } from "./state.ts";
-import { allowsOrigin, wildcardOrigin } from "./policy.ts";
+import {
+  allowsOrigin,
+  allowsDestination,
+  publicSignIn,
+  wildcardOrigin,
+  type OriginPolicy,
+} from "./policy.ts";
 import { startProxy } from "./proxy.ts";
 
 export class NativeWindowUnavailable extends Error {}
 
 interface RuntimeOptions {
+  publicViewer?: boolean;
   executablePath: string;
   profileRoot: string;
   maxContexts: number;
@@ -112,24 +118,36 @@ const launch = async (
   }
 };
 
-const allowed = (origins: readonly string[], address: string) => {
+const allowed = (origins: OriginPolicy, address: string) => {
   const url = URL.parse(address);
   return (
     !!url &&
     url.protocol === "https:" &&
     !url.username &&
     !url.password &&
-    allowsOrigin(origins, url.origin)
+    allowsDestination(origins, url.origin)
   );
 };
 
 const closePage = (page: Page) => void page.close().catch(() => undefined);
 
 const framedPages = new WeakSet<Page>();
+const viewerPages = new WeakSet<Page>();
+const blockedDestinations = new WeakMap<Page, string>();
+export const blockedNavigation = (page: Page) => blockedDestinations.get(page) ?? "";
+
+const preserveViewer = (page: Page, address: string) => {
+  if (!viewerPages.has(page) || page.url() === "about:blank") return false;
+  const url = URL.parse(address);
+  if (!url || (url.protocol !== "https:" && url.protocol !== "http:")) return false;
+  // Keep only the origin: OAuth redirects can contain credentials in the URL.
+  blockedDestinations.set(page, url.origin);
+  return true;
+};
 
 // A viewer has one tab. Preserve the link's native navigation (including
 // referrer policy), without permitting a popup or changing subframe targets.
-const singleTabLinks = (sites: string[]) => {
+const singleTabLinks = () => {
   if (window !== window.top) return;
   document.addEventListener(
     "click",
@@ -149,14 +167,7 @@ const singleTabLinks = (sites: string[]) => {
         .find((node): node is HTMLAnchorElement => node instanceof HTMLAnchorElement);
       if (!link || link.target.toLowerCase() !== "_blank" || link.hasAttribute("download")) return;
       const url = URL.parse(link.href);
-      if (
-        !url ||
-        url.username ||
-        url.password ||
-        !sites.includes(url.origin) ||
-        url.protocol !== "https:"
-      )
-        return;
+      if (!url || url.username || url.password || url.protocol !== "https:") return;
       const target = link.target;
       link.target = "_self";
       setTimeout(() => {
@@ -167,17 +178,12 @@ const singleTabLinks = (sites: string[]) => {
   );
 };
 
-const restrict = async (
-  context: BrowserContext | Page,
-  origins: readonly string[],
-  realtime: boolean,
-  images: readonly string[],
-) => {
-  const image = imageHandler(images);
+const restrict = async (context: BrowserContext | Page, origins: OriginPolicy) => {
   const watch = (page: Page) => {
     page.on("popup", closePage);
     page.once("crash", () => closePage(page));
     page.on("framenavigated", (frame) => {
+      if (frame === page.mainFrame()) blockedDestinations.delete(page);
       if (
         frame === page.mainFrame() &&
         frame.url() !== "about:blank" &&
@@ -190,7 +196,19 @@ const restrict = async (
   else watch(context);
   await context.route(/.*/, async (route) => {
     const request = route.request();
-    if (!allowed(origins, request.url())) return image(route);
+    if (!allowed(origins, request.url())) {
+      if (request.isNavigationRequest()) {
+        try {
+          const frame = request.frame();
+          if (frame === frame.page().mainFrame() && preserveViewer(frame.page(), request.url()))
+            // A 204 cancels the navigation without replacing the current document.
+            return route.fulfill({ status: 204, headers: { "cache-control": "no-store" } });
+        } catch {
+          return route.abort("blockedbyclient");
+        }
+      }
+      return route.abort("blockedbyclient");
+    }
     if (request.isNavigationRequest()) {
       try {
         const frame = request.frame();
@@ -206,18 +224,17 @@ const restrict = async (
   await context.routeWebSocket(/.*/, (socket) => {
     const url = new URL(socket.url());
     if (
-      realtime &&
       url.protocol === "wss:" &&
       !url.username &&
       !url.password &&
-      allowsOrigin(origins, "https://" + url.host)
+      allowsDestination(origins, "https://" + url.host)
     ) {
       socket.connectToServer();
     } else {
       void socket.close({ code: 1008 });
     }
   });
-  await context.addInitScript((workers) => {
+  await context.addInitScript(() => {
     Object.defineProperty(window, "open", {
       value: () => null,
       configurable: false,
@@ -228,7 +245,6 @@ const restrict = async (
       "WebSocketStream",
       "RTCPeerConnection",
       "webkitRTCPeerConnection",
-      ...(workers ? [] : ["Worker"]),
       "SharedWorker",
     ]) {
       Object.defineProperty(window, name, {
@@ -237,31 +253,22 @@ const restrict = async (
         writable: false,
       });
     }
-  }, realtime);
+  });
 };
 
-const sandbox = {
-  name: "Content-Security-Policy",
-  value:
-    "sandbox allow-scripts allow-same-origin allow-forms; worker-src 'none'; object-src 'none'; frame-src 'none'; connect-src https: blob:; form-action https:",
-};
-
-const securePage = async (page: Page, realtime: boolean, frames?: readonly string[]) => {
+const securePage = async (page: Page, frames?: OriginPolicy) => {
   if (frames) framedPages.add(page);
   const context = page.context();
-  const base = realtime
-    ? {
-        ...sandbox,
-        value: sandbox.value
-          .replace("worker-src 'none'", "worker-src 'self' blob:")
-          .replace("connect-src https:", "connect-src https: wss:"),
-      }
-    : sandbox;
-  const policy = frames
-    ? { ...base, value: base.value.replace("frame-src 'none'", "frame-src " + frames.join(" ")) }
-    : base;
+  const sources = frames === publicSignIn ? "https:" : (frames?.join(" ") ?? "'none'");
+  const policy = {
+    name: "Content-Security-Policy",
+    value: `sandbox allow-scripts allow-same-origin allow-forms; worker-src 'self' blob:; object-src 'none'; frame-src ${sources}; connect-src https: wss: blob:; form-action https:`,
+  };
   try {
     const session = await context.newCDPSession(page);
+    const mainFrame = viewerPages.has(page)
+      ? (await session.send("Page.getFrameTree")).frameTree.frame.id
+      : undefined;
     session.on("Fetch.requestPaused", (event) => {
       const { requestId, responseHeaders, responseStatusCode } = event;
       if (!responseHeaders || !responseStatusCode) {
@@ -270,6 +277,26 @@ const securePage = async (page: Page, realtime: boolean, frames?: readonly strin
           .catch(() => closePage(page));
         return;
       }
+      // Playwright routes only see the first request of a redirect chain.
+      if (
+        frames &&
+        mainFrame &&
+        event.frameId === mainFrame &&
+        [301, 302, 303, 307, 308].includes(responseStatusCode)
+      ) {
+        const location = responseHeaders.find((header) => header.name.toLowerCase() === "location");
+        const destination = location && URL.parse(location.value, event.request.url);
+        if (
+          destination &&
+          !allowed(frames, destination.href) &&
+          preserveViewer(page, destination.href)
+        ) {
+          void session
+            .send("Fetch.failRequest", { requestId, errorReason: "Aborted" })
+            .catch(() => closePage(page));
+          return;
+        }
+      }
       const resume = session.send("Fetch.continueResponse", {
         requestId,
         responseCode: responseStatusCode,
@@ -277,12 +304,10 @@ const securePage = async (page: Page, realtime: boolean, frames?: readonly strin
       });
       void resume.catch(() => closePage(page));
     });
-    if (realtime) {
-      const { userAgent } = await session.send("Browser.getVersion");
-      await session.send("Network.setUserAgentOverride", {
-        userAgent: userAgent.replace("HeadlessChrome/", "Chrome/"),
-      });
-    }
+    const { userAgent } = await session.send("Browser.getVersion");
+    await session.send("Network.setUserAgentOverride", {
+      userAgent: userAgent.replace("HeadlessChrome/", "Chrome/"),
+    });
     await session.send("Fetch.enable", {
       patterns: [{ resourceType: "Document", requestStage: "Response" }],
     });
@@ -296,8 +321,6 @@ const securePage = async (page: Page, realtime: boolean, frames?: readonly strin
 type Store = ReturnType<typeof snapshots>;
 interface Member {
   sites: string[];
-  images: readonly string[];
-  realtime: boolean;
   path: string;
   contextId: string;
   key: string;
@@ -308,6 +331,7 @@ interface Member {
   page?: Page | undefined;
 }
 interface Group {
+  publicViewer: boolean;
   native: boolean;
   root: BrowserContext;
   driver: PartitionDriver;
@@ -338,13 +362,7 @@ export const createRuntime = (options: RuntimeOptions) => {
     }
   };
   const shared = options.partitionProxies === true;
-  const start = async (
-    sites: string[],
-    realtime: boolean,
-    images: readonly string[],
-    native: boolean,
-    video: boolean,
-  ): Promise<Group> => {
+  const start = async (sites: OriginPolicy, native: boolean, video: boolean): Promise<Group> => {
     const partitions = shared && !native;
     const proxies = new Map<string, Awaited<ReturnType<typeof startProxy>>>();
     const close = () => {
@@ -373,10 +391,20 @@ export const createRuntime = (options: RuntimeOptions) => {
       try {
         const unused = [...proxies.keys()];
         const driver = await partitionDriver(root, profile, partitions ? unused : undefined);
-        if (!partitions) await restrict(root, sites, realtime, images);
+        if (!partitions) await restrict(root, sites);
         const major = Number.parseInt(browser.version(), 10);
         if (!Number.isInteger(major)) throw new Error("Unknown browser version");
-        return { native, root, driver, major, removeProfile, proxies, unused, members: new Map() };
+        return {
+          publicViewer: sites === publicSignIn,
+          native,
+          root,
+          driver,
+          major,
+          removeProfile,
+          proxies,
+          unused,
+          members: new Map(),
+        };
       } catch (error) {
         await root.close().catch(() => undefined);
         await removeProfile();
@@ -439,12 +467,13 @@ export const createRuntime = (options: RuntimeOptions) => {
     key: string,
     origins: readonly string[],
     store: Store,
-    realtime = false,
-    images: readonly string[] = [],
     watcherEnabled = false,
     native = false,
     video = false,
+    signIn?: typeof publicSignIn,
   ) => {
+    if (signIn && (!options.publicViewer || shared || !video || native))
+      throw new Error("Public browsing requires an isolated local viewer");
     const sites = [...new Set(origins)].sort();
     if (
       !sites.length ||
@@ -459,8 +488,10 @@ export const createRuntime = (options: RuntimeOptions) => {
       })
     )
       throw new Error("Expected HTTPS origins on port 443");
-    const permissions = JSON.stringify([sites, realtime, images]);
-    const groupId = native || (watcherEnabled && !shared) ? key : permissions;
+    const permissions = JSON.stringify(sites);
+    // Never share the public viewer's process, CONNECT proxy or browser context
+    // with a tool. The profile key and encrypted snapshot stay the same.
+    const groupId = native || signIn || (watcherEnabled && !shared) ? key : permissions;
     return serial(groupId, async () => {
       if (native && [...groups.values()].some((group) => group.members.has(key)))
         throw new NativeWindowUnavailable();
@@ -481,7 +512,7 @@ export const createRuntime = (options: RuntimeOptions) => {
       let restored: PromiseSettledResult<State | undefined> | undefined;
       if (!group) {
         const [launched, loaded] = await Promise.allSettled([
-          start(sites, realtime, images, native, video),
+          start(signIn ?? sites, native, video),
           store.load(key),
         ]);
         if (launched.status === "rejected") throw launched.reason;
@@ -491,6 +522,7 @@ export const createRuntime = (options: RuntimeOptions) => {
       }
       try {
         if (restored?.status === "rejected") throw restored.reason;
+        if (group.publicViewer !== !!signIn) throw new Error("Changed browser access");
         let member = group.members.get(key);
         if (!member) {
           if (group.members.size >= options.maxContexts) throw new Error("Capacity");
@@ -521,8 +553,6 @@ export const createRuntime = (options: RuntimeOptions) => {
           member = {
             ...partition,
             sites,
-            images,
-            realtime,
             key,
             store,
             previousFiles,
@@ -531,8 +561,7 @@ export const createRuntime = (options: RuntimeOptions) => {
           };
           group.members.set(key, member);
         }
-        if (JSON.stringify([member.sites, member.realtime, member.images]) !== permissions)
-          throw new Error("Changed profile policy");
+        if (JSON.stringify(member.sites) !== permissions) throw new Error("Changed profile policy");
         member.attached = true;
         bindings.set(key, policy);
         return group.root;
@@ -542,13 +571,15 @@ export const createRuntime = (options: RuntimeOptions) => {
       }
     });
   };
-  const page = async (key: string, nativeOrigin?: string, web = false, viewer = false) => {
+  const page = async (key: string, nativeOrigin?: string, declared = false, viewer = false) => {
     const policy = bindings.get(key);
     if (!policy) throw new Error("Missing browser profile");
     return serial(policy, async () => {
       const group = groups.get(policy);
       const member = group?.members.get(key);
       if (!group || !member?.attached || member.page) throw new Error("Invalid browser lease");
+      if (group.publicViewer && (!viewer || !declared))
+        throw new Error("Interactive viewer required");
       if (!!nativeOrigin !== group.native) throw new Error("Unexpected browser mode");
       member.page = await group.driver.page(member.contextId, group.native);
       if (nativeOrigin) {
@@ -577,10 +608,15 @@ export const createRuntime = (options: RuntimeOptions) => {
           throw new Error("Unexpected startup tab");
         await focusWindow(selected);
         if (!group.driver.viewer) for (const blank of others) await blank.close();
-      } else if (shared) await restrict(member.page, member.sites, member.realtime, member.images);
-      if (web && viewer && !nativeOrigin)
-        await member.page.addInitScript(singleTabLinks, member.sites);
-      return securePage(member.page, member.realtime, web ? member.sites : undefined);
+      } else if (shared) await restrict(member.page, member.sites);
+      if (declared && viewer && !nativeOrigin) {
+        viewerPages.add(member.page);
+        await member.page.addInitScript(singleTabLinks);
+      }
+      return securePage(
+        member.page,
+        group.publicViewer ? publicSignIn : declared ? member.sites : undefined,
+      );
     });
   };
   const release = async (key: string, save: boolean) => {

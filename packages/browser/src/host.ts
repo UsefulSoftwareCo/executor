@@ -45,6 +45,7 @@ export const startBrowserHost = async (options: Options) => {
       profileRoot: tmpdir(),
       maxContexts: 8,
       localPeer: scope.mode === "local",
+      publicViewer: scope.mode === "local" && !options.listen && !options.partitionProxies,
       nativeWindow: scope.mode === "local" && !options.listen && process.platform === "darwin",
       ...(options.turn ? { turn: options.turn } : {}),
       partitionProxies: options.partitionProxies,

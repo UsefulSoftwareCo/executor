@@ -475,9 +475,8 @@ export function BrowserProfileForm<E>({
   const [label, setLabel] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Cause.Cause<E>>();
-  const [, start, mode, ...rules] = site?.split(" ") ?? [];
-  const origins = rules.filter((rule) => rule !== "watchers" && !rule.startsWith("image:"));
-  const images = rules.filter((rule) => rule.startsWith("image:")).map((rule) => rule.slice(6));
+  const [start, ...rules] = site?.split(" ") ?? [];
+  const origins = rules.filter((rule) => rule !== "watchers");
   return (
     <form
       className="grid gap-4"
@@ -508,20 +507,16 @@ export function BrowserProfileForm<E>({
         <div className="grid gap-1 break-all text-sm">
           <span>Sign in at {start}</span>
           {origins.length > 0 && <span>Also allows {origins.join(", ")}</span>}
-          {images.length > 0 && <span>Images only from {images.join(", ")}</span>}
           {rules.includes("watchers") && (
             <span>
               Allows background Watchers to detect page changes and notification activity while the
               viewer is closed.
             </span>
           )}
-          {mode === "web" && (
-            <span>
-              Allows frames, redirects, dedicated workers and secure WebSockets on these sites. A
-              wildcard (*) matches one subdomain. Tools can open exact origins on the starting site.
-            </span>
-          )}
-          {mode === "realtime" && <span>Allows secure WebSockets and dedicated workers.</span>}
+          <span>
+            Allows frames, redirects, dedicated workers and secure WebSockets on these sites. A
+            wildcard (*) matches one subdomain. Tools can open exact origins on the starting site.
+          </span>
         </div>
       )}
       <label className="grid gap-2 text-sm font-medium">

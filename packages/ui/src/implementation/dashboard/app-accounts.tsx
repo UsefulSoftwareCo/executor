@@ -17,7 +17,7 @@ import { Exit, Option, type Cause } from "effect";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, ArrowUpRight01Icon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
 import { RadioGroup } from "radix-ui";
-import { browserSite, isBrowserProfile } from "@executor-js/sdk";
+import { browserSite } from "@executor-js/sdk";
 import type { Account, AccountScope, App, AccountId, AccountRequirement } from "@executor-js/sdk";
 import type { RequirementChoice, RequirementLink } from "../../contracts/app-accounts.ts";
 import {
@@ -343,20 +343,14 @@ export interface LinkEditing<E> {
 
 function OpenBrowser({
   url,
-  app,
   account,
   requirement,
 }: {
   url: string | undefined;
-  app: App;
   account: AccountSummary;
   requirement: AccountRequirement;
 }) {
-  if (
-    !url ||
-    requirement.cardinality !== "many" ||
-    !isBrowserProfile(app.id, requirement.definition)
-  )
+  if (!url || requirement.cardinality !== "many" || !browserSite(requirement.definition))
     return null;
   return (
     <Button asChild variant="outline" size="sm">
@@ -621,7 +615,7 @@ function RequirementView<E>({
   readonly showSlot: boolean;
 }) {
   const { data } = props;
-  const start = browserSite(requirement.definition)?.split(" ")[1];
+  const start = requirement.definition.browser?.url;
   return (
     <section aria-label={label} className="min-w-0 space-y-2.5">
       <div className="flex min-h-8 min-w-0 items-center gap-3 text-sm [&_.provider-icon]:size-14 [&_.provider-icon]:rounded-xl">
@@ -698,7 +692,7 @@ function ReadOnlyChoices<E>({
       <AccountAvatar info={account.health?.info} className="size-5" />
       <span className="min-w-0 flex-1 break-words">{accountName(account)}</span>
       <AccountStatus app={app} account={account} />
-      <OpenBrowser url={data.browserUrl} app={app} account={account} requirement={requirement} />
+      <OpenBrowser url={data.browserUrl} account={account} requirement={requirement} />
       {data.accountMenu?.(account, slot, requirement, true)}
     </li>
   ));
@@ -885,7 +879,7 @@ function ChoiceRow<E>({
         reconnect={data.reconnectAction?.(account, slot, requirement)}
       />
       {linked && !pending && (
-        <OpenBrowser url={data.browserUrl} app={app} account={account} requirement={requirement} />
+        <OpenBrowser url={data.browserUrl} account={account} requirement={requirement} />
       )}
       {data.accountMenu?.(account, slot, requirement, linked)}
       {error && (

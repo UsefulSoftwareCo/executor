@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { Schema } from "effect";
 import { digest } from "./state.ts";
-import { declaredGrant, profileGrant, Erasure, legacyProfiles, type Tenant } from "./policy.ts";
+import { declaredGrant, profileGrant, Erasure, type Tenant } from "./policy.ts";
 import { ProfileBusy, ViewerEnded, type sessions } from "./sessions.ts";
 
 const Rpc = Schema.Struct({
@@ -74,7 +74,7 @@ export const browserEndpoint = (
       if (organization !== hostOrganization) return end(403);
       const removal = Schema.decodeUnknownSync(Schema.fromJsonString(Erasure))(await read(request));
       if (removal.scope === "organization") await pool.erase();
-      else await pool.erase(removal.account, legacyProfiles(tenant, removal).map(digest));
+      else await pool.erase(removal.account);
       return end(204);
     }
     const profile = request.headers["x-executor-browser-profile"];
@@ -106,7 +106,7 @@ export const browserEndpoint = (
         (g) =>
           g.app === request.headers["x-executor-app-id"] &&
           (g.sharedProfiles || g.viewerUser === request.headers["x-executor-viewer-user"]) &&
-          g.startUrl,
+          g.url,
       );
       const site = matches[0];
       const grant = site && profileGrant(site, profile);

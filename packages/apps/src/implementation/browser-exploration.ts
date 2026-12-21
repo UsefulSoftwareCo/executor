@@ -140,13 +140,13 @@ const browserFailure = (error: unknown) =>
   typeof error === "object" && error !== null && "_tag" in error && error._tag === "BrowserError";
 
 /**
- * Exploration tools for a shared `managedBrowserSession({ startUrl })` declared as
+ * Exploration tools for a shared `managedBrowserSession({ url })` declared as
  * `app: { accounts: { browser: browser.provider.many() } }`. Mount them only where editors want
- * agents to explore signed-in pages: `router({ explore: browserExplorationRouter(browser, startUrl) })`.
+ * agents to explore signed-in pages: `router({ explore: browserExplorationRouter(browser) })`.
  *
- * Pass a third argument to use another app account slot instead of `browser`.
+ * Pass a second argument to use another app account slot instead of `browser`.
  * `profiles` lists linked profile IDs. `snapshot`, `screenshot`, `network` and `webmcp` open
- * `startUrl` in a fresh tab of the named profile, run a batch of at most 25 `steps` (click, fill, wait,
+ * `url` in a fresh tab of the named profile, run a batch of at most 25 `steps` (click, fill, wait,
  * scroll, press, select, hover), read one observation and close the tab. `observe` combines a snapshot, WebMCP discovery and network metadata in one run. Every tool is a mutation
  * that always asks a person, who sees the profile and steps. Fill refuses password, one-time code,
  * payment and hidden fields. WebMCP tools are listed, never called.
@@ -155,21 +155,11 @@ const browserFailure = (error: unknown) =>
  */
 export const browserExplorationRouter = <Slot extends string = "browser">(
   browser: Browser,
-  startUrl: string,
   slot: Slot = "browser" as Slot,
 ) => {
   type Context = SiteContext<Slot>;
-  const start = URL.canParse(startUrl) ? new URL(startUrl) : undefined;
-  if (
-    start?.protocol !== "https:" ||
-    start.href !== startUrl ||
-    start.username ||
-    start.password ||
-    start.search ||
-    start.hash ||
-    startUrl.includes("#")
-  )
-    throw new TypeError("Expected the site's exact HTTPS start URL without query or fragment");
+  const { url } = browser;
+  const start = new URL(url);
   const input = wrap(Explore, false);
 
   const explore = async <T extends object>(
@@ -197,7 +187,7 @@ export const browserExplorationRouter = <Slot extends string = "browser">(
               }
             : {}),
         },
-        startUrl,
+        url,
         async (page) => {
           if (steps.length) {
             // oxlint-disable-next-line executor/authored-code-through-adapter -- managed page steps
@@ -227,7 +217,7 @@ export const browserExplorationRouter = <Slot extends string = "browser">(
     mutation(
       {
         title,
-        description: `Open ${startUrl} in a fresh tab of a linked profile, replay the steps, then return ${observation}. Steps act on the live site.`,
+        description: `Open ${url} in a fresh tab of a linked profile, replay the steps, then return ${observation}. Steps act on the live site.`,
         input,
         approval: always(),
       },
@@ -278,7 +268,7 @@ export const browserExplorationRouter = <Slot extends string = "browser">(
         async (context: Context, { profileId, fields, method, path }) => {
           const account = context.app.accounts[slot].find((profile) => profile.id === profileId);
           if (!account) throw new BrowserExplorationError({ reason: "profile" });
-          return browser.requestInspection({ account, signal: context.signal }, startUrl, {
+          return browser.requestInspection({ account, signal: context.signal }, url, {
             method,
             path,
             fields: [...fields],
@@ -288,7 +278,7 @@ export const browserExplorationRouter = <Slot extends string = "browser">(
       network: mutation(
         {
           title: "Explore page requests",
-          description: `Open ${startUrl}, perform the listed live steps and observe same-origin requests. Default metadata includes tentative one-based step matches. Schema shows JSON types. Content exposes selected request and response fields once after profile review.`,
+          description: `Open ${url}, perform the listed live steps and observe same-origin requests. Default metadata includes tentative one-based step matches. Schema shows JSON types. Content exposes selected request and response fields once after profile review.`,
           input: wrap(NetworkInput, false),
           approval: always(),
         },

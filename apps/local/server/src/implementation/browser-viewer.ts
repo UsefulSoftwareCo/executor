@@ -48,7 +48,7 @@ export const browserViewer = (
           provider: account.provider,
         }))
       : [];
-    const selected = viewerProfile(app, target.requirements.accounts, profile, links);
+    const selected = viewerProfile(target.requirements.accounts, profile, links);
     if (!selected) return empty(403);
     return yield* viewerRequest(
       browser,

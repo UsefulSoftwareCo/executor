@@ -6,6 +6,7 @@ interface ViewSize {
 }
 interface Playback {
   origin?: (origin: string) => void;
+  blocked?: (origin: string) => void;
   video: HTMLVideoElement;
   surface?: HTMLCanvasElement | null;
   displayed?: (width: number, height: number) => void;
@@ -19,7 +20,15 @@ interface Playback {
   image: (image: string, width: number, height: number) => void;
 }
 
-export function browserStream({ video, signal, origin, image, surface, displayed }: Playback) {
+export function browserStream({
+  video,
+  signal,
+  origin,
+  blocked,
+  image,
+  surface,
+  displayed,
+}: Playback) {
   let playback: ReturnType<typeof videoPlayback> | undefined;
   let peer: RTCPeerConnection | undefined;
   let channel: RTCDataChannel | undefined;
@@ -145,6 +154,8 @@ export function browserStream({ video, signal, origin, image, surface, displayed
   const message = (value: unknown) => {
     if (!value || typeof value !== "object" || closed) return;
     if ("origin" in value && typeof value.origin === "string") origin?.(value.origin);
+    if ("blockedOrigin" in value && typeof value.blockedOrigin === "string")
+      blocked?.(value.blockedOrigin);
     if (
       "width" in value &&
       "height" in value &&

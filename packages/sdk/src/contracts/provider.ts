@@ -28,7 +28,6 @@ export const ProviderDefinition = Schema.Struct({
 
 export type ProviderDefinition = typeof ProviderDefinition.Type;
 
-/** Older app bundles carried the site declaration in the token label. */
 export const browserSite = (definition: ProviderDefinition) => {
   const method = definition.auth.token;
   if (
@@ -37,23 +36,8 @@ export const browserSite = (definition: ProviderDefinition) => {
     method?.type !== "secrets"
   )
     return undefined;
-  if (definition.browser) return siteDeclaration(definition.browser);
-  if (
-    definition.name !== "Browser profile" ||
-    !method.label.startsWith("Browse ") ||
-    !/^[ -~]{1,2048}$/u.test(method.label)
-  )
-    return undefined;
-  return method.label;
+  return definition.browser && siteDeclaration(definition.browser);
 };
-
-export const isBrowserProfile = (app: string, definition: ProviderDefinition) =>
-  browserSite(definition) !== undefined ||
-  (definition.name === "Shared browser profile" &&
-    definition.hosts?.length === 1 &&
-    definition.hosts[0] === "browser.executor.invalid" &&
-    definition.auth.token?.type === "secrets" &&
-    definition.auth.token.label === "Browser profiles for " + app);
 
 /** A provider reference with its definition, as exposed in app requirements. */
 export const Provider = Schema.Struct({

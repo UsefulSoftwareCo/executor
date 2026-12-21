@@ -261,10 +261,8 @@ POST /account-connect/api/cancel  200 application/json.provider.definition.auth.
 POST /account-connect/api/cancel  200 application/json.provider.definition.auth.*|5.type: "oauth2"
 POST /account-connect/api/cancel  200 application/json.provider.definition.auth.*|5: closed object
 POST /account-connect/api/cancel  200 application/json.provider.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-POST /account-connect/api/cancel  200 application/json.provider.definition.browser?.imageOrigins: Array<string>
 POST /account-connect/api/cancel  200 application/json.provider.definition.browser?.origins: Array<string>
-POST /account-connect/api/cancel  200 application/json.provider.definition.browser?.realtime: boolean
-POST /account-connect/api/cancel  200 application/json.provider.definition.browser?.startUrl: string
+POST /account-connect/api/cancel  200 application/json.provider.definition.browser?.url: string
 POST /account-connect/api/cancel  200 application/json.provider.definition.browser?.watchers: boolean
 POST /account-connect/api/cancel  200 application/json.provider.definition.browser?: closed object
 POST /account-connect/api/cancel  200 application/json.provider.definition.hosts?: Array<string | string>
@@ -683,10 +681,8 @@ POST /account-connect/api/read  200 application/json.provider.definition.auth.*|
 POST /account-connect/api/read  200 application/json.provider.definition.auth.*|5.type: "oauth2"
 POST /account-connect/api/read  200 application/json.provider.definition.auth.*|5: closed object
 POST /account-connect/api/read  200 application/json.provider.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-POST /account-connect/api/read  200 application/json.provider.definition.browser?.imageOrigins: Array<string>
 POST /account-connect/api/read  200 application/json.provider.definition.browser?.origins: Array<string>
-POST /account-connect/api/read  200 application/json.provider.definition.browser?.realtime: boolean
-POST /account-connect/api/read  200 application/json.provider.definition.browser?.startUrl: string
+POST /account-connect/api/read  200 application/json.provider.definition.browser?.url: string
 POST /account-connect/api/read  200 application/json.provider.definition.browser?.watchers: boolean
 POST /account-connect/api/read  200 application/json.provider.definition.browser?: closed object
 POST /account-connect/api/read  200 application/json.provider.definition.hosts?: Array<string | string>

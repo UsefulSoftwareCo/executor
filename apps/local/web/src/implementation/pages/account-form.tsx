@@ -1,4 +1,4 @@
-import { browserSite, isBrowserProfile } from "@executor-js/sdk";
+import { browserSite } from "@executor-js/sdk";
 import type { AccountSubmission } from "@executor-js/ui/contracts/credentials";
 import { useAtomSet } from "@effect/atom-react";
 import { useState, type ReactNode } from "react";
@@ -52,7 +52,7 @@ export function AppAccountForm({
   const submit = useSettled(useAtomSet(atoms.submit, { mode: "promiseExit" }));
   const checkCredentials = useSettled(useAtomSet(checkCredentialsAtom, { mode: "promiseExit" }));
   const requestName = useAtomSet(accountToNameAtom);
-  if (scope === "app" && !account && isBrowserProfile(app, provider.definition))
+  if (scope === "app" && !account && browserSite(provider.definition))
     return (
       <BrowserProfileForm
         site={browserSite(provider.definition)}

@@ -20,7 +20,7 @@ import {
   type ResolvedAccounts,
 } from "apps/contracts";
 import { isLoopbackHostname, isPrivateHostname } from "@executor-js/utils/url-policy";
-import { browserSite, isBrowserProfile } from "../contracts/provider.ts";
+import { browserSite } from "../contracts/provider.ts";
 import type { HostApiCheck } from "../contracts/host-api.ts";
 import { executorUserAgent } from "./user-agent.ts";
 import {
@@ -178,7 +178,7 @@ const sealAccount = (
         app: context.app,
         account: account.id,
         provider: account.provider.name,
-        ...(context.shared && isBrowserProfile(context.app, account.provider)
+        ...(context.shared && site
           ? {
               sharedProfile: true as const,
               ...(site && browserOwner ? { site, browserOwner } : {}),

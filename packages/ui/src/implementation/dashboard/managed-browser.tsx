@@ -208,6 +208,8 @@ export function ManagedBrowser({
   const [phase, setPhase] = useState<Phase>({ kind: "opening" });
   const [frame, setFrame] = useState<Frame | undefined>();
   const [origin, setOrigin] = useState<string | undefined>();
+  const [publicViewer, setPublicViewer] = useState(false);
+  const [blockedOrigin, setBlockedOrigin] = useState("");
   const [caret, setCaret] = useState({ left: 0, top: 0 });
 
   const session = useRef<string | undefined>(undefined);
@@ -280,6 +282,7 @@ export function ManagedBrowser({
         }
         id = text(opened, "session");
         openedOrigin = text(opened, "origin");
+        if (!signal.aborted) setPublicViewer(record(opened).publicSignIn === true);
       } catch (error) {
         if (!signal.aborted)
           end(error instanceof Error ? error.message : "Could not start the browser.");
@@ -367,6 +370,7 @@ export function ManagedBrowser({
         };
         const player = browserStream({
           origin: showOrigin,
+          blocked: setBlockedOrigin,
           video: video.current,
           surface: surface.current,
           displayed(width, height) {
@@ -462,6 +466,8 @@ export function ManagedBrowser({
         try {
           const next = await post(base, profile, "frame", { session: id, ...viewport() }, signal);
           showOrigin(text(next, "url"));
+          const blocked = record(next).blockedOrigin;
+          setBlockedOrigin(typeof blocked === "string" ? blocked : "");
           const src = `data:image/jpeg;base64,${text(next, "image")}`;
           const width = count(next, "width");
           const height = count(next, "height");
@@ -701,6 +707,7 @@ export function ManagedBrowser({
   }
   const live = phase.kind === "live";
   const site = origin ? new URL(origin).hostname : "Managed browser";
+  const displayWidth = frame ? `min(100vw, ${(100 * frame.width) / frame.height}dvh)` : undefined;
   return (
     <div className="fixed inset-0 z-50 bg-background text-foreground">
       <main className="relative grid h-full w-full place-items-center overflow-hidden">
@@ -711,7 +718,7 @@ export function ManagedBrowser({
             aria-label={`Live view of the browser for ${site}`}
             className="block max-h-dvh max-w-full touch-none select-none object-contain"
             style={{
-              width: `min(100vw, ${(100 * frame.width) / frame.height}dvh)`,
+              width: displayWidth,
               aspectRatio: `${frame.width} / ${frame.height}`,
             }}
             onPointerDown={onPointerDown}
@@ -740,7 +747,7 @@ export function ManagedBrowser({
           style={
             frame
               ? {
-                  width: `min(100vw, ${(100 * frame.width) / frame.height}dvh)`,
+                  width: displayWidth,
                   aspectRatio: `${frame.width} / ${frame.height}`,
                 }
               : undefined
@@ -755,7 +762,7 @@ export function ManagedBrowser({
           style={
             frame
               ? {
-                  width: `min(100vw, ${(100 * frame.width) / frame.height}dvh)`,
+                  width: displayWidth,
                   aspectRatio: `${frame.width} / ${frame.height}`,
                 }
               : undefined
@@ -776,6 +783,30 @@ export function ManagedBrowser({
           onCompositionEnd={onCompositionEnd}
           onPaste={onPaste}
         />
+        {live && blockedOrigin && (
+          <aside
+            role="alert"
+            className="absolute inset-x-4 top-4 z-50 mx-auto flex max-w-xl items-start gap-4 rounded-lg border bg-background p-4 text-sm text-foreground shadow-lg"
+          >
+            <div className="min-w-0 break-all">
+              <strong>Navigation blocked: {blockedOrigin}</strong>
+              <p className="mt-1 break-normal">
+                {publicViewer
+                  ? "Only public HTTPS destinations on port 443 are available. Your current page is still open."
+                  : "Executor kept this page open. If you trust the destination, ask the app editor to add this origin and review the updated permissions before signing in again."}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setBlockedOrigin("");
+                focusKeyboard();
+              }}
+            >
+              Dismiss
+            </button>
+          </aside>
+        )}
         {live && phase.lagging && (
           <p
             role="status"

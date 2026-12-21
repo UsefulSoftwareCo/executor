@@ -1,7 +1,7 @@
 import { Effect, Option, Stream } from "effect";
 import { HttpServerResponse, type HttpServerRequest } from "effect/http";
 import type { AppRequirements } from "../contracts/apps.ts";
-import { browserSite, isBrowserProfile, type BrowserViewerAction } from "../contracts/provider.ts";
+import { browserSite, type BrowserViewerAction } from "../contracts/provider.ts";
 import type { ManagedBrowser } from "./managed-browser.ts";
 
 interface Link {
@@ -11,15 +11,13 @@ interface Link {
 }
 
 export const viewerProfile = (
-  app: string,
   requirements: AppRequirements["accounts"],
   profile: string | undefined,
   links: readonly Link[],
 ) => {
   let shared = false;
   for (const [name, r] of Object.entries(requirements)) {
-    if (r.scope !== "app" || r.cardinality !== "many" || !isBrowserProfile(app, r.definition))
-      continue;
+    if (r.scope !== "app" || r.cardinality !== "many" || !browserSite(r.definition)) continue;
     shared = true;
     if (
       profile &&

@@ -210,10 +210,8 @@ apps  BoundAccounts  declared in packages/apps/src/contracts/app.ts, not exporte
 apps  BoundAccounts type parameters: <Slots extends AccountSlots>
 apps  BoundAccounts[string]: AccountsFor<Slots[string]>
 apps  BrowserSite  declared in packages/apps/src/contracts/browser.ts, not exported
-apps  BrowserSite.imageOrigins?: ReadonlyArray<string> | undefined
 apps  BrowserSite.origins?: ReadonlyArray<string> | undefined
-apps  BrowserSite.realtime?: undefined | boolean
-apps  BrowserSite.startUrl: string
+apps  BrowserSite.url: string
 apps  BrowserSite.watchers?: undefined | boolean
 apps  CacheCommand@packages/app-cache/src/contracts/cache.ts  declared in packages/app-cache/src/contracts/cache.ts, not exported
 apps  CacheCommand@packages/app-cache/src/contracts/cache.ts  type: (typeof CacheCommand)["Type"]
@@ -3575,16 +3573,19 @@ apps/browser  ManagedBrowserSession  interface
 apps/browser  ManagedBrowserSession.account: object
 apps/browser  ManagedBrowserSession.account: same shape as apps  HookInput.account
 apps/browser  ManagedBrowserSession.inspection?: typeof openapiBinaryResultSchema | undefined
+apps/browser  ManagedBrowserSession.keepAliveMs?: number | undefined
 apps/browser  ManagedBrowserSession.observeNetwork?: undefined | boolean
+apps/browser  ManagedBrowserSession.reuseKey?: string | undefined
 apps/browser  ManagedBrowserSession.signal: AbortSignal
 apps/browser  browserExplorationRouter  const
-apps/browser  browserExplorationRouter  signature: <Slot extends string = "browser">(browser: {1}, startUrl: string, slot?: Slot) => RouterDeclaration<unknown, SiteContext<Slot>>
+apps/browser  browserExplorationRouter  signature: <Slot extends string = "browser">(browser: {1}, slot?: Slot) => RouterDeclaration<unknown, SiteContext<Slot>>
 apps/browser  browserExplorationRouter{1}.provider: Provider<{1}>
 apps/browser  browserExplorationRouter{1}.provider{1}.token: SecretsMethod<ObjectSchema<{1}>>
 apps/browser  browserExplorationRouter{1}.provider{1}.token{1}.token: Schema<string, false>
 apps/browser  browserExplorationRouter{1}.requestInspection: (__0: ManagedBrowserSession, url: string, scope: typeof openapiBinaryResultSchema) => Promise<{1}>
 apps/browser  browserExplorationRouter{1}.requestInspection{1}.ticket: string
 apps/browser  browserExplorationRouter{1}.unwatch: (session: ManagedBrowserSession) => Promise<void>
+apps/browser  browserExplorationRouter{1}.url: string
 apps/browser  browserExplorationRouter{1}.watch: (session: ManagedBrowserSession, sources: BrowserWatcherSources, after?: string | undefined) => Promise<BrowserWatchBatch>
 apps/browser  browserExplorationRouter{1}.watcher: <Context extends {1}, Slot extends string>(slot: Slot, sources: BrowserWatcherSources, handler: (context: Context, activity: BrowserActivity) => Promise<void>) => {2}
 apps/browser  browserExplorationRouter{1}.watcher{1}.signal: AbortSignal
@@ -3611,11 +3612,11 @@ apps/browser  browserSession{1}.provider{1}.token{1}.token: Schema<string, false
 apps/browser  browserSession{1}.withPage: WithPage<BrowserSession, BrowserPage>
 apps/browser  entry packages/apps/src/browser.ts
 apps/browser  managedBrowserSession  const
-apps/browser  managedBrowserSession  signature: (options?: BrowserSite | undefined | {1}) => {2}
-apps/browser  managedBrowserSession{1}.sharedProfilesFor: string
+apps/browser  managedBrowserSession  signature: (options: BrowserSite & {1}) => {2}
+apps/browser  managedBrowserSession{1}.keepAliveMs?: number | undefined
 apps/browser  managedBrowserSession{2}: same shape as browserExplorationRouter{1}
 apps/browser  webmcpRouter  const
-apps/browser  webmcpRouter  signature: <Slot extends string = "browser">(browser: {1}, startUrl: string, tools: Readonly<Record<string, {2}>>, slot?: Slot) => RouterDeclaration<unknown, SiteMutation<Slot>>
+apps/browser  webmcpRouter  signature: <Slot extends string = "browser">(browser: {1}, tools: Readonly<Record<string, {2}>>, slot?: Slot) => RouterDeclaration<unknown, SiteMutation<Slot>>
 apps/browser  webmcpRouter{1}: same shape as browserExplorationRouter{1}
 apps/browser  webmcpRouter{2}.description: string
 apps/browser  webmcpRouter{2}.input: Schema<typeof openapiBinaryResultSchema, false>
@@ -3825,10 +3826,8 @@ apps/contracts  ApprovalResponse  value{2}.action: Literals<readonly ["cancel", 
 apps/contracts  BrowserPolicy  const, type
 apps/contracts  BrowserPolicy  type: (typeof BrowserPolicy)["Type"]
 apps/contracts  BrowserPolicy  value: Struct<{1}>
-apps/contracts  BrowserPolicy  value{1}.imageOrigins: $Array<String>
 apps/contracts  BrowserPolicy  value{1}.origins: $Array<String>
-apps/contracts  BrowserPolicy  value{1}.realtime: Boolean
-apps/contracts  BrowserPolicy  value{1}.startUrl: String
+apps/contracts  BrowserPolicy  value{1}.url: String
 apps/contracts  BrowserPolicy  value{1}.watchers: Boolean
 apps/contracts  CalendarSchedule  const
 apps/contracts  CalendarSchedule  value: Struct<{1}>
@@ -4599,10 +4598,8 @@ apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.auth[string]{
 apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.auth[string]{1}|5{1}.request?: ReadonlyArray<(recursive) | (recursive)> | undefined
 apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.auth[string]{1}|5{1}.type: "secrets"
 apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.browser?: undefined | {1}
-apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.browser?{1}.imageOrigins: ReadonlyArray<string>
 apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.browser?{1}.origins: ReadonlyArray<string>
-apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.browser?{1}.realtime: boolean
-apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.browser?{1}.startUrl: string
+apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.browser?{1}.url: string
 apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.browser?{1}.watchers: boolean
 apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.hosts?: ReadonlyArray<string> | undefined
 apps/contracts  ResolvedAccountsInput.app[string]{1}|1{1}.provider.name: string

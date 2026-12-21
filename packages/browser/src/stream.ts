@@ -175,8 +175,15 @@ export function liveStream(
     capture.keyframe();
     void capture.closed.then(close, close);
   } else audio(sound);
+  let reported: string | undefined;
+  const reportBlocked = () => {
+    const blockedOrigin = controller.blockedOrigin();
+    if (blockedOrigin !== reported && write({ blockedOrigin })) reported = blockedOrigin;
+  };
+  reportBlocked();
   const timer = setInterval(() => {
     if (!valid() || Date.now() > deadline || response.destroyed) return close();
+    reportBlocked();
     if (rate && (frames || outstanding)) {
       const now = performance.now();
       if (outstanding && now - sentAt > 1800) {

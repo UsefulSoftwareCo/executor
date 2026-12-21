@@ -10,16 +10,9 @@ export interface SnapshotBucket {
   ): Promise<{ etag: string } | null>;
 }
 
-export async function eraseSnapshots(
-  bucket: SnapshotBucket,
-  org: string,
-  scope?: string,
-  legacy: readonly string[] = [],
-) {
+export async function eraseSnapshots(bucket: SnapshotBucket, org: string, scope?: string) {
   await bucket.put("!erased/" + org + (scope ? "/" + scope : ""), "");
   const prefix = org + "/" + (scope ? scope + "." : "");
-  for (let start = 0; start < legacy.length; start += 1000)
-    await bucket.delete(legacy.slice(start, start + 1000).map((id) => org + "/" + id));
   for (;;) {
     const { objects } = await bucket.list({ prefix, limit: 1000 });
     if (!objects.length) return;
@@ -33,9 +26,9 @@ export async function snapshotRequest(
   request: Request,
   org: string,
   scope: string,
-  legacy?: string,
+  policy?: string,
 ) {
-  const key = org + "/" + scope + (legacy ? "." + legacy : "");
+  const key = org + "/" + scope + (policy ? "." + policy : "");
   const erased = async () =>
     (await bucket.head("!erased/" + org)) !== null ||
     (await bucket.head("!erased/" + org + "/" + scope)) !== null;
@@ -60,7 +53,6 @@ export async function snapshotRequest(
     await bucket.delete(key);
     return refused(410);
   }
-  if (result && legacy && expected === "absent") await bucket.delete(org + "/" + legacy);
   return result
     ? new Response(null, { status: 204, headers: { "x-snapshot-version": result.etag } })
     : refused(412);

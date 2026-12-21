@@ -30,10 +30,8 @@ tests(declarations, {
           definition: {
             name: "Browser profile",
             browser: {
-              startUrl: "https://example.com/",
+              url: "https://example.com/",
               origins: [],
-              imageOrigins: [],
-              realtime: false,
               watchers: false,
             },
             auth: {
@@ -62,9 +60,7 @@ tests(declarations, {
         expect(yield* db.findMany("accounts", {})).toHaveLength(1);
         yield* remove;
         yield* browserErasures(db, undefined).retry;
-        expect(yield* queued).toMatchObject([
-          { id: account, owner, site: "Browse https://example.com/ standard", apps: [] },
-        ]);
+        expect(yield* queued).toMatchObject([{ id: account, owner, site: null, apps: [] }]);
         const owners = makeOwners(db, () => Effect.void);
         yield* owners.check({ owner });
         expect(yield* queued).toMatchObject([{ id: account }]);

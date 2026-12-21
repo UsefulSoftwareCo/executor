@@ -10,7 +10,10 @@ import {
 import { viewport } from "../../packages/browser/src/interactive.ts";
 import { adaptiveRate, videoBudget, streamControls } from "../../packages/browser/src/stream.ts";
 import { viewerInputs } from "../../packages/ui/src/implementation/dashboard/browser-stream.ts";
-import { managedBrowserSession } from "../../packages/apps/src/browser.ts";
+import {
+  browserExplorationRouter,
+  managedBrowserSession,
+} from "../../packages/apps/src/browser.ts";
 import { AccountId } from "../../packages/apps/src/contracts/schema.ts";
 
 import { createHmac, randomBytes } from "node:crypto";
@@ -40,25 +43,20 @@ import {
   siteDeclaration,
 } from "../../packages/apps/src/contracts/browser.ts";
 
-it("records origin-only policies separately from legacy browser permissions", () => {
-  const options = { startUrl: "https://example.org/", origins: ["https://*.assets.example.org"] };
+it("normalizes a single browser URL and additional origins", () => {
+  const options = { url: "https://example.org/", origins: ["https://*.assets.example.org"] };
   const web = Schema.decodeUnknownSync(BrowserPolicy)(normalizeSite(options));
-  expect(siteDeclaration(web)).toBe("Browse https://example.org/ web https://*.assets.example.org");
-  expect(() => normalizeSite({ ...options, startUrl: "https://*.example.org/" })).toThrow();
-  expect(() => normalizeSite({ ...options, realtime: true })).toThrow();
-  expect(siteDeclaration(normalizeSite({ startUrl: options.startUrl, realtime: false }))).toBe(
-    "Browse https://example.org/ standard",
-  );
-  expect(siteDeclaration(normalizeSite({ startUrl: options.startUrl, realtime: true }))).toBe(
-    "Browse https://example.org/ realtime",
-  );
+  expect(siteDeclaration(web)).toBe("https://example.org/ https://*.assets.example.org");
+  expect(() => normalizeSite({ ...options, url: "https://*.example.org/" })).toThrow();
+  const browser = managedBrowserSession({ url: "https://example.org" });
+  expect(browser.url).toBe(options.url);
+  expect(siteDeclaration(normalizeSite({ url: browser.url }))).toBe(browser.url);
+  expect(browserExplorationRouter(browser)).toBeDefined();
 });
 
 const policy = {
-  startUrl: "https://example.org/",
+  url: "https://example.org/",
   origins: ["https://assets.example.org"],
-  imageOrigins: [],
-  realtime: false,
   watchers: false,
 };
 const provider = (name: string, label: string, browser = policy) =>
@@ -93,9 +91,7 @@ it.effect("binds access to the site policy and linked app profile independently 
     const id = ProviderId.make("prv_" + "a".repeat(64));
     const slot = { scope: "app", cardinality: "many", provider: id, definition } as const;
     const select = (profile: string, requirement: string, linked: string) =>
-      viewerProfile("app_test", { browser: slot }, profile, [
-        { requirement, id: "acc_1", provider: linked },
-      ]);
+      viewerProfile({ browser: slot }, profile, [{ requirement, id: "acc_1", provider: linked }]);
     expect(select("acc_1", "browser", id)).toEqual({ site, profile: "acc_1" });
     expect(select("acc_2", "browser", id)).toBeUndefined();
     expect(select("acc_1", "other", id)).toBeUndefined();
@@ -178,7 +174,7 @@ it.effect("keeps a successful result when close fails and sends each batch only 
   Effect.promise(async () => {
     const original = globalThis.fetch;
     const calls: string[] = [];
-    const url = policy.startUrl;
+    const url = policy.url;
     const browser = managedBrowserSession(policy);
     const session = {
       account: {
@@ -363,21 +359,17 @@ it.effect("erases every policy of one account and fences late saves across store
     const dir = await mkdtemp(join(tmpdir(), "browser-erase-"));
     const key = randomBytes(32).toString("hex");
     const account = digest("acc_first");
-    const old = digest("legacy");
-    const first = account + "." + old;
+    const first = account + "." + digest("site");
     const second = account + "." + digest("new-policy");
     const sibling = digest("acc_second") + "." + digest("other");
     const state = { cookies: [], origins: [] };
     const store = snapshots(dir, key);
     try {
-      await store.save(old, state);
-      expect(await store.load(first)).toEqual(state);
       await store.save(first, state);
-      expect(await store.load(old)).toBeUndefined();
       await store.save(second, state);
       await store.save(sibling, state);
       const late = store.save(first, state);
-      const cleanup = snapshots(dir, key).erase(account, [old]);
+      const cleanup = snapshots(dir, key).erase(account);
       await Promise.all([late.catch(() => undefined), cleanup]);
       await expect(store.save(second, state)).rejects.toThrow("Deleted");
       const fresh = snapshots(dir, key);
@@ -395,20 +387,15 @@ it.effect("erases every policy of one account and fences late saves across store
 it.effect("fences a hosted upload that finishes after the deletion sweep", () =>
   Effect.promise(async () => {
     const account = digest("acc_first");
-    const legacy = digest("legacy");
+    const policyId = digest("policyId");
     const sibling = "org/" + digest("sibling") + "." + digest("site");
-    const other = "org_two/" + account + "." + legacy;
-    const objects = new Set([
-      "org/" + legacy,
-      "org/" + account + "." + digest("other-site"),
-      sibling,
-      other,
-    ]);
+    const other = "org_two/" + account + "." + policyId;
+    const objects = new Set(["org/" + account + "." + digest("other-site"), sibling, other]);
     const bucket: SnapshotBucket = {
       head: async (key) => (objects.has(key) ? {} : null),
       get: async () => null,
       put: async (key, body) => {
-        if (typeof body !== "string") await eraseSnapshots(bucket, "org", account, [legacy]);
+        if (typeof body !== "string") await eraseSnapshots(bucket, "org", account);
         objects.add(key);
         return { etag: "v1" };
       },
@@ -432,7 +419,7 @@ it.effect("fences a hosted upload that finishes after the deletion sweep", () =>
         }),
         "org",
         account,
-        legacy,
+        policyId,
       );
     expect((await upload()).status).toBe(410);
     expect((await upload()).status).toBe(410);

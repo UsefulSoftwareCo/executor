@@ -10,7 +10,7 @@ Apps on the 2.x framework are outside this preview.
 
 ## Shared browser profiles
 
-Use `managedBrowserSession` from `apps/browser`. Set `startUrl` to the public
+Use `managedBrowserSession` from `apps/browser`. Set `url` to the public
 HTTPS page the app should open. Leave out credentials, query strings and
 fragments. Declare one app account slot per site. Use `provider.many()` to
 let editors link several profiles for the same site.
@@ -23,7 +23,7 @@ import { array, defineApp, object, query, router, string, type QueryContext } fr
 import { managedBrowserSession } from "apps/browser";
 import { always } from "apps/operations/approval";
 
-const browser = managedBrowserSession({ startUrl: "https://example.com/" });
+const browser = managedBrowserSession({ url: "https://example.com/" });
 const requirements = { app: { accounts: { browser: browser.provider.many() } } };
 type Context = QueryContext<typeof requirements>;
 const profiles = query(
@@ -74,14 +74,23 @@ Executor includes the start page's origin. Add only the permissions the site
 needs. Changing the start page or permissions requires a new account link.
 Renaming the app or provider leaves site access unchanged.
 
-Use one `origins` list for resources, APIs, frames, viewer redirects and secure
+In the embedded local web viewer, a human signing in to a browser
+profile can follow public HTTPS redirects and load sign-in resources without
+adding identity providers to the app. Check the site in the browser tab title.
+Close the tab to save the profile automatically. Tool calls cannot take over a live viewer. A
+separate restricted browser process opens the saved profile for tool calls.
+No public access is granted to watchers, inspections or tools. Local sign-in
+requires a dedicated non-shared proxy. Hosted, native and operator-configured viewers
+continue to enforce their existing navigation policies.
+
+Use one `origins` list for tool resources, APIs, frames, restricted viewer redirects and secure
 WebSockets. List socket hosts as HTTPS origins. Dedicated workers are enabled.
 Popups, service workers, shared workers and site WebRTC remain blocked.
 `watchers` separately opts into [background monitoring](#browser-watchers).
 
 ```ts
 const browser = managedBrowserSession({
-  startUrl: "https://login.example.org/",
+  url: "https://login.example.org/",
   origins: ["https://app.example.org", "https://*.assets.example.org", "https://id.example.net"],
 });
 ```
@@ -93,17 +102,12 @@ open the start origin or an explicitly listed exact origin on the same
 registrable site (including private suffix rules). A wildcard or third-party
 sign-in frame does not grant a tool access to that page's DOM.
 
-Existing declarations with `imageOrigins` or `realtime` keep the legacy rules:
-image-only patterns stay credential-free and frames stay blocked. To migrate,
-review each origin and omit both legacy options. Link a new profile.
-
 ## Building tools with a managed page
 
 Use a separate development app to explore a site. Mount
-`browserExplorationRouter(browser, startUrl)` under a name such as `explore`.
+`browserExplorationRouter(browser)` under a name such as `explore`.
 The router reads `app.accounts.browser` by default. Pass a different slot name
 as the last argument to `browserExplorationRouter` or `webmcpRouter` if needed.
-Use the full start URL, including the trailing slash for a bare origin.
 
 1. Call `explore.profiles` and choose a linked account.
 2. Pass its `profileId` to `explore.observe` to read the page structure, network
@@ -157,7 +161,7 @@ Call these methods inside `browser.withPage`.
 
 For `fill`, select the editable control directly. Labels and their children cannot stand in for a form control.
 
-Use `webmcpRouter(browser, startUrl, tools)` for an explicit mapping of local tool keys
+Use `webmcpRouter(browser, tools)` for an explicit mapping of local tool keys
 to reviewed site names, descriptions, input and output schemas. It requires approval
 for every call. Site descriptions never become app instructions automatically.
 The exploration router cannot run arbitrary scripts, send arbitrary HTTP requests,
@@ -182,7 +186,7 @@ Subscribe through [MCP events](../../apps/docs/content/mcp/events.md).
 import { defineApp, event, object, string, type WebhookContext } from "apps";
 import { managedBrowserSession } from "apps/browser";
 
-const browser = managedBrowserSession({ startUrl: "https://example.com/", watchers: true });
+const browser = managedBrowserSession({ url: "https://example.com/", watchers: true });
 const requirements = {
   app: { accounts: { browser: browser.provider.many() } },
   events: {
@@ -261,7 +265,7 @@ Snapshots default to `$EXECUTOR_DATA_DIR/browser`. Local derives their key from 
 encryption key. To migrate an existing standalone installation, stop the old
 service first, keep its `BROWSER_STATE_DIR` and `BROWSER_SNAPSHOT_KEY` or full
 `BROWSER_TENANT` configuration, and unset both relay settings below. Preserve
-`BROWSER_AUTO_PROFILES=1` to accept site declarations alongside legacy grants.
+`BROWSER_AUTO_PROFILES=1` to accept site declarations alongside operator grants.
 
 An external service can still override the embedded runtime. Set
 `EXECUTOR_BROWSER_URL=http://127.0.0.1:8789/mcp` and `EXECUTOR_BROWSER_SECRET` on
@@ -427,7 +431,7 @@ Setting a timeout alone does not enable reuse.
 
 ```ts
 const browser = managedBrowserSession({
-  startUrl: "https://example.com/",
+  url: "https://example.com/",
   keepAliveMs: 15 * 60_000,
 });
 ```
@@ -459,7 +463,7 @@ app, profile and site permissions to identify and encrypt its saved data.
 Live tabs and session storage disappear when the browser exits.
 
 By default, profiles in one organization share a Browse process when they
-allow the same HTTPS origins, image hosts and real-time features. Profiles with
+allow the same HTTPS origins. Profiles with
 watchers enabled use a dedicated process in this mode so that an indefinitely
 renewed tab cannot delay another account's save or hold its partition slot. The proxy
 enforces one set of permissions per process. Profiles with different permissions
@@ -479,18 +483,8 @@ Keep the Chromium sandbox enabled and verify partition isolation after changing 
 
 Grant access only to trusted app code. It can evaluate JavaScript, extract allowed site
 data and act on the user's behalf. Expose narrow tools with fixed scripts and validated
-arguments. Require approval for mutations. Frames, popups, workers and WebSockets are blocked by default.
-Many interactive sites and sign-in flows require these features.
-
-### Existing profiles
-
-Check account links when upgrading an app that stored site permissions in its
-provider label. Existing personal grants can open the app dashboard URL with
-`/browser` appended. Cloud also checks `viewerUser` on the grant.
-
-When migrating a local app with one shared profile, set `initialAccount` on
-the grant to the newly linked account ID that should keep the old session.
-Everyone with app access can use that session. Leave it unset for new apps.
+arguments. Require approval for mutations. Popups are blocked; declared origins
+cover frames, dedicated workers and secure WebSockets.
 
 ## Managed Chromium build
 
