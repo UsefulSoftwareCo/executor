@@ -1467,12 +1467,12 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `use-a-connection` proof: The client finds only the tools the connection grants.
 - behavior `approval-choice` works: Approvals can be answered In your browser, In your client, Through your agent, or Automatic, where Executor does not ask.
 - behavior `approval-choice` proof: A call needing approval is then answered in the chosen place.
-- behavior `choose-organization` works: On a hosted server, the client is connected to the organization chosen on the page.
+- behavior `choose-organization` works: On a hosted server, the client connects to the chosen organization even when the browser hides the referring page.
 - behavior `choose-organization` proof: The client's tools are that organization's apps.
 - behavior `choose-organization` only on: `cloud-web`, `self-host-web`
 - behavior `cancel` refuses: Cancel does not connect the client.
 - behavior `cancel` proof: The client stays unauthorized and no connection is added.
-- behavior `failed-request` fails: A request that cannot be loaded or completed says so and to start again from your MCP client.
+- behavior `failed-request` fails: A failed request explains how to retry. Hosted sign-in distinguishes browser verification failures from loss of organization access.
 - behavior `failed-request` proof: No connection is added.
 
 ## connections.connect-assistant

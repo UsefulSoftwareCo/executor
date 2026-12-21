@@ -7,20 +7,13 @@ import { LastOrganization } from "@executor-js/hosted-server/browser/contracts";
 import { BrowserAtoms } from "./telemetry.ts";
 import { traceHeaders } from "@executor-js/telemetry";
 import type { OrganizationId } from "@executor-js/hosted-server/organization";
-import { grantSettingsHeader, type GrantSettings } from "@executor-js/mcp-auth/grants";
-import { oauthProviderClient } from "@better-auth/oauth-provider/client";
+import { authClient } from "./auth-client.ts";
 import { createAuthClient } from "better-auth/client";
-import { organizationClient } from "better-auth/client/plugins";
 import { Effect, Option, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { browserOnly, dashboardAuthClientOptions } from "@executor-js/ui/contracts/http";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { acknowledgedQuery } from "@executor-js/ui/contracts/mutations";
-
-const authClient = createAuthClient({
-  ...dashboardAuthClientOptions,
-  plugins: [organizationClient(), oauthProviderClient()],
-});
 
 export class AuthFailed extends Schema.TaggedError<AuthFailed>()("AuthFailed", {
   code: Schema.optional(Schema.String),
@@ -212,56 +205,6 @@ export const organizationOperations = (options: AuthCallOptions) => ({
   }) => authClient.organization.updateMemberRole(input, options),
   acceptInvitation: (invitationId: string) =>
     authClient.organization.acceptInvitation({ invitationId }, options),
-});
-
-const decisionHeaders = (
-  options: AuthCallOptions,
-  input: {
-    readonly accept: boolean;
-    readonly organization: string | undefined;
-    readonly settings: GrantSettings | undefined;
-  },
-) => ({
-  ...options.headers,
-  ...(!input.accept || input.organization === undefined
-    ? {}
-    : { "x-executor-organization": input.organization }),
-  ...(!input.accept || input.settings === undefined
-    ? {}
-    : { [grantSettingsHeader]: JSON.stringify(input.settings) }),
-});
-
-export const mcpAuthorization = (options: AuthCallOptions) => ({
-  client: (clientId: string) =>
-    authClient.oauth2.publicClient({ query: { client_id: clientId } }, options),
-  consent: (input: {
-    readonly accept: boolean;
-    readonly organization: string | undefined;
-    readonly settings: GrantSettings | undefined;
-    readonly query: string;
-  }) =>
-    authClient.oauth2.consent(
-      { accept: input.accept, oauth_query: input.query },
-      { ...options, headers: decisionHeaders(options, input) },
-    ),
-  deviceRequest: (userCode: string) =>
-    authClient.$fetch<unknown>("/device/request", {
-      ...options,
-      method: "GET",
-      query: { user_code: userCode },
-    }),
-  decideDevice: (input: {
-    readonly userCode: string;
-    readonly accept: boolean;
-    readonly organization: string | undefined;
-    readonly settings: GrantSettings | undefined;
-  }) =>
-    authClient.$fetch<unknown>("/device/decide", {
-      ...options,
-      method: "POST",
-      body: { user_code: input.userCode, accept: input.accept },
-      headers: decisionHeaders(options, input),
-    }),
 });
 
 export const clearSessionDisplay = clearLastOrganization;
