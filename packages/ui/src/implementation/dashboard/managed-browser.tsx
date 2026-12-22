@@ -257,11 +257,11 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
           !closed.current &&
           session.current === id &&
           playback.current?.send(event) === true,
-        async (event) => {
+        async (events) => {
           if (signal.aborted || closed.current || session.current !== id) return;
           try {
             wake.current();
-            await post(base, profile, "input", { session: id, event }, signal);
+            await post(base, profile, "input", { session: id, events }, signal);
             wake.current();
           } catch (error) {
             if (isTerminal(error) && session.current === id)

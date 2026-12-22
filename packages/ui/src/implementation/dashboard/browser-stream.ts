@@ -194,7 +194,7 @@ export function browserStream({
   return {
     enableSound,
     async resize(size: ViewSize) {
-      if (!streamId || closed) return false;
+      if (!playback || !streamId || closed) return false;
       await signal({ ...size, streamId });
       return true;
     },
@@ -267,15 +267,16 @@ export type BrowserInput =
 
 export function viewerInputs(
   send: (event: BrowserInput) => boolean,
-  post: (event: BrowserInput) => Promise<void>,
+  post: (events: readonly BrowserInput[]) => Promise<void>,
 ) {
   const pending: BrowserInput[] = [];
   let sending = false;
   const drain = async () => {
     sending = true;
     try {
-      for (let event = pending.shift(); event; event = pending.shift()) {
-        if (!send(event)) await post(event);
+      while (pending[0]) {
+        if (send(pending[0])) pending.shift();
+        else await post(pending.splice(0, 32));
       }
     } finally {
       sending = false;

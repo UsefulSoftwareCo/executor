@@ -21,6 +21,7 @@ export interface TabCaptureOptions {
 export interface TabCapture {
   readonly codec: string;
   keyframe(): void;
+  hold(on: boolean): void;
   tune(rate: number): void;
   resize(width: number, height: number): Promise<void>;
   close(): Promise<void>;
@@ -251,6 +252,12 @@ export const captureTab = async (
           .evaluate("executorCapture.tune(" + JSON.stringify(key) + "," + rate + ")")
           .catch(close);
     };
+    const hold = (on: boolean) => {
+      if (!closing)
+        void live
+          .evaluate("executorCapture.hold(" + JSON.stringify(key) + "," + on + ")")
+          .catch(close);
+    };
     const resize = async (width: number, height: number) => {
       if (closing || !integer(width, 1, 3840) || !integer(height, 1, 2880))
         throw new Error("Invalid capture dimensions");
@@ -258,7 +265,7 @@ export const captureTab = async (
         "executorCapture.resize(" + JSON.stringify(key) + "," + width + "," + height + ")",
       );
     };
-    return { codec, keyframe, tune, resize, close, closed };
+    return { codec, keyframe, hold, tune, resize, close, closed };
   } catch (error) {
     await close();
     throw error;

@@ -3,7 +3,7 @@ import type { TurnEndpoint } from "./turn.ts";
 
 export function encoder(
   input: (event: unknown) => void,
-  write: (event: object) => boolean,
+  write: (event: object) => void,
   endpoint?: TurnEndpoint,
   direct = false,
 ) {
@@ -50,7 +50,7 @@ export function encoder(
     if (closed || !message || typeof message !== "object") return;
     if ("event" in message) input(message.event);
     else if ("ready" in message) ready = true;
-    else if ("offer" in message && !write(message)) close();
+    else if ("offer" in message) write(message);
   });
   const send = (data: object) => {
     if (closed || !child.connected) return false;

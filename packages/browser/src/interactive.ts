@@ -303,7 +303,7 @@ export const interactive = (page: Page, initial = viewport(undefined, undefined)
       };
       page.on("framenavigated", changed);
       changed(page.mainFrame());
-      return () => page.off("framenavigated", changed);
+      return () => void page.off("framenavigated", changed);
     },
     subscribe(callback: (image: string) => void) {
       casting ??= startCast();

@@ -101,6 +101,7 @@ function capture() {
       stop(): void;
       ack(seq: number): void;
       keyframe(): void;
+      hold(on: boolean): void;
       tune(rate: number): void;
       resize(width: number, height: number): Promise<void>;
     }
@@ -158,6 +159,7 @@ function capture() {
     let targetHeight = options.height;
     let settling: number | undefined;
     let force = true;
+    let held = false;
     let sent = 0;
     let acked = 0;
     let clock = 0;
@@ -200,7 +202,7 @@ function capture() {
     }
     const chosen = codec;
     const pump = () => {
-      if (stopped || !dirty || !latest || !encoder || encoder.state === "closed") return;
+      if (stopped || held || !dirty || !latest || !encoder || encoder.state === "closed") return;
       if (encoder.encodeQueueSize > 1 || sent - acked >= options.window) {
         pressure++;
         return;
@@ -349,6 +351,10 @@ function capture() {
           );
         }
       },
+      hold(on) {
+        held = on;
+        pump();
+      },
       keyframe() {
         force = true;
         dirty = true;
@@ -364,6 +370,7 @@ function capture() {
     resize: (key: string, width: number, height: number) =>
       sessions.get(key)?.resize(width, height),
     tune: (key: string, rate: number) => sessions.get(key)?.tune(rate),
+    hold: (key: string, on: boolean) => sessions.get(key)?.hold(on),
     keyframe: (key: string) => sessions.get(key)?.keyframe(),
   });
 }

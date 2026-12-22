@@ -5,6 +5,9 @@ import { randomUUID } from "node:crypto";
 import { viewport, isScroll, type interactive } from "./interactive.ts";
 import type { tabAudio } from "./audio.ts";
 
+const maxPacket = 4 * 1024 * 1024;
+const askMs = 50;
+
 export const videoBudget = (width: number, height: number) =>
   Math.min(20_000_000, Math.max(8_000_000, width * height * 5));
 
@@ -59,17 +62,9 @@ export function liveStream(
   let latest: string | undefined;
   let lastImage = 0;
   let deferred: NodeJS.Timeout | undefined;
+  const open = () => !closed && !response.destroyed && !response.writableEnded && valid();
   const packet = (kind: number, data: Uint8Array) => {
-    if (
-      closed ||
-      response.destroyed ||
-      response.writableEnded ||
-      response.writableNeedDrain ||
-      !valid() ||
-      !data.length ||
-      data.length > 4 * 1024 * 1024
-    )
-      return false;
+    if (!open() || !data.length || data.length > maxPacket) return false;
     const buffer = Buffer.allocUnsafe(5 + data.length);
     buffer[0] = kind;
     buffer.writeUInt32BE(data.length, 1);
@@ -79,8 +74,7 @@ export function liveStream(
   };
   const write = (value: object) => {
     if (capture) return packet(0, Buffer.from(JSON.stringify(value)));
-    if (closed || response.destroyed || response.writableEnded || !valid()) return false;
-    if (response.writableNeedDrain) return false;
+    if (!open()) return false;
     response.write(JSON.stringify(value) + "\n");
     return true;
   };
@@ -89,22 +83,49 @@ export function liveStream(
     "cache-control": "no-store, no-transform",
     "x-accel-buffering": "no",
   });
-  const streamId = video && randomUUID();
+  const streamId = randomUUID();
   const rate = video && adaptiveRate(video.rate, video.capture.tune);
   let frames = 0;
   let busy = 0;
   let congestion = false;
   let probe = 0;
-  let outstanding = 0;
-  let sentAt = 0;
-  let layout = false;
+  let askedAt = 0;
+  const asked: { probe: number; at: number }[] = [];
+  let quickest = Infinity;
+  let slowest = 0;
+  let overloaded = false;
+  let held = false;
+  const waiting = () => (asked[0] ? performance.now() - asked[0].at : 0);
+  const late = () => waiting() > (quickest === Infinity ? 500 : quickest) + 100;
+  const hold = () => {
+    if (held) return;
+    held = true;
+    capture?.hold(true);
+  };
+  const resume = () => {
+    if (held && !response.writableNeedDrain && !late()) {
+      held = false;
+      capture?.hold(false);
+    }
+    flush();
+  };
+  // external: sockets and proxies buffer frames out of sight, so only the viewer's answer shows how far behind it is.
+  const pace = () => {
+    const at = performance.now();
+    if (at - askedAt >= askMs) {
+      askedAt = at;
+      asked.push({ probe: ++probe, at });
+      write({ probe, streamId });
+    }
+    if (late()) hold();
+  };
   const announce = () => write({ width: controller.width, height: controller.height, streamId });
   write({ width: controller.width, height: controller.height, codec: capture?.codec, streamId });
   const unfollow = controller.followOrigin((origin) => {
-    if (!write({ origin })) response.destroy();
+    write({ origin });
   });
   const flush = () => {
-    if (!latest || closed || !valid()) return;
+    if (!latest || !open() || response.writableNeedDrain || late()) return;
     const delay = (direct ? 16 : 33) - (Date.now() - lastImage);
     if (delay > 0) {
       deferred ??= setTimeout(() => {
@@ -116,6 +137,7 @@ export function liveStream(
     if (write({ image: latest })) {
       lastImage = Date.now();
       latest = undefined;
+      pace();
     }
   };
   const frame = (image: string) => {
@@ -136,11 +158,11 @@ export function liveStream(
     clearTimeout(idle);
     idle = setTimeout(
       async () => {
-        if (closed || !valid() || response.writableNeedDrain) return;
+        if (!open() || response.writableNeedDrain || held) return;
         nextStill = Date.now() + 1500;
         const image = await controller.still().catch(() => undefined);
         // external: captureScreenshot itself can submit one more compositor frame.
-        if (image && revision <= at + 1 && !blocked) {
+        if (image && revision <= at + 1 && !held && !response.writableNeedDrain) {
           clearTimeout(idle);
           packet(3, image);
         }
@@ -148,26 +170,17 @@ export function liveStream(
       Math.max(240, nextStill - Date.now()),
     );
   };
-  let blocked = false;
   let needsKey = true;
-  const drain = () => {
-    if (blocked) {
-      blocked = false;
-      capture?.keyframe();
-    }
-    if (layout) layout = !announce();
-    flush();
-  };
-  response.on("drain", drain);
+  response.on("drain", resume);
   const sound = (data: string) => {
-    if (!closed && valid() && !peer?.sound(data)) write({ audio: data });
+    if (open() && !peer?.sound(data) && !response.writableNeedDrain) write({ audio: data });
   };
   const unsubscribe = capture ? undefined : controller.subscribe(frame);
   if (capture) {
     // external: tab capture can wait several seconds for a static page to repaint.
     void controller.preview().then(
       (image) => {
-        if (needsKey && !blocked && image.length <= 2 * 1024 * 1024) write({ image });
+        if (needsKey && image.length <= 2 * 1024 * 1024) write({ image });
       },
       () => undefined,
     );
@@ -183,17 +196,15 @@ export function liveStream(
   const timer = setInterval(() => {
     if (!valid() || Date.now() > deadline || response.destroyed) return close();
     reportBlocked();
-    if (rate && (frames || outstanding)) {
-      const now = performance.now();
-      if (outstanding && now - sentAt > 1800) {
-        rate.sample(now - sentAt, true, false);
-        outstanding = 0;
-      }
-      if (!outstanding && write({ probe: ++probe, streamId })) {
-        sentAt = now;
-        outstanding = probe;
-      }
-    } else write({ ping: true });
+    const delay = late() ? Math.max(slowest, waiting()) : slowest;
+    if (delay) {
+      rate?.sample(delay, congestion || overloaded || busy > frames / 5, frames >= 5);
+      slowest = frames = busy = 0;
+      congestion = overloaded = false;
+    }
+    // external: a lost answer would otherwise leave the encoder paused.
+    if (waiting() > 1800) write({ probe, streamId });
+    else if (!asked.length) write({ ping: true });
     if (!capture && Date.now() - last > 950)
       void controller.frame().then((result) => frame(result.image), close);
   }, 1000);
@@ -204,7 +215,7 @@ export function liveStream(
     clearInterval(timer);
     clearTimeout(deferred);
     clearTimeout(idle);
-    response.off("drain", drain);
+    response.off("drain", resume);
     unsubscribe?.();
     void capture?.close();
     audio();
@@ -230,41 +241,37 @@ export function liveStream(
       settle();
       if (response.writableNeedDrain) {
         congestion = true;
-        blocked = true;
-        needsKey = true;
+        hold();
       }
-      if (blocked || (needsKey && !chunk.key)) return true;
+      if (needsKey && !chunk.key) return true;
       needsKey = false;
-      if (chunk.data.length > 4 * 1024 * 1024) {
+      if (chunk.data.length > maxPacket || response.writableLength > 2 * maxPacket) {
         close();
         return true;
       }
-      return packet(chunk.key ? 1 : 2, chunk.data);
+      const sent = packet(chunk.key ? 1 : 2, chunk.data);
+      pace();
+      return sent;
     },
     async signal(answer: unknown) {
       if (closed || !valid()) throw new Error("Stream ended");
       deadline = Date.now() + 25000;
       if (
-        rate &&
-        streamId &&
         typeof answer === "object" &&
         answer &&
         "streamId" in answer &&
         answer.streamId === streamId
       ) {
-        if ("probe" in answer && outstanding && answer.probe === outstanding) {
-          rate.sample(
-            performance.now() - sentAt,
-            congestion ||
-              busy > frames / 5 ||
-              ("overloaded" in answer && answer.overloaded === true),
-            frames >= 5,
-          );
-          outstanding = 0;
-          frames = 0;
-          busy = 0;
-          congestion = false;
-        } else if ("width" in answer && "height" in answer && "pixelRatio" in answer) {
+        if ("probe" in answer) {
+          const index = asked.findIndex((entry) => entry.probe === answer.probe);
+          const found = asked.splice(0, index + 1).at(-1);
+          if (!found) return;
+          const delay = performance.now() - found.at;
+          quickest = Math.min(quickest, delay);
+          slowest = Math.max(slowest, delay);
+          overloaded ||= "overloaded" in answer && answer.overloaded === true;
+          resume();
+        } else if (rate && "width" in answer && "height" in answer && "pixelRatio" in answer) {
           const size = viewport(answer.width, answer.height, true);
           const pixels = await controller.density(answer.pixelRatio, size);
           if (closed || !valid()) return;
@@ -272,7 +279,7 @@ export function liveStream(
           rate.resize(videoBudget(pixels.width, pixels.height));
           revision++;
           clearTimeout(idle);
-          layout = !announce();
+          announce();
           settle();
         }
         return;

@@ -356,12 +356,12 @@ const run = async () => {
     expect(frame.image.startsWith("/9j/")).toBe(true);
     await pool.view(grant, owner, "input", {
       session,
-      event: { type: "scroll", x: 80, y: 40, deltaX: 0, deltaY: 90 },
+      events: [{ type: "scroll", x: 80, y: 40, deltaX: 0, deltaY: 90 }],
     });
     await expect(
       pool.view(grant, owner, "input", {
         session,
-        event: { type: "eval", expression: "document.cookie" },
+        events: [{ type: "eval", expression: "document.cookie" }],
       }),
     ).rejects.toThrow("Invalid input");
     await pool.view(grant, owner, "close", { session });
@@ -1264,11 +1264,10 @@ const exerciseStream = async (video = false) => {
     }
     finishLoading();
     const event = { type: "scroll", x: 50, y: 50, deltaX: 0, deltaY: 900 };
-    expect((await post("input", { session, event })).status).toBe(200);
+    expect((await post("input", { session, events: [event] })).status).toBe(200);
     await rendered;
-    expect((await post("input", { session, event: { type: "click", x: 50, y: 50 } })).status).toBe(
-      200,
-    );
+    const events = [{ type: "click", x: 50, y: 50 }];
+    expect((await post("input", { session, events })).status).toBe(200);
     const decoder = new TextDecoder();
     let buffer = "";
     let frames = 0;
@@ -1278,13 +1277,23 @@ const exerciseStream = async (video = false) => {
     let resized = false;
     let detailed = false;
     let replacement: string | undefined;
+    const receive = (message: {
+      audio?: string;
+      image?: string;
+      streamId?: string;
+      probe?: number;
+    }) => {
+      if (message.image && !video) frames++;
+      if (message.streamId) streamId = message.streamId;
+      if (message.probe)
+        void post("signal", { session, answer: { streamId, probe: message.probe } }).catch(
+          () => undefined,
+        );
+      if (message.audio && Buffer.from(message.audio, "base64").some((x) => x !== 0)) sound = true;
+    };
     const decode = packets((kind, data) => {
-      if (kind === 0) {
-        const control = JSON.parse(decoder.decode(data));
-        if (control.streamId) streamId = control.streamId;
-        if (control.audio && Buffer.from(control.audio, "base64").some((x) => x !== 0))
-          sound = true;
-      } else if (kind === 3) {
+      if (kind === 0) receive(JSON.parse(decoder.decode(data)));
+      else if (kind === 3) {
         const png = new DataView(data.buffer, data.byteOffset, data.byteLength);
         expect(png.getUint32(0)).toBe(0x89504e47);
         if (requested && png.getUint32(16) === 2048) {
@@ -1314,12 +1323,7 @@ const exerciseStream = async (video = false) => {
             buffer += decoder.decode(value, { stream: true });
             const lines = buffer.split("\n");
             buffer = lines.pop() ?? "";
-            for (const line of lines) {
-              const message = JSON.parse(line);
-              if (message.image) frames++;
-              if (message.audio && Buffer.from(message.audio, "base64").some((x) => x !== 0))
-                sound = true;
-            }
+            for (const line of lines) receive(JSON.parse(line));
           }
           if (video && detailed && !requested) {
             expect(streamId).toBeTruthy();

@@ -144,7 +144,12 @@ export const viewerTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cr
         };
       }
       case "input":
-        await bounded(tab.controller.input(args.event), 10000);
+        if (!Array.isArray(args.events) || args.events.length > 32)
+          throw new Error("Invalid input");
+        for (const event of args.events) {
+          if (!allowed(tab.page.url(), origins)) throw new Error("Origin changed");
+          await bounded(tab.controller.input(event), 10000);
+        }
         return {};
       default:
         throw new Error("Unavailable");
@@ -250,6 +255,11 @@ export const viewerTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cr
       if (tab?.kind === "tool" && !tab.reuse?.idle && !tab.page.isClosed())
         throw new ProfileBusy("Denied");
     }
+    // external: an answer that waited behind slow input would look like a slow network.
+    if (action === "signal") {
+      profiles.requireAccess(key, grant);
+      return act(leased(key, owner, args.session), grant, action, args);
+    }
     return lanes.run(key, async () => {
       profiles.requireAccess(key, grant);
       if (action === "open") return open(key, grant, owner, args);
@@ -264,7 +274,7 @@ export const viewerTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cr
       const result = await request(grant, owner, action, args);
       if (action !== "stream" || !response) return result;
       return stream(profiles.keyOf(grant), grant, owner, args, response, (event) =>
-        request(grant, owner, "input", { session: args.session, event }),
+        request(grant, owner, "input", { session: args.session, events: [event] }),
       );
     },
   };

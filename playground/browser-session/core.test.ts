@@ -8,7 +8,12 @@ import {
   type SnapshotBucket,
 } from "../../apps/hosted/cloud/browser/snapshots.ts";
 import { viewport } from "../../packages/browser/src/interactive.ts";
-import { adaptiveRate, videoBudget, streamControls } from "../../packages/browser/src/stream.ts";
+import {
+  adaptiveRate,
+  liveStream,
+  videoBudget,
+  streamControls,
+} from "../../packages/browser/src/stream.ts";
 import { viewerInputs } from "../../packages/ui/src/implementation/dashboard/browser-stream.ts";
 import {
   browserExplorationRouter,
@@ -18,6 +23,8 @@ import { AccountId } from "../../packages/apps/src/contracts/schema.ts";
 import { object, string } from "../../packages/apps/src/index.ts";
 
 import { createHmac, randomBytes } from "node:crypto";
+import { IncomingMessage, ServerResponse } from "node:http";
+import { Socket } from "node:net";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -460,10 +467,15 @@ it.effect("keeps wheel bursts ahead of clicks and keys on both viewer transports
           finish();
         },
       );
-      const send = viewerInputs((event) => {
-        if (peer) channel(event);
-        return peer;
-      }, receive);
+      const send = viewerInputs(
+        (event) => {
+          if (peer) channel(event);
+          return peer;
+        },
+        async (events) => {
+          for (const event of events) await receive(event);
+        },
+      );
       for (let i = 0; i < 160; i++) send(scroll);
       send({ ...scroll, x: 130 });
       send(click);
@@ -771,6 +783,103 @@ it.effect("reduces video bitrate under pressure and recovers within the viewport
     expect(changes.at(-1)).toBe(8_000_000);
     for (let i = 0; i < 20; i++) rate.sample(500, true, true);
     expect(changes.at(-1)).toBe(1_500_000);
+  }),
+);
+
+const watchStream = (rtc: boolean, field: string) => {
+  const response = new ServerResponse(new IncomingMessage(new Socket()));
+  let deliver!: (message: Record<string, unknown>) => void;
+  const received = new Promise<Record<string, unknown>>((resolve) => {
+    deliver = resolve;
+  });
+  const read = packets((kind, data) => {
+    const message = kind === 0 ? JSON.parse(new TextDecoder().decode(data)) : {};
+    if (field in message) deliver(message);
+  });
+  const send = response.write.bind(response);
+  vi.spyOn(response, "write").mockImplementation((chunk: Uint8Array) => {
+    read(chunk);
+    return send(chunk);
+  });
+  const hold = vi.fn();
+  const stream = liveStream(
+    response,
+    {
+      width: 1280,
+      height: 800,
+      ready: Promise.resolve(),
+      wheel: () => undefined,
+      density: async () => ({ width: 1280, height: 800 }),
+      preview: () => new Promise(() => undefined),
+      still: async () => undefined,
+      blockedOrigin: () => "",
+      followOrigin: () => () => undefined,
+      subscribe: () => () => undefined,
+      frame: () => new Promise(() => undefined),
+      input: async () => undefined,
+      close: async () => undefined,
+    },
+    () => undefined,
+    () => true,
+    async () => undefined,
+    rtc,
+    {
+      rate: 8_000_000,
+      capture: {
+        codec: "vp8",
+        keyframe: () => undefined,
+        tune: () => undefined,
+        resize: async () => undefined,
+        close: async () => undefined,
+        closed: new Promise(() => undefined),
+        hold,
+      },
+    },
+  );
+  return {
+    response,
+    stream,
+    hold,
+    received,
+  };
+};
+
+it.effect("pauses the encoder while the viewer is behind and resumes on its answer", () =>
+  Effect.promise(async () => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(200);
+    const { stream, hold, received } = watchStream(false, "probe");
+    try {
+      const chunk = { key: true, busy: false, data: Buffer.alloc(100) };
+      stream.video(chunk);
+      const { probe, streamId } = await received;
+      clock.mockReturnValue(500);
+      stream.video(chunk);
+      expect(hold).not.toHaveBeenCalled();
+      clock.mockReturnValue(900);
+      stream.video(chunk);
+      stream.video(chunk);
+      expect(hold.mock.calls).toEqual([[true]]);
+      await stream.signal({ streamId, probe: 99 });
+      expect(hold).toHaveBeenCalledTimes(1);
+      await stream.signal({ streamId, probe });
+      expect(hold.mock.calls).toEqual([[true], [false]]);
+    } finally {
+      stream.close();
+      clock.mockRestore();
+    }
+  }),
+);
+
+it.effect("offers WebRTC to a viewer whose stream is already full", () =>
+  Effect.promise(async () => {
+    const { response, stream, received } = watchStream(true, "offer");
+    try {
+      stream.video({ key: true, busy: false, data: Buffer.alloc(1024 * 1024) });
+      expect(response.writableNeedDrain).toBe(true);
+      expect((await received).offer).toContain("a=candidate:");
+    } finally {
+      stream.close();
+    }
   }),
 );
 

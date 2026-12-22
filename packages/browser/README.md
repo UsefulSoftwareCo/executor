@@ -298,14 +298,18 @@ A 3840 × 2160 window at 1× gets the full layout.
 
 The encoder varies the bitrate with the content. Executor reduces the target
 when delivery slows or the encoder or decoder falls behind. It raises the
-target as playback recovers, up to 20 Mbps. When the page stops moving, a
-lossless PNG restores text and icon detail if it fits within 4 MiB. New video
-frames take precedence over a pending image. If capture or decoding fails, the
-viewer uses Chromium screencast frames. This fallback reconnects on resize
-and limits the viewport to 1920 × 1440. Cloud can encode those frames in a
-separate process. WebRTC carries ordered input and audio when available.
-Without a peer connection, the dashboard sends input over HTTP and receives
-PCM audio alongside the frames. Protected media may be silent. The viewer
+target as playback recovers, up to 20 Mbps. After frames, up to twenty times a
+second, Executor asks the viewer to answer. While an answer is late, the encoder
+pauses, then continues with the newest frame. Old frames therefore do not queue
+up on a slow connection. When the page stops moving, a lossless PNG restores
+text and icon detail if it fits within 4 MiB. New video frames take precedence
+over a pending image. If capture or decoding fails, the viewer uses Chromium
+screencast frames. This fallback reconnects on resize and limits the viewport to
+1920 × 1440. Cloud can encode those frames in a separate process. WebRTC carries
+ordered input and audio when available. Without a peer connection, the dashboard
+sends input over HTTP and receives PCM audio alongside the frames. Input that
+arrives during one request goes together in the next. Protected media may be
+silent. The viewer
 does not forward the microphone or camera.
 
 Keep streaming requests open and disable proxy buffering. The dashboard renews
