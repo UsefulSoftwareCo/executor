@@ -24,10 +24,21 @@ import { makeHandoff } from "./handoff.ts";
 import { resolve, type InvocationSnapshot } from "./tools.ts";
 import { accountAuthority } from "./selection.ts";
 
+interface LargeEntry {
+  readonly app: string;
+  readonly at: number;
+  readonly bytes: number;
+  readonly readAt: number;
+  readonly value: WeakRef<object>;
+}
+
+const largeEntries = 32;
+
 export const makeDeclarationCache = (
   limits: DeclarationLimits = declarationLimits,
 ): DeclarationCache => {
   const entries = new Map<string, KeptEntry>();
+  const large = new Map<string, LargeEntry>();
   const loads = new Map<string, PendingLoad>();
   const changes = new Map<string, number>();
   const checks = new Map<string, number>();
@@ -35,6 +46,7 @@ export const makeDeclarationCache = (
   let renewals = 0;
   const size = (entry: KeptEntry) => (entry.kind === "json" ? entry.json.length * 2 : entry.bytes);
   const remove = (key: string) => {
+    large.delete(key);
     const entry = entries.get(key);
     if (entry === undefined) return;
     entries.delete(key);
@@ -42,18 +54,44 @@ export const makeDeclarationCache = (
   };
   return {
     get: (key) =>
-      Effect.sync(() => {
+      Effect.map(Clock.currentTimeMillis, (now): KeptEntry | undefined => {
         const entry = entries.get(key);
-        if (entry === undefined) return undefined;
+        if (entry === undefined) {
+          const found = large.get(key);
+          const value = found?.value.deref();
+          return found === undefined ||
+            value === undefined ||
+            now - found.readAt >= changeCheckMillis
+            ? undefined
+            : { kind: "value", app: found.app, at: found.at, bytes: found.bytes, value };
+        }
         entries.delete(key);
         entries.set(key, entry);
         return entry;
       }),
+    shared: (key, at) => {
+      const found = large.get(key);
+      return found?.at === at ? found.value.deref() : undefined;
+    },
     set: (key, entry) =>
-      Effect.sync(() => {
+      Effect.map(Clock.currentTimeMillis, (now) => {
+        const known = large.get(key);
+        if (known !== undefined && known.at > entry.at && known.value.deref() !== undefined) return;
+        const kept = entries.get(key);
+        if (kept !== undefined && kept.at > entry.at && size(entry) > limits.entryBytes) return;
         remove(key);
         if (entry.at <= (changes.get(entry.app) ?? -Infinity)) return;
-        if (size(entry) > limits.entryBytes) return;
+        if (size(entry) > limits.entryBytes) {
+          for (const [other, { value }] of large)
+            if (value.deref() === undefined) large.delete(other);
+          if (entry.kind === "value" && typeof entry.value === "object" && entry.value !== null)
+            large.set(key, { ...entry, readAt: now, value: new WeakRef(entry.value) });
+          for (const oldest of large.keys()) {
+            if (large.size <= largeEntries) break;
+            large.delete(oldest);
+          }
+          return;
+        }
         entries.set(key, entry);
         bytes += size(entry);
         for (const oldest of entries.keys()) {
@@ -71,7 +109,8 @@ export const makeDeclarationCache = (
     changed: (app, at) => {
       if (at <= (changes.get(app) ?? -Infinity)) return;
       changes.set(app, at);
-      for (const [key, entry] of entries) if (entry.app === app && entry.at <= at) remove(key);
+      for (const kept of [entries, large])
+        for (const [key, entry] of kept) if (entry.app === app && entry.at <= at) remove(key);
     },
     outdated: (app, at) => at <= (changes.get(app) ?? -Infinity),
     checked: (app) => checks.get(app),

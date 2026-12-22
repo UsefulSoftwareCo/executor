@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the map of remembered listings has no bound, every app version and account selection an isolate serves leaves an entry behind for good."
+}

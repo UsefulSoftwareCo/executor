@@ -1524,6 +1524,7 @@
 @executor-js/sdk  DeclarationCache.renewed: () => void
 @executor-js/sdk  DeclarationCache.renewing: () => boolean
 @executor-js/sdk  DeclarationCache.set: (key: string, entry: KeptEntry) => Effect<void, never, never>
+@executor-js/sdk  DeclarationCache.shared: (key: string, at: number) => unknown
 @executor-js/sdk  DeclarationCache.usage: () => {1}
 @executor-js/sdk  DeclarationCache.usage{1}.bytes: number
 @executor-js/sdk  DeclarationCache.usage{1}.entries: number

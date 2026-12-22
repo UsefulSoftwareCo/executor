@@ -307,6 +307,26 @@ export const invariants = {
       "No surface shows how a renewal was claimed or can take the relay away. The test does.",
     imports: ["../testing/renewal-relay.ts"],
   },
+  "large-listing-shared-while-in-use": {
+    file: "packages/sdk/test/large-listing-sharing.test.ts",
+    rule: "A tool listing too large for a Cloud isolate to retain is loaded once while its copy is still in memory, however many pages and readers there are, and remembering it does not keep it there. Another account selection never shares it, and a change to the app's data forgets it. Past the change check window the stored copy is read again: the same one is not decoded twice, a newer one is served, and an older one never replaces it.",
+    whyNoSurface:
+      "Every surface returns the same tools whether a listing was loaded once or for each page. The test counts loads and collects garbage between reads.",
+    imports: ["../testing/large-listing.ts"],
+  },
+  "large-listings-remembered-are-bounded": {
+    file: "packages/sdk/test/large-listing-sharing.test.ts",
+    rule: "A process remembers at most 32 tool listings that are too large to retain, however many it reads.",
+    whyNoSurface: "What a process remembers changes only its memory, which no surface shows.",
+    imports: ["../testing/large-listing.ts"],
+  },
+  "large-listing-never-replaces-newer": {
+    file: "packages/sdk/test/large-listing-sharing.test.ts",
+    rule: "When a listing shrinks below the size a process retains, a slower read of the older, larger one does not replace it.",
+    whyNoSurface:
+      "No surface can delay one read of a stored listing past another. The test stores both.",
+    imports: ["../testing/large-listing.ts"],
+  },
   "app-worker-idle-unload-ends-cleanly": {
     file: "packages/sdk/test/app-worker-retirement.test.ts",
     rule: "The app Worker stays loaded during a call. After five idle minutes its retirement RPC completes without a workerd error, and a call of the same name immediately loads a new Worker.",

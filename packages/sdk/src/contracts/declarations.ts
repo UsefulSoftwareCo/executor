@@ -86,7 +86,8 @@ export interface CatalogReadOptions {
 /**
  * Memory bounds for one host process or isolate, in UTF-16 string bytes of each result's JSON
  * text. A host creates one store per process or isolate and shares it with every executor there.
- * A larger result is never retained. These defaults fit a 128 MB Cloud isolate; a server process
+ * A larger result is never retained, but one still in memory is shared until it is
+ * collected. These defaults fit a 128 MB Cloud isolate; a server process
  * can hold a whole large catalog's listings with `processDeclarationLimits`.
  */
 export interface DeclarationLimits {
@@ -165,6 +166,12 @@ export interface PendingLoad {
 export interface DeclarationCache {
   readonly get: (key: string) => Effect.Effect<KeptEntry | undefined>;
   readonly set: (key: string, entry: KeptEntry) => Effect.Effect<void>;
+  /**
+   * A value too large to retain that some reader still holds, evaluated at exactly `at`. `get`
+   * returns such a value only within `changeCheckMillis` of its last durable read; past that a
+   * reader reads the durable copy again and uses this only to avoid decoding the same one twice.
+   */
+  readonly shared: (key: string, at: number) => unknown;
   /** The evaluation of a key that is running now, if any. */
   readonly pending: (key: string) => PendingLoad | undefined;
   readonly begin: (key: string, load: PendingLoad) => void;
