@@ -31,7 +31,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | Scope            | Entrypoints | both | journey only | test only | neither |
 | ---------------- | ----------- | ---- | ------------ | --------- | ------- |
 | `cli`            | 45          | 7    | 37           | 0         | 1       |
-| `http cloud`     | 266         | 145  | 35           | 6         | 80      |
+| `http cloud`     | 266         | 146  | 34           | 6         | 80      |
 | `http local`     | 284         | 114  | 107          | 1         | 62      |
 | `http self-host` | 180         | 135  | 18           | 2         | 25      |
 | `ipc`            | 10          | 0    | 0            | 0         | 10      |
@@ -41,7 +41,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `web local`      | 19          | 0    | 18           | 0         | 1       |
 | `web marketing`  | 18          | 0    | 0            | 0         | 18      |
 | `web self-host`  | 32          | 0    | 29           | 0         | 3       |
-| all              | 1002        | 405  | 279          | 9         | 309     |
+| all              | 1002        | 406  | 278          | 9         | 309     |
 
 ## Invariants
 
@@ -989,7 +989,7 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `http cloud * /api/organizations/:organization/:first/*`: neither
 - `http cloud * /api/webhooks/:appId/:subscriptionId`: feature journey `hosted-webhook-config.invalid-cloud`, `hosted-webhooks.delivery-cloud`, `webhooks.delivery`, `webhooks.invalid-configuration`, `webhooks.retry`, `webhooks.subscribe`
 - `http cloud * /dashboard/api/apps-host/*`: neither
-- `http cloud * /mcp`: feature journey `authorize-client.all-apps`, `authorize-client.approvals`, `authorize-client.cancel`, `authorize-client.connection`, `authorize-client.failed-request`, `hosted-authorize-client.approvals-cloud`, `hosted-authorize-client.approvals-self-host`, `hosted-authorize-client.cancel-cloud`, `hosted-authorize-client.cancel-self-host`, `hosted-authorize-client.connect-cloud`, `hosted-authorize-client.connection-cloud`, `hosted-authorize-client.connection-self-host`, `hosted-authorize-client.failed-cloud`, `hosted-authorize-client.failed-self-host`
+- `http cloud * /mcp`: feature journey `authorize-client.all-apps`, `authorize-client.approvals`, `authorize-client.cancel`, `authorize-client.connection`, `authorize-client.failed-request`, `hosted-authorize-client.approvals-cloud`, `hosted-authorize-client.approvals-self-host`, `hosted-authorize-client.cancel-cloud`, `hosted-authorize-client.cancel-self-host`, `hosted-authorize-client.connect-cloud`, `hosted-authorize-client.connection-cloud`, `hosted-authorize-client.connection-self-host`, `hosted-authorize-client.failed-cloud`, `hosted-authorize-client.failed-self-host`; test `hosted-mcp-browser-visit.browser-visit-links-to-dashboard`
 - `http cloud * /mcp/toolkits/:toolkit`: neither
 - `http cloud * /org/:organization/mcp`: feature journey `authorize-client.all-apps`, `authorize-client.approvals`, `authorize-client.cancel`, `authorize-client.connection`, `authorize-client.failed-request`, `hosted-authorize-client.approvals-cloud`, `hosted-authorize-client.approvals-self-host`, `hosted-authorize-client.cancel-cloud`, `hosted-authorize-client.cancel-self-host`, `hosted-authorize-client.connect-cloud`, `hosted-authorize-client.connection-cloud`, `hosted-authorize-client.connection-self-host`, `hosted-authorize-client.failed-cloud`, `hosted-authorize-client.failed-self-host`
 - `http cloud DELETE /api/organizations/:organization`: feature journey `delete-organization.owner-only-cloud`
