@@ -232,6 +232,20 @@ export const invariants = {
       "Traces reach only the operator's trace collector; the test reads the batch the isolate sends it.",
     imports: ["../src/idle-spans.ts", "../src/isolate.ts", "../src/transport.ts"],
   },
+  "cloud-telemetry-app-records-share-one-export": {
+    file: "packages/telemetry/test/isolate-app-records.test.ts",
+    rule: "Every span a Cloud isolate's app calls hand over reaches the collector once, in one export for all the calls of that second, and the export is tried again when the collector answers that it is busy.",
+    whyNoSurface:
+      "Traces reach only the operator's trace collector; the test reads the batches the isolate sends it.",
+    imports: ["../src/app-forwarder.ts", "../src/isolate.ts", "../src/transport.ts"],
+  },
+  "cloud-telemetry-lost-export-recorded": {
+    file: "packages/telemetry/test/isolate-app-records.test.ts",
+    rule: "When the collector refuses every attempt at an export, the isolate's next export carries a record of the loss with the signal and the number of records lost.",
+    whyNoSurface:
+      "The record reaches only the operator's collector, where a monitor counts it; the test reads the batches the isolate sends.",
+    imports: ["../src/app-forwarder.ts", "../src/isolate.ts", "../src/transport.ts"],
+  },
   "mcp-optional-refusals-not-failures": {
     file: "packages/apps/test/mcp-optional-refusals.test.ts",
     rule: "When an MCP server refuses the optional event stream GET and the session-ending DELETE with 405, as the Streamable HTTP spec allows, a discovery that lists every tool records each refused request with its 405 response status and no error.",

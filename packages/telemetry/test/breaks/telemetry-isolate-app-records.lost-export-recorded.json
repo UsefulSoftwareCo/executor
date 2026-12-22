@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a failed export is ignored, the monitor stays quiet while Executor's own traces and logs are being lost."
+}
