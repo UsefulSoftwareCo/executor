@@ -81,6 +81,10 @@ import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
 
 import { ExecutorApi, checkForUpdate } from "@executor-js/api";
 import {
+  fetchRefusingCrossOriginRedirects,
+  refusingCrossOriginRedirects,
+} from "@executor-js/sdk/core";
+import {
   getExecutorServerAuthorizationHeader,
   normalizeExecutorServerConnection,
   normalizeExecutorServerOrigin,
@@ -1077,13 +1081,12 @@ const makeApiClient = (connection: ExecutorServerConnection, target: ServerTarge
     );
     return yield* HttpApiClient.make(ExecutorApi, {
       baseUrl: connection.apiBaseUrl,
-      ...(Object.keys(headers).length > 0
-        ? {
-            transformClient: HttpClient.mapRequest((request) =>
-              HttpClientRequest.setHeaders(request, headers),
-            ),
-          }
-        : {}),
+      // The configured headers can be credentials (an access proxy's token), and
+      // only this server may receive them.
+      transformClient: (client) =>
+        refusingCrossOriginRedirects(client).pipe(
+          HttpClient.mapRequest((request) => HttpClientRequest.setHeaders(request, headers)),
+        ),
       // A 401 on an endpoint that doesn't model it is a sign-in problem: rewrite
       // the transport-level error into the login hint. Without this the client
       // fails decoding the unexpected status and prints the opaque
@@ -1411,7 +1414,10 @@ const runMcpHttpBridge = async (input: {
       searchTools: input.searchTools,
       toolMode: input.toolMode,
     }),
-    authorization ? { requestInit: { headers: { Authorization: authorization } } } : undefined,
+    {
+      fetch: fetchRefusingCrossOriginRedirects(),
+      ...(authorization ? { requestInit: { headers: { Authorization: authorization } } } : {}),
+    },
   );
 
   let finished = false;

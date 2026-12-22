@@ -1,7 +1,11 @@
 import { Effect, Layer, Option } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/unstable/http";
 
-import { endpointForTelemetry } from "@executor-js/sdk/core";
+import {
+  endpointForTelemetry,
+  redirectRefusalFrom,
+  refusingCrossOriginRedirects,
+} from "@executor-js/sdk/core";
 
 import { GraphqlInvocationError } from "./errors";
 import { type OperationBinding, InvocationResult } from "./types";
@@ -72,7 +76,7 @@ export const invoke = Effect.fn("GraphQL.invoke")(function* (
   resolvedQueryParams: Record<string, string> = {},
   options: GraphqlInvokeOptions = {},
 ) {
-  const client = yield* HttpClient.HttpClient;
+  const client = refusingCrossOriginRedirects(yield* HttpClient.HttpClient);
   const timeoutMs = options.timeoutMs ?? GRAPHQL_INVOCATION_TIMEOUT_MS;
   const requestEndpoint = endpointWithQueryParams(endpoint, resolvedQueryParams);
   const telemetryEndpoint = endpointForTelemetry(endpoint);
@@ -119,14 +123,15 @@ export const invoke = Effect.fn("GraphQL.invoke")(function* (
 
   return yield* Effect.gen(function* () {
     const response = yield* client.execute(request).pipe(
-      Effect.mapError(
-        (err) =>
-          new GraphqlInvocationError({
-            message: "GraphQL request failed",
-            statusCode: Option.none(),
-            cause: err,
-          }),
-      ),
+      Effect.mapError((err) => {
+        const redirect = redirectRefusalFrom(err);
+        return new GraphqlInvocationError({
+          message: redirect?.message ?? "GraphQL request failed",
+          statusCode: Option.none(),
+          ...(redirect === undefined ? {} : { reason: "redirect_refused" as const }),
+          cause: err,
+        });
+      }),
     );
 
     const status = response.status;

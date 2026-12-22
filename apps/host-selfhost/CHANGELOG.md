@@ -1,5 +1,19 @@
 # @executor-js/host-selfhost
 
+## 0.0.54
+
+### Patch Changes
+
+- Self-host requires a current organization membership on every request. Removing a member ends their access right away.
+
+- Credentials stay with the origin they were configured for when a service redirects. Redirects within an origin and signed downloads work as before. If an MCP or GraphQL server's URL redirects to another origin, update it to the address in the error.
+
+- Self-host invite links admit one person each, and work only while the admin who made them is still an admin.
+
+- Self-host no longer supports impersonation, and ends existing impersonation sessions when it starts.
+
+- Self-host organizations can have more than 100 members.
+
 ## 0.0.53
 
 ### Patch Changes

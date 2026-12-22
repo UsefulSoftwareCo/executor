@@ -33,6 +33,7 @@ import {
   type FumaTables,
   type StorageFailure,
 } from "./fuma-runtime";
+import { RedirectSecrets, redirectPolicyLayer } from "./redirect-policy";
 import { makeFumaBlobStore, pluginBlobStore, type BlobStore, type OwnerPartitions } from "./blob";
 import { makePendingApprovalStore, type PendingApprovalStore } from "./pending-approval";
 import { coreToolsPlugin } from "./core-tools";
@@ -1954,6 +1955,9 @@ const staticToolSchemaRoot = (
   return typeof materialize === "function" ? materialize({ target: "draft-07" }) : jsonSchema;
 };
 
+const credentialValues = (values: Record<string, string | null>): ReadonlyArray<string> =>
+  Object.values(values).filter(Predicate.isString);
+
 export const createExecutor = <const TPlugins extends readonly AnyPlugin[] = readonly []>(
   config: ExecutorConfig<TPlugins>,
 ): Effect.Effect<Executor<TPlugins>, StorageFailure> =>
@@ -3785,6 +3789,7 @@ export const createExecutor = <const TPlugins extends readonly AnyPlugin[] = rea
           return [];
         }
 
+        const secrets: Array<string> = [];
         const result: ResolveToolsResult = yield* runtime.plugin
           .resolveTools({
             ctx: runtime.ctx,
@@ -3794,10 +3799,19 @@ export const createExecutor = <const TPlugins extends readonly AnyPlugin[] = rea
             connection: ref,
             template: existingRow ? AuthTemplateSlug.make(existingRow.template) : null,
             storage: runtime.storage,
-            getValue: () => resolveConnectionValueByRef(ref),
-            getValues: () => resolveConnectionValuesByRef(ref),
+            getValue: () =>
+              resolveConnectionValueByRef(ref).pipe(
+                Effect.tap((value) => Effect.sync(() => value !== null && secrets.push(value))),
+              ),
+            getValues: () =>
+              resolveConnectionValuesByRef(ref).pipe(
+                Effect.tap((values) =>
+                  Effect.sync(() => secrets.push(...credentialValues(values))),
+                ),
+              ),
           })
           .pipe(
+            Effect.provideService(RedirectSecrets, secrets),
             Effect.mapError((cause) =>
               pluginStorageFailure(integrationRow.plugin_id, "resolveTools", cause),
             ),
@@ -5429,7 +5443,7 @@ export const createExecutor = <const TPlugins extends readonly AnyPlugin[] = rea
                         integration: record,
                         credential,
                         spec,
-                      }),
+                      }).pipe(Effect.provideService(RedirectSecrets, credentialValues(values))),
                       `Health check for connection "${ref.name}" failed.`,
                     );
                   }),
@@ -5503,7 +5517,9 @@ export const createExecutor = <const TPlugins extends readonly AnyPlugin[] = rea
         // key-first flow's dry run.
         const spec = input.spec ?? describeHealthCheckForRow(integrationRow) ?? undefined;
         const result = yield* foldPluginFailure(
-          check({ ctx: runtime.ctx, integration: record, credential, spec }),
+          check({ ctx: runtime.ctx, integration: record, credential, spec }).pipe(
+            Effect.provideService(RedirectSecrets, credentialValues(values)),
+          ),
           `Validating credential for "${input.integration}" failed.`,
         );
         // Nothing persists here BY DESIGN, which makes this span the only
@@ -6858,7 +6874,7 @@ export const createExecutor = <const TPlugins extends readonly AnyPlugin[] = rea
                 args,
                 elicit: buildElicit(address, args, handler),
                 invokeOptions: options,
-              }),
+              }).pipe(Effect.provideService(RedirectSecrets, credentialValues(resolved))),
             );
           };
 
@@ -7028,6 +7044,10 @@ export const createExecutor = <const TPlugins extends readonly AnyPlugin[] = rea
       blobPartitions.user ?? blobPartitions.org,
     );
 
+    const pluginHttpClientLayer = redirectPolicyLayer(
+      config.httpClientLayer ?? FetchHttpClient.layer,
+    );
+
     for (const plugin of plugins) {
       if (runtimes.has(plugin.id)) {
         return yield* new StorageError({
@@ -7052,7 +7072,7 @@ export const createExecutor = <const TPlugins extends readonly AnyPlugin[] = rea
         owner: ownerBinding,
         storage,
         pluginStorage,
-        httpClientLayer: config.httpClientLayer ?? FetchHttpClient.layer,
+        httpClientLayer: pluginHttpClientLayer,
         core: {
           integrations: {
             authorizeWrite: () => guardOrgWrite(),

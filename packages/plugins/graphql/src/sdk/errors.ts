@@ -32,7 +32,7 @@ export class GraphqlExtractionError extends Schema.TaggedErrorClass<GraphqlExtra
 export class GraphqlInvocationError extends Data.TaggedError("GraphqlInvocationError")<{
   readonly message: string;
   readonly statusCode: Option.Option<number>;
-  readonly reason?: "invocation_timeout";
+  readonly reason?: "invocation_timeout" | "redirect_refused";
   readonly timeoutMs?: number;
   readonly cause?: unknown;
 }> {}

@@ -32,6 +32,13 @@ export class AdminForbidden extends Schema.TaggedErrorClass<AdminForbidden>()(
   { httpApiStatus: 403 },
 ) {}
 
+/** The auth store could not be read, so access could not be decided. Retry. */
+export class AdminUnavailable extends Schema.TaggedErrorClass<AdminUnavailable>()(
+  "AdminUnavailable",
+  {},
+  { httpApiStatus: 503 },
+) {}
+
 export const InviteCode = Schema.Struct({
   id: Schema.String,
   code: Schema.String,
@@ -66,21 +73,21 @@ export const AdminApi = HttpApiGroup.make("admin")
   .add(
     HttpApiEndpoint.get("listInvites", "/admin/invites", {
       success: InvitesResponse,
-      error: [AdminError, AdminUnauthorized, AdminForbidden],
+      error: [AdminError, AdminUnauthorized, AdminForbidden, AdminUnavailable],
     }),
   )
   .add(
     HttpApiEndpoint.post("createInvite", "/admin/invites", {
       payload: CreateInviteBody,
       success: InviteCode,
-      error: [AdminError, AdminUnauthorized, AdminForbidden],
+      error: [AdminError, AdminUnauthorized, AdminForbidden, AdminUnavailable],
     }),
   )
   .add(
     HttpApiEndpoint.delete("revokeInvite", "/admin/invites/:inviteId", {
       params: InviteParams,
       success: SuccessResponse,
-      error: [AdminError, AdminUnauthorized, AdminForbidden],
+      error: [AdminError, AdminUnauthorized, AdminForbidden, AdminUnavailable],
     }),
   );
 

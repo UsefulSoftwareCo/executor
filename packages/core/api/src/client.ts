@@ -13,12 +13,14 @@ export {
   AccountForbidden,
   AccountNoOrganization,
   AccountUnauthorized,
+  AccountUnavailable,
 } from "./account/api";
 export {
   AdminUsersApi,
   AdminUsersHttpApi,
   AdminUsersError,
   AdminUsersForbidden,
+  AdminUsersUnavailable,
   AdminUsersUnauthorized,
   AdminUser,
   AdminUserConnection,

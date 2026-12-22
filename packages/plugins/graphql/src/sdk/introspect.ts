@@ -1,3 +1,4 @@
+import { redirectRefusalFrom, refusingCrossOriginRedirects } from "@executor-js/sdk/core";
 import { Effect, Option, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/unstable/http";
 
@@ -234,7 +235,7 @@ export const introspect = Effect.fn("GraphQL.introspect")(function* (
   headers?: Record<string, string>,
   queryParams?: Record<string, string>,
 ) {
-  const client = yield* HttpClient.HttpClient;
+  const client = refusingCrossOriginRedirects(yield* HttpClient.HttpClient);
   // Hand `post` a URL OBJECT rather than a string, deliberately.
   //
   // `HttpClientRequest.setUrl` keeps a string verbatim as `request.url`, and
@@ -312,9 +313,9 @@ export const introspect = Effect.fn("GraphQL.introspect")(function* (
       Effect.logError("graphql introspection request failed", { host: requestUrl.hostname }),
     ),
     Effect.mapError(
-      () =>
+      (cause) =>
         new GraphqlIntrospectionError({
-          message: "Failed to reach GraphQL endpoint",
+          message: redirectRefusalFrom(cause)?.message ?? "Failed to reach GraphQL endpoint",
           reason: "network",
         }),
     ),

@@ -18,6 +18,7 @@
 
 import { Data, Effect, Option, Predicate, Schema } from "effect";
 import * as oauth from "oauth4webapi";
+import { fetchRefusingCrossOriginRedirects } from "./redirect-policy";
 
 import type { SubjectTokenType, TokenEndpointAuthMethod } from "./oauth-client";
 
@@ -949,9 +950,8 @@ const oauth4webapiRequestOptions = (
   const options: Record<string, unknown> = {
     signal: AbortSignal.timeout(timeoutMs ?? OAUTH2_DEFAULT_TIMEOUT_MS),
   };
-  if (customFetch) {
-    (options as { [oauth.customFetch]?: typeof globalThis.fetch })[oauth.customFetch] = customFetch;
-  }
+  (options as { [oauth.customFetch]?: typeof globalThis.fetch })[oauth.customFetch] =
+    fetchRefusingCrossOriginRedirects(customFetch);
   if (
     isLoopbackHttpUrl(targetUrl) ||
     (URL.canParse(targetUrl) &&
@@ -1289,8 +1289,7 @@ const jsonTokenEndpointRequest = async (input: {
           ...(confidential ? { client_secret: clientSecret } : {}),
         }),
   };
-  // oxlint-disable-next-line executor/no-raw-fetch -- boundary: provider token exchange is the SDK's HTTP boundary and preserves its injected fetch seam
-  return await (input.fetch ?? globalThis.fetch)(tokenUrl, {
+  return await fetchRefusingCrossOriginRedirects(input.fetch)(tokenUrl, {
     method: "POST",
     headers,
     body: JSON.stringify(body),

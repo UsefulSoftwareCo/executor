@@ -106,6 +106,26 @@ const SetupStatusErrorCard = ({ onRetry }: { onRetry: () => void }) => (
   </div>
 );
 
+// Signed in, but the server reports no organization: not a member here.
+const NoAccessCard = ({ email }: { email: string }) => (
+  <div className="flex min-h-screen items-center justify-center bg-background p-6">
+    <Card className="w-full max-w-md">
+      <CardHeader>
+        <CardTitle>You don't have access</CardTitle>
+        <CardDescription>
+          {email} is not a member of this organization. Ask an administrator to add you back, or
+          sign in with another account.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Button type="button" onClick={() => void signOut()}>
+          Sign out
+        </Button>
+      </CardContent>
+    </Card>
+  </div>
+);
+
 function AuthGate({ children }: { children: ReactNode }) {
   const auth = useAuth();
   // When unauthenticated, decide between first-run setup and sign-in by asking
@@ -154,6 +174,7 @@ function AuthGate({ children }: { children: ReactNode }) {
     }
     return setupStatus.needsSetup ? <SetupPage /> : <LoginPage />;
   }
+  if (auth.organization === null) return <NoAccessCard email={auth.user.email} />;
   return <>{children}</>;
 }
 
