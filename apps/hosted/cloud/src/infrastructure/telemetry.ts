@@ -3,7 +3,6 @@ import { isolateTelemetry } from "@executor-js/telemetry/isolate";
 import { CurrentRuntimeContext } from "alchemy/RuntimeContext";
 import { AlchemyContext } from "alchemy/AlchemyContext";
 import * as Axiom from "alchemy/Axiom";
-import * as Cloudflare from "alchemy/Cloudflare";
 import * as Output from "alchemy/Output";
 import { adopt } from "alchemy/AdoptPolicy";
 import { retain } from "alchemy/RemovalPolicy";
@@ -118,29 +117,12 @@ export const platformObservability = Effect.gen(function* () {
 
 export const cloudObservability = Effect.gen(function* () {
   if ((yield* AlchemyContext).dev) return {};
-  const native = {
+  const observability = {
     ...platformLogs,
-    traces: { enabled: true, headSamplingRate: 1, persist: true },
+    traces: { enabled: true, headSamplingRate: 1, persist: true, destinations: [] },
   };
-  if (!(yield* telemetryExport)) return { observability: native };
-  const stage = yield* Stage;
-  const { names, traces, ingest } = yield* telemetryResources;
-  const destination = yield* Cloudflare.Workers.ObservabilityDestination("PlatformTraces", {
-    name: `executor-next-${stage}-platform-traces`,
-    url: traces.otelTracesEndpoint,
-    headers: {
-      authorization: ingest.token.pipe(Output.map((token) => `Bearer ${Redacted.value(token)}`)),
-      "X-Axiom-Dataset": names.traces,
-    },
-    logpushDataset: "opentelemetry-traces",
-  });
-  return {
-    tailConsumers: [yield* InvocationTelemetry],
-    observability: {
-      ...native,
-      traces: { ...native.traces, destinations: [destination.slug] },
-    },
-  };
+  if (!(yield* telemetryExport)) return { observability };
+  return { tailConsumers: [yield* InvocationTelemetry], observability };
 }).pipe(Effect.orDie);
 
 export const telemetryBindings = (worker: string) =>

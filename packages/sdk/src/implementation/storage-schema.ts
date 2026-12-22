@@ -714,7 +714,25 @@ export const version4019Tables = {
 export const version4019ScopedRunKeyIndex =
   "CREATE UNIQUE INDEX IF NOT EXISTS executor_workflow_runs_scope_key ON executor_workflow_runs (app, COALESCE(actor, ''), scope, start_key)";
 
-export const version4021Tables = {
+export const ownedReadIndexes = [
+  {
+    name: "executor_tool_approvals_owner_expires",
+    table: "executor_tool_approvals",
+    definition: "(owner, expires_at)",
+  },
+  {
+    name: "executor_scheduled_runs_app_started",
+    table: "executor_scheduled_runs",
+    definition: "(app, started_at)",
+  },
+  { name: "executor_webhooks_app_id", table: "executor_webhooks", definition: "(app, id)" },
+] as const;
+
+export const ownedReadIndexStatements = ownedReadIndexes.map(
+  ({ name, table, definition }) => `CREATE INDEX IF NOT EXISTS ${name} ON ${table} ${definition}`,
+);
+
+export const version4022Tables = {
   ...version4019Tables,
   browserErasures: table("executor_browser_erasures", {
     id: idColumn("id", Schema.String, { type: "varchar(255)" }),

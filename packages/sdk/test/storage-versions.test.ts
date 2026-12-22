@@ -45,13 +45,9 @@ const profileFunctions = [
   "executor_profile_schedule",
   "executor_profile_webhook",
 ];
-const shippedVersions = storageSchemas
-  .slice(
-    0,
-    storageSchemas.findIndex((entry) => entry.version === "4.0.20"),
-  )
-  .map((entry) => entry.version);
+const shippedVersions = storageSchemas.slice(0, -1).map((entry) => entry.version);
 const profileVersion = shippedVersions.indexOf("4.0.13");
+const retiredColumnsDropped = "4.0.20";
 const appRecordsDropped = shippedVersions.indexOf("4.0.18");
 const legacyTableSince = {
   executor_installations: "4.0.0",
@@ -309,14 +305,10 @@ tests(declarations, {
     { runs: 200 },
   ),
   "upgrades-drop-app-records-and-profile-triggers": property(
-    { start: Schema.Literals(["fresh", "4.0.20", ...shippedVersions]) },
+    { start: Schema.Literals(["fresh", ...shippedVersions]) },
     ({ start }) =>
       Effect.gen(function* () {
-        if (start === "4.0.20") {
-          const migrator = yield* executorDatabase.client(sqlAdapter({ provider: "postgresql" }))
-            .createMigrator;
-          yield* (yield* migrator.migrateTo(start)).execute;
-        } else if (start !== "fresh") {
+        if (start !== "fresh") {
           yield* migrateToShipped(start);
           const reached = shippedVersions.indexOf(start);
           const reachedProfiles = reached >= profileVersion && reached < appRecordsDropped;
@@ -329,13 +321,13 @@ tests(declarations, {
         const storage = yield* makeExecutorStorage({ provider: "postgresql" });
         yield* storage.migrate;
         expect(yield* storage.version).toBe(storageSchemas.at(-1)?.version);
-        expect(yield* storage.orm("4.0.21").findMany("browserErasures", {})).toEqual([]);
+        expect(yield* storage.orm("4.0.22").findMany("browserErasures", {})).toEqual([]);
         expect(yield* leftovers).toEqual({ triggers: [], functions: [], tables: [] });
       }).pipe(Effect.provide(pgliteLayer())),
     {
       runs: 6,
       regressions: {
-        previous: { start: "4.0.20" },
+        previous: { start: "4.0.21" },
         production: { start: "4.0.17" },
         fresh: { start: "fresh" },
       },
@@ -381,9 +373,11 @@ tests(declarations, {
     ({ start, collide }) =>
       Effect.gen(function* () {
         const upgraded = start !== "fresh" && start !== "fresh 4.0.19";
+        const collides =
+          collide && upgraded && shippedIndex(start) < shippedIndex(retiredColumnsDropped);
         if (start === "fresh 4.0.19") yield* freshAt4019;
         else if (upgraded) yield* migrateToShipped(start);
-        if (upgraded && collide) {
+        if (collides) {
           if (shippedIndex(start) < shippedIndex("4.0.18")) yield* upgradeTo("4.0.18");
           yield* insertCollisions;
         }
@@ -395,7 +389,7 @@ tests(declarations, {
         const stored = (yield* collisionKeys).toSorted(byId);
         const hashes = new Map(stored.map((row) => [row.id, row.hash]));
         expect(stored.map(({ hash: _hash, ...row }) => row)).toEqual(
-          upgraded && collide
+          collides
             ? [...collidingHooks, ...collidingRuns]
                 .map((row) => {
                   const key = row.id.startsWith("whk_") ? hookKey : runKey;
@@ -412,11 +406,11 @@ tests(declarations, {
         );
         const previous = ormAt4019();
         yield* storedOAuthClientsRoundTrip(previous, "4019");
-        yield* storedOAuthClientsRoundTrip(storage.orm("4.0.21"), "4021");
-        const seeded = upgraded && collide;
+        yield* storedOAuthClientsRoundTrip(storage.orm("4.0.22"), "4022");
+        const seeded = collides;
         const readers: Array<Omit<ReturnType<typeof ormAt4019>, "schema">> = [
           previous,
-          storage.orm("4.0.21"),
+          storage.orm("4.0.22"),
         ];
         for (const db of readers) {
           expect(yield* db.findMany("workflowRuns", {})).toHaveLength(
@@ -435,6 +429,7 @@ tests(declarations, {
         production: { start: "4.0.19", collide: true },
         preSplit: { start: "4.0.18", collide: true },
         freshAt4019: { start: "fresh 4.0.19", collide: false },
+        columnsAlreadyDropped: { start: "4.0.20", collide: true },
         fresh: { start: "fresh", collide: false },
       },
     },

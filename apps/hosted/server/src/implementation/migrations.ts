@@ -1,7 +1,11 @@
 import type { BetterAuthOptions } from "better-auth";
 import { getMigrations } from "better-auth/db/migration";
 import { createDataStepJournal } from "@executor-js/app-management/data-steps";
-import { makeExecutorStorage, StorageMigrationFailed } from "@executor-js/sdk/core";
+import {
+  makeExecutorStorage,
+  ownedReadIndexes,
+  StorageMigrationFailed,
+} from "@executor-js/sdk/core";
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import * as Migrator from "effect/sql/Migrator";
@@ -15,10 +19,8 @@ import { queueExecutorAppUpgrades } from "./executor-app-upgrades.ts";
 import { migrateAppAccountLinks } from "./app-account-schema.ts";
 import { migrateToolCallLog } from "./tool-call-log-migration.ts";
 import { migratePersonalAccounts } from "./personal-account-schema.ts";
-import {
-  buildOAuthTokenIndexesConcurrently,
-  migrateOAuthTokenIndexes,
-} from "./oauth-token-indexes.ts";
+import { buildConcurrently } from "./concurrent-indexes.ts";
+import { migrateOAuthTokenIndexes, oauthTokenIndexes } from "./oauth-token-indexes.ts";
 
 export class HostedMigrationFailed extends Schema.TaggedError<HostedMigrationFailed>()(
   "HostedMigrationFailed",
@@ -138,7 +140,7 @@ const buildIndexesConcurrently = Effect.gen(function* () {
     () =>
       run(`set lock_timeout = '1min'`).pipe(
         Effect.andThen(run(`set statement_timeout = 0`)),
-        Effect.andThen(buildOAuthTokenIndexesConcurrently(connection)),
+        Effect.andThen(buildConcurrently(connection, [...oauthTokenIndexes, ...ownedReadIndexes])),
       ),
     () =>
       run(`reset lock_timeout`).pipe(

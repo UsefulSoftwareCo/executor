@@ -334,6 +334,7 @@ hosted public.executor_scheduled_runs  constraint executor_scheduled_runs_schedu
 hosted public.executor_scheduled_runs  constraint executor_scheduled_runs_scheduled_at_not_null: NOT NULL scheduled_at
 hosted public.executor_scheduled_runs  constraint executor_scheduled_runs_started_at_not_null: NOT NULL started_at
 hosted public.executor_scheduled_runs  constraint executor_scheduled_runs_status_not_null: NOT NULL status
+hosted public.executor_scheduled_runs  index executor_scheduled_runs_app_started: CREATE INDEX executor_scheduled_runs_app_started ON public.executor_scheduled_runs USING btree (app, started_at)
 hosted public.executor_scheduled_runs  index executor_scheduled_runs_owner: CREATE INDEX executor_scheduled_runs_owner ON public.executor_scheduled_runs USING btree (owner, started_at)
 hosted public.executor_scheduled_runs  index executor_scheduled_runs_pending: CREATE INDEX executor_scheduled_runs_pending ON public.executor_scheduled_runs USING btree (status, expires_at)
 hosted public.executor_scheduled_runs  index executor_scheduled_runs_pkey: CREATE UNIQUE INDEX executor_scheduled_runs_pkey ON public.executor_scheduled_runs USING btree (id)
@@ -412,6 +413,7 @@ hosted public.executor_tool_approvals  constraint executor_tool_approvals_owner_
 hosted public.executor_tool_approvals  constraint executor_tool_approvals_pkey: PRIMARY KEY (id)
 hosted public.executor_tool_approvals  constraint executor_tool_approvals_revision_not_null: NOT NULL revision
 hosted public.executor_tool_approvals  constraint executor_tool_approvals_status_not_null: NOT NULL status
+hosted public.executor_tool_approvals  index executor_tool_approvals_owner_expires: CREATE INDEX executor_tool_approvals_owner_expires ON public.executor_tool_approvals USING btree (owner, expires_at)
 hosted public.executor_tool_approvals  index executor_tool_approvals_pkey: CREATE UNIQUE INDEX executor_tool_approvals_pkey ON public.executor_tool_approvals USING btree (id)
 hosted public.executor_tool_approvals  table
 hosted public.executor_tool_search  column definitions: json not null
@@ -548,6 +550,7 @@ hosted public.executor_webhooks  constraint executor_webhooks_revision_not_null:
 hosted public.executor_webhooks  constraint executor_webhooks_source_account_not_null: NOT NULL source_account
 hosted public.executor_webhooks  constraint executor_webhooks_status_not_null: NOT NULL status
 hosted public.executor_webhooks  constraint executor_webhooks_subscription_key_not_null: NOT NULL subscription_key
+hosted public.executor_webhooks  index executor_webhooks_app_id: CREATE INDEX executor_webhooks_app_id ON public.executor_webhooks USING btree (app, id)
 hosted public.executor_webhooks  index executor_webhooks_context_key: CREATE UNIQUE INDEX executor_webhooks_context_key ON public.executor_webhooks USING btree (app, COALESCE(actor, ''::character varying), subscription_key) WHERE ((status)::text <> 'stopped'::text)
 hosted public.executor_webhooks  index executor_webhooks_pkey: CREATE UNIQUE INDEX executor_webhooks_pkey ON public.executor_webhooks USING btree (id)
 hosted public.executor_webhooks  table
