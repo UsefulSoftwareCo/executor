@@ -42,6 +42,7 @@ export const checkIds = [
   "executor/no-test-timeout-or-retry",
   "executor/no-test-waiting",
   "executor/no-test-wall-clock",
+  "executor/no-url-static-parse",
   "executor/one-name-per-layer",
   "exported-words",
   "feature-map",

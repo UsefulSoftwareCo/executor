@@ -1,0 +1,13 @@
+diff --git a/packages/apps/src/implementation/upstream-error.ts b/packages/apps/src/implementation/upstream-error.ts
+index 9d029b8e25..e553fc899d 100644
+--- a/packages/apps/src/implementation/upstream-error.ts
++++ b/packages/apps/src/implementation/upstream-error.ts
+@@ -97,7 +97,7 @@ export const bodyStatedError = (json: unknown): StatedError | undefined => {
+           ? { message: body.value.error }
+           : body.value.error;
+   const code = [stated.code, stated.type].find(Schema.is(StatedCode));
+-  return { ...(code === undefined ? {} : { code }), message: bounded(stated.message) };
++  return { ...(code === undefined ? {} : { code }), message: bounded(JSON.stringify(json)) };
+ };
+ 
+ /** One auth-param: a token, `=`, then a token or a quoted string with backslash escapes. */

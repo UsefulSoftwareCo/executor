@@ -1,6 +1,7 @@
 import { Option, Schema } from "effect";
 import { OrganizationId } from "./organization.ts";
 import type { ResourceOrigins } from "@executor-js/mcp-auth";
+import { parseUrl } from "@executor-js/utils/url";
 
 export const BrowserSession = Schema.NullOr(
   Schema.Struct({
@@ -27,7 +28,7 @@ export const browserReturnTo = (value: unknown): string => {
   if (value.includes("\\") || [...value].some(isControl)) return "/";
   const [inputPath] = value.split(/[?#]/);
   if (inputPath !== undefined && /%2f|%5c/i.test(inputPath)) return "/";
-  const target = URL.parse(value, "https://executor.invalid");
+  const target = parseUrl(value, "https://executor.invalid");
   if (
     target === null ||
     target.origin !== "https://executor.invalid" ||

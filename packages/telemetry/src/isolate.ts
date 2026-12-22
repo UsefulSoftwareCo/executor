@@ -19,6 +19,7 @@ import {
   OtlpTracer,
 } from "effect/observability";
 import { CurrentTelemetryConfig, type TelemetryConfig, type TelemetryTarget } from "./config.ts";
+import { withoutIdleSpans } from "./idle-spans.ts";
 import { spanAttributes } from "./span-attributes.ts";
 import { retryTelemetryExport, telemetryHttpClient } from "./transport.ts";
 
@@ -160,7 +161,7 @@ export const isolateTelemetry = (
         counted.flushes += 1;
         dirty = false;
         yield* flusher.flush;
-        const traces = pending.traces.splice(0);
+        const traces = withoutIdleSpans(pending.traces.splice(0));
         const logs = pending.logs.splice(0);
         const metrics = pending.metrics.splice(0).filter(measured);
         yield* Effect.all(

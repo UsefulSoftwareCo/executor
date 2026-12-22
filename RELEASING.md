@@ -334,8 +334,8 @@ same version:
   it when npm already has it, and every release and candidate compares it again
   before building, as above. A version npm holds with other content fails both.
 
-**The publish is watched.** `bun run ci release apps-watch` compares the
-merged version with npm and stores a record with the merge time, npm's publish
+**The publish is watched.** `bun run ci release apps-watch --destination public`
+compares the merged version with npm and stores a record with the merge time, npm's publish
 time and the minutes between them (`releases/apps/<version>.json` in the product
 store; a product release's record carries the same figures for the framework
 it ships). The **Apps publication watch** workflow runs it on every push to

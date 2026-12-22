@@ -68,6 +68,7 @@ import {
   gitSession,
   sessionRefreshMarginMs,
 } from "./implementation/node-auth.ts";
+import { canParseUrl } from "@executor-js/utils/url";
 
 const organization = Flag.String("organization").pipe(
   Flag.withDescription(
@@ -192,7 +193,7 @@ const hostFailure = (error: HttpClientError.HttpClientError | Schema.SchemaError
       return new HostRequestFailed({ reason: "response" });
     const request = {
       method: error.request.method,
-      ...(URL.canParse(error.request.url) ? { path: new URL(error.request.url).pathname } : {}),
+      ...(canParseUrl(error.request.url) ? { path: new URL(error.request.url).pathname } : {}),
     };
     const response = error.response;
     if (response === undefined) return new HostRequestFailed({ reason: "network", ...request });

@@ -20,6 +20,7 @@ import {
 import type { Webhook as NativeWebhook } from "./contracts/webhooks.ts";
 import { type PromiseMethods } from "./implementation/authoring.ts";
 import { decodeJson as decodeJsonEffect } from "./implementation/http.ts";
+import { responseStatedError } from "./implementation/error-body.ts";
 import { oauth2 as oauth2Effect, secrets as nativeSecrets } from "./implementation/provider.ts";
 import {
   declarePlacements,
@@ -303,12 +304,19 @@ export type Webhook<
 
 export { ResponseDecodeError, ResponseStatusError } from "./contracts/http.ts";
 /** Native fetch-compatible response accepted at the author boundary. */
-export type JsonResponse = PromiseMethods<NativeResponse>;
+export type JsonResponse = PromiseMethods<Omit<NativeResponse, "stated">>;
 
-/** Decode a fetch response with safe status/body errors. Unexpected reader failures propagate unchanged. */
+/**
+ * Decode a fetch response with safe status/body errors. Unexpected reader failures propagate
+ * unchanged. A 4xx `Response` is read from a copy for the message it states, so an app can still
+ * read its body.
+ */
 export const decodeJson = <T>(response: JsonResponse, schema: Schema<T, boolean>): Promise<T> => {
   const native: NativeResponse = {
     status: response.status,
+    ...(response instanceof Response && response.status >= 400 && response.status < 500
+      ? { stated: () => responseStatedError(response) }
+      : {}),
     json: () =>
       // oxlint-disable-next-line executor/authored-code-through-adapter -- a Response the app passes from its own code
       Effect.tryPromise({

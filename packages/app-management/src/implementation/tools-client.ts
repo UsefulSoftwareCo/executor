@@ -31,6 +31,7 @@ import {
   WhoamiUnavailable,
 } from "../client-error.ts";
 import type { ToolsTarget } from "./hosts.ts";
+import { parseUrl } from "@executor-js/utils/url";
 
 const toolResponseTimeoutMs = 15 * 60_000;
 
@@ -88,7 +89,7 @@ const toolFailure =
   (error: unknown) => {
     const credential = failures.find((failure) => failure !== undefined);
     if (credential !== undefined) return credential;
-    const path = URL.parse(target.url)?.pathname ?? "/mcp";
+    const path = parseUrl(target.url)?.pathname ?? "/mcp";
     const status = httpStatus(error);
     if (status !== undefined && status > 0) {
       if (status === 401)
@@ -166,7 +167,7 @@ export const callTool = <E>(
       return yield* new HostRequestFailed({
         reason: "response",
         method: "POST",
-        path: URL.parse(target.url)?.pathname ?? "/mcp",
+        path: parseUrl(target.url)?.pathname ?? "/mcp",
       });
     return { value: json.value, content, session: used };
   }).pipe(Effect.scoped);

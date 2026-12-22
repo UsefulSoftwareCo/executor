@@ -156,7 +156,7 @@ export const cloudAuthOptions = (
   grants?: GrantObservers,
   onProviderPhoto?: (refresh: ProviderPhotoRefresh) => void,
 ) => {
-  const base = authOptions(settings, ipAddressHeaders, grants);
+  const base = authOptions({ ...settings, impersonation: "operators" }, ipAddressHeaders, grants);
   const proxiedElsewhere = Option.exists(
     settings.oauthProxy,
     (proxy) => proxy.productionUrl !== settings.callbackOrigin,

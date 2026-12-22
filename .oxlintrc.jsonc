@@ -178,6 +178,21 @@
       "rules": { "executor/no-secure-context-api": "off" },
     },
     {
+      // Code a browser may run: the dashboards, the marketing site, and shared packages and
+      // contracts whose code ends up in their bundles. URL.parse and URL.canParse throw there on
+      // Safari before 18 and 17; parseUrl and canParseUrl from @executor-js/utils/url do not.
+      "files": [
+        "packages/*/src/**",
+        "apps/hosted/web/src/**",
+        "apps/hosted/cloud/web/src/**",
+        "apps/hosted/self-host/web/src/**",
+        "apps/hosted/server/src/contracts/**",
+        "apps/local/web/src/**",
+        "apps/marketing/src/**",
+      ],
+      "rules": { "executor/no-url-static-parse": "error" },
+    },
+    {
       // Authorization proofs are minted only where their check runs.
       "files": ["apps/hosted/server/src/**"],
       "rules": {

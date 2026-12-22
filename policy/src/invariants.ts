@@ -225,6 +225,13 @@ export const invariants = {
       "Traces reach only the operator's trace collector, and when background work ends relative to the reply depends on timing no surface controls; only the collected batch shows which spans it carries.",
     imports: ["../src/relay.ts"],
   },
+  "cloud-telemetry-idle-spans-left-out": {
+    file: "packages/telemetry/test/idle-spans.test.ts",
+    rule: "A Cloud isolate's trace export leaves out a listed high-volume internal span only when it succeeded in no measurable time with no event, link, interruption or runner refusal. Every other span is exported, and each one hangs from its nearest exported ancestor.",
+    whyNoSurface:
+      "Traces reach only the operator's trace collector; the test reads the batch the isolate sends it.",
+    imports: ["../src/idle-spans.ts", "../src/isolate.ts", "../src/transport.ts"],
+  },
   "mcp-optional-refusals-not-failures": {
     file: "packages/apps/test/mcp-optional-refusals.test.ts",
     rule: "When an MCP server refuses the optional event stream GET and the session-ending DELETE with 405, as the Streamable HTTP spec allows, a discovery that lists every tool records each refused request with its 405 response status and no error.",
@@ -238,6 +245,45 @@ export const invariants = {
     whyNoSurface:
       "A tool returns the same result whether the idle Worker retired cleanly or killed its own RPC. Only workerd reports that internal error. The test runs the residency sweep against a real Worker Loader with a controlled clock and counts cold starts.",
     imports: ["../testing/retirement-workerd.ts"],
+  },
+  "openapi-refusal-quotes-only-stated-message": {
+    file: "packages/apps/test/openapi-refusals.test.ts",
+    rule: "A 4xx answer no declared error matches carries at most the message and code the API stated in a JSON body of 64 KiB or less.",
+    whyNoSurface:
+      "A caller sees one refused call at a time. Only the app's fetch can answer with every body shape, media type and size.",
+    imports: [
+      "../src/openapi.ts",
+      "../src/index.ts",
+      "../src/host.ts",
+      "../src/contracts/host.ts",
+      "./skill-cache.ts",
+    ],
+  },
+  "openapi-refusal-hides-account-secrets": {
+    file: "packages/apps/test/openapi-refusals.test.ts",
+    rule: "Every account secret an API echoes in the message of a refused call is replaced, as is, JSON-escaped, URL-encoded or as Basic credentials, including one the 1,024-character bound cuts.",
+    whyNoSurface:
+      "A caller sees only the replaced text. Only the app host can be given known account secrets and pair them with answers that echo each spelling at each cut.",
+    imports: [
+      "../src/openapi.ts",
+      "../src/index.ts",
+      "../src/host.ts",
+      "../src/contracts/host.ts",
+      "./skill-cache.ts",
+    ],
+  },
+  "refused-call-quotes-stated-message-on-every-path": {
+    file: "packages/apps/test/openapi-refusals.test.ts",
+    rule: "A 403 from an imported OpenAPI operation, or any 4xx an app passes to decodeJson, carries the message the service stated with account secrets replaced. decodeJson leaves the body readable, and a 5xx or a body in another format adds nothing.",
+    whyNoSurface:
+      "A caller sees the quoted message, not whether the app could still read the body after decodeJson refused it.",
+    imports: [
+      "../src/openapi.ts",
+      "../src/index.ts",
+      "../src/host.ts",
+      "../src/contracts/host.ts",
+      "./skill-cache.ts",
+    ],
   },
   "openapi-document-redirects": {
     file: "packages/apps/test/openapi-source.test.ts",
@@ -313,6 +359,20 @@ export const invariants = {
       "../src/skills.ts",
       "./skill-cache.ts",
       "@executor-js/app-cache/contracts",
+    ],
+  },
+  "webhook-source-reads-only-live-subscriptions": {
+    file: "packages/sdk/test/managed-webhooks.test.ts",
+    rule: "Reconciling one account's webhook source reads only the subscriptions Executor set up for that app and account whose status is not stopped, in id order, whatever other subscriptions the app keeps.",
+    whyNoSurface:
+      "A source reconciles alike whether or not its stopped history was read; the history of one app that replaces its subscriptions made that read most of what Postgres sent, which no response shows.",
+    imports: [
+      "../src/contracts/shared.ts",
+      "../src/implementation/database.ts",
+      "../src/implementation/host-crypto.ts",
+      "../src/implementation/storage.ts",
+      "../src/implementation/webhooks.ts",
+      "fumadb-effect/pglite",
     ],
   },
   "webhook-sweep-outlives-a-failed-pass": {
@@ -1914,6 +1974,20 @@ export const invariants = {
       "Cache prefetching is an internal host optimization invisible on product surfaces when correct; stale-read invalidation and hint bounding across arbitrary command sequences can only be asserted directly on the prefetch session.",
     imports: ["../src/contracts/cache-prefetch.ts"],
   },
+  "tool-outline-matches-each-listing": {
+    file: "packages/sdk/test/tool-outline.test.ts",
+    rule: "An outline of several targets lists, for each target, the first tools that listing the target alone returns under the same scopes and router, in the same order, and counts the rest; its tools keep their name and read-only flag, and the first described ones also their argument names in order and their required list. A target whose listing is gone or belongs to another app is reported missing and lists nothing.",
+    whyNoSurface:
+      "tools/list shows the outline as one app's tool, already shortened, so it cannot show that the batched read and each app's own listing agree for every grant; the batch exists to cost the shared Postgres less.",
+    imports: [
+      "../src/contracts/shared.ts",
+      "../src/contracts/tools.ts",
+      "../src/implementation/host-crypto.ts",
+      "../src/implementation/storage.ts",
+      "../src/implementation/tool-search.ts",
+      "fumadb-effect/pglite",
+    ],
+  },
   "listing-icon-inputs-ignore-only-listing-words": {
     file: "packages/sdk/test/listing-icon-inputs.test.ts",
     rule: "A listing takes another build's icon only when that build's code is the published code apart from the listing's own words: two sources compare the same when they differ only in the root README.md, package.json's name, description or executor.title, package.json key order, or ui/public/ files, which builds never load; any other code file, any other package.json field and any other field of its executor block make them differ.",
@@ -2319,6 +2393,79 @@ export const invariants = {
     whyNoSurface:
       "Journeys run Chromium, which preserves the Origin header even when a page disables referrers. WebKit sends a null origin for the same request. The journey cannot inspect the fetch policy.",
     imports: ["../src/contracts/auth-client.ts"],
+  },
+  "operator-sessions-recheck-the-operator": {
+    file: "apps/hosted/server/test/operator-sessions.test.ts",
+    rule: "An operator's access is rechecked on every session lookup, and their sessions end with it.",
+    whyNoSurface:
+      "Hosted tests have no operator account. The test sends real requests to the hosts' own auth options over an in-memory database.",
+    imports: [
+      "apps/ui/contracts",
+      "../src/contracts/auth.ts",
+      "../src/contracts/organization.ts",
+      "../src/implementation/app-sessions.ts",
+      "../src/implementation/impersonation-policy.ts",
+      "../testing/auth-host.ts",
+    ],
+  },
+  "operator-sessions-are-read-only": {
+    file: "apps/hosted/server/test/operator-sessions.test.ts",
+    rule: "An operator session only reads an account's sign-in settings, tokens and organization access.",
+    whyNoSurface:
+      "Hosted tests have no operator account. The test sends real requests to the hosts' own auth options over an in-memory database.",
+    imports: [
+      "apps/ui/contracts",
+      "../src/contracts/auth.ts",
+      "../src/contracts/organization.ts",
+      "../src/implementation/app-sessions.ts",
+      "../src/implementation/impersonation-policy.ts",
+      "../testing/auth-host.ts",
+    ],
+  },
+  "self-host-has-no-operator-sessions": {
+    file: "apps/hosted/server/test/operator-sessions.test.ts",
+    rule: "Self-host has no operator sessions and no global admin routes.",
+    whyNoSurface:
+      "Hosted tests have no operator account. The test sends real requests to the hosts' own auth options over an in-memory database.",
+    imports: [
+      "apps/ui/contracts",
+      "../src/contracts/auth.ts",
+      "../src/contracts/organization.ts",
+      "../src/implementation/app-sessions.ts",
+      "../src/implementation/impersonation-policy.ts",
+      "../testing/auth-host.ts",
+    ],
+  },
+  "operator-sessions-need-their-operator": {
+    file: "apps/hosted/server/test/operator-sessions.test.ts",
+    rule: "An operator session needs its operator to be readable. Other sessions do not depend on it.",
+    whyNoSurface:
+      "Hosted tests have no operator account. The test sends real requests to the hosts' own auth options over an in-memory database.",
+    imports: [
+      "apps/ui/contracts",
+      "../src/contracts/auth.ts",
+      "../src/contracts/organization.ts",
+      "../src/implementation/app-sessions.ts",
+      "../src/implementation/impersonation-policy.ts",
+      "../testing/auth-host.ts",
+    ],
+  },
+  "cloud-approvals-need-own-session": {
+    file: "apps/hosted/cloud/test/approval-sessions.test.ts",
+    rule: "A tool approval is answered only from the person's own session.",
+    whyNoSurface:
+      "Hosted tests have no operator account. The test calls the Worker's own RPC over the hosts' auth options.",
+    imports: [
+      "@executor-js/hosted-server",
+      "../../server/testing/auth-host.ts",
+      "../src/infrastructure/mcp-browser-grant.ts",
+    ],
+  },
+  "hosted-approved-codes-need-membership": {
+    file: "apps/hosted/server/test/approved-codes.test.ts",
+    rule: "An approved authorization or device code is exchanged only for a current member of the organization.",
+    whyNoSurface: "The test reads the stored token rows, which no surface shows.",
+    imports: ["node:crypto", "../testing/auth-host.ts"],
   },
   "hosted-app-browser-origins": {
     file: "apps/hosted/server/test/app-browser-session.test.ts",

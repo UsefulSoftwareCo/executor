@@ -545,6 +545,13 @@ export interface ToolSearchInput {
   readonly query: string;
   readonly offset: number;
   readonly limit: number;
+  /**
+   * List every target's own first tools in name order instead of ranking all targets together;
+   * `query`, `offset` and `limit` are then not read. The tools are outlines: a name and whether it
+   * is read-only, with an empty description. The first `described` of each target also keep their
+   * input schema's property names and required list, with `true` for each property's schema.
+   */
+  readonly outline?: { readonly tools: number; readonly described: number } | undefined;
 }
 
 /**
@@ -568,6 +575,8 @@ export interface ToolSearchPage {
    * than its rows are kept. Their tools are not ranked; callers report them unavailable.
    */
   readonly missing: ReadonlyArray<number>;
+  /** For an outline, how many tools each target lists after the ones in `items`, by target index. */
+  readonly unlisted?: ReadonlyArray<number> | undefined;
 }
 
 const evaluationInstructions =
@@ -1991,7 +2000,7 @@ export const ToolCallFailed = UserFacingError.define({
             recovery: {
               action:
                 "Read the reported error and check the corresponding request or configuration.",
-              instructions: `The app’s service integration failed (${failureName(failure)}). The reported details do not establish whether the cause is the request, the service or Executor.${failure.errorName !== "OpenapiError" ? "" : failure.code === "invalid_definition" ? " The API's OpenAPI document describes this operation in a way Executor cannot use. Check the operation's definition in that document." : " The message names the API operation when it is known and, when a response arrived, its status, media type and length; the response body is not shown. Check the operation's parameters, the API's status, and whether its OpenAPI document declares this error."}${failure.errorName === "GraphqlError" ? graphqlServiceDetail : ""}`,
+              instructions: `The app’s service integration failed (${failureName(failure)}). The reported details do not establish whether the cause is the request, the service or Executor.${failure.errorName !== "OpenapiError" ? "" : failure.code === "invalid_definition" ? " The API's OpenAPI document describes this operation in a way Executor cannot use. Check the operation's definition in that document." : " The message names the API operation when it is known and, when a response arrived, its status, media type and length. When the API stated a message in a JSON 4xx response, it is quoted; those are the API's words, which Executor does not check, and no other part of the response is shown. Check the operation's parameters, the API's status, and whether its OpenAPI document declares this error."}${failure.errorName === "GraphqlError" ? graphqlServiceDetail : ""}`,
             },
             retryable: false,
           };

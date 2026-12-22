@@ -98,6 +98,10 @@ export interface DeviceAuthorizationOptions {
       readonly scopes: readonly string[];
     },
   ) => Effect.Effect<GrantId, APIError>;
+  readonly requireIssuable: (
+    ctx: GenericEndpointContext,
+    grant: GrantId,
+  ) => Effect.Effect<void, APIError>;
   readonly revoke: (ctx: GenericEndpointContext, grant: GrantId) => Effect.Effect<void, APIError>;
 }
 
@@ -236,6 +240,7 @@ export const deviceAuthorizationPlugin = (settings: DeviceAuthorizationOptions) 
         );
         if (user === null)
           return yield* Effect.fail(oauthError("invalid_grant", "Unknown device code."));
+        yield* settings.requireIssuable(ctx, decision.grant);
         return yield* authCall(() =>
           Promise.resolve(
             provider.issueTokens({

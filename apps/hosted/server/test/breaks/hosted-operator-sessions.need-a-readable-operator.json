@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An operator session must need its operator to be readable."
+}

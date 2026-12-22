@@ -356,9 +356,15 @@ object with non-empty `action` and `instructions` strings is also returned as
 or malformed `recovery` is ignored. Other payload fields, headers, and stacks are
 not forwarded.
 Authentication and rate limits keep their existing provider-error handling.
+A bare 403 also quotes the message its JSON body states, as below.
 Unknown, malformed, oversized, or stalled error bodies use the generic failure. It
 names the operation's method and templated path, such as `GET /items/{item}`, and
-the response's status, media type, and declared length, but never its body.
+the response's status, media type, and declared length. When a 4xx JSON body of up
+to 64 KiB states a message (`message`, `error.message`, `error_description`,
+`detail`, or a text `error`), the failure also quotes it, with its `code` or `type`.
+The quote is limited to 1,024 characters and has the account's secrets replaced. It
+is the API's own wording, which Executor does not check. Nothing else in the body
+is shown.
 
 Inside an `execute` program's `catch`, CodeMode exposes only `error.message`.
 For these declared API errors it contains JSON with `code`, `status`,

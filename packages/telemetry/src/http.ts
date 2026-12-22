@@ -7,6 +7,7 @@ import {
 } from "effect/http";
 import { forwardTelemetry } from "./relay.ts";
 import { recordResponseReady } from "./measurements.ts";
+import { parseUrl } from "@executor-js/utils/url";
 export {
   isRequestRejection,
   recordRequestRejection,
@@ -34,7 +35,7 @@ export const requestTiming = <E, R>(
     yield* HttpEffect.appendPreResponseHandler((_request, response) =>
       Effect.gen(function* () {
         const elapsed = (yield* Clock.currentTimeMillis) - start;
-        const path = URL.parse(request.url, "http://executor.internal")?.pathname;
+        const path = parseUrl(request.url, "http://executor.internal")?.pathname;
         yield* recordResponseReady(path, request.method, response.status, Math.max(0, elapsed));
         const timings = [`executor;dur=${Math.max(0, elapsed)}`];
         if (Option.isSome(span)) {

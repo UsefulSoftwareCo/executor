@@ -8,6 +8,7 @@ import {
   tokenize,
 } from "@csstools/css-tokenizer";
 import { parse, serialize, type DefaultTreeAdapterMap } from "parse5";
+import { canParseUrl } from "@executor-js/utils/url";
 
 type Element = DefaultTreeAdapterMap["element"];
 const elements = (node: DefaultTreeAdapterMap["node"]): Element[] => [
@@ -139,7 +140,7 @@ const rewriteCss = (css: string, resolve: (url: string) => string) => {
 export const versionDocument = (html: string, version: string) => {
   const root = `/_executor/assets/${encodeURIComponent(version)}/`;
   const resolve = (url: string) => {
-    if (!retained(url) || !URL.canParse(url, "https://deployment.invalid/")) return url;
+    if (!retained(url) || !canParseUrl(url, "https://deployment.invalid/")) return url;
     const resolved = new URL(url, "https://deployment.invalid/");
     return `${root}${resolved.pathname.slice(1)}${resolved.search}${resolved.hash}`;
   };

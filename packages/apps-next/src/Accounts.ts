@@ -45,6 +45,7 @@ import { Host, HostInvocation } from "./internal/host.ts";
 import { remember } from "./internal/secrets.ts";
 import type { Check, Identity, Many, Provider } from "./Provider.ts";
 import * as Session from "./Session.ts";
+import { canParseUrl } from "./internal/url.ts";
 
 /**
  * The owner has not linked this account to the app. `url` is the page where
@@ -403,7 +404,7 @@ const makeAccount = (
           if (
             !REDIRECT_STATUSES.has(response.status) ||
             location === undefined ||
-            !URL.canParse(location, url)
+            !canParseUrl(location, url)
           )
             return { response, carried };
           const next = new URL(location, url);

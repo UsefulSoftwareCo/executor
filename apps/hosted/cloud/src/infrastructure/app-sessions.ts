@@ -33,7 +33,16 @@ const grantTable = {
 
 const impersonationColumn = {
   id: "admin-impersonation",
-  schema: { session: { fields: { impersonatedBy: { type: "string", required: false } } } },
+  schema: {
+    session: { fields: { impersonatedBy: { type: "string", required: false } } },
+    user: {
+      fields: {
+        role: { type: "string", required: false },
+        banned: { type: "boolean", required: false },
+        banExpires: { type: "date", required: false },
+      },
+    },
+  },
 } satisfies BetterAuthPlugin;
 
 export const cloudAppSessions = Effect.gen(function* () {

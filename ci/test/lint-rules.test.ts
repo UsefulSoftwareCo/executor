@@ -69,6 +69,11 @@ tests(declarations, {
     "packages/ui/src/implementation/id.ts",
     "export const id = () => crypto.randomUUID();\n",
   ),
+  "url-static-parse": refuses(
+    "executor/no-url-static-parse",
+    "packages/ui/src/implementation/host.ts",
+    "export const host = (value: string) => URL.parse(value)?.host;\n",
+  ),
   "sync-stdio-write": refuses(
     "executor/no-sync-stdio-write",
     "apps/example/src/print.ts",

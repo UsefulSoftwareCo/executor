@@ -133,6 +133,7 @@ import {
 } from "./oauth-protocol.ts";
 import { defaultLabel, lockedAccount, ownedAccount, resumeWaitingSources } from "./accounts.ts";
 import type { OAuthCallbackField, OAuthFailureDetail } from "./oauth-diagnostics.ts";
+import { canParseUrl } from "@executor-js/utils/url";
 
 export const StoredClientSecret = Schema.Struct({
   client_id: Schema.NonEmptyString,
@@ -1991,7 +1992,7 @@ export const makeOAuth = (
   const pendingAttempt = (callbackUrl: Redacted.Redacted<string>) =>
     Effect.gen(function* () {
       const received = Redacted.value(callbackUrl);
-      if (!URL.canParse(received))
+      if (!canParseUrl(received))
         return yield* rejected("callback_malformed", "callback_url", "callback_unparseable");
       const callback = new URL(received);
       const states = callback.searchParams.getAll("state");

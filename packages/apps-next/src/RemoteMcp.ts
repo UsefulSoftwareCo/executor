@@ -61,6 +61,7 @@ import * as SharedWork from "./internal/shared-work.ts";
 import { sealedStates } from "./internal/sealed-state.ts";
 import { CALL_HEADER } from "./contract.ts";
 import * as Session from "./Session.ts";
+import { canParseUrl } from "./internal/url.ts";
 
 /** The HTTP client a part sends its requests with: the caller's account's, or one the author composes. */
 export type RemoteHttp =
@@ -1410,7 +1411,7 @@ const remoteClient = <R>(
           if (event.event === "endpoint") return event.data.trim();
         }
       });
-      if (!URL.canParse(named, url))
+      if (!canParseUrl(named, url))
         return yield* new RemoteRefused({
           message: "The remote server's event stream named an address that is not a URL",
         });

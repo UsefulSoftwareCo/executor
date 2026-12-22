@@ -1,4 +1,5 @@
 import { Effect, FileSystem, Option, Path, Schema } from "effect";
+import { parseUrl } from "@executor-js/utils/url";
 
 const Media = Schema.Struct({
   type: Schema.Literals(["image", "audio"]),
@@ -27,7 +28,7 @@ const extension = (mimeType: string | undefined) => {
 };
 
 const fileName = (index: number, uri: string | undefined, mimeType: string | undefined) => {
-  const segment = uri === undefined ? "" : (URL.parse(uri)?.pathname ?? uri).split("/").at(-1);
+  const segment = uri === undefined ? "" : (parseUrl(uri)?.pathname ?? uri).split("/").at(-1);
   const decoded = Option.getOrElse(decodeComponent(segment ?? ""), () => segment ?? "");
   const safe = decoded
     .replaceAll(/[^A-Za-z0-9._-]+/gu, "-")

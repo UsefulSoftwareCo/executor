@@ -8,9 +8,10 @@ import {
 import { budgetedFetch, pageFetch } from "@executor-js/telemetry/keepalive";
 import { documentBuild } from "@executor-js/dashboard-start/document-build";
 import { Schema, Option } from "effect";
+import { parseUrl } from "@executor-js/utils/url";
 
 export const strippedUrl = (value: string): string => {
-  const url = URL.parse(value, "https://executor.invalid");
+  const url = parseUrl(value, "https://executor.invalid");
   if (url === null) return value;
   url.search = "";
   url.hash = "";
