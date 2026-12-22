@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { Page, Request } from "playwright";
 import { inspect, type inspections } from "./inspection.ts";
 import {
   allowed,
@@ -27,6 +28,28 @@ const isStep = (step: unknown): step is Record<string, unknown> =>
   typeof step.action === "string" &&
   stepActions.has(step.action);
 
+const trackLoading = (page: Page) => {
+  let loading = true;
+  const settle = () => {
+    loading = false;
+  };
+  const navigates = (request: Request) => {
+    try {
+      return request.isNavigationRequest() && request.frame() === page.mainFrame();
+    } catch {
+      return false;
+    }
+  };
+  page.on("load", settle);
+  page.on("request", (request) => {
+    if (navigates(request)) loading = true;
+  });
+  page.on("requestfailed", (request) => {
+    if (navigates(request)) settle();
+  });
+  return () => loading;
+};
+
 export const toolTabs = (
   profiles: LiveProfiles,
   runtime: ReturnType<typeof createRuntime>,
@@ -35,11 +58,13 @@ export const toolTabs = (
 ) => {
   const { active, lanes, options } = profiles;
 
-  const park = (key: string, tab: ToolTab, grant: Grant, reload: boolean) => {
+  const park = (key: string, tab: ToolTab, grant: Grant, failed: boolean) => {
     if (!tab.reuse || !allowed(tab.page.url(), [tab.origin])) return false;
     tab.responses.close();
     tab.reuse.idle = true;
-    tab.reuse.reload = reload;
+    const stillLoading = failed && tab.loading() && !tab.reuse.continued;
+    tab.reuse.reload = failed && !stillLoading;
+    tab.reuse.continued = stillLoading;
     tab.expires = Math.min(tab.reuse.grantDeadline, grant.expiresAt, Date.now() + idleMs);
     lanes.wake(key);
     return true;
@@ -87,6 +112,7 @@ export const toolTabs = (
       const { origin } = new URL(address);
       const expires = Math.min(grant.expiresAt, Date.now() + options.tabMs);
       const page = await runtime.page(key, undefined, !!grant.declared, false);
+      const loading = trackLoading(page);
       const network = args.observeNetwork === true ? observe(page, origin) : undefined;
       const detail = inspection ? await inspect(page, origin, inspection) : undefined;
       await profiles.visit(page, address, grant, [origin]);
@@ -98,11 +124,19 @@ export const toolTabs = (
         id: randomUUID(),
         origin,
         expires,
+        loading,
         responses: responseWaits(page, origin, (target) =>
           allowsDestination(grant.origins, target),
         ),
         ...(reusable
-          ? { reuse: { idle: false, reload: false, grantDeadline: grant.expiresAt } }
+          ? {
+              reuse: {
+                idle: false,
+                reload: false,
+                continued: false,
+                grantDeadline: grant.expiresAt,
+              },
+            }
           : {}),
         ...(network ? { network } : {}),
         ...(detail ? { detail } : {}),

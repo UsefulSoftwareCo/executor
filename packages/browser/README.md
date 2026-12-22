@@ -420,6 +420,8 @@ snapshot including encoding overhead. Cloud stores snapshots in R2.
 `withPage` returns the handler result even when closing the managed tab fails.
 Managed calls retain the tab automatically for up to 15 minutes. After a handler
 fails, the next call loads the page again, so it never sees a half-finished page.
+If the page was still loading when the handler gave up, the next call continues that
+load once instead.
 Calls on the same profile get new handles. The configured URL resumes the live
 app after same-origin redirects; explicit deep links navigate the existing tab.
 Viewer, inspection, network observation and watcher sessions remain separate.

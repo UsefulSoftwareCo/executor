@@ -818,7 +818,7 @@ const exerciseToolCalls = async () => {
     profileRoot,
     maxContexts: 1,
     tabMs: 60000,
-    queueMs: 1500,
+    queueMs: 60000,
   };
   const runtime = createRuntime(options);
   const pool = sessions(
@@ -829,6 +829,7 @@ const exerciseToolCalls = async () => {
         await page.route("https://*.fixture.example/**", (route) => {
           const request = route.request();
           const { pathname } = new URL(request.url());
+          if (pathname === "/slow.js") return undefined;
           const cors = { "access-control-allow-origin": origin };
           if (pathname === "/history" || pathname === "/private")
             return route.fulfill({
@@ -838,7 +839,12 @@ const exerciseToolCalls = async () => {
                   ? { "access-control-allow-origin": "https://other.example" }
                   : cors,
             });
-          return route.fulfill({ contentType: "text/html", body: "<title>Calls</title>" });
+          return route.fulfill({
+            contentType: "text/html",
+            body:
+              "<title>Calls</title>" +
+              (pathname === "/slow" ? '<script async src="/slow.js"></script>' : ""),
+          });
         });
         return page;
       },
@@ -870,7 +876,9 @@ const exerciseToolCalls = async () => {
     expect(active).toEqual([1, 1, 1, 1]);
 
     const { tabId } = await open();
+    options.queueMs = 200;
     await expect(open()).rejects.toThrow("Profile still in use");
+    options.queueMs = 60000;
     await expect(pool.view(grant, "viewer", "open", {})).rejects.toThrow("Denied");
     const caller = new AbortController();
     const abandoned = expect(open(caller.signal)).rejects.toThrow("Profile still in use");
@@ -881,12 +889,22 @@ const exerciseToolCalls = async () => {
     await expect(evaluate(tabId, "(() => { throw new Error('handler') })()")).rejects.toThrow();
     expect(await evaluate(tabId, "window.draft")).toBe("unsent");
     await run("close_tab", tabId, { keepWarm: "reload" });
-    const reloaded = (await open()).tabId;
-    expect(await evaluate(reloaded, "window.draft ?? null")).toBe(null);
+    let leased = (await open()).tabId;
+    expect(await evaluate(leased, "window.draft ?? null")).toBe(null);
+    const action = (action: string, args: Record<string, unknown>) =>
+      run("action", leased, { action, ...args });
+
+    await action("goto", { url: origin + "/slow" });
+    for (const kept of [true, false]) {
+      await evaluate(leased, "window.visited = true");
+      await run("close_tab", leased, { keepWarm: "reload" });
+      leased = (await open()).tabId;
+      expect(await evaluate(leased, "window.visited ?? false")).toBe(kept);
+    }
 
     const send = (path: string, channel: string, extra = "") =>
       evaluate(
-        reloaded,
+        leased,
         `(async () => {
           const body = new FormData();
           body.set("channel", "${channel}");
@@ -894,8 +912,6 @@ const exerciseToolCalls = async () => {
           await fetch("${api}${path}", { method: "POST", body }).catch(() => undefined);
         })()`,
       );
-    const action = (action: string, args: Record<string, unknown>) =>
-      run("action", reloaded, { action, ...args });
     const match = {
       path: "/history",
       origin: "https://*.fixture.example",
@@ -923,7 +939,7 @@ const exerciseToolCalls = async () => {
       { path: "/history", headers: {} },
     ])
       await expect(action("response-start", { match: invalid })).rejects.toThrow();
-    await run("close_tab", reloaded, { keepWarm: true });
+    await run("close_tab", leased, { keepWarm: true });
     const next = (await open()).tabId;
     await expect(
       run("action", next, { action: "response-read", wait: unreadable, ms: 0 }),

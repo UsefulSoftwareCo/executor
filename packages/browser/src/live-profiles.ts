@@ -39,7 +39,8 @@ interface OpenTab {
 }
 export interface ToolTab extends OpenTab {
   kind: "tool";
-  reuse?: { idle: boolean; reload: boolean; grantDeadline: number };
+  reuse?: { idle: boolean; reload: boolean; continued: boolean; grantDeadline: number };
+  loading: () => boolean;
   responses: ReturnType<typeof responseWaits>;
   network?: ReturnType<typeof observe>;
   detail?: Awaited<ReturnType<typeof inspect>>;

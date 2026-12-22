@@ -15,6 +15,7 @@ import {
   managedBrowserSession,
 } from "../../packages/apps/src/browser.ts";
 import { AccountId } from "../../packages/apps/src/contracts/schema.ts";
+import { object, string } from "../../packages/apps/src/index.ts";
 
 import { createHmac, randomBytes } from "node:crypto";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
@@ -264,6 +265,86 @@ it.effect("keeps a successful result when close fails and sends each batch only 
       });
       expect(outcome).toEqual({ result: { messageId: "123" }, session: "unconfirmed" });
       expect(calls).toEqual(["browser_open_tab", "browser_action", "browser_close_tab"]);
+    } finally {
+      globalThis.fetch = original;
+    }
+  }),
+);
+
+it.effect("waits for a response after its trigger and reports a busy profile", () =>
+  Effect.promise(async () => {
+    const original = globalThis.fetch;
+    const browser = managedBrowserSession(policy);
+    const session = {
+      account: {
+        id: AccountId.make("acc_example"),
+        method: "token" as const,
+        fields: Schema.decodeUnknownSync(browser.provider.auth.token.fields)({ token: "test" }),
+        headers: () => ({}),
+        url: String,
+      },
+      signal: new AbortController().signal,
+    };
+    const calls: unknown[] = [];
+    let polls = 0;
+    let busy = false;
+    globalThis.fetch = async (target, init) => {
+      const request = new Request(target, init);
+      if (request.method !== "POST") return new Response(null, { status: 405 });
+      const rpc = await request.json();
+      if (rpc.id === undefined) return new Response(null, { status: 202 });
+      const answer = (result: object) => Response.json({ jsonrpc: "2.0", id: rpc.id, result });
+      if (rpc.method === "initialize")
+        return answer({
+          protocolVersion: "2025-06-18",
+          capabilities: { tools: {} },
+          serverInfo: { name: "fixture", version: "1" },
+        });
+      const { action, keepWarm } = rpc.params.arguments;
+      calls.push(action ?? keepWarm ?? "open");
+      if (busy) return answer({ content: [], isError: true, structuredContent: { busy } });
+      if (action === "response-read") polls++;
+      const reply = polls > 1 ? { status: 200, json: { id: "1", other: true } } : { pending: true };
+      return answer({
+        content: [],
+        structuredContent: {
+          url: policy.url,
+          tabId: "tab",
+          target: "headless",
+          vaultId: "managed",
+          ok: true,
+          session: "pending",
+          value:
+            action === "response-start" ? "wait" : action === "response-read" ? reply : undefined,
+        },
+      });
+    };
+    const load = () =>
+      browser.withPage(session, policy.url, (page) =>
+        page.waitForResponse({ path: "/items" }, object({ id: string() }), () =>
+          page.click("#load"),
+        ),
+      );
+    try {
+      expect(await load()).toEqual({ status: 200, json: { id: "1" } });
+      expect(calls).toEqual([
+        "open",
+        "response-start",
+        "click",
+        "response-read",
+        "response-read",
+        true,
+      ]);
+      calls.length = 0;
+      await expect(
+        browser.withPage(session, policy.url, () => Promise.reject(new Error("handler"))),
+      ).rejects.toThrow("handler");
+      expect(calls).toEqual(["open", "reload"]);
+      busy = true;
+      await expect(load()).rejects.toMatchObject({
+        busy: true,
+        message: expect.stringContaining("still in use"),
+      });
     } finally {
       globalThis.fetch = original;
     }
