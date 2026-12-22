@@ -181,6 +181,7 @@ export const createExecutor = (
     );
     const webhookSources = makeWebhookSources(db, crypto, options.hooks, {
       webhooks: webhooks.webhooks,
+      managedUnlessStopped: webhooks.managedUnlessStopped,
       liveDefinitions: webhooks.liveDefinitions,
       retarget: webhooks.retarget,
       createManaged: webhooks.createManaged,

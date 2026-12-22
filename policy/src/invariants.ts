@@ -322,6 +322,20 @@ export const invariants = {
       "@executor-js/app-cache/contracts",
     ],
   },
+  "webhook-source-reads-only-live-subscriptions": {
+    file: "packages/sdk/test/managed-webhooks.test.ts",
+    rule: "Reconciling one account's webhook source reads only the subscriptions Executor set up for that app and account whose status is not stopped, in id order, whatever other subscriptions the app keeps.",
+    whyNoSurface:
+      "A source reconciles alike whether or not its stopped history was read; the history of one app that replaces its subscriptions made that read most of what Postgres sent, which no response shows.",
+    imports: [
+      "../src/contracts/shared.ts",
+      "../src/implementation/database.ts",
+      "../src/implementation/host-crypto.ts",
+      "../src/implementation/storage.ts",
+      "../src/implementation/webhooks.ts",
+      "fumadb-effect/pglite",
+    ],
+  },
   "webhook-sweep-outlives-a-failed-pass": {
     file: "packages/sdk/test/worker-recovery.test.ts",
     rule: "The webhook sweep checks immediately for more work after a full batch and waits for the next wake after a failed pass, even when it encounters a defect. Closing its scope stops an in-flight pass.",

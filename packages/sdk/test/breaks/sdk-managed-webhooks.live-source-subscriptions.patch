@@ -1,0 +1,11 @@
+diff --git a/packages/sdk/src/implementation/webhooks.ts b/packages/sdk/src/implementation/webhooks.ts
+--- a/packages/sdk/src/implementation/webhooks.ts
++++ b/packages/sdk/src/implementation/webhooks.ts
+@@ -966,7 +966,6 @@ export const makeWebhooks = (
+             b.and(
+               b("app", "=", source.app),
+               b("sourceAccount", "=", source.account),
+-              b("status", "!=", "stopped"),
+             ),
+           orderBy: ["id", "asc"],
+         }),
