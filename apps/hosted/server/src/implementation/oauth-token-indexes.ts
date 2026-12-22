@@ -1,6 +1,4 @@
-import { Effect } from "effect";
-import { SqlClient } from "effect/sql";
-import { createIndex, indexState } from "./concurrent-indexes.ts";
+import { createMissingIndexes } from "./concurrent-indexes.ts";
 
 // external: Better Auth leaves "referenceId" unindexed and keeps tokens after they expire.
 export const oauthTokenIndexes = [
@@ -31,11 +29,4 @@ export const oauthTokenIndexes = [
   },
 ] as const;
 
-// external: Postgres locks the table against writes before "if not exists" finds the index.
-export const migrateOAuthTokenIndexes = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  for (const index of oauthTokenIndexes) {
-    const [state] = yield* sql.unsafe<{ readonly valid: boolean }>(indexState, [index.name]);
-    if (state?.valid !== true) yield* sql.unsafe(createIndex(index, false));
-  }
-});
+export const migrateOAuthTokenIndexes = createMissingIndexes(oauthTokenIndexes);

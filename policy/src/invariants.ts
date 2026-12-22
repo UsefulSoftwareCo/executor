@@ -2694,6 +2694,13 @@ export const invariants = {
       "../src/implementation/tool-call-log-migration.ts",
     ],
   },
+  "activity-status-filter-finds-every-call": {
+    file: "apps/hosted/server/test/tool-call-log-matching.test.ts",
+    rule: "Activity filtered by a status lists every call shown with that status and no other, including approvals whose time ran out, which are stored as awaiting and shown as expired.",
+    whyNoSurface:
+      "Activity shows one filter at a time, and an approval takes a day to run out; the test runs the list's condition over every mix of stored status and expiry.",
+    imports: ["fumadb-effect/pglite", "../src/implementation/tool-call-log-matching.ts"],
+  },
   "activity-list-names-only-set-filters": {
     file: "apps/hosted/server/test/tool-call-log-matching.test.ts",
     rule: "An Activity list read's SQL names only the filters, search, cursor and own-calls restriction its request sets, each compared with a bound value: an unset one adds no predicate, no `is null` guard and no value, and the SQL text depends only on which are set, never on the values.",

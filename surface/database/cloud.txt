@@ -956,6 +956,7 @@ cloud public.hosted_tool_calls  index hosted_tool_calls_run: CREATE INDEX hosted
 cloud public.hosted_tool_calls  index hosted_tool_calls_session_started: CREATE INDEX hosted_tool_calls_session_started ON public.hosted_tool_calls USING btree (organization_id, session_id, started_at DESC) WHERE (session_id IS NOT NULL)
 cloud public.hosted_tool_calls  index hosted_tool_calls_source_started: CREATE INDEX hosted_tool_calls_source_started ON public.hosted_tool_calls USING btree (organization_id, source_id, started_at DESC) WHERE (source_id IS NOT NULL)
 cloud public.hosted_tool_calls  index hosted_tool_calls_started: CREATE INDEX hosted_tool_calls_started ON public.hosted_tool_calls USING btree (started_at)
+cloud public.hosted_tool_calls  index hosted_tool_calls_status_started: CREATE INDEX hosted_tool_calls_status_started ON public.hosted_tool_calls USING btree (organization_id, status, started_at DESC) WHERE (status <> 'succeeded'::text)
 cloud public.hosted_tool_calls  index hosted_tool_calls_tool_started: CREATE INDEX hosted_tool_calls_tool_started ON public.hosted_tool_calls USING btree (organization_id, app_id, tool, started_at DESC)
 cloud public.hosted_tool_calls  index hosted_tool_calls_user_started: CREATE INDEX hosted_tool_calls_user_started ON public.hosted_tool_calls USING btree (user_id, started_at DESC) WHERE (user_id IS NOT NULL)
 cloud public.hosted_tool_calls  table
