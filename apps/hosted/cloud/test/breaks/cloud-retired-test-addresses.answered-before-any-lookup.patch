@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/retired-test-addresses.ts b/apps/hosted/cloud/src/infrastructure/retired-test-addresses.ts
+--- a/apps/hosted/cloud/src/infrastructure/retired-test-addresses.ts
++++ b/apps/hosted/cloud/src/infrastructure/retired-test-addresses.ts
+@@ -3,7 +3,7 @@
+ import { Effect, Option } from "effect";
+ import { HttpServerRequest, HttpServerResponse } from "effect/http";
+ 
+-const generatedTestStage = /^e2e-(?=[a-z]*\d)[a-z0-9]{11,13}$/u;
++const generatedTestStage = /^e2e-(?=[a-z]*\d)[a-z0-9]{40,50}$/u;
+ 
+ const namesRetiredTestStage = (host: string, base: string) => {
+   const hostname = host.toLowerCase().replace(/:\d+$/u, "");

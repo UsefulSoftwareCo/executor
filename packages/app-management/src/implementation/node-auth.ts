@@ -81,9 +81,43 @@ const digest = (input: string) =>
 const retiredAppSignInService = "Executor Registry";
 const toolsService = "Executor Tools";
 const gitService = "Executor Registry Git";
+const displayReachable = (platform: string) =>
+  Effect.gen(function* () {
+    const variable = (name: string) =>
+      Config.String(name).pipe(Config.option, Config.map(Option.isSome));
+    const remote = (yield* variable("SSH_CONNECTION")) || (yield* variable("SSH_TTY"));
+    const display = (yield* variable("DISPLAY")) || (yield* variable("WAYLAND_DISPLAY"));
+    return !remote && (platform !== "linux" || display);
+  }).pipe(Effect.orElseSucceed(() => false));
+
+// external: a Secret Service call on a locked collection waits for an unlock prompt, and its native
+// thread blocks process.exit until answered, so a timeout cannot recover where no prompt can show.
+const osStoreLocked = Effect.gen(function* () {
+  if (process.platform !== "linux" || (yield* displayReachable(process.platform))) return false;
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const answer = yield* spawner.string(
+    ChildProcess.make(
+      "busctl",
+      [
+        "--user",
+        "--timeout=2",
+        "get-property",
+        "org.freedesktop.secrets",
+        "/org/freedesktop/secrets/aliases/default",
+        "org.freedesktop.Secret.Collection",
+        "Locked",
+      ],
+      { stdin: "ignore", stderr: "ignore" },
+    ),
+  );
+  return answer.trim() === "b true";
+}).pipe(
+  Effect.timeout("3 seconds"),
+  Effect.orElseSucceed(() => false),
+);
 // external: without a pinned store, @napi-rs/keyring falls back on Linux to the kernel keyring,
 // which is lost on restart and refuses writes once the user's key quota is spent.
-const osEntry = (service: string, account: string) =>
+const openEntry = (service: string, account: string) =>
   Effect.tryPromise({
     try: async () => {
       const { AsyncEntry } = await import("@napi-rs/keyring");
@@ -91,6 +125,10 @@ const osEntry = (service: string, account: string) =>
     },
     catch: authError,
   }).pipe(Effect.option);
+const osEntry = (service: string, account: string) =>
+  Effect.flatMap(osStoreLocked, (locked) =>
+    locked ? Effect.succeed(Option.none<AsyncEntry>()) : openEntry(service, account),
+  );
 const credentialFile = (service: string, account: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -159,7 +197,8 @@ const deleteCredential = (service: string, account: string) =>
   }).pipe(Effect.catchTag("PlatformError", authError));
 const osStoreHolds = (service: string, account: string) =>
   Effect.gen(function* () {
-    const os = yield* osEntry(service, account);
+    if (yield* osStoreLocked) return yield* authError();
+    const os = yield* openEntry(service, account);
     if (Option.isNone(os)) return false;
     const stored = yield* Effect.tryPromise({
       try: (signal) => os.value.getPassword(signal),
@@ -519,18 +558,9 @@ const retryAfter = (headers: Readonly<Record<string, string | undefined>>) => {
   return Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
 };
 
-const browserReachable = (platform: string) =>
-  Effect.gen(function* () {
-    const variable = (name: string) =>
-      Config.String(name).pipe(Config.option, Config.map(Option.isSome));
-    const remote = (yield* variable("SSH_CONNECTION")) || (yield* variable("SSH_TTY"));
-    const display = (yield* variable("DISPLAY")) || (yield* variable("WAYLAND_DISPLAY"));
-    return !remote && (platform !== "linux" || display);
-  }).pipe(Effect.orElseSucceed(() => false));
-
 const openBrowser = (platform: string, url: string) =>
   Effect.gen(function* () {
-    if (!(yield* browserReachable(platform))) return;
+    if (!(yield* displayReachable(platform))) return;
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const [opener, ...args] =
       platform === "darwin"
@@ -771,8 +801,10 @@ export const switchProfile = (host: string, name: string) =>
 
 const reportFileFallback = (saved: Option.Option<string>) =>
   Option.isSome(saved)
-    ? Console.error(
-        `No system credential store is available, so the session is saved in ${saved.value}, readable only by you.`,
+    ? Effect.flatMap(osStoreLocked, (locked) =>
+        Console.error(
+          `${locked ? "The system credential store is locked" : "No system credential store is available"}, so the session is saved in ${saved.value}, readable only by you.`,
+        ),
       )
     : Effect.void;
 

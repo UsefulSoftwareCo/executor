@@ -7,6 +7,6 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "vite.ts"],
+  "include": ["src", "test", "vite.ts"],
   "exclude": []
 }

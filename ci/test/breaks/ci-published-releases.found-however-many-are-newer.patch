@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/published-releases.ts b/ci/src/implementation/published-releases.ts
+--- a/ci/src/implementation/published-releases.ts
++++ b/ci/src/implementation/published-releases.ts
+@@ -20,7 +20,7 @@
+   repository: string,
+   tag: string,
+ ) =>
+-  githubApi([`repos/${repository}/releases?per_page=100`, "--paginate", "--slurp"]).pipe(
++  githubApi([`repos/${repository}/releases?per_page=100`, "--slurp"]).pipe(
+     Effect.map((listed) =>
+       Option.fromNullishOr(
+         Schema.decodeUnknownSync(Pages)(listed)

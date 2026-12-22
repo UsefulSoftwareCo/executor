@@ -405,7 +405,12 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
         (context.headers?.has("origin") && context.headers.get("origin") !== origin) ||
         (context.request?.method !== "GET" && context.headers?.get("origin") !== origin)
       )
-        return yield* Effect.fail(new APIError("FORBIDDEN"));
+        return yield* Effect.fail(
+          new APIError("FORBIDDEN", {
+            code: "MCP_BROWSER_REQUEST_REJECTED",
+            message: "Executor could not verify the browser request.",
+          }),
+        );
       const session = yield* authCall(() => getSessionFromCtx(context));
       if (session === null) return yield* Effect.fail(new APIError("UNAUTHORIZED"));
       return { userId: session.user.id, sessionId: session.session.id };
