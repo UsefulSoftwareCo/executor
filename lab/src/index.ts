@@ -136,3 +136,4 @@ export {
 } from "./implementation/catalog-feed.ts";
 export { openApi, apiEvidenceFiles } from "./implementation/api.ts";
 export { processProbe, stdioApp } from "./implementation/stdio-app.ts";
+export { isolateFetch } from "./implementation/isolate-fetch.ts";

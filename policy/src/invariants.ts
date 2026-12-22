@@ -1988,6 +1988,55 @@ export const invariants = {
       "fumadb-effect/pglite",
     ],
   },
+  "plain-credential-stays-with-its-origin": {
+    file: "packages/sdk/test/app-fetch-redirects.test.ts",
+    rule: "A credential an app holds as its plain value stays with the origin it was configured for. At another origin a redirected fetch keeps a fixed list of headers and no body; a redirect that needs the body there is returned to the app.",
+    whyNoSurface:
+      "A journey can redirect one request, but not cover every status, header name and body, and an app sees only the final answer.",
+    imports: ["../src/implementation/app-network.ts"],
+  },
+  "plain-credential-stays-with-its-origin-in-addresses": {
+    file: "packages/sdk/test/app-fetch-redirects.test.ts",
+    rule: "The same holds for a credential in the query, path or userinfo of a redirect's address. The error names the address without it.",
+    whyNoSurface:
+      "A journey can redirect one request, but not cover every form of an address, and an app sees only the final answer.",
+    imports: ["../src/implementation/app-network.ts"],
+  },
+  "plain-credential-stays-with-its-origin-across-chains": {
+    file: "packages/sdk/test/app-fetch-redirects.test.ts",
+    rule: "The same holds across a chain of redirects. Userinfo in a redirect is not used.",
+    whyNoSurface:
+      "A journey can redirect one request, but not cover every form of an address, and an app sees only the final answer.",
+    imports: ["../src/implementation/app-network.ts"],
+  },
+  "proxied-credential-stays-with-declared-hosts": {
+    file: "packages/sdk/test/proxied-redirects.test.ts",
+    rule: "A credential the proxy placed stays with the hosts its provider declares, also in the address of a redirect, which the proxy then answers with a refusal.",
+    whyNoSurface:
+      "A journey can redirect one request, but not cover every form of an address, and an app sees only the final answer.",
+    imports: ["../src/implementation/credential-handles.ts"],
+  },
+  "proxied-redirect-passes-unchanged": {
+    file: "packages/sdk/test/proxied-redirects.test.ts",
+    rule: "Any other redirect reaches the app unchanged, including one to a signed address on another host.",
+    whyNoSurface:
+      "A journey can redirect one request, but not cover every form of an address, and an app sees only the final answer.",
+    imports: ["../src/implementation/credential-handles.ts"],
+  },
+  "same-origin-redirect-keeps-the-request": {
+    file: "packages/sdk/test/app-fetch-redirects.test.ts",
+    rule: "For the same app, a 307 or 308 within the origin, or to the https form of the same host, keeps the method, custom headers and body.",
+    whyNoSurface:
+      "A journey can redirect one request, but not cover every status, header name and body, and an app sees only the final answer.",
+    imports: ["../src/implementation/app-network.ts"],
+  },
+  "handles-keep-platform-redirects": {
+    file: "packages/sdk/test/app-fetch-redirects.test.ts",
+    rule: "An app that holds only credential handles uses the platform's own redirects. A header that carries a handle is kept on a redirect to another origin, because the proxy checks its host on every request.",
+    whyNoSurface:
+      "A journey can redirect one request, but not cover every status, header name and body, and an app sees only the final answer.",
+    imports: ["../src/implementation/app-network.ts"],
+  },
   "listing-icon-inputs-ignore-only-listing-words": {
     file: "packages/sdk/test/listing-icon-inputs.test.ts",
     rule: "A listing takes another build's icon only when that build's code is the published code apart from the listing's own words: two sources compare the same when they differ only in the root README.md, package.json's name, description or executor.title, package.json key order, or ui/public/ files, which builds never load; any other code file, any other package.json field and any other field of its executor block make them differ.",

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Refusing every redirect to another host breaks downloads from a signed storage address."
+}
