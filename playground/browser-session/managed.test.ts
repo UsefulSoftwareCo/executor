@@ -1582,8 +1582,12 @@ const exerciseWatchers = async () => {
     }
     await subscribe();
     await notify();
+    const opening = await receive();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await notify();
+    opening.response.writeHead(204).end();
     const failed = await receive();
-    expect(failed.batch.events.map((event) => event.source).sort()).toEqual([
+    expect([...new Set(failed.batch.events.map((event) => event.source))].sort()).toEqual([
       "dom",
       "notification",
       "response",
