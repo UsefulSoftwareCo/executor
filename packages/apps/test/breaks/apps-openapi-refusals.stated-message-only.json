@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the failure quotes the whole JSON body, fields beside the message reach the agent."
+}

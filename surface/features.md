@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 412
+- behaviors: 413
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -2822,6 +2822,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `call-rejected-input` refuses: A call rejected by the tool’s input schema explains how to correct the input, including when the tool can write.
 - behavior `call-rejected-input` proof: A rejected query and mutation both identify the missing field. A mutation with invalid output still warns against repeating the change.
 - behavior `call-rejected-input` only on: `mcp`
+- behavior `call-service-refusal` fails: When a service refuses a call with a 403, or another 4xx its OpenAPI document does not describe, the error quotes the message the service stated in its JSON body. This holds for imported OpenAPI tools and for apps that read the answer with decodeJson.
+- behavior `call-service-refusal` proof: An undeclared 400 and a 403 show the service's own message, and nothing else from the body.
+- behavior `call-service-refusal` only on: `mcp`
 - behavior `call-result-undefined` works: Tool results omit undefined properties and return null for undefined or missing array elements.
 - behavior `call-result-undefined` proof: A mutation that returns an undefined property completes and records exactly one write.
 - behavior `call-result-undefined` only on: `local-api`

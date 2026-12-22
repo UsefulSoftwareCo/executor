@@ -246,6 +246,45 @@ export const invariants = {
       "A tool returns the same result whether the idle Worker retired cleanly or killed its own RPC. Only workerd reports that internal error. The test runs the residency sweep against a real Worker Loader with a controlled clock and counts cold starts.",
     imports: ["../testing/retirement-workerd.ts"],
   },
+  "openapi-refusal-quotes-only-stated-message": {
+    file: "packages/apps/test/openapi-refusals.test.ts",
+    rule: "A 4xx answer no declared error matches carries at most the message and code the API stated in a JSON body of 64 KiB or less.",
+    whyNoSurface:
+      "A caller sees one refused call at a time. Only the app's fetch can answer with every body shape, media type and size.",
+    imports: [
+      "../src/openapi.ts",
+      "../src/index.ts",
+      "../src/host.ts",
+      "../src/contracts/host.ts",
+      "./skill-cache.ts",
+    ],
+  },
+  "openapi-refusal-hides-account-secrets": {
+    file: "packages/apps/test/openapi-refusals.test.ts",
+    rule: "Every account secret an API echoes in the message of a refused call is replaced, as is, JSON-escaped, URL-encoded or as Basic credentials, including one the 1,024-character bound cuts.",
+    whyNoSurface:
+      "A caller sees only the replaced text. Only the app host can be given known account secrets and pair them with answers that echo each spelling at each cut.",
+    imports: [
+      "../src/openapi.ts",
+      "../src/index.ts",
+      "../src/host.ts",
+      "../src/contracts/host.ts",
+      "./skill-cache.ts",
+    ],
+  },
+  "refused-call-quotes-stated-message-on-every-path": {
+    file: "packages/apps/test/openapi-refusals.test.ts",
+    rule: "A 403 from an imported OpenAPI operation, or any 4xx an app passes to decodeJson, carries the message the service stated with account secrets replaced. decodeJson leaves the body readable, and a 5xx or a body in another format adds nothing.",
+    whyNoSurface:
+      "A caller sees the quoted message, not whether the app could still read the body after decodeJson refused it.",
+    imports: [
+      "../src/openapi.ts",
+      "../src/index.ts",
+      "../src/host.ts",
+      "../src/contracts/host.ts",
+      "./skill-cache.ts",
+    ],
+  },
   "openapi-document-redirects": {
     file: "packages/apps/test/openapi-source.test.ts",
     rule: "The OpenAPI document loader follows at most three redirects on the original origin and releases intermediate response bodies.",
