@@ -1,5 +1,12 @@
 # @executor-js/cli
 
+## 0.2.62
+
+### Patch Changes
+
+- Updated dependencies:
+  - @executor-js/sdk@1.6.12
+
 ## 0.2.61
 
 ### Patch Changes

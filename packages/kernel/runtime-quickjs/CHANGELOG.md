@@ -1,5 +1,7 @@
 # @executor-js/runtime-quickjs
 
+## 1.6.12
+
 ## 1.6.11
 
 ### Patch Changes

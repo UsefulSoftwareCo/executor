@@ -1,5 +1,11 @@
 # @executor-js/plugin-graphql
 
+## 1.6.12
+
+### Patch Changes
+
+- Credentials stay with the origin they were configured for when a service redirects. Redirects within an origin and signed downloads work as before.
+
 ## 1.6.11
 
 ### Patch Changes
