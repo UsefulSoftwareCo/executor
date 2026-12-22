@@ -818,6 +818,7 @@ func serve(mode string) error {
 		}
 	}
 	endWatching()
+	stopPublicServer(public)
 	command.Process.Signal(syscall.SIGTERM)
 	select {
 	case err := <-stopped:
@@ -826,6 +827,12 @@ func serve(mode string) error {
 		command.Process.Kill()
 		return <-stopped
 	}
+}
+
+// stopPublicServer closes the listener and every active client connection before the
+// supervised workerd begins its shutdown. This keeps host shutdown bounded by workerd's grace period even when a client left a request open.
+func stopPublicServer(public *http.Server) {
+	_ = public.Close()
 }
 
 // collectorBounds are the bounds the image gives its telemetry collector, the ones it gave Motel:
