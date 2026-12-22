@@ -16,7 +16,7 @@ import type { ToolListing } from "./listings.ts";
 import { restoreTool, shareListing, type StoredTool } from "./listing-json.ts";
 import type { InvocationSnapshot } from "./tools.ts";
 import { scopedSelection } from "./selection.ts";
-import type { SearchToolRow, ToolSearchStore } from "./tool-search-store.ts";
+import type { RankedTarget, SearchToolRow, ToolSearchStore } from "./tool-search-store.ts";
 
 export const words = (text: string): Array<string> =>
   text
@@ -177,6 +177,47 @@ export const makeToolSearch = (options: {
       }
       return { tools: derived, definitions: stored.definitions };
     });
+  const outlined = (
+    named: ToolSearchInput["targets"],
+    targets: ReadonlyArray<RankedTarget>,
+    limits: NonNullable<ToolSearchInput["outline"]>,
+  ) =>
+    Effect.map(store.outline({ targets, ...limits }), (found): ToolSearchPage => {
+      const present = new Map(found.map((listed) => [listed.target, listed]));
+      const items = found.flatMap((listed) => {
+        const app = named[listed.target]?.app;
+        return app === undefined
+          ? []
+          : listed.tools.map(({ name, readOnly, properties, required }): ToolSearchItem => ({
+              target: listed.target,
+              also: [],
+              tool: {
+                app,
+                version: listed.version,
+                name,
+                description: "",
+                ...(readOnly ? { readOnly } : {}),
+                inputSchema: {
+                  type: "object",
+                  ...(required === null ? {} : { required }),
+                  ...(properties === null
+                    ? {}
+                    : { properties: Object.fromEntries(properties.map((key) => [key, true])) }),
+                },
+              },
+            }));
+      });
+      const unlisted = targets.map((_, index) => {
+        const listed = present.get(index);
+        return listed === undefined ? 0 : Math.max(0, listed.total - listed.tools.length);
+      });
+      return {
+        items,
+        remaining: unlisted.reduce((sum, count) => sum + count, 0),
+        missing: targets.flatMap((_, index) => (present.has(index) ? [] : [index])),
+        unlisted,
+      };
+    });
   return {
     listing: (state: InvocationSnapshot, listing: ToolSearchListing) =>
       Effect.flatMap(stateTarget(state), (target) => store.listing(listing, target)),
@@ -227,6 +268,8 @@ export const makeToolSearch = (options: {
               }),
             ),
         );
+        if (input.outline !== undefined)
+          return yield* outlined(input.targets, targets, input.outline);
         const ranked = yield* store.page({
           terms,
           targets,

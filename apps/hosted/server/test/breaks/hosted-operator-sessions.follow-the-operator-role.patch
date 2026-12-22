@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/impersonation.ts b/apps/hosted/server/src/implementation/impersonation.ts
+index 82e46b6f73..40a88357b3 100644
+--- a/apps/hosted/server/src/implementation/impersonation.ts
++++ b/apps/hosted/server/src/implementation/impersonation.ts
+@@ -58,7 +58,7 @@ export const guardImpersonation = async (
+         refused = true;
+         throw restricted();
+       }
+-      if (await mayImpersonate(ctx.context.adapter, policy, impersonator)) return found;
++      if (policy === "operators") return found;
+       await sessions.deleteSession(token);
+       return null;
+     },

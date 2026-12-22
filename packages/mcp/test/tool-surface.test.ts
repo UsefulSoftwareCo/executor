@@ -186,8 +186,31 @@ const fakeBackend = (): McpBackend<Error> => {
         accounts: accounts ?? { app: {} },
         routers: [],
       }),
-    searchTools: ({ targets, query, offset, limit }) =>
+    searchTools: ({ targets, query, offset, limit, outline }) =>
       Effect.map(Grant, (apps) => {
+        if (outline !== undefined) {
+          const listed = targets.map((target) => {
+            const app = apps.find((candidate) => candidate.slug === slugOf(target.app));
+            return app === undefined
+              ? []
+              : app.tools
+                  .map((tool) => sdkTool(app, tool))
+                  .toSorted((left, right) => (left.name < right.name ? -1 : 1));
+          });
+          const unlisted = listed.map((tools) => Math.max(0, tools.length - outline.tools));
+          return {
+            items: listed.flatMap((tools, target) =>
+              tools.slice(0, outline.tools).map((tool, index) => ({
+                target,
+                also: [],
+                tool: index < outline.described ? tool : { ...tool, inputSchema: {} },
+              })),
+            ),
+            remaining: unlisted.reduce((sum, count) => sum + count, 0),
+            missing: [],
+            unlisted,
+          };
+        }
         const words = query
           .toLowerCase()
           .split(/\s+/u)
@@ -737,7 +760,7 @@ const readsBeforeToolSource: Readonly<
   },
   "optimized/Codex": {
     initialize: { listAccounts: 5, listApps: 1 },
-    "tools/list": { listAccounts: 5, listApps: 1, searchTools: 5, searchableTools: 5 },
+    "tools/list": { listAccounts: 5, listApps: 1, searchTools: 1, searchableTools: 5 },
     "tools/call surfaced": { callTool: 1, hintAppBySlug: 1, listApps: 1 },
     "tools/call search": { listAccounts: 6, listApps: 1, searchTools: 1, searchableTools: 6 },
     "tools/call unknown": { listApps: 1 },
@@ -751,14 +774,14 @@ const readsBeforeToolSource: Readonly<
   },
   "per-app/Codex": {
     initialize: { listAccounts: 5, listApps: 1 },
-    "tools/list": { listAccounts: 5, listApps: 1, searchTools: 5, searchableTools: 5 },
+    "tools/list": { listAccounts: 5, listApps: 1, searchTools: 1, searchableTools: 5 },
     "tools/call surfaced": { callTool: 1, hintAppBySlug: 1, listApps: 1 },
     "tools/call search": { listAccounts: 6, listApps: 1, searchTools: 1, searchableTools: 6 },
     "tools/call unknown": { listApps: 1 },
   },
   "per-app/executor-cli": {
     initialize: { listAccounts: 5, listApps: 1 },
-    "tools/list": { listAccounts: 5, listApps: 1, searchTools: 5, searchableTools: 5 },
+    "tools/list": { listAccounts: 5, listApps: 1, searchTools: 1, searchableTools: 5 },
     "tools/call surfaced": { callTool: 1, hintAppBySlug: 1, listApps: 1 },
     "tools/call search": { listAccounts: 6, listApps: 1, searchTools: 1, searchableTools: 6 },
     "tools/call unknown": { listApps: 1 },

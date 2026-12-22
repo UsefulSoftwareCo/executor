@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Self-host must not have operator sessions."
+}

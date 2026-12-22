@@ -451,7 +451,7 @@ export const appSessionsPerCall = (
   adapters: Effect.Effect<Parameters<typeof hostedAppSessions>[0], never, RuntimeContext>,
 ): HostedAppSessions["Service"] => {
   const sessions = adapters.pipe(
-    Effect.map((context) => hostedAppSessions(context, globalThis.crypto)),
+    Effect.map((context) => hostedAppSessions(context, globalThis.crypto, "operators")),
     Effect.provide(RuntimeContext.phantom),
   );
   return HostedAppSessions.of({

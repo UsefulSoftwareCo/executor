@@ -3738,6 +3738,19 @@
 @executor-js/sdk  ExecutorDatabase.toolSearch.listing{1}.routers: ReadonlyArray<ToolRouter>
 @executor-js/sdk  ExecutorDatabase.toolSearch.listing{1}.superseded: null | number
 @executor-js/sdk  ExecutorDatabase.toolSearch.listing{2}: same shape as ExecutorDatabase.toolSearch.dropListings{1}
+@executor-js/sdk  ExecutorDatabase.toolSearch.outline: (input: {1}) => Effect<ReadonlyArray<{2}>, {3} & UserFacingError, never>
+@executor-js/sdk  ExecutorDatabase.toolSearch.outline{1}.described: number
+@executor-js/sdk  ExecutorDatabase.toolSearch.outline{1}.targets: ReadonlyArray<RankedTarget>
+@executor-js/sdk  ExecutorDatabase.toolSearch.outline{1}.tools: number
+@executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.target: number
+@executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.tools: ReadonlyArray<{1}>
+@executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.tools{1}.name: string & Brand<"ToolName">
+@executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.tools{1}.properties: ReadonlyArray<string> | null
+@executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.tools{1}.readOnly: boolean
+@executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.tools{1}.required: Json
+@executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.total: number
+@executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.version: string & Brand<"dpl">
+@executor-js/sdk  ExecutorDatabase.toolSearch.outline{3}: same shape as ExecutorDatabase.toolSearch.dropListings{1}
 @executor-js/sdk  ExecutorDatabase.toolSearch.page: (input: {1}) => Effect<{2}, {3} & UserFacingError, never>
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{1}.limit: number
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{1}.offset: number
@@ -7744,6 +7757,9 @@
 @executor-js/sdk  ToolSearchInput  interface
 @executor-js/sdk  ToolSearchInput.limit: number
 @executor-js/sdk  ToolSearchInput.offset: number
+@executor-js/sdk  ToolSearchInput.outline?: undefined | {1}
+@executor-js/sdk  ToolSearchInput.outline?{1}.described: number
+@executor-js/sdk  ToolSearchInput.outline?{1}.tools: number
 @executor-js/sdk  ToolSearchInput.query: string
 @executor-js/sdk  ToolSearchInput.targets: ReadonlyArray<ToolSearchTarget>
 @executor-js/sdk  ToolSearchItem  interface
@@ -7764,6 +7780,7 @@
 @executor-js/sdk  ToolSearchPage.items: ReadonlyArray<ToolSearchItem>
 @executor-js/sdk  ToolSearchPage.missing: ReadonlyArray<number>
 @executor-js/sdk  ToolSearchPage.remaining: number
+@executor-js/sdk  ToolSearchPage.unlisted?: ReadonlyArray<number> | undefined
 @executor-js/sdk  ToolSearchPartUnavailable  const, type
 @executor-js/sdk  ToolSearchPartUnavailable  type: (typeof ToolSearchPartUnavailable)["Type"]
 @executor-js/sdk  ToolSearchPartUnavailable  value: Class<ToolSearchPartUnavailable, ErrorFields@packages/utils/src/user-facing-error.ts<"ToolSearchPartUnavailable", {1}>, UserFacingError>

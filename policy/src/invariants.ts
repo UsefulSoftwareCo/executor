@@ -1991,6 +1991,20 @@ export const invariants = {
       "Cache prefetching is an internal host optimization invisible on product surfaces when correct; stale-read invalidation and hint bounding across arbitrary command sequences can only be asserted directly on the prefetch session.",
     imports: ["../src/contracts/cache-prefetch.ts"],
   },
+  "tool-outline-matches-each-listing": {
+    file: "packages/sdk/test/tool-outline.test.ts",
+    rule: "An outline of several targets lists, for each target, the first tools that listing the target alone returns under the same scopes and router, in the same order, and counts the rest; its tools keep their name and read-only flag, and the first described ones also their argument names in order and their required list. A target whose listing is gone or belongs to another app is reported missing and lists nothing.",
+    whyNoSurface:
+      "tools/list shows the outline as one app's tool, already shortened, so it cannot show that the batched read and each app's own listing agree for every grant; the batch exists to cost the shared Postgres less.",
+    imports: [
+      "../src/contracts/shared.ts",
+      "../src/contracts/tools.ts",
+      "../src/implementation/host-crypto.ts",
+      "../src/implementation/storage.ts",
+      "../src/implementation/tool-search.ts",
+      "fumadb-effect/pglite",
+    ],
+  },
   "listing-icon-inputs-ignore-only-listing-words": {
     file: "packages/sdk/test/listing-icon-inputs.test.ts",
     rule: "A listing takes another build's icon only when that build's code is the published code apart from the listing's own words: two sources compare the same when they differ only in the root README.md, package.json's name, description or executor.title, package.json key order, or ui/public/ files, which builds never load; any other code file, any other package.json field and any other field of its executor block make them differ.",
@@ -2396,6 +2410,79 @@ export const invariants = {
     whyNoSurface:
       "Journeys run Chromium, which preserves the Origin header even when a page disables referrers. WebKit sends a null origin for the same request. The journey cannot inspect the fetch policy.",
     imports: ["../src/contracts/auth-client.ts"],
+  },
+  "operator-sessions-recheck-the-operator": {
+    file: "apps/hosted/server/test/operator-sessions.test.ts",
+    rule: "An operator's access is rechecked on every session lookup, and their sessions end with it.",
+    whyNoSurface:
+      "Hosted tests have no operator account. The test sends real requests to the hosts' own auth options over an in-memory database.",
+    imports: [
+      "apps/ui/contracts",
+      "../src/contracts/auth.ts",
+      "../src/contracts/organization.ts",
+      "../src/implementation/app-sessions.ts",
+      "../src/implementation/impersonation-policy.ts",
+      "../testing/auth-host.ts",
+    ],
+  },
+  "operator-sessions-are-read-only": {
+    file: "apps/hosted/server/test/operator-sessions.test.ts",
+    rule: "An operator session only reads an account's sign-in settings, tokens and organization access.",
+    whyNoSurface:
+      "Hosted tests have no operator account. The test sends real requests to the hosts' own auth options over an in-memory database.",
+    imports: [
+      "apps/ui/contracts",
+      "../src/contracts/auth.ts",
+      "../src/contracts/organization.ts",
+      "../src/implementation/app-sessions.ts",
+      "../src/implementation/impersonation-policy.ts",
+      "../testing/auth-host.ts",
+    ],
+  },
+  "self-host-has-no-operator-sessions": {
+    file: "apps/hosted/server/test/operator-sessions.test.ts",
+    rule: "Self-host has no operator sessions and no global admin routes.",
+    whyNoSurface:
+      "Hosted tests have no operator account. The test sends real requests to the hosts' own auth options over an in-memory database.",
+    imports: [
+      "apps/ui/contracts",
+      "../src/contracts/auth.ts",
+      "../src/contracts/organization.ts",
+      "../src/implementation/app-sessions.ts",
+      "../src/implementation/impersonation-policy.ts",
+      "../testing/auth-host.ts",
+    ],
+  },
+  "operator-sessions-need-their-operator": {
+    file: "apps/hosted/server/test/operator-sessions.test.ts",
+    rule: "An operator session needs its operator to be readable. Other sessions do not depend on it.",
+    whyNoSurface:
+      "Hosted tests have no operator account. The test sends real requests to the hosts' own auth options over an in-memory database.",
+    imports: [
+      "apps/ui/contracts",
+      "../src/contracts/auth.ts",
+      "../src/contracts/organization.ts",
+      "../src/implementation/app-sessions.ts",
+      "../src/implementation/impersonation-policy.ts",
+      "../testing/auth-host.ts",
+    ],
+  },
+  "cloud-approvals-need-own-session": {
+    file: "apps/hosted/cloud/test/approval-sessions.test.ts",
+    rule: "A tool approval is answered only from the person's own session.",
+    whyNoSurface:
+      "Hosted tests have no operator account. The test calls the Worker's own RPC over the hosts' auth options.",
+    imports: [
+      "@executor-js/hosted-server",
+      "../../server/testing/auth-host.ts",
+      "../src/infrastructure/mcp-browser-grant.ts",
+    ],
+  },
+  "hosted-approved-codes-need-membership": {
+    file: "apps/hosted/server/test/approved-codes.test.ts",
+    rule: "An approved authorization or device code is exchanged only for a current member of the organization.",
+    whyNoSurface: "The test reads the stored token rows, which no surface shows.",
+    imports: ["node:crypto", "../testing/auth-host.ts"],
   },
   "hosted-app-browser-origins": {
     file: "apps/hosted/server/test/app-browser-session.test.ts",

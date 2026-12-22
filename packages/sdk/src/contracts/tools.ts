@@ -545,6 +545,13 @@ export interface ToolSearchInput {
   readonly query: string;
   readonly offset: number;
   readonly limit: number;
+  /**
+   * List every target's own first tools in name order instead of ranking all targets together;
+   * `query`, `offset` and `limit` are then not read. The tools are outlines: a name and whether it
+   * is read-only, with an empty description. The first `described` of each target also keep their
+   * input schema's property names and required list, with `true` for each property's schema.
+   */
+  readonly outline?: { readonly tools: number; readonly described: number } | undefined;
 }
 
 /**
@@ -568,6 +575,8 @@ export interface ToolSearchPage {
    * than its rows are kept. Their tools are not ranked; callers report them unavailable.
    */
   readonly missing: ReadonlyArray<number>;
+  /** For an outline, how many tools each target lists after the ones in `items`, by target index. */
+  readonly unlisted?: ReadonlyArray<number> | undefined;
 }
 
 const evaluationInstructions =
