@@ -1,7 +1,7 @@
 import { Context, Effect, Layer } from "effect";
 import * as Statement from "effect/sql/Statement";
 
-export const planReuseShare = 0.1;
+export const planReuseShare = 0;
 
 export class PlanReuse extends Context.Reference<boolean>("executor/cloud/PlanReuse", {
   defaultValue: () => Math.random() < planReuseShare,
