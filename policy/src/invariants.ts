@@ -2629,6 +2629,17 @@ export const invariants = {
       "Bearer checks and Executor's own minted keys look up rows that Better Auth's plugin wrote by this hash. A key made in the dashboard and used once proves one hash agrees; a key whose hash differs is refused as unknown, which a surface cannot tell from a revoked key, and no test can enumerate the keys people paste.",
     imports: ["../src/implementation/api-key-tokens.ts", "@better-auth/api-key"],
   },
+  "activity-filter-choices-match-the-calls": {
+    file: "apps/hosted/server/test/tool-call-log-choices.test.ts",
+    rule: "Activity offers as filters exactly the members, apps, agents and connections with a call in the range that the viewer may see, latest first, each named as its latest call names it, though the reads step through indexes instead of reading every call.",
+    whyNoSurface:
+      "Activity shows the choices, but only many combinations of missing tools, sources, members who left, other organizations and old calls show that a step through an index skipped none.",
+    imports: [
+      "fumadb-effect/pglite",
+      "../src/implementation/tool-call-log-choices.ts",
+      "../src/implementation/tool-call-log-migration.ts",
+    ],
+  },
   "activity-list-names-only-set-filters": {
     file: "apps/hosted/server/test/tool-call-log-matching.test.ts",
     rule: "An Activity list read's SQL names only the filters, search, cursor and own-calls restriction its request sets, each compared with a bound value: an unset one adds no predicate, no `is null` guard and no value, and the SQL text depends only on which are set, never on the values.",

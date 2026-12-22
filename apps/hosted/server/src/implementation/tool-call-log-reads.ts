@@ -1,7 +1,7 @@
 import { type App, AppId, Cursor, RequestInvalid, StorageError } from "@executor-js/sdk/core";
 import { Clock, Effect, Option, Schema } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
-import { SqlError, type Statement } from "effect/sql";
+import { type SqlClient, SqlError, type Statement } from "effect/sql";
 import { HostedApi } from "../contracts/api.ts";
 import { CurrentUserId } from "../contracts/auth.ts";
 import { HostedExecutor } from "../contracts/executor.ts";
@@ -12,7 +12,6 @@ import {
   ToolCallSource,
   ToolCallStatus,
   toolCallCountLimit,
-  toolCallFilterChoices,
   toolCallPage,
   type ToolCall,
   type ToolCallQuery,
@@ -27,6 +26,13 @@ import {
   callScope,
   callStatus,
 } from "./tool-call-log-matching.ts";
+import {
+  agentChoices,
+  appChoices,
+  connectionChoices,
+  memberChoices,
+  ownChoices,
+} from "./tool-call-log-choices.ts";
 import { toolCallRetentionDays } from "./tool-call-log.ts";
 
 const rangeMillis: Record<ToolCallRange, number> = {
@@ -37,6 +43,7 @@ const rangeMillis: Record<ToolCallRange, number> = {
 const retentionMillis = toolCallRetentionDays * 24 * 60 * 60_000;
 
 const readTimeout = "5s";
+const countTimeout = "1s";
 
 const viewer = Effect.gen(function* () {
   const organization = yield* CurrentOrganization;
@@ -72,6 +79,29 @@ const bounded = <A, R>(read: Effect.Effect<A, SqlError.SqlError | Schema.SchemaE
           : new StorageError(),
     ),
   );
+
+const countCalls = (sql: SqlClient.SqlClient, matching: Statement.Fragment, listed: number) =>
+  sql
+    .withTransaction(
+      sql`set local statement_timeout = '${sql.literal(countTimeout)}'`.pipe(
+        Effect.andThen(sql`select count(*)::int as count from (
+          select 1 from hosted_tool_calls c where ${matching} limit ${toolCallCountLimit + 1}) t`),
+        Effect.flatMap(
+          Schema.decodeUnknownEffect(Schema.NonEmptyArray(Schema.Struct({ count: Schema.Number }))),
+        ),
+        Effect.map(([{ count }]) => ({
+          total: Math.min(count, toolCallCountLimit),
+          totalCapped: count > toolCallCountLimit,
+        })),
+      ),
+    )
+    .pipe(
+      Effect.catchIf(
+        (error) =>
+          SqlError.isSqlError(error) && Schema.is(SqlError.StatementTimeoutError)(error.reason),
+        () => Effect.succeed({ total: listed, totalCapped: true }),
+      ),
+    );
 
 const CursorParts = Schema.Struct({
   startedAt: Schema.String.check(
@@ -320,14 +350,13 @@ const listCalls = (query: ToolCallQuery) =>
                 ),
               ),
             );
-      const counted = yield* sql`select count(*)::int as count from (
-          select 1 from hosted_tool_calls c where ${matching} limit ${toolCallCountLimit + 1}) t`;
-      const { count } = yield* Schema.decodeUnknownEffect(Schema.Struct({ count: Schema.Number }))(
-        counted[0],
-      );
-      return { decoded, page, runs, count };
+      const counted =
+        cursor === undefined && decoded.length <= limit
+          ? { total: page.length, totalCapped: false }
+          : yield* countCalls(sql, matching, page.length);
+      return { decoded, page, runs, counted };
     });
-    const { decoded, page, runs, count } = yield* bounded(read);
+    const { decoded, page, runs, counted } = yield* bounded(read);
     const last = page.at(-1);
     const usable = yield* usableApps(page.map((row) => row.app_id));
     const told = namedFor(access.member, usable);
@@ -340,8 +369,7 @@ const listCalls = (query: ToolCallQuery) =>
       ...(decoded.length > limit && last !== undefined
         ? { next: cursorOf(last.started_text, last.id) }
         : {}),
-      total: Math.min(count, toolCallCountLimit),
-      totalCapped: count > toolCallCountLimit,
+      ...counted,
       apps: usable,
     };
   });
@@ -353,36 +381,20 @@ const listFilters = (range: ToolCallRange | undefined) =>
     const sql = yield* policyDatabase;
     const now = yield* Clock.currentTimeMillis;
     const since = new Date(now - rangeMillis[range ?? "7d"]).toISOString();
-    const visible: Statement.Fragment = sql`c.organization_id = ${access.organization}
-      and (${access.own}::text is null or c.user_id = ${access.own})
-      and c.started_at >= ${since}::timestamptz`;
+    const scope = { organization: access.organization, since };
+    const statements =
+      access.own === null
+        ? {
+            members: memberChoices(sql, scope),
+            apps: appChoices(sql, scope),
+            connections: connectionChoices(sql, scope),
+          }
+        : ownChoices(sql, scope, access.own);
     const read = Effect.gen(function* () {
-      const members = yield* sql`select c.user_id as id,
-          (array_agg(c.user_name order by c.started_at desc))[1] as name,
-          max(case when m.id is null then null else u.email end) as email,
-          max(case when m.id is null then null else u.image end) as image
-        from hosted_tool_calls c left join "user" u on u.id = c.user_id
-        left join member m on m."organizationId" = c.organization_id and m."userId" = c.user_id
-        where ${visible} and c.user_id is not null
-        group by c.user_id order by max(c.started_at) desc limit ${toolCallFilterChoices}`;
-      const apps = yield* sql`select c.app_id as id,
-          (array_agg(c.app_name order by c.started_at desc))[1] as name
-        from hosted_tool_calls c where ${visible}
-        group by c.app_id order by max(c.started_at) desc limit ${toolCallFilterChoices}`;
-      const agents = yield* sql`select a.source, a.id, a.name,
-          (select oc.icon from "mcpGrant" g join "oauthClient" oc on oc."clientId" = g."clientId"
-            where a.source = 'agent' and g.id = a.id) as icon
-        from (select c.source, c.source_id as id,
-            (array_agg(c.source_name order by c.started_at desc))[1] as name,
-            max(c.started_at) as latest
-          from hosted_tool_calls c where ${visible} and c.source_id is not null
-          group by c.source, c.source_id order by max(c.started_at) desc
-          limit ${toolCallFilterChoices}) a
-        order by a.latest desc`;
-      const connections = yield* sql`select c.connection_id as id,
-          (array_agg(c.connection_name order by c.started_at desc))[1] as name
-        from hosted_tool_calls c where ${visible} and c.connection_id is not null
-        group by c.connection_id order by max(c.started_at) desc limit ${toolCallFilterChoices}`;
+      const members = yield* statements.members;
+      const apps = yield* statements.apps;
+      const agents = yield* agentChoices(sql, scope, access.own);
+      const connections = yield* statements.connections;
       return {
         members: yield* Schema.decodeUnknownEffect(
           Schema.Array(

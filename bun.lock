@@ -224,6 +224,7 @@
       },
       "devDependencies": {
         "@executor-js/lab": "workspace:*",
+        "fumadb-effect": "workspace:*",
       },
     },
     "apps/hosted/web": {
