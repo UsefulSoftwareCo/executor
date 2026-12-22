@@ -361,6 +361,22 @@ export const invariants = {
       "@executor-js/app-cache/contracts",
     ],
   },
+  "scheduled-occurrence-retried-only-before-start": {
+    file: "packages/sdk/test/scheduled-run-retries.test.ts",
+    rule: "When a runner stops, by crash or shutdown, before it called a scheduled run's tool, the run ends as RunnerStoppedBeforeStart and the same occurrence is due again, once, unless the schedule changed meanwhile. Once the tool was called the occurrence is never due again. A runner whose run was recovered calls nothing.",
+    whyNoSurface:
+      "A request cannot stop a host between claiming a run and calling its tool, or start a second runner while the first is still held there. The test holds a runner at each point.",
+    imports: [
+      "../src/contracts/app-slug.ts",
+      "../src/contracts/schedules.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/database.ts",
+      "../src/implementation/host-crypto.ts",
+      "../src/implementation/schedules.ts",
+      "../src/implementation/storage.ts",
+      "fumadb-effect/pglite",
+    ],
+  },
   "webhook-source-reads-only-live-subscriptions": {
     file: "packages/sdk/test/managed-webhooks.test.ts",
     rule: "Reconciling one account's webhook source reads only the subscriptions Executor set up for that app and account whose status is not stopped, in id order, whatever other subscriptions the app keeps.",

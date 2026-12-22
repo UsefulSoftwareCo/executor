@@ -1,0 +1,17 @@
+diff --git a/packages/sdk/src/implementation/schedules.ts b/packages/sdk/src/implementation/schedules.ts
+--- a/packages/sdk/src/implementation/schedules.ts
++++ b/packages/sdk/src/implementation/schedules.ts
+@@ -316,11 +316,11 @@
+                 b("status", "=", "running"),
+                 b("revision", "=", revisionBeforeToolCall(run.id)),
+               ),
+-            set: { revision: run.id },
++            set: { revision: revisionBeforeToolCall(run.id) },
+           }),
+         );
+         const current = yield* readRun(run.id);
+-        return current.status === "running" && current.revision === run.id;
++        return current.status === "running";
+       }),
+     );
+   const endStoppedRun = (run: StoredScheduledRun, failure: string) =>
