@@ -17,7 +17,7 @@ const payload = Schema.Struct({
   input: Json,
 }).pipe(withLegacyKeys({ version: "deployment" }));
 const errors = [
-  AppDataErrors,
+  ...AppDataErrors.members,
   OrganizationForbidden,
   AuthenticationUnavailable,
   Unauthorized,

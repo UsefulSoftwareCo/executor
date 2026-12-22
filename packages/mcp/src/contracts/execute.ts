@@ -260,15 +260,26 @@ export const ResumeInput = Schema.Struct({
   requestId: InteractionId,
   response: ElicitationResponse,
 });
+export const ResumeToolInput = Schema.Struct({
+  requestId: InteractionId,
+  response: Schema.optionalKey(
+    ElicitationResponse.annotate({
+      description:
+        "The user's answer. Always pass it, unless the pending result has an approvalUrl: the user answers there, so pass only requestId.",
+    }),
+  ),
+});
+export const resumeResponseMissing =
+  "resume needs response, the user's answer: {action: 'accept', content: {...}}, {action: 'decline'} or {action: 'cancel'}. Nothing was answered or run.";
 export const ExecutionResultMeta = { "anthropic/maxResultSizeChars": 500_000 };
 
 export const ResumeTool = McpTool.make("resume", {
   description:
     "Continue a paused execute program using its pending requestId and the user's MCP elicitation response: {action: 'accept', content: {...}}, {action: 'decline'}, or {action: 'cancel'}. Ask the user before approving. Return the user's form fields in content on accept. Returns the next pending interaction or the completed program result. An approved call that fails reports its own error. Unavailable carries a reason (answered, expired, ended, lost, malformed or not-found), what to do and the caller's open requests in pending; do not rerun the whole program because earlier calls may have completed. Busy means another resume is advancing this program; wait for that response. Results are not replayed.",
   dependencies: [HttpServerRequest.HttpServerRequest],
-  parameters: ResumeInput,
+  parameters: ResumeToolInput,
   success: McpExecutionResult,
-  failure: ElicitationResponseInvalid,
+  failure: Schema.Union([ElicitationResponseInvalid, ExecutionRejected]),
 })
   .annotate(McpTool.Meta, ExecutionResultMeta)
   .annotate(McpServer.ResultContent, executionResultContent);
@@ -423,6 +434,7 @@ export const SearchTool = McpTool.make("search", {
   success: SearchToolResult,
   failure: CatalogUnavailable,
 })
+  .annotate(McpTool.Strict, true)
   .annotate(McpTool.Readonly, true)
   .annotate(McpTool.Destructive, false);
 export const DescribeTool = McpTool.make("describe", {

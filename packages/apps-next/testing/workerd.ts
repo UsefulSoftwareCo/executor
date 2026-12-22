@@ -41,10 +41,13 @@ export interface RunningHost {
   readonly stop: () => Promise<void>;
 }
 
-export const startHost = async (appDir: string): Promise<RunningHost> => {
+export const startHost = async (
+  appDir: string,
+  options: { readonly privateNetwork?: boolean } = {},
+): Promise<RunningHost> => {
   const dir = mkdtempSync(path.join(tmpdir(), "apps-next-stateless-"));
   const port = await freePort();
-  const { config } = await prepare(dir, port, path.resolve(here, appDir));
+  const { config } = await prepare(dir, port, path.resolve(here, appDir), options.privateNetwork);
   let output = "";
   const child: ChildProcess = spawn(
     path.resolve(here, "../node_modules/.bin/workerd"),

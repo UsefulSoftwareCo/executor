@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a browser gets the empty 401 an assistant gets, it shows a broken page and the person thinks Executor is down."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Building each hop's headers from the first request does not follow the chain."
+}

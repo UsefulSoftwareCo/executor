@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/mcp-http.ts b/apps/hosted/server/src/implementation/mcp-http.ts
+--- a/apps/hosted/server/src/implementation/mcp-http.ts
++++ b/apps/hosted/server/src/implementation/mcp-http.ts
+@@ -662,7 +662,7 @@
+ });
+ 
+ const openedInBrowser = (request: HttpServerRequest.HttpServerRequest) =>
+-  request.method === "GET" &&
++  request.method === "HEAD" &&
+   request.headers.authorization === undefined &&
+   (request.headers.accept ?? "").includes("text/html");
+ 

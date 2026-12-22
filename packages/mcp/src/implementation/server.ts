@@ -23,12 +23,13 @@ import {
   BrowserMcpToolkit,
   type McpOptions,
 } from "../contracts/tools.ts";
-import type { BrowserExecutionResult } from "../contracts/browser-tools.ts";
+import { browserResumeHint, type BrowserExecutionResult } from "../contracts/browser-tools.ts";
 import type { BrowserApprovals, BrowserDelivery } from "../contracts/browser.ts";
 import {
   ExecutionRejected,
   type CallInput,
   type McpExecutionResult,
+  resumeResponseMissing,
 } from "../contracts/execute.ts";
 import { makeExecutions } from "./executions.ts";
 import { executeNative } from "./native-elicitation.ts";
@@ -46,7 +47,7 @@ import {
   surfaceSource,
   type SurfaceDispatch,
 } from "./surface-tools.ts";
-import { operationPath, surfaceApps, surfaceLimits } from "./tool-surface.ts";
+import { operationPath, routerPage, surfaceApps, surfaceLimits } from "./tool-surface.ts";
 
 interface RequestEntry {
   readonly method: string;
@@ -197,7 +198,7 @@ const withLink = (
   result.status === "approval-required" || result.status === "input-required"
     ? delivery
         .url({ sessionId, requestId: result.requestId })
-        .pipe(Effect.map((approvalUrl) => ({ ...result, approvalUrl })))
+        .pipe(Effect.map((approvalUrl) => ({ ...result, approvalUrl, next: browserResumeHint })))
     : Effect.succeed(result);
 
 export const makeMcp = (options: McpOptions) =>
@@ -322,7 +323,7 @@ export const makeMcp = (options: McpOptions) =>
             });
           const operation = input["operation"];
           if (operation === undefined || operation === null)
-            return search({ namespace: resolved.app.slug });
+            return Effect.flatMap(routerPage(resolved.app.slug, input), search);
           if (typeof operation !== "string" || operation === "")
             return Effect.fail(
               new ExecutionRejected({
@@ -454,9 +455,20 @@ export const makeMcp = (options: McpOptions) =>
                       call: callPlain,
                       search,
                       describe,
-                      resume: (input) =>
+                      resume: ({ requestId, response }) =>
                         caller.pipe(
-                          Effect.flatMap(({ id }) => executions.resume(id, options.backend, input)),
+                          Effect.flatMap(({ id }) =>
+                            Effect.gen(function* () {
+                              if (response === undefined)
+                                return yield* new ExecutionRejected({
+                                  message: resumeResponseMissing,
+                                });
+                              return yield* executions.resume(id, options.backend, {
+                                requestId,
+                                response,
+                              });
+                            }),
+                          ),
                           observeExecution("mcp.resume"),
                         ),
                       skills: skill,

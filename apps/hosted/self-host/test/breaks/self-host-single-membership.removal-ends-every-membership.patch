@@ -1,0 +1,19 @@
+diff --git a/apps/hosted/server/src/implementation/organization-auth.ts b/apps/hosted/server/src/implementation/organization-auth.ts
+index 70eae031a0..5b6463bd17 100644
+--- a/apps/hosted/server/src/implementation/organization-auth.ts
++++ b/apps/hosted/server/src/implementation/organization-auth.ts
+@@ -364,14 +364,6 @@ export const explicitOrganizationAuth = {
+             ? Option.map(Schema.decodeUnknownOption(RemovedMember)(returned), (r) => r.member)
+             : Schema.decodeUnknownOption(ChangedMember)(returned);
+           if (Option.isNone(member) || (!removed && mayInvite(member.value.role))) return;
+-          if (removed)
+-            await context.context.adapter.deleteMany({
+-              model: "member",
+-              where: [
+-                { field: "organizationId", value: member.value.organizationId },
+-                { field: "userId", value: member.value.userId },
+-              ],
+-            });
+           await context.context.adapter.updateMany({
+             model: "invitation",
+             where: [

@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/app-network.ts b/packages/sdk/src/implementation/app-network.ts
+--- a/packages/sdk/src/implementation/app-network.ts
++++ b/packages/sdk/src/implementation/app-network.ts
+@@ -157,7 +157,7 @@
+     }
+     if (holdsBody && !asGet && crosses) return response;
+     if (holdsBody && !asGet && replay === null) throw new Rejection("A request with a one-time body was redirected and cannot be sent again.");
+-    const kept = new Headers(apply(outgoingHeaders, request, []));
++    const kept = new Headers(init?.headers);
+     for (const name of [...apply(names, kept, [])]) {
+       const contents = name === "content-type" || name === "content-length";
+       const credentials = name === "authorization" || name === "cookie" || name === "proxy-authorization";

@@ -8,5 +8,9 @@ export default {
       title: "an approved authorization or device code is exchanged only for a current member",
       invariant: "hosted-approved-codes-need-membership",
     },
+    "refresh-for-current-members": {
+      title: "a connection is refreshed only for a current member",
+      invariant: "hosted-refresh-needs-membership",
+    },
   },
 } as const satisfies TestFile;

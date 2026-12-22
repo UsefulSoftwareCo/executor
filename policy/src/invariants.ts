@@ -1570,6 +1570,13 @@ export const invariants = {
       "fumadb-effect/sql",
     ],
   },
+  "repeated-cursor-stops-a-listing": {
+    file: "packages/utils/test/paging.test.ts",
+    rule: "A listing fails with PagingStalled at the first cursor it has already returned, however long the cycle, and a listing whose cursors are all different is never stopped, however long it is.",
+    whyNoSurface:
+      "The listings it guards read Executor's own storage and app catalogs, which never repeat a cursor unless they are broken, so no product request can produce one.",
+    imports: ["../src/paging.ts"],
+  },
   "destination-never-a-private-address": {
     file: "packages/utils/test/url-policy.test.ts",
     rule: "The destination check admits no spelling of a private, loopback, link-local, shared, benchmarking, multicast or reserved address (dotted, integer, hex, octal, short, IPv4-mapped, IPv4-compatible, NAT64, 6to4 or native IPv6) when loopback is disallowed, and nothing but loopback when only loopback is allowed.",
@@ -1967,6 +1974,24 @@ export const invariants = {
       "The listing is an input of the surface snapshot itself. The docs build writes those pages into content/ without tracking them, so a listing read from the disk alone would differ between a clean checkout and one that has built the docs, and no journey reads the snapshot.",
     imports: ["../src/implementation/surface/sites.ts"],
   },
+  "prepared-statements-send-what-hyperdrive-accepts": {
+    file: "apps/hosted/cloud/test/prepared-statement-wire.test.ts",
+    rule: "A Cloud database pool that prepares its statements names a statement only when its parameters hold at most 64 KB, sends a larger one unnamed, and never sends Close, even after a statement fails; with or without pipelined statement groups.",
+    whyNoSurface:
+      "Cloudflare Hyperdrive exists only in a deployed Cloud: it refuses Close and answers a named statement of a few megabytes with a second ParseComplete, which broke saving a large approval. A local host has no Hyperdrive, so only the messages sent can be checked.",
+    imports: [
+      "../src/implementation/sql-tracing.ts",
+      "../src/infrastructure/database.ts",
+      "../testing/recording-postgres.ts",
+    ],
+  },
+  "traced-statements-keep-their-text": {
+    file: "apps/hosted/cloud/test/sql-tracing.test.ts",
+    rule: "Where query plans are reused, SQL tracing sends a statement to Postgres with the same text in every trace; elsewhere each sampled statement carries its own trace comment.",
+    whyNoSurface:
+      "Answers are the same either way. Text that differs per trace makes the connection poolers prepare, and Postgres plan, every statement again, which only the database's CPU shows.",
+    imports: ["../src/implementation/sql-tracing.ts", "fumadb-effect/pglite"],
+  },
   "cache-prefetch-session-linearizable": {
     file: "packages/sdk/test/cache-prefetch.test.ts",
     rule: "A cache prefetch session serves matching multi-key reads and fresh non-refresh acquires from its prefetched snapshot, invalidates keys on misses, expiry or refresh, clears the snapshot on any mutating cache command, ignores snapshots from another namespace, and emits one bounded ordered hint only when observed keys differ from the prefetched set.",
@@ -1987,6 +2012,55 @@ export const invariants = {
       "../src/implementation/tool-search.ts",
       "fumadb-effect/pglite",
     ],
+  },
+  "plain-credential-stays-with-its-origin": {
+    file: "packages/sdk/test/app-fetch-redirects.test.ts",
+    rule: "A credential an app holds as its plain value stays with the origin it was configured for. At another origin a redirected fetch keeps a fixed list of headers and no body; a redirect that needs the body there is returned to the app.",
+    whyNoSurface:
+      "A journey can redirect one request, but not cover every status, header name and body, and an app sees only the final answer.",
+    imports: ["../src/implementation/app-network.ts"],
+  },
+  "plain-credential-stays-with-its-origin-in-addresses": {
+    file: "packages/sdk/test/app-fetch-redirects.test.ts",
+    rule: "The same holds for a credential in the query, path or userinfo of a redirect's address. The error names the address without it.",
+    whyNoSurface:
+      "A journey can redirect one request, but not cover every form of an address, and an app sees only the final answer.",
+    imports: ["../src/implementation/app-network.ts"],
+  },
+  "plain-credential-stays-with-its-origin-across-chains": {
+    file: "packages/sdk/test/app-fetch-redirects.test.ts",
+    rule: "The same holds across a chain of redirects. Userinfo in a redirect is not used.",
+    whyNoSurface:
+      "A journey can redirect one request, but not cover every form of an address, and an app sees only the final answer.",
+    imports: ["../src/implementation/app-network.ts"],
+  },
+  "proxied-credential-stays-with-declared-hosts": {
+    file: "packages/sdk/test/proxied-redirects.test.ts",
+    rule: "A credential the proxy placed stays with the hosts its provider declares, also in the address of a redirect, which the proxy then answers with a refusal.",
+    whyNoSurface:
+      "A journey can redirect one request, but not cover every form of an address, and an app sees only the final answer.",
+    imports: ["../src/implementation/credential-handles.ts"],
+  },
+  "proxied-redirect-passes-unchanged": {
+    file: "packages/sdk/test/proxied-redirects.test.ts",
+    rule: "Any other redirect reaches the app unchanged, including one to a signed address on another host.",
+    whyNoSurface:
+      "A journey can redirect one request, but not cover every form of an address, and an app sees only the final answer.",
+    imports: ["../src/implementation/credential-handles.ts"],
+  },
+  "same-origin-redirect-keeps-the-request": {
+    file: "packages/sdk/test/app-fetch-redirects.test.ts",
+    rule: "For the same app, a 307 or 308 within the origin, or to the https form of the same host, keeps the method, custom headers and body.",
+    whyNoSurface:
+      "A journey can redirect one request, but not cover every status, header name and body, and an app sees only the final answer.",
+    imports: ["../src/implementation/app-network.ts"],
+  },
+  "handles-keep-platform-redirects": {
+    file: "packages/sdk/test/app-fetch-redirects.test.ts",
+    rule: "An app that holds only credential handles uses the platform's own redirects. A header that carries a handle is kept on a redirect to another origin, because the proxy checks its host on every request.",
+    whyNoSurface:
+      "A journey can redirect one request, but not cover every status, header name and body, and an app sees only the final answer.",
+    imports: ["../src/implementation/app-network.ts"],
   },
   "listing-icon-inputs-ignore-only-listing-words": {
     file: "packages/sdk/test/listing-icon-inputs.test.ts",
@@ -2058,6 +2132,13 @@ export const invariants = {
       "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
   },
+  "mcp-router-pages-end": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "A router call without an operation accepts the previous page's next object as its input or as the whole call, and following next from it through the router or search reads each of the app's tools exactly once and then ends, for every tool count and page size; any other input without an operation is refused with an error that says where next goes, and search refuses keys it does not know.",
+    whyNoSurface:
+      "The full product of tool counts, page sizes and misplaced cursors cannot be sampled by a few journey requests, and the shipped hosts have no apps to route a router call to.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
   "mcp-tool-surface-calls-without-session": {
     file: "packages/mcp/test/tool-surface.test.ts",
     rule: "A sessionless MCP 2026-07-28 tools/call to an optimized or per-app router operation, or to an all-tools direct tool, runs the tool with the client's own Mcp-Name header, which names the tool it called; an Mcp-Name header that named a different tool than the request body is still rejected with HeaderMismatch (-32020).",
@@ -2070,6 +2151,13 @@ export const invariants = {
     rule: "A per-app router operation or all-tools direct tool that needs approval follows the connection's approval mode exactly as the generic call tool does: automatic mode treats the client's call as the approval and completes it at once, browser mode returns approval-required with the approval link for that session and request and completes on resume once the link is answered, and native mode treats the client's call as the approval and asks the client for a tool's input through one elicitation request on the call's own stream, completing when it accepts.",
     whyNoSurface:
       "The shipped hosts have no apps whose tools need approval to route a router or direct tool call to, and journeys cannot answer a native elicitation mid-call.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-resume-listing-fits-every-mode": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "The resume tool lists only requestId as required in the automatic, model and browser approval modes, so a client that keeps one mode's listing can resume in another. In browser mode a response sent with resume never answers the request: it stays pending until its approval link is answered, and that answer decides it. In model mode a resume without a response fails with what to pass and leaves the request waiting for one.",
+    whyNoSurface:
+      "Real clients read the listing again when they connect, and a journey's client cannot keep the listing of another approval mode.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
   },
   "mcp-tool-surface-reads-bounded": {
@@ -2465,7 +2553,26 @@ export const invariants = {
     file: "apps/hosted/server/test/approved-codes.test.ts",
     rule: "An approved authorization or device code is exchanged only for a current member of the organization.",
     whyNoSurface: "The test reads the stored token rows, which no surface shows.",
-    imports: ["node:crypto", "../testing/auth-host.ts"],
+    imports: ["../testing/agent-sign-in.ts", "../testing/auth-host.ts"],
+  },
+  "hosted-refresh-needs-membership": {
+    file: "apps/hosted/server/test/approved-codes.test.ts",
+    rule: "A connection's token is refreshed only for a current member of the organization.",
+    whyNoSurface: "The test reads the stored token rows, which no surface shows.",
+    imports: ["../testing/agent-sign-in.ts", "../testing/auth-host.ts"],
+  },
+  "one-membership-per-person": {
+    file: "apps/hosted/self-host/test/single-membership.test.ts",
+    rule: "A person has one membership in an organization, however many invitations they accept.",
+    whyNoSurface:
+      "The test counts stored memberships and accepts invitations at the same moment, which no surface shows.",
+    imports: ["../testing/database-host.ts"],
+  },
+  "removal-ends-every-membership": {
+    file: "apps/hosted/self-host/test/single-membership.test.ts",
+    rule: "Removing a person ends every membership they hold in the organization.",
+    whyNoSurface: "The test prepares stored rows that a surface cannot create.",
+    imports: ["../testing/database-host.ts"],
   },
   "hosted-app-browser-origins": {
     file: "apps/hosted/server/test/app-browser-session.test.ts",
