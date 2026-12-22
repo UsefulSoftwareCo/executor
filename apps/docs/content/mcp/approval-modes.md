@@ -21,7 +21,7 @@ You'll know it worked when triggering a tool with an approval rule behaves accor
 | --- | --- | --- | --- |
 | `automatic` | **Automatic** | Executor accepts app approval requests without a separate Executor prompt. A client may ask for its own permission first, though Executor cannot verify a client confirmation happened. Explicit denials still block execution, and tool input requests still go through the agent. | Yes |
 | `model` | **Through your agent** | Accepts the decision from the client: your agent displays the request and calls `resume({ requestId, response: { action, content? } })`. | Yes |
-| `browser` | **In your browser** | Requires the credential owner's hosted browser session (or a paired Local browser) to open `approvalUrl` (**Review tool request** or **Input requested**) and choose **Approve** / **Submit**, **Decline**, or **Cancel**. Your agent then calls `resume({ requestId })` in the originating MCP session. | Yes |
+| `browser` | **In your browser** | Requires the credential owner's hosted browser session (or a paired Local browser) to open `approvalUrl` (**Review tool request** or **Input requested**) and choose **Approve** / **Submit**, **Decline**, or **Cancel**. Your agent then calls `resume({ requestId })` in the originating MCP session. A `response` sent with it is ignored. | Yes |
 | `native` | **In your client** | Native `execute` sends approval and input forms to the client via MCP form elicitation while the request stays open. Native `call` uses the client-approved path, advertises potentially destructive and open-world hints, and skips a second Executor approval prompt. Client confirmation behavior depends on the client, and Executor cannot verify a client confirmation happened. | No |
 
 Use `browser` mode when you want approvals recorded through a signed-in browser session rather than accepted from the agent's `resume` request—having `approvalUrl` alone is not enough without that browser session.
@@ -103,7 +103,7 @@ If the user declines or cancels through the agent, pass `--action decline` or `-
 
 - **15-minute approval window:** MCP approval requests expire after 15 minutes (`900,000` ms). An expired request cannot continue; check what earlier calls did before deciding whether to run a new call.
 - **Saved-call and version check:** Approval applies to the saved call, including its retained version, arguments, and selected accounts. A paused call can resume on its saved, retained version even after a new active version is deployed. Executor rechecks the saved invocation and applicable access before continuing; if Executor cannot confirm the invocation or access changed, inspect the error before deciding whether to start a new call.
-- **`native` mode client requirement:** `native` mode requires an MCP client that supports MCP form elicitation. Clients without form elicitation should use `browser`, `model`, or `automatic`.
+- **`native` mode client requirement:** `native` mode requires an MCP client that supports MCP form elicitation. It serves MCP protocol versions `2025-11-25` and `2025-06-18` only, so a client that connects only with `2026-07-28` cannot use it. Clients without form elicitation or one of those versions should use `browser`, `model`, or `automatic`.
 - **Input requests in `automatic` mode:** `automatic` accepts app approval requests without a separate Executor prompt, while explicit app denials still block execution and tool input requests still go through the agent.
 - **No approval memory:** Executor does not yet remember past approvals across separate calls.
 

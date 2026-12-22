@@ -13,10 +13,21 @@ import {
 } from "./execute.ts";
 import { ElicitationResponseInvalid, InteractionId, ToolInputPending } from "./interactions.ts";
 
+export const browserResumeHint =
+  "Show the user approvalUrl, then call resume with this requestId; it waits briefly, so call it again while the request is still pending. Only the answer given at approvalUrl counts. If your resume tool requires response, pass {action: 'cancel'}: it is ignored here.";
+
 export const BrowserExecutionResult = Schema.Union([
   ExecutionOutcome,
-  Schema.Struct({ ...ToolPending.fields, approvalUrl: Schema.String }),
-  Schema.Struct({ ...ToolInputPending.fields, approvalUrl: Schema.String }),
+  Schema.Struct({
+    ...ToolPending.fields,
+    approvalUrl: Schema.String,
+    next: Schema.optionalKey(Schema.String),
+  }),
+  Schema.Struct({
+    ...ToolInputPending.fields,
+    approvalUrl: Schema.String,
+    next: Schema.optionalKey(Schema.String),
+  }),
 ]);
 export type BrowserExecutionResult = typeof BrowserExecutionResult.Type;
 

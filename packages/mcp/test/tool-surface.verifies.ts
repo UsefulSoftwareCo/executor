@@ -39,6 +39,11 @@ export default {
         "a router operation or direct tool that needs approval completes at once in automatic mode, pauses with an approval link that resumes once answered in browser mode, and in native mode completes on the client's approval and asks the client for input through elicitation",
       invariant: "mcp-tool-surface-approvals-follow-mode",
     },
+    "resume-listing-fits-every-mode": {
+      title:
+        "a client that keeps the resume tool listed in one approval mode can use it in another: response is listed as optional, browser mode ignores one and waits for the browser's answer, and model mode refuses its absence and keeps the request waiting",
+      invariant: "mcp-resume-listing-fits-every-mode",
+    },
     "surface-reads-bounded": {
       title:
         "initialize, tools/list and tools/call read the backend no more often for a fixed grant in every mode and client than the surface did before it moved onto effect's tool source",

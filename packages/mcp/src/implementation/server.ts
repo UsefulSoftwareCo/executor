@@ -23,12 +23,13 @@ import {
   BrowserMcpToolkit,
   type McpOptions,
 } from "../contracts/tools.ts";
-import type { BrowserExecutionResult } from "../contracts/browser-tools.ts";
+import { browserResumeHint, type BrowserExecutionResult } from "../contracts/browser-tools.ts";
 import type { BrowserApprovals, BrowserDelivery } from "../contracts/browser.ts";
 import {
   ExecutionRejected,
   type CallInput,
   type McpExecutionResult,
+  resumeResponseMissing,
 } from "../contracts/execute.ts";
 import { makeExecutions } from "./executions.ts";
 import { executeNative } from "./native-elicitation.ts";
@@ -197,7 +198,7 @@ const withLink = (
   result.status === "approval-required" || result.status === "input-required"
     ? delivery
         .url({ sessionId, requestId: result.requestId })
-        .pipe(Effect.map((approvalUrl) => ({ ...result, approvalUrl })))
+        .pipe(Effect.map((approvalUrl) => ({ ...result, approvalUrl, next: browserResumeHint })))
     : Effect.succeed(result);
 
 export const makeMcp = (options: McpOptions) =>
@@ -454,9 +455,20 @@ export const makeMcp = (options: McpOptions) =>
                       call: callPlain,
                       search,
                       describe,
-                      resume: (input) =>
+                      resume: ({ requestId, response }) =>
                         caller.pipe(
-                          Effect.flatMap(({ id }) => executions.resume(id, options.backend, input)),
+                          Effect.flatMap(({ id }) =>
+                            Effect.gen(function* () {
+                              if (response === undefined)
+                                return yield* new ExecutionRejected({
+                                  message: resumeResponseMissing,
+                                });
+                              return yield* executions.resume(id, options.backend, {
+                                requestId,
+                                response,
+                              });
+                            }),
+                          ),
                           observeExecution("mcp.resume"),
                         ),
                       skills: skill,

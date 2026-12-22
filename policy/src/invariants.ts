@@ -2153,6 +2153,13 @@ export const invariants = {
       "The shipped hosts have no apps whose tools need approval to route a router or direct tool call to, and journeys cannot answer a native elicitation mid-call.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
   },
+  "mcp-resume-listing-fits-every-mode": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "The resume tool lists only requestId as required in the automatic, model and browser approval modes, so a client that keeps one mode's listing can resume in another. In browser mode a response sent with resume never answers the request: it stays pending until its approval link is answered, and that answer decides it. In model mode a resume without a response fails with what to pass and leaves the request waiting for one.",
+    whyNoSurface:
+      "Real clients read the listing again when they connect, and a journey's client cannot keep the listing of another approval mode.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
   "mcp-tool-surface-reads-bounded": {
     file: "packages/mcp/test/tool-surface.test.ts",
     rule: "For a fixed grant, in legacy, optimized, per-app and all-tools modes and for both an ordinary client and executor-cli, an initialize, a first tools/list page, a tools/call to a surfaced router or direct tool, a tools/call to search and a tools/call to an unknown name each call every backend method no more often than the request-rewriting surface did before the surface moved onto effect's request-scoped tool source.",
