@@ -65,8 +65,8 @@
     "why": "Removed in-worker Better Auth, Kysely, @better-auth/api-key, and better-auth/api from mcp-server by delegating browser-grant checks to Api RPC"
   },
   "mcp-server-apps": {
-    "bytes": 2780759,
-    "staticBytes": 2642683,
-    "why": "About 49 KB from changes merged since the last record, then 0.7 KB for listing one app's tools without the ranked search query, the Cloud statement that uses the most Postgres CPU"
+    "bytes": 2730896,
+    "staticBytes": 2592287,
+    "why": "Removed in-worker Better Auth, Kysely, @better-auth/api-key, and better-auth/api from mcp-server-apps by delegating browser-grant checks to Api RPC"
   }
 }

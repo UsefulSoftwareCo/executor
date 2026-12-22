@@ -84,12 +84,6 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
     sql`(${scope.readOnly ? sql`s.read_only` : sql`false`} or ${
       scope.names.length === 0 ? sql`false` : sql`s.name in ${sql.in(scope.names)}`
     })`;
-  const allowed = (target: RankedTarget) => [
-    ...target.scopes.map(inScope),
-    ...(target.below === undefined
-      ? []
-      : [sql`(s.name = ${target.below} or starts_with(s.name, ${`${target.below}.`}))`]),
-  ];
   const targets = (input: ReadonlyArray<RankedTarget>) => ({
     values: sql.csv(
       input.map(
@@ -98,42 +92,17 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
       ),
     ),
     permitted: sql.or(
-      input.map((target, index) => sql.and([sql`t.ordinal = ${index}`, ...allowed(target)])),
+      input.map((target, index) =>
+        sql.and([
+          sql`t.ordinal = ${index}`,
+          ...target.scopes.map(inScope),
+          ...(target.below === undefined
+            ? []
+            : [sql`(s.name = ${target.below} or starts_with(s.name, ${`${target.below}.`}))`]),
+        ]),
+      ),
     ),
   });
-  const shownPage = sql`coalesce((select json_agg(json_build_object(
-        'target', shown.target, 'ordinals', to_json(shown.ordinals),
-        'listing', shown.listing, 'tool', shown.tool,
-        'router', (select router from json_array_elements(shown.routers) as r(router)
-          where router->>'path' = shown.tool->>'router' limit 1))
-      order by shown.rank) from shown), '[]'::json) as items,
-    coalesce((select json_agg(json_build_array(d.listing, d.position, d.definition))
-      from executor_tool_search_definitions d
-      where d.id in (
-        select shown.listing || ':' || p.position
-        from shown, json_array_elements_text(shown.definitions) as p(position))),
-      '[]'::json) as definitions`;
-  const listUnranked = (
-    target: RankedTarget,
-    input: { readonly offset: number; readonly limit: number },
-  ) =>
-    sql`with present as materialized (
-        select listing, routers from executor_tool_search_listings
-        where listing = ${target.listing} and app = ${target.app} and target = ${target.target}),
-      merged as materialized (
-        select min(s.id) as id, s.name from executor_tool_search s
-        where ${sql.and([sql`s.listing = (select listing from present)`, ...allowed(target)])}
-        group by s.name, s.signature),
-      page as (
-        select id, row_number() over (order by name collate "C", id) as rank from merged
-        order by name collate "C", id offset ${input.offset} limit ${input.limit}),
-      shown as (
-        select page.rank, 0 as target, array[0] as ordinals, s.listing, s.tool, s.definitions,
-          present.routers
-        from page join executor_tool_search s on s.id = page.id cross join present)
-      select (select count(*) from merged)::int as total,
-        case when exists (select 1 from present) then '[]'::json else '[0]'::json end as missing,
-        ${shownPage}`;
   const insertBatched = <A, R extends Record<string, unknown>>(
     items: ReadonlyArray<A>,
     encode: (item: A, index: number) => { readonly row: R; readonly chars: number },
@@ -331,15 +300,8 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
       readonly limit: number;
     }) =>
       Effect.gen(function* () {
-        const [first] = input.targets;
-        if (first === undefined)
+        if (input.targets.length === 0)
           return { total: 0, missing: [], items: [], definitions: [] } satisfies RankedPage;
-        if (input.targets.length === 1 && input.terms.length === 0) {
-          const [page] = yield* listUnranked(first, input).pipe(
-            Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Ranked))),
-          );
-          return page ?? { total: 0, missing: [], items: [], definitions: [] };
-        }
         const { values, permitted } = targets(input.targets);
         const terms = input.terms.join(" ");
         const listings = [...new Set(input.targets.map((target) => target.listing))];
@@ -419,7 +381,20 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
             coalesce((select json_agg(t.ordinal order by t.ordinal) from t
               where not exists (select 1 from present where present.ordinal = t.ordinal)),
               '[]'::json) as missing,
-            ${shownPage}`.pipe(Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Ranked))));
+            coalesce((select json_agg(json_build_object(
+                'target', shown.target, 'ordinals', to_json(shown.ordinals),
+                'listing', shown.listing, 'tool', shown.tool,
+                'router', (select router from json_array_elements(shown.routers) as r(router)
+                  where router->>'path' = shown.tool->>'router' limit 1))
+              order by shown.rank) from shown), '[]'::json) as items,
+            coalesce((select json_agg(json_build_array(d.listing, d.position, d.definition))
+              from executor_tool_search_definitions d
+              where d.id in (
+                select shown.listing || ':' || p.position
+                from shown, json_array_elements_text(shown.definitions) as p(position))),
+              '[]'::json) as definitions`.pipe(
+            Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Ranked))),
+          );
         return page ?? { total: 0, missing: [], items: [], definitions: [] };
       }).pipe(failed),
   };

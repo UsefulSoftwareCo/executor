@@ -1974,20 +1974,6 @@ export const invariants = {
       "Cache prefetching is an internal host optimization invisible on product surfaces when correct; stale-read invalidation and hint bounding across arbitrary command sequences can only be asserted directly on the prefetch session.",
     imports: ["../src/contracts/cache-prefetch.ts"],
   },
-  "one-target-tool-listing-matches-ranked-search": {
-    file: "packages/sdk/test/tool-listing-page.test.ts",
-    rule: "Listing one target's tools without search words returns the same items, order, remaining count and missing targets as the ranked search over the same target, within its scopes and router.",
-    whyNoSurface:
-      "The two queries answer alike by design, so no surface shows which one ran; the listing exists to cost the shared Postgres less, which a response cannot show.",
-    imports: [
-      "../src/contracts/shared.ts",
-      "../src/contracts/tools.ts",
-      "../src/implementation/host-crypto.ts",
-      "../src/implementation/storage.ts",
-      "../src/implementation/tool-search.ts",
-      "fumadb-effect/pglite",
-    ],
-  },
   "listing-icon-inputs-ignore-only-listing-words": {
     file: "packages/sdk/test/listing-icon-inputs.test.ts",
     rule: "A listing takes another build's icon only when that build's code is the published code apart from the listing's own words: two sources compare the same when they differ only in the root README.md, package.json's name, description or executor.title, package.json key order, or ui/public/ files, which builds never load; any other code file, any other package.json field and any other field of its executor block make them differ.",
