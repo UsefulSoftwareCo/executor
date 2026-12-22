@@ -5,9 +5,9 @@
     "why": "Signed packages: redirect-checked DID fetches, organization liveness and purge, owner-serialized package writes, app-bound publishing and private bundle URLs"
   },
   "api-apps": {
-    "bytes": 5815893,
-    "staticBytes": 4273655,
-    "why": "Apps V2 twin of the API Worker, serving the organisations named for new-format apps"
+    "bytes": 5819491,
+    "staticBytes": 4325630,
+    "why": "Adds browser apps: the viewer route, account erasure and watcher renewal (about 6 KB static, the relay loads on demand). The other 46 KB of growth was already on v2 since the last record."
   },
   "app-cards": {
     "bytes": 713080,
