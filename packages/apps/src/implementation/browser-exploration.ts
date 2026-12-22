@@ -95,47 +95,6 @@ const Explore = Schema.Struct({
   ),
 });
 type Explore = typeof Explore.Type;
-const endpoint = {
-  method: Schema.Literals(["GET", "POST"]),
-  path: Schema.String.check(
-    Schema.isPattern(
-      /^\/(?:api\/)?(?:v\d{1,2}\/)?(?:search|lookup|suggest|suggestions|results|items|products|list)$/u,
-    ),
-  ),
-};
-const sample = {
-  ...endpoint,
-  fields: Schema.Array(
-    Schema.Literals([
-      "count",
-      "total",
-      "page",
-      "limit",
-      "offset",
-      "price",
-      "amount",
-      "currency",
-      "available",
-      "active",
-      "status",
-      "sort",
-      "quantity",
-      "success",
-      "hasMore",
-      "size",
-    ]),
-  ).check(Schema.isMinLength(1), Schema.isMaxLength(6)),
-};
-const NetworkInput = Schema.Struct({
-  ...Explore.fields,
-  inspection: Schema.optionalKey(
-    Schema.Union([
-      Schema.Struct({ ...endpoint, level: Schema.Literal("schema") }),
-      Schema.Struct({ ...sample, level: Schema.Literal("content"), ticket: Schema.NonEmptyString }),
-    ]),
-  ),
-});
-
 const browserFailure = (error: unknown) =>
   typeof error === "object" && error !== null && "_tag" in error && error._tag === "BrowserError";
 
@@ -150,8 +109,7 @@ const browserFailure = (error: unknown) =>
  * scroll, press, select, hover), read one observation and close the tab. `observe` combines a snapshot, WebMCP discovery and network metadata in one run. Every tool is a mutation
  * that always asks a person, who sees the profile and steps. Fill refuses password, one-time code,
  * payment and hidden fields. WebMCP tools are listed, never called.
- * Network matches are tentative. The optional schema mode returns types. For content,
- * requestInspection asks for a single viewer decision before network can use the ticket.
+ * Network matches are tentative.
  */
 export const browserExplorationRouter = <Slot extends string = "browser">(
   browser: Browser,
@@ -159,7 +117,6 @@ export const browserExplorationRouter = <Slot extends string = "browser">(
 ) => {
   type Context = SiteContext<Slot>;
   const { url } = browser;
-  const start = new URL(url);
   const input = wrap(Explore, false);
 
   const explore = async <T extends object>(
@@ -167,7 +124,6 @@ export const browserExplorationRouter = <Slot extends string = "browser">(
     { profileId, steps = [] }: Explore,
     observe: (page: ManagedBrowserPage) => Promise<T>,
     observeNetwork?: true,
-    inspection?: (typeof NetworkInput.Type)["inspection"],
   ) => {
     const account = context.app.accounts[slot].find((profile) => profile.id === profileId);
     if (account === undefined) throw new BrowserExplorationError({ reason: "profile" });
@@ -178,14 +134,6 @@ export const browserExplorationRouter = <Slot extends string = "browser">(
           account,
           signal: context.signal,
           ...(observeNetwork ? { observeNetwork } : {}),
-          ...(inspection
-            ? {
-                inspection: {
-                  ...inspection,
-                  ...("fields" in inspection ? { fields: [...inspection.fields] } : {}),
-                },
-              }
-            : {}),
         },
         url,
         async (page) => {
@@ -258,32 +206,11 @@ export const browserExplorationRouter = <Slot extends string = "browser">(
         const { mimeType, base64, width, height } = await page.screenshot();
         return { image: { type: "image" as const, mimeType, data: base64 }, width, height };
       }),
-      requestInspection: mutation(
-        {
-          title: "Request permission to inspect JSON",
-          description: `Ask the person to review one sample on ${start.origin} in Open browser for this profile. No steps run. Use the ticket within two minutes of this request.`,
-          input: wrap(Schema.Struct({ profileId: Explore.fields.profileId, ...sample }), false),
-          approval: always(),
-        },
-        async (context: Context, { profileId, fields, method, path }) => {
-          const account = context.app.accounts[slot].find((profile) => profile.id === profileId);
-          if (!account) throw new BrowserExplorationError({ reason: "profile" });
-          return browser.requestInspection({ account, signal: context.signal }, url, {
-            method,
-            path,
-            fields: [...fields],
-          });
-        },
-      ),
-      network: mutation(
-        {
-          title: "Explore page requests",
-          description: `Open ${url}, perform the listed live steps and observe same-origin requests. Default metadata includes tentative one-based step matches. Schema shows JSON types. Content exposes selected request and response fields once after profile review.`,
-          input: wrap(NetworkInput, false),
-          approval: always(),
-        },
-        (context: Context, request: typeof NetworkInput.Type) =>
-          explore(context, request, (page) => page.network.list(), true, request.inspection),
+      network: tool(
+        "Explore page requests",
+        "same-origin request metadata with tentative one-based step matches",
+        (page) => page.network.list(),
+        true,
       ),
       webmcp: tool("Explore page WebMCP tools", "the WebMCP tools the page registers", (page) =>
         page.webmcp.list(),

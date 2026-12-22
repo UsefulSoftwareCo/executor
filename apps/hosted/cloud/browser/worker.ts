@@ -5,7 +5,6 @@ import { Schema } from "effect";
 import {
   Erasure,
   Tenant,
-  validateTenant,
   profileGrant,
   declaredGrant,
   allowsOrigin,
@@ -70,35 +69,17 @@ const equal = async (a: string, b: string) => {
   for (let i = 0; i < x.length; i++) diff |= x.charCodeAt(i) ^ y.charCodeAt(i);
   return diff === 0;
 };
-const tenants = (env: Environment) => {
-  if (!env.BROWSER_TENANTS) return [];
-  const values = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.NonEmptyArray(Tenant)))(
-    env.BROWSER_TENANTS,
-  ).map(validateTenant);
-  const apps = new Map<string, string>();
-  const owners = new Set<string>();
-  for (const tenant of values) {
-    if (owners.has(tenant.organization)) throw new Error("Duplicate organization");
-    owners.add(tenant.organization);
-    for (const { app } of tenant.grants) {
-      if (apps.has(app) && apps.get(app) !== tenant.organization) throw new Error("Ambiguous app");
-      apps.set(app, tenant.organization);
-    }
-  }
-  return values;
-};
-const organizationTenant = async (env: Environment, org: string) => {
+const tenants = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Tenant)));
+const organizationTenant = async (env: Environment, org: string): Promise<Tenant | undefined> => {
   if (!/^[a-zA-Z0-9_-]{1,128}$/u.test(org)) return undefined;
   if (!env.BROWSER_SNAPSHOT_KEY || !/^[a-f0-9]{64}$/u.test(env.BROWSER_SNAPSHOT_KEY))
     return undefined;
-  const existing = tenants(env).find((t) => t.organization === org);
-  if (existing) return existing;
-  return {
-    organization: org,
-    snapshotKey: await derive(env.BROWSER_SNAPSHOT_KEY, "browser:" + org),
-    grants: [],
-    automatic: true,
-  } satisfies Tenant;
+  return (
+    tenants(env.BROWSER_TENANTS ?? "[]").find((t) => t.organization === org) ?? {
+      organization: org,
+      snapshotKey: await derive(env.BROWSER_SNAPSHOT_KEY, "browser:" + org),
+    }
+  );
 };
 const refused = (status = 403) => new Response(null, { status });
 const route = async (request: Request, env: Environment, storageOwner?: string) => {
@@ -160,74 +141,42 @@ const route = async (request: Request, env: Environment, storageOwner?: string) 
   )
     return refused();
   const app = request.headers.get("x-executor-app-id");
-  const profile = request.headers.get("x-executor-browser-profile") ?? undefined;
-  if (!app) return refused();
+  const profile = request.headers.get("x-executor-browser-profile");
   const site = request.headers.get("x-executor-browser-site");
   const org = request.headers.get("x-executor-organization");
+  const tenant = org && (await organizationTenant(env, org));
+  if (!app || !profile || site === null || !tenant) return refused();
+  let grant: Grant | undefined;
+  try {
+    grant = profileGrant(declaredGrant(tenant, app, site), profile);
+  } catch {
+    return refused();
+  }
+  if (!grant || allowsOrigin(grant.origins, env.BROWSER_ORIGIN)) return refused();
   const headers = new Headers({
     "content-type": "application/json",
     "x-executor-app-id": app,
+    "x-executor-browser-profile": profile,
+    "x-executor-browser-site": site,
+    "x-executor-organization": org,
   });
-  if (profile) headers.set("x-executor-browser-profile", profile);
-  let grant: Grant | undefined;
-  if (site !== null) {
-    if (!org) return refused();
-    const tenant = await organizationTenant(env, org);
-    if (!tenant) return refused();
-    try {
-      grant = declaredGrant(tenant, app, site);
-    } catch {
-      return refused();
-    }
-    if (allowsOrigin(grant.origins, env.BROWSER_ORIGIN)) return refused();
-    headers.set("x-executor-browser-site", site);
-  }
   if (url.pathname === "/viewer") {
-    const user = request.headers.get("x-executor-viewer-user");
     const action = request.headers.get("x-executor-viewer-action");
     const owner = request.headers.get("x-executor-viewer-owner");
     if (
-      !org ||
-      !user ||
       !owner ||
       !/^[a-f0-9]{64}$/u.test(owner) ||
       !action ||
       !["open", "frame", "input", "stream", "signal", "close"].includes(action)
     )
       return refused();
-    grant ??= tenants(env)
-      .find((t) => t.organization === org)
-      ?.grants.find((g) => g.app === app && (g.sharedProfiles || g.viewerUser === user) && g.url);
-    if (!grant) return refused(404);
-    if (grant.expiresAt <= Date.now()) return refused(410);
-    if (!profileGrant(grant, profile)) return refused(grant.declared ? 403 : 404);
-    headers.set("x-executor-viewer-user", user);
     headers.set("x-executor-viewer-action", action);
     headers.set("x-executor-viewer-owner", owner);
-    headers.set("x-executor-organization", org);
     return env.BROWSERS.getByName(org).fetch(new Request(request, { headers }));
   }
   if (!token) return refused();
-  let organization = org;
-  if (grant) {
-    if (!profileGrant(grant, profile)) return refused();
-  } else {
-    const tokenHash = await hash(token);
-    organization =
-      tenants(env).find((t) =>
-        t.grants.some(
-          (g) =>
-            g.app === app &&
-            (g.sharedProfiles || g.tokenHash === tokenHash) &&
-            profileGrant(g, profile) &&
-            g.expiresAt > Date.now(),
-        ),
-      )?.organization ?? null;
-  }
-  if (!organization) return refused();
   headers.set("authorization", "Bearer " + token);
-  headers.set("x-executor-organization", organization);
-  return env.BROWSERS.getByName(organization).fetch(new Request(request, { headers }));
+  return env.BROWSERS.getByName(org).fetch(new Request(request, { headers }));
 };
 
 export default {
@@ -246,8 +195,6 @@ export class BrowserEgress extends WorkerEntrypoint<Environment> {
       this.ctx.props,
     );
     const org = props.organization;
-    const tenant = await organizationTenant(this.env, org);
-    if (!tenant) return refused();
     const url = new URL(request.url);
     if (url.origin === this.env.BROWSER_ORIGIN) {
       if (
@@ -291,15 +238,10 @@ export class BrowserEgress extends WorkerEntrypoint<Environment> {
     }
     const upgrade = request.headers.get("upgrade");
     if (upgrade !== null && upgrade.toLowerCase() !== "websocket") return refused();
-    if (
-      !tenant.grants.some((g) => g.expiresAt > Date.now() && allowsOrigin(g.origins, url.origin))
-    ) {
-      if (!tenant.automatic) return refused();
-      const check = await this.env.BROWSERS.getByName(org).fetch("https://internal/egress", {
-        headers: { origin: url.origin },
-      });
-      if (check.status !== 204) return refused();
-    }
+    const check = await this.env.BROWSERS.getByName(org).fetch("https://internal/egress", {
+      headers: { origin: url.origin },
+    });
+    if (check.status !== 204) return refused();
     return fetch(new Request(request, { redirect: "manual" }));
   }
 }
@@ -356,15 +298,13 @@ export class OrganizationBrowser {
       }
       return refused(204);
     }
-    const site = request.headers.get("x-executor-browser-site");
-    if (site) {
-      const grant = declaredGrant(tenant, request.headers.get("x-executor-app-id") ?? "", site);
-      for (const [key, value] of this.sites)
-        if (value.expiresAt <= Date.now()) this.sites.delete(key);
-      const siteKey = JSON.stringify([grant.app, site]);
-      if (this.sites.size >= 256 && !this.sites.has(siteKey)) return refused(429);
-      this.sites.set(siteKey, grant);
-    }
+    const site = request.headers.get("x-executor-browser-site") ?? "";
+    const grant = declaredGrant(tenant, request.headers.get("x-executor-app-id") ?? "", site);
+    for (const [key, value] of this.sites)
+      if (value.expiresAt <= Date.now()) this.sites.delete(key);
+    const siteKey = JSON.stringify([grant.app, site]);
+    if (this.sites.size >= 256 && !this.sites.has(siteKey)) return refused(429);
+    this.sites.set(siteKey, grant);
     const { container, storage } = this.state;
     const secret = await derive(this.env.BROWSER_SNAPSHOT_KEY, "relay:" + org);
     const config = JSON.stringify(tenant);

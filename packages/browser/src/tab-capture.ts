@@ -6,23 +6,16 @@ import { capturePage, type CaptureExtension, type CaptureStart } from "./capture
 export interface VideoChunk {
   readonly key: boolean;
   readonly busy: boolean;
-  readonly timestamp: number;
   readonly data: Uint8Array;
-  readonly config?: {
-    readonly codec: string;
-    readonly codedWidth: number;
-    readonly codedHeight: number;
-  };
 }
 
 export interface TabCaptureOptions {
   readonly width: number;
   readonly height: number;
   readonly codecs: readonly string[];
-  readonly frameRate?: number;
-  readonly bitrate?: number;
+  readonly bitrate: number;
   readonly video: (chunk: VideoChunk) => boolean;
-  readonly audio?: (pcm: string) => void;
+  readonly audio: (pcm: string) => void;
 }
 
 export interface TabCapture {
@@ -34,19 +27,12 @@ export interface TabCapture {
   readonly closed: Promise<void>;
 }
 
-const Config = Schema.Struct({
-  codec: Schema.String,
-  codedWidth: Schema.Number,
-  codedHeight: Schema.Number,
-});
 const Message = Schema.Union([
   Schema.Struct({
     seq: Schema.Number,
     busy: Schema.Boolean,
     key: Schema.Boolean,
-    timestamp: Schema.Number,
     data: Schema.String,
-    config: Schema.optionalKey(Config),
   }),
   Schema.Struct({ pcm: Schema.String }),
   Schema.Struct({ end: Schema.Boolean }),
@@ -178,14 +164,11 @@ export const captureTab = async (
   extension: CaptureExtension,
   options: TabCaptureOptions,
 ): Promise<TabCapture> => {
-  const frameRate = options.frameRate ?? 60;
-  const bitrate = options.bitrate ?? 3_000_000;
   const codecs = [...options.codecs];
   if (
     !integer(options.width, 1, 3840) ||
     !integer(options.height, 1, 2880) ||
-    !integer(frameRate, 1, 60) ||
-    !integer(bitrate, 100_000, 20_000_000) ||
+    !integer(options.bitrate, 100_000, 20_000_000) ||
     !codecs.length ||
     codecs.length > 8 ||
     !codecs.every((codec) => codecPattern.test(codec))
@@ -221,8 +204,6 @@ export const captureTab = async (
     session = await attach(cdp, target, () => void close());
     const live = session;
     let waitingKey = false;
-    let resend = false;
-    let config: VideoChunk["config"];
     let nextSound = 0;
     const keyframe = () => {
       if (!closing)
@@ -234,7 +215,7 @@ export const captureTab = async (
       if ("end" in message) return void close();
       if ("pcm" in message) {
         const now = Date.now();
-        if (!options.audio || !pcmPattern.test(message.pcm) || nextSound > now + 200) return;
+        if (!pcmPattern.test(message.pcm) || nextSound > now + 200) return;
         nextSound = Math.max(nextSound, now) + 20;
         return options.audio(message.pcm);
       }
@@ -242,18 +223,13 @@ export const captureTab = async (
         .evaluate("executorCapture.ack(" + JSON.stringify(key) + "," + message.seq + ")")
         .catch(close);
       if (message.data.length > 8 * 1024 * 1024) return void close();
-      config = message.config ?? config;
       if (waitingKey && !message.key) return;
-      const header = message.config ?? (resend && message.key ? config : undefined);
       const chunk: VideoChunk = {
         key: message.key,
         busy: message.busy,
-        timestamp: message.timestamp,
         data: Buffer.from(message.data, "base64"),
-        ...(header ? { config: header } : {}),
       };
       waitingKey = !options.video(chunk);
-      resend = waitingKey || (resend && !header);
       if (waitingKey) keyframe();
     });
     const start: CaptureStart = {
@@ -261,10 +237,8 @@ export const captureTab = async (
       target: targetInfo.targetId,
       width: options.width,
       height: options.height,
-      frameRate,
-      bitrate,
+      bitrate: options.bitrate,
       codecs,
-      audio: options.audio !== undefined,
       window: ackWindow,
     };
     const { codec } = Schema.decodeUnknownSync(Started)(

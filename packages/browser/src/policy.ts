@@ -67,31 +67,24 @@ export const allowsDestination = (policy: OriginPolicy, origin: string) => {
   );
 };
 
-const Grant = Schema.Struct({
-  app: Id,
-  identity: Id,
-  tokenHash: Hex,
-  watchers: Schema.optionalKey(Schema.Boolean),
-  sharedProfiles: Schema.optionalKey(Schema.Boolean),
-  viewerUser: Schema.optionalKey(Id),
-  url: Schema.optionalKey(Schema.String),
-  origins: Schema.NonEmptyArray(Origin),
-  expiresAt: Schema.Int,
-});
-export type Grant =
-  | (typeof Grant.Type & { readonly declared?: never })
-  | (Omit<typeof Grant.Type, "tokenHash"> & {
-      readonly declared: true;
-      readonly sharedProfiles: true;
-    });
-export const toolOrigins = (grant: Grant) =>
-  grant.declared && grant.url ? [new URL(grant.url).origin] : grant.origins;
+export const allowed = (value: string, origins: OriginPolicy) => {
+  const url = parseUrl(value);
+  return !!url && !url.username && !url.password && allowsDestination(origins, url.origin);
+};
+
+export interface Grant {
+  readonly app: string;
+  readonly identity: string;
+  readonly url: string;
+  readonly origins: readonly string[];
+  readonly watchers?: boolean;
+  readonly expiresAt: number;
+}
+export const toolOrigins = (grant: Grant) => [new URL(grant.url).origin];
 
 export const Tenant = Schema.Struct({
   organization: Id,
   snapshotKey: Hex,
-  grants: Schema.Array(Grant),
-  automatic: Schema.optionalKey(Schema.Boolean),
   resources: Schema.optionalKey(
     Schema.Array(
       Schema.Struct({ app: Id, url: Schema.String, hosts: Schema.Array(Schema.String) }),
@@ -100,48 +93,13 @@ export const Tenant = Schema.Struct({
 });
 export type Tenant = typeof Tenant.Type;
 export const decodeTenant = Schema.decodeUnknownSync(Schema.fromJsonString(Tenant));
-export const validateTenant = (tenant: Tenant) => {
-  const tokens = new Set<string>();
-  const viewers = new Set<string>();
-  const scopes = new Set<string>();
-  for (const grant of tenant.grants) {
-    if (
-      grant.sharedProfiles &&
-      (!grant.url ||
-        grant.viewerUser ||
-        tenant.grants.some((other) => other !== grant && other.app === grant.app))
-    )
-      throw new Error("Shared profiles need one site policy per app");
-    if (grant.url !== undefined) {
-      const viewer = grant.app + "." + (grant.viewerUser ?? "");
-      if (viewers.has(viewer)) throw new Error("Ambiguous viewer");
-      viewers.add(viewer);
-      const url = parseUrl(grant.url);
-      if (!url || url.username || url.password || !grant.origins.includes(url.origin))
-        throw new Error("Invalid viewer URL");
-    }
-    const key = grant.app + "." + grant.identity;
-    if (tokens.has(grant.tokenHash) || scopes.has(key)) throw new Error("Duplicate grant");
-    tokens.add(grant.tokenHash);
-    scopes.add(key);
-  }
-  return tenant;
-};
 
 const accountId = (value: string) => /^acc_[a-zA-Z0-9_-]{1,120}$/u.test(value);
-export const profileGrant = (grant: Grant, account: string | undefined) => {
-  if (!grant.sharedProfiles) return account === undefined ? grant : undefined;
-  if (!account || !accountId(account)) return undefined;
-  return { ...grant, identity: "profile:" + account };
-};
+export const profileGrant = (grant: Grant, account: string | undefined): Grant | undefined =>
+  account && accountId(account) ? { ...grant, identity: "profile:" + account } : undefined;
 
 export const declaredGrant = (tenant: Tenant, app: string, site: string): Grant => {
-  if (
-    !tenant.automatic ||
-    tenant.grants.some((g) => g.app === app) ||
-    !/^app_[a-zA-Z0-9_-]{1,124}$/u.test(app) ||
-    !/^[ -~]{1,2048}$/u.test(site)
-  )
+  if (!/^app_[a-zA-Z0-9_-]{1,124}$/u.test(app) || !/^[ -~]{1,2048}$/u.test(site))
     throw new Error("Site unavailable");
   const [url, ...extra] = site.split(" ");
   const watchers = extra[0] === "watchers";
@@ -164,8 +122,6 @@ export const declaredGrant = (tenant: Tenant, app: string, site: string): Grant 
     throw new Error("Invalid site");
   return {
     app,
-    declared: true,
-    sharedProfiles: true,
     identity: "shared",
     url,
     origins: [start.origin, ...origins],
@@ -181,8 +137,7 @@ export const profileDescriptor = (organization: string, grant: Grant) =>
     grant.identity,
     [...grant.origins].sort(),
     ...(grant.watchers ? ["watchers"] : []),
-    ...(grant.declared && grant.url ? [new URL(grant.url).origin] : []),
-    ...(grant.viewerUser ? [grant.viewerUser] : []),
+    new URL(grant.url).origin,
   ]);
 
 export const Erasure = Schema.Union([

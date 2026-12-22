@@ -17,14 +17,14 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `apps`          | 65        | 6    | 48           | 2         | 9       |
 | `publishing`    | 40        | 3    | 10           | 10        | 17      |
 | `accounts`      | 42        | 0    | 29           | 1         | 12      |
-| `tools`         | 36        | 2    | 26           | 5         | 3       |
+| `tools`         | 35        | 2    | 26           | 5         | 2       |
 | `skills`        | 12        | 2    | 9            | 0         | 1       |
 | `automation`    | 28        | 0    | 22           | 3         | 3       |
 | `approvals`     | 13        | 0    | 11           | 0         | 2       |
 | `connections`   | 21        | 0    | 16           | 0         | 5       |
 | `activity`      | 8         | 0    | 7            | 0         | 1       |
 | `desktop`       | 37        | 0    | 0            | 0         | 37      |
-| all             | 417       | 14   | 248          | 27        | 128     |
+| all             | 416       | 14   | 248          | 27        | 127     |
 
 ## Entrypoints
 
@@ -766,7 +766,6 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `tools.executor-app/send-feedback` (works; mcp): neither
 - `tools.executor-app/feedback-disabled` (refuses; mcp): journey `executor-app.feedback-off (mcp)`
 - `tools.find-and-call/managed-browser-session` (works; local-api, cloud-api, self-host-api): neither
-- `tools.find-and-call/browser-session` (works; local-api): neither
 - `tools.find-and-call/local-stdio` (works; mcp): test `apps-host-stdio.local-only`
 - `tools.find-and-call/search-by-words` (works; cli, mcp): journey `find-and-call.search-cli (cli)`, `find-and-call.search-mcp (mcp)`; test `local-mcp-discovery.shows-router-descriptions`, `local-tool-search.ranks-by-tool-and-app-words`
 - `tools.find-and-call/search-pages` (works; cli, mcp): journey `find-and-call.search-cli (cli)`, `find-and-call.search-mcp (mcp)`

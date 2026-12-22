@@ -1,8 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Page, Request } from "playwright";
-import { inspect, type inspections } from "./inspection.ts";
 import {
-  allowed,
   bounded,
   DeadlineExceeded,
   metadata,
@@ -11,8 +9,8 @@ import {
   type LiveProfiles,
   type ToolTab,
 } from "./live-profiles.ts";
-import { observe, requestJson, RequestDeadlineExceeded, stepActions } from "./network.ts";
-import { allowsDestination, toolOrigins, type Grant } from "./policy.ts";
+import { observe, requestJson, stepActions } from "./network.ts";
+import { allowed, allowsDestination, toolOrigins, type Grant } from "./policy.ts";
 import { primitive } from "./primitives.ts";
 import { responseWaits } from "./responses.ts";
 import type { createRuntime } from "./runtime.ts";
@@ -53,7 +51,6 @@ const trackLoading = (page: Page) => {
 export const toolTabs = (
   profiles: LiveProfiles,
   runtime: ReturnType<typeof createRuntime>,
-  approvals: ReturnType<typeof inspections>,
   watched: (key: string) => boolean,
 ) => {
   const { active, lanes, options } = profiles;
@@ -104,17 +101,13 @@ export const toolTabs = (
     args: Args,
     reusable: boolean,
   ) => {
-    if (args.inspection !== undefined && (args.observeNetwork !== true || address !== grant.url))
-      throw new Error("Invalid inspection scope");
-    const inspection = approvals.consume(key, args.inspection);
-    const { profile } = await profiles.acquire(key, grant, { viewer: false, native: false });
+    const profile = await profiles.acquire(key, grant);
     try {
       const { origin } = new URL(address);
       const expires = Math.min(grant.expiresAt, Date.now() + options.tabMs);
-      const page = await runtime.page(key, undefined, !!grant.declared, false);
+      const page = await runtime.page(key);
       const loading = trackLoading(page);
       const network = args.observeNetwork === true ? observe(page, origin) : undefined;
-      const detail = inspection ? await inspect(page, origin, inspection) : undefined;
       await profiles.visit(page, address, grant, [origin]);
       network?.ready();
       if (profiles.revoked(key)) throw new Error("Deleted profile");
@@ -139,7 +132,6 @@ export const toolTabs = (
             }
           : {}),
         ...(network ? { network } : {}),
-        ...(detail ? { detail } : {}),
       };
       profile.tab = tab;
       return tab;
@@ -154,8 +146,7 @@ export const toolTabs = (
     const address = args.url;
     if (typeof address !== "string" || !allowed(address, toolOrigins(grant)))
       throw new Error("Denied");
-    const reusable =
-      !watched(key) && args.observeNetwork === undefined && args.inspection === undefined;
+    const reusable = !watched(key) && args.observeNetwork === undefined;
     const tab = (await profiles.current(key))?.tab;
     if (
       reusable &&
@@ -204,10 +195,7 @@ export const toolTabs = (
       case "network":
         if (!tab.network) throw new Error("Network observation disabled");
         await tab.network.settle();
-        return {
-          ...tab.network.list(),
-          ...(tab.detail ? { detail: await tab.detail.read() } : {}),
-        };
+        return tab.network.list();
       case "fetch":
         return requestJson(tab.page, tab.origin, args, tab.expires);
       case "response-start":
@@ -242,7 +230,6 @@ export const toolTabs = (
     } catch (error) {
       if (
         error instanceof DeadlineExceeded ||
-        error instanceof RequestDeadlineExceeded ||
         tab.page.isClosed() ||
         !allowed(tab.page.url(), [tab.origin])
       )
@@ -271,20 +258,7 @@ export const toolTabs = (
         park(key, tab, grant, args.keepWarm === "reload")
       )
         return { ...metadata, tabId, ok: true, session: "pending" as const };
-      try {
-        tab.detail?.close();
-        tab.network?.close();
-        tab.responses.close();
-        await bounded(tab.page.close(), 2000);
-        active.delete(key);
-        const session = await runtime.release(key, true);
-        if (!session) throw new Error("Unconfirmed browser release");
-        lanes.wake(key);
-        return { ...metadata, tabId, ok: true, session };
-      } catch (error) {
-        await profiles.discard(key);
-        throw error;
-      }
+      return { ...metadata, tabId, ok: true, session: await profiles.finish(key, tab) };
     },
 
     async act(key: string, args: Args) {

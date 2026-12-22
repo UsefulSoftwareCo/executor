@@ -28,18 +28,6 @@ const read = async (request: IncomingMessage) => {
 const equal = (a: string, b: string) =>
   timingSafeEqual(Buffer.from(digest(a)), Buffer.from(digest(b)));
 
-export const browserServer = (
-  secret: string,
-  tenant: Tenant,
-  pool: ReturnType<typeof sessions>,
-  hostOrganization = tenant.organization,
-) =>
-  browserEndpoint(
-    secret,
-    () => ({ tenant, pool, hostOrganization }),
-    () => pool.close(),
-  );
-
 export const browserEndpoint = (
   secret: string,
   select: (
@@ -54,7 +42,7 @@ export const browserEndpoint = (
     response.setHeader("cache-control", "no-store");
     if (request.url === "/ready" && request.method === "GET") return end(drain ? 503 : 204);
     if (request.method !== "POST" || request.headers.origin !== undefined) return end(404);
-    const auth = request.headers.authorization?.match(/^Bearer ([a-zA-Z0-9_-]{43,128})$/u)?.[1];
+    const authorized = /^Bearer [a-zA-Z0-9_-]{43,128}$/u.test(request.headers.authorization ?? "");
     const relay = request.headers["x-executor-browser-secret"];
     if (typeof relay !== "string" || !equal(relay, secret)) return end(401);
     if (request.url === "/drain") {
@@ -79,19 +67,11 @@ export const browserEndpoint = (
     }
     const profile = request.headers["x-executor-browser-profile"];
     if (Array.isArray(profile)) return end(403);
-    const siteHeader = request.headers["x-executor-browser-site"];
+    const site = request.headers["x-executor-browser-site"];
     const app = request.headers["x-executor-app-id"];
-    if (
-      siteHeader !== undefined &&
-      (typeof siteHeader !== "string" ||
-        typeof app !== "string" ||
-        request.headers["x-executor-organization"] !== hostOrganization)
-    )
+    if (typeof site !== "string" || typeof app !== "string" || organization !== hostOrganization)
       return end(403);
-    const grants =
-      typeof siteHeader === "string" && typeof app === "string"
-        ? [declaredGrant(tenant, app, siteHeader)]
-        : tenant.grants;
+    const grant = profileGrant(declaredGrant(tenant, app, site), profile);
     if (request.url === "/viewer") {
       const owner = request.headers["x-executor-viewer-owner"];
       const action = request.headers["x-executor-viewer-action"];
@@ -102,16 +82,7 @@ export const browserEndpoint = (
         !["open", "frame", "input", "stream", "signal", "close"].includes(action)
       )
         return end(403);
-      const matches = grants.filter(
-        (g) =>
-          g.app === request.headers["x-executor-app-id"] &&
-          (g.sharedProfiles || g.viewerUser === request.headers["x-executor-viewer-user"]) &&
-          g.url,
-      );
-      const site = matches[0];
-      const grant = site && profileGrant(site, profile);
-      if (!grant || matches.length !== 1) return end(404);
-      if (grant.expiresAt <= Date.now()) return end(410);
+      if (!grant) return end(404);
       const args = Schema.decodeUnknownSync(
         Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)),
       )(await read(request));
@@ -127,15 +98,8 @@ export const browserEndpoint = (
         return end(action === "frame" ? 503 : 422);
       }
     }
-    if (request.url !== "/mcp" || !auth) return end(401);
-    const hash = digest(auth);
-    const site = grants.find(
-      (g) =>
-        g.app === request.headers["x-executor-app-id"] &&
-        (g.sharedProfiles || equal(g.tokenHash, hash)),
-    );
-    const grant = site && profileGrant(site, profile);
-    if (!grant || grant.expiresAt <= Date.now()) return end(403);
+    if (request.url !== "/mcp" || !authorized) return end(401);
+    if (!grant) return end(403);
     const rpc = Schema.decodeUnknownSync(Schema.fromJsonString(Rpc))(await read(request));
     if (rpc.id === undefined) return end(202);
     const reply = (data: object) => {

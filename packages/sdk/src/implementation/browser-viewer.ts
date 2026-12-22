@@ -16,14 +16,18 @@ export const viewerProfile = (
   profile: string | undefined,
   links: readonly Link[],
 ) => {
-  const shared = Object.entries(requirements).filter(
-    ([, r]) => r.scope === "app" && r.cardinality === "many" && browserSite(r.definition),
-  );
-  if (profile === undefined) return shared.length > 0 ? undefined : {};
-  const linked = shared.find(([name, r]) =>
-    links.some((l) => l.id === profile && l.requirement === name && l.provider === r.provider),
-  );
-  return linked && { profile, site: browserSite(linked[1].definition) };
+  for (const [name, { scope, cardinality, provider, definition }] of Object.entries(requirements)) {
+    const site = browserSite(definition);
+    if (
+      site &&
+      profile &&
+      scope === "app" &&
+      cardinality === "many" &&
+      links.some((l) => l.id === profile && l.requirement === name && l.provider === provider)
+    )
+      return { profile, site };
+  }
+  return undefined;
 };
 
 export const viewerRequest = (

@@ -1,6 +1,5 @@
 import type { ServerResponse } from "node:http";
-import { inspections } from "./inspection.ts";
-import { liveProfiles, metadata, type Args, type SessionOptions } from "./live-profiles.ts";
+import { liveProfiles, type Args, type SessionOptions } from "./live-profiles.ts";
 import type { Grant } from "./policy.ts";
 import type { createRuntime } from "./runtime.ts";
 import { digest, type snapshots } from "./state.ts";
@@ -16,21 +15,16 @@ export const sessions = (
   store: ReturnType<typeof snapshots>,
   options: SessionOptions,
 ) => {
-  const approvals = inspections();
   const profiles = liveProfiles(runtime, store, options);
   const watches = watchTabs(profiles, runtime);
-  const tools = toolTabs(profiles, runtime, approvals, watches.registered);
-  const viewers = viewerTabs(profiles, runtime, approvals);
+  const tools = toolTabs(profiles, runtime, watches.registered);
+  const viewers = viewerTabs(profiles, runtime);
   const { lanes } = profiles;
 
   const expire = () => {
     for (const [key, profile] of profiles.active) {
       const { tab } = profile;
-      if (
-        tab &&
-        !lanes.held(key) &&
-        (tab.expires <= Date.now() || (tab.kind === "native" && tab.page.isClosed()))
-      )
+      if (tab && !lanes.held(key) && tab.expires <= Date.now())
         void profiles
           .track(profiles.retire(key, profile))
           .catch(() => console.error("Browser profile retirement failed"));
@@ -47,12 +41,8 @@ export const sessions = (
 
   const watcherOperation = (key: string, grant: Grant, method: string, args: Args) => {
     switch (method) {
-      case "browser_watch":
-        return watches.watch(key, grant, args);
       case "browser_subscribe":
         return watches.subscribe(key, grant, args);
-      case "browser_unwatch":
-        return watches.unwatch(key);
       case "browser_unsubscribe":
         return watches.unsubscribe(key, args);
       case "browser_signals":
@@ -68,10 +58,6 @@ export const sessions = (
     const key = profiles.keyOf(grant);
     profiles.requireAccess(key, grant);
     if (args.identity !== "managed" || args.target !== "headless") throw new Error("Invalid scope");
-    if (method === "browser_request_inspection") {
-      if (!grant.url || args.url !== grant.url) throw new Error("Denied");
-      return { ...metadata, tabId: "", ...approvals.request(key, args.scope) };
-    }
     if (method === "browser_open_tab") return tools.open(key, grant, args, signal);
     return lanes.run(key, async () => {
       profiles.requireAccess(key, grant);

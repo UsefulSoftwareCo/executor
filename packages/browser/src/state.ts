@@ -7,7 +7,7 @@ import { packCache, unpackCache, type CacheFiles } from "./cache-files.ts";
 
 export type State = Awaited<ReturnType<BrowserContext["storageState"]>> & {
   browserMajor?: number;
-  nativeFiles?: Files;
+  nativeFiles: Files;
 };
 
 // external: Chromium must close its LevelDB files before copying site storage. Playwright JSON loses native IndexedDB values.
@@ -79,7 +79,6 @@ export const restoreCache = (profile: string, files: CacheFiles) =>
   restoreFiles(profile, files, httpCache);
 export const captureCache = (profile: string) => collectFiles(profile, httpCache);
 export const digest = (s: string) => createHash("sha256").update(s).digest("hex");
-export const maxStateBytes = 8 * 1024 * 1024;
 
 export const snapshots = (
   root: string,
@@ -295,10 +294,9 @@ export const snapshots = (
     },
     async save(id: string, state: State, interim = false) {
       return run(id, async () => {
-        if ((state.nativeFiles?.length ?? 0) > maxFiles) throw new Error("Too many storage files");
+        if (state.nativeFiles.length > maxFiles) throw new Error("Too many storage files");
         const bytes = encrypt(id, JSON.stringify(state));
-        if (bytes.length > (state.nativeFiles ? limit : maxStateBytes))
-          throw new Error("Snapshot exceeded storage limit");
+        if (bytes.length > limit) throw new Error("Snapshot exceeded storage limit");
         await mkdir(root, { recursive: true, mode: 0o700 });
         const previous = remote && (await readPending(id));
         if (previous) await flush(id, previous, true);

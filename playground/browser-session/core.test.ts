@@ -124,7 +124,7 @@ it.effect("binds access to the site policy and linked app profile independently 
     const site = browserSite(renamed);
     if (!site) throw new Error("Missing browser policy");
     const grant = declaredGrant(
-      { automatic: true, organization: "org", grants: [], snapshotKey: "a".repeat(64) },
+      { organization: "org", snapshotKey: "a".repeat(64) },
       "app_test",
       site,
     );
@@ -185,6 +185,7 @@ it.effect(
             localStorage: [{ name: "name", value: "private-value" }],
           },
         ],
+        nativeFiles: [],
       };
       try {
         await expect(store().save(id, state)).rejects.toThrow();
@@ -315,8 +316,7 @@ it.effect("waits for a response after its trigger and reports a busy profile", (
           vaultId: "managed",
           ok: true,
           session: "pending",
-          value:
-            action === "response-start" ? "wait" : action === "response-read" ? reply : undefined,
+          value: action === "response-start" ? "wait" : action === "response-read" ? reply : true,
         },
       });
     };
@@ -358,15 +358,16 @@ it.effect("binds the viewer to the host session and discards app-supplied routin
     const secret = randomBytes(32).toString("hex");
     const settings = { url: "https://relay.invalid/mcp", secret };
     const app = "app_test";
+    const target = { app, site: policy.url, profile: "acc_1" };
     const session = "dashboard";
     try {
       for (const scope of [
-        { organization: "local", app },
-        { organization: "org", user: "alice", app },
+        { organization: "local", ...target },
+        { organization: "org", user: "alice", ...target },
       ] as const) {
         const received: Headers[] = [];
-        globalThis.fetch = async (target, init) => {
-          const request = new Request(target, init);
+        globalThis.fetch = async (input, init) => {
+          const request = new Request(input, init);
           received.push(request.headers);
           if (received.length === 2)
             return new Response(Uint8Array.of(0, 255, 128), {
@@ -391,7 +392,6 @@ it.effect("binds the viewer to the host session and discards app-supplied routin
                   cookie: "forged",
                   "x-executor-organization": "another",
                   "x-executor-app-id": "app_other",
-                  "x-executor-viewer-user": "other",
                   "x-executor-browser-site": "forged",
                 },
               }),
@@ -419,11 +419,10 @@ it.effect("binds the viewer to the host session and discards app-supplied routin
         expect(headers.get("x-executor-viewer-owner")).toBe(
           createHmac("sha256", secret).update(JSON.stringify(owner)).digest("hex"),
         );
-        expect(headers.get("x-executor-viewer-user")).toBe("user" in scope ? scope.user : null);
         expect(headers.get("x-executor-app-id")).toBe(app);
         expect(headers.get("x-executor-organization")).toBe(scope.organization);
-        for (const name of ["authorization", "cookie", "x-executor-browser-site"])
-          expect(headers.has(name)).toBe(false);
+        expect(headers.get("x-executor-browser-site")).toBe(policy.url);
+        for (const name of ["authorization", "cookie"]) expect(headers.has(name)).toBe(false);
       }
     } finally {
       globalThis.fetch = original;
@@ -495,7 +494,7 @@ it.effect("erases every policy of one account and fences late saves across store
     const first = account + "." + digest("site");
     const second = account + "." + digest("new-policy");
     const sibling = digest("acc_second") + "." + digest("other");
-    const state = { cookies: [], origins: [] };
+    const state = { cookies: [], origins: [], nativeFiles: [] };
     const store = snapshots(dir, key);
     try {
       await store.save(first, state);
@@ -573,7 +572,7 @@ it.effect("restores the browser cache from hosted storage after the container di
       { path: "Code Cache/js/empty", data: Buffer.alloc(0) },
       { path: "Code Cache/js/script", data: Buffer.from("compiled".repeat(1000)) },
     ];
-    const state = { cookies: [], origins: [] };
+    const state = { cookies: [], origins: [], nativeFiles: [] };
     try {
       const first = container("first");
       expect(await first.loadCache(id)).toEqual([]);
@@ -722,7 +721,11 @@ it.effect("waits for a new container once and again only after it restarts", () 
         new Request("https://browser.example.com/mcp", {
           method: "POST",
           body: "{}",
-          headers: { "x-executor-organization": "org" },
+          headers: {
+            "x-executor-organization": "org",
+            "x-executor-app-id": "app_test",
+            "x-executor-browser-site": "https://example.org/",
+          },
         }),
       );
       expect(await response.text()).toBe("done");

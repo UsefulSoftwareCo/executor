@@ -2795,9 +2795,6 @@ apps  WebhookRequestData@packages/apps/src/contracts/protocols/1.ts  value{1}.bo
 apps  WebhookRequestData@packages/apps/src/contracts/protocols/1.ts  value{1}.headers: $Record<String, String>
 apps  WebhookRequestData@packages/apps/src/contracts/protocols/1.ts  value{1}.method: Literals<readonly ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]>
 apps  WebhookRequestData@packages/apps/src/contracts/protocols/1.ts  value{1}.url: String
-apps  WithPage  declared in packages/apps/src/browser.ts, not exported
-apps  WithPage  type: <T>(session: Session, url: string, run: (page: Page) => Promise<T>) => Promise<T>
-apps  WithPage type parameters: <Session, Page extends BrowserPage = BrowserPage>
 apps  WithoutApproval  declared in packages/apps/src/implementation/operations.ts, not exported
 apps  WithoutApproval.[ApprovalDeclared]?: undefined
 apps  Workflow  interface
@@ -3415,15 +3412,12 @@ apps/browser  BrowserError  class
 apps/browser  BrowserError  extends: {1} & YieldableError
 apps/browser  BrowserError  extends{1}._tag: "BrowserError"
 apps/browser  BrowserError  extends{1}.busy?: true | undefined
-apps/browser  BrowserError  extends{1}.managed?: true | undefined
 apps/browser  BrowserError  extends{1}.step: "close" | "connect" | "evaluate" | "open" | "origin"
 apps/browser  BrowserError  static new: (...args: [{1}, MakeOptions | undefined?]) => BrowserError
 apps/browser  BrowserError  static{1}._tag?: "BrowserError" | undefined
 apps/browser  BrowserError  static{1}.busy?: true | undefined
-apps/browser  BrowserError  static{1}.managed?: true | undefined
 apps/browser  BrowserError  static{1}.step: "close" | "connect" | "evaluate" | "open" | "origin"
 apps/browser  BrowserError.busy?: true | undefined
-apps/browser  BrowserError.managed?: true | undefined
 apps/browser  BrowserError.message: string
 apps/browser  BrowserError.step: "close" | "connect" | "evaluate" | "open" | "origin"
 apps/browser  BrowserExplorationError  class
@@ -3438,27 +3432,12 @@ apps/browser  BrowserExplorationError  static{1}.step?: number | undefined
 apps/browser  BrowserExplorationError.message: string
 apps/browser  BrowserExplorationError.reason: "page" | "profile" | "refused" | "step"
 apps/browser  BrowserExplorationError.step?: number | undefined
-apps/browser  BrowserPage  interface
-apps/browser  BrowserPage.click: (selector: string) => Promise<true>
-apps/browser  BrowserPage.evaluate: <T>(script: string, args: typeof openapiBinaryResultSchema, output: Schema<T, false>) => Promise<T>
-apps/browser  BrowserPage.fill: (selector: string, text: string) => Promise<true>
-apps/browser  BrowserPage.waitForSelector: (selector: string) => Promise<true>
 apps/browser  BrowserResponseMatch  interface
 apps/browser  BrowserResponseMatch.fields?: Readonly<Record<string, null | string>> | undefined
 apps/browser  BrowserResponseMatch.method?: "DELETE" | "GET" | "PATCH" | "POST" | "PUT" | undefined
 apps/browser  BrowserResponseMatch.origin?: string | undefined
 apps/browser  BrowserResponseMatch.path: string
 apps/browser  BrowserResponseMatch.timeoutMs?: number | undefined
-apps/browser  BrowserSession  interface
-apps/browser  BrowserSession.account.fields: SecretFields<{1}>
-apps/browser  BrowserSession.account.fields{1}.identity: Exposed<Schema<string, false>, "plain">
-apps/browser  BrowserSession.account.fields{1}.token: Schema<string, false>
-apps/browser  BrowserSession.account.headers: () => typeof sqlOperator
-apps/browser  BrowserSession.account.id: string & Brand<"acc">
-apps/browser  BrowserSession.account.method: "token"
-apps/browser  BrowserSession.account.url: (input: URL | string) => string
-apps/browser  BrowserSession.account: object
-apps/browser  BrowserSession.signal: AbortSignal
 apps/browser  BrowserStep  type
 apps/browser  BrowserStep  type: {1}
 apps/browser  BrowserStep  type{1}|action="click": {1}
@@ -3515,22 +3494,23 @@ apps/browser  BrowserWatcherSources.notifications?: undefined | boolean
 apps/browser  BrowserWatcherSources.responsePath?: string | undefined
 apps/browser  BrowserWatcherSources.selector?: string | undefined
 apps/browser  BrowserWatcherSources.socketPath?: string | undefined
-apps/browser  ManagedBrowserPage  extends: BrowserPage
 apps/browser  ManagedBrowserPage  interface
+apps/browser  ManagedBrowserPage.click: (selector: string) => Promise<true>
 apps/browser  ManagedBrowserPage.download: (selector: string) => Promise<{1}>
 apps/browser  ManagedBrowserPage.download{1}.base64: string
 apps/browser  ManagedBrowserPage.download{1}.mimeType: string
 apps/browser  ManagedBrowserPage.download{1}.name: string
+apps/browser  ManagedBrowserPage.evaluate: <T>(script: string, args: typeof openapiBinaryResultSchema, output: Schema<T, false>) => Promise<T>
 apps/browser  ManagedBrowserPage.fetchJson: <T>(request: {1}, output: Schema<T, false>) => Promise<{2}>
 apps/browser  ManagedBrowserPage.fetchJson{1}.body?: JsonArray | JsonObject | null | number | string | undefined | boolean
 apps/browser  ManagedBrowserPage.fetchJson{1}.method?: "DELETE" | "GET" | "PATCH" | "POST" | "PUT" | undefined
 apps/browser  ManagedBrowserPage.fetchJson{1}.path: string
 apps/browser  ManagedBrowserPage.fetchJson{2}.json: T
 apps/browser  ManagedBrowserPage.fetchJson{2}.status: number
+apps/browser  ManagedBrowserPage.fill: (selector: string, text: string) => Promise<true>
 apps/browser  ManagedBrowserPage.goto: (url: string) => Promise<true>
 apps/browser  ManagedBrowserPage.hover: (selector: string) => Promise<true>
 apps/browser  ManagedBrowserPage.network.list: () => Promise<{1}>
-apps/browser  ManagedBrowserPage.network.list{1}.detail?: JsonArray | JsonObject | null | number | string | undefined | boolean
 apps/browser  ManagedBrowserPage.network.list{1}.dropped: number
 apps/browser  ManagedBrowserPage.network.list{1}.entries: ReadonlyArray<{1}>
 apps/browser  ManagedBrowserPage.network.list{1}.entries{1}.count: number
@@ -3577,6 +3557,7 @@ apps/browser  ManagedBrowserPage.upload{1}.name: string
 apps/browser  ManagedBrowserPage.waitForResponse: <T>(match: BrowserResponseMatch, output: Schema<T, false>, trigger: () => Promise<unknown>) => Promise<{1}>
 apps/browser  ManagedBrowserPage.waitForResponse{1}.json: T
 apps/browser  ManagedBrowserPage.waitForResponse{1}.status: number
+apps/browser  ManagedBrowserPage.waitForSelector: (selector: string) => Promise<true>
 apps/browser  ManagedBrowserPage.webmcp.call: <T>(name: string, args: typeof openapiBinaryResultSchema, output: Schema<T, false>) => Promise<T>
 apps/browser  ManagedBrowserPage.webmcp.list: () => Promise<{1}>
 apps/browser  ManagedBrowserPage.webmcp.list{1}.supported: boolean
@@ -3588,7 +3569,6 @@ apps/browser  ManagedBrowserPage.webmcp: object
 apps/browser  ManagedBrowserSession  interface
 apps/browser  ManagedBrowserSession.account: object
 apps/browser  ManagedBrowserSession.account: same shape as apps  HookInput.account
-apps/browser  ManagedBrowserSession.inspection?: typeof openapiBinaryResultSchema | undefined
 apps/browser  ManagedBrowserSession.observeNetwork?: undefined | boolean
 apps/browser  ManagedBrowserSession.signal: AbortSignal
 apps/browser  browserExplorationRouter  const
@@ -3596,11 +3576,7 @@ apps/browser  browserExplorationRouter  signature: <Slot extends string = "brows
 apps/browser  browserExplorationRouter{1}.provider: Provider<{1}>
 apps/browser  browserExplorationRouter{1}.provider{1}.token: SecretsMethod<ObjectSchema<{1}>>
 apps/browser  browserExplorationRouter{1}.provider{1}.token{1}.token: Schema<string, false>
-apps/browser  browserExplorationRouter{1}.requestInspection: (__0: ManagedBrowserSession, url: string, scope: typeof openapiBinaryResultSchema) => Promise<{1}>
-apps/browser  browserExplorationRouter{1}.requestInspection{1}.ticket: string
-apps/browser  browserExplorationRouter{1}.unwatch: (session: ManagedBrowserSession) => Promise<void>
 apps/browser  browserExplorationRouter{1}.url: string
-apps/browser  browserExplorationRouter{1}.watch: (session: ManagedBrowserSession, sources: BrowserWatcherSources, after?: string | undefined) => Promise<BrowserWatchBatch>
 apps/browser  browserExplorationRouter{1}.watcher: <Context extends {1}, Slot extends string>(slot: Slot, sources: BrowserWatcherSources, handler: (context: Context, activity: BrowserActivity) => Promise<void>) => {2}
 apps/browser  browserExplorationRouter{1}.watcher{1}.signal: AbortSignal
 apps/browser  browserExplorationRouter{1}.watcher{2}.account.app: Slot
@@ -3613,17 +3589,10 @@ apps/browser  browserExplorationRouter{1}.watcher{2}.register{1}.executorBrowser
 apps/browser  browserExplorationRouter{1}.watcher{2}.state: ObjectSchema<{1}>
 apps/browser  browserExplorationRouter{1}.watcher{2}.state{1}.executorBrowserWatcher: Schema<"v1", false>
 apps/browser  browserExplorationRouter{1}.watcher{2}.unregister: (ctx: Context, input: HookInput) => Promise<void>
-apps/browser  browserExplorationRouter{1}.withPage: WithPage<ManagedBrowserSession, ManagedBrowserPage>
+apps/browser  browserExplorationRouter{1}.withPage: <T>(session: ManagedBrowserSession, url: string, run: (page: ManagedBrowserPage) => Promise<T>) => Promise<T>
 apps/browser  browserExplorationRouter{1}.withPageResult: <T>(__0: ManagedBrowserSession, url: string, run: (page: ManagedBrowserPage) => Promise<T>) => Promise<{1}>
 apps/browser  browserExplorationRouter{1}.withPageResult{1}.result: T
 apps/browser  browserExplorationRouter{1}.withPageResult{1}.session: "pending" | "saved" | "unconfirmed"
-apps/browser  browserSession  const
-apps/browser  browserSession  signature: (port?: number) => {1}
-apps/browser  browserSession{1}.provider: Provider<{1}>
-apps/browser  browserSession{1}.provider{1}.token: SecretsMethod<ObjectSchema<{1}>>
-apps/browser  browserSession{1}.provider{1}.token{1}.identity: Exposed<Schema<string, false>, "plain">
-apps/browser  browserSession{1}.provider{1}.token{1}.token: Schema<string, false>
-apps/browser  browserSession{1}.withPage: WithPage<BrowserSession, BrowserPage>
 apps/browser  entry packages/apps/src/browser.ts
 apps/browser  managedBrowserSession  const
 apps/browser  managedBrowserSession  signature: (options: BrowserSite) => {1}

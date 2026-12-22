@@ -1,21 +1,19 @@
 import type { BrowserContext, Page } from "playwright";
 import type { tabAudio } from "./audio.ts";
-import type { inspect } from "./inspection.ts";
 import type { interactive } from "./interactive.ts";
 import type { observe } from "./network.ts";
 import {
-  allowsDestination,
+  allowed,
   profileDescriptor,
   publicSignIn,
   type Grant,
   type OriginPolicy,
 } from "./policy.ts";
 import type { responseWaits } from "./responses.ts";
-import { NativeWindowUnavailable, type createRuntime } from "./runtime.ts";
+import type { createRuntime } from "./runtime.ts";
 import { digest, type snapshots } from "./state.ts";
 import type { liveStream } from "./stream.ts";
 import { turns } from "./turns.ts";
-import { parseUrl } from "./url.ts";
 import type { deliverActivity, WatcherTarget } from "./watcher-delivery.ts";
 import type { startWatcher } from "./watchers.ts";
 
@@ -24,7 +22,6 @@ export interface SessionOptions {
   turn?: import("./turn.ts").TurnEndpoint;
   localPeer?: boolean;
   publicViewer?: boolean;
-  nativeWindow?: boolean;
   organization: string;
   maxContexts: number;
   tabMs: number;
@@ -43,7 +40,6 @@ export interface ToolTab extends OpenTab {
   loading: () => boolean;
   responses: ReturnType<typeof responseWaits>;
   network?: ReturnType<typeof observe>;
-  detail?: Awaited<ReturnType<typeof inspect>>;
 }
 export interface ViewerTab extends OpenTab {
   kind: "viewer";
@@ -54,35 +50,20 @@ export interface ViewerTab extends OpenTab {
   generation?: symbol;
   stream?: ReturnType<typeof liveStream>;
 }
-interface NativeTab extends OpenTab {
-  kind: "native";
-  owner: string;
-}
 export interface WatchTab extends OpenTab {
   kind: "watch";
   watcher: Awaited<ReturnType<typeof startWatcher>>;
-  delivery?: ReturnType<typeof deliverActivity>;
+  delivery: ReturnType<typeof deliverActivity>;
 }
 export interface LiveProfile {
   context: BrowserContext;
-  tab?: ToolTab | ViewerTab | NativeTab | WatchTab;
+  tab?: ToolTab | ViewerTab | WatchTab;
 }
 
 export type Args = Readonly<Record<string, unknown>>;
 export const metadata = { target: "headless", vaultId: "managed" };
 export class ViewerEnded extends Error {}
 export class DeadlineExceeded extends Error {}
-
-export const allowed = (value: string, origins: OriginPolicy) => {
-  const url = parseUrl(value);
-  return (
-    !!url &&
-    !url.username &&
-    !url.password &&
-    url.protocol === "https:" &&
-    allowsDestination(origins, url.origin)
-  );
-};
 
 export const bounded = async <T>(promise: Promise<T>, ms: number) => {
   let timer: NodeJS.Timeout | undefined;
@@ -123,23 +104,23 @@ export const liveProfiles = (
   const requireAccess = (key: string, grant: Grant) => {
     if (revoked(key) || grant.expiresAt <= Date.now()) throw new Error("Unavailable");
   };
-  const publicSignInFor = (grant: Grant) =>
-    options.publicViewer === true && grant.declared === true;
 
+  const detach = async (tab: NonNullable<LiveProfile["tab"]>) => {
+    switch (tab.kind) {
+      case "watch":
+        return tab.delivery.close();
+      case "tool":
+        tab.network?.close();
+        return tab.responses.close();
+      case "viewer":
+        tab.stream?.close();
+        return tab.controller.close();
+    }
+  };
   const discard = async (key: string, save = false) => {
     const profile = active.get(key);
     active.delete(key);
-    const tab = profile?.tab;
-    if (tab?.kind === "watch") tab.delivery?.close();
-    if (tab?.kind === "tool") {
-      tab.detail?.close();
-      tab.network?.close();
-      tab.responses.close();
-    }
-    if (tab?.kind === "viewer") {
-      tab.stream?.close();
-      await tab.controller.close().catch(() => undefined);
-    }
+    if (profile?.tab) await detach(profile.tab).catch(() => undefined);
     try {
       if (profile) await runtime.release(key, save);
     } finally {
@@ -161,7 +142,6 @@ export const liveProfiles = (
     keyOf,
     revoked,
     requireAccess,
-    publicSignInFor,
     discard,
     retire,
     stopped: () => stopped,
@@ -170,8 +150,23 @@ export const liveProfiles = (
       const profile = active.get(key);
       if (!profile) return undefined;
       if (!profile.context.isClosed() && !profile.tab?.page.isClosed()) return profile;
-      await discard(key, profile.tab?.kind === "native");
+      await discard(key);
       return undefined;
+    },
+
+    async finish(key: string, tab: ToolTab | ViewerTab) {
+      try {
+        await bounded(detach(tab), 2000);
+        await bounded(tab.page.close(), 2000);
+        active.delete(key);
+        const session = await runtime.release(key, true);
+        if (!session) throw new Error("Unconfirmed browser release");
+        lanes.wake(key);
+        return session;
+      } catch (error) {
+        await discard(key);
+        throw error;
+      }
     },
 
     async yieldTab(key: string) {
@@ -183,9 +178,9 @@ export const liveProfiles = (
       return tab;
     },
 
-    async acquire(key: string, grant: Grant, mode: { viewer: boolean; native: boolean }) {
+    async acquire(key: string, grant: Grant, viewer = false) {
       const existing = active.get(key);
-      if (existing) return { profile: existing, native: mode.native };
+      if (existing) return existing;
       const opening = lanes.keys().filter((id) => !active.has(id)).length;
       if (active.size + opening > options.maxContexts) {
         const victim = [...active].find(
@@ -195,29 +190,21 @@ export const liveProfiles = (
         await retire(...victim);
         requireAccess(key, grant);
       }
-      let { native } = mode;
-      const open = () =>
-        runtime.open(
-          key,
-          grant.origins,
-          store,
-          grant.watchers === true || publicSignInFor(grant),
-          native,
-          mode.viewer && !native,
-          mode.viewer && !native && publicSignInFor(grant) ? publicSignIn : undefined,
-        );
-      const context = await open().catch((error) => {
-        if (!native || !(error instanceof NativeWindowUnavailable)) throw error;
-        native = false;
-        return open();
-      });
+      const context = await runtime.open(
+        key,
+        grant.origins,
+        store,
+        grant.watchers === true || options.publicViewer === true,
+        viewer,
+        viewer && options.publicViewer ? publicSignIn : undefined,
+      );
       if (revoked(key)) {
         await runtime.release(key, false);
         throw new Error("Deleted profile");
       }
       const profile: LiveProfile = { context };
       active.set(key, profile);
-      return { profile, native };
+      return profile;
     },
 
     async visit(

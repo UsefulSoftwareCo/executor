@@ -1,19 +1,15 @@
 import { randomUUID } from "node:crypto";
 import type { ServerResponse } from "node:http";
 import { tabAudio } from "./audio.ts";
-import type { inspections } from "./inspection.ts";
 import { interactive, viewport } from "./interactive.ts";
 import {
-  allowed,
   bounded,
   ViewerEnded,
   type Args,
-  type LiveProfile,
   type LiveProfiles,
   type ViewerTab,
 } from "./live-profiles.ts";
-import { focusWindow } from "./partitions.ts";
-import { publicSignIn, toolOrigins, type Grant, type OriginPolicy } from "./policy.ts";
+import { allowed, publicSignIn, type Grant, type OriginPolicy } from "./policy.ts";
 import { viewerExtension, type createRuntime } from "./runtime.ts";
 import { liveStream, videoBudget } from "./stream.ts";
 import { captureTab, type TabCapture } from "./tab-capture.ts";
@@ -25,9 +21,6 @@ const codecNames = ["avc1.42E033", "avc1.42E028", "vp8"];
 
 interface ViewerReply {
   origin?: string;
-  inspection?: unknown;
-  reviewed?: boolean;
-  native?: true;
   session?: string;
   publicSignIn?: true;
   saved?: boolean;
@@ -38,14 +31,10 @@ interface ViewerReply {
   url?: string;
 }
 
-export const viewerTabs = (
-  profiles: LiveProfiles,
-  runtime: ReturnType<typeof createRuntime>,
-  approvals: ReturnType<typeof inspections>,
-) => {
+export const viewerTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof createRuntime>) => {
   const { active, lanes, options } = profiles;
-  const originsFor = (grant: Grant, origin: string): OriginPolicy =>
-    profiles.publicSignInFor(grant) ? publicSignIn : grant.declared ? grant.origins : [origin];
+  const originsFor = (grant: Grant): OriginPolicy =>
+    options.publicViewer ? publicSignIn : grant.origins;
 
   const leased = (key: string, owner: string, id: unknown) => {
     const tab = active.get(key)?.tab;
@@ -57,16 +46,12 @@ export const viewerTabs = (
   const resume = async (key: string, grant: Grant, owner: string) => {
     const tab = await profiles.yieldTab(key);
     if (!tab) return undefined;
-    if (tab.kind === "native" && tab.owner === owner && tab.expires > Date.now()) {
-      await focusWindow(tab.page);
-      return { native: true as const };
-    }
     if (tab.kind !== "viewer" || tab.owner !== owner) throw new ProfileBusy("Denied");
     if (tab.deadline <= Date.now() || tab.expires <= Date.now()) {
       await profiles.discard(key, true);
       return undefined;
     }
-    if (!allowed(tab.page.url(), originsFor(grant, tab.origin))) throw new Error("Origin changed");
+    if (!allowed(tab.page.url(), originsFor(grant))) throw new Error("Origin changed");
     // external: pagehide can deliver a keepalive close after the next window opens.
     tab.stream?.close();
     tab.id = randomUUID();
@@ -74,37 +59,23 @@ export const viewerTabs = (
     return tab;
   };
 
-  const saveOnClose = (key: string, profile: LiveProfile, page: ViewerTab["page"]) =>
-    page.once("close", () => {
-      if (!profiles.stopped() && active.get(key) === profile)
-        void profiles
-          .track(profiles.retire(key, profile, true))
-          .catch(() => console.error("Browser window checkpoint failed"));
-    });
-
-  const start = async (key: string, grant: Grant, owner: string, address: string, args: Args) => {
-    const { profile, native } = await profiles.acquire(key, grant, {
-      viewer: true,
-      native: options.nativeWindow === true && args.native === true,
-    });
+  const start = async (key: string, grant: Grant, owner: string, args: Args) => {
+    const profile = await profiles.acquire(key, grant, true);
     try {
-      const { origin } = new URL(address);
-      const page = await runtime.page(key, native ? origin : undefined, !!grant.declared, true);
+      const { origin } = new URL(grant.url);
+      const page = await runtime.page(key, true);
       const size = viewport(args.width, args.height);
-      const audio = native ? undefined : await tabAudio(page);
-      if (!native) await page.setViewportSize(size);
-      await profiles.visit(page, address, grant, originsFor(grant, origin), { viewer: true });
+      const audio = await tabAudio(page);
+      await page.setViewportSize(size);
+      await profiles.visit(page, grant.url, grant, originsFor(grant), { viewer: true });
       if (profiles.revoked(key)) throw new Error("Deleted profile");
       const deadline = Math.min(Date.now() + viewerMs, grant.expiresAt);
-      const shared = { page, id: randomUUID(), origin, owner };
-      if (!audio) {
-        profile.tab = { ...shared, kind: "native", expires: deadline };
-        saveOnClose(key, profile, page);
-        return { native: true as const };
-      }
       const tab: ViewerTab = {
-        ...shared,
         kind: "viewer",
+        page,
+        id: randomUUID(),
+        origin,
+        owner,
         expires: Math.min(grant.expiresAt, Date.now() + options.tabMs),
         deadline,
         audio,
@@ -122,36 +93,15 @@ export const viewerTabs = (
     key: string,
     grant: Grant,
     owner: string,
-    address: string,
     args: Args,
   ): Promise<ViewerReply> => {
-    if (!allowed(address, toolOrigins(grant))) throw new Error("Denied");
     await profiles.current(key);
-    const { origin } = new URL(address);
-    const tab =
-      (await resume(key, grant, owner)) ?? (await start(key, grant, owner, address, args));
-    if ("native" in tab) return { native: true, origin };
+    const tab = (await resume(key, grant, owner)) ?? (await start(key, grant, owner, args));
     return {
       session: tab.id,
       origin: new URL(tab.page.url()).origin,
-      ...(profiles.publicSignInFor(grant) ? { publicSignIn: true } : {}),
+      ...(options.publicViewer ? { publicSignIn: true } : {}),
     };
-  };
-
-  const close = async (key: string, tab: ViewerTab) => {
-    try {
-      tab.stream?.close();
-      await bounded(tab.controller.close(), 2000);
-      await bounded(tab.page.close(), 2000);
-      active.delete(key);
-      const session = await runtime.release(key, true);
-      if (!session) throw new Error("Unconfirmed browser release");
-      lanes.wake(key);
-      return { saved: session === "saved" };
-    } catch (error) {
-      await profiles.discard(key);
-      throw error;
-    }
   };
 
   const fit = async (tab: ViewerTab, args: Args) => {
@@ -168,7 +118,7 @@ export const viewerTabs = (
     action: string,
     args: Args,
   ): Promise<ViewerReply> => {
-    const origins = originsFor(grant, tab.origin);
+    const origins = originsFor(grant);
     if (!allowed(tab.page.url(), origins)) throw new Error("Origin changed");
     tab.expires = Math.min(tab.deadline, Date.now() + options.tabMs);
     switch (action) {
@@ -233,23 +183,23 @@ export const viewerTabs = (
       tab.id === args.session &&
       !tab.page.isClosed() &&
       tab.expires > Date.now() &&
-      allowed(tab.page.url(), originsFor(grant, tab.origin));
+      allowed(tab.page.url(), originsFor(grant));
     const extension = viewerExtension(tab.page);
     const offered = args.codecs;
     const codecs = codecNames.filter((codec) => Array.isArray(offered) && offered.includes(codec));
     let live: ReturnType<typeof liveStream> | undefined;
     let capture: TabCapture | undefined;
-    let initialRate: number | undefined;
+    let rate = 0;
     if (extension && codecs.length && !hasCrossOriginFrame(tab)) {
       const pixels = await controller.density(
         args.pixelRatio,
         viewport(args.width, args.height, true),
       );
-      initialRate = videoBudget(pixels.width, pixels.height);
+      rate = videoBudget(pixels.width, pixels.height);
       const starting = captureTab(tab.page, extension, {
         ...pixels,
         codecs,
-        bitrate: initialRate,
+        bitrate: rate,
         video: (chunk) => (capture ? (live?.video(chunk) ?? false) : true),
         audio: (pcm) => {
           if (capture) live?.sound(pcm);
@@ -273,9 +223,7 @@ export const viewerTabs = (
       valid,
       input,
       args.rtc === true ? (options.turn ?? options.localPeer ?? false) : false,
-      capture,
-      args.lossless === true,
-      args.adaptive === true ? initialRate : undefined,
+      capture && { capture, rate },
     );
     tab.stream = live;
     if (capture) {
@@ -296,21 +244,18 @@ export const viewerTabs = (
     action: string,
     args: Args,
   ): Promise<ViewerReply> => {
-    const address = grant.url;
-    if (!address || !owner) throw new Error("No viewer");
     const key = profiles.keyOf(grant);
     if (action === "open") {
-      const review = approvals.review(key, args.decision);
-      if (review) return { ...review, origin: new URL(address).origin };
       const tab = active.get(key)?.tab;
       if (tab?.kind === "tool" && !tab.reuse?.idle && !tab.page.isClosed())
         throw new ProfileBusy("Denied");
     }
     return lanes.run(key, async () => {
       profiles.requireAccess(key, grant);
-      if (action === "open") return open(key, grant, owner, address, args);
+      if (action === "open") return open(key, grant, owner, args);
       const tab = leased(key, owner, args.session);
-      return action === "close" ? close(key, tab) : act(tab, grant, action, args);
+      if (action === "close") return { saved: (await profiles.finish(key, tab)) === "saved" };
+      return act(tab, grant, action, args);
     });
   };
 

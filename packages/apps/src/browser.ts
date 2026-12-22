@@ -1,5 +1,5 @@
 /**
- * Browser-backed tools: Executor Browse beside Local Executor, or the browser the host manages.
+ * Browser-backed tools that run in the browser the host manages.
  * Only trusted apps should receive a browser account.
  */
 import { normalizeSite, type BrowserSite } from "./contracts/browser.ts";
@@ -12,11 +12,9 @@ import {
   bearer,
   defineProvider,
   object,
-  plain,
   secrets,
   string,
   type AccountOf,
-  type AccountRequest,
   type Schema as ValueSchema,
 } from "./index.ts";
 import { always } from "./approval.ts";
@@ -28,55 +26,23 @@ export {
 import { fromPromise } from "./implementation/authoring.ts";
 import { decoderOf } from "./implementation/schema.ts";
 import { mcpClientEffect } from "./implementation/mcp.ts";
-import type { AccountId, JsonObject } from "./contracts/schema.ts";
+import type { JsonObject } from "./contracts/schema.ts";
 import { parseUrl } from "@executor-js/utils/url";
 
 /** A failed browser step. Never includes page content, credentials or upstream errors. */
 export class BrowserError extends Schema.TaggedError<BrowserError>()("BrowserError", {
   step: Schema.Literals(["connect", "open", "origin", "evaluate", "close"]),
-  /** Present when the host's managed browser failed, not the local companion. */
-  managed: Schema.optionalKey(Schema.Literal(true)),
   /** Present when other calls or an open viewer kept the managed profile in use. */
   busy: Schema.optionalKey(Schema.Literal(true)),
 }) {
   override get message() {
     if (this.busy)
       return "This browser profile is still in use. Close its browser window or wait for other calls to finish, then try again.";
-    if (this.managed && (this.step === "evaluate" || this.step === "close"))
+    if (this.step === "evaluate" || this.step === "close")
       return "The browser could not confirm the outcome. Check the site before repeating an action.";
-    return this.managed
-      ? `Executor's managed browser failed at ${this.step}. Check the browser account and try again.`
-      : `Executor Browse failed at ${this.step}. Check the local companion, identity and site session.`;
+    return `Executor's managed browser failed at ${this.step}. Check the browser account and try again.`;
   }
 }
-
-const providerAt = (host: string) =>
-  defineProvider({
-    name: "Executor Browse",
-    hosts: [host],
-    auth: {
-      token: secrets({
-        label: "Scoped browser access",
-        guide:
-          "Run Executor Browse on the same computer as Local Executor. Use a dedicated identity and a token restricted to that identity. A connected app can control its signed-in sites. Never enter the daemon control token.",
-        fields: object({
-          identity: plain(
-            string({
-              title: "Identity ID",
-              minLength: 1,
-              description: "The identity ID shown by sq identities.",
-            }),
-          ),
-          token: string({
-            title: "Agent token",
-            minLength: 1,
-            description: "Create a scoped token in Agent Access.",
-          }),
-        }),
-        request: ({ token }) => bearer(token),
-      }),
-    },
-  });
 
 /**
  * A name reserved for the host. It never resolves: the host's outbound network answers it with
@@ -106,31 +72,12 @@ const managedProvider = (site: ReturnType<typeof normalizeSite>) =>
     },
   });
 
-/** The account selected for this user and the host's cancellation signal. */
-export interface BrowserSession {
-  readonly account: AccountOf<ReturnType<typeof providerAt>>;
-  readonly signal: AbortSignal;
-}
-
 /** The managed browser account selected for this user and the host's cancellation signal. */
 export interface ManagedBrowserSession {
   /** Collect bounded same-origin fetch/XHR metadata for this tab, starting before navigation. */
   readonly observeNetwork?: boolean;
-  readonly inspection?: JsonObject;
   readonly account: AccountOf<ReturnType<typeof managedProvider>>;
   readonly signal: AbortSignal;
-}
-
-/** A fresh headless tab. Scripts run in the page and must treat its contents as untrusted. */
-export interface BrowserPage {
-  /** Wait up to five seconds for a matching element in the current document. */
-  readonly waitForSelector: (selector: string) => Promise<true>;
-  /** Click exactly one match. Managed sessions wait for Playwright actionability. */
-  readonly click: (selector: string) => Promise<true>;
-  /** Fill one text field. Managed sessions use Playwright fill. */
-  readonly fill: (selector: string, text: string) => Promise<true>;
-  /** Evaluate a fixed JavaScript function expression with JSON data and validate the returned value. */
-  readonly evaluate: <T>(script: string, args: JsonObject, output: ValueSchema<T>) => Promise<T>;
 }
 
 /** Only activity signals are returned. Paths are exact, same-origin and exclude query strings. */
@@ -214,7 +161,6 @@ const Network = Schema.Struct({
       }),
     ),
   ),
-  detail: Schema.optionalKey(Schema.Json),
 });
 const WebTools = Schema.Struct({
   supported: Schema.Boolean,
@@ -246,7 +192,15 @@ export interface BrowserResponseMatch {
   readonly timeoutMs?: number;
 }
 /** Operations on a managed, isolated page. Page content and tool metadata are untrusted. */
-export interface ManagedBrowserPage extends BrowserPage {
+export interface ManagedBrowserPage {
+  /** Wait up to five seconds for a matching element in the current document. */
+  readonly waitForSelector: (selector: string) => Promise<true>;
+  /** Click exactly one match once Playwright finds it actionable. */
+  readonly click: (selector: string) => Promise<true>;
+  /** Fill one text field. */
+  readonly fill: (selector: string, text: string) => Promise<true>;
+  /** Evaluate a fixed JavaScript function expression with JSON data and validate the returned value. */
+  readonly evaluate: <T>(script: string, args: JsonObject, output: ValueSchema<T>) => Promise<T>;
   /** Run up to 25 ordered interactions once. Stops at the first failed step (zero-based). */
   readonly steps: (
     steps: readonly import("./implementation/browser-exploration.ts").BrowserStep[],
@@ -294,377 +248,205 @@ const Evaluated = Schema.Struct({
   value: Schema.Struct({ matched: Schema.Boolean, data: Schema.optionalKey(Schema.Json) }),
 });
 
-const waitForElement = `({ selector }) => new Promise(resolve => {
-  if (document.querySelector(selector)) return resolve(true);
-  const observer = new MutationObserver(() => {
-    if (document.querySelector(selector)) finish(true);
+const failure = (step: BrowserError["step"], busy = false) =>
+  new BrowserError({ step, ...(busy ? { busy } : {}) });
+
+const connect = (account: ManagedBrowserSession["account"], timeoutMs?: number) =>
+  mcpClientEffect({
+    url: `https://${managedHost}/mcp`,
+    headers: account.headers(),
+    accountId: account.id,
+    ...(timeoutMs === undefined ? {} : { timeoutMs }),
   });
-  const timer = setTimeout(() => finish(false), 5000);
-  function finish(found) {
-    observer.disconnect();
-    clearTimeout(timer);
-    resolve(found);
-  }
-  observer.observe(document, { attributes: true, childList: true, subtree: true });
-})`;
 
-const singleElement = `({selector, text}) => {
-  const elements = document.querySelectorAll(selector);
-  if (elements.length !== 1 || elements[0].matches(":disabled")) return false;
-  const element = elements[0];
-  if (text === undefined) {
-    element.click();
-  } else {
-    if (!element.matches("textarea, input:is([type=text], [type=search], [type=email], [type=url], [type=tel], :not([type]))") || element.readOnly) return false;
-    element.value = text;
-    element.dispatchEvent(new Event("input", { bubbles: true }));
-    element.dispatchEvent(new Event("change", { bubbles: true }));
-  }
-  return true;
-}`;
+const scope = { identity: "managed", target: "headless" } as const;
 
-/** What either browser needs of a selected account: its ID and the headers carrying its token. */
-interface BrowserAccount {
-  readonly id: AccountId;
-  readonly headers: AccountRequest["headers"];
-}
-
-type WithPage<Session, Page extends BrowserPage = BrowserPage> = <T>(
-  session: Session,
+const runPage = <T>(
+  { account, signal, observeNetwork }: ManagedBrowserSession,
   url: string,
-  run: (page: Page) => Promise<T>,
-) => Promise<T>;
-
-/**
- * Open one tab at `url` for `run` and close it however `run` ends. `identityOf` names the
- * identity every call asks for and every answer must report.
- */
-const pagesAt =
-  <
-    Session extends {
-      readonly account: BrowserAccount;
-      readonly signal: AbortSignal;
-      readonly observeNetwork?: boolean;
-      readonly inspection?: JsonObject;
-    },
-  >(
-    endpoint: string,
-    identityOf: (account: Session["account"]) => string,
-    failure: (step: BrowserError["step"], busy?: boolean) => BrowserError,
-    managed = false,
-  ) =>
-  <T>(
-    { account, signal, observeNetwork, inspection }: Session,
-    url: string,
-    run: (page: ManagedBrowserPage) => Promise<T>,
-  ): Promise<{ result: T; session: "saved" | "pending" | "unconfirmed" }> =>
-    Effect.runPromise(
-      Effect.gen(function* () {
-        const site = parseUrl(url);
-        if (!site) return yield* failure("origin");
-        if (site.protocol !== "https:" || site.username || site.password)
-          return yield* failure("origin");
-        const identity = identityOf(account);
-        if (!identity.trim() || identity.trim() !== identity) return yield* failure("connect");
-        const client = yield* mcpClientEffect({
-          url: endpoint,
-          headers: account.headers(),
-          accountId: account.id,
-          ...(managed ? { timeoutMs: managedCallMs } : {}),
+  run: (page: ManagedBrowserPage) => Promise<T>,
+): Promise<{ result: T; session: "saved" | "pending" | "unconfirmed" }> =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const site = parseUrl(url);
+      if (!site || site.protocol !== "https:" || site.username || site.password)
+        return yield* failure("origin");
+      const client = yield* connect(account, managedCallMs);
+      const call = (step: "open" | "evaluate" | "close", input: JsonObject) =>
+        Effect.gen(function* () {
+          const name =
+            step === "evaluate"
+              ? input.action
+                ? "browser_action"
+                : "browser_eval"
+              : `browser_${step}_tab`;
+          const result = yield* client.call(name, { ...input, ...scope }, {});
+          if (result.isError || !result.structuredContent)
+            return yield* failure(step, result.structuredContent?.busy === true);
+          return result.structuredContent;
         });
-        const call = (step: "open" | "evaluate" | "close", input: JsonObject) =>
-          Effect.gen(function* () {
-            const name =
-              step === "evaluate"
-                ? managed && input.action
-                  ? "browser_action"
-                  : "browser_eval"
-                : `browser_${step}_tab`;
-            const result = yield* client.call(name, { ...input, identity, target: "headless" }, {});
-            if (result.isError || !result.structuredContent)
-              return yield* failure(step, result.structuredContent?.busy === true);
-            return result.structuredContent;
-          });
 
-        return yield* Effect.uninterruptibleMask((restore) =>
-          Effect.gen(function* () {
-            const opened = yield* call("open", {
-              url: site.href,
-              ...(managed && observeNetwork
-                ? { observeNetwork: true, ...(inspection ? { inspection } : {}) }
-                : {}),
-            });
-            if (!Schema.is(Opened)(opened)) return yield* failure("open");
-            const { tabId } = opened;
-            const ended = new AbortController();
-            const live = AbortSignal.any([signal, ended.signal]);
-            const evaluate: BrowserPage["evaluate"] = (script, args, output) =>
-              ended.signal.aborted
-                ? Promise.reject(failure("evaluate"))
-                : Effect.runPromise(
-                    Effect.gen(function* () {
-                      const data = JSON.stringify(JSON.stringify(args));
-                      const expression = `(async () => location.origin === ${JSON.stringify(site.origin)} ? {matched:true,data:await (${script})(JSON.parse(${data}))} : {matched:false})()`;
-                      const response = yield* call("evaluate", { tabId, expression });
-                      if (!Schema.is(Evaluated)(response)) return yield* failure("evaluate");
-                      if (
-                        response.tabId !== tabId ||
-                        response.vaultId !== identity ||
-                        response.target !== "headless" ||
-                        !response.value.matched
-                      )
-                        return yield* failure("origin");
-                      return yield* Schema.decodeUnknownEffect(decoderOf(output))(
-                        response.value.data,
-                      ).pipe(Effect.mapError(() => failure("evaluate")));
-                    }),
-                    { signal: live },
-                  );
-            const performing = <T>(input: JsonObject, decoder: Schema.Decoder<T>) =>
-              Effect.gen(function* () {
-                if (!managed || ended.signal.aborted) return yield* failure("evaluate");
-                const result = yield* call("evaluate", { tabId, ...input });
-                if (
-                  result.ok !== true ||
-                  result.tabId !== tabId ||
-                  result.vaultId !== identity ||
-                  result.target !== "headless"
-                )
-                  return yield* failure("evaluate");
-                return yield* Schema.decodeUnknownEffect(decoder)(
-                  result.value === undefined &&
-                    (input.action === "click" || input.action === "fill" || input.action === "wait")
-                    ? result.ok
-                    : result.value,
-                ).pipe(Effect.mapError(() => failure("evaluate")));
-              });
-            const perform = <T>(input: JsonObject, decoder: Schema.Decoder<T>): Promise<T> =>
-              Effect.runPromise(performing(input, decoder), { signal: live });
-            const action = (input: JsonObject) => perform(input, Schema.Literal(true));
-            const page: ManagedBrowserPage = {
-              steps: (steps) =>
-                perform({ action: "steps", steps: steps.map((step) => ({ ...step })) }, Batch),
-              goto: (url) => action({ action: "goto", url: new URL(url, site).href }),
-              snapshot: () => perform({ action: "snapshot" }, Snapshot),
-              screenshot: () => perform({ action: "screenshot" }, Screenshot),
-              scroll: (deltaY, deltaX = 0, selector) =>
-                action({
-                  action: "scroll",
-                  deltaY,
-                  deltaX,
-                  ...(selector === undefined ? {} : { selector }),
-                }),
-              press: (key, selector) =>
-                action({ action: "press", key, ...(selector === undefined ? {} : { selector }) }),
-              select: (selector, value) => action({ action: "select", selector, value }),
-              hover: (selector) => action({ action: "hover", selector }),
-              upload: (selector, { name, mimeType, base64 }) =>
-                action({ action: "upload", selector, name, mimeType, base64 }),
-              download: (selector) => perform({ action: "download", selector }, BrowserFile),
-              network: { list: () => perform({ action: "network" }, Network) },
-              fetchJson: ({ path, method = "GET", body }, output) =>
-                perform(
-                  { action: "fetch", path, method, ...(body === undefined ? {} : { body }) },
-                  Schema.Struct({ status: Schema.Number, json: decoderOf(output) }),
-                ),
-              waitForResponse: ({ timeoutMs = 15_000, ...match }, output, trigger) =>
-                Effect.runPromise(
+      return yield* Effect.uninterruptibleMask((restore) =>
+        Effect.gen(function* () {
+          const opened = yield* call("open", {
+            url: site.href,
+            ...(observeNetwork ? { observeNetwork: true } : {}),
+          });
+          if (!Schema.is(Opened)(opened)) return yield* failure("open");
+          const { tabId } = opened;
+          const ended = new AbortController();
+          const live = AbortSignal.any([signal, ended.signal]);
+          const evaluate: ManagedBrowserPage["evaluate"] = (script, args, output) =>
+            ended.signal.aborted
+              ? Promise.reject(failure("evaluate"))
+              : Effect.runPromise(
                   Effect.gen(function* () {
-                    const wait = yield* performing(
-                      { action: "response-start", match: { ...match } },
-                      Schema.String,
-                    );
-                    yield* fromPromise(trigger, "handler")();
-                    const deadline = Date.now() + Math.min(timeoutMs, maxResponseWaitMs);
-                    for (;;) {
-                      const ms = Math.min(responseSliceMs, Math.max(0, deadline - Date.now()));
-                      const reply = yield* performing(
-                        { action: "response-read", wait, ms },
-                        ResponseWait,
-                      );
-                      if (!("pending" in reply)) {
-                        const json = yield* Schema.decodeUnknownEffect(decoderOf(output))(
-                          reply.json,
-                        ).pipe(Effect.mapError(() => failure("evaluate")));
-                        return { status: reply.status, json };
-                      }
-                      if (Date.now() >= deadline) return yield* failure("evaluate");
-                    }
+                    const data = JSON.stringify(JSON.stringify(args));
+                    const expression = `(async () => location.origin === ${JSON.stringify(site.origin)} ? {matched:true,data:await (${script})(JSON.parse(${data}))} : {matched:false})()`;
+                    const response = yield* call("evaluate", { tabId, expression });
+                    if (!Schema.is(Evaluated)(response)) return yield* failure("evaluate");
+                    if (
+                      response.tabId !== tabId ||
+                      response.vaultId !== scope.identity ||
+                      response.target !== scope.target ||
+                      !response.value.matched
+                    )
+                      return yield* failure("origin");
+                    return yield* Schema.decodeUnknownEffect(decoderOf(output))(
+                      response.value.data,
+                    ).pipe(Effect.mapError(() => failure("evaluate")));
                   }),
                   { signal: live },
-                ),
-              webmcp: {
-                list: () => perform({ action: "webmcp-list" }, WebTools),
-                call: (name, args, output) =>
-                  perform({ action: "webmcp-call", name, arguments: args }, decoderOf(output)),
-              },
-              evaluate,
-              waitForSelector: (selector) =>
-                managed
-                  ? action({ action: "wait", selector })
-                  : evaluate(waitForElement, { selector }, literal(true)),
-              click: (selector) =>
-                managed
-                  ? action({ action: "click", selector })
-                  : evaluate(singleElement, { selector }, literal(true)),
-              fill: (selector, text) =>
-                managed
-                  ? action({ action: "fill", selector, text })
-                  : evaluate(singleElement, { selector, text }, literal(true)),
-            };
-            const use =
-              opened.target === "headless" &&
-              opened.vaultId === identity &&
-              typeof opened.url === "string" &&
-              parseUrl(opened.url)?.origin === site.origin
-                ? fromPromise(run, "handler")(page)
-                : Effect.fail(failure("origin"));
-            const result = yield* Effect.exit(restore(use));
-            ended.abort();
-            const closed = yield* Effect.exit(
-              call("close", {
-                tabId,
-                ...(managed ? { keepWarm: Exit.isSuccess(result) ? true : "reload" } : {}),
-              }).pipe(Effect.timeout("5 seconds")),
-            );
-            if (Exit.isFailure(result)) return yield* Effect.failCause(result.cause);
-            const confirmed =
-              Exit.isSuccess(closed) && closed.value.ok === true && closed.value.tabId === tabId;
-            if (!confirmed && !managed) return yield* failure("close");
-            const session = !confirmed
-              ? "unconfirmed"
-              : closed.value.session === "saved" || closed.value.session === "pending"
-                ? closed.value.session
-                : "unconfirmed";
-            return { result: result.value, session } as const;
-          }),
-        );
-      }),
-      { signal },
-    );
-
-/**
- * Declare an Executor Browse account and open isolated tabs for site tools. The companion's
- * port is fixed in trusted app source. Use 7520 for the desktop companion. Tabs share the
- * selected identity's cookies. Origin checks guard scripts, not network traffic or app code.
- */
-export const browserSession = (port = 7543) => {
-  if (!Number.isInteger(port) || port < 1 || port > 65535)
-    throw new BrowserError({ step: "connect" });
-  const host = `127.0.0.1:${port}`;
-  const provider = providerAt(host);
-  const execute = pagesAt<BrowserSession>(
-    `http://${host}/mcp`,
-    (account) => account.fields.identity,
-    (step) => new BrowserError({ step }),
+                );
+          const performing = <T>(input: JsonObject, decoder: Schema.Decoder<T>) =>
+            Effect.gen(function* () {
+              if (ended.signal.aborted) return yield* failure("evaluate");
+              const result = yield* call("evaluate", { tabId, ...input });
+              if (
+                result.ok !== true ||
+                result.tabId !== tabId ||
+                result.vaultId !== scope.identity ||
+                result.target !== scope.target
+              )
+                return yield* failure("evaluate");
+              return yield* Schema.decodeUnknownEffect(decoder)(result.value).pipe(
+                Effect.mapError(() => failure("evaluate")),
+              );
+            });
+          const perform = <T>(input: JsonObject, decoder: Schema.Decoder<T>): Promise<T> =>
+            Effect.runPromise(performing(input, decoder), { signal: live });
+          const action = (input: JsonObject) => perform(input, Schema.Literal(true));
+          const page: ManagedBrowserPage = {
+            steps: (steps) =>
+              perform({ action: "steps", steps: steps.map((step) => ({ ...step })) }, Batch),
+            goto: (url) => action({ action: "goto", url: new URL(url, site).href }),
+            snapshot: () => perform({ action: "snapshot" }, Snapshot),
+            screenshot: () => perform({ action: "screenshot" }, Screenshot),
+            scroll: (deltaY, deltaX = 0, selector) =>
+              action({
+                action: "scroll",
+                deltaY,
+                deltaX,
+                ...(selector === undefined ? {} : { selector }),
+              }),
+            press: (key, selector) =>
+              action({ action: "press", key, ...(selector === undefined ? {} : { selector }) }),
+            select: (selector, value) => action({ action: "select", selector, value }),
+            hover: (selector) => action({ action: "hover", selector }),
+            upload: (selector, { name, mimeType, base64 }) =>
+              action({ action: "upload", selector, name, mimeType, base64 }),
+            download: (selector) => perform({ action: "download", selector }, BrowserFile),
+            network: { list: () => perform({ action: "network" }, Network) },
+            fetchJson: ({ path, method = "GET", body }, output) =>
+              perform(
+                { action: "fetch", path, method, ...(body === undefined ? {} : { body }) },
+                Schema.Struct({ status: Schema.Number, json: decoderOf(output) }),
+              ),
+            waitForResponse: ({ timeoutMs = 15_000, ...match }, output, trigger) =>
+              Effect.runPromise(
+                Effect.gen(function* () {
+                  const wait = yield* performing(
+                    { action: "response-start", match: { ...match } },
+                    Schema.String,
+                  );
+                  yield* fromPromise(trigger, "handler")();
+                  const deadline = Date.now() + Math.min(timeoutMs, maxResponseWaitMs);
+                  for (;;) {
+                    const ms = Math.min(responseSliceMs, Math.max(0, deadline - Date.now()));
+                    const reply = yield* performing(
+                      { action: "response-read", wait, ms },
+                      ResponseWait,
+                    );
+                    if (!("pending" in reply)) {
+                      const json = yield* Schema.decodeUnknownEffect(decoderOf(output))(
+                        reply.json,
+                      ).pipe(Effect.mapError(() => failure("evaluate")));
+                      return { status: reply.status, json };
+                    }
+                    if (Date.now() >= deadline) return yield* failure("evaluate");
+                  }
+                }),
+                { signal: live },
+              ),
+            webmcp: {
+              list: () => perform({ action: "webmcp-list" }, WebTools),
+              call: (name, args, output) =>
+                perform({ action: "webmcp-call", name, arguments: args }, decoderOf(output)),
+            },
+            evaluate,
+            waitForSelector: (selector) => action({ action: "wait", selector }),
+            click: (selector) => action({ action: "click", selector }),
+            fill: (selector, text) => action({ action: "fill", selector, text }),
+          };
+          const use =
+            opened.target === scope.target &&
+            opened.vaultId === scope.identity &&
+            typeof opened.url === "string" &&
+            parseUrl(opened.url)?.origin === site.origin
+              ? fromPromise(run, "handler")(page)
+              : Effect.fail(failure("origin"));
+          const result = yield* Effect.exit(restore(use));
+          ended.abort();
+          const closed = yield* Effect.exit(
+            call("close", {
+              tabId,
+              keepWarm: Exit.isSuccess(result) ? true : "reload",
+            }).pipe(Effect.timeout("5 seconds")),
+          );
+          if (Exit.isFailure(result)) return yield* Effect.failCause(result.cause);
+          const confirmed =
+            Exit.isSuccess(closed) && closed.value.ok === true && closed.value.tabId === tabId;
+          const session = confirmed ? closed.value.session : undefined;
+          return {
+            result: result.value,
+            session: session === "saved" || session === "pending" ? session : "unconfirmed",
+          } as const;
+        }),
+      );
+    }),
+    { signal },
   );
-  const withPage: WithPage<BrowserSession> = async (session, url, run) =>
-    // oxlint-disable-next-line executor/authored-code-through-adapter -- pagesAt adapts the handler through fromPromise
-    (await execute(session, url, run)).result;
-  return { provider, withPage };
-};
 
 /**
  * Use withPageResult to receive the handler result and session status separately. Check the site
  * before retrying any side effect if persistence is pending or unconfirmed.
  * For shared profiles declare the site with url and use provider.many()
  * under app.accounts and choose a linked account by ID for each call.
- * Declare an account for the browser the host manages and open isolated tabs for site tools,
- * for hosts with no local companion. The account holds only a token: the host says which app
- * is calling, so an app can name no identity and reaches only its own tabs. Pages behave as
- * `browserSession` pages do. Origin checks guard scripts, not network traffic or app code.
+ * Declare an account for the browser the host manages and open isolated tabs for site tools.
+ * The account holds only a token: the host says which app
+ * is calling, so an app can name no identity and reaches only its own tabs. Origin checks
+ * guard scripts, not network traffic or app code.
  */
 export const managedBrowserSession = (options: BrowserSite) => {
   const site = normalizeSite(options);
   const provider = managedProvider(site);
-  const withPageResult = pagesAt<ManagedBrowserSession>(
-    `https://${managedHost}/mcp`,
-    () => "managed",
-    (step, busy) => new BrowserError({ step, managed: true, ...(busy ? { busy } : {}) }),
-    true,
-  );
-  const withPage: WithPage<ManagedBrowserSession, ManagedBrowserPage> = async (session, url, run) =>
-    // oxlint-disable-next-line executor/authored-code-through-adapter -- pagesAt adapts the handler through fromPromise
-    (await withPageResult(session, url, run)).result;
-  const requestInspection = (
-    { account, signal }: ManagedBrowserSession,
-    url: string,
-    scope: JsonObject,
-  ) =>
-    Effect.runPromise(
-      Effect.gen(function* () {
-        const client = yield* mcpClientEffect({
-          url: `https://${managedHost}/mcp`,
-          headers: account.headers(),
-          accountId: account.id,
-        });
-        const reply = yield* client.call(
-          "browser_request_inspection",
-          { url, scope, identity: "managed", target: "headless" },
-          {},
-        );
-        const ticket = reply.structuredContent?.ticket;
-        if (reply.isError || typeof ticket !== "string")
-          return yield* new BrowserError({ step: "open", managed: true });
-        return { ticket };
-      }),
-      { signal },
-    );
-  const watcherEffect = <T>(
-    account: ManagedBrowserSession["account"],
-    decode: (value: JsonObject) => T,
-    name: string,
-    input: JsonObject,
-  ) =>
-    Effect.gen(function* () {
-      if (!options.watchers) return yield* new BrowserError({ step: "open", managed: true });
-      const client = yield* mcpClientEffect({
-        url: `https://${managedHost}/mcp`,
-        headers: account.headers(),
-        accountId: account.id,
-      });
-      const reply = yield* client.call(
-        name,
-        { ...input, identity: "managed", target: "headless" },
-        {},
-      );
-      const result = reply.structuredContent;
-      if (reply.isError || !result || result.vaultId !== "managed" || result.target !== "headless")
-        return yield* new BrowserError({ step: "open", managed: true });
-      return decode(result);
-    });
-  const watcherCall = <T>(
-    { account, signal }: ManagedBrowserSession,
-    decode: (value: JsonObject) => T,
-    name: string,
-    input: JsonObject,
-  ) => Effect.runPromise(watcherEffect(account, decode, name, input), { signal });
-  /** Start or renew the profile's Watcher. Pass the previous cursor to get new signals. Reconcile site state on gaps. */
-  const watch = (
+  const withPage = async <T>(
     session: ManagedBrowserSession,
-    sources: BrowserWatcherSources,
-    after?: string,
-  ): Promise<BrowserWatchBatch> =>
-    watcherCall(
-      session,
-      (result) => {
-        if (!Schema.is(WatchBatch)(result))
-          throw new BrowserError({ step: "evaluate", managed: true });
-        return { cursor: result.cursor, gap: result.gap, events: result.events };
-      },
-      "browser_watch",
-      { sources: { ...sources }, ...(after !== undefined ? { after } : {}) },
-    );
-  /** Stop background observation without closing a viewer or a tool tab. */
-  const unwatch = (session: ManagedBrowserSession) =>
-    watcherCall(
-      session,
-      (result) => {
-        if (result.stopped !== true) throw new BrowserError({ step: "close", managed: true });
-      },
-      "browser_unwatch",
-      {},
-    );
+    url: string,
+    run: (page: ManagedBrowserPage) => Promise<T>,
+  ): Promise<T> =>
+    // oxlint-disable-next-line executor/authored-code-through-adapter -- runPage adapts the handler through fromPromise
+    (await runPage(session, url, run)).result;
   /** Register as an app-account webhook. Executor owns the callback destination and renews the Watcher. */
   const watcher = <Context extends { readonly signal: AbortSignal }, Slot extends string>(
     slot: Slot,
@@ -677,7 +459,20 @@ export const managedBrowserSession = (options: BrowserSite) => {
       method: string,
       args: JsonObject,
       decode: (value: JsonObject) => T,
-    ) => watcherEffect(input.account, decode, method, args);
+    ) =>
+      Effect.gen(function* () {
+        const client = yield* connect(input.account);
+        const reply = yield* client.call(method, { ...args, ...scope }, {});
+        const result = reply.structuredContent;
+        if (
+          reply.isError ||
+          !result ||
+          result.vaultId !== scope.identity ||
+          result.target !== scope.target
+        )
+          return yield* failure("open");
+        return decode(result);
+      });
     const keyOf = (secret: string) =>
       // oxlint-disable-next-line executor/authored-code-through-adapter -- crypto.subtle.digest
       Effect.promise(() =>
@@ -700,8 +495,7 @@ export const managedBrowserSession = (options: BrowserSite) => {
               "browser_subscribe",
               { sources: { ...sources }, hook: { subscription: input.subscriptionId, key } },
               (result) => {
-                if (result.subscribed !== true)
-                  throw new BrowserError({ step: "open", managed: true });
+                if (result.subscribed !== true) throw failure("open");
               },
             );
             return { executorBrowserWatcher: "v1" as const };
@@ -711,7 +505,7 @@ export const managedBrowserSession = (options: BrowserSite) => {
       unregister: (ctx: Context, input: HookInput) =>
         Effect.runPromise(
           call(input, "browser_unsubscribe", { subscription: input.subscriptionId }, (result) => {
-            if (result.stopped !== true) throw new BrowserError({ step: "close", managed: true });
+            if (result.stopped !== true) throw failure("close");
           }),
           { signal: ctx.signal },
         ),
@@ -773,10 +567,7 @@ export const managedBrowserSession = (options: BrowserSite) => {
     url: site.url,
     provider,
     withPage,
-    withPageResult,
-    requestInspection,
-    watch,
-    unwatch,
+    withPageResult: runPage,
     watcher,
   };
 };
@@ -822,7 +613,7 @@ export const webmcpRouter = <Slot extends string = "browser">(
             const account = app.accounts[slot].find(
               (candidate) => candidate.id === input.profileId,
             );
-            if (!account) throw new BrowserError({ step: "connect", managed: true });
+            if (!account) throw failure("connect");
             return browser.withPage({ account, signal }, browser.url, (page) =>
               page.webmcp.call(tool.name, input.arguments, tool.output),
             );

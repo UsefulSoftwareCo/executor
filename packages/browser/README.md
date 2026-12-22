@@ -78,9 +78,9 @@ profile can follow public HTTPS redirects and load sign-in resources without
 adding identity providers to the app. Check the site in the browser tab title.
 Close the tab to save the profile automatically. Tool calls cannot take over a live viewer. A
 separate restricted browser process opens the saved profile for tool calls.
-No public access is granted to watchers, inspections or tools. Local sign-in
-requires a dedicated non-shared proxy. Hosted, native and operator-configured viewers
-continue to enforce their existing navigation policies.
+No public access is granted to watchers or tools. Local sign-in
+requires a dedicated non-shared proxy. Hosted viewers stay on the declared site
+and the hosts approved for it.
 
 Tool navigation stays on the declared URL's origin. The host can approve additional
 resource hosts via tenant `resources` entries scoped to an exact app ID and URL:
@@ -115,21 +115,6 @@ tell you which action caused a request.
 For a search or filter on a recognized GET route, the result can suggest which
 input supplied a parameter. Verify the match with a different input before
 writing a tool. Executor does not replay requests.
-
-To inspect one GET or POST request, choose a path and set `inspection.level`.
-
-- `schema` returns JSON types. Supported paths end in `search`, `lookup`,
-  `suggest`, `suggestions`, `results`, `items`, `products` or `list`, with
-  optional `/api` and version prefixes.
-- `content` returns selected numbers, flags and fixed values for status, sort
-  or currency. Call `requestInspection` and review the request through
-  **Open browser** on that profile. The ticket works once, expires after two
-  minutes and does not survive a service restart.
-
-Only the first matching request counts. Inspection reads up to 32 KiB per
-body, five levels, two items per array and 96 nodes. It skips unknown keys,
-free-form values and all activity in the viewer. These limits apply to
-inspection. Review the app's own scripts and requests separately.
 
 ### Page methods
 
@@ -254,11 +239,6 @@ the subscriber to start a run when it receives the event.
 Executor renews the Watcher every five minutes. Unlinking stops delivery.
 Without renewal the page expires within twelve minutes.
 
-For apps that poll explicitly, `browser.watch({ account, signal }, sources, cursor)`
-keeps the page open for two minutes. Save the cursor per profile. Call
-`browser.unwatch({ account, signal })` to stop early. Choose one delivery mode
-per profile.
-
 ## Local setup
 
 Local Executor loads this package in its own Node process. Install a verified
@@ -270,10 +250,11 @@ random per-start secret for the app sandbox. Chromium starts on first use.
 Without a detected executable or configured service the feature stays off.
 
 Snapshots default to `$EXECUTOR_DATA_DIR/browser`. Local derives their key from its
-encryption key. To migrate an existing standalone installation, stop the old
+encryption key. To approve extra resource hosts, set `BROWSER_TENANT` to JSON with
+`organization`, a 64-character hex `snapshotKey` and the `resources` entries described
+above. Changing the key makes saved profiles unreadable. To migrate an existing standalone installation, stop the old
 service first, keep its `BROWSER_STATE_DIR` and `BROWSER_SNAPSHOT_KEY` or full
-`BROWSER_TENANT` configuration, and unset both relay settings below. Preserve
-`BROWSER_AUTO_PROFILES=1` to accept site declarations alongside operator grants.
+`BROWSER_TENANT` configuration, and unset both relay settings below.
 
 An external service can still override the embedded runtime. Set
 `EXECUTOR_BROWSER_URL=http://127.0.0.1:8789/mcp` and `EXECUTOR_BROWSER_SECRET` on
@@ -303,14 +284,6 @@ local profiles. Keep it on loopback and disable development pairing shortcuts.
 
 **Open browser** opens the selected profile in a tab in your current browser.
 Click inside the viewer to enable sound.
-
-On macOS, you can open a separate Browse window with the embedded Local server.
-Add `?native=1` before the profile fragment in the viewer URL. Input, drawing
-and audio stay on the Mac. Close the window to save the profile and return it
-to tools. The same dashboard can focus the window again. Tools and other
-dashboard sessions cannot use that profile while it is open. The window closes
-after 30 minutes or when the grant expires. Older builds of Browse show the
-usual browser toolbar.
 
 ## Streamed viewer
 
@@ -377,15 +350,13 @@ SHA-256. Playwright uses a private Chrome DevTools Protocol (CDP) pipe.
 - Give the API and AppData Workers the same `EXECUTOR_BROWSER_URL` and
   `EXECUTOR_BROWSER_SECRET`. For Watchers, set the [callback origin](#watcher-callbacks).
 
-The Worker derives a snapshot key for each organization, including those
-listed in `BROWSER_TENANTS`. Keep the snapshot key stable. If you rotate the
+The Worker derives a snapshot key for each organization. Keep the snapshot key stable. If you rotate the
 relay secret, the next authenticated request closes active profiles. Reopen
 the viewer after rotation.
 
-When upgrading, stop containers that used the relay secret for storage.
-Keep the `BROWSER_TENANTS` secret while you still use static grants. Its
-entries take precedence. Set `automatic: true` on an entry to allow new apps
-alongside those grants.
+To approve extra resource hosts for an organization, set the `BROWSER_TENANTS`
+secret to a JSON array of `{ organization, snapshotKey, resources }`. An entry's
+own `snapshotKey` replaces the derived one.
 
 ### Deploy and verify
 
@@ -429,7 +400,7 @@ If the page was still loading when the handler gave up, the next call continues 
 load once instead.
 Calls on the same profile get new handles. The configured URL resumes the live
 app after same-origin redirects; explicit deep links navigate the existing tab.
-Viewer, inspection, network observation and watcher sessions remain separate.
+Viewer, network observation and watcher sessions remain separate.
 Timers and sockets can continue between calls.
 The idle timer starts when a call ends, independently of the active
 handle timeout. Grants and capacity can shorten it. Persistence is `pending` until the tab
@@ -498,9 +469,16 @@ cover frames, dedicated workers and secure WebSockets.
 
 ## Managed Chromium build
 
-The experimental shared mode needs a custom Browse binary on each platform. Leave
-`BROWSER_PARTITION_PROXIES` unset for the published builds. Setting it to `1` requires
-verified routing. A failed probe refuses the profile before it loads a website.
+Shared-browser mode runs profiles with different site permissions as separate partitions
+of one browser. **It becomes the default once
+[executor-browse #32](https://github.com/UsefulSoftwareCo/executor-browse/pull/32) ships
+in the published builds.** Until then it needs a custom Browse binary, so leave
+`BROWSER_PARTITION_PROXIES` unset. Setting it to `1` requires verified routing. A failed
+probe refuses the profile before it loads a website.
+
+Before turning it on by default, close two gaps. A browser that a tool call starts has no
+tab-capture extension, so its viewer falls back to screencast frames. Local
+sign-in through sites outside an app's permissions still needs a dedicated browser.
 
 1. Use a verified Browse binary that includes [per-partition proxies and IndexedDB checkpoints](https://github.com/UsefulSoftwareCo/executor-browse/pull/32).
    Browse maintains the [build instructions](https://github.com/UsefulSoftwareCo/executor-browse/tree/main/browser/chromium#build-and-verify)
@@ -544,10 +522,3 @@ encrypted restart recovery and profile isolation. An intercepted HTTPS fixture e
 native WebMCP, network metadata, cookie-authenticated JSON, UI controls and file transfers.
 The Watcher test checks signed callbacks, retries, replay rejection and
 recovery after a tool closes its tab.
-
-To exercise the standalone companion, use disposable instances and set `EXECUTOR_PORT`,
-`EXECUTOR_API_KEY`, `SQ_PORT`, `SQ_IDENTITY` and `SQ_TOKEN` in the test environment.
-Set `BROWSER_FIXTURE_CERT` and `BROWSER_FIXTURE_KEY` to paths for a test TLS certificate
-and its key, trusted by the disposable browser for `127.0.0.1`. Run the same command
-with `live.test.ts`. It serves a loopback fixture, creates a temporary app and account,
-checks approvals and verifies tab cleanup on success and failure.

@@ -1,8 +1,10 @@
 import { parseUrl } from "./url.ts";
-import { searchPath } from "./inspection.ts";
+import { bounded, DeadlineExceeded } from "./live-profiles.ts";
 import { digest } from "./state.ts";
 import type { Page, Request } from "playwright";
 
+const searchPath =
+  /^\/(?:api\/)?(?:v\d{1,2}\/)?(?:search|lookup|suggest|suggestions|results|items|products|list)$/u;
 const methods = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"]);
 const observedMethods = new Set([...methods, "HEAD", "OPTIONS"]);
 const refusals = new Set(["origin", "late", "redirect", "size", "network"]);
@@ -360,8 +362,6 @@ const fetchInIsolatedWorld = async (input: Sent) => {
   }
 };
 
-export class RequestDeadlineExceeded extends Error {}
-
 const active = new WeakSet<Page>();
 
 export const requestJson = async (
@@ -372,7 +372,7 @@ export const requestJson = async (
 ): Promise<unknown> => {
   exact(origin);
   const deadline = Math.min(expiresAt, Date.now() + fetchMs);
-  if (deadline <= Date.now()) throw new RequestDeadlineExceeded("Request deadline exceeded");
+  if (deadline <= Date.now()) throw new DeadlineExceeded("Request deadline exceeded");
   const { path, method = "GET", body: json } = args;
   if (typeof method !== "string" || !methods.has(method)) throw new Error("Invalid method");
   if (args.headers !== undefined) throw new Error("Headers are fixed");
@@ -422,45 +422,32 @@ export const requestJson = async (
   const pending = run();
   const release = () => void active.delete(page);
   pending.then(release, release);
-  let timer: NodeJS.Timeout | undefined;
+  const reply = await bounded(pending, fetchMs + 1500);
+  const value: unknown = reply.exceptionDetails ? undefined : reply.result.value;
+  if (typeof value !== "object" || value === null) throw new Error("Request failed");
+  if ("error" in value)
+    throw new Error(
+      "Request refused: " +
+        (typeof value.error === "string" && refusals.has(value.error) ? value.error : "unknown"),
+    );
+  if (
+    !("status" in value) ||
+    !("text" in value) ||
+    typeof value.status !== "number" ||
+    typeof value.text !== "string"
+  )
+    throw new Error("Request failed");
+  if (parseUrl(page.url())?.origin !== origin) throw new Error("Origin changed");
+  const { status, text } = value;
+  if (!text) return { status, json: null };
+  let parsed: unknown;
   try {
-    const reply = await Promise.race([
-      pending,
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () => reject(new RequestDeadlineExceeded("Request deadline exceeded")),
-          fetchMs + 1500,
-        );
-      }),
-    ]);
-    const value: unknown = reply.exceptionDetails ? undefined : reply.result.value;
-    if (typeof value !== "object" || value === null) throw new Error("Request failed");
-    if ("error" in value)
-      throw new Error(
-        "Request refused: " +
-          (typeof value.error === "string" && refusals.has(value.error) ? value.error : "unknown"),
-      );
-    if (
-      !("status" in value) ||
-      !("text" in value) ||
-      typeof value.status !== "number" ||
-      typeof value.text !== "string"
-    )
-      throw new Error("Request failed");
-    if (parseUrl(page.url())?.origin !== origin) throw new Error("Origin changed");
-    const { status, text } = value;
-    if (!text) return { status, json: null };
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      if (status >= 200 && status < 300) throw new Error("Response was not JSON");
-      return { status, json: null };
-    }
-    if (Buffer.byteLength(JSON.stringify(parsed)) > responseBytes)
-      throw new Error("Request refused: size");
-    return { status, json: parsed };
-  } finally {
-    clearTimeout(timer);
+    parsed = JSON.parse(text);
+  } catch {
+    if (status >= 200 && status < 300) throw new Error("Response was not JSON");
+    return { status, json: null };
   }
+  if (Buffer.byteLength(JSON.stringify(parsed)) > responseBytes)
+    throw new Error("Request refused: size");
+  return { status, json: parsed };
 };

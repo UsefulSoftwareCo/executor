@@ -5,7 +5,7 @@ type Args = Readonly<Record<string, unknown>>;
 const timeout = 5000;
 const fileLimit = 512 * 1024;
 const uploadLimit = 64 * 1024;
-const keys = [
+export const pageKeys = [
   "Enter",
   "Tab",
   "Shift+Tab",
@@ -22,7 +22,7 @@ const keys = [
   "PageUp",
   "PageDown",
   "ControlOrMeta+a",
-];
+] as const;
 
 const target = (page: Page, selector: unknown) => {
   if (
@@ -395,7 +395,8 @@ const perform = async (page: Page, origin: string, args: Args, signal: AbortSign
       await target(page, selector).selectOption({ value }, { timeout, signal });
       return true;
     case "press":
-      if (typeof key !== "string" || !keys.includes(key)) throw new Error("Invalid key");
+      if (!pageKeys.some((name) => name === key) || typeof key !== "string")
+        throw new Error("Invalid key");
       if (selector === undefined) await page.keyboard.press(key);
       else await target(page, selector).press(key, { timeout, signal });
       return true;

@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { browserEndpoint } from "./server.ts";
-import { decodeTenant, validateTenant, type Tenant } from "./policy.ts";
+import { decodeTenant, type Tenant } from "./policy.ts";
 import { createRuntime } from "./runtime.ts";
 import { sessions } from "./sessions.ts";
 import { digest, snapshots } from "./state.ts";
@@ -20,14 +20,9 @@ interface Options {
   scope: { mode: "self-host"; snapshotKey: string } | { mode: "local" | "cloud"; tenant: Tenant };
 }
 
-export const browserTenant = (snapshotKey: string, configured?: string, automatic = false) => {
+export const browserTenant = (snapshotKey: string, configured?: string) => {
   try {
-    if (configured === undefined)
-      return decodeTenant(
-        JSON.stringify({ organization: "local", grants: [], automatic: true, snapshotKey }),
-      );
-    const tenant = validateTenant(decodeTenant(configured));
-    return automatic ? { ...tenant, automatic: true } : tenant;
+    return decodeTenant(configured ?? JSON.stringify({ organization: "local", snapshotKey }));
   } catch {
     throw new Error("Invalid browser tenant or snapshot key");
   }
@@ -46,7 +41,6 @@ export const startBrowserHost = async (options: Options) => {
       maxContexts: 8,
       localPeer: scope.mode === "local",
       publicViewer: scope.mode === "local" && !options.listen && !options.partitionProxies,
-      nativeWindow: scope.mode === "local" && !options.listen && process.platform === "darwin",
       ...(options.turn ? { turn: options.turn } : {}),
       partitionProxies: options.partitionProxies,
       tabMs: 120000,
@@ -79,7 +73,7 @@ export const startBrowserHost = async (options: Options) => {
       const snapshotKey = createHmac("sha256", scope.snapshotKey)
         .update("browser:" + organization)
         .digest("hex");
-      host = create({ organization, automatic: true, grants: [], snapshotKey });
+      host = create({ organization, snapshotKey });
       hosts.set(organization, host);
     }
     host.last = Date.now();

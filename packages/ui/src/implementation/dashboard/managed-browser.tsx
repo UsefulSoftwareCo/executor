@@ -28,16 +28,6 @@ type Frame = {
 
 type Phase =
   | { readonly kind: "opening" }
-  | { readonly kind: "native"; readonly site: string }
-  | {
-      readonly kind: "review";
-      id: string;
-      origin: string;
-      method: string;
-      path: string;
-      fields: string;
-    }
-  | { readonly kind: "reviewed"; allow: boolean }
   | { readonly kind: "live"; readonly lagging: boolean }
   | { readonly kind: "ended"; readonly message: string };
 
@@ -193,13 +183,7 @@ const pressedKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     return "Shift+" + event.key;
 };
 
-export function ManagedBrowser({
-  endpoint: base,
-  allowNativeWindow = false,
-}: {
-  readonly endpoint: string;
-  readonly allowNativeWindow?: boolean;
-}) {
+export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }) {
   const [profile] = useState(() =>
     typeof window === "undefined"
       ? undefined
@@ -253,34 +237,7 @@ export function ManagedBrowser({
       let openedOrigin: string;
       try {
         // external: an aborted fetch can still start a browser on the server; only its session id lets this page close it.
-        const opened = await post(base, profile, "open", {
-          ...viewport(),
-          native:
-            allowNativeWindow && new URLSearchParams(window.location.search).get("native") === "1",
-        });
-        if (record(opened).native === true) {
-          if (!signal.aborted) {
-            setPhase({ kind: "native", site: new URL(text(opened, "origin")).hostname });
-            window.close();
-          }
-          return;
-        }
-        const review = record(opened).inspection;
-        if (review) {
-          const fields = record(review).fields;
-          if (!Array.isArray(fields) || !fields.every((field) => typeof field === "string"))
-            throw new ViewerFailure("Invalid fields", 0);
-          if (!signal.aborted)
-            setPhase({
-              kind: "review",
-              id: text(review, "id"),
-              origin: text(opened, "origin"),
-              method: text(review, "method"),
-              path: text(review, "path"),
-              fields: fields.join(", "),
-            });
-          return;
-        }
+        const opened = await post(base, profile, "open", viewport());
         id = text(opened, "session");
         openedOrigin = text(opened, "origin");
         if (!signal.aborted) setPublicViewer(record(opened).publicSignIn === true);
@@ -416,9 +373,7 @@ export function ManagedBrowser({
                 session: id,
                 ...viewport(),
                 codecs,
-                adaptive: true,
                 pixelRatio: window.devicePixelRatio,
-                lossless: typeof createImageBitmap === "function",
                 rtc: typeof RTCPeerConnection !== "undefined",
               },
               { signal: connection.signal },
@@ -518,7 +473,7 @@ export function ManagedBrowser({
       if (id !== undefined && !closed.current)
         void post(base, profile, "close", { session: id }).catch(() => undefined);
     };
-  }, [base, profile, attempt, end, allowNativeWindow]);
+  }, [base, profile, attempt, end]);
 
   // external: sendBeacon cannot set x-executor-viewer, and only keepalive fetches outlive pagehide.
   useEffect(() => {
@@ -651,60 +606,6 @@ export function ManagedBrowser({
     if (/^[^\p{Cc}\p{Cs}]{1,512}$/u.test(pasted)) send({ type: "text", text: pasted });
   };
 
-  if (phase.kind === "native")
-    return (
-      <main className="grid min-h-dvh place-items-center text-sm text-muted-foreground">
-        <p role="status">{phase.site} opened in Executor Browse. You can close this tab.</p>
-      </main>
-    );
-  if (phase.kind === "review" || phase.kind === "reviewed") {
-    const decide = async (allow: boolean) => {
-      if (phase.kind !== "review") return;
-      setPhase({ kind: "opening" });
-      try {
-        const result = await post(base, profile, "open", { decision: { id: phase.id, allow } });
-        if (record(result).reviewed !== true) throw new ViewerFailure("Review expired", 409);
-        setPhase({ kind: "reviewed", allow });
-      } catch {
-        end("The inspection request expired or could not be reviewed.");
-      }
-    };
-    return (
-      <main className="fixed inset-0 grid place-items-center bg-background p-6 text-foreground">
-        <section className="grid max-w-md gap-4 rounded-lg border p-6 shadow-sm">
-          {phase.kind === "review" ? (
-            <>
-              <h1 className="text-lg font-semibold">Share a JSON sample with this app?</h1>
-              <p className="text-sm break-all">
-                Profile {profile} · {phase.origin}
-              </p>
-              <code>
-                {phase.method} {phase.path}
-              </code>
-              <p className="text-sm">
-                The app and its agent can read these fields from one matching request and response
-                within two minutes of requesting access. Values may appear in tool history.
-              </p>
-              <strong className="text-sm">{phase.fields}</strong>
-              <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={() => void decide(false)}>
-                  Decline
-                </Button>
-                <Button onClick={() => void decide(true)}>Allow once</Button>
-              </div>
-            </>
-          ) : (
-            <p role="status">
-              {phase.allow
-                ? "Allowed once. Return to the agent to run the inspection."
-                : "Inspection declined."}{" "}
-              You can close this tab.
-            </p>
-          )}
-        </section>
-      </main>
-    );
-  }
   const live = phase.kind === "live";
   const site = origin ? new URL(origin).hostname : "Managed browser";
   const displayWidth = frame ? `min(100vw, ${(100 * frame.width) / frame.height}dvh)` : undefined;

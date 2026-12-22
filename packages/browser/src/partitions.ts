@@ -33,8 +33,6 @@ const Cookies = Schema.Struct({
 });
 
 const tabReadyMs = 15_000;
-const windowsByPage = new WeakMap<Page, () => Promise<void>>();
-export const focusWindow = (page: Page) => windowsByPage.get(page)?.() ?? page.bringToFront();
 
 export type PartitionDriver = Awaited<ReturnType<typeof partitionDriver>>;
 
@@ -55,7 +53,7 @@ export const partitionDriver = async (root: BrowserContext, profile: string, ids
     );
     if (paths.has(path)) throw new Error("Partition directory collision");
     paths.add(path);
-    if (state?.nativeFiles) await restoreFiles(path, state.nativeFiles);
+    if (state) await restoreFiles(path, state.nativeFiles);
     await restoreCache(path, cache);
     return { contextId, path };
   };
@@ -91,15 +89,10 @@ export const partitionDriver = async (root: BrowserContext, profile: string, ids
     }
     return { contextId, path };
   };
-  const page = async (contextId: string, native = false): Promise<Page> => {
+  const page = async (contextId: string): Promise<Page> => {
     const pending = root.waitForEvent("page", { timeout: tabReadyMs }).catch(() => undefined);
     const { targetId } = Schema.decodeUnknownSync(Target)(
-      await send("Executor.createTab", {
-        sessionId,
-        contextId,
-        url: "about:blank",
-        ...(native ? { muted: false } : {}),
-      }),
+      await send("Executor.createTab", { sessionId, contextId, url: "about:blank" }),
     );
     const candidate = await pending;
     try {
@@ -116,10 +109,6 @@ export const partitionDriver = async (root: BrowserContext, profile: string, ids
         candidate.url() !== "about:blank"
       )
         throw new Error("Unexpected browser partition");
-      if (native && features.includes("viewer"))
-        windowsByPage.set(candidate, async () => {
-          await send("Executor.presentTab", { targetId, contextId, title: "Executor Browse" });
-        });
       return candidate;
     } catch (error) {
       await cdp.send("Target.closeTarget", { targetId }).catch(() => undefined);
@@ -143,7 +132,7 @@ export const partitionDriver = async (root: BrowserContext, profile: string, ids
         sameSite: sameSite === "Unspecified" ? "Lax" : sameSite,
       }));
   };
-  return { create, page, cookies, viewer: features.includes("viewer") };
+  return { create, page, cookies };
 };
 
 // external: Linux Browse 0.2.7 exposes persistent tabs only through its original internal shell.
@@ -233,5 +222,5 @@ const linuxDriver = async (
       await blank.close();
     }
   };
-  return { create, page, cookies, viewer: false };
+  return { create, page, cookies };
 };

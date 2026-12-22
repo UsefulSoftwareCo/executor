@@ -86,10 +86,8 @@ export interface CaptureStart {
   target: string;
   width: number;
   height: number;
-  frameRate: number;
   bitrate: number;
   codecs: string[];
-  audio: boolean;
   window: number;
 }
 interface TrackProcessor<T> {
@@ -135,7 +133,7 @@ function capture() {
       navigator.mediaDevices,
       [
         {
-          audio: options.audio ? { mandatory: source } : false,
+          audio: { mandatory: source },
           video: {
             mandatory: {
               ...source,
@@ -143,7 +141,7 @@ function capture() {
               minWidth: 2,
               maxHeight: 2880,
               minHeight: 2,
-              maxFrameRate: options.frameRate,
+              maxFrameRate: 60,
             },
           },
         },
@@ -163,7 +161,6 @@ function capture() {
     let sent = 0;
     let acked = 0;
     let clock = 0;
-    let config = true;
     const stop = () => {
       if (stopped) return;
       stopped = true;
@@ -180,7 +177,7 @@ function capture() {
       codec: name,
       width,
       height,
-      framerate: options.frameRate,
+      framerate: 60,
       bitrate: options.bitrate,
       bitrateMode: "variable",
       latencyMode: "realtime",
@@ -220,7 +217,6 @@ function capture() {
         size = width + "x" + height;
         encoder.configure(settings(width, height, chosen));
         force = true;
-        config = true;
       }
       dirty = false;
       clock = Math.max(clock + 1, Math.round(performance.now() * 1000));
@@ -233,28 +229,16 @@ function capture() {
       }
     };
     encoder = new VideoEncoder({
-      output(chunk, metadata) {
+      output(chunk) {
         if (stopped) return;
         const data = new Uint8Array(chunk.byteLength);
         chunk.copyTo(data);
-        const described = metadata?.decoderConfig;
-        const header =
-          described && config
-            ? {
-                codec: described.codec,
-                codedWidth: described.codedWidth ?? 0,
-                codedHeight: described.codedHeight ?? 0,
-              }
-            : undefined;
-        if (header) config = false;
         sent++;
         send({
           seq: sent,
           busy: pressure > 1,
           key: chunk.type === "key",
-          timestamp: chunk.timestamp,
           data: base64(data),
-          ...(header ? { config: header } : {}),
         });
         pressure = 0;
       },
@@ -278,7 +262,7 @@ function capture() {
       await video.applyConstraints({
         width: { ideal: width, max: width },
         height: { ideal: height, max: height },
-        frameRate: { max: options.frameRate },
+        frameRate: { max: 60 },
       });
     };
     try {
@@ -309,13 +293,16 @@ function capture() {
       const samples = new Int16Array(1024);
       let filled = 0;
       let audible = false;
+      let position = 0;
+      let previous = 0;
       const reader = processor<AudioData>(sound).getReader();
       void (async () => {
         while (!stopped) {
           const { done, value } = await reader.read();
           if (done) break;
           try {
-            if (value.sampleRate !== 48000) continue;
+            // external: Chromium captures at the output device's rate, such as 24 kHz for a Bluetooth headset in a call.
+            const step = value.sampleRate / 48000;
             const channels = Math.min(2, value.numberOfChannels);
             const planes: Float32Array[] = [];
             for (let c = 0; c < channels; c++) {
@@ -326,14 +313,19 @@ function capture() {
             for (let i = 0; i < value.numberOfFrames; i++) {
               let mixed = 0;
               for (const plane of planes) mixed += plane[i] ?? 0;
-              const sample = Math.round(32767 * Math.max(-1, Math.min(1, mixed / channels)));
-              samples[filled++] = sample;
-              audible ||= sample !== 0;
-              if (filled === samples.length) {
-                if (audible) send({ pcm: base64(new Uint8Array(samples.buffer)) });
-                filled = 0;
-                audible = false;
+              const current = Math.max(-1, Math.min(1, mixed / channels));
+              for (; position < 1; position += step) {
+                const sample = Math.round(32767 * (previous + (current - previous) * position));
+                samples[filled++] = sample;
+                audible ||= sample !== 0;
+                if (filled === samples.length) {
+                  if (audible) send({ pcm: base64(new Uint8Array(samples.buffer)) });
+                  filled = 0;
+                  audible = false;
+                }
               }
+              position--;
+              previous = current;
             }
           } finally {
             value.close();

@@ -1,6 +1,8 @@
 import { parseUrl } from "./url.ts";
 import { Schema } from "effect";
 import type { CDPSession, Page } from "playwright";
+import { bounded } from "./live-profiles.ts";
+import { pageKeys } from "./primitives.ts";
 import { blockedNavigation } from "./runtime.ts";
 
 // external: H.264 level 5.1 supports 4K, but a 3840 × 2880 frame exceeds its macroblock budget.
@@ -34,22 +36,7 @@ const X = below(3840);
 const Y = below(2880);
 const Delta = Schema.Finite.check(Schema.makeFilter((value) => Math.abs(value) <= 4000));
 const Key = Schema.Literals([
-  "Enter",
-  "Tab",
-  "Shift+Tab",
-  "Escape",
-  "Backspace",
-  "Delete",
-  "Space",
-  "ArrowUp",
-  "ArrowDown",
-  "ArrowLeft",
-  "ArrowRight",
-  "Home",
-  "End",
-  "PageUp",
-  "PageDown",
-  "ControlOrMeta+a",
+  ...pageKeys,
   "ControlOrMeta+z",
   "ControlOrMeta+Shift+z",
   "Control+Backspace",
@@ -77,20 +64,6 @@ const Input = Schema.Union([
   Schema.Struct({ type: Schema.Literal("text"), text: Text }),
 ]);
 const valid = Schema.is(Input);
-
-const bounded = async <T>(promise: Promise<T>, ms: number) => {
-  let timer: NodeJS.Timeout | undefined;
-  try {
-    return await Promise.race([
-      promise,
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error("Browser deadline exceeded")), ms);
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
-};
 
 export const interactive = (page: Page, initial = viewport(undefined, undefined)) => {
   let { width, height } = initial;

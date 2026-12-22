@@ -48,7 +48,6 @@ export const managedBrowserConfig = (
       : createHmac("sha256", Redacted.value(encryptionKey))
           .update("executor.local.browser.snapshots.v1")
           .digest("hex");
-    const automatic = yield* Config.String("BROWSER_AUTO_PROFILES").pipe(Config.withDefault("0"));
     const partitionProxies = yield* Config.String("BROWSER_PARTITION_PROXIES").pipe(
       Config.withDefault("0"),
     );
@@ -65,7 +64,6 @@ export const managedBrowserConfig = (
               tenant: browserTenant(
                 snapshotKey,
                 Option.getOrUndefined(Option.map(configured, Redacted.value)),
-                automatic === "1",
               ),
             },
           }),

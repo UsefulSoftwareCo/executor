@@ -48,10 +48,9 @@ export function liveStream(
   valid: () => boolean,
   input: (event: unknown) => Promise<unknown>,
   rtc: boolean | import("./turn.ts").TurnEndpoint,
-  capture?: TabCapture,
-  lossless = false,
-  initialRate?: number,
+  video?: { capture: TabCapture; rate: number },
 ) {
+  const capture = video?.capture;
   const direct = rtc === true || !!capture;
   let peer: ReturnType<typeof encoder> | undefined;
   let closed = false;
@@ -90,8 +89,8 @@ export function liveStream(
     "cache-control": "no-store, no-transform",
     "x-accel-buffering": "no",
   });
-  const streamId = capture && initialRate ? randomUUID() : undefined;
-  const rate = capture && initialRate ? adaptiveRate(initialRate, capture.tune) : undefined;
+  const streamId = video && randomUUID();
+  const rate = video && adaptiveRate(video.rate, video.capture.tune);
   let frames = 0;
   let busy = 0;
   let congestion = false;
@@ -228,7 +227,7 @@ export function liveStream(
       if (closed || !valid()) return true;
       frames++;
       if (chunk.busy) busy++;
-      if (lossless) settle();
+      settle();
       if (response.writableNeedDrain) {
         congestion = true;
         blocked = true;
@@ -274,7 +273,7 @@ export function liveStream(
           revision++;
           clearTimeout(idle);
           layout = !announce();
-          if (lossless) settle();
+          settle();
         }
         return;
       }

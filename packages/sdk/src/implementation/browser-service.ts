@@ -10,8 +10,8 @@ export type ViewerScope = (
   | { readonly organization: string; readonly user: string }
 ) & {
   readonly app: string;
-  readonly site?: string | undefined;
-  readonly profile?: string;
+  readonly site: string;
+  readonly profile: string;
 };
 
 export const viewBrowser = async (
@@ -52,9 +52,8 @@ export const viewBrowser = async (
       [secretHeader]: browser.secret,
       "x-executor-organization": scope.organization,
       [appHeader]: scope.app,
-      ...(scope.site ? { "x-executor-browser-site": scope.site } : {}),
-      ...(scope.profile ? { "x-executor-browser-profile": scope.profile } : {}),
-      ...(scope.user !== undefined ? { "x-executor-viewer-user": scope.user } : {}),
+      "x-executor-browser-site": scope.site,
+      "x-executor-browser-profile": scope.profile,
       "x-executor-viewer-owner": owner,
       "x-executor-viewer-action": action,
     },

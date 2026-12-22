@@ -41,7 +41,6 @@ const host = await startBrowserHost({
         tenant: browserTenant(
           process.env.BROWSER_TENANT ? "" : required("BROWSER_SNAPSHOT_KEY"),
           process.env.BROWSER_TENANT,
-          process.env.BROWSER_AUTO_PROFILES === "1",
         ),
       },
 });

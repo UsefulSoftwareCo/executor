@@ -1,16 +1,8 @@
 import { randomUUID } from "node:crypto";
-import {
-  allowed,
-  bounded,
-  metadata,
-  type Args,
-  type LiveProfiles,
-  type WatchTab,
-} from "./live-profiles.ts";
-import { toolOrigins, type Grant } from "./policy.ts";
+import { bounded, metadata, type Args, type LiveProfiles, type WatchTab } from "./live-profiles.ts";
+import { allowed, type Grant } from "./policy.ts";
 import { primitive } from "./primitives.ts";
 import type { createRuntime } from "./runtime.ts";
-import { ProfileBusy } from "./turns.ts";
 import { deliverActivity, registration } from "./watcher-delivery.ts";
 import { startWatcher, watcherSources } from "./watchers.ts";
 
@@ -27,22 +19,21 @@ interface Subscription {
 export const watchTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof createRuntime>) => {
   const { active, lanes, options } = profiles;
   const subscriptions = new Map<string, Subscription>();
-  const stopped = { ...metadata, tabId: "", stopped: true };
   const subscribed = { ...metadata, tabId: "", subscribed: true };
 
   const start = async (
     key: string,
     grant: Grant,
-    address: string,
     sources: ReturnType<typeof watcherSources>,
     expires: number,
+    deliver: (tab: Omit<WatchTab, "delivery">) => WatchTab["delivery"],
   ) => {
-    const { profile } = await profiles.acquire(key, grant, { viewer: false, native: false });
+    const profile = await profiles.acquire(key, grant);
     try {
-      const { origin } = new URL(address);
-      const page = await runtime.page(key, undefined, !!grant.declared, false);
+      const { origin } = new URL(grant.url);
+      const page = await runtime.page(key);
       const watcher = await startWatcher(page, origin, sources);
-      await profiles.visit(page, address, grant, [origin]);
+      await profiles.visit(page, grant.url, grant, [origin]);
       if (sources.selector)
         await bounded(
           page.evaluate((selector) => {
@@ -51,48 +42,34 @@ export const watchTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cre
           2000,
         );
       if (profiles.revoked(key)) throw new Error("Deleted profile");
-      const tab: WatchTab = { kind: "watch", page, id: randomUUID(), origin, expires, watcher };
-      profile.tab = tab;
-      return tab;
+      const tab = { kind: "watch" as const, page, id: randomUUID(), origin, expires, watcher };
+      profile.tab = Object.assign(tab, { delivery: deliver(tab) });
     } catch (error) {
       await profiles.discard(key);
       throw error;
     }
   };
 
-  const requireWatchable = (grant: Grant, args: Args) => {
-    const address = grant.url;
-    if (
-      !grant.watchers ||
-      !address ||
-      args.inspection !== undefined ||
-      args.observeNetwork !== undefined
-    )
-      throw new Error("Watchers unavailable");
-    if (!allowed(address, toolOrigins(grant))) throw new Error("Denied");
-    return address;
-  };
-
   const unchanged = (
     tab: WatchTab,
     sources: ReturnType<typeof watcherSources>,
-    subscription?: string,
+    subscription: string,
   ) =>
     tab.expires > Date.now() &&
     allowed(tab.page.url(), [tab.origin]) &&
-    tab.delivery?.subscription === subscription &&
+    tab.delivery.subscription === subscription &&
     tab.watcher.sources === JSON.stringify(sources);
 
   const subscribe = async (key: string, grant: Grant, args: Args, resume = false) => {
     profiles.requireAccess(key, grant);
     const tab = (await profiles.current(key))?.tab;
-    const address = requireWatchable(grant, args);
+    if (!grant.watchers) throw new Error("Watchers unavailable");
     const sources = watcherSources(args.sources);
     const hook = registration(args.hook);
     const target = options.watcherTarget;
     const registered = subscriptions.get(key);
     if (tab?.kind === "tool" && tab.reuse?.idle) await profiles.yieldTab(key);
-    if (!target || !grant.declared) throw new Error("Live Watchers unavailable");
+    if (!target) throw new Error("Live Watchers unavailable");
     if (!registered && subscriptions.size >= options.maxContexts)
       throw new Error("Watcher capacity");
     const expires =
@@ -119,25 +96,26 @@ export const watchTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cre
       register();
       return subscribed;
     }
-    const opened = await start(key, grant, address, sources, expires);
-    opened.delivery = deliverActivity(
-      target,
-      grant.app,
-      hook,
-      opened.watcher,
-      () =>
-        !profiles.revoked(key) &&
-        active.get(key)?.tab === opened &&
-        subscriptions.get(key)?.id === hook.subscription &&
-        opened.expires > Date.now() &&
-        !opened.page.isClosed() &&
-        allowed(opened.page.url(), [opened.origin]),
-      () => {
-        if (subscriptions.get(key)?.id === hook.subscription) {
-          subscriptions.delete(key);
-          opened.expires = 0;
-        }
-      },
+    await start(key, grant, sources, expires, (opened) =>
+      deliverActivity(
+        target,
+        grant.app,
+        hook,
+        opened.watcher,
+        () =>
+          !profiles.revoked(key) &&
+          active.get(key)?.tab === opened &&
+          subscriptions.get(key)?.id === hook.subscription &&
+          opened.expires > Date.now() &&
+          !opened.page.isClosed() &&
+          allowed(opened.page.url(), [opened.origin]),
+        () => {
+          if (subscriptions.get(key)?.id === hook.subscription) {
+            subscriptions.delete(key);
+            opened.expires = 0;
+          }
+        },
+      ),
     );
     register();
     return subscribed;
@@ -147,7 +125,6 @@ export const watchTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cre
     const tab = active.get(key)?.tab;
     if (
       tab?.kind !== "watch" ||
-      !tab.delivery ||
       tab.delivery.subscription !== args.subscription ||
       !allowed(tab.page.url(), [tab.origin]) ||
       tab.expires <= Date.now()
@@ -160,35 +137,12 @@ export const watchTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cre
     subscribe,
     registered: (key: string) => subscriptions.has(key),
 
-    async watch(key: string, grant: Grant, args: Args) {
-      profiles.requireAccess(key, grant);
-      await profiles.current(key);
-      if (subscriptions.has(key)) throw new ProfileBusy("Live Watcher active");
-      const address = requireWatchable(grant, args);
-      const sources = watcherSources(args.sources);
-      const expires = Math.min(grant.expiresAt, Date.now() + options.tabMs);
-      const tab = active.get(key)?.tab;
-      if (tab?.kind === "watch" && unchanged(tab, sources)) {
-        tab.expires = expires;
-        return { ...metadata, tabId: "", ...tab.watcher.read(args.after) };
-      }
-      if (await profiles.yieldTab(key)) throw new ProfileBusy("Denied");
-      const opened = await start(key, grant, address, sources, expires);
-      return { ...metadata, tabId: "", ...opened.watcher.read(args.after) };
-    },
-
-    async unwatch(key: string) {
-      if (subscriptions.has(key)) throw new ProfileBusy("Live Watcher active");
-      if (active.get(key)?.tab?.kind === "watch") await profiles.discard(key, true);
-      return stopped;
-    },
-
     async unsubscribe(key: string, args: Args) {
       if (subscriptions.get(key)?.id === args.subscription && subscriptions.delete(key)) {
         const tab = active.get(key)?.tab;
-        if (tab?.kind === "watch" && tab.delivery) await profiles.discard(key, true);
+        if (tab?.kind === "watch") await profiles.discard(key, true);
       }
-      return stopped;
+      return { ...metadata, tabId: "", stopped: true };
     },
 
     async signals(key: string, args: Args) {

@@ -30,7 +30,7 @@ const hostModules = new Set([
   "./skills/effect",
 ]);
 const methods = [
-  ["BrowserPage", "src/browser.ts", "BrowserPage", "integrations.md"],
+  ["ManagedBrowserPage", "src/browser.ts", "ManagedBrowserPage", "integrations.md"],
   ["AppCache", "src/contracts/cache.ts", "AppCache", "tools.md"],
   ["OptimisticLocalStore", "src/contracts/optimistic.ts", "OptimisticLocalStore", "ui.md"],
   ["AppMutation", "src/contracts/optimistic.ts", "AppMutation", "ui.md"],

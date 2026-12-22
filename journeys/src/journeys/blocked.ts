@@ -48,11 +48,6 @@ export const blocked: ReadonlyArray<Blocked> = [
     seam: "The cloud lab lacks a Containers binding for the organization Durable Object and a private R2 browser snapshot bucket.",
   },
   {
-    behavior: "tools.find-and-call/browser-session",
-    surface: "local-api",
-    seam: "The journey lab cannot yet provision an isolated Executor Browse companion with a scoped token and a headless Chromium identity.",
-  },
-  {
     behavior: "desktop.installed-apps/install-in-desktop",
     surface: "desktop",
     seam: "No journey driver runs packaged Executor on macOS and opens the installed app through Finder with Gatekeeper enabled.",

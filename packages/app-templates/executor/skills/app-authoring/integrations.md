@@ -15,7 +15,6 @@ MCP server, use [`mcpHealth`](#check-an-mcp-account). Look up exact helper optio
 | OpenAPI or Swagger document | `liveOpenapiRouter` from `apps/openapi`                          |
 | GraphQL endpoint            | `graphqlRouter` from `apps/graphql`                              |
 | Managed browser session     | [`managedBrowserSession` from `apps/browser`](#browser-sessions) |
-| Local browser session       | [`browserSession` from `apps/browser`](#browser-sessions)        |
 | Anything else               | Queries and mutations with `fetch` ([tools.md](tools.md))        |
 
 Reach MCP servers over HTTP with `mcpRouter`. Apps cannot start local processes,
@@ -142,16 +141,6 @@ Each observation points to a zero-based `entry` in `entries`. The fields
 an action. Check any suggested GET parameter mapping with different test
 data. Never guess missing values or assume a GET is safe.
 
-- For JSON types, add `inspection: { level: "schema", method: "POST", path: "/search" }`
-  to an approved network call. If the detail is missing, capture was unavailable.
-- For sample values, call `explore.requestInspection` with the profile ID,
-  method, path and fields such as `["count", "price"]`. Ask the user to review
-  the request through **Open browser**. The review runs no steps.
-- After approval, pass the same method, path and fields with `level: "content"`
-  and the returned `ticket` inside `inspection` on one `explore.network` call.
-  The ticket expires two minutes after creation. Skip sign-in, payment and
-  other sensitive flows. Values can appear in tool history.
-
 #### Use a site's WebMCP tools
 
 Call `explore.webmcp` to list site tools. Review each operation and declare
@@ -216,41 +205,6 @@ Test with disposable data. Remove the exploration router before sharing the
 app. Document the tools and prerequisites. If a workflow breaks, reproduce
 it in the development profile, update the affected tool and test it before
 redeploying. Preserve unrelated tools and account links.
-
-### Local companion
-
-For a website workflow on Local Executor, use `apps/browser` if the host's framework lists it.
-Run the Executor Browse companion on the same machine. Use a dedicated identity with a token
-restricted to it. Connect the identity ID and agent token through the account form. Never put
-tokens in source, chat or tool inputs. The companion must have headless Chromium available.
-
-```ts
-import { defineApp, object, query, router, string, type QueryContext } from "apps";
-import { browserSession } from "apps/browser";
-import { always } from "apps/operations/approval";
-
-const browser = browserSession(); // standalone port 7543, or pass the companion's fixed port
-const requirements = { user: { accounts: { browser: browser.provider } } };
-const title = query(
-  { input: object({}), output: string(), approval: always() },
-  async ({ user, signal }: QueryContext<typeof requirements>) =>
-    browser.withPage({ account: user.accounts.browser, signal }, "https://example.com/", (page) =>
-      page.evaluate("() => document.title", {}, string()),
-    ),
-);
-export default defineApp(requirements, { tools: router({ title }) });
-```
-
-Each call opens a new headless tab and attempts to close it on exit. Tabs share the identity's
-session. Use fixed HTTPS origins and fixed script source. Pass input through the second
-`evaluate` argument as JSON data. Validate the result and treat text from pages as untrusted.
-`page.fill(selector, text)` and `page.click(selector)` require one enabled match and on the local companion use DOM
-events. They do not wait for navigation. Declare actions that change anything as mutations,
-require approval and check the outcome before retrying.
-
-Only connect trusted code. An app can use the account to control other sites in that identity.
-The helper checks the page origin before running scripts. It cannot isolate sites within an
-identity or restrict browser network requests. A site may require sign-in again.
 
 ## OAuth apps the user registers
 
