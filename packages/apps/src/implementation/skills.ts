@@ -34,6 +34,7 @@ import {
   type WellKnownSkillsOptions,
   type SkillTransport,
 } from "../contracts/skills.ts";
+import { canParseUrl } from "@executor-js/utils/url";
 
 const failed = (reason: SkillLoadFailed["reason"]) => new SkillLoadFailed({ reason });
 /** Keep only the status the request returned and whether it reported a rate limit. */
@@ -691,7 +692,7 @@ export const wellKnownSkillsEffect = (options: WellKnownSkillsOptions) =>
       ["apps/wellKnownSkills/catalog", 1, url.href],
       (transport) => wellKnownPublication(url, transport),
     );
-  }).pipe(withService(URL.canParse(options.url) ? new URL(options.url).hostname : undefined));
+  }).pipe(withService(canParseUrl(options.url) ? new URL(options.url).hostname : undefined));
 
 /**
  * Read the index once. Publishers change an entry's `version` whenever its files change, so an

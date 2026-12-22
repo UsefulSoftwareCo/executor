@@ -6,6 +6,7 @@ import { CORE_SCHEMA, load as loadYaml } from "js-yaml";
 import type { AppCache, CacheLoadContext } from "../contracts/cache.ts";
 import { cacheLimits } from "@executor-js/app-cache/contracts";
 import { hostApiChangingCode } from "@executor-js/app-data/host-api";
+import { parseUrl } from "@executor-js/utils/url";
 import {
   OpenapiOperation,
   OpenapiError,
@@ -432,7 +433,7 @@ const sourceFailure = (
   status?: number,
   sourceProblem?: OpenapiError["sourceProblem"],
 ) => {
-  const source = URL.parse(url);
+  const source = parseUrl(url);
   return new OpenapiError({
     reason: "source_fetch",
     ...(source?.protocol === "https:" || source?.protocol === "http:"
@@ -483,11 +484,11 @@ const fetchDocument = (
       if (hops >= openapiDocumentLimits.maxRedirects)
         return yield* sourceFailure(url, status, "redirect_limit");
       const location = response.headers.get("location");
-      const target = location ? URL.parse(location, current) : null;
+      const target = location ? parseUrl(location, current) : null;
       if (
         !target ||
         (target.protocol !== "https:" && target.protocol !== "http:") ||
-        target.origin !== URL.parse(url)?.origin ||
+        target.origin !== parseUrl(url)?.origin ||
         target.username ||
         target.password
       )

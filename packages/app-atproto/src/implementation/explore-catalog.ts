@@ -4,6 +4,7 @@ import { PackageName, publishingDomain, registryListingLookupNames } from "@exec
 import { ExploreListing } from "../contracts/registry.ts";
 import { utf8 } from "./bytes.ts";
 import { cidFor } from "./cid.ts";
+import { canParseUrl } from "@executor-js/utils/url";
 
 export const catalogHandle = `executor.${publishingDomain}`;
 export const catalogReadmePath = "/api/registry/catalog-readme";
@@ -71,7 +72,7 @@ const iconOf = (icons: ReadonlyArray<typeof CatalogIcon.Type>, base: string) =>
     ...icons.filter((icon) => icon.theme !== "dark"),
     ...icons.filter((icon) => icon.theme === "dark"),
   ].flatMap((icon) => {
-    if (!URL.canParse(icon.src, base)) return [];
+    if (!canParseUrl(icon.src, base)) return [];
     const url = new URL(icon.src, base);
     return url.protocol === "https:" || url.protocol === "http:"
       ? [{ url: url.href, mimeType: icon.mimeType ?? "application/octet-stream" }]

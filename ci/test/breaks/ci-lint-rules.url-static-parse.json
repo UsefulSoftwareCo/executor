@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With executor/no-url-static-parse off, lint passes code it exists to refuse: URL.parse is undefined on Safari before 18, so a dashboard calling it fails before any request leaves the browser."
+}

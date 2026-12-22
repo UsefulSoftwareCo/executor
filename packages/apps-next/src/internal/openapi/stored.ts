@@ -28,6 +28,7 @@ import { compileOpenApiDocument } from "./copied/implementation/openapi-compile.
 import { bundler, parameterDefaultsInput, references } from "./copied/implementation/openapi.ts";
 import type { OpenapiOperation } from "./copied/contracts/openapi.ts";
 import { JsonObject, type JsonValue } from "./copied/contracts/schema.ts";
+import { parseUrl } from "../url.ts";
 
 class PieceMissing extends Data.TaggedError("PieceMissing") {}
 
@@ -760,7 +761,7 @@ export const make = (config: Config) => {
       const location = response.headers["location"];
       if (!followedStatuses.has(response.status) || location === undefined)
         return { response, url };
-      const target = URL.parse(location, url);
+      const target = parseUrl(location, url);
       if (target === null || target.origin !== new URL(url).origin)
         return yield* new OpenapiLoadError({
           message: "the document's address redirected to another origin, which is not followed",

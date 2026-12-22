@@ -4,10 +4,11 @@ import { getDomain } from "tldts";
 import type { CatalogIcon, CatalogListing } from "@executor-js/catalog/contracts";
 import type { AppRequirements } from "@executor-js/sdk";
 import type { Query } from "./dashboard.ts";
+import { canParseUrl } from "@executor-js/utils/url";
 
 export const faviconUrl = (url: string | null | undefined, size: number): string | null => {
   if (!url) return null;
-  const domain = getDomain(url) ?? (URL.canParse(url) ? getDomain(new URL(url).hostname) : null);
+  const domain = getDomain(url) ?? (canParseUrl(url) ? getDomain(new URL(url).hostname) : null);
   return domain === null ? null : `https://integrations.sh/logo/${domain}?sz=${size * 2}`;
 };
 
@@ -53,7 +54,7 @@ export interface AppIconSources {
 
 const loadable = (src: string) =>
   /^data:image\/(?:svg\+xml|png|webp|jpeg)[;,]/u.test(src) ||
-  (URL.canParse(src) && new URL(src).protocol === "https:");
+  (canParseUrl(src) && new URL(src).protocol === "https:");
 
 const themedSources = (
   icons: readonly { readonly src: string; readonly theme?: "light" | "dark" }[],

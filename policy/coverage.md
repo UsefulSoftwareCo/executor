@@ -389,6 +389,7 @@ Each step of `bun run check` and each custom lint rule, with the check test that
 - `executor/no-test-timeout-or-retry`: shown failing by `ci-lint-rules.test-timeout-or-retry`
 - `executor/no-test-waiting`: shown failing by `ci-lint-rules.test-waiting`
 - `executor/no-test-wall-clock`: shown failing by `ci-lint-rules.test-wall-clock`
+- `executor/no-url-static-parse`: shown failing by `ci-lint-rules.url-static-parse`
 - `executor/one-name-per-layer`: shown failing by `ci-lint-rules.one-name-per-layer`
 - `exported-words`: not shown failing yet: it reads the tracked files and the public export's lists by fixed path, so a violating input is a kept-out word in an exported file; it came from main, whose proof was an e2e scenario kept at the pre-ci-revamp tag
 - `feature-map`: not shown failing yet: the journeys workstream's script reads the feature map and journeys it imports by fixed path, so a violating input needs a change to journeys/src

@@ -24,6 +24,7 @@ import {
   SignOutUnconfirmed,
   ToolInputInvalid,
 } from "../client-error.ts";
+import { parseUrl } from "@executor-js/utils/url";
 
 /**
  * Credential-bearing traffic is permitted only over TLS or to loopback development hosts,
@@ -208,7 +209,7 @@ const osStoreHolds = (service: string, account: string) =>
   });
 const sent = (request: HttpClientRequest.HttpClientRequest) => ({
   method: request.method,
-  path: URL.parse(request.url)?.pathname ?? request.url,
+  path: parseUrl(request.url)?.pathname ?? request.url,
 });
 const fetchJson = <A>(request: HttpClientRequest.HttpClientRequest, schema: Schema.Decoder<A>) =>
   HttpClient.execute(request).pipe(
@@ -241,10 +242,10 @@ const request = <A>(url: string, body: URLSearchParams | object, schema: Schema.
         Effect.flatMap((request) => fetchJson(request, schema)),
       );
 const Endpoint = Schema.String.check(
-  Schema.makeFilter((input) => Schema.is(RegistryOrigin)(URL.parse(input)?.origin ?? "")),
+  Schema.makeFilter((input) => Schema.is(RegistryOrigin)(parseUrl(input)?.origin ?? "")),
 );
 const isMcpResource = (resource: string) => {
-  const url = URL.parse(resource);
+  const url = parseUrl(resource);
   return (
     url !== null &&
     Schema.is(RegistryOrigin)(url.origin) &&

@@ -10,6 +10,7 @@ import {
 } from "@executor-js/sdk/core";
 import type { CallerIdentity } from "../../../apps-next/src/contract.ts";
 import { activeDescription } from "./accounts.ts";
+import { parseUrl } from "@executor-js/utils/url";
 
 export type StartConnection = (input: {
   readonly app: { readonly id: AppId; readonly owner: OwnerId };
@@ -88,7 +89,7 @@ export const makeAccountLink = (options: {
       const asked = input.url.searchParams.get("return") ?? "/";
       const back =
         asked.startsWith("/") && !asked.startsWith("//") && !asked.includes("\\")
-          ? URL.parse(asked, `${origin}/`)
+          ? parseUrl(asked, `${origin}/`)
           : null;
       if (back === null || back.origin !== origin || back.pathname.startsWith("/_executor/"))
         return refusal(

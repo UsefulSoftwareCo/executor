@@ -1,11 +1,12 @@
 import { Config, Context, Effect, Option, Schema } from "effect";
+import { parseUrl } from "@executor-js/utils/url";
 
 export const telemetryRequestTimeout = "5 seconds" as const;
 
 const Endpoint = Schema.String.check(
   Schema.makeFilter(
     (value) => {
-      const url = URL.parse(value);
+      const url = parseUrl(value);
       return (
         url !== null &&
         ["http:", "https:"].includes(url.protocol) &&

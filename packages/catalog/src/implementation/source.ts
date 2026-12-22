@@ -12,11 +12,12 @@ import {
   type CatalogSource,
 } from "../contracts/catalog.ts";
 import { unknownEntryRecovery } from "../contracts/setup.ts";
+import { canParseUrl } from "@executor-js/utils/url";
 
 const entryMissing = (id: string) =>
   new CatalogImportFailed({
     code: "entry_missing",
-    reason: URL.canParse(id)
+    reason: canParseUrl(id)
       ? "This URL is not a catalog entry. Install takes the id of an entry the catalog lists; add a remote MCP server by its URL with the custom MCP import."
       : "This entry is no longer in the catalog. Refresh and choose another app.",
     recovery: unknownEntryRecovery,
@@ -27,7 +28,7 @@ const decodeManifest = Schema.decodeUnknownOption(
 );
 
 const iconUrl = (src: string, base: string) => {
-  if (!URL.canParse(src, base)) return undefined;
+  if (!canParseUrl(src, base)) return undefined;
   const url = new URL(src, base);
   return ["https:", "http:"].includes(url.protocol) || url.href.startsWith("data:image/")
     ? url.href
@@ -112,7 +113,7 @@ export const catalogSource = (client: HttpClient.HttpClient, feedUrl: string): C
     list,
     prepare: (id) =>
       Effect.gen(function* () {
-        if (URL.canParse(id)) return yield* entryMissing(id);
+        if (canParseUrl(id)) return yield* entryMissing(id);
         const reference = new URL(`apps/${encodeURIComponent(id)}.json`, feedUrl).href;
         const found = yield* read(reference, CatalogFeedSource);
         if (Option.isNone(found)) return yield* entryMissing(id);

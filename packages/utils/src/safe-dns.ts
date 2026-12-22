@@ -1,6 +1,7 @@
 import { lookup as systemLookup, type LookupAddress, type LookupAllOptions } from "node:dns";
 import type { LookupFunction } from "node:net";
 import { isLoopbackAddress, isPublicAddress, type UrlPolicy } from "./url-policy.ts";
+import { parseUrl } from "./url.ts";
 
 export type AddressLookup = (
   hostname: string,
@@ -16,7 +17,7 @@ export class DestinationRefused extends Error {
 }
 
 const exempt = (hostname: string, policy: UrlPolicy) =>
-  policy.allowedHttpOrigins.some((origin) => URL.parse(origin)?.hostname === hostname);
+  policy.allowedHttpOrigins.some((origin) => parseUrl(origin)?.hostname === hostname);
 
 const permitted = (address: string, policy: UrlPolicy) =>
   isPublicAddress(address) || (policy.allowLoopbackHttp && isLoopbackAddress(address));

@@ -30,6 +30,7 @@ import type { Atom, AsyncResult } from "effect/reactivity";
 import { Schema, SchemaGetter, type Cause } from "effect";
 import type { ComponentType, ReactNode } from "react";
 import { parse } from "tldts";
+import { canParseUrl } from "@executor-js/utils/url";
 
 export interface ToolCatalog {
   readonly tools: readonly ToolSummary[];
@@ -258,7 +259,7 @@ export function providerDisplayUrl(definition: ProviderDefinition | undefined): 
     }
   const hosts = [...new Set(definition?.hosts ?? [])];
   const host = hosts.length === 1 ? hosts[0] : undefined;
-  if (host === undefined || host.startsWith("*.") || !URL.canParse(`https://${host}`)) return null;
+  if (host === undefined || host.startsWith("*.") || !canParseUrl(`https://${host}`)) return null;
   const url = new URL(`https://${host}`);
   const lookup = parse(url.hostname, { allowPrivateDomains: false });
   if (!lookup.isIcann || lookup.domain === null) return null;
