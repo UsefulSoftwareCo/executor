@@ -1,6 +1,13 @@
 import type { Invariant } from "./contracts/test.ts";
 
 export const invariants = {
+  "release-lookup-reads-every-page": {
+    file: "ci/test/published-releases.test.ts",
+    rule: "The publisher finds a release by its tag wherever GitHub lists it, however many newer releases come first, and finds none only when no page holds the tag.",
+    whyNoSurface:
+      "The rehearsal repository holds too few releases to fill a page, so a rehearsed publication cannot tell a lookup that stops after the first one.",
+    imports: ["../src/implementation/published-releases.ts"],
+  },
   "cloud-retired-test-addresses-skip-the-database": {
     file: "apps/hosted/cloud/test/retired-test-addresses.test.ts",
     rule: "Cloud answers 404 for an app address under a generated test stage's name before any handler or database lookup runs. Every other address, including those of a live test stage, reaches the handler.",
