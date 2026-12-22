@@ -1,5 +1,5 @@
 diff --git a/dist/PgClient.d.ts b/dist/PgClient.d.ts
-index fb118ca4d52a63150283eca0dfca8595d47acd30..b499905691f457f357f9d74bdfbd4433c1b225e6 100644
+index fb118ca4d52a63150283eca0dfca8595d47acd30..25d9917c8fd102042180763315f45e2fe40f6954 100644
 --- a/dist/PgClient.d.ts
 +++ b/dist/PgClient.d.ts
 @@ -92,6 +92,13 @@ export interface PgClientConfig<R = never> {
@@ -16,7 +16,7 @@ index fb118ca4d52a63150283eca0dfca8595d47acd30..b499905691f457f357f9d74bdfbd4433
      readonly stream?: (() => Duplex) | undefined;
      /**
       * Overrides `startupParameters.application_name`, the URL's `application_name`,
-@@ -136,6 +143,12 @@ export interface PgClientConfig<R = never> {
+@@ -136,6 +143,18 @@ export interface PgClientConfig<R = never> {
      readonly prepare?: boolean | undefined;
      /** How many statements a connection keeps prepared. Defaults to `100`. */
      readonly preparedStatementCacheSize?: number | undefined;
@@ -26,6 +26,12 @@ index fb118ca4d52a63150283eca0dfca8595d47acd30..b499905691f457f357f9d74bdfbd4433
 +     * the name until the connection ends.
 +     */
 +    readonly closePreparedStatements?: boolean | undefined;
++    /**
++     * The most parameter data, in bytes, a statement may carry and still be prepared; a larger one is
++     * sent unnamed. Unlimited by default. Cloudflare Hyperdrive answers a named statement of a few
++     * megabytes with a second `ParseComplete`, which breaks the connection.
++     */
++    readonly maxPreparedParameterBytes?: number | undefined;
      /** Maximum backend message size in bytes. Defaults to 16 MiB. */
      readonly maxMessageSize?: number | undefined;
      /**
@@ -66,7 +72,7 @@ index 96e36fb525acde450151fbbe90b8bd39ab6d3f89..55dca47a3e1bfa677edd58a5fa178486
   * Creates a scoped PostgreSQL client backed by one connection.
   *
 diff --git a/dist/PgConnection.d.ts b/dist/PgConnection.d.ts
-index 25c6fbe0c019cc0c5cd8160a517c6162c86214ea..1063fca7b2e683de6a73efb43b0568ee3d02322c 100644
+index 25c6fbe0c019cc0c5cd8160a517c6162c86214ea..17838c440a6a869c72530f0502cf140e2b430082 100644
 --- a/dist/PgConnection.d.ts
 +++ b/dist/PgConnection.d.ts
 @@ -1,6 +1,7 @@
@@ -92,7 +98,7 @@ index 25c6fbe0c019cc0c5cd8160a517c6162c86214ea..1063fca7b2e683de6a73efb43b0568ee
      /**
       * Overrides `startupParameters.application_name`, the URL's `application_name`,
       * and the default `"@effect/sql-pg"`, in that order.
-@@ -106,6 +114,12 @@ export interface Config {
+@@ -106,6 +114,18 @@ export interface Config {
      readonly multiplex?: boolean | undefined;
      readonly prepare?: boolean | undefined;
      readonly preparedStatementCacheSize?: number | undefined;
@@ -102,10 +108,16 @@ index 25c6fbe0c019cc0c5cd8160a517c6162c86214ea..1063fca7b2e683de6a73efb43b0568ee
 +     * the name until the connection ends.
 +     */
 +    readonly closePreparedStatements?: boolean | undefined;
++    /**
++     * The most parameter data, in bytes, a statement may carry and still be prepared; a larger one is
++     * sent unnamed. Unlimited by default. Cloudflare Hyperdrive answers a named statement of a few
++     * megabytes with a second `ParseComplete`, which breaks the connection.
++     */
++    readonly maxPreparedParameterBytes?: number | undefined;
      /** Maximum backend message size in bytes. Defaults to 16 MiB. */
      readonly maxMessageSize?: number | undefined;
  }
-@@ -230,6 +244,50 @@ export interface PgConnection {
+@@ -230,6 +250,50 @@ export interface PgConnection {
   * @since 4.0.0
   */
  export declare const PgConnection: Context.Service<PgConnection, PgConnection>;
@@ -156,7 +168,7 @@ index 25c6fbe0c019cc0c5cd8160a517c6162c86214ea..1063fca7b2e683de6a73efb43b0568ee
  /**
   * Connects and authenticates a single PostgreSQL session.
   *
-@@ -240,7 +298,12 @@ export declare const PgConnection: Context.Service<PgConnection, PgConnection>;
+@@ -240,7 +304,12 @@ export declare const PgConnection: Context.Service<PgConnection, PgConnection>;
   * resolves when the backend sends `ReadyForQuery`. Closing the scope sends
   * `Terminate`, ends the socket, and destroys the transport (a custom `stream`
   * included) once the message has flushed, or after one second if the flush
@@ -170,7 +182,7 @@ index 25c6fbe0c019cc0c5cd8160a517c6162c86214ea..1063fca7b2e683de6a73efb43b0568ee
   *
   * Use `sslmode=require` or explicit `ssl: true` to require encryption.
   * Unix sockets and custom streams should set `ssl.servername` explicitly.
-@@ -250,4 +313,17 @@ export declare const PgConnection: Context.Service<PgConnection, PgConnection>;
+@@ -250,4 +319,17 @@ export declare const PgConnection: Context.Service<PgConnection, PgConnection>;
   * @since 4.0.0
   */
  export declare const make: (options: Config) => Effect.Effect<PgConnection, SqlError, Scope.Scope>;
@@ -190,7 +202,7 @@ index 25c6fbe0c019cc0c5cd8160a517c6162c86214ea..1063fca7b2e683de6a73efb43b0568ee
  //# sourceMappingURL=PgConnection.d.ts.map
 \ No newline at end of file
 diff --git a/dist/PgConnection.js b/dist/PgConnection.js
-index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..d16139acf258d6bf247c288fe3e9f66b993ff5ca 100644
+index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..8b05aef65f5218252d4c159edec018c5de9c6b55 100644
 --- a/dist/PgConnection.js
 +++ b/dist/PgConnection.js
 @@ -2,8 +2,11 @@ import * as Cause from "effect/Cause";
@@ -210,7 +222,7 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..d16139acf258d6bf247c288fe3e9f66b
    if (config.prepare === false) return undefined;
    const max = config.preparedStatementCacheSize ?? defaultPreparedStatements;
 -  return max > 0 ? new PreparedCache(max) : undefined;
-+  return max > 0 ? new PreparedCache(max, config.closePreparedStatements !== false) : undefined;
++  return max > 0 ? new PreparedCache(max, config.closePreparedStatements !== false, config.maxPreparedParameterBytes ?? Infinity) : undefined;
  };
  /**
   * The service tag for `PgConnection`.
@@ -956,23 +968,50 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..d16139acf258d6bf247c288fe3e9f66b
  const takeValues = output => output.values;
  /**
   * The tail of every extended-query frame. `Describe` names the unnamed portal,
-@@ -732,12 +1282,14 @@ const encodeQuery = (sql, params, registry, encodeBind, cache) => {
+@@ -676,7 +1226,7 @@ const encodeQuery = (sql, params, registry, encodeBind, cache) => {
+     parameters[index] = parameter;
+     parameterTypes[index] = parameter.oid;
+   }
+-  if (cache === undefined) {
++  if (cache === undefined || parameterBytes(params) > cache.maxParameterBytes) {
+     return encodeUnnamed(sql, parameters, parameterTypes, encodeBind);
+   }
+   const prepared = cache.get(sql, parameterTypes);
+@@ -721,6 +1271,15 @@ const encodeQuery = (sql, params, registry, encodeBind, cache) => {
+     stale: false
+   };
+ };
++const parameterBytes = params => {
++  let bytes = 0;
++  for (const value of params) {
++    if (typeof value === "string") bytes += value.length;
++    else if (ArrayBuffer.isView(value)) bytes += value.byteLength;
++    else if (Array.isArray(value)) bytes += parameterBytes(value);
++  }
++  return bytes;
++};
+ /**
+  * The statements one connection has prepared, keyed by SQL text and the
+  * parameter OIDs inferred for it: the same text with differently typed
+@@ -732,12 +1291,16 @@ const encodeQuery = (sql, params, registry, encodeBind, cache) => {
   */
  class PreparedCache {
    max;
++  maxParameterBytes;
 +  sendsClose;
    statements = /*#__PURE__*/new Map();
    namespace = /*#__PURE__*/randomBytes(8).toString("hex");
    closes;
    counter = 0;
 -  constructor(max) {
-+  constructor(max, sendsClose) {
++  constructor(max, sendsClose, maxParameterBytes) {
      this.max = max;
++    this.maxParameterBytes = maxParameterBytes;
 +    this.sendsClose = sendsClose;
    }
    get(sql, parameterTypes) {
      const key = parameterTypes.length === 0 ? sql : `${sql}\u0000${parameterTypes.join(",")}`;
-@@ -804,6 +1356,7 @@ class PreparedCache {
+@@ -804,6 +1367,7 @@ class PreparedCache {
      this.close(prepared.name);
    }
    close(name) {
@@ -980,7 +1019,7 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..d16139acf258d6bf247c288fe3e9f66b
      ;
      (this.closes ??= []).push(PgProtocol.encodeClose({
        target: "statement",
-@@ -927,10 +1480,13 @@ class QueryMachine {
+@@ -927,10 +1491,13 @@ class QueryMachine {
    done = false;
    aborted = false;
    drainDone;
@@ -995,7 +1034,7 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..d16139acf258d6bf247c288fe3e9f66b
      this.rows = wantRows ? [] : undefined;
      this.values = wantRows ? undefined : [];
      this.closes = plan.closes;
-@@ -976,7 +1532,36 @@ class QueryMachine {
+@@ -976,7 +1543,36 @@ class QueryMachine {
      // The rest of the result is discarded, so skip decoding it.
      this.conn.session.parser.readField = undefined;
    }
@@ -1032,7 +1071,7 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..d16139acf258d6bf247c288fe3e9f66b
      if (this.aborted) {
        if (message._tag === "ReadyForQuery") {
          this.done = true;
-@@ -1132,8 +1717,15 @@ const drainAborted = (conn, timeoutMessage, abort) => {
+@@ -1132,8 +1728,15 @@ const drainAborted = (conn, timeoutMessage, abort) => {
    const cancelAndDrain = Effect.andThen(conn.cancel, Deferred.await(drained));
    return Effect.andThen(Effect.raceFirst(Deferred.await(drained), grace), Effect.suspend(() => Deferred.isDoneUnsafe(drained) ? Effect.void : cancelAndDrain));
  };
@@ -1050,7 +1089,7 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..d16139acf258d6bf247c288fe3e9f66b
    if (conn.deadWith !== undefined) {
      resume(Effect.fail(conn.deadWith));
      return;
-@@ -1142,12 +1734,32 @@ const runQuery = (conn, plan, wantRows) => Effect.callback(resume => {
+@@ -1142,12 +1745,32 @@ const runQuery = (conn, plan, wantRows) => Effect.callback(resume => {
      conn.consumer = undefined;
      resume(effect);
    });
@@ -1085,7 +1124,7 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..d16139acf258d6bf247c288fe3e9f66b
    } catch (cause) {
      conn.fatal(connectionQueryError(cause, "PgConnection: Failed to write query"));
    }
-@@ -1525,33 +2137,43 @@ const sendCancelRequest = (config, session) => Effect.callback(resume => {
+@@ -1525,33 +2148,43 @@ const sendCancelRequest = (config, session) => Effect.callback(resume => {
    if (config.stream !== undefined) begin();else socket.once("connect", begin);
    return Effect.sync(finish);
  });
@@ -1135,7 +1174,7 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..d16139acf258d6bf247c288fe3e9f66b
    const onError = cause => failConnect(cause, "PgConnection: Failed to connect");
    const onClose = () => failConnect(new Error("Connection closed unexpectedly"), "PgConnection: Connection closed during startup");
    const password = () => {
-@@ -1649,7 +2271,7 @@ const connect = (config, resolvedPassword) => Effect.callback(resume => {
+@@ -1649,7 +2282,7 @@ const connect = (config, resolvedPassword) => Effect.callback(resume => {
          secretKey = message.secret;
          return;
        case "ErrorResponse":
@@ -1144,7 +1183,7 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..d16139acf258d6bf247c288fe3e9f66b
        case "ReadyForQuery":
          if (scram !== undefined) {
            return failAuth(new Error("The server completed authentication without proving its identity"), "PgConnection: SCRAM exchange did not complete");
-@@ -1708,7 +2330,7 @@ const connect = (config, resolvedPassword) => Effect.callback(resume => {
+@@ -1708,7 +2341,7 @@ const connect = (config, resolvedPassword) => Effect.callback(resume => {
        if (messages.length !== 1 || message._tag !== "ErrorResponse") {
          return failConnect(new Error("Expected one ErrorResponse after SSLRequest"), "PgConnection: Invalid SSLRequest response");
        }
@@ -1153,7 +1192,7 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..d16139acf258d6bf247c288fe3e9f66b
      }
      socket.off("data", onSslResponse);
      if (chunk.length !== 1) {
-@@ -1759,12 +2381,10 @@ const connect = (config, resolvedPassword) => Effect.callback(resume => {
+@@ -1759,12 +2392,10 @@ const connect = (config, resolvedPassword) => Effect.callback(resume => {
        })
      });
    } catch (cause) {
@@ -1170,7 +1209,7 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..d16139acf258d6bf247c288fe3e9f66b
      })));
      return;
    }
-@@ -1773,7 +2393,10 @@ const connect = (config, resolvedPassword) => Effect.callback(resume => {
+@@ -1773,7 +2404,10 @@ const connect = (config, resolvedPassword) => Effect.callback(resume => {
    if (config.stream !== undefined) {
      begin();
    } else {
@@ -1614,7 +1653,7 @@ index 4b9c73361f97db293299bbfa379712fe63d6aafb..5b5f5226537a26a976a0f6b795d270af
      [TypeId]: TypeId,
      config: options,
 diff --git a/src/PgClient.ts b/src/PgClient.ts
-index 0892ccb889bf3a03b13490e4c5680a1b6989e9b6..12fddabfd8fd04706218c0fe6e96afcc7aaea194 100644
+index 0892ccb889bf3a03b13490e4c5680a1b6989e9b6..a116a56653b05c31e00ee5ad32d543e580485073 100644
 --- a/src/PgClient.ts
 +++ b/src/PgClient.ts
 @@ -114,6 +114,13 @@ export interface PgClientConfig<R = never> {
@@ -1631,7 +1670,7 @@ index 0892ccb889bf3a03b13490e4c5680a1b6989e9b6..12fddabfd8fd04706218c0fe6e96afcc
  
    readonly stream?: (() => Duplex) | undefined
  
-@@ -161,6 +168,12 @@ export interface PgClientConfig<R = never> {
+@@ -161,6 +168,18 @@ export interface PgClientConfig<R = never> {
    readonly prepare?: boolean | undefined
    /** How many statements a connection keeps prepared. Defaults to `100`. */
    readonly preparedStatementCacheSize?: number | undefined
@@ -1641,10 +1680,16 @@ index 0892ccb889bf3a03b13490e4c5680a1b6989e9b6..12fddabfd8fd04706218c0fe6e96afcc
 +   * the name until the connection ends.
 +   */
 +  readonly closePreparedStatements?: boolean | undefined
++  /**
++   * The most parameter data, in bytes, a statement may carry and still be prepared; a larger one is
++   * sent unnamed. Unlimited by default. Cloudflare Hyperdrive answers a named statement of a few
++   * megabytes with a second `ParseComplete`, which breaks the connection.
++   */
++  readonly maxPreparedParameterBytes?: number | undefined
    /** Maximum backend message size in bytes. Defaults to 16 MiB. */
    readonly maxMessageSize?: number | undefined
    /**
-@@ -228,15 +241,28 @@ export interface PgPoolConfig<R = never> extends PgClientConfig<R> {
+@@ -228,15 +247,28 @@ export interface PgPoolConfig<R = never> extends PgClientConfig<R> {
  export const make = <R = never>(
    options: PgPoolConfig<R>
  ): Effect.Effect<PgClient & Client.SqlClient, SqlError, Scope.Scope | Reactivity.Reactivity | R> =>
@@ -1678,7 +1723,7 @@ index 0892ccb889bf3a03b13490e4c5680a1b6989e9b6..12fddabfd8fd04706218c0fe6e96afcc
  /**
   * Creates a scoped PostgreSQL client backed by one connection.
 diff --git a/src/PgConnection.ts b/src/PgConnection.ts
-index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5ae8f25d1 100644
+index c0740bc46059cf1e21c2783a04cc48000fc7906e..f330ff4c1a0b93d97f1b47b870cfe3530d4fc740 100644
 --- a/src/PgConnection.ts
 +++ b/src/PgConnection.ts
 @@ -14,9 +14,11 @@ import * as Cause from "effect/Cause"
@@ -1716,7 +1761,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
    /**
     * Overrides `startupParameters.application_name`, the URL's `application_name`,
     * and the default `"@effect/sql-pg"`, in that order.
-@@ -138,6 +148,12 @@ export interface Config {
+@@ -138,6 +148,18 @@ export interface Config {
    readonly multiplex?: boolean | undefined
    readonly prepare?: boolean | undefined
    readonly preparedStatementCacheSize?: number | undefined
@@ -1726,19 +1771,25 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
 +   * the name until the connection ends.
 +   */
 +  readonly closePreparedStatements?: boolean | undefined
++  /**
++   * The most parameter data, in bytes, a statement may carry and still be prepared; a larger one is
++   * sent unnamed. Unlimited by default. Cloudflare Hyperdrive answers a named statement of a few
++   * megabytes with a second `ParseComplete`, which breaks the connection.
++   */
++  readonly maxPreparedParameterBytes?: number | undefined
    /** Maximum backend message size in bytes. Defaults to 16 MiB. */
    readonly maxMessageSize?: number | undefined
  }
-@@ -149,7 +165,7 @@ export interface Config {
+@@ -149,7 +171,7 @@ export interface Config {
  const preparedCacheFor = (config: Config): PreparedCache | undefined => {
    if (config.prepare === false) return undefined
    const max = config.preparedStatementCacheSize ?? defaultPreparedStatements
 -  return max > 0 ? new PreparedCache(max) : undefined
-+  return max > 0 ? new PreparedCache(max, config.closePreparedStatements !== false) : undefined
++  return max > 0 ? new PreparedCache(max, config.closePreparedStatements !== false, config.maxPreparedParameterBytes ?? Infinity) : undefined
  }
  
  /**
-@@ -292,6 +308,315 @@ export interface PgConnection {
+@@ -292,6 +314,315 @@ export interface PgConnection {
   */
  export const PgConnection = Context.Service<PgConnection>("@effect/sql-pg/PgConnection")
  
@@ -2054,7 +2105,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
  /**
   * Connects and authenticates a single PostgreSQL session.
   *
-@@ -302,7 +627,12 @@ export const PgConnection = Context.Service<PgConnection>("@effect/sql-pg/PgConn
+@@ -302,7 +633,12 @@ export const PgConnection = Context.Service<PgConnection>("@effect/sql-pg/PgConn
   * resolves when the backend sends `ReadyForQuery`. Closing the scope sends
   * `Terminate`, ends the socket, and destroys the transport (a custom `stream`
   * included) once the message has flushed, or after one second if the flush
@@ -2068,7 +2119,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
   *
   * Use `sslmode=require` or explicit `ssl: true` to require encryption.
   * Unix sockets and custom streams should set `ssl.servername` explicitly.
-@@ -312,30 +642,53 @@ export const PgConnection = Context.Service<PgConnection>("@effect/sql-pg/PgConn
+@@ -312,30 +648,53 @@ export const PgConnection = Context.Service<PgConnection>("@effect/sql-pg/PgConn
   * @since 4.0.0
   */
  export const make = (options: Config): Effect.Effect<PgConnection, SqlError, Scope.Scope> =>
@@ -2146,7 +2197,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
  
  interface Session {
    readonly socket: Duplex
-@@ -363,8 +716,42 @@ interface PipelineEntry {
+@@ -363,8 +722,42 @@ interface PipelineEntry {
    readonly deferred: Deferred.Deferred<QueryOutput, SqlError>
    readonly machine: QueryMachine
    abandoned: boolean
@@ -2189,7 +2240,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
  const abortDrainTimeoutMillis = 5000
  const abortDrainGraceMillis = 10
  /** PostgreSQL `query_canceled` SQLSTATE. */
-@@ -399,6 +786,7 @@ class PgConnectionImpl implements PgConnection {
+@@ -399,6 +792,7 @@ class PgConnectionImpl implements PgConnection {
    cancelPending = false
    /** Reported by the latest `ReadyForQuery`. */
    transactionStatus: PgProtocol.TransactionStatus = "I"
@@ -2197,7 +2248,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
    readonly channels = new Map<string, Set<Queue.Queue<Notification, SqlError>>>()
    readonly retireHooks = new Set<() => void>()
    /** Queued but not yet written; drained into `pipelineInFlight` on flush. */
-@@ -407,7 +795,20 @@ class PgConnectionImpl implements PgConnection {
+@@ -407,7 +801,20 @@ class PgConnectionImpl implements PgConnection {
    readonly pipelineInFlight: Array<PipelineEntry> = []
    pipelineHead = 0
    pipelineFlushScheduled = false
@@ -2218,7 +2269,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
    readonly [internalsKey]: ConnectionInternals
  
    constructor(config: Config, resolved: ResolvedConfig, session: Session, registry: PgTypes.Registry | undefined) {
-@@ -422,7 +823,25 @@ class PgConnectionImpl implements PgConnection {
+@@ -422,7 +829,25 @@ class PgConnectionImpl implements PgConnection {
      this[internalsKey] = {
        base: this,
        deadError: () => this.deadWith,
@@ -2245,7 +2296,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
      }
      session.parser.onFieldError = this.onFieldError
      session.socket.on("data", this.onData)
-@@ -431,6 +850,7 @@ class PgConnectionImpl implements PgConnection {
+@@ -431,6 +856,7 @@ class PgConnectionImpl implements PgConnection {
    }
  
    private readonly onData = (chunk: Uint8Array): void => {
@@ -2253,7 +2304,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
      try {
        this.session.parser.pushEach(chunk, this.dispatch)
      } catch (cause) {
-@@ -527,6 +947,7 @@ class PgConnectionImpl implements PgConnection {
+@@ -527,6 +953,7 @@ class PgConnectionImpl implements PgConnection {
    }
  
    private retire(): void {
@@ -2261,7 +2312,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
      if (this.closed) return
      for (const hook of this.retireHooks) hook()
    }
-@@ -618,7 +1039,22 @@ class PgConnectionImpl implements PgConnection {
+@@ -618,7 +1045,22 @@ class PgConnectionImpl implements PgConnection {
  
    private readonly pipelineIsIdle = (): boolean => this.pipelineDepth() === 0 && this.pipelinePending.length === 0
  
@@ -2284,7 +2335,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
      if (!this.pipelineIsIdle()) return
      this.consumer = undefined
      this.session.parser.readField = undefined
-@@ -654,20 +1090,28 @@ class PgConnectionImpl implements PgConnection {
+@@ -654,20 +1096,28 @@ class PgConnectionImpl implements PgConnection {
        this.pipelineInFlight.length = 0
        this.pipelineHead = 0
      }
@@ -2315,7 +2366,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
          if (entry.plan.parses && entry.plan.prepared !== undefined) {
            entry.plan.prepared.parsing = false
          }
-@@ -676,6 +1120,9 @@ class PgConnectionImpl implements PgConnection {
+@@ -676,6 +1126,9 @@ class PgConnectionImpl implements PgConnection {
        batch.push(entry)
        this.pipelineInFlight.push(entry)
        capacity--
@@ -2325,7 +2376,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
      }
      this.pipelinePending.splice(0, index)
      if (batch.length === 0) {
-@@ -686,13 +1133,24 @@ class PgConnectionImpl implements PgConnection {
+@@ -686,13 +1139,24 @@ class PgConnectionImpl implements PgConnection {
      const frame = batch.length === 1
        ? batch[0].plan.frame
        : concat(batch.map((entry) => entry.plan.frame))
@@ -2350,7 +2401,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
    private readonly schedulePipelineFlush = (): void => {
      if (this.pipelineFlushScheduled || this.pipelineDepth() >= maxPipelineDepth) return
      this.pipelineFlushScheduled = true
-@@ -700,6 +1158,128 @@ class PgConnectionImpl implements PgConnection {
+@@ -700,6 +1164,128 @@ class PgConnectionImpl implements PgConnection {
      queueMicrotask(this.flushPipeline)
    }
  
@@ -2479,7 +2530,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
    /**
     * One cycle on a multiplexed connection. The `owner` permit is only taken to
     * queue the statement, so a pin still orders against submissions without
-@@ -710,10 +1290,24 @@ class PgConnectionImpl implements PgConnection {
+@@ -710,10 +1296,24 @@ class PgConnectionImpl implements PgConnection {
      params: ReadonlyArray<unknown>,
      wantRows: boolean,
      cache: PreparedCache | undefined
@@ -2504,7 +2555,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
          let plan: Plan
          try {
            plan = this.encodeQuery(sql, params, cache)
-@@ -725,20 +1319,17 @@ class PgConnectionImpl implements PgConnection {
+@@ -725,20 +1325,17 @@ class PgConnectionImpl implements PgConnection {
          const machine = new QueryMachine(this, plan, wantRows, (result) => this.finishPipelineEntry(entry, result))
          entry = { plan, deferred, machine, abandoned: false }
          this.pipelinePending.push(entry)
@@ -2528,7 +2579,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
        }
      )
  
-@@ -751,7 +1342,11 @@ class PgConnectionImpl implements PgConnection {
+@@ -751,7 +1348,11 @@ class PgConnectionImpl implements PgConnection {
      params: ReadonlyArray<unknown>,
      wantRows: boolean,
      cache: PreparedCache | undefined
@@ -2541,7 +2592,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
  
    /**
     * Runs one cycle. A reused statement the backend has since dropped, or whose
-@@ -846,6 +1441,164 @@ class PgConnectionImpl implements PgConnection {
+@@ -846,6 +1447,164 @@ class PgConnectionImpl implements PgConnection {
        : this.owner.withPermit(this.cycleOwned(sql, params, wantRows, cache))
    }
  
@@ -2706,10 +2757,37 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
    readonly query = (sql: string, params?: ReadonlyArray<unknown>, prepare = true): Effect.Effect<Result, SqlError> =>
      Effect.map(this.run(sql, params ?? emptyParams, true, prepare), takeResult)
  
-@@ -1207,13 +1960,15 @@ const encodeQuery = (
+@@ -1151,7 +1910,7 @@ const encodeQuery = (
+     parameterTypes[index] = parameter.oid
+   }
+ 
+-  if (cache === undefined) {
++  if (cache === undefined || parameterBytes(params) > cache.maxParameterBytes) {
+     return encodeUnnamed(sql, parameters, parameterTypes, encodeBind)
+   }
+ 
+@@ -1196,6 +1955,16 @@ const encodeQuery = (
+   }
+ }
+ 
++const parameterBytes = (params: ReadonlyArray<unknown>): number => {
++  let bytes = 0
++  for (const value of params) {
++    if (typeof value === "string") bytes += value.length
++    else if (ArrayBuffer.isView(value)) bytes += value.byteLength
++    else if (Array.isArray(value)) bytes += parameterBytes(value)
++  }
++  return bytes
++}
++
+ /**
+  * The statements one connection has prepared, keyed by SQL text and the
+  * parameter OIDs inferred for it: the same text with differently typed
+@@ -1207,13 +1976,17 @@ const encodeQuery = (
   */
  class PreparedCache {
    readonly max: number
++  readonly maxParameterBytes: number
 +  private readonly sendsClose: boolean
    private readonly statements = new Map<string, Prepared>()
    private readonly namespace = randomBytes(8).toString("hex")
@@ -2717,13 +2795,14 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
    private counter = 0
  
 -  constructor(max: number) {
-+  constructor(max: number, sendsClose: boolean) {
++  constructor(max: number, sendsClose: boolean, maxParameterBytes: number) {
      this.max = max
++    this.maxParameterBytes = maxParameterBytes
 +    this.sendsClose = sendsClose
    }
  
    get(sql: string, parameterTypes: ReadonlyArray<number>): Prepared {
-@@ -1285,6 +2040,7 @@ class PreparedCache {
+@@ -1285,6 +2058,7 @@ class PreparedCache {
    }
  
    private close(name: string): void {
@@ -2731,7 +2810,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
      ;(this.closes ??= []).push(PgProtocol.encodeClose({ target: "statement", name }))
    }
  
-@@ -1420,16 +2176,20 @@ class QueryMachine implements Consumer {
+@@ -1420,16 +2194,20 @@ class QueryMachine implements Consumer {
    private done = false
    private aborted = false
    private drainDone: (() => void) | undefined
@@ -2753,7 +2832,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
      this.rows = wantRows ? [] : undefined
      this.values = wantRows ? undefined : []
      this.closes = plan.closes
-@@ -1483,7 +2243,40 @@ class QueryMachine implements Consumer {
+@@ -1483,7 +2261,40 @@ class QueryMachine implements Consumer {
      this.conn.session.parser.readField = undefined
    }
  
@@ -2794,7 +2873,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
      if (this.aborted) {
        if (message._tag === "ReadyForQuery") {
          this.done = true
-@@ -1648,11 +2441,26 @@ const drainAborted = (
+@@ -1648,11 +2459,26 @@ const drainAborted = (
    )
  }
  
@@ -2822,7 +2901,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
  ): Effect.Effect<QueryOutput, SqlError> =>
    Effect.callback<QueryOutput, SqlError>((resume) => {
      if (conn.deadWith !== undefined) {
-@@ -1663,12 +2471,32 @@ const runQuery = (
+@@ -1663,12 +2489,32 @@ const runQuery = (
        conn.consumer = undefined
        resume(effect)
      })
@@ -2857,7 +2936,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
      } catch (cause) {
        conn.fatal(connectionQueryError(cause, "PgConnection: Failed to write query"))
      }
-@@ -2109,10 +2937,34 @@ const sendCancelRequest = (config: ResolvedConfig, session: Session): Effect.Eff
+@@ -2109,10 +2955,34 @@ const sendCancelRequest = (config: ResolvedConfig, session: Session): Effect.Eff
      return Effect.sync(finish)
    })
  
@@ -2892,7 +2971,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
      let encrypted = false
      let parser: PgProtocol.Parser<unknown> | undefined
      let sslErrorParser: PgProtocol.Parser | undefined
-@@ -2120,16 +2972,21 @@ const connect = (config: ResolvedConfig, resolvedPassword: string | undefined):
+@@ -2120,16 +2990,21 @@ const connect = (config: ResolvedConfig, resolvedPassword: string | undefined):
      let processId = 0
      let secretKey = 0
  
@@ -2918,7 +2997,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
  
      const onError = (cause: Error) => failConnect(cause, "PgConnection: Failed to connect")
      const onClose = () =>
-@@ -2222,7 +3079,7 @@ const connect = (config: ResolvedConfig, resolvedPassword: string | undefined):
+@@ -2222,7 +3097,7 @@ const connect = (config: ResolvedConfig, resolvedPassword: string | undefined):
            secretKey = message.secret
            return
          case "ErrorResponse":
@@ -2927,7 +3006,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
          case "ReadyForQuery":
            if (scram !== undefined) {
              return failAuth(
-@@ -2283,7 +3140,7 @@ const connect = (config: ResolvedConfig, resolvedPassword: string | undefined):
+@@ -2283,7 +3158,7 @@ const connect = (config: ResolvedConfig, resolvedPassword: string | undefined):
              "PgConnection: Invalid SSLRequest response"
            )
          }
@@ -2936,7 +3015,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
        }
        socket.off("data", onSslResponse)
        if (chunk.length !== 1) {
-@@ -2337,10 +3194,9 @@ const connect = (config: ResolvedConfig, resolvedPassword: string | undefined):
+@@ -2337,10 +3212,9 @@ const connect = (config: ResolvedConfig, resolvedPassword: string | undefined):
            ...(config.keepAlive !== undefined && { keepAlive: true, keepAliveInitialDelay: config.keepAlive })
          })
      } catch (cause) {
@@ -2950,7 +3029,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..0f885c35ad379c959b3800dd693629d5
        ))
        return
      }
-@@ -2349,7 +3205,10 @@ const connect = (config: ResolvedConfig, resolvedPassword: string | undefined):
+@@ -2349,7 +3223,10 @@ const connect = (config: ResolvedConfig, resolvedPassword: string | undefined):
      if (config.stream !== undefined) {
        begin()
      } else {

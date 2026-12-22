@@ -1,0 +1,11 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/database.ts b/apps/hosted/cloud/src/infrastructure/database.ts
+--- a/apps/hosted/cloud/src/infrastructure/database.ts
++++ b/apps/hosted/cloud/src/infrastructure/database.ts
+@@ -242,7 +242,6 @@ export const cloudDatabasePool = (options: {
+           ...(options.statementGroups === true ? { multiplex: true, multiplexConcurrency: 1 } : {}),
+           prepare,
+           closePreparedStatements: false,
+-          maxPreparedParameterBytes: 65_536,
+           connectTimeout: connectAttemptTimeout,
+           connectRetries: 1,
+         }),

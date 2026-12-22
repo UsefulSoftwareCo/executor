@@ -242,6 +242,7 @@ export const cloudDatabasePool = (options: {
           ...(options.statementGroups === true ? { multiplex: true, multiplexConcurrency: 1 } : {}),
           prepare,
           closePreparedStatements: false,
+          maxPreparedParameterBytes: 65_536,
           connectTimeout: connectAttemptTimeout,
           connectRetries: 1,
         }),

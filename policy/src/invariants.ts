@@ -1967,6 +1967,17 @@ export const invariants = {
       "The listing is an input of the surface snapshot itself. The docs build writes those pages into content/ without tracking them, so a listing read from the disk alone would differ between a clean checkout and one that has built the docs, and no journey reads the snapshot.",
     imports: ["../src/implementation/surface/sites.ts"],
   },
+  "prepared-statements-send-what-hyperdrive-accepts": {
+    file: "apps/hosted/cloud/test/prepared-statement-wire.test.ts",
+    rule: "A Cloud database pool that prepares its statements names a statement only when its parameters hold at most 64 KB, sends a larger one unnamed, and never sends Close, even after a statement fails; with or without pipelined statement groups.",
+    whyNoSurface:
+      "Cloudflare Hyperdrive exists only in a deployed Cloud: it refuses Close and answers a named statement of a few megabytes with a second ParseComplete, which broke saving a large approval. A local host has no Hyperdrive, so only the messages sent can be checked.",
+    imports: [
+      "../src/implementation/sql-tracing.ts",
+      "../src/infrastructure/database.ts",
+      "../testing/recording-postgres.ts",
+    ],
+  },
   "traced-statements-keep-their-text": {
     file: "apps/hosted/cloud/test/sql-tracing.test.ts",
     rule: "Where query plans are reused, SQL tracing sends a statement to Postgres with the same text in every trace; elsewhere each sampled statement carries its own trace comment.",

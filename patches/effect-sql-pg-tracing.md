@@ -125,6 +125,10 @@ and Hyperdrive and PgBouncer reuse the plan of the same text across connections.
 `db.query.plan_reuse`. Hyperdrive refuses the protocol's `Close`, which the driver sends for a failed
 or evicted statement, so the patch adds `closePreparedStatements` and Cloud sets it to `false`.
 
+Hyperdrive also answers a named statement of a few megabytes with a second `ParseComplete`, which
+breaks the connection (3 MB fails, 1 MB does not). `maxPreparedParameterBytes` sends a statement with
+more parameter data than that unnamed; Cloud sets it to 64 KB.
+
 A migration that changes the type of a selected column, or the columns under a `select *`, makes each
 pooled server connection refuse that statement once ("cached plan must not change result type")
 before it plans it again.
