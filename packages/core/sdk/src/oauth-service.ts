@@ -18,6 +18,7 @@ import { Cause, Duration, Effect, Exit, Layer, Match, Option, Predicate, Schema 
 import { FetchHttpClient, type HttpClient } from "effect/unstable/http";
 
 import { connectionIdentifier } from "./connection-name-identifier";
+import { redirectPolicyLayer } from "./redirect-policy";
 import type { Connection } from "./connection";
 import type { OrgWriteDeniedError } from "./errors";
 import type { IFumaClient, StorageFailure } from "./fuma-runtime";
@@ -706,7 +707,7 @@ export const loadedFirstPartyClient = (
 });
 
 export const makeOAuthService = (deps: OAuthServiceDeps): OAuthService => {
-  const httpClientLayer = deps.httpClientLayer ?? FetchHttpClient.layer;
+  const httpClientLayer = redirectPolicyLayer(deps.httpClientLayer ?? FetchHttpClient.layer);
   const fetch = deps.fetch;
   // Config-declared first-party apps, keyed by their prefixed slug. Config is
   // the source of truth — no row exists, so every stored-row path (CRUD, GC)

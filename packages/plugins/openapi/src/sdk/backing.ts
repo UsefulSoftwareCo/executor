@@ -744,28 +744,36 @@ export const invokeOpenApiBackedTool = (input: {
                   details: error.cause ?? error,
                 }),
               })
-            : error.reason === "transport_error"
-              ? recordUpstreamUnreachable(integration, error).pipe(
-                  Effect.as({
-                    ok: false as const,
-                    failure: ToolResult.fail({
-                      code: "upstream_unreachable",
-                      // Executor sends the request, not the user's browser, so
-                      // point at what the user can act on: the configured
-                      // origin and the service behind it.
-                      message: `Could not reach the upstream server for "${integration}"${error.upstreamHost ? ` at ${error.upstreamHost}` : ""}. Verify the integration's base URL and that the service is online, then try again.`,
-                      // Unlike the timeout branches, `error.cause` is withheld:
-                      // the TransportError carries the whole request, including
-                      // resolved auth headers. Absent fields are dropped, not
-                      // `undefined`: the result must stay a JSON value.
-                      details: {
-                        ...(error.upstreamHost !== undefined ? { host: error.upstreamHost } : {}),
-                        ...(error.transportCode !== undefined ? { code: error.transportCode } : {}),
-                      },
+            : error.reason === "redirect_refused"
+              ? Effect.succeed({
+                  ok: false as const,
+                  // `error.cause` is withheld: it carries the whole request.
+                  failure: ToolResult.fail({ code: "upstream_redirected", message: error.message }),
+                })
+              : error.reason === "transport_error"
+                ? recordUpstreamUnreachable(integration, error).pipe(
+                    Effect.as({
+                      ok: false as const,
+                      failure: ToolResult.fail({
+                        code: "upstream_unreachable",
+                        // Executor sends the request, not the user's browser, so
+                        // point at what the user can act on: the configured
+                        // origin and the service behind it.
+                        message: `Could not reach the upstream server for "${integration}"${error.upstreamHost ? ` at ${error.upstreamHost}` : ""}. Verify the integration's base URL and that the service is online, then try again.`,
+                        // Unlike the timeout branches, `error.cause` is withheld:
+                        // the TransportError carries the whole request, including
+                        // resolved auth headers. Absent fields are dropped, not
+                        // `undefined`: the result must stay a JSON value.
+                        details: {
+                          ...(error.upstreamHost !== undefined ? { host: error.upstreamHost } : {}),
+                          ...(error.transportCode !== undefined
+                            ? { code: error.transportCode }
+                            : {}),
+                        },
+                      }),
                     }),
-                  }),
-                )
-              : Effect.fail(error),
+                  )
+                : Effect.fail(error),
       ),
     );
 

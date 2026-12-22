@@ -547,3 +547,15 @@ export {
   UrlRedactingOtlpSerializationJson,
   type RedactedUrl,
 } from "./telemetry-url-redaction";
+
+// Redirects of credentialed requests. The client a plugin gets from its context
+// already applies the policy; a plugin that takes a client from elsewhere, or
+// must never continue at another origin, applies it itself.
+export {
+  RedirectRefused,
+  RedirectSecrets,
+  fetchRefusingCrossOriginRedirects,
+  redirectRefusalFrom,
+  refusingCrossOriginRedirects,
+  withRedirectPolicy,
+} from "./redirect-policy";

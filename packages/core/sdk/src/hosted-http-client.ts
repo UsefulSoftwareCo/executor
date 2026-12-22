@@ -1,6 +1,8 @@
 import { Effect, Layer, Schema } from "effect";
 import { FetchHttpClient, Headers as HttpHeaders, HttpClient } from "effect/unstable/http";
 
+import { redirectStep } from "./redirect-policy";
+
 export class HostedOutboundRequestBlocked extends Schema.TaggedErrorClass<HostedOutboundRequestBlocked>()(
   "HostedOutboundRequestBlocked",
   {
@@ -211,14 +213,6 @@ export const validateHostedOutboundUrl = (
     }
   });
 
-const CREDENTIAL_HEADERS = ["authorization", "proxy-authorization", "cookie"] as const;
-
-const stripCredentialHeaders = (init: RequestInit | undefined): RequestInit => {
-  const headers = new Headers(init?.headers);
-  for (const name of CREDENTIAL_HEADERS) headers.delete(name);
-  return { ...init, headers };
-};
-
 const guardFetch = (
   underlying: typeof globalThis.fetch,
   options: HostedHttpClientOptions,
@@ -245,11 +239,36 @@ const guardFetch = (
         redirects < maxRedirects
       ) {
         const next = new URL(response.headers.get("location")!, url);
-        // Cross-origin redirects are followed (the loop re-validates every
-        // hop), but credentials minted for the original origin must not leak
-        // to the redirect target — same as fetch/curl behavior.
+        // Never a credential: a fetch would send userinfo as Basic.
+        next.username = "";
+        next.password = "";
         if (next.origin !== new URL(url).origin) {
-          currentInit = stripCredentialHeaders(currentInit);
+          // A caller that asked for `redirect: "manual"` applies the redirect
+          // policy itself, so the hop is handed back instead of followed.
+          if (init?.redirect === "manual") return response;
+          // Anyone else gets the policy here. The loop still validates the hop.
+          const step = redirectStep(
+            {
+              url: new URL(url),
+              home: new URL(url),
+              method: (currentInit?.method ?? "GET").toUpperCase(),
+            },
+            { status: response.status, location: response.headers.get("location") },
+            "without-credentials",
+          );
+          if (step.kind === "answer") return response;
+          // oxlint-disable-next-line executor/no-try-catch-or-throw -- boundary: Fetch-compatible adapter can only signal through a rejected promise
+          if (step.kind === "refuse") throw step.error;
+          const headers = new Headers(currentInit?.headers);
+          for (const [name, value] of [...headers]) {
+            if (!step.keepHeader(name, value)) headers.delete(name);
+          }
+          currentInit = {
+            ...currentInit,
+            method: step.method,
+            headers,
+            body: step.keepBody ? currentInit?.body : undefined,
+          };
         }
         current = next.toString();
         continue;

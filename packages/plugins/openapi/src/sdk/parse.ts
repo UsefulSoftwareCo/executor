@@ -1,5 +1,6 @@
 import type { OpenAPI, OpenAPIV3, OpenAPIV3_1 } from "openapi-types";
 import { Duration, Effect, Schema } from "effect";
+import { redirectRefusalFrom, RedirectSecrets, withRedirectPolicy } from "@executor-js/sdk/core";
 import { HttpClient, HttpClientRequest } from "effect/unstable/http";
 import { JSON_SCHEMA, load as parseYamlDocument } from "js-yaml";
 
@@ -72,7 +73,7 @@ export const fetchSpecText = Effect.fn("OpenApi.fetchSpecText")(function* (
   url: string,
   credentials?: SpecFetchCredentials,
 ) {
-  const client = yield* HttpClient.HttpClient;
+  const client = withRedirectPolicy(yield* HttpClient.HttpClient);
   const requestUrl = new URL(url);
   for (const [name, value] of Object.entries(credentials?.queryParams ?? {})) {
     requestUrl.searchParams.set(name, value);
@@ -84,11 +85,15 @@ export const fetchSpecText = Effect.fn("OpenApi.fetchSpecText")(function* (
     request = HttpClientRequest.setHeader(request, name, value);
   }
   const response = yield* client.execute(request).pipe(
+    Effect.provideService(RedirectSecrets, [
+      ...Object.values(credentials?.queryParams ?? {}),
+      ...Object.values(credentials?.headers ?? {}),
+    ]),
     Effect.timeout(Duration.seconds(60)),
     Effect.mapError(
-      (_cause) =>
+      (cause) =>
         new OpenApiParseError({
-          message: "Failed to fetch OpenAPI document",
+          message: redirectRefusalFrom(cause)?.message ?? "Failed to fetch OpenAPI document",
         }),
     ),
   );

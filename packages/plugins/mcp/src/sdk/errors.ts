@@ -87,6 +87,9 @@ export class McpInvocationError extends Data.TaggedError("McpInvocationError")<{
     readonly code: number;
     readonly message: string;
   };
+  /** The server redirected the call to another origin and it was not followed.
+   *  Names the address so the user can correct the server's URL. */
+  readonly redirectRefusal?: string;
   /** Operator-facing summary of the SDK rejection this error sanitized:
    *  the error's class name and its stable `code` (an `SdkErrorCode`,
    *  `ProtocolErrorCode`, or HTTP status). Never the message — a transport
