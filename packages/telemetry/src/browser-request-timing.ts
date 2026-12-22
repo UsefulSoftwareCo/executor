@@ -1,4 +1,5 @@
 import { Option, Schema } from "effect";
+import { canParseUrl } from "@executor-js/utils/url";
 
 const milliseconds = Schema.Number.check(Schema.isFinite(), Schema.isGreaterThanOrEqualTo(0));
 const Entry = Schema.Struct({
@@ -38,7 +39,7 @@ export const browserRequestTiming = (
     (value.transferSize === 0 && value.decodedBodySize !== undefined && value.decodedBodySize > 0)
   )
     return;
-  if (!URL.canParse(value.name)) return;
+  if (!canParseUrl(value.name)) return;
   const url = new URL(value.name);
   if (url.origin !== origin || /\/api\/telemetry\/(traces|logs)\/?$/.test(url.pathname)) return;
   const trace = value.serverTiming.find((timing) => timing.name === "executor-trace")?.description;

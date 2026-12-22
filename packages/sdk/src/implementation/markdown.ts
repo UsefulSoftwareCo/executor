@@ -3,6 +3,7 @@ import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmFromMarkdown } from "mdast-util-gfm";
 import { gfm } from "micromark-extension-gfm";
 import type { MarkdownReader, MarkdownRefusals } from "../contracts/markdown.ts";
+import { canParseUrl } from "@executor-js/utils/url";
 
 interface MarkdownNode {
   readonly type: string;
@@ -33,7 +34,7 @@ const refusals = (text: string): MarkdownRefusals => {
     links: found.flatMap((node) =>
       (node.type === "link" || node.type === "definition") &&
       node.url !== undefined &&
-      !(/^https:\/\//i.test(node.url) && URL.canParse(node.url)) &&
+      !(/^https:\/\//i.test(node.url) && canParseUrl(node.url)) &&
       !(node.type === "link" && writtenAddress(node))
         ? [node.url]
         : [],

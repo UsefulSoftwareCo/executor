@@ -1,3 +1,4 @@
+import { parseUrl } from "./url.ts";
 import { randomUUID } from "node:crypto";
 import { Schema } from "effect";
 import type { Page } from "playwright";
@@ -194,14 +195,14 @@ export const inspect = async (page: Page, origin: string, scope: Inspection) => 
     }
     if (id !== undefined || event.redirectResponse || !["XHR", "Fetch"].includes(event.type ?? ""))
       return;
-    const url = URL.parse(event.request.url);
+    const url = parseUrl(event.request.url);
     if (
       url?.origin !== origin ||
       url.pathname !== scope.path ||
       url.username ||
       url.password ||
       event.request.method !== scope.method ||
-      URL.parse(event.documentURL)?.origin !== origin
+      parseUrl(event.documentURL)?.origin !== origin
     )
       return;
     id = event.requestId;
@@ -227,7 +228,7 @@ export const inspect = async (page: Page, origin: string, scope: Inspection) => 
   });
   cdp.on("Network.responseReceived", ({ requestId, response }) => {
     if (requestId !== id) return;
-    const url = URL.parse(response.url);
+    const url = parseUrl(response.url);
     valid =
       matched &&
       url?.origin === origin &&
@@ -242,7 +243,7 @@ export const inspect = async (page: Page, origin: string, scope: Inspection) => 
     done = cdp
       .send("Network.getResponseBody", { requestId })
       .then(({ body, base64Encoded }) => {
-        if (closed || base64Encoded || !valid || URL.parse(page.url())?.origin !== origin) return;
+        if (closed || base64Encoded || !valid || parseUrl(page.url())?.origin !== origin) return;
         detail = {
           level: scope.level,
           method: scope.method,

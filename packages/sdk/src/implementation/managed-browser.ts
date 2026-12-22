@@ -1,3 +1,4 @@
+import { parseUrl } from "@executor-js/utils/url";
 import { Result } from "effect";
 import { isLoopbackHostname } from "@executor-js/utils/url-policy";
 
@@ -22,7 +23,7 @@ export const managedBrowserSettings = (
   if (url === undefined && secret === undefined) return Result.succeed(undefined);
   if (url === undefined || secret === undefined)
     return Result.fail("Set both EXECUTOR_BROWSER_URL and EXECUTOR_BROWSER_SECRET, or neither.");
-  const endpoint = URL.parse(url);
+  const endpoint = parseUrl(url);
   if (endpoint === null) return Result.fail("EXECUTOR_BROWSER_URL is not a URL.");
   if (endpoint.username !== "" || endpoint.password !== "" || endpoint.hash !== "")
     return Result.fail("EXECUTOR_BROWSER_URL must not include credentials or a fragment.");

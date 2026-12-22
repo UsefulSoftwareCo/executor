@@ -1,3 +1,4 @@
+import { parseUrl } from "./url.ts";
 import type { Frame, Locator, Page } from "playwright";
 
 type Args = Readonly<Record<string, unknown>>;
@@ -415,7 +416,7 @@ const perform = async (page: Page, origin: string, args: Args, signal: AbortSign
 
 export async function primitive(page: Page, origin: string, args: Args): Promise<unknown> {
   const valid = () => {
-    const url = URL.parse(page.url());
+    const url = parseUrl(page.url());
     return (
       !page.isClosed() &&
       url?.protocol === "https:" &&

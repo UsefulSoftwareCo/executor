@@ -1,3 +1,4 @@
+import { parseUrl } from "@executor-js/utils/url";
 import { videoType, viewerCodecs } from "./browser-video.ts";
 import { browserStream, viewerInputs, type BrowserInput } from "./browser-stream.ts";
 import { leaveDocument } from "../hooks/settle.ts";
@@ -313,7 +314,7 @@ export function ManagedBrowser({
       );
       const showOrigin = (value: string) => {
         if (signal.aborted || closed.current || session.current !== id) return;
-        const url = URL.parse(value);
+        const url = parseUrl(value);
         if (url?.protocol !== "https:") return;
         setOrigin(url.origin);
         document.title = url.hostname;

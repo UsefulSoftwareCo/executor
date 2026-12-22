@@ -1,5 +1,6 @@
 import type { OAuthClient } from "@executor-js/sdk";
 import { LocalTime } from "../components/local-time.tsx";
+import { canParseUrl } from "@executor-js/utils/url";
 
 type ClientIdentity = Pick<OAuthClient, "id" | "issuer" | "clientId">;
 
@@ -12,7 +13,7 @@ export const sharesClientId = (client: ClientIdentity, clients: ReadonlyArray<Cl
   );
 
 export const issuerLabel = (issuer: string) => {
-  if (!URL.canParse(issuer)) return issuer;
+  if (!canParseUrl(issuer)) return issuer;
   const url = new URL(issuer);
   const path = url.pathname.replace(/\/$/, "");
   return `${url.host}${path}`;

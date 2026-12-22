@@ -1,3 +1,4 @@
+import { parseUrl } from "./url.ts";
 import { Schema } from "effect";
 import { getDomain } from "tldts";
 
@@ -5,7 +6,7 @@ const Id = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{1,128}$/u));
 const Hex = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/u));
 const Origin = Schema.String.check(
   Schema.makeFilter((value) => {
-    const url = URL.parse(value);
+    const url = parseUrl(value);
     return (
       !!url &&
       url.protocol === "https:" &&
@@ -41,7 +42,7 @@ export const wildcardOrigin = (value: string) =>
   validWildcard(value) && !!domain(value.slice("https://*.".length));
 
 export const allowsOrigin = (origins: readonly string[], origin: string) => {
-  const url = URL.parse(origin);
+  const url = parseUrl(origin);
   return (
     !!url &&
     url.origin === origin &&
@@ -58,7 +59,7 @@ export type OriginPolicy = readonly string[] | typeof publicSignIn;
 
 export const allowsDestination = (policy: OriginPolicy, origin: string) => {
   if (policy !== publicSignIn) return allowsOrigin(policy, origin);
-  const url = URL.parse(origin);
+  const url = parseUrl(origin);
   if (!url || url.protocol !== "https:" || url.origin !== origin || url.port) return false;
   // Only canonical DNS names. The CONNECT proxy also resolves and validates
   // every address, then connects to the checked IP rather than resolving twice.
@@ -118,7 +119,7 @@ export const validateTenant = (tenant: Tenant) => {
       const viewer = grant.app + "." + (grant.viewerUser ?? "");
       if (viewers.has(viewer)) throw new Error("Ambiguous viewer");
       viewers.add(viewer);
-      const url = URL.parse(grant.url);
+      const url = parseUrl(grant.url);
       if (!url || url.username || url.password || !grant.origins.includes(url.origin))
         throw new Error("Invalid viewer URL");
     }
@@ -149,7 +150,7 @@ export const declaredGrant = (tenant: Tenant, app: string, site: string): Grant 
   const watchers = extra[0] === "watchers";
   const origins =
     tenant.resources?.find((rule) => rule.app === app && rule.url === url)?.hosts ?? [];
-  const start = url && URL.parse(url);
+  const start = url && parseUrl(url);
   if (
     !start ||
     start.protocol !== "https:" ||

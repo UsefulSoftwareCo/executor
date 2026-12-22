@@ -73,6 +73,7 @@ import {
   workflowFailureMessage,
 } from "../contracts/workflow-errors.ts";
 import { nativeEngineFailure } from "./native-engine-failure.ts";
+import { parseUrl } from "@executor-js/utils/url";
 
 declare const WebSocketPair: { new (): { 0: NativeWebSocket; 1: NativeWebSocket } };
 
@@ -181,7 +182,7 @@ type OutboundProps = typeof OutboundProps.Type;
 const credentials = (env: Environment) => credentialKey(env.CREDENTIAL_SECRET);
 export class AppOutbound extends WorkerEntrypoint<Environment> {
   async fetch(request: Request): Promise<Response> {
-    const self = this.env.SELF === undefined ? undefined : URL.parse(this.env.SELF_ORIGIN)?.origin;
+    const self = this.env.SELF === undefined ? undefined : parseUrl(this.env.SELF_ORIGIN)?.origin;
     const props = Schema.decodeUnknownSync(OutboundProps)(this.ctx.props);
     const browser =
       this.env.MANAGED_BROWSER ??
@@ -218,7 +219,7 @@ class TarballDestinationRefused extends Error {
 const publicTarballFetch =
   (network: HttpService) =>
   (input: string, init?: RequestInit): Promise<Response> => {
-    const url = URL.parse(input);
+    const url = parseUrl(input);
     if (url === null || isPrivateHostname(url.hostname))
       return Promise.reject(new TarballDestinationRefused());
     return network.fetch(new Request(url, init));

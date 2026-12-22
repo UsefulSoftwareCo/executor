@@ -1,3 +1,4 @@
+import { parseUrl } from "./url.ts";
 import { searchPath } from "./inspection.ts";
 import { digest } from "./state.ts";
 import type { Page, Request } from "playwright";
@@ -13,7 +14,7 @@ const maxSegments = 12;
 const maxKeys = 16;
 
 const exact = (origin: string) => {
-  const url = URL.parse(origin);
+  const url = parseUrl(origin);
   if (!url || url.protocol !== "https:" || url.origin !== origin) throw new Error("Invalid origin");
 };
 
@@ -130,7 +131,7 @@ export const observe = (page: Page, origin: string) => {
 
   const start = (request: Request) => {
     if (closed || !["xhr", "fetch"].includes(request.resourceType())) return;
-    const url = URL.parse(request.url());
+    const url = parseUrl(request.url());
     if (!url || url.origin !== origin || url.protocol !== "https:" || url.username || url.password)
       return;
     if (pending.size + traces.length >= maxRows) return;
@@ -184,7 +185,7 @@ export const observe = (page: Page, origin: string) => {
     pending.delete(request);
     const resource = request.resourceType();
     if (closed || (resource !== "xhr" && resource !== "fetch")) return;
-    const url = URL.parse(request.url());
+    const url = parseUrl(request.url());
     if (!url || url.protocol !== "https:" || url.origin !== origin || url.username || url.password)
       return;
     const method = observedMethods.has(request.method()) ? request.method() : "OTHER";
@@ -382,7 +383,7 @@ export const requestJson = async (
     /[#\\|]/u.test(path)
   )
     throw new Error("Invalid path");
-  const url = URL.parse(path, origin);
+  const url = parseUrl(path, origin);
   const rewrittenByParser = url?.href !== origin + path;
   if (!url || url.origin !== origin || rewrittenByParser) throw new Error("Invalid path");
   let body: string | null = null;
@@ -446,7 +447,7 @@ export const requestJson = async (
       typeof value.text !== "string"
     )
       throw new Error("Request failed");
-    if (URL.parse(page.url())?.origin !== origin) throw new Error("Origin changed");
+    if (parseUrl(page.url())?.origin !== origin) throw new Error("Origin changed");
     const { status, text } = value;
     if (!text) return { status, json: null };
     let parsed: unknown;

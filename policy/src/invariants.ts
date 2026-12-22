@@ -225,6 +225,13 @@ export const invariants = {
       "Traces reach only the operator's trace collector, and when background work ends relative to the reply depends on timing no surface controls; only the collected batch shows which spans it carries.",
     imports: ["../src/relay.ts"],
   },
+  "cloud-telemetry-idle-spans-left-out": {
+    file: "packages/telemetry/test/idle-spans.test.ts",
+    rule: "A Cloud isolate's trace export leaves out a listed high-volume internal span only when it succeeded in no measurable time with no event, link, interruption or runner refusal. Every other span is exported, and each one hangs from its nearest exported ancestor.",
+    whyNoSurface:
+      "Traces reach only the operator's trace collector; the test reads the batch the isolate sends it.",
+    imports: ["../src/idle-spans.ts", "../src/isolate.ts", "../src/transport.ts"],
+  },
   "mcp-optional-refusals-not-failures": {
     file: "packages/apps/test/mcp-optional-refusals.test.ts",
     rule: "When an MCP server refuses the optional event stream GET and the session-ending DELETE with 405, as the Streamable HTTP spec allows, a discovery that lists every tool records each refused request with its 405 response status and no error.",

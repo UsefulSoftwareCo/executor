@@ -52,6 +52,7 @@ import {
   connectionGrantPolicy,
 } from "../contracts/connection.ts";
 import { ConnectedAgent, type ConnectedAgentAccess } from "../contracts/agents.ts";
+import { parseUrl } from "@executor-js/utils/url";
 
 export type { OAuthResourceSeedContext } from "@better-auth/oauth-provider";
 export { authCall, runAuth } from "./auth-call.ts";
@@ -128,7 +129,7 @@ const loopback = (value: string) => {
 };
 
 const desktopLoopback = (value: string) => {
-  const url = URL.parse(value);
+  const url = parseUrl(value);
   return url !== null && url.protocol === "http:" && ["127.0.0.1", "[::1]"].includes(url.hostname);
 };
 

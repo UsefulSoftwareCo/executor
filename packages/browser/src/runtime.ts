@@ -1,3 +1,4 @@
+import { parseUrl } from "./url.ts";
 import { captureExtension, type CaptureExtension } from "./capture-extension.ts";
 import { randomUUID } from "node:crypto";
 import { checkpoint, hydrate } from "./checkpoint.ts";
@@ -119,7 +120,7 @@ const launch = async (
 };
 
 const allowed = (origins: OriginPolicy, address: string) => {
-  const url = URL.parse(address);
+  const url = parseUrl(address);
   return (
     !!url &&
     url.protocol === "https:" &&
@@ -138,7 +139,7 @@ export const blockedNavigation = (page: Page) => blockedDestinations.get(page) ?
 
 const preserveViewer = (page: Page, address: string) => {
   if (!viewerPages.has(page) || page.url() === "about:blank") return false;
-  const url = URL.parse(address);
+  const url = parseUrl(address);
   if (!url || (url.protocol !== "https:" && url.protocol !== "http:")) return false;
   // Keep only the origin: OAuth redirects can contain credentials in the URL.
   blockedDestinations.set(page, url.origin);
@@ -166,8 +167,7 @@ const singleTabLinks = () => {
         .composedPath()
         .find((node): node is HTMLAnchorElement => node instanceof HTMLAnchorElement);
       if (!link || link.target.toLowerCase() !== "_blank" || link.hasAttribute("download")) return;
-      const url = URL.parse(link.href);
-      if (!url || url.username || url.password || url.protocol !== "https:") return;
+      if (link.username || link.password || link.protocol !== "https:") return;
       const target = link.target;
       link.target = "_self";
       setTimeout(() => {
@@ -285,7 +285,7 @@ const securePage = async (page: Page, frames?: OriginPolicy) => {
         [301, 302, 303, 307, 308].includes(responseStatusCode)
       ) {
         const location = responseHeaders.find((header) => header.name.toLowerCase() === "location");
-        const destination = location && URL.parse(location.value, event.request.url);
+        const destination = location && parseUrl(location.value, event.request.url);
         if (
           destination &&
           !allowed(frames, destination.href) &&
@@ -593,14 +593,14 @@ export const createRuntime = (options: RuntimeOptions) => {
               request.frame().page() === selected &&
               (!request.isNavigationRequest() ||
                 (request.frame() === selected.mainFrame() &&
-                  URL.parse(request.url())?.origin === nativeOrigin))
+                  parseUrl(request.url())?.origin === nativeOrigin))
             )
               return route.fallback();
           } catch {}
           return route.abort("blockedbyclient");
         });
         selected.on("framenavigated", (frame) => {
-          if (frame === selected.mainFrame() && URL.parse(frame.url())?.origin !== nativeOrigin)
+          if (frame === selected.mainFrame() && parseUrl(frame.url())?.origin !== nativeOrigin)
             closePage(selected);
         });
         const others = root.pages().filter((p) => p !== selected);

@@ -372,6 +372,7 @@
         "@executor-js/sdk": "workspace:*",
         "@executor-js/telemetry": "workspace:*",
         "@executor-js/ui": "workspace:*",
+        "@executor-js/utils": "workspace:*",
         "@sentry/browser": "10.75.0",
         "@tailwindcss/vite": "4.3.3",
         "astro": "7.3.3",
@@ -560,7 +561,7 @@
     },
     "packages/apps": {
       "name": "apps",
-      "version": "0.0.1-beta.173",
+      "version": "0.0.1-beta.174",
       "dependencies": {
         "@cfworker/json-schema": "4.1.1",
         "@csstools/css-tokenizer": "4.0.2",

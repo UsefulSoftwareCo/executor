@@ -1,3 +1,4 @@
+import { parseUrl } from "@executor-js/utils/url";
 import { useSettled, useSettling } from "../hooks/settle.ts";
 import { useQuery } from "./context.tsx";
 import {
@@ -623,7 +624,7 @@ function RequirementView<E>({
         <div className="min-w-0">
           <p className="truncate font-medium">
             {start
-              ? (URL.parse(start)?.host ?? requirement.definition.name)
+              ? (parseUrl(start)?.host ?? requirement.definition.name)
               : requirement.definition.name}
           </p>
           <p className="text-pretty text-xs leading-4.5 text-muted-foreground">

@@ -1,3 +1,4 @@
+import { parseUrl } from "./url.ts";
 import { focusWindow } from "./partitions.ts";
 import { deliverActivity, registration, type WatcherTarget } from "./watcher-delivery.ts";
 import { startWatcher, watcherSources } from "./watchers.ts";
@@ -53,7 +54,7 @@ const isStep = (step: unknown): step is Record<string, unknown> =>
   stepActions.has(step.action);
 const metadata = { target: "headless", vaultId: "managed" };
 const allowed = (value: string, origins: OriginPolicy) => {
-  const url = URL.parse(value);
+  const url = parseUrl(value);
   return (
     url &&
     !url.username &&
@@ -755,10 +756,10 @@ export const sessions = (
         // out-of-process frame without growing its owner. Use screencast instead.
         const hasCrossOriginFrame = () => {
           const main = tab.page.mainFrame();
-          const origin = URL.parse(main.url())?.origin;
+          const origin = parseUrl(main.url())?.origin;
           return tab.page.frames().some((frame) => {
             if (frame === main) return false;
-            const url = URL.parse(frame.url());
+            const url = parseUrl(frame.url());
             return url?.protocol === "https:" && url.origin !== origin;
           });
         };

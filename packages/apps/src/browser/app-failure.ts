@@ -1,3 +1,4 @@
+import { canParseUrl } from "@executor-js/utils/url";
 /** Runs before authored modules and must not depend on their framework. */
 const install = () => {
   let activeDialog: HTMLDialogElement | undefined;
@@ -25,7 +26,7 @@ const install = () => {
       key: string;
       value: { stringValue: string } | { intValue: string };
     }> = [];
-    if (!URL.canParse(filename)) return attributes;
+    if (!canParseUrl(filename)) return attributes;
     const url = new URL(filename);
     if (
       url.origin !== location.origin ||
@@ -206,5 +207,3 @@ const install = () => {
 };
 
 install();
-
-export {};

@@ -1,3 +1,4 @@
+import { parseUrl } from "./url.ts";
 import { Schema } from "effect";
 import type { CDPSession, Page } from "playwright";
 import { blockedNavigation } from "./runtime.ts";
@@ -323,7 +324,7 @@ export const interactive = (page: Page, initial = viewport(undefined, undefined)
       let last: string | undefined;
       const changed = (frame: import("playwright").Frame) => {
         if (frame !== page.mainFrame()) return;
-        const url = URL.parse(frame.url());
+        const url = parseUrl(frame.url());
         if (url?.protocol !== "https:" || url.origin === last) return;
         last = url.origin;
         callback(last);
