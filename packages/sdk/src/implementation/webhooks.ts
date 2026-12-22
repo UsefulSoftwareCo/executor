@@ -100,6 +100,20 @@ const StoredWebhook = Schema.Struct({
   revision: Schema.String,
   leaseUntil: Schema.Date,
 }).pipe(Schema.encodeKeys({ version: "deployment" }));
+const subscriptionColumns = [
+  "id",
+  "app",
+  "owner",
+  "actor",
+  "key",
+  "deployment",
+  "name",
+  "sourceAccount",
+  "callbackUrl",
+  "status",
+  "failure",
+  "createdAt",
+] as const;
 interface Registration {
   readonly actor: string | null;
   readonly accounts: SelectedAccounts;
@@ -928,6 +942,7 @@ export const makeWebhooks = (
         yield* storedApp(db, input);
         const rows = yield* query(() =>
           db.findMany("webhooks", {
+            select: [...subscriptionColumns],
             where: (b) => b("app", "=", input.app),
             orderBy: ["id", "asc"],
           }),
@@ -1017,6 +1032,23 @@ export const makeWebhooks = (
           { concurrency: 4, discard: true },
         );
       }),
+    managedUnlessStopped: (source: { readonly app: AppId; readonly account: AccountId }) =>
+      query(() =>
+        db.findMany("webhooks", {
+          select: [...subscriptionColumns],
+          where: (b) =>
+            b.and(
+              b("app", "=", source.app),
+              b("sourceAccount", "=", source.account),
+              b("status", "!=", "stopped"),
+            ),
+          orderBy: ["id", "asc"],
+        }),
+      ).pipe(
+        Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(WebhookSubscription))),
+        Effect.catchTag("SchemaError", () => Effect.fail(new StorageError())),
+        Effect.map((rows) => rows.filter((row) => row.key.startsWith("setup-"))),
+      ),
     liveDefinitions: (state: InvocationSnapshot) => definitions(state, true),
     createManaged: (input: typeof ManagedWebhook.Type, activation: number) =>
       create(input, activation),

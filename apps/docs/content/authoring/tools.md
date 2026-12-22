@@ -21,7 +21,7 @@ The authoring API is the same across **Local**, **Self-host**, and **Cloud**; de
 - **`query(options, run)`** declares a read operation. It receives a read-only SQL handle (each `ctx.sql.exec` runs in a transaction that rolls back, and row-changing statements fail), `ctx.fetch`, `ctx.cache`, `ctx.signal`, and any declared accounts. A query can still call external APIs.
 - **`mutation(options, run)`** declares a write operation. It receives a writable SQL handle (`ctx.sql.exec` and `ctx.sql.transaction`), `ctx.fetch`, `ctx.cache`, `ctx.signal`, `ctx.elicit`, and any declared accounts.
 
-Both accept `{ title?, description?, annotations?, input, output?, approval? }` and an `async (ctx, input) => result` handler. Use `decodeJson(response, schema)` to decode HTTP JSON responses with safe status and parse errors (`ResponseStatusError` and `ResponseDecodeError`).
+Both accept `{ title?, description?, annotations?, input, output?, approval? }` and an `async (ctx, input) => result` handler. Use `decodeJson(response, schema)` to decode HTTP JSON responses with safe status and parse errors (`ResponseStatusError` and `ResponseDecodeError`). When the service answers 4xx, the failure also quotes the message its JSON body states, with account secrets replaced.
 
 ### Schemas
 

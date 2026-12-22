@@ -4,6 +4,7 @@ import type { NetworkRefused } from "./network.ts";
 import { Schema, type Effect } from "effect";
 import { AccountId, HttpUrl, JsonObject } from "./schema.ts";
 import { parseUrl } from "@executor-js/utils/url";
+import { StatedError } from "./failure.ts";
 import { ApiErrorResponse, type OpenapiResponseError } from "./api-response-error.ts";
 
 /** Tagged error shapes retain an explicit source for their public message. */
@@ -146,10 +147,10 @@ export const OpenapiMediaType = Schema.String.check(
 );
 
 /**
- * Safe failures omit request headers, credentials and upstream body text: the failure message is
- * also recorded in traces. A `request` failure with a status names the response that no declared
- * error matched, or the success response whose body could not be read, by its media type and
- * declared length.
+ * Safe failures omit request headers and credentials. A `request` failure with a status names the
+ * response that no declared error matched, or the success response whose body could not be read, by
+ * its media type and declared length. Of a refused request's body it carries only the message, and
+ * code when there is one, that the service stated; the rest of the body is never read into it.
  */
 export class OpenapiError extends Schema.TaggedError<OpenapiError>()("OpenapiError", {
   reason: Schema.Literals(["invalid_definition", "invalid_input", "request", "source_fetch"]),
@@ -164,6 +165,8 @@ export class OpenapiError extends Schema.TaggedError<OpenapiError>()("OpenapiErr
   contentType: Schema.optional(OpenapiMediaType),
   /** The response's `content-length`, when it declared one. */
   bytes: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
+  /** The error the service stated in a 4xx JSON body, bounded. Account secrets are replaced later. */
+  stated: Schema.optionalKey(StatedError),
 }) {}
 
 /** An ordinary native tool bound to one selected account. */

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a source's read keeps stopped subscriptions, every reconcile fetches the app's whole subscription history again."
+}

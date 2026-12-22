@@ -1,7 +1,9 @@
 import { Match, Option, Predicate, Redacted, Schema } from "effect";
+import { Base64 } from "effect/encoding";
 import { CacheError, cacheLimits } from "@executor-js/app-cache/contracts";
 import { OpenapiError, openapiDocumentLimits } from "../contracts/openapi.ts";
 import { OpenapiCompileError } from "../contracts/openapi-compile.ts";
+import { ResponseStatusError } from "../contracts/http.ts";
 import { defaultOpenapiErrorLimits } from "../contracts/api-response-error.ts";
 import { FetchOptionUnsupported, NetworkRefused } from "../contracts/network.ts";
 import {
@@ -28,6 +30,7 @@ import {
   maxUpstreamMessageLength,
   type FailureFields,
   type FailurePhase,
+  type StatedError,
   type UpstreamError,
 } from "../contracts/failure.ts";
 
@@ -104,8 +107,8 @@ const unverifiedMessage = ({ anonymous }: McpCredentialsUnverified) =>
             : `The MCP server answered HTTP ${anonymous.status}.`
       }`;
 
-/** Account field values of at least this length are replaced wherever a message contains them. */
-const minimumSecretLength = 6;
+/** Non-empty account field values are replaced wherever a message contains them. */
+const minimumSecretLength = 1;
 
 const secretValues = (value: unknown, found: Set<string>): Set<string> => {
   if (typeof value === "string") {
@@ -117,7 +120,23 @@ const secretValues = (value: unknown, found: Set<string>): Set<string> => {
 };
 
 /**
- * Every credential field value of an invocation's accounts by scope, longest first. The accounts
+ * The Basic credentials an account's fields can form: each pair, and each field alone as the
+ * username or the password. Which fields an app pairs is its own choice.
+ */
+const basicCredentials = (fields: unknown, found: Set<string>) => {
+  if (!Predicate.isObject(fields)) return;
+  const values = Object.values(fields).filter(
+    (value): value is string => typeof value === "string" && value !== "",
+  );
+  for (const username of ["", ...values])
+    for (const password of ["", ...values])
+      if (username !== "" || password !== "")
+        found.add(Base64.encode(new TextEncoder().encode(`${username}:${password}`)));
+};
+
+/**
+ * Every credential field value of an invocation's accounts by scope, and the Basic credentials they
+ * form, longest first. The accounts
  * may not have been checked yet, so each scope is read only when it is a slot-to-account record;
  * each account keeps its credential values in `fields`.
  */
@@ -128,7 +147,10 @@ export const accountFieldSecrets = (accounts: unknown) => {
       if (Predicate.isObject(scope))
         for (const slot of Object.values(scope))
           for (const account of Array.isArray(slot) ? slot : [slot])
-            if (Predicate.hasProperty(account, "fields")) secretValues(account.fields, found);
+            if (Predicate.hasProperty(account, "fields")) {
+              secretValues(account.fields, found);
+              basicCredentials(account.fields, found);
+            }
   return [...found].sort((a, b) => b.length - a.length);
 };
 
@@ -146,7 +168,13 @@ const secretSpellings = (secrets: readonly string[]) =>
       secrets.flatMap((secret) => [
         secret,
         JSON.stringify(secret).slice(1, -1),
-        ...(/\p{Cs}/u.test(secret) ? [] : [encodeURIComponent(secret)]),
+        ...(/\p{Cs}/u.test(secret)
+          ? []
+          : (() => {
+              const encoded = encodeURIComponent(secret);
+              const lowerHex = encoded.replace(/%[0-9A-F]{2}/g, (part) => part.toLowerCase());
+              return [encoded, lowerHex, encoded.replaceAll("%20", "+")];
+            })()),
       ]),
     ),
   ].sort((a, b) => b.length - a.length);
@@ -167,13 +195,13 @@ const boundText = (text: string, secrets: readonly string[], maximum: number) =>
   bound(replaceSecrets(text, secrets), maximum);
 
 /**
- * Replace the start of an account secret that the text ends with, as text cut before its secrets
- * were known can. Every secret the cut split ends the text, so replacing the longest such ending
- * replaces them all.
+ * Replace the start of an account secret, in any of its spellings, that the text ends with, as text
+ * cut before its secrets were known can. Every secret the cut split ends the text, so replacing the
+ * longest such ending replaces them all.
  */
 const replaceSecretStart = (text: string, secrets: readonly string[]) => {
   let longest = 0;
-  for (const secret of secrets)
+  for (const secret of secretSpellings(secrets))
     for (let length = Math.min(secret.length - 1, text.length); length > longest; length--)
       if (text.endsWith(secret.slice(0, length))) {
         longest = length;
@@ -196,7 +224,9 @@ export const redactUpstream = (
 ): UpstreamError | undefined => {
   if (upstream?.message === undefined) return upstream;
   const message = redactStated(upstream.message, secrets, maxUpstreamMessageLength);
-  return { code: upstream.code, message: bound(message, maxUpstreamMessageLength) };
+  const code =
+    typeof upstream.code === "string" ? replaceSecrets(upstream.code, secrets) : upstream.code;
+  return { code, message: bound(message, maxUpstreamMessageLength) };
 };
 
 /**
@@ -316,10 +346,10 @@ export const describeFailure = (error: unknown) =>
 
 /**
  * Name the failed operation by method and templated path, and an unmatched response by its
- * status, media type and declared length. Response text never enters the message, which is also
- * recorded in traces.
+ * status, media type and declared length. Of a refused request's body, only the error the service
+ * stated enters the message, quoted, with secrets replaced before it is quoted.
  */
-const openapiFailureMessage = (error: OpenapiError) => {
+const openapiFailureMessage = (error: OpenapiError, secrets: readonly string[]) => {
   const operation =
     error.operation === undefined
       ? "The API request"
@@ -352,8 +382,17 @@ const openapiFailureMessage = (error: OpenapiError) => {
   const response = `${operation} responded with HTTP ${error.status}${shape === "" ? "" : ` (${shape})`}`;
   return error.status >= 200 && error.status < 300
     ? `${response}, but its body could not be read within the response limits.`
-    : `${response}, which matches no error with a message in the API's OpenAPI document.`;
+    : `${response}, which matches no error with a message in the API's OpenAPI document.${
+        error.stated === undefined ? "" : ` ${statedText(error.stated, secrets)}`
+      }`;
 };
+
+const statedText = ({ code, message }: StatedError, secrets: readonly string[]) =>
+  `It stated: ${JSON.stringify(redactStated(message, secrets, maxUpstreamMessageLength))}${
+    code === undefined
+      ? ""
+      : ` (code: ${JSON.stringify(typeof code === "string" ? replaceSecrets(code, secrets) : code)})`
+  }.`;
 
 /** What the client was doing when a GraphQL server failed. */
 const graphqlStages = {
@@ -448,6 +487,14 @@ const graphqlFailureMessage = (error: GraphqlError, secrets: readonly string[]) 
   }`;
 };
 
+/** A `decodeJson` refusal with the error the service stated, quoted once secrets are replaced. */
+const statusMessage = (error: Error, secrets: readonly string[]) => {
+  const refused = Schema.decodeUnknownOption(ResponseStatusError)(error);
+  return Option.isNone(refused) || refused.value.stated === undefined
+    ? undefined
+    : `${error.message}. ${statedText(refused.value.stated, secrets)}`;
+};
+
 /**
  * Describe what an operation raised for the app's own caller. App data failures keep their
  * reason as a code, as do app cache failures and OpenAPI, GraphQL and MCP service failures, such as an
@@ -468,7 +515,7 @@ export const failureDetail = (error: unknown, secrets: readonly string[]): Failu
       source: "service",
       errorName: "OpenapiError",
       code: error.reason,
-      message: boundFailureMessage(openapiFailureMessage(error), secrets),
+      message: boundFailureMessage(openapiFailureMessage(error, secrets), secrets),
     };
   if (Schema.is(GraphqlError)(error))
     return {
@@ -521,7 +568,9 @@ export const failureDetail = (error: unknown, secrets: readonly string[]): Failu
       errorName: errorName(error),
       ...(code === undefined ? {} : { code }),
       message: boundFailureMessage(
-        ownMessage(error) ?? `${errorName(error)} was thrown without a message.`,
+        statusMessage(error, secrets) ??
+          ownMessage(error) ??
+          `${errorName(error)} was thrown without a message.`,
         secrets,
       ),
       ...(fields === undefined ? {} : { fields }),

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without reading a refused body, the agent learns only the status and cannot see which setting the API rejected."
+}

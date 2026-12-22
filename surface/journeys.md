@@ -12,7 +12,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | `self-host-api` | 31        | 20             | 7       | 4       |
 | `desktop`       | 39        | 0              | 5       | 34      |
 | `cli`           | 81        | 62             | 13      | 6       |
-| `mcp`           | 30        | 26             | 2       | 2       |
+| `mcp`           | 31        | 26             | 2       | 3       |
 | `docs`          | 4         | 0              | 0       | 4       |
 | `marketing`     | 11        | 0              | 1       | 10      |
 
@@ -874,6 +874,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `tools.find-and-call/call` (works): journey `find-and-call.call-mcp`
 - `tools.find-and-call/call-needs-approval` (works): journey `find-and-call.approval-mcp`
 - `tools.find-and-call/call-rejected-input` (refuses): none
+- `tools.find-and-call/call-service-refusal` (fails): none
 - `tools.find-and-call/describe` (works): journey `find-and-call.describe-mcp`
 - `tools.find-and-call/describe-unknown-path` (refuses): journey `find-and-call.describe-mcp`
 - `tools.find-and-call/local-stdio` (works): none

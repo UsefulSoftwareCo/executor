@@ -2,15 +2,15 @@
 
 /** SHA-256 of each file the Executor app publishes as a skill, keyed by `<skill>/<file>`. */
 export const executorSkillDigests: Readonly<Record<string, string>> = {
-  "app-authoring/SKILL.md": "3b937c07d25e3561102724e51c526b2a0de22d35c3b909443abd0bd5cb7fe360",
-  "app-authoring/accounts.md": "c2412a566f7926532f9971e147d4c1de3a6282e2416fd99819824ffa36603ad4",
+  "app-authoring/SKILL.md": "38165aaae4854b38c384c2be8aff4ce4c037deefc59a9cb9210af3a3fcc007ca",
+  "app-authoring/accounts.md": "c8e99cc98e39a94bb645bf4cc269ea697687d7572dc8fb268c038b8f33864010",
   "app-authoring/deploy.md": "910871dfe17baba2dec5bd821f7325ce870b3a8f2a8536b59996ddc4f26db350",
   "app-authoring/events.md": "421c322f147a6da7a0bdc5513367e25b96667cf34f74b71918c84fdbe91727d1",
-  "app-authoring/integrations.md": "23837a9fd2b63f2949c333c1c0448733a23edabc0034782f27ce552743395a69",
+  "app-authoring/integrations.md": "2d8b12f31024a79839ff9abf91d9265c577a9fd065135be7af959d40bd8c0cf0",
   "app-authoring/starter.md": "382bd769d7b10e9c09eaa2367755f23153a31a484aaca9c449ab4aac7d61e224",
   "app-authoring/storage.md": "d2c2288c8a6dafa0a88f09e7e91409d9afc08158205ea6d25064d0dee67a33df",
-  "app-authoring/tools.md": "3286eda9a4a1f621bf47244fc6da386c1fb0af8350576e3b3d5e445c6b3a1796",
-  "app-authoring/ui.md": "d8a8d207337a24844db7ea19df8e30168c403922651b2fcbf1c3961f81525a1c",
+  "app-authoring/tools.md": "9d7df110401253e10f3b88a1e1df1428e26da38bcb2fac0406d4f4998783f4dc",
+  "app-authoring/ui.md": "31d7146a62d299e481ca28e2a7a39963adde95bcac70377a08d295712e55b368",
   "app-authoring/upgrades/0.0.1-beta.38.md": "0e0e38e0334fbece5bdb8264a32be4f36cef9c51705e8f6b749dc0d3b86dcdb5",
   "app-authoring/upgrades/0.0.1-beta.90.md": "38c727888b2773efa1d83795e8704f7c38ad9ec27c62fcdd89b5177ec5e338c3",
   "app-authoring/webhooks.md": "8b6e4fa3fbc1641bfa741bc449d8ff1b1db7c7923c2ddec0a134be7a2f7de5d8",

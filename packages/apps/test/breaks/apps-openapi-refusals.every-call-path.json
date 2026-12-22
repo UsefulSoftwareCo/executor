@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Reading the answer itself instead of a copy leaves an app that catches the refusal with an empty body."
+}

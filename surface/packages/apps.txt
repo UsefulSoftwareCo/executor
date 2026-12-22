@@ -2443,11 +2443,16 @@ apps  ResponseDecodeError.message: string
 apps  ResponseStatusError  class
 apps  ResponseStatusError  extends: {1} & YieldableError
 apps  ResponseStatusError  extends{1}._tag: "ResponseStatusError"
+apps  ResponseStatusError  extends{1}.stated?: StatedError | undefined
 apps  ResponseStatusError  extends{1}.status: number
 apps  ResponseStatusError  static new: (...args: [{1}, MakeOptions | undefined?]) => ResponseStatusError
 apps  ResponseStatusError  static{1}._tag?: "ResponseStatusError" | undefined
+apps  ResponseStatusError  static{1}.stated?: undefined | {1}
+apps  ResponseStatusError  static{1}.stated?{1}.code?: number | string | undefined
+apps  ResponseStatusError  static{1}.stated?{1}.message: string
 apps  ResponseStatusError  static{1}.status: number
 apps  ResponseStatusError.message: string
+apps  ResponseStatusError.stated?: StatedError | undefined
 apps  ResponseStatusError.status: number
 apps  RouterChild  interface
 apps  RouterChild type parameters: <Query, Mutation>
@@ -4725,6 +4730,11 @@ apps/contracts  SqlCursor  interface: same as apps  SqlCursor
 apps/contracts  SqlReader  interface: same as apps  SqlReader
 apps/contracts  SqlRow  type: same as apps  SqlRow
 apps/contracts  SqlValue  type: same as apps  SqlValue
+apps/contracts  StatedError  const, type
+apps/contracts  StatedError  type: (typeof StatedError)["Type"]
+apps/contracts  StatedError  value: Struct<{1}>
+apps/contracts  StatedError  value{1}.code: optionalKey<Union<readonly [Int, String]>>
+apps/contracts  StatedError  value{1}.message: String
 apps/contracts  ToolResultObservation  const
 apps/contracts  ToolResultObservation  value: Reference<{1}>
 apps/contracts  ToolResultObservation  value{1}.failed: () => void
@@ -5445,6 +5455,7 @@ apps/openapi  OpenapiError  extends{1}.operation?{1}.path: string
 apps/openapi  OpenapiError  extends{1}.reason: "invalid_definition" | "invalid_input" | "request" | "source_fetch"
 apps/openapi  OpenapiError  extends{1}.sourceOrigin?: string | undefined
 apps/openapi  OpenapiError  extends{1}.sourceProblem?: "redirect" | "redirect_limit" | "too_large" | undefined
+apps/openapi  OpenapiError  extends{1}.stated?: StatedError | undefined
 apps/openapi  OpenapiError  extends{1}.status?: number | undefined
 apps/openapi  OpenapiError  static new: (...args: [{1}, MakeOptions | undefined?]) => OpenapiError
 apps/openapi  OpenapiError  static{1}._tag?: "OpenapiError" | undefined
@@ -5456,6 +5467,9 @@ apps/openapi  OpenapiError  static{1}.operation?{1}.path: string
 apps/openapi  OpenapiError  static{1}.reason: "invalid_definition" | "invalid_input" | "request" | "source_fetch"
 apps/openapi  OpenapiError  static{1}.sourceOrigin?: string | undefined
 apps/openapi  OpenapiError  static{1}.sourceProblem?: "redirect" | "redirect_limit" | "too_large" | undefined
+apps/openapi  OpenapiError  static{1}.stated?: undefined | {1}
+apps/openapi  OpenapiError  static{1}.stated?{1}.code?: number | string | undefined
+apps/openapi  OpenapiError  static{1}.stated?{1}.message: string
 apps/openapi  OpenapiError  static{1}.status?: number | undefined
 apps/openapi  OpenapiError.bytes?: number | undefined
 apps/openapi  OpenapiError.contentType?: string | undefined
@@ -5465,6 +5479,7 @@ apps/openapi  OpenapiError.operation?{1}.path: string
 apps/openapi  OpenapiError.reason: "invalid_definition" | "invalid_input" | "request" | "source_fetch"
 apps/openapi  OpenapiError.sourceOrigin?: string | undefined
 apps/openapi  OpenapiError.sourceProblem?: "redirect" | "redirect_limit" | "too_large" | undefined
+apps/openapi  OpenapiError.stated?: StatedError | undefined
 apps/openapi  OpenapiError.status?: number | undefined
 apps/openapi  OpenapiErrorResponse  const, type
 apps/openapi  OpenapiErrorResponse  type: (typeof OpenapiErrorResponse)["Type"]
