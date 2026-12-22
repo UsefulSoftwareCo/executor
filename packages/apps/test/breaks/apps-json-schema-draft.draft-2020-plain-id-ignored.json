@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Letting cfworker dereference under draft 2020-12 treat a plain id as a schema identifier makes two sibling branches with the same id collide and refuse to compile."
+}

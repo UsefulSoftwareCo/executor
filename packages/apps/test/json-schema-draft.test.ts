@@ -72,4 +72,92 @@ tests(declarations, {
         }
       }),
   ),
+  "draft-2020-plain-id-ignored": property(
+    { dialect: Schema.Literals(["draft/2019-09", "draft/2020-12"]) },
+    ({ dialect }) =>
+      Effect.gen(function* () {
+        const base = `https://json-schema.org/${dialect}/schema`;
+        const duplicate = {
+          $schema: base,
+          type: "object",
+          properties: {
+            monitor: {
+              oneOf: [
+                {
+                  id: "https://github.com/UrlMonitor",
+                  type: "object",
+                  properties: { url: { type: "string" } },
+                  required: ["url"],
+                },
+                {
+                  id: "https://github.com/UrlMonitor",
+                  type: "object",
+                  properties: { pattern: { type: "string" } },
+                  required: ["pattern"],
+                },
+              ],
+            },
+          },
+        };
+        const accepts = Schema.is(yield* compileJsonSchemaDecoder(duplicate));
+        expect(accepts({ monitor: { url: "https://example.com" } })).toBe(true);
+        expect(accepts({ monitor: { pattern: "ok" } })).toBe(true);
+        const combined = combineJsonSchemas([duplicate], (index) => `/schemas/${index}`);
+        expect(combined.schemas.length).toBe(1);
+
+        const propertyIdPreserved = {
+          $schema: base,
+          type: "object",
+          properties: {
+            id: { type: "string", pattern: "^[a-z]+$" },
+            note: { type: "string" },
+          },
+          required: ["id"],
+        };
+        const idShape = Schema.is(yield* compileJsonSchemaDecoder(propertyIdPreserved));
+        expect(idShape({ id: "abc", note: "x" })).toBe(true);
+        expect(idShape({ id: "123", note: "x" })).toBe(false);
+        expect(idShape({ note: "x" })).toBe(false);
+
+        const dataIdPreserved = {
+          $schema: base,
+          type: "object",
+          properties: {
+            event: {
+              type: "object",
+              properties: { name: { type: "string" } },
+              example: { id: "evt_123", name: "signup" },
+              default: { id: "evt_000", name: "default" },
+              const: { id: "evt_fixed", name: "fixed" },
+              enum: [
+                { id: "evt_a", name: "a" },
+                { id: "evt_b", name: "b" },
+              ],
+            },
+          },
+        };
+        yield* compileJsonSchemaDecoder(dataIdPreserved);
+        const dataRoundTrip = yield* jsonSchemaDocument(decoderOf(jsonSchema(dataIdPreserved)));
+        const dataText = JSON.stringify(dataRoundTrip);
+        expect(dataText).toContain("evt_123");
+        expect(dataText).toContain("evt_000");
+        expect(dataText).toContain("evt_fixed");
+        expect(dataText).toContain("evt_a");
+
+        const genuineDollarId = {
+          $schema: base,
+          $id: "https://example.com/root",
+          type: "object",
+          properties: {
+            child: {
+              $id: "https://example.com/child",
+              type: "object",
+              properties: { name: { type: "string" } },
+            },
+          },
+        };
+        const acceptsDollarId = Schema.is(yield* compileJsonSchemaDecoder(genuineDollarId));
+        expect(acceptsDollarId({ child: { name: "ok" } })).toBe(true);
+      }),
+  ),
 });

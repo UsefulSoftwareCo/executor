@@ -124,6 +124,13 @@ export const invariants = {
       "The test varies the upstream document's dialect URI while holding the tool schema and values fixed. The upstream servers in surface tests supply a fixed dialect.",
     imports: ["../src/implementation/schema.ts"],
   },
+  "apps-json-schema-2020-plain-id-ignored": {
+    file: "packages/apps/test/json-schema-draft.test.ts",
+    rule: "Under draft 2019-09 or 2020-12, plain `id` is not a schema identifier: siblings may share the same `id` string without conflict, `properties.id` schemas and data values naming `id` are preserved, and a genuine `$id` still identifies the schema.",
+    whyNoSurface:
+      "The duplicate-identifier conflict surfaces during local schema compilation, before any request. Surface tests exercise fully compiled documents and cannot isolate the stripping step from a document the validator would otherwise reject.",
+    imports: ["../src/implementation/schema.ts"],
+  },
   "openapi-call-asks-for-one-answer-type": {
     file: "packages/apps/test/openapi-accept.test.ts",
     rule: "Without an explicit Accept value, an OpenAPI call requests the first JSON media type among successful responses, then the first declared success type if none is JSON. It omits Accept if no 2xx response declares a media type.",

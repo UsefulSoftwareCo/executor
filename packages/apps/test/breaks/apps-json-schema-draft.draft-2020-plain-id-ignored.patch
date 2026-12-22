@@ -1,0 +1,11 @@
+diff --git a/packages/apps/src/implementation/schema.ts b/packages/apps/src/implementation/schema.ts
+--- a/packages/apps/src/implementation/schema.ts
++++ b/packages/apps/src/implementation/schema.ts
+@@ -1610,7 +1610,6 @@
+         const normalized = interpretedDocument(document);
+         if (normalized === null || typeof normalized !== "object" || Array.isArray(normalized))
+           throw new ValidationError();
+-        if (draft === "2020-12" || draft === "2019-09") stripDraft04IdKeys(normalized);
+         const lookup = dereference(normalized);
+         for (const schema of evaluatedSchemas(normalized, lookup)) {
+           for (const pattern of [schema.pattern, ...Object.keys(schema.patternProperties ?? {})]) {

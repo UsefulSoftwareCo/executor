@@ -461,9 +461,10 @@ export const nestJsonSchema = (
   targetDraft?: "2020-12",
 ): JsonObject => {
   const document = structuredClone(input);
+  const draft = declaredDraft(input.$schema);
+  if (draft === "2020-12" || draft === "2019-09") stripDraft04IdKeys(document);
   const lookup = dereference(document);
   const evaluated = evaluatedSchemas(document, lookup);
-  const draft = declaredDraft(input.$schema);
   if (targetDraft === "2020-12" && draft !== targetDraft)
     for (const schema of evaluated) upgradeToDraft2020(schema, draft);
   const pointers = new Map<unknown, string>();
@@ -699,6 +700,40 @@ const schemaNodes = new Set([
   "unevaluatedItems",
   "propertyNames",
 ]);
+
+/**
+ * JSON Schema draft 2019-09 and 2020-12 (the dialect OpenAPI 3.1 Schema Objects follow) have
+ * no `id` keyword: only `$id` identifies a schema. The underlying validator still reads a
+ * plain `id` string for draft-04 compatibility and raises "Duplicate schema URI" when two
+ * sibling schemas, such as the branches of a `oneOf`, carry the same `id`. Strip `id` string
+ * values from schema positions before dereferencing in those drafts so copies brought forward
+ * from draft-04 originals are ignored where they have no meaning. Property names under
+ * `properties`, `required` list entries and data values (`example`, `examples`, `default`,
+ * `const`, `enum`) are never schema positions and are not visited; `$id` is a different key
+ * and is kept.
+ */
+const stripDraft04IdKeys = (root: JsonValue): void => {
+  const seen = new WeakSet<object>();
+  const pending: unknown[] = [root];
+  while (pending.length > 0) {
+    const value = pending.pop();
+    if (value === null || typeof value !== "object" || Array.isArray(value)) continue;
+    if (seen.has(value)) continue;
+    seen.add(value);
+    const schema = value as Record<string, unknown>;
+    if (typeof schema.id === "string") delete schema.id;
+    for (const [key, item] of Object.entries(schema)) {
+      if (Array.isArray(item)) {
+        if (schemaArrays.has(key) || key === "items") pending.push(...item);
+      } else if (item !== null && typeof item === "object") {
+        if (schemaMaps.has(key)) for (const sub of Object.values(item)) pending.push(sub);
+        else if (key === "dependencies") {
+          for (const dep of Object.values(item)) if (!Array.isArray(dep)) pending.push(dep);
+        } else if (schemaNodes.has(key)) pending.push(item);
+      }
+    }
+  }
+};
 
 const isSchemaObject = (value: unknown): value is ValidatorSchema =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -1575,6 +1610,7 @@ export const compileJsonSchemaDecoder = (document: JsonObject) =>
         const normalized = interpretedDocument(document);
         if (normalized === null || typeof normalized !== "object" || Array.isArray(normalized))
           throw new ValidationError();
+        if (draft === "2020-12" || draft === "2019-09") stripDraft04IdKeys(normalized);
         const lookup = dereference(normalized);
         for (const schema of evaluatedSchemas(normalized, lookup)) {
           for (const pattern of [schema.pattern, ...Object.keys(schema.patternProperties ?? {})]) {
