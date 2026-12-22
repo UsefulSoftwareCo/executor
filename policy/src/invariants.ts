@@ -1967,6 +1967,13 @@ export const invariants = {
       "The listing is an input of the surface snapshot itself. The docs build writes those pages into content/ without tracking them, so a listing read from the disk alone would differ between a clean checkout and one that has built the docs, and no journey reads the snapshot.",
     imports: ["../src/implementation/surface/sites.ts"],
   },
+  "traced-statements-keep-their-text": {
+    file: "apps/hosted/cloud/test/sql-tracing.test.ts",
+    rule: "Where query plans are reused, SQL tracing sends a statement to Postgres with the same text in every trace; elsewhere each sampled statement carries its own trace comment.",
+    whyNoSurface:
+      "Answers are the same either way. Text that differs per trace makes the connection poolers prepare, and Postgres plan, every statement again, which only the database's CPU shows.",
+    imports: ["../src/implementation/sql-tracing.ts", "fumadb-effect/pglite"],
+  },
   "cache-prefetch-session-linearizable": {
     file: "packages/sdk/test/cache-prefetch.test.ts",
     rule: "A cache prefetch session serves matching multi-key reads and fresh non-refresh acquires from its prefetched snapshot, invalidates keys on misses, expiry or refresh, clears the snapshot on any mutating cache command, ignores snapshots from another namespace, and emits one bounded ordered hint only when observed keys differ from the prefetched set.",

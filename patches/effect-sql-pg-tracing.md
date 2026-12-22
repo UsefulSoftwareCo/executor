@@ -119,6 +119,16 @@ only the statement's trace and span IDs. The hook preserves bound parameters.
 Fixed-width hexadecimal validation prevents external trace context from adding
 SQL syntax. Unsampled statements and invalid IDs receive no comment.
 
+The comment makes every statement's text unique, so the database plans every one again. In a
+`PlanReuse` isolate (`sql-tracing.ts`) the pool prepares its statements and leaves the comment out,
+and Hyperdrive and PgBouncer reuse the plan of the same text across connections. Its SQL spans carry
+`db.query.plan_reuse`. Hyperdrive refuses the protocol's `Close`, which the driver sends for a failed
+or evicted statement, so the patch adds `closePreparedStatements` and Cloud sets it to `false`.
+
+A migration that changes the type of a selected column, or the columns under a `select *`, makes each
+pooled server connection refuse that statement once ("cached plan must not change result type")
+before it plans it again.
+
 This lets a stage database observer match `pg_stat_activity` and blocking PIDs
 to a specific Axiom SQL span, instead of inferring a match from timestamps or
 query patterns. Server insights may sample or collapse tags; a missing sampled
