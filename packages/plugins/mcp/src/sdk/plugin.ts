@@ -1820,6 +1820,15 @@ export const mcpPlugin = definePlugin((options?: McpPluginOptions) => {
               }),
             );
           }
+          if (error.redirectRefusal !== undefined) {
+            return Effect.succeed(
+              ToolResult.fail({
+                code: "upstream_redirected",
+                message: error.redirectRefusal,
+                retryable: false,
+              }),
+            );
+          }
           // Same refusal, delivered at the HTTP layer: a 4xx with a JSON
           // body naming the problem (Stripe answers a missing account context
           // with a 422). The message is the server's answer to the caller.

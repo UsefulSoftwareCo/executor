@@ -1503,7 +1503,9 @@ export const graphqlPlugin = definePlugin((options?: GraphqlPluginOptions) => {
                     error.timeoutMs === undefined ? undefined : { timeoutMs: error.timeoutMs },
                   ),
                 )
-              : Effect.fail(error),
+              : error.reason === "redirect_refused"
+                ? Effect.succeed(graphqlToolFailure("upstream_redirected", error.message))
+                : Effect.fail(error),
         }),
       ),
 

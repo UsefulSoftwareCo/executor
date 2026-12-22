@@ -3,6 +3,7 @@
 // pipeline; this adapter emits the shape Executor parses while preserving
 // Executor-specific tool ids and query semantics.
 import { Effect, Option, Predicate, Schema, SchemaGetter } from "effect";
+import { redirectRefusalFrom, RedirectSecrets, withRedirectPolicy } from "@executor-js/sdk/core";
 import { HttpClient, HttpClientRequest } from "effect/unstable/http";
 
 import { OpenApiParseError } from "../../sdk/errors";
@@ -372,7 +373,7 @@ export const fetchGoogleDiscoveryDocument = Effect.fn("OpenApi.fetchGoogleDiscov
           "Google Discovery document URL must be a supported googleapis.com HTTPS Discovery endpoint",
       });
     }
-    const client = yield* HttpClient.HttpClient;
+    const client = withRedirectPolicy(yield* HttpClient.HttpClient);
 
     const attempt = (target: string) =>
       Effect.gen(function* () {
@@ -386,13 +387,20 @@ export const fetchGoogleDiscoveryDocument = Effect.fn("OpenApi.fetchGoogleDiscov
         for (const [name, value] of Object.entries(credentials?.headers ?? {})) {
           request = HttpClientRequest.setHeader(request, name, value);
         }
-        const response = yield* client
-          .execute(request)
-          .pipe(
-            Effect.mapError(
-              () => new OpenApiParseError({ message: "Failed to fetch Google Discovery document" }),
-            ),
-          );
+        const response = yield* client.execute(request).pipe(
+          Effect.provideService(RedirectSecrets, [
+            ...Object.values(credentials?.queryParams ?? {}),
+            ...Object.values(credentials?.headers ?? {}),
+          ]),
+          Effect.mapError(
+            (cause) =>
+              new OpenApiParseError({
+                message:
+                  redirectRefusalFrom(cause)?.message ??
+                  "Failed to fetch Google Discovery document",
+              }),
+          ),
+        );
         if (response.status < 200 || response.status >= 300) {
           return yield* new OpenApiParseError({
             message: `Failed to fetch Google Discovery document: HTTP ${response.status}`,

@@ -22,6 +22,7 @@ import type { ClientContext, ProtocolError } from "@modelcontextprotocol/client"
 // fail, the connect path has always loaded the module (see client-module.ts).
 import { mcpClientSdkIfLoaded } from "./client-module";
 
+import { redirectRefusalFrom } from "@executor-js/sdk/core";
 import {
   ElicitationId,
   FormElicitation,
@@ -390,6 +391,15 @@ const useConnection = (
             message: `MCP tool call failed for ${toolName}`,
             status: 403,
             insufficientScope: true,
+            transportFailure: true,
+          });
+        }
+        const redirect = redirectRefusalFrom(cause);
+        if (redirect !== undefined) {
+          return new McpInvocationError({
+            toolName,
+            message: `MCP tool call failed for ${toolName} (redirected to another origin)`,
+            redirectRefusal: redirect.message,
             transportFailure: true,
           });
         }

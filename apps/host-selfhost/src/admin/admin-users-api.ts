@@ -48,6 +48,7 @@ import {
   AdminUsersError,
   AdminUsersForbidden,
   AdminUsersUnauthorized,
+  AdminUsersUnavailable,
 } from "@executor-js/api";
 import type { Executor } from "@executor-js/sdk";
 
@@ -66,7 +67,11 @@ import { SelfHostHostConfig, SelfHostPluginsProvider } from "../execution";
 const requireAdmin = (headers: AdminUsersHeaders) =>
   requireInstanceAdmin(new Headers(headers)).pipe(
     Effect.mapError((denial) =>
-      denial === "unauthorized" ? new AdminUsersUnauthorized() : new AdminUsersForbidden(),
+      denial === "unauthorized"
+        ? new AdminUsersUnauthorized()
+        : denial === "unavailable"
+          ? new AdminUsersUnavailable()
+          : new AdminUsersForbidden(),
     ),
   );
 
@@ -78,7 +83,7 @@ const withPlatformView = <A, E extends AdminUsersError | AdminUserNotFound = Adm
   A,
   // `AdminUsersError` unconditionally: opening the platform view can fail that
   // way regardless of what `body` itself raises.
-  E | AdminUsersError | AdminUsersUnauthorized | AdminUsersForbidden,
+  E | AdminUsersError | AdminUsersUnauthorized | AdminUsersForbidden | AdminUsersUnavailable,
   BetterAuth | DbProvider | PluginsProvider | HostConfig
 > =>
   Effect.gen(function* () {

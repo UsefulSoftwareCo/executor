@@ -45,6 +45,7 @@
 import { Data, Duration, Effect, Layer, Option, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/unstable/http";
 import { userAgentFor } from "./user-agent";
+import { refusingCrossOriginRedirects } from "@executor-js/sdk/core";
 
 /** MCP initialize request body used as the shape probe. Any real MCP
  *  server either answers it (unauth-OK server) or returns the spec-
@@ -280,7 +281,7 @@ export const probeMcpEndpointShape = (
     const outcome = yield* Effect.gen(function* () {
       // Every probe request — including the RFC 9728 metadata fallback, which
       // carries none of the configured headers — sends the User-Agent.
-      const client = (yield* HttpClient.HttpClient).pipe(
+      const client = refusingCrossOriginRedirects(yield* HttpClient.HttpClient).pipe(
         HttpClient.mapRequest(
           HttpClientRequest.setHeader("user-agent", userAgentFor(options.headers ?? {})),
         ),

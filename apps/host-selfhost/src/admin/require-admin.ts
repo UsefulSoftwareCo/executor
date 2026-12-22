@@ -28,15 +28,10 @@
 // against the same org the reads are scoped to and nothing the caller sends can
 // redirect it.
 //
-// HOW. `getActiveMemberRole` accepts an explicit `organizationId` query, and
-// when given one it ignores `session.activeOrganizationId` entirely, looks up
-// the caller's membership in THAT org, and refuses with FORBIDDEN when there
-// isn't one (better-auth 1.6.12, `plugins/organization/routes/crud-members.mjs`
-// — read against the installed build, not the docs). So a caller who owns ten
-// organizations of their own still resolves to "not a member of the instance
-// org" unless they were actually invited to it. There is no
-// `member.organizationId !== organizationId` check to write, because the query
-// makes the mismatch unrepresentable rather than detectable.
+// HOW. `resolveInstanceMembership` (auth/membership.ts) reads the caller's rows
+// for THE INSTANCE'S organization id and ignores `session.activeOrganizationId`
+// entirely, so a caller who owns ten organizations of their own still resolves
+// to "not a member" unless they were actually invited to this one.
 //
 // Defense in depth lives in `auth/better-auth.ts`, which now mounts
 // `organization({ allowUserToCreateOrganization: false })` so the first step of
@@ -48,6 +43,7 @@
 import { Effect } from "effect";
 
 import { BetterAuth } from "../auth/better-auth";
+import { resolveCallerSession, resolveInstanceMembership } from "../auth/membership";
 
 /**
  * Why the caller was refused, in the vocabulary both planes share.
@@ -58,32 +54,14 @@ import { BetterAuth } from "../auth/better-auth";
  * each caller translates — rather than the gate importing one plane's errors
  * and the other plane mapping between two error vocabularies.
  */
-export type AdminGateDenial = "unauthorized" | "forbidden";
+export type AdminGateDenial = "unauthorized" | "forbidden" | "unavailable";
 
 /** What a caller who passed the gate is. `userId` is the Better Auth `user.id`
  *  — the same id `auth/identity.ts` binds as the accountId, which is what the
  *  invite plane records as `createdBy`. */
 export interface InstanceAdmin {
   readonly userId: string;
-  readonly role: string;
 }
-
-/**
- * Better Auth writes a member's roles as a comma-separated list (its own
- * `leaveOrganization` reads them with `role.split(",")`), so a single-role
- * string is the common case rather than the contract. Membership in the
- * privileged set is therefore tested per role, not by equality on the whole
- * field — an `"owner,admin"` value must not read as neither.
- *
- * Exported for the identity seam: the same "who counts as an admin" answer
- * decides the executor's workspace-write binding (`Principal.orgRole`), and
- * there is only one place to be right about it.
- */
-export const isPrivileged = (role: string): boolean =>
-  role
-    .split(",")
-    .map((part) => part.trim())
-    .some((part) => part === "owner" || part === "admin");
 
 /**
  * Authorize the caller as an owner/admin OF THE INSTANCE'S ORGANIZATION.
@@ -93,38 +71,18 @@ export const isPrivileged = (role: string): boolean =>
  * the instance org — including a session belonging to an owner of some OTHER
  * organization, which is the escalation this gate exists to refuse.
  *
- * Both Better Auth calls FAIL CLOSED, and closed means the less-informative
- * answer of the two: a `getSession` that throws is treated as "no session"
- * (401) and a `getActiveMemberRole` that throws is treated as "not entitled"
- * (403), because the endpoint's own way of saying "you are not a member of this
- * organization" IS a thrown FORBIDDEN. An infrastructure fault therefore
- * refuses the request rather than surfacing as a 500, which is the correct
- * trade on a plane where the wrong answer is a disclosure.
- *
- * TWO CALLS, NOT ONE. The session read is what distinguishes 401 from 403 — the
- * role endpoint cannot, since it refuses the anonymous and the unentitled with
- * the same status — and it is also where `userId` comes from, since the role
- * endpoint answers with a role and nothing else.
+ * A read that fails is `"unavailable"`: refused like the others, but reported as
+ * a retryable fault instead of as a wrong answer about the caller.
  */
 export const requireInstanceAdmin = (
   headers: Headers,
 ): Effect.Effect<InstanceAdmin, AdminGateDenial, BetterAuth> =>
   Effect.gen(function* () {
-    const { auth, organizationId } = yield* BetterAuth;
-
-    const session = yield* Effect.tryPromise(() => auth.api.getSession({ headers })).pipe(
-      Effect.orElseSucceed(() => null),
-    );
+    const betterAuth = yield* BetterAuth;
+    const session = yield* resolveCallerSession(betterAuth, headers);
     if (!session) return yield* Effect.fail<AdminGateDenial>("unauthorized");
-
-    // The whole fix in one argument: the org is named by the INSTANCE, never
-    // read from the caller's session.
-    const resolved = yield* Effect.tryPromise(() =>
-      auth.api.getActiveMemberRole({ headers, query: { organizationId } }),
-    ).pipe(Effect.orElseSucceed(() => null));
-    if (!resolved || !isPrivileged(resolved.role)) {
+    if ((yield* resolveInstanceMembership(betterAuth, session.user.id)) !== "admin") {
       return yield* Effect.fail<AdminGateDenial>("forbidden");
     }
-
-    return { userId: session.user.id, role: resolved.role };
-  });
+    return { userId: session.user.id };
+  }).pipe(Effect.catchTag("AccessUnavailable", () => Effect.fail<AdminGateDenial>("unavailable")));

@@ -60,6 +60,13 @@ export class AdminUsersForbidden extends Schema.TaggedErrorClass<AdminUsersForbi
   { httpApiStatus: 403 },
 ) {}
 
+/** The auth store could not be read, so access could not be decided. Retry. */
+export class AdminUsersUnavailable extends Schema.TaggedErrorClass<AdminUsersUnavailable>()(
+  "AdminUsersUnavailable",
+  {},
+  { httpApiStatus: 503 },
+) {}
+
 /**
  * No user of THIS tenant matches the identifier. Distinct from 401/403 on
  * purpose: an operator polling one user needs "this person has no footprint
@@ -318,21 +325,21 @@ export const AdminUsersApi = HttpApiGroup.make("adminUsers")
     HttpApiEndpoint.get("listUsers", "/admin/users", {
       query: AdminListQuery,
       success: AdminUsersResponse,
-      error: [AdminUsersError, AdminUsersUnauthorized, AdminUsersForbidden],
+      error: [AdminUsersError, AdminUsersUnauthorized, AdminUsersForbidden, AdminUsersUnavailable],
     }),
   )
   .add(
     HttpApiEndpoint.get("listUsersWithConnections", "/admin/users/with-connections", {
       query: AdminListQuery,
       success: AdminUsersWithConnectionsResponse,
-      error: [AdminUsersError, AdminUsersUnauthorized, AdminUsersForbidden],
+      error: [AdminUsersError, AdminUsersUnauthorized, AdminUsersForbidden, AdminUsersUnavailable],
     }),
   )
   .add(
     HttpApiEndpoint.get("listUserConnections", "/admin/users/:externalId/connections", {
       params: AdminUserParams,
       success: AdminUserConnectionsResponse,
-      error: [AdminUsersError, AdminUsersUnauthorized, AdminUsersForbidden],
+      error: [AdminUsersError, AdminUsersUnauthorized, AdminUsersForbidden, AdminUsersUnavailable],
     }),
   )
   /**
@@ -357,7 +364,13 @@ export const AdminUsersApi = HttpApiGroup.make("adminUsers")
     HttpApiEndpoint.get("getUser", "/admin/users/:identifier", {
       params: AdminUserIdentifierParams,
       success: AdminUserResponse,
-      error: [AdminUsersError, AdminUsersUnauthorized, AdminUsersForbidden, AdminUserNotFound],
+      error: [
+        AdminUsersError,
+        AdminUsersUnauthorized,
+        AdminUsersForbidden,
+        AdminUsersUnavailable,
+        AdminUserNotFound,
+      ],
     }),
   );
 

@@ -14,6 +14,7 @@
 // plane as `Authorization: Bearer <access_token>`.
 // ---------------------------------------------------------------------------
 
+import { fetchRefusingCrossOriginRedirects } from "@executor-js/sdk/core";
 import { spawn } from "node:child_process";
 
 export interface CliLoginDiscovery {
@@ -161,7 +162,7 @@ const post = async (
   format: "form" | "json",
   options: DeviceLoginHttpOptions = {},
 ) =>
-  fetch(url, {
+  fetchRefusingCrossOriginRedirects()(url, {
     method: "POST",
     headers: headersForUrl(
       url,
@@ -192,7 +193,7 @@ export const discoverCliLogin = async (
   let response: Response;
   const url = cliLoginUrl(origin);
   try {
-    response = await fetch(url, {
+    response = await fetchRefusingCrossOriginRedirects()(url, {
       headers: headersForUrl(url, { accept: "application/json" }, options),
     });
   } catch (cause) {

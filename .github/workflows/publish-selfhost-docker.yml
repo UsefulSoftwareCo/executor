@@ -2,6 +2,14 @@ name: Publish Self-host Docker Image
 run-name: "${{ format('publish self-host docker {0}', inputs.tag) }}"
 
 on:
+  # Called by publish-executor-package.yml on a release tag. That works from any
+  # branch; workflow_dispatch needs this file on the default branch.
+  workflow_call:
+    inputs:
+      tag:
+        description: Git tag to publish (e.g. v1.5.0)
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       tag:
@@ -60,7 +68,7 @@ jobs:
 
       - name: Checkout release tag
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_PAT || github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           auth_remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git fetch --force --tags "$auth_remote" "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
@@ -348,6 +356,8 @@ jobs:
     needs:
       - metadata
       - merge
+    # Must not fail the calling release: npm publishing waits on this workflow.
+    continue-on-error: true
     runs-on: blacksmith-4vcpu-ubuntu-2404
     env:
       HAS_LEGACY_TOKEN: ${{ secrets.GHCR_LEGACY_TOKEN != '' }}

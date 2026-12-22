@@ -9,7 +9,14 @@ import type {
 } from "@executor-js/host-mcp";
 
 import { BetterAuth, type BetterAuthHandle } from "../auth/better-auth";
-import { resolveSelfHostOrgRole } from "../auth/identity";
+import {
+  ACCESS_UNAVAILABLE_MESSAGE,
+  NOT_A_MEMBER_MESSAGE,
+  resolveCallerSession,
+  resolveInstanceMembership,
+  type CallerSession,
+  type InstanceOrgRole,
+} from "../auth/membership";
 import type { SelfHostDbHandle } from "../db/self-host-db";
 import type { SelfHostConfig } from "../config";
 import { selfHostMcpAuth } from "./auth";
@@ -80,34 +87,25 @@ const parseRoles = (role: string | null | undefined): ReadonlyArray<string> =>
     .map((r) => r.trim())
     .filter((r) => r.length > 0);
 
-type BetterAuthSession = NonNullable<
-  Awaited<ReturnType<BetterAuthHandle["auth"]["api"]["getSession"]>>
->;
-
 const principalFromSession = (
-  resolved: BetterAuthSession,
+  resolved: CallerSession,
   betterAuth: BetterAuthHandle,
-  headers: Headers,
-): Effect.Effect<Principal> => {
-  const organizationId = resolved.session.activeOrganizationId ?? betterAuth.organizationId;
-  return resolveSelfHostOrgRole(betterAuth, headers, organizationId).pipe(
-    Effect.map((orgRole) => ({
-      accountId: resolved.user.id,
-      organizationId,
-      organizationName: betterAuth.organizationName,
-      email: resolved.user.email,
-      name: resolved.user.name ?? null,
-      avatarUrl: resolved.user.image ?? null,
-      roles: parseRoles(resolved.user.role ?? null),
-      orgRoleModel: "organization" as const,
-      orgRole,
-    })),
-  );
-};
+  orgRole: InstanceOrgRole,
+): Principal => ({
+  accountId: resolved.user.id,
+  organizationId: betterAuth.organizationId,
+  organizationName: betterAuth.organizationName,
+  email: resolved.user.email,
+  name: resolved.user.name ?? null,
+  avatarUrl: resolved.user.image ?? null,
+  roles: parseRoles(resolved.user.role ?? null),
+  orgRoleModel: "organization" as const,
+  orgRole,
+});
 
 /**
  * Gate the browser-approval endpoints behind a valid Better Auth session (the
- * console page calls them with the user's cookie), then delegate to the
+ * console page calls them with the user's cookie) held by a current member, then delegate to the
  * in-process store's paused/resume handlers with the resolved principal so the
  * store can enforce MCP session ownership before exposing or recording a
  * browser-approval decision.
@@ -118,17 +116,19 @@ const makeApprovalHandler =
     betterAuth: BetterAuthHandle,
   ): ((request: Request) => Promise<Response>) =>
   async (request) => {
-    // A malformed cookie must read as unauthenticated, not 500.
-    const session = await Effect.runPromise(
-      Effect.tryPromise({
-        try: () => betterAuth.auth.api.getSession({ headers: request.headers }),
-        catch: () => "session lookup failed",
-      }).pipe(Effect.orElseSucceed(() => null)),
+    // Only a current member may read or decide a paused execution.
+    const caller = await Effect.runPromise(
+      Effect.gen(function* () {
+        const session = yield* resolveCallerSession(betterAuth, request.headers);
+        if (!session) return "unauthorized" as const;
+        const membership = yield* resolveInstanceMembership(betterAuth, session.user.id);
+        return membership === null ? ("forbidden" as const) : { session, membership };
+      }).pipe(Effect.catchTag("AccessUnavailable", () => Effect.succeed("unavailable" as const))),
     );
-    if (!session) return jsonResponse({ error: "Unauthorized" }, 401);
-    const principal = await Effect.runPromise(
-      principalFromSession(session, betterAuth, request.headers),
-    );
+    if (caller === "unauthorized") return jsonResponse({ error: "Unauthorized" }, 401);
+    if (caller === "forbidden") return jsonResponse({ error: NOT_A_MEMBER_MESSAGE }, 403);
+    if (caller === "unavailable") return jsonResponse({ error: ACCESS_UNAVAILABLE_MESSAGE }, 503);
+    const principal = principalFromSession(caller.session, betterAuth, caller.membership);
 
     return (
       (await store.handlePausedRequest(request, principal)) ??

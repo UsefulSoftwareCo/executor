@@ -4,15 +4,22 @@ import { oAuthDiscoveryMetadata, oAuthProtectedResourceMetadata } from "better-a
 import { IdentityProvider, isPlatformPrincipal } from "@executor-js/api/server";
 import {
   authenticated,
+  forbidden,
   McpAuthProvider,
   unauthorized,
+  unavailable,
   type AuthOutcome,
   type McpDiscoveryRoute,
   type Principal,
 } from "@executor-js/host-mcp";
 
-import { isPrivileged } from "../admin/require-admin";
 import { BetterAuth } from "../auth/better-auth";
+import {
+  ACCESS_UNAVAILABLE_MESSAGE,
+  NOT_A_MEMBER_MESSAGE,
+  resolveInstanceMembership,
+  resolveMcpTokenUser,
+} from "../auth/membership";
 import { MCP_ORIGINAL_PATH_HEADER, mcpResourcePathFromOriginalPath } from "./org-path";
 
 // ---------------------------------------------------------------------------
@@ -46,9 +53,9 @@ import { MCP_ORIGINAL_PATH_HEADER, mcpResourcePathFromOriginalPath } from "./org
 //          accepting it, then enrich the bare {userId} into a full principal.
 //       b. The existing IdentityProvider path (session cookie / bearer-session /
 //          x-api-key) — preserves API-key Bearer access for the API + MCP.
-//     Anything that fails or yields nothing collapses to `Unauthorized`; the
-//     envelope renders the 401 + challenge. Self-host always has an org, so it
-//     never returns Forbidden/Unavailable.
+//     No valid credential is `Unauthorized` (the envelope renders the 401 +
+//     challenge). A valid credential of a non-member is `Forbidden`, and a
+//     membership that cannot be read is `Unavailable`; neither is a grant.
 //
 // The OAuth endpoints themselves (/api/auth/mcp/{register,authorize,token})
 // stay on the Better Auth handler mounted at /api/auth — NOT in this seam.
@@ -157,7 +164,8 @@ export const selfHostMcpAuth: Layer.Layer<McpAuthProvider, never, BetterAuth | I
   Layer.effect(
     McpAuthProvider,
     Effect.gen(function* () {
-      const { auth, organizationId, organizationName, organizationSlug } = yield* BetterAuth;
+      const betterAuth = yield* BetterAuth;
+      const { auth, organizationId, organizationName, organizationSlug } = betterAuth;
       const fallback = yield* IdentityProvider;
 
       const asMetadata = oAuthDiscoveryMetadata(auth);
@@ -198,33 +206,21 @@ export const selfHostMcpAuth: Layer.Layer<McpAuthProvider, never, BetterAuth | I
         },
       ];
 
-      // Resolved once; `internalAdapter.findUserById` enriches an OAuth userId.
-      const context = yield* Effect.promise(() => auth.$context);
+      // Valid credential, but not a member of the instance org. 403, not 401: re-running OAuth cannot fix it, so a client
+      // must not be challenged into a sign-in loop.
+      const notAMember = forbidden(NOT_A_MEMBER_MESSAGE);
+      // The credential could not be checked. Retryable, and never a grant.
+      const cannotVerify = unavailable(ACCESS_UNAVAILABLE_MESSAGE);
 
-      /** Enrich a bare OAuth `userId` into the full provider-neutral principal. */
-      const principalFromUserId = (userId: string): Effect.Effect<Principal | null> =>
+      /** (a) The mcp() OAuth opaque bearer; `null` when it is not a live one. */
+      const authenticateOAuthBearer = (request: Request): Effect.Effect<AuthOutcome | null> =>
         Effect.gen(function* () {
-          const user = yield* Effect.promise(() => context.internalAdapter.findUserById(userId));
+          const user = yield* resolveMcpTokenUser(betterAuth, request.headers);
           if (!user) return null;
-          // The workspace role, read from the INSTANCE org's membership row
-          // (an OAuth token carries no session, so the header-based
-          // `getActiveMemberRole` gate is out of reach — the adapter query
-          // answers the same question against the same table). FAIL CLOSED to
-          // "member": an infra fault demotes rather than escalates.
-          const membership = yield* Effect.promise(() =>
-            context.adapter.findOne<{ readonly role?: string | null }>({
-              model: "member",
-              where: [
-                { field: "userId", value: userId },
-                { field: "organizationId", value: organizationId },
-              ],
-            }),
-          ).pipe(Effect.orElseSucceed(() => null));
-          const orgRole =
-            membership?.role != null && isPrivileged(membership.role)
-              ? ("admin" as const)
-              : ("member" as const);
-          return {
+          // An OAuth token carries no session, so membership is read by user id.
+          const orgRole = yield* resolveInstanceMembership(betterAuth, user.id);
+          if (orgRole === null) return notAMember;
+          return authenticated({
             accountId: user.id,
             // Single-org self-host: OAuth tokens carry no active org, so pin to
             // the seeded org (same default as the cookie/api-key path).
@@ -237,56 +233,43 @@ export const selfHostMcpAuth: Layer.Layer<McpAuthProvider, never, BetterAuth | I
             roles: parseRoles(userRole(user)),
             orgRoleModel: "organization",
             orgRole,
-          } satisfies Principal;
-        });
-
-      /** (a) The mcp() OAuth opaque bearer, with self-enforced expiry. */
-      const authenticateOAuthBearer = (request: Request): Effect.Effect<Principal | null> =>
-        Effect.gen(function* () {
-          const session = yield* Effect.promise(() =>
-            auth.api.getMcpSession({ headers: request.headers }),
-          );
-          if (!session) return null;
-          // GOTCHA: getMcpSession does NOT validate accessTokenExpiresAt — an
-          // expired token still resolves. Reject it here.
-          if (new Date(session.accessTokenExpiresAt).getTime() < Date.now()) return null;
-          return yield* principalFromUserId(session.userId);
-        }).pipe(Effect.orElseSucceed(() => null));
+          } satisfies Principal);
+        }).pipe(Effect.catchTag("AccessUnavailable", () => Effect.succeed(cannotVerify)));
 
       /** (b) The existing cookie / bearer-session / x-api-key path. The fallback's
        * api `Principal` shape is byte-identical to host-mcp's `Principal`. The
        * neutral seam can also resolve a platform credential, which self-host's
        * identity never produces — narrowed away rather than asserted, so an MCP
        * session can never bind to a subject-less credential if that changes. */
-      const authenticateSession = (request: Request): Effect.Effect<Principal | null> =>
+      const authenticateSession = (request: Request): Effect.Effect<AuthOutcome> =>
         fallback.authenticate(request).pipe(
-          Effect.map((principal) => (isPlatformPrincipal(principal) ? null : principal)),
+          Effect.map((principal) =>
+            isPlatformPrincipal(principal)
+              ? unauthorized(challengeFor(request))
+              : authenticated(principal),
+          ),
           Effect.catchTags({
-            Unauthorized: () => Effect.succeed(null),
-            NoOrganization: () => Effect.succeed(null),
-            ReadOnlyCredential: () => Effect.succeed(null),
+            Unauthorized: () => Effect.succeed(unauthorized(challengeFor(request))),
+            NoOrganization: () => Effect.succeed(notAMember),
+            ReadOnlyCredential: () => Effect.succeed(unauthorized(challengeFor(request))),
+            Unavailable: () => Effect.succeed(cannotVerify),
           }),
         );
 
       /**
        * Try the OAuth bearer ONLY when a Bearer header is present (no
        * getMcpSession round-trip on cookie requests), then the cookie/api-key
-       * fallback. Self-host always pins an org, so the outcome is always
-       * Authenticated or Unauthorized.
+       * fallback when the bearer is not an OAuth token at all. A recognised
+       * OAuth token's refusal is final.
        */
       const authenticate = (request: Request): Effect.Effect<AuthOutcome> =>
-        (hasBearer(request)
+        hasBearer(request)
           ? authenticateOAuthBearer(request).pipe(
-              Effect.flatMap((principal) =>
-                principal ? Effect.succeed(principal) : authenticateSession(request),
+              Effect.flatMap((outcome) =>
+                outcome ? Effect.succeed(outcome) : authenticateSession(request),
               ),
             )
-          : authenticateSession(request)
-        ).pipe(
-          Effect.map((principal) =>
-            principal ? authenticated(principal) : unauthorized(challengeFor(request)),
-          ),
-        );
+          : authenticateSession(request);
 
       return {
         discoveryRoutes,

@@ -1,9 +1,19 @@
 import { Effect, Layer } from "effect";
 
-import { IdentityProvider, Unauthorized } from "@executor-js/api/server";
+import {
+  IdentityProvider,
+  NoOrganization,
+  Unauthorized,
+  Unavailable,
+} from "@executor-js/api/server";
 
-import { isPrivileged } from "../admin/require-admin";
-import { BetterAuth, type BetterAuthHandle } from "./better-auth";
+import { BetterAuth } from "./better-auth";
+import {
+  ACCESS_UNAVAILABLE_MESSAGE,
+  NOT_A_MEMBER_MESSAGE,
+  resolveCallerSession,
+  resolveInstanceMembership,
+} from "./membership";
 
 // ---------------------------------------------------------------------------
 // The self-host identity seam — the production implementation of the shared
@@ -14,7 +24,9 @@ import { BetterAuth, type BetterAuthHandle } from "./better-auth";
 //
 //   - succeeds with a Principal      -> authenticated
 //   - fails Unauthorized             -> no/invalid credential (renders 401)
-//   - fails NoOrganization           -> valid credential, no org (renders 403)
+//   - fails NoOrganization           -> valid credential, not a member of the
+//                                       instance org (renders 403)
+//   - fails Unavailable              -> the auth store could not be read (503)
 //
 // `betterAuthIdentityLayer` is the only production provider. The trivial fake
 // identities tests inject live in `src/testing/test-app.ts`.
@@ -27,28 +39,6 @@ const bearerToken = (headers: Headers): string | undefined => {
     ? authorization.slice(7).trim() || undefined
     : undefined;
 };
-
-/**
- * Resolve workspace-write authority from the caller's current membership in
- * the self-host instance organization. Both ordinary API/MCP requests and the
- * browser-decision adapter use this exact lookup so a role change takes effect
- * at the mutation decision, without trusting the global Better Auth user role.
- * Lookup failures fail closed to member authority.
- */
-export const resolveSelfHostOrgRole = (
-  betterAuth: BetterAuthHandle,
-  headers: Headers | Record<string, string>,
-  organizationId: string,
-): Effect.Effect<"admin" | "member"> =>
-  Effect.tryPromise(() =>
-    betterAuth.auth.api.getActiveMemberRole({
-      headers,
-      query: { organizationId },
-    }),
-  ).pipe(
-    Effect.orElseSucceed(() => null),
-    Effect.map((membership) => (membership && isPrivileged(membership.role) ? "admin" : "member")),
-  );
 
 // ---------------------------------------------------------------------------
 // The production IdentityProvider: resolve a request to a Better Auth session
@@ -66,49 +56,30 @@ export const betterAuthIdentityLayer: Layer.Layer<IdentityProvider, never, Bette
   Layer.effect(IdentityProvider)(
     Effect.gen(function* () {
       const betterAuth = yield* BetterAuth;
-      const { auth, organizationId, organizationName, organizationSlug } = betterAuth;
+      const { organizationId, organizationName, organizationSlug } = betterAuth;
       return IdentityProvider.of({
         authenticate: (request) =>
           Effect.gen(function* () {
-            let resolved = yield* Effect.promise(() =>
-              auth.api.getSession({ headers: request.headers }),
-            );
-            // The credential shape that resolved the session — the SAME headers
-            // are what the membership-role lookup below must present.
-            let sessionHeaders: Headers | Record<string, string> = request.headers;
+            let resolved = yield* resolveCallerSession(betterAuth, request.headers);
             if (!resolved) {
               const token = bearerToken(request.headers);
               if (token) {
-                const apiKeyHeaders = { "x-api-key": token };
-                resolved = yield* Effect.tryPromise({
-                  try: () => auth.api.getSession({ headers: apiKeyHeaders }),
-                  catch: () => "api-key session lookup failed",
-                }).pipe(Effect.orElseSucceed(() => null));
-                sessionHeaders = apiKeyHeaders;
+                resolved = yield* resolveCallerSession(betterAuth, { "x-api-key": token });
               }
             }
             // No session resolved from any credential shape -> unauthenticated.
             // The middleware's failure strategy renders this as a 401.
             if (!resolved) return yield* new Unauthorized();
-            // Single-org instance: every authenticated user belongs to the one
-            // seeded org. Cookie/bearer-session logins are pinned to it by the
-            // session hook; API-key-minted sessions carry no active org, so we
-            // default to the seeded org rather than rejecting with NoOrganization.
-            const resolvedOrganizationId = resolved.session.activeOrganizationId ?? organizationId;
-            // The workspace role, resolved against the INSTANCE org exactly as
-            // the admin gate does (require-admin.ts): the explicit
-            // `organizationId` query keeps a caller-controlled active org from
-            // answering for an org they own elsewhere. FAIL CLOSED to "member"
-            // — an infra fault demotes rather than escalates.
-            const orgRole = yield* resolveSelfHostOrgRole(
-              betterAuth,
-              sessionHeaders,
-              resolvedOrganizationId,
-            );
+            // Authenticated is not the same as a member: the current membership
+            // decides, always in the INSTANCE org.
+            const orgRole = yield* resolveInstanceMembership(betterAuth, resolved.user.id);
+            if (orgRole === null) {
+              return yield* new NoOrganization({ message: NOT_A_MEMBER_MESSAGE });
+            }
             return {
               kind: "member" as const,
               accountId: resolved.user.id,
-              organizationId: resolvedOrganizationId,
+              organizationId,
               organizationName,
               organizationSlug,
               email: resolved.user.email,
@@ -118,10 +89,14 @@ export const betterAuthIdentityLayer: Layer.Layer<IdentityProvider, never, Bette
                 .split(",")
                 .map((role) => role.trim())
                 .filter((role) => role.length > 0),
-              orgRoleModel: "organization",
+              orgRoleModel: "organization" as const,
               orgRole,
             };
-          }),
+          }).pipe(
+            Effect.catchTag("AccessUnavailable", () =>
+              Effect.fail(new Unavailable({ message: ACCESS_UNAVAILABLE_MESSAGE })),
+            ),
+          ),
       });
     }),
   );

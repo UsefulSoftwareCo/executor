@@ -238,6 +238,33 @@ describe("hosted outbound HTTP client", () => {
     }),
   );
 
+  it("hands back a cross-origin redirect to a caller that asked for manual redirects", async () => {
+    const seen: string[] = [];
+    const hostedFetch = makeHostedFetch({
+      resolveHostname: publicResolver,
+      fetch: (async (input) => {
+        const url = input instanceof Request ? input.url : String(input);
+        seen.push(url);
+        return new Response(null, {
+          status: 307,
+          headers: {
+            location: url === "https://api.example/start" ? "/moved" : "https://other.example/",
+          },
+        });
+      }) as typeof globalThis.fetch,
+    });
+
+    const response = await hostedFetch("https://api.example/start", {
+      method: "POST",
+      headers: { "x-api-key": "dummy" },
+      body: "refresh_token=dummy",
+      redirect: "manual",
+    });
+
+    expect(response.status).toBe(307);
+    expect(seen).toEqual(["https://api.example/start", "https://api.example/moved"]);
+  });
+
   it.effect("rejects cross-origin redirects to private addresses", () =>
     Effect.gen(function* () {
       let calls = 0;

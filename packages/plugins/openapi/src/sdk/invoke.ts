@@ -5,7 +5,12 @@ import {
   HttpClientRequest,
   HttpClientResponse,
 } from "effect/unstable/http";
-import { isToolFile, type ToolFileValue } from "@executor-js/sdk/core";
+import {
+  isToolFile,
+  redirectRefusalFrom,
+  type ToolFileValue,
+  withRedirectPolicy,
+} from "@executor-js/sdk/core";
 
 import { OpenApiInvocationError } from "./errors";
 import { isNdjsonMediaType, NDJSON_MEDIA_TYPES, resolveServerUrl } from "./openapi-utils";
@@ -1202,7 +1207,7 @@ export const invoke = Effect.fn("OpenApi.invoke")(function* (
   integrationQueryParams: Record<string, string> = {},
   options: InvokeOptions = {},
 ) {
-  const client = yield* HttpClient.HttpClient;
+  const client = withRedirectPolicy(yield* HttpClient.HttpClient);
 
   yield* Effect.annotateCurrentSpan({
     "http.method": operation.method.toUpperCase(),
@@ -1222,15 +1227,17 @@ export const invoke = Effect.fn("OpenApi.invoke")(function* (
   >((resume, signal) => {
     let settled = false;
     const responseEffect = client.execute(request).pipe(
-      Effect.mapError(
-        (err) =>
-          new OpenApiInvocationError({
-            message: "HTTP request failed",
-            ...transportFailureFields(err.reason),
-            statusCode: Option.none(),
-            cause: err,
-          }),
-      ),
+      Effect.mapError((err) => {
+        const redirect = redirectRefusalFrom(err);
+        return new OpenApiInvocationError({
+          message: redirect?.message ?? "HTTP request failed",
+          ...(redirect === undefined
+            ? transportFailureFields(err.reason)
+            : { reason: "redirect_refused" as const }),
+          statusCode: Option.none(),
+          cause: err,
+        });
+      }),
       Effect.exit,
       Effect.tap((exit) =>
         Effect.sync(() => {

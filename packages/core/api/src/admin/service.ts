@@ -21,6 +21,7 @@ import {
   type AdminUserNotFound,
   type AdminUsersError,
   type AdminUsersForbidden,
+  type AdminUsersUnavailable,
   type AdminUsersUnauthorized,
   AdminUserResponse,
   AdminUsersResponse,
@@ -50,7 +51,7 @@ type UsersWithConnections = typeof AdminUsersWithConnectionsResponse.Type;
 /** Every admin read: authorized, and failing with the neutral triple. */
 type Authorized<A> = Effect.Effect<
   A,
-  AdminUsersError | AdminUsersUnauthorized | AdminUsersForbidden
+  AdminUsersError | AdminUsersUnauthorized | AdminUsersForbidden | AdminUsersUnavailable
 >;
 
 export interface AdminUsersProviderShape {
@@ -73,7 +74,11 @@ export interface AdminUsersProviderShape {
     identifier: string,
   ) => Effect.Effect<
     User,
-    AdminUsersError | AdminUsersUnauthorized | AdminUsersForbidden | AdminUserNotFound
+    | AdminUsersError
+    | AdminUsersUnauthorized
+    | AdminUsersForbidden
+    | AdminUsersUnavailable
+    | AdminUserNotFound
   >;
 }
 

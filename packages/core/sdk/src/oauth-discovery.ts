@@ -29,6 +29,12 @@ import {
   createPkceCodeVerifier,
   type OAuthEndpointUrlPolicy,
 } from "./oauth-helpers";
+import {
+  CrossOriginRedirectMode,
+  RedirectSecrets,
+  redirectPolicyLayer,
+  redirectRefusalFrom,
+} from "./redirect-policy";
 import { parseChallenges } from "./www-authenticate";
 
 // ---------------------------------------------------------------------------
@@ -202,7 +208,19 @@ const provideHttpClient = <A, E>(
   effect: Effect.Effect<A, E, HttpClient.HttpClient>,
   options: DiscoveryRequestOptions,
 ): Effect.Effect<A, E> =>
-  effect.pipe(Effect.provide(options.httpClientLayer ?? FetchHttpClient.layer));
+  effect.pipe(
+    Effect.provide(redirectPolicyLayer(options.httpClientLayer ?? FetchHttpClient.layer)),
+    Effect.provideService(RedirectSecrets, [
+      ...Object.values(options.resourceQueryParams ?? {}),
+      ...Object.values(options.resourceHeaders ?? {}),
+    ]),
+  );
+
+/** Names the address of a redirect that was not followed. */
+const withRefusal = (message: string, cause: unknown): string => {
+  const refusal = redirectRefusalFrom(cause);
+  return refusal === undefined ? message : `${message}: ${refusal.message}`;
+};
 
 const executeText = (
   request: HttpClientRequest.HttpClientRequest,
@@ -227,7 +245,7 @@ const executeText = (
           Predicate.isTagged(cause, "OAuthDiscoveryError")
             ? cause
             : new OAuthDiscoveryError({
-                message: errorMessage,
+                message: withRefusal(errorMessage, cause),
                 cause,
               }),
         ),
@@ -308,7 +326,10 @@ const discoverResourceMetadataChallenge = (
           Effect.mapError(
             (cause) =>
               new OAuthDiscoveryError({
-                message: "Failed to discover the protected resource authentication challenge",
+                message: withRefusal(
+                  "Failed to discover the protected resource authentication challenge",
+                  cause,
+                ),
                 cause,
               }),
           ),
@@ -644,10 +665,12 @@ export const registerDynamicClient = (
       options,
       "Dynamic Client Registration request failed",
     ).pipe(
+      Effect.provideService(CrossOriginRedirectMode, "refuse" as const),
       Effect.mapError(
         (cause) =>
           new DcrTransport({
-            detail: "Dynamic Client Registration request failed",
+            // oxlint-disable-next-line executor/no-unknown-error-message -- typed OAuthDiscoveryError, whose message is written by this module
+            detail: cause.message,
             cause,
           }),
       ),
