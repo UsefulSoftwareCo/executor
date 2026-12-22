@@ -545,8 +545,7 @@ export function ManagedBrowser({
     };
   }, [base, profile]);
 
-  // A remote autofocus does not focus the viewer's local keyboard sink.
-  // Run once per live session, not on each new video frame or resize.
+  // external: An autofocus in the remote page cannot focus this document's keyboard sink.
   useLayoutEffect(() => {
     if (phase.kind === "live") keyboard.current?.focus({ preventScroll: true });
   }, [phase.kind]);

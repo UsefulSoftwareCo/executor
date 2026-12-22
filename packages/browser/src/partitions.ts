@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { BrowserContext, Page } from "playwright";
 import { Schema } from "effect";
-import { digest, restoreFiles, type State } from "./state.ts";
+import { digest, restoreCache, restoreFiles, type State } from "./state.ts";
 
 const Features = Schema.Struct({ features: Schema.Array(Schema.String) });
 const Target = Schema.Struct({ targetId: Schema.String });
@@ -31,6 +31,8 @@ const Cookies = Schema.Struct({
   ),
 });
 
+type CacheFiles = NonNullable<State["nativeFiles"]>;
+const tabReadyMs = 15_000;
 const windowsByPage = new WeakMap<Page, () => Promise<void>>();
 export const focusWindow = (page: Page) => windowsByPage.get(page)?.() ?? page.bringToFront();
 
@@ -39,7 +41,7 @@ export type PartitionDriver = Awaited<ReturnType<typeof partitionDriver>>;
 export const partitionName = (id: string) => digest(id).slice(0, 12).toUpperCase();
 export const partitionDriver = async (root: BrowserContext, profile: string, ids?: string[]) => {
   const paths = new Set<string>();
-  const allocate = async (state: State | undefined) => {
+  const allocate = async (state: State | undefined, cache: CacheFiles) => {
     const contextId = ids ? ids.shift() : randomUUID();
     if (!contextId) throw new Error("Partition capacity");
     // external: GetStoragePartitionPath uses the first six bytes of SHA-256 in uppercase hex.
@@ -54,6 +56,7 @@ export const partitionDriver = async (root: BrowserContext, profile: string, ids
     if (paths.has(path)) throw new Error("Partition directory collision");
     paths.add(path);
     if (state?.nativeFiles) await restoreFiles(path, state.nativeFiles);
+    await restoreCache(path, cache);
     return { contextId, path };
   };
   if (process.platform === "linux") return linuxDriver(root, allocate);
@@ -67,8 +70,8 @@ export const partitionDriver = async (root: BrowserContext, profile: string, ids
     throw new Error("Executor Browse with persistent contexts required");
   const sessionId = randomUUID();
   await send("Executor.upsertSession", { session: { sessionId, status: "working" } });
-  const create = async (state: State | undefined) => {
-    const { contextId, path } = await allocate(state);
+  const create = async (state: State | undefined, cache: CacheFiles = []) => {
+    const { contextId, path } = await allocate(state, cache);
     if (state?.cookies.length) {
       const cookies = state.cookies
         .filter((c) => c.expires === -1 || c.expires > Date.now() / 1000)
@@ -89,7 +92,7 @@ export const partitionDriver = async (root: BrowserContext, profile: string, ids
     return { contextId, path };
   };
   const page = async (contextId: string, native = false): Promise<Page> => {
-    const pending = root.waitForEvent("page", { timeout: 5000 }).catch(() => undefined);
+    const pending = root.waitForEvent("page", { timeout: tabReadyMs }).catch(() => undefined);
     const { targetId } = Schema.decodeUnknownSync(Target)(
       await send("Executor.createTab", {
         sessionId,
@@ -146,7 +149,10 @@ export const partitionDriver = async (root: BrowserContext, profile: string, ids
 // external: Linux Browse 0.2.7 exposes persistent tabs only through its original internal shell.
 const linuxDriver = async (
   root: BrowserContext,
-  allocate: (state: State | undefined) => Promise<{ contextId: string; path: string }>,
+  allocate: (
+    state: State | undefined,
+    cache: CacheFiles,
+  ) => Promise<{ contextId: string; path: string }>,
 ) => {
   const shellUrl = /^squishy-shell:\/\/app\/\?win=\d+$/u;
   const isShell = (page: Page) => shellUrl.test(page.url());
@@ -156,7 +162,7 @@ const linuxDriver = async (
   const page = async (contextId: string) => {
     const url = "about:blank#" + randomUUID();
     const pending = root
-      .waitForEvent("page", { predicate: (p) => p.url() === url, timeout: 8000 })
+      .waitForEvent("page", { predicate: (p) => p.url() === url, timeout: tabReadyMs })
       .catch(() => undefined);
     const result = await shell.evaluate(
       async ({ contextId, url }) => {
@@ -185,8 +191,8 @@ const linuxDriver = async (
     }
     return candidate;
   };
-  const create = async (state: State | undefined) => {
-    const member = await allocate(state);
+  const create = async (state: State | undefined, cache: CacheFiles = []) => {
+    const member = await allocate(state, cache);
     if (state?.cookies.length) {
       const blank = await page(member.contextId);
       try {

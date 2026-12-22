@@ -155,13 +155,27 @@ export const browserEndpoint = (
     if (rpc.method !== "tools/call" || !Schema.is(Params)(rpc.params))
       return reply({ error: { code: -32601, message: "Unsupported method" } });
     try {
-      const result = await pool.invoke(grant, rpc.params.name, rpc.params.arguments);
+      const caller = new AbortController();
+      response.once("close", () => {
+        if (!response.writableFinished) caller.abort();
+      });
+      const { name, arguments: args } = rpc.params;
+      const result = await pool.invoke(grant, name, args, caller.signal);
       return reply({ result: { content: [], structuredContent: result } });
-    } catch {
+    } catch (error) {
+      const busy = error instanceof ProfileBusy;
       return reply({
         result: {
           isError: true,
-          content: [{ type: "text", text: "Browser operation failed or was refused." }],
+          content: [
+            {
+              type: "text",
+              text: busy
+                ? "Browser profile is in use."
+                : "Browser operation failed or was refused.",
+            },
+          ],
+          ...(busy ? { structuredContent: { busy } } : {}),
         },
       });
     }

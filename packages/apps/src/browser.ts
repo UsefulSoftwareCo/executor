@@ -29,14 +29,19 @@ import { fromPromise } from "./implementation/authoring.ts";
 import { decoderOf } from "./implementation/schema.ts";
 import { mcpClientEffect } from "./implementation/mcp.ts";
 import type { AccountId, JsonObject } from "./contracts/schema.ts";
+import { parseUrl } from "@executor-js/utils/url";
 
 /** A failed browser step. Never includes page content, credentials or upstream errors. */
 export class BrowserError extends Schema.TaggedError<BrowserError>()("BrowserError", {
   step: Schema.Literals(["connect", "open", "origin", "evaluate", "close"]),
   /** Present when the host's managed browser failed, not the local companion. */
   managed: Schema.optionalKey(Schema.Literal(true)),
+  /** Present when other calls or an open viewer kept the managed profile in use. */
+  busy: Schema.optionalKey(Schema.Literal(true)),
 }) {
   override get message() {
+    if (this.busy)
+      return "This browser profile is still in use. Close its browser window or wait for other calls to finish, then try again.";
     if (this.managed && (this.step === "evaluate" || this.step === "close"))
       return "The browser could not confirm the outcome. Check the site before repeating an action.";
     return this.managed
@@ -222,6 +227,24 @@ const Batch = Schema.Struct({
   failed: Schema.optionalKey(Schema.Int),
   refused: Schema.optionalKey(Schema.Boolean),
 });
+const responseSliceMs = 9000;
+const maxResponseWaitMs = 60_000;
+const ResponseWait = Schema.Union([
+  Schema.Struct({ pending: Schema.Literal(true) }),
+  Schema.Struct({ status: Schema.Number, json: Schema.Json }),
+]);
+/** Selects one fetch or XHR response of the page's main document. */
+export interface BrowserResponseMatch {
+  /** Exact URL path, without the query string. */
+  readonly path: string;
+  /** Defaults to the page's origin. Takes a permitted HTTPS origin or `https://*.example.com`. */
+  readonly origin?: string;
+  readonly method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  /** Values the request must send in its query, form or top-level JSON body. Null means absent or empty. */
+  readonly fields?: Readonly<Record<string, string | null>>;
+  /** How long to wait after the trigger finishes. Defaults to 15 seconds, up to 60 seconds. */
+  readonly timeoutMs?: number;
+}
 /** Operations on a managed, isolated page. Page content and tool metadata are untrusted. */
 export interface ManagedBrowserPage extends BrowserPage {
   /** Run up to 25 ordered interactions once. Stops at the first failed step (zero-based). */
@@ -247,11 +270,24 @@ export interface ManagedBrowserPage extends BrowserPage {
     },
     output: ValueSchema<T>,
   ) => Promise<{ status: number; json: T }>;
+  /**
+   * Run `trigger`, then return the first matching JSON response the site's own code requested.
+   * Requests that started before the trigger never match. The site keeps control of its credentials.
+   * Treat the response as untrusted. Responses up to 512 KiB.
+   */
+  readonly waitForResponse: <T>(
+    match: BrowserResponseMatch,
+    output: ValueSchema<T>,
+    trigger: () => Promise<unknown>,
+  ) => Promise<{ status: number; json: T }>;
   readonly webmcp: {
     readonly list: () => Promise<typeof WebTools.Type>;
     readonly call: <T>(name: string, args: JsonObject, output: ValueSchema<T>) => Promise<T>;
   };
 }
+
+/** Covers waiting for the profile and then opening it. The host bounds both. */
+const managedCallMs = 90_000;
 
 const Opened = Schema.Struct({ tabId: Schema.NonEmptyString });
 const Evaluated = Schema.Struct({
@@ -314,7 +350,7 @@ const pagesAt =
   >(
     endpoint: string,
     identityOf: (account: Session["account"]) => string,
-    failure: (step: BrowserError["step"]) => BrowserError,
+    failure: (step: BrowserError["step"], busy?: boolean) => BrowserError,
     managed = false,
   ) =>
   <T>(
@@ -324,8 +360,8 @@ const pagesAt =
   ): Promise<{ result: T; session: "saved" | "pending" | "unconfirmed" }> =>
     Effect.runPromise(
       Effect.gen(function* () {
-        if (!URL.canParse(url)) return yield* failure("origin");
-        const site = new URL(url);
+        const site = parseUrl(url);
+        if (!site) return yield* failure("origin");
         if (site.protocol !== "https:" || site.username || site.password)
           return yield* failure("origin");
         const identity = identityOf(account);
@@ -334,6 +370,7 @@ const pagesAt =
           url: endpoint,
           headers: account.headers(),
           accountId: account.id,
+          ...(managed ? { timeoutMs: managedCallMs } : {}),
         });
         const call = (step: "open" | "evaluate" | "close", input: JsonObject) =>
           Effect.gen(function* () {
@@ -344,7 +381,8 @@ const pagesAt =
                   : "browser_eval"
                 : `browser_${step}_tab`;
             const result = yield* client.call(name, { ...input, identity, target: "headless" }, {});
-            if (result.isError || !result.structuredContent) return yield* failure(step);
+            if (result.isError || !result.structuredContent)
+              return yield* failure(step, result.structuredContent?.busy === true);
             return result.structuredContent;
           });
 
@@ -382,29 +420,26 @@ const pagesAt =
                     }),
                     { signal: live },
                   );
+            const performing = <T>(input: JsonObject, decoder: Schema.Decoder<T>) =>
+              Effect.gen(function* () {
+                if (!managed || ended.signal.aborted) return yield* failure("evaluate");
+                const result = yield* call("evaluate", { tabId, ...input });
+                if (
+                  result.ok !== true ||
+                  result.tabId !== tabId ||
+                  result.vaultId !== identity ||
+                  result.target !== "headless"
+                )
+                  return yield* failure("evaluate");
+                return yield* Schema.decodeUnknownEffect(decoder)(
+                  result.value === undefined &&
+                    (input.action === "click" || input.action === "fill" || input.action === "wait")
+                    ? result.ok
+                    : result.value,
+                ).pipe(Effect.mapError(() => failure("evaluate")));
+              });
             const perform = <T>(input: JsonObject, decoder: Schema.Decoder<T>): Promise<T> =>
-              Effect.runPromise(
-                Effect.gen(function* () {
-                  if (!managed || ended.signal.aborted) return yield* failure("evaluate");
-                  const result = yield* call("evaluate", { tabId, ...input });
-                  if (
-                    result.ok !== true ||
-                    result.tabId !== tabId ||
-                    result.vaultId !== identity ||
-                    result.target !== "headless"
-                  )
-                    return yield* failure("evaluate");
-                  return yield* Schema.decodeUnknownEffect(decoder)(
-                    result.value === undefined &&
-                      (input.action === "click" ||
-                        input.action === "fill" ||
-                        input.action === "wait")
-                      ? result.ok
-                      : result.value,
-                  ).pipe(Effect.mapError(() => failure("evaluate")));
-                }),
-                { signal: live },
-              );
+              Effect.runPromise(performing(input, decoder), { signal: live });
             const action = (input: JsonObject) => perform(input, Schema.Literal(true));
             const page: ManagedBrowserPage = {
               steps: (steps) =>
@@ -432,6 +467,32 @@ const pagesAt =
                   { action: "fetch", path, method, ...(body === undefined ? {} : { body }) },
                   Schema.Struct({ status: Schema.Number, json: decoderOf(output) }),
                 ),
+              waitForResponse: ({ timeoutMs = 15_000, ...match }, output, trigger) =>
+                Effect.runPromise(
+                  Effect.gen(function* () {
+                    const wait = yield* performing(
+                      { action: "response-start", match: { ...match } },
+                      Schema.String,
+                    );
+                    yield* fromPromise(trigger, "handler")();
+                    const deadline = Date.now() + Math.min(timeoutMs, maxResponseWaitMs);
+                    for (;;) {
+                      const ms = Math.min(responseSliceMs, Math.max(0, deadline - Date.now()));
+                      const reply = yield* performing(
+                        { action: "response-read", wait, ms },
+                        ResponseWait,
+                      );
+                      if (!("pending" in reply)) {
+                        const json = yield* Schema.decodeUnknownEffect(decoderOf(output))(
+                          reply.json,
+                        ).pipe(Effect.mapError(() => failure("evaluate")));
+                        return { status: reply.status, json };
+                      }
+                      if (Date.now() >= deadline) return yield* failure("evaluate");
+                    }
+                  }),
+                  { signal: live },
+                ),
               webmcp: {
                 list: () => perform({ action: "webmcp-list" }, WebTools),
                 call: (name, args, output) =>
@@ -455,8 +516,7 @@ const pagesAt =
               opened.target === "headless" &&
               opened.vaultId === identity &&
               typeof opened.url === "string" &&
-              URL.canParse(opened.url) &&
-              new URL(opened.url).origin === site.origin
+              parseUrl(opened.url)?.origin === site.origin
                 ? fromPromise(run, "handler")(page)
                 : Effect.fail(failure("origin"));
             const result = yield* Effect.exit(restore(use));
@@ -464,7 +524,7 @@ const pagesAt =
             const closed = yield* Effect.exit(
               call("close", {
                 tabId,
-                ...(managed && Exit.isSuccess(result) ? { keepWarm: true } : {}),
+                ...(managed ? { keepWarm: Exit.isSuccess(result) ? true : "reload" } : {}),
               }).pipe(Effect.timeout("5 seconds")),
             );
             if (Exit.isFailure(result)) return yield* Effect.failCause(result.cause);
@@ -520,7 +580,7 @@ export const managedBrowserSession = (options: BrowserSite) => {
   const withPageResult = pagesAt<ManagedBrowserSession>(
     `https://${managedHost}/mcp`,
     () => "managed",
-    (step) => new BrowserError({ step, managed: true }),
+    (step, busy) => new BrowserError({ step, managed: true, ...(busy ? { busy } : {}) }),
     true,
   );
   const withPage: WithPage<ManagedBrowserSession, ManagedBrowserPage> = async (session, url, run) =>

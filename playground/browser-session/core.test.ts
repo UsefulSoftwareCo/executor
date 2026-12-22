@@ -36,12 +36,55 @@ import {
 import { ProviderId } from "../../packages/sdk/src/contracts/shared.ts";
 import { declaredGrant } from "../../packages/browser/src/policy.ts";
 import { snapshots, digest } from "../../packages/browser/src/state.ts";
+import { ProfileBusy, turns } from "../../packages/browser/src/turns.ts";
 
 import {
   BrowserPolicy,
   normalizeSite,
   siteDeclaration,
 } from "../../packages/apps/src/contracts/browser.ts";
+
+it("serves waiting calls in arrival order and drops callers that leave or run out of time", async () => {
+  const lanes = turns();
+  const order: string[] = [];
+  let holder: string | undefined = "running";
+  const free = () => {
+    holder = undefined;
+    lanes.wake("profile");
+  };
+  const lease = (name: string, limit: { ms: number; signal?: AbortSignal }) =>
+    lanes.whenFree("profile", limit, async () => {
+      if (holder) return undefined;
+      holder = name;
+      order.push(name);
+      return name;
+    });
+  const caller = new AbortController();
+  const first = lease("first", { ms: 5000 });
+  const gone = expect(lease("gone", { ms: 5000, signal: caller.signal })).rejects.toThrow(
+    ProfileBusy,
+  );
+  const late = expect(lease("late", { ms: 30 })).rejects.toThrow("Profile still in use");
+  const last = lease("last", { ms: 5000 });
+  await late;
+  caller.abort();
+  await gone;
+  expect(order).toEqual([]);
+  free();
+  const arriving = lease("arriving", { ms: 5000 });
+  await first;
+  free();
+  await last;
+  free();
+  await arriving;
+  expect(order).toEqual(["first", "last", "arriving"]);
+  await expect(
+    lanes.whenFree("other", { ms: 5000 }, async () => {
+      throw new Error("Unavailable");
+    }),
+  ).rejects.toThrow("Unavailable");
+  expect(lanes.held("other")).toBe(false);
+});
 
 it("normalizes a single browser URL", () => {
   const options = { url: "https://example.org/" };

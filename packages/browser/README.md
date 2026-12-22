@@ -86,6 +86,7 @@ Tool navigation stays on the declared URL's origin. The host can approve additio
 resource hosts via tenant `resources` entries scoped to an exact app ID and URL:
 `{ "app": "app_example", "url": "https://example.org/", "hosts": ["https://cdn.example.org"] }`.
 Applications cannot grant themselves extra network access.
+
 ## Building tools with a managed page
 
 Use a separate development app to explore a site. Mount
@@ -144,6 +145,24 @@ Call these methods inside `browser.withPage`.
 | `upload(selector, file)`, `download(selector)`                                   | Base64 in memory. Uploads up to 64 KiB. Downloads up to 512 KiB from direct same-origin or blob links. No machine paths or form downloads.                                                      |
 
 For `fill`, select the editable control directly. Labels and their children cannot stand in for a form control.
+
+To read a response the site itself requests, pass the action that causes it to
+`waitForResponse(match, output, trigger)`:
+
+```ts
+const { json } = await page.waitForResponse(
+  { path: "/api/history", method: "POST", fields: { channel, cursor: null } },
+  object({ messages: array(message) }),
+  () => page.click(`[data-channel="${channel}"]`),
+);
+```
+
+It returns the first match requested after the trigger starts. `path` is exact and
+ignores the query string. `fields` compares values in the query, form or top-level
+JSON body, where `null` means absent or empty. Set `origin` for another origin the
+host permits, such as `https://*.example.com`. Only fetch and XHR responses that the
+page's own scripts could read are returned, up to 512 KiB of JSON. It waits
+15 seconds by default and up to 60 seconds with `timeoutMs`.
 
 Use `webmcpRouter(browser, tools)` for an explicit mapping of local tool keys
 to reviewed site names, descriptions, input and output schemas. It requires approval
@@ -399,12 +418,13 @@ Cloud accept up to 47 MiB of native files per profile and 64 MiB per encrypted
 snapshot including encoding overhead. Cloud stores snapshots in R2.
 
 `withPage` returns the handler result even when closing the managed tab fails.
-Successful managed calls retain the tab automatically for up to 15 minutes.
+Managed calls retain the tab automatically for up to 15 minutes. After a handler
+fails, the next call loads the page again, so it never sees a half-finished page.
 Calls on the same profile get new handles. The configured URL resumes the live
 app after same-origin redirects; explicit deep links navigate the existing tab.
 Viewer, inspection, network observation and watcher sessions remain separate.
 Timers and sockets can continue between calls.
-The idle timer starts when a successful call ends, independently of the active
+The idle timer starts when a call ends, independently of the active
 handle timeout. Grants and capacity can shorten it. Persistence is `pending` until the tab
 is retired. Do not rely on reuse for correctness or for background activity;
 use a Watcher for that.
@@ -413,6 +433,12 @@ Use `withPageResult` for `{ result, session }`. A confirmed checkpoint reports
 `saved`, a profile waiting for its sibling tabs reports `pending`, and a failed
 or timed-out close reports `unconfirmed`. Check the site before repeating any
 external effect. A successful handler alone cannot prove a site committed a change.
+
+Executor also keeps each profile's HTTP and compiled-script cache between browser
+restarts, so a cold start does not download the site's assets again. The cache is
+encrypted like the snapshot, holds up to 64 MiB and is erased with the profile. A
+missing or damaged cache only makes the next start slower. It stays on the machine
+that runs the browser, so a new Cloud container starts without one.
 
 Cloud stages encrypted state on the container filesystem before uploading it.
 It retries the same conditional write up to twice and checks the ciphertext on
@@ -439,6 +465,10 @@ run in separate processes. Never share a process across organizations. A
 browser compromise can affect the whole organization.
 
 An organization can have up to eight active profiles, each with one tab.
+Tool calls on the same profile run one at a time in the order they arrive. A call
+waits up to 45 seconds for its turn, then fails with a `BrowserError` whose `busy`
+is `true`. A call fails at once while someone has the profile open in a viewer.
+Never call `withPage` for a profile inside another `withPage` on that profile.
 Closing a tab releases it for the next tool. Its partition stays in memory
 and counts toward the process limit of eight until the last tab closes.
 Chromium then writes the files and Executor encrypts each profile separately.

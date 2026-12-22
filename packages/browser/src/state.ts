@@ -6,14 +6,20 @@ import type { BrowserContext } from "playwright";
 
 export type State = Awaited<ReturnType<BrowserContext["storageState"]>> & {
   browserMajor?: number;
-  nativeFiles?: Array<{ path: string; data: string }>;
+  nativeFiles?: Files;
 };
 
 // external: Chromium must close its LevelDB files before copying site storage. Playwright JSON loses native IndexedDB values.
-const directories = ["IndexedDB", "Local Storage", "File System", "WebStorage"];
+const siteStorage = {
+  directories: ["IndexedDB", "Local Storage", "File System", "WebStorage"],
+  limit: 47 * 1024 * 1024,
+};
+export const httpCacheBytes = 32 * 1024 * 1024;
+const httpCache = { directories: ["Cache", "Code Cache"], limit: 2 * httpCacheBytes };
+type Files = Array<{ path: string; data: string }>;
 const maxFiles = 4096;
 const nativeLimit = 64 * 1024 * 1024;
-const storagePath = (profile: string, path: string) => {
+const storagePath = (profile: string, path: string, { directories } = siteStorage) => {
   const parts = path.split("/");
   if (
     parts.length < 2 ||
@@ -23,39 +29,42 @@ const storagePath = (profile: string, path: string) => {
     throw new Error("Invalid browser storage path");
   return join(profile, ...parts);
 };
-export const restoreFiles = async (profile: string, files: NonNullable<State["nativeFiles"]>) => {
+export const restoreFiles = async (profile: string, files: Files, storage = siteStorage) => {
   if (files.length > maxFiles) throw new Error("Too many storage files");
   for (const { path, data } of files) {
-    const file = storagePath(profile, path);
+    const file = storagePath(profile, path, storage);
     await mkdir(dirname(file), { recursive: true, mode: 0o700 });
     await writeFile(file, Buffer.from(data, "base64"), { flag: "wx", mode: 0o600 });
   }
 };
-export const captureFiles = async (profile: string) => {
-  const files: NonNullable<State["nativeFiles"]> = [];
+export const captureFiles = async (profile: string, storage = siteStorage) => {
+  const files: Files = [];
   let size = 0;
   const collect = async (dir: string): Promise<void> => {
     const items = await readdir(join(profile, dir), { withFileTypes: true }).catch(
       (error: NodeJS.ErrnoException) => {
-        if (error.code === "ENOENT" && directories.includes(dir)) return [];
+        if (error.code === "ENOENT" && storage.directories.includes(dir)) return [];
         throw error;
       },
     );
     for (const item of items) {
       const path = dir + "/" + item.name;
-      const file = storagePath(profile, path);
+      const file = storagePath(profile, path, storage);
       if (item.isDirectory()) await collect(path);
       else if (item.isFile() && !["LOCK", "LOG", "LOG.old"].includes(item.name)) {
         size += (await stat(file)).size;
-        if (size > 47 * 1024 * 1024 || files.length >= maxFiles)
+        if (size > storage.limit || files.length >= maxFiles)
           throw new Error("Browser storage limit exceeded");
         files.push({ path, data: await readFile(file, "base64") });
       }
     }
   };
-  for (const dir of directories) await collect(dir);
+  for (const dir of storage.directories) await collect(dir);
   return files;
 };
+export const restoreCache = (profile: string, files: Files) =>
+  restoreFiles(profile, files, httpCache);
+export const captureCache = (profile: string) => captureFiles(profile, httpCache);
 export const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 export const maxStateBytes = 8 * 1024 * 1024;
 
@@ -145,6 +154,7 @@ export const snapshots = (
   };
   class Conflict extends Error {}
   const pending = (id: string) => join(root, id + ".pending");
+  const cached = (id: string) => join(root, id + ".cache");
   const readPending = (id: string) =>
     readFile(pending(id)).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== "ENOENT") throw error;
@@ -168,8 +178,28 @@ export const snapshots = (
     }
     await rm(pending(id));
   };
-  const decrypt = (id: string, bytes: Buffer): State => {
-    if (bytes.length < 28 || bytes.length > limit) throw new Error("Invalid snapshot size");
+  const encrypt = (id: string, value: unknown) => {
+    const iv = randomBytes(12);
+    const cipher = createCipheriv("aes-256-gcm", key, iv);
+    cipher.setAAD(Buffer.from(id));
+    const data = Buffer.concat([cipher.update(JSON.stringify(value)), cipher.final()]);
+    return Buffer.concat([iv, cipher.getAuthTag(), data]);
+  };
+  const replace = async (path: string, id: string, bytes: Buffer) => {
+    const temp = join(root, id + "." + randomBytes(12).toString("hex"));
+    try {
+      await writeFile(temp, bytes, { mode: 0o600, flag: "wx", flush: true });
+      await rename(temp, path);
+    } finally {
+      await rm(temp, { force: true });
+    }
+    if (await blocked(id)) {
+      await rm(path, { force: true });
+      throw new Error("Deleted browser profile");
+    }
+  };
+  const decrypt = <T = State>(id: string, bytes: Buffer, max = limit): T => {
+    if (bytes.length < 28 || bytes.length > max) throw new Error("Invalid snapshot size");
     const cipher = createDecipheriv("aes-256-gcm", key, bytes.subarray(0, 12));
     cipher.setAAD(Buffer.from(id));
     cipher.setAuthTag(bytes.subarray(12, 28));
@@ -200,7 +230,7 @@ export const snapshots = (
       for (const id of versions.keys()) if (matches(id)) versions.delete(id);
       for (const file of await readdir(root)) {
         if (
-          /^[a-f0-9]{64}(?:\.[a-f0-9]{64})?(?:\.(?:pending|[a-f0-9]{24}))?$/u.test(file) &&
+          /^[a-f0-9]{64}(?:\.[a-f0-9]{64})?(?:\.(?:pending|cache|[a-f0-9]{24}))?$/u.test(file) &&
           matches(file)
         ) {
           await rm(join(root, file), { force: true });
@@ -210,14 +240,28 @@ export const snapshots = (
     load(id: string) {
       return run(id, () => load(id));
     },
+    async loadCache(id: string): Promise<Files> {
+      return run(id, async () => {
+        const path = cached(id);
+        try {
+          return decrypt<Files>(id + ".cache", await readFile(path), 2 * httpCache.limit);
+        } catch {
+          await rm(path, { force: true });
+          return [];
+        }
+      });
+    },
+    async saveCache(id: string, files: Files) {
+      if (!files.length) return;
+      await run(id, async () => {
+        await mkdir(root, { recursive: true, mode: 0o700 });
+        await replace(cached(id), id, encrypt(id + ".cache", files));
+      });
+    },
     async save(id: string, state: State, interim = false) {
       return run(id, async () => {
         if ((state.nativeFiles?.length ?? 0) > maxFiles) throw new Error("Too many storage files");
-        const iv = randomBytes(12);
-        const cipher = createCipheriv("aes-256-gcm", key, iv);
-        cipher.setAAD(Buffer.from(id));
-        const data = Buffer.concat([cipher.update(JSON.stringify(state)), cipher.final()]);
-        const bytes = Buffer.concat([iv, cipher.getAuthTag(), data]);
+        const bytes = encrypt(id, state);
         if (bytes.length > (state.nativeFiles ? limit : maxStateBytes))
           throw new Error("Snapshot exceeded storage limit");
         await mkdir(root, { recursive: true, mode: 0o700 });
@@ -226,17 +270,7 @@ export const snapshots = (
         const record = remote
           ? Buffer.concat([Buffer.from((versions.get(id) ?? "absent") + "\n"), bytes])
           : bytes;
-        const temp = join(root, id + "." + randomBytes(12).toString("hex"));
-        try {
-          await writeFile(temp, record, { mode: 0o600, flag: "wx", flush: true });
-          await rename(temp, remote ? pending(id) : join(root, id));
-        } finally {
-          await rm(temp, { force: true });
-        }
-        if (await blocked(id)) {
-          await rm(remote ? pending(id) : join(root, id), { force: true });
-          throw new Error("Deleted browser profile");
-        }
+        await replace(remote ? pending(id) : join(root, id), id, record);
         if (remote) {
           await flush(id, record);
           if (!interim) versions.delete(id);

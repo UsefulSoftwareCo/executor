@@ -53,7 +53,6 @@ export const allowsOrigin = (origins: readonly string[], origin: string) => {
   );
 };
 
-// A host-only capability: no app declaration or serialized grant can request it.
 export const publicSignIn = Symbol("local interactive sign-in");
 export type OriginPolicy = readonly string[] | typeof publicSignIn;
 
@@ -61,8 +60,7 @@ export const allowsDestination = (policy: OriginPolicy, origin: string) => {
   if (policy !== publicSignIn) return allowsOrigin(policy, origin);
   const url = parseUrl(origin);
   if (!url || url.protocol !== "https:" || url.origin !== origin || url.port) return false;
-  // Only canonical DNS names. The CONNECT proxy also resolves and validates
-  // every address, then connects to the checked IP rather than resolving twice.
+  // external: DNS answers can change between lookups, so the CONNECT proxy pins the address it validated.
   return (
     /^[a-z0-9.-]+\.[a-z]{2,63}$/u.test(url.hostname) &&
     !/\.(localhost|local|internal|home|lan|arpa|onion)$/u.test(url.hostname)
@@ -86,7 +84,6 @@ export type Grant =
       readonly declared: true;
       readonly sharedProfiles: true;
     });
-// Resource and identity-provider permissions must not let a tool open a third-party account.
 export const toolOrigins = (grant: Grant) =>
   grant.declared && grant.url ? [new URL(grant.url).origin] : grant.origins;
 

@@ -315,6 +315,7 @@ const run = async () => {
         clock.mockRestore();
       }
     };
+    await invoke("close_tab", { tabId });
     const afterExpiry = await expiredLease();
     expect(await markerOn(afterExpiry)).toMatchObject({ value: null });
     await invoke("eval", { tabId: afterExpiry, expression: "window.warmMarker = 42" }, other);
@@ -322,7 +323,6 @@ const run = async () => {
     const second = await open(other);
     expect(await markerOn(second)).toMatchObject({ value: null });
     expect(await read(second, other)).toEqual(["", null]);
-    await invoke("close_tab", { tabId });
     await pool.close();
     const id = digest(
       JSON.stringify([tenant.organization, grant.app, grant.identity, grant.origins]),
@@ -796,6 +796,200 @@ const exercisePrimitives = async () => {
 
 it.effect("drives an isolated page, observes metadata and calls a native WebMCP tool", () =>
   Effect.promise(exercisePrimitives),
+);
+
+const exerciseToolCalls = async () => {
+  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
+  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN");
+  const profileRoot = await mkdtemp(join(tmpdir(), "executor-tool-calls-"));
+  const origin = "https://app.fixture.example";
+  const api = "https://api.fixture.example";
+  const grant = {
+    app: "app_calls",
+    url: origin + "/",
+    identity: "profile",
+    tokenHash: digest(randomUUID()),
+    origins: [origin, "https://*.fixture.example"] as const,
+    expiresAt: Number.MAX_SAFE_INTEGER,
+  };
+  const options = {
+    organization: "calls",
+    executablePath,
+    profileRoot,
+    maxContexts: 1,
+    tabMs: 60000,
+    queueMs: 1500,
+  };
+  const runtime = createRuntime(options);
+  const pool = sessions(
+    {
+      ...runtime,
+      page: async (...args) => {
+        const page = await runtime.page(...args);
+        await page.route("https://*.fixture.example/**", (route) => {
+          const request = route.request();
+          const { pathname } = new URL(request.url());
+          const cors = { "access-control-allow-origin": origin };
+          if (pathname === "/history" || pathname === "/private")
+            return route.fulfill({
+              json: { form: request.postData()?.includes("C2") ? "C2" : "other" },
+              headers:
+                pathname === "/private"
+                  ? { "access-control-allow-origin": "https://other.example" }
+                  : cors,
+            });
+          return route.fulfill({ contentType: "text/html", body: "<title>Calls</title>" });
+        });
+        return page;
+      },
+    },
+    snapshots(join(profileRoot, "state"), randomBytes(32).toString("hex")),
+    options,
+  );
+  const scope = { identity: "managed", target: "headless" };
+  const open = (signal?: AbortSignal) =>
+    pool.invoke(grant, "browser_open_tab", { ...scope, url: grant.url }, signal);
+  const run = async (name: string, tabId: string, args: Record<string, unknown>) => {
+    const reply = await pool.invoke(grant, "browser_" + name, { ...scope, tabId, ...args });
+    return "value" in reply ? reply.value : reply;
+  };
+  const evaluate = (tabId: string, expression: string) => run("eval", tabId, { expression });
+  try {
+    await run("close_tab", (await open()).tabId, { keepWarm: true });
+    const active: number[] = [];
+    let running = 0;
+    await Promise.all(
+      Array.from({ length: 4 }, async () => {
+        const { tabId } = await open();
+        active.push(++running);
+        await evaluate(tabId, "new Promise((done) => setTimeout(done, 60))");
+        running--;
+        await run("close_tab", tabId, { keepWarm: true });
+      }),
+    );
+    expect(active).toEqual([1, 1, 1, 1]);
+
+    const { tabId } = await open();
+    await expect(open()).rejects.toThrow("Profile still in use");
+    await expect(pool.view(grant, "viewer", "open", {})).rejects.toThrow("Denied");
+    const caller = new AbortController();
+    const abandoned = expect(open(caller.signal)).rejects.toThrow("Profile still in use");
+    caller.abort();
+    await abandoned;
+
+    await evaluate(tabId, "window.draft = 'unsent'");
+    await expect(evaluate(tabId, "(() => { throw new Error('handler') })()")).rejects.toThrow();
+    expect(await evaluate(tabId, "window.draft")).toBe("unsent");
+    await run("close_tab", tabId, { keepWarm: "reload" });
+    const reloaded = (await open()).tabId;
+    expect(await evaluate(reloaded, "window.draft ?? null")).toBe(null);
+
+    const send = (path: string, channel: string, extra = "") =>
+      evaluate(
+        reloaded,
+        `(async () => {
+          const body = new FormData();
+          body.set("channel", "${channel}");
+          ${extra}
+          await fetch("${api}${path}", { method: "POST", body }).catch(() => undefined);
+        })()`,
+      );
+    const action = (action: string, args: Record<string, unknown>) =>
+      run("action", reloaded, { action, ...args });
+    const match = {
+      path: "/history",
+      origin: "https://*.fixture.example",
+      method: "POST",
+      fields: { channel: "C2", cursor: null },
+    };
+    await send("/history", "C2");
+    const wait = await action("response-start", { match });
+    await send("/history", "C1");
+    await send("/history", "C2", 'body.set("cursor", "next");');
+    expect(await action("response-read", { wait, ms: 100 })).toEqual({ pending: true });
+    await send("/history", "C2");
+    expect(await action("response-read", { wait, ms: 5000 })).toEqual({
+      status: 200,
+      json: { form: "C2" },
+    });
+    await expect(action("response-read", { wait, ms: 0 })).rejects.toThrow("Unknown response");
+    const unreadable = await action("response-start", { match: { ...match, path: "/private" } });
+    await send("/private", "C2");
+    expect(await action("response-read", { wait: unreadable, ms: 100 })).toEqual({ pending: true });
+    for (const invalid of [
+      { path: "//api.fixture.example/history" },
+      { path: "/history?channel=C2" },
+      { path: "/history", origin: "https://*.com" },
+      { path: "/history", headers: {} },
+    ])
+      await expect(action("response-start", { match: invalid })).rejects.toThrow();
+    await run("close_tab", reloaded, { keepWarm: true });
+    const next = (await open()).tabId;
+    await expect(
+      run("action", next, { action: "response-read", wait: unreadable, ms: 0 }),
+    ).rejects.toThrow("Unknown response");
+  } finally {
+    await pool.close();
+    await rm(profileRoot, { recursive: true, force: true });
+  }
+};
+
+it.effect("queues calls on one profile and reads only the responses a page can read", () =>
+  Effect.promise(exerciseToolCalls),
+);
+
+const exerciseHttpCache = async () => {
+  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
+  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN");
+  const profileRoot = await mkdtemp(join(tmpdir(), "executor-http-cache-"));
+  const root = join(profileRoot, "state");
+  const options = { profileRoot, executablePath, maxContexts: 1 };
+  const store = snapshots(root, randomBytes(32).toString("hex"));
+  const key = digest("account") + "." + digest("policy");
+  const site = "https://www.iana.org";
+  const visit = async (save: boolean) => {
+    const runtime = createRuntime(options);
+    try {
+      await runtime.open(key, [site], store);
+      const page = await runtime.page(key);
+      const session = await page.context().newCDPSession(page);
+      const cached: Record<string, boolean> = {};
+      session.on("Network.responseReceived", ({ type, response }) => {
+        cached[type] = response.fromDiskCache === true;
+      });
+      await session.send("Network.enable");
+      await page.goto(site + "/help/example-domains", { waitUntil: "load" });
+      const refused = await page.evaluate(() =>
+        fetch("data:text/plain,test").then(
+          () => false,
+          () => true,
+        ),
+      );
+      await runtime.release(key, save);
+      return { stylesheet: cached.Stylesheet, script: cached.Script, refused };
+    } finally {
+      await runtime.close();
+    }
+  };
+  try {
+    const downloaded = { stylesheet: false, script: false, refused: true };
+    const reused = { stylesheet: true, script: true, refused: true };
+    expect(await visit(false)).toEqual(downloaded);
+    expect(await store.load(key)).toBeUndefined();
+    const saved = join(root, key + ".cache");
+    expect((await readFile(saved)).includes("iana.org")).toBe(false);
+    expect(await visit(true)).toEqual(reused);
+    await writeFile(saved, "damaged");
+    expect(await visit(true)).toEqual(downloaded);
+    await store.erase(digest("account"));
+    expect(await readdir(root)).toEqual([".erased-" + digest("account")]);
+  } finally {
+    await rm(profileRoot, { recursive: true, force: true });
+  }
+};
+
+it.effect("reuses an encrypted HTTP cache after a restart without weakening page policy", () =>
+  Effect.promise(exerciseHttpCache),
 );
 
 const exercisePartitionPolicies = async () => {

@@ -8,7 +8,8 @@ import { promisify } from "node:util";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { BrowserContext, Page } from "playwright";
-import { captureFiles, type State, type snapshots } from "./state.ts";
+import { keepHttpCache } from "./http-cache.ts";
+import { captureCache, captureFiles, httpCacheBytes, type State, type snapshots } from "./state.ts";
 import {
   allowsOrigin,
   allowsDestination,
@@ -100,6 +101,7 @@ const launch = async (
         "--enable-features=WebMCP",
         // external: Chromium otherwise pipelines compositor stages, adding a frame of delay to screencasts.
         ...(native ? [] : ["--run-all-compositor-stages-before-draw"]),
+        "--disk-cache-size=" + httpCacheBytes,
         "--disable-quic",
         "--dns-prefetch-disable",
         "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
@@ -141,13 +143,11 @@ const preserveViewer = (page: Page, address: string) => {
   if (!viewerPages.has(page) || page.url() === "about:blank") return false;
   const url = parseUrl(address);
   if (!url || (url.protocol !== "https:" && url.protocol !== "http:")) return false;
-  // Keep only the origin: OAuth redirects can contain credentials in the URL.
+  // external: OAuth redirects can carry credentials in the URL, so keep only the origin.
   blockedDestinations.set(page, url.origin);
   return true;
 };
 
-// A viewer has one tab. Preserve the link's native navigation (including
-// referrer policy), without permitting a popup or changing subframe targets.
 const singleTabLinks = () => {
   if (window !== window.top) return;
   document.addEventListener(
@@ -201,7 +201,7 @@ const restrict = async (context: BrowserContext | Page, origins: OriginPolicy) =
         try {
           const frame = request.frame();
           if (frame === frame.page().mainFrame() && preserveViewer(frame.page(), request.url()))
-            // A 204 cancels the navigation without replacing the current document.
+            // external: A 204 cancels the navigation without replacing the current document.
             return route.fulfill({ status: 204, headers: { "cache-control": "no-store" } });
         } catch {
           return route.abort("blockedbyclient");
@@ -277,7 +277,7 @@ const securePage = async (page: Page, frames?: OriginPolicy) => {
           .catch(() => closePage(page));
         return;
       }
-      // Playwright routes only see the first request of a redirect chain.
+      // external: Playwright routes only see the first request of a redirect chain.
       if (
         frames &&
         mainFrame &&
@@ -336,6 +336,7 @@ interface Group {
   root: BrowserContext;
   driver: PartitionDriver;
   members: Map<string, Member>;
+  discarded: Map<string, Member>;
   removeProfile: () => Promise<void>;
   unused: string[];
   proxies: Map<string, Awaited<ReturnType<typeof startProxy>>>;
@@ -404,6 +405,7 @@ export const createRuntime = (options: RuntimeOptions) => {
           proxies,
           unused,
           members: new Map(),
+          discarded: new Map(),
         };
       } catch (error) {
         await root.close().catch(() => undefined);
@@ -458,6 +460,10 @@ export const createRuntime = (options: RuntimeOptions) => {
           errors.push(error);
         }
       }
+      for (const { key, path, store } of new Map([...group.discarded, ...group.members]).values())
+        await captureCache(path)
+          .then((files) => store.saveCache(key, files))
+          .catch(() => undefined);
       if (errors.length) throw new AggregateError(errors, "Could not save browser partitions");
     } finally {
       await group.removeProfile();
@@ -489,8 +495,6 @@ export const createRuntime = (options: RuntimeOptions) => {
     )
       throw new Error("Expected HTTPS origins on port 443");
     const permissions = JSON.stringify(sites);
-    // Never share the public viewer's process, CONNECT proxy or browser context
-    // with a tool. The profile key and encrypted snapshot stay the same.
     const groupId = native || signIn || (watcherEnabled && !shared) ? key : permissions;
     return serial(groupId, async () => {
       if (native && [...groups.values()].some((group) => group.members.has(key)))
@@ -509,11 +513,12 @@ export const createRuntime = (options: RuntimeOptions) => {
         await group.removeProfile();
         group = undefined;
       }
-      let restored: PromiseSettledResult<State | undefined> | undefined;
+      const load = () => Promise.all([store.load(key), store.loadCache(key)]);
+      let restored: PromiseSettledResult<Awaited<ReturnType<typeof load>>> | undefined;
       if (!group) {
         const [launched, loaded] = await Promise.allSettled([
           start(signIn ?? sites, native, video),
-          store.load(key),
+          load(),
         ]);
         if (launched.status === "rejected") throw launched.reason;
         group = launched.value;
@@ -526,12 +531,15 @@ export const createRuntime = (options: RuntimeOptions) => {
         let member = group.members.get(key);
         if (!member) {
           if (group.members.size >= options.maxContexts) throw new Error("Capacity");
-          const state = restored ? restored.value : await store.load(key);
+          const [state, cache] = restored ? restored.value : await load();
           if (state?.origins.some(({ origin }) => !allowsOrigin(sites, origin)))
             throw new Error("Unexpected storage origin");
           if (state?.browserMajor && state.browserMajor > group.major)
             throw new Error("Browser downgrade refused");
-          const partition = await group.driver.create(state ? await upgrade(state) : undefined);
+          const partition = await group.driver.create(
+            state ? await upgrade(state) : undefined,
+            cache,
+          );
           if (shared && !native) {
             const proxy = group.proxies.get(partition.contextId);
             if (!proxy) throw new Error("Unassigned partition");
@@ -613,10 +621,12 @@ export const createRuntime = (options: RuntimeOptions) => {
         viewerPages.add(member.page);
         await member.page.addInitScript(singleTabLinks);
       }
-      return securePage(
+      const secured = await securePage(
         member.page,
         group.publicViewer ? publicSignIn : declared ? member.sites : undefined,
       );
+      await keepHttpCache(secured);
+      return secured;
     });
   };
   const release = async (key: string, save: boolean) => {
@@ -631,7 +641,10 @@ export const createRuntime = (options: RuntimeOptions) => {
       member.dirty ||= save;
       if (member.page && !member.page.isClosed()) await member.page.close().catch(() => undefined);
       delete member.page;
-      if (!member.dirty) group.members.delete(key);
+      if (!member.dirty) {
+        group.members.delete(key);
+        group.discarded.set(key, member);
+      }
       if (![...group.members.values()].some((m) => m.attached)) await stop(policy, group);
       else if (shared && save) {
         const state = await checkpoint(group.driver, member);
@@ -654,6 +667,7 @@ export const createRuntime = (options: RuntimeOptions) => {
             if (!matches(key)) continue;
             bindings.delete(key);
             group.members.delete(key);
+            group.discarded.delete(key);
             await member.page?.close().catch(() => undefined);
           }
           if (![...group.members.values()].some((m) => m.attached)) await stop(policy, group);

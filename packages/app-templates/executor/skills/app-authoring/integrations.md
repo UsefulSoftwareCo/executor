@@ -32,7 +32,7 @@ Choose a fixed public HTTPS page without credentials, a query or a fragment.
 Executor allows its origin automatically. Declare any extra permissions before
 linking the account. Changing them requires a new account link.
 
-- Declare just the URL. The host controls resource permissions and automatically reuses the profile's live tab after successful calls.
+- Declare just the URL. The host controls resource permissions and automatically reuses the profile's live tab between calls.
 - Before asking the user to sign in, preflight the unauthenticated experience in a fresh, isolated development profile. Verify that the page renders, typing and clicks work, and the intended sign-in entry point opens. Check failed request origins, never collect cookies, form contents or redirect query strings, and never submit real credentials. If preflight is unavailable, say exactly what was not tested. After the user saves and closes the viewer, test the approved read-only operation separately.
 - Keep tool navigation on the declared site. Human sign-in does not grant tools access to third-party sites.
 
@@ -185,11 +185,19 @@ account for operations that need the browser.
 3. If the site already has the data, use a fixed `page.evaluate` script to
    read its loaded records or call a site function. Check the result shape
    and account. Internal functions can change without notice.
-4. If the site must issue the request, observe its response during the
-   action. Match the origin, operation and record ID. Discard unrelated
-   traffic and remove listeners when done. This still depends on the UI.
+4. If the site must issue the request, use
+   `page.waitForResponse(match, output, trigger)`. It runs `trigger`, such as
+   `() => page.click(selector)`, and returns the first matching fetch or XHR
+   response as `{ status, json }`. Match the exact `path` and put the record ID
+   in `fields`, such as `{ channel: id, cursor: null }`, where `null` means
+   absent. Set `origin` if the site's API is on another permitted origin.
+   Never patch `fetch` or `XMLHttpRequest`. This still depends on the UI.
 5. Read the rendered page or use fixed actions. Wait for the expected
    record or state change. A virtual list may render only a few rows.
+
+Calls on one profile run one at a time and wait for their turn, so callers can
+send several at once. Keep each handler short and never nest `withPage` for the
+same profile. A failed handler makes the next call start from a fresh page load.
 
 Compare results with the site on a fresh and a reused tab. Test an empty
 result, a second record and a missing permission. Describe any limits on

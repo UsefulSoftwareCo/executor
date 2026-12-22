@@ -250,8 +250,7 @@ export const interactive = (page: Page, initial = viewport(undefined, undefined)
       return page.mouse.wheel(event.deltaX, event.deltaY);
     }
     if (event.type === "key") {
-      // On Linux Chromium has no native Cmd+Backspace binding. Send the
-      // editing command, not Ctrl+Backspace (which deletes just one word).
+      // external: Chromium on Linux has no Cmd+Backspace binding, and Ctrl+Backspace deletes just one word.
       if (event.key === "Meta+Backspace" && session) {
         const key = { key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8, modifiers: 4 };
         await session.send("Input.dispatchKeyEvent", {
