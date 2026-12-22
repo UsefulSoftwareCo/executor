@@ -4,7 +4,9 @@
  *
  * Walks a hard-coded list of publishable package directories, determines the
  * dist-tag from the version string (anything containing `-` is treated as beta),
- * and packs + publishes each package whose current version is not already on npm.
+ * packs every package, publishes the ones that are not on npm yet, and moves
+ * the dist-tags once all of them can be installed (see `npm-release.ts`).
+ * `--promote` only moves the dist-tags, for packages that are published already.
  *
  * Invoked from `.github/workflows/release.yml` via the `publish:` input on
  * changesets/action after the Version Packages PR has been merged, and locally
@@ -15,6 +17,8 @@ import { existsSync } from "node:fs";
 import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { promotePackages, stagePackages, type ReleasePackage } from "./npm-release";
 
 type Channel = "latest" | "beta";
 
@@ -43,8 +47,11 @@ const PUBLIC_PACKAGE_DIRS = [
   "packages/plugins/openapi",
 ] as const;
 
-const parseArgs = (argv: ReadonlyArray<string>): { dryRun: boolean; prepareOnly: boolean } => {
+const parseArgs = (
+  argv: ReadonlyArray<string>,
+): { dryRun: boolean; prepareOnly: boolean; promoteOnly: boolean } => {
   let dryRun = false;
+  let promoteOnly = false;
   let prepareOnly = false;
   for (const arg of argv) {
     if (arg === "--dry-run") {
@@ -55,9 +62,13 @@ const parseArgs = (argv: ReadonlyArray<string>): { dryRun: boolean; prepareOnly:
       prepareOnly = true;
       continue;
     }
+    if (arg === "--promote") {
+      promoteOnly = true;
+      continue;
+    }
     throw new Error(`Unknown argument: ${arg}`);
   }
-  return { dryRun, prepareOnly };
+  return { dryRun, prepareOnly, promoteOnly };
 };
 
 const resolveChannel = (version: string): Channel => (version.includes("-") ? "beta" : "latest");
@@ -78,13 +89,6 @@ const readPackageMeta = async (pkgDir: string) => {
   }
 
   return { name: pkg.name, version: pkg.version };
-};
-
-const packageAlreadyPublished = async (name: string, version: string): Promise<boolean> => {
-  const proc = Bun.spawn(["npm", "view", `${name}@${version}`, "version"], {
-    stdio: ["ignore", "ignore", "ignore"],
-  });
-  return (await proc.exited) === 0;
 };
 
 type DependencyBlock = Record<string, string>;
@@ -326,58 +330,32 @@ const packPackage = async (
   return { pkgDir, name, version, channel, tarball: produced[0]! };
 };
 
-const publishPacked = async (packed: PackedPackage) => {
-  // Skip publishing already-shipped versions. The pack still ran above so
-  // smoke tests / pkg-pr-new previews always have a fresh tarball.
-  if (await packageAlreadyPublished(packed.name, packed.version)) {
-    console.log(`[skip] ${packed.name}@${packed.version} already on npm`);
-    return;
-  }
-
-  console.log(`[publish] ${packed.name}@${packed.version} (${packed.channel})`);
-
-  const args = ["publish", packed.tarball, "--access", "public", "--tag", packed.channel];
-  if (process.env.GITHUB_ACTIONS === "true") {
-    args.push("--provenance");
-  }
-
-  // Buffer output and replay it prefixed: several publishes run at once and
-  // interleaved npm output is unreadable.
-  const result = await $`npm ${args}`.cwd(packed.pkgDir).nothrow().quiet();
-  const output = `${result.stdout.toString()}${result.stderr.toString()}`.trim();
-  if (output.length > 0) {
-    console.log(output.replace(/^/gm, `[${packed.name}] `));
-  }
-  if (result.exitCode !== 0) {
-    throw new Error(`npm publish failed for ${packed.name} (exit ${result.exitCode})`);
-  }
+/** The public packages with the public packages each one needs at runtime. */
+const readReleasePackages = async (): Promise<ReadonlyArray<ReleasePackage>> => {
+  const manifests = await Promise.all(
+    PUBLIC_PACKAGE_DIRS.map(async (relDir) => {
+      const pkgDir = join(repoRoot, relDir);
+      const manifest = JSON.parse(
+        await readFile(join(pkgDir, "package.json"), "utf8"),
+      ) as MutablePackageJson;
+      return { ...(await readPackageMeta(pkgDir)), manifest };
+    }),
+  );
+  const names = new Set(manifests.map(({ name }) => name));
+  return manifests.map(({ name, version, manifest }) => ({
+    name,
+    version,
+    channel: resolveChannel(version),
+    dependsOn: Object.keys({ ...manifest.dependencies, ...manifest.peerDependencies }).filter(
+      (dependency) => names.has(dependency),
+    ),
+  }));
 };
 
-/** Publish concurrently: these are distinct packages, so no two publishes
- *  touch the same npm packument (the 409 hazard that forces the executor CLI
- *  platform variants to publish serially does not apply here). Each publish
- *  is network + sigstore dominated (~15-25s), so this is where the release
- *  job's minutes go. */
-const PUBLISH_CONCURRENCY = 4;
-
-const publishAll = async (packed: ReadonlyArray<PackedPackage>) => {
-  const queue = [...packed];
-  const failures: string[] = [];
-
-  const workers = Array.from({ length: Math.min(PUBLISH_CONCURRENCY, queue.length) }, async () => {
-    for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
-      try {
-        await publishPacked(next);
-      } catch (error) {
-        failures.push(error instanceof Error ? error.message : String(error));
-      }
-    }
-  });
-  await Promise.all(workers);
-
-  if (failures.length > 0) {
-    throw new Error(`${failures.length} package(s) failed to publish:\n${failures.join("\n")}`);
-  }
+const releaseOptions = {
+  registry: process.env.npm_config_registry ?? "https://registry.npmjs.org",
+  provenance: process.env.GITHUB_ACTIONS === "true",
+  resumed: Number(process.env.GITHUB_RUN_ATTEMPT ?? "1") > 1,
 };
 
 /**
@@ -403,11 +381,19 @@ const prepareOnePackage = async (
 };
 
 const main = async () => {
-  const { dryRun, prepareOnly } = parseArgs(process.argv.slice(2));
+  const { dryRun, prepareOnly, promoteOnly } = parseArgs(process.argv.slice(2));
+
+  if (promoteOnly) {
+    await promotePackages(await readReleasePackages(), {
+      ...releaseOptions,
+      interactive: process.stdin.isTTY,
+    });
+    return;
+  }
 
   // Each package's own version determines its dist-tag (pre-release versions
   // with `-` publish to `beta`, everything else to `latest`). Packages are
-  // only skipped when their current version is already on npm.
+  // not published again when their current version is already on npm.
   const mode = prepareOnly ? " [prepare-only]" : dryRun ? " [dry-run]" : "";
   console.log(`Publishing ${PACKAGE_SCOPE} packages${mode}`);
 
@@ -444,7 +430,13 @@ const main = async () => {
     return;
   }
 
-  await publishAll(packed);
+  const tarballs = new Map(packed.map((pkg) => [pkg.name, join(pkg.pkgDir, pkg.tarball)]));
+  const packages = (await readReleasePackages()).map((pkg) => ({
+    ...pkg,
+    tarball: tarballs.get(pkg.name),
+  }));
+  await stagePackages(packages, releaseOptions);
+  await promotePackages(packages, releaseOptions);
 };
 
 await main();
