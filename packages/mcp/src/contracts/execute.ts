@@ -423,6 +423,7 @@ export const SearchTool = McpTool.make("search", {
   success: SearchToolResult,
   failure: CatalogUnavailable,
 })
+  .annotate(McpTool.Strict, true)
   .annotate(McpTool.Readonly, true)
   .annotate(McpTool.Destructive, false);
 export const DescribeTool = McpTool.make("describe", {

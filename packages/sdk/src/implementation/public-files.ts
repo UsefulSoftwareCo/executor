@@ -1,3 +1,4 @@
+import { pageProgress } from "@executor-js/utils/paging";
 import { Effect, Option, Schema, Stream } from "effect";
 import { RuntimeBuildUnavailable, type RuntimePublicFile } from "../contracts/runtime.ts";
 import { BlobKey, removeAllKeys, type BlobStorage } from "../contracts/blobs.ts";
@@ -46,12 +47,14 @@ export const servedPath = (path: string) => path.slice(publicSourcePrefix.length
 const listed = (blobs: BlobStorage, folder: BlobKey) =>
   Effect.gen(function* () {
     const names = new Set<string>();
+    const progress = pageProgress("stored files");
     let after: string | undefined;
     for (;;) {
       const page = yield* blobs.list(folder, { startAfter: after, limit: 1000 });
       for (const name of page.names) names.add(name);
       if (!page.truncated || page.names.length === 0) return names;
       after = page.names.at(-1);
+      yield* progress(after);
     }
   });
 

@@ -1587,6 +1587,13 @@ export const invariants = {
       "fumadb-effect/sql",
     ],
   },
+  "repeated-cursor-stops-a-listing": {
+    file: "packages/utils/test/paging.test.ts",
+    rule: "A listing fails with PagingStalled at the first cursor it has already returned, however long the cycle, and a listing whose cursors are all different is never stopped, however long it is.",
+    whyNoSurface:
+      "The listings it guards read Executor's own storage and app catalogs, which never repeat a cursor unless they are broken, so no product request can produce one.",
+    imports: ["../src/paging.ts"],
+  },
   "destination-never-a-private-address": {
     file: "packages/utils/test/url-policy.test.ts",
     rule: "The destination check admits no spelling of a private, loopback, link-local, shared, benchmarking, multicast or reserved address (dotted, integer, hex, octal, short, IPv4-mapped, IPv4-compatible, NAT64, 6to4 or native IPv6) when loopback is disallowed, and nothing but loopback when only loopback is allowed.",
@@ -1984,6 +1991,24 @@ export const invariants = {
       "The listing is an input of the surface snapshot itself. The docs build writes those pages into content/ without tracking them, so a listing read from the disk alone would differ between a clean checkout and one that has built the docs, and no journey reads the snapshot.",
     imports: ["../src/implementation/surface/sites.ts"],
   },
+  "prepared-statements-send-what-hyperdrive-accepts": {
+    file: "apps/hosted/cloud/test/prepared-statement-wire.test.ts",
+    rule: "A Cloud database pool that prepares its statements names a statement only when its parameters hold at most 64 KB, sends a larger one unnamed, and never sends Close, even after a statement fails; with or without pipelined statement groups.",
+    whyNoSurface:
+      "Cloudflare Hyperdrive exists only in a deployed Cloud: it refuses Close and answers a named statement of a few megabytes with a second ParseComplete, which broke saving a large approval. A local host has no Hyperdrive, so only the messages sent can be checked.",
+    imports: [
+      "../src/implementation/sql-tracing.ts",
+      "../src/infrastructure/database.ts",
+      "../testing/recording-postgres.ts",
+    ],
+  },
+  "traced-statements-keep-their-text": {
+    file: "apps/hosted/cloud/test/sql-tracing.test.ts",
+    rule: "Where query plans are reused, SQL tracing sends a statement to Postgres with the same text in every trace; elsewhere each sampled statement carries its own trace comment.",
+    whyNoSurface:
+      "Answers are the same either way. Text that differs per trace makes the connection poolers prepare, and Postgres plan, every statement again, which only the database's CPU shows.",
+    imports: ["../src/implementation/sql-tracing.ts", "fumadb-effect/pglite"],
+  },
   "cache-prefetch-session-linearizable": {
     file: "packages/sdk/test/cache-prefetch.test.ts",
     rule: "A cache prefetch session serves matching multi-key reads and fresh non-refresh acquires from its prefetched snapshot, invalidates keys on misses, expiry or refresh, clears the snapshot on any mutating cache command, ignores snapshots from another namespace, and emits one bounded ordered hint only when observed keys differ from the prefetched set.",
@@ -2122,6 +2147,13 @@ export const invariants = {
     rule: "Calling a per-app router tool without an operation searches its own app; explicit router operations (including a real list operation) and all-tools direct tools execute through the shared call pipeline with approval pause and resume, and return the same content blocks (with media lifted) and structured result as the generic call tool for the same path and input; a rejected operation is an error result carrying the rejection message; tools hidden from the active surface are refused as not found.",
     whyNoSurface:
       "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-router-pages-end": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "A router call without an operation accepts the previous page's next object as its input or as the whole call, and following next from it through the router or search reads each of the app's tools exactly once and then ends, for every tool count and page size; any other input without an operation is refused with an error that says where next goes, and search refuses keys it does not know.",
+    whyNoSurface:
+      "The full product of tool counts, page sizes and misplaced cursors cannot be sampled by a few journey requests, and the shipped hosts have no apps to route a router call to.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
   },
   "mcp-tool-surface-calls-without-session": {
