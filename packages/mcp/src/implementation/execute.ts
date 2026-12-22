@@ -30,6 +30,7 @@ import {
   type ToolSearchScope,
   type ToolSearchTarget,
 } from "@executor-js/sdk/core";
+import { PagingStalled, pageProgress } from "@executor-js/utils/paging";
 import { Clock, Deferred, Duration, Effect, Option, Schema, Semaphore } from "effect";
 import {
   diagnostic,
@@ -256,7 +257,9 @@ function listTools<E extends Error>(
     let page = yield* list();
     const version = page.version;
     const tools: AppTool[] = forModel(page.items);
+    const progress = pageProgress("the app's tools");
     while (page.next !== undefined) {
+      yield* progress(page.next);
       page = yield* list(version, page.next);
       tools.push(...forModel(page.items));
     }
@@ -730,6 +733,8 @@ const searchPage = <E extends Error>(
         jsonBytes(item) + 1 + added.reduce((sum, space) => sum + jsonBytes(space) + 1, 0),
     );
     const remaining = ranked.remaining + ranked.items.length - page.length;
+    if (remaining > 0 && page.length === 0)
+      return yield* new PagingStalled({ listing: "search results" });
     return {
       items: page.map(({ item }) => item),
       namespaces: page.flatMap(({ added }) => added),
@@ -768,6 +773,8 @@ const globalSearchPage = <E extends Error>(
       (item) => jsonBytes(item) + 1,
     );
     const remaining = ranked.remaining + ranked.items.length - items.length;
+    if (remaining > 0 && items.length === 0)
+      return yield* new PagingStalled({ listing: "search results" });
     return { items, remaining, next: remaining > 0 ? { offset: offset + items.length } : null };
   });
 

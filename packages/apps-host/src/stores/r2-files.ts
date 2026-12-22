@@ -1,3 +1,4 @@
+import { pageProgress } from "@executor-js/utils/paging";
 import { Effect, Stream } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { ContractError, FileInfo } from "../../../apps-next/src/contract.ts";
@@ -126,6 +127,7 @@ export const r2FileStore = (bucket: R2FilesBucketLike, limits: FileLimits): File
     Effect.gen(function* () {
       const objects: Array<R2FileObjectLike> = [];
       const prefixes: Array<string> = [];
+      const progress = pageProgress("stored files");
       let cursor: string | undefined;
       do {
         const page = yield* call(() =>
@@ -138,6 +140,9 @@ export const r2FileStore = (bucket: R2FilesBucketLike, limits: FileLimits): File
         objects.push(...page.objects);
         prefixes.push(...page.delimitedPrefixes);
         cursor = page.truncated ? page.cursor : undefined;
+        yield* progress(cursor).pipe(
+          Effect.mapError((stalled) => new Refused("BadResource", stalled.message)),
+        );
       } while (cursor !== undefined);
       return { objects, prefixes };
     });

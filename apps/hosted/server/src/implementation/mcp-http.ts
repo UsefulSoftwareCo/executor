@@ -1,3 +1,4 @@
+import type { PagingStalled } from "@executor-js/utils/paging";
 import { withRequestLookups } from "@executor-js/apps-host/portable";
 import { CurrentPolicy } from "../contracts/authorization.ts";
 import { CurrentUsage } from "../contracts/product-analytics.ts";
@@ -87,6 +88,7 @@ import { CurrentToolCallLogBatch, makeToolCallLogBatch } from "./tool-call-log.t
 type HostedBackend = Effect.Success<typeof hostedMcpBackend>;
 type RequestError =
   | GrantForbidden
+  | PagingStalled
   | SlugHintStale
   | Effect.Error<ReturnType<HostedBackend[keyof HostedBackend]>>
   | Effect.Error<ReturnType<McpAuthentication["Service"]["authenticate"]>>;

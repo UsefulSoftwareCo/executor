@@ -788,7 +788,7 @@ tool search  input.namespace?: string
 tool search  input.offset?: integer (minimum 0, maximum 9007199254740991)
 tool search  input.query? description: Words matched against tool paths, descriptions, input names, and app, account and router labels. Omit it to list a namespace.
 tool search  input.query?: string
-tool search  input: object
+tool search  input: closed object
 tool search  output.items: Array<object>  [not model at 2025-03-26; browser at 2025-03-26; automatic at 2025-03-26]
 tool search  output.items[].description: string  [not model at 2025-03-26; browser at 2025-03-26; automatic at 2025-03-26]
 tool search  output.items[].input: string  [not model at 2025-03-26; browser at 2025-03-26; automatic at 2025-03-26]

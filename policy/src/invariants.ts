@@ -1570,6 +1570,13 @@ export const invariants = {
       "fumadb-effect/sql",
     ],
   },
+  "repeated-cursor-stops-a-listing": {
+    file: "packages/utils/test/paging.test.ts",
+    rule: "A listing fails with PagingStalled at the first cursor it has already returned, however long the cycle, and a listing whose cursors are all different is never stopped, however long it is.",
+    whyNoSurface:
+      "The listings it guards read Executor's own storage and app catalogs, which never repeat a cursor unless they are broken, so no product request can produce one.",
+    imports: ["../src/paging.ts"],
+  },
   "destination-never-a-private-address": {
     file: "packages/utils/test/url-policy.test.ts",
     rule: "The destination check admits no spelling of a private, loopback, link-local, shared, benchmarking, multicast or reserved address (dotted, integer, hex, octal, short, IPv4-mapped, IPv4-compatible, NAT64, 6to4 or native IPv6) when loopback is disallowed, and nothing but loopback when only loopback is allowed.",
@@ -2123,6 +2130,13 @@ export const invariants = {
     rule: "Calling a per-app router tool without an operation searches its own app; explicit router operations (including a real list operation) and all-tools direct tools execute through the shared call pipeline with approval pause and resume, and return the same content blocks (with media lifted) and structured result as the generic call tool for the same path and input; a rejected operation is an error result carrying the rejection message; tools hidden from the active surface are refused as not found.",
     whyNoSurface:
       "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-router-pages-end": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "A router call without an operation accepts the previous page's next object as its input or as the whole call, and following next from it through the router or search reads each of the app's tools exactly once and then ends, for every tool count and page size; any other input without an operation is refused with an error that says where next goes, and search refuses keys it does not know.",
+    whyNoSurface:
+      "The full product of tool counts, page sizes and misplaced cursors cannot be sampled by a few journey requests, and the shipped hosts have no apps to route a router call to.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
   },
   "mcp-tool-surface-calls-without-session": {

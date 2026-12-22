@@ -4,7 +4,7 @@ import { McpSchema } from "effect/ai";
 import { Base64Url } from "effect/encoding";
 import { AppSlug, type AppId, type Tool as AppTool } from "@executor-js/sdk/core";
 import type { AppOnly, McpBackend } from "../contracts/backend.ts";
-import { ExecutionResultMeta } from "../contracts/execute.ts";
+import { ExecutionRejected, ExecutionResultMeta, SearchInput } from "../contracts/execute.ts";
 import type { ClientFamily, ToolMode } from "../contracts/tool-mode.ts";
 import { accountLabels, discoveryAccounts } from "./accounts.ts";
 import { toolPath } from "./execute.ts";
@@ -461,6 +461,32 @@ const operationHint = (tool: AppTool) => {
   return `${tool.name}(${[...shown, ...(names.length > shown.length ? ["…"] : [])].join(", ")})`;
 };
 
+const RouterPage = Schema.Struct({
+  namespace: Schema.optionalKey(Schema.String),
+  limit: SearchInput.fields.limit,
+  offset: SearchInput.fields.offset,
+});
+const decodeRouterPage = Schema.decodeUnknownOption(RouterPage, { onExcessProperty: "error" });
+
+export const routerPage = (
+  slug: string,
+  { operation: _operation, input, ...rest }: Readonly<Record<string, unknown>>,
+) => {
+  const given = input ?? {};
+  const page = Predicate.isReadonlyObject(given)
+    ? Option.getOrUndefined(decodeRouterPage({ ...rest, ...given }))
+    : undefined;
+  const namespace = page?.namespace ?? slug;
+  return page === undefined || (namespace !== slug && !namespace.startsWith(`${slug}.`))
+    ? Effect.fail(
+        new ExecutionRejected({
+          message:
+            "Without an operation, this tool lists the app's tools and accepts only a page of them. To read the next page, pass the returned next object as input, or call search with it. To run a tool, pass its name as operation. Do not repeat this call unchanged.",
+        }),
+      )
+    : Effect.succeed({ ...page, namespace });
+};
+
 const accountsText = (accounts: ReadonlyArray<string>) =>
   accounts.length === 0
     ? ""
@@ -490,7 +516,7 @@ export const routerTool = (app: SurfaceApp, detail: AppDetail | undefined) => {
     name: app.router,
     title: app.name,
     description: cut(
-      `Live ${app.name}${accounts === "" ? "" : ` (${accounts})`}: ${operations}. Pass { operation, input }, or {} to list tools.`,
+      `Live ${app.name}${accounts === "" ? "" : ` (${accounts})`}: ${operations}. Pass { operation, input }, or {} to list tools. For the next page, pass the returned next as input.`,
       1_000,
     ),
     inputSchema: {
@@ -501,7 +527,11 @@ export const routerTool = (app: SurfaceApp, detail: AppDetail | undefined) => {
           ...(enumerable ? { enum: names } : {}),
           description: `A tool name of the ${app.slug} app. Omit to list its tools with their input types.`,
         },
-        input: { type: "object", description: "The operation's input, matching its input type." },
+        input: {
+          type: "object",
+          description:
+            "The operation's input, matching its input type. Without an operation, the next object of the previous page of tools.",
+        },
       },
     },
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },

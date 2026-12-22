@@ -12,6 +12,7 @@ import {
   type ToolListOptions,
   type ToolPage,
 } from "@executor-js/sdk/core";
+import { type PagingStalled, pageProgress } from "@executor-js/utils/paging";
 import { Effect, Option } from "effect";
 import { HttpServerRequest } from "effect/http";
 import {
@@ -52,7 +53,7 @@ const named = (accounts: AppAccounts | undefined) =>
 export const restrictMcpBackend = <E extends Error, G extends Error>(
   backend: McpBackend<E>,
   current: Effect.Effect<Grant, G>,
-): McpBackend<E | G | GrantForbidden> => {
+): McpBackend<E | G | GrantForbidden | PagingStalled> => {
   const authority = current.pipe(Effect.map((grant) => grantAuthorization(grant.policy)));
   const refuse = (refusal: GrantRefusal | undefined) =>
     refusal === undefined ? Effect.void : Effect.fail(new GrantForbidden({ refusal }));
@@ -89,7 +90,9 @@ export const restrictMcpBackend = <E extends Error, G extends Error>(
       let page = yield* backend.listTools(input, options);
       const version = page.version;
       const items = [...page.items];
+      const progress = pageProgress("the app's tools");
       while (page.next !== undefined) {
+        yield* progress(page.next);
         page = yield* backend.listTools({ ...input, version, cursor: page.next }, options);
         items.push(...page.items);
       }
@@ -155,6 +158,7 @@ export const restrictMcpBackend = <E extends Error, G extends Error>(
     Effect.gen(function* () {
       let cursor: Cursor | undefined;
       let version = input.version;
+      const progress = pageProgress("the app's tools");
       do {
         const page = yield* backend.listTools(
           { app: input.app, accounts: input.accounts, version, cursor },
@@ -164,6 +168,7 @@ export const restrictMcpBackend = <E extends Error, G extends Error>(
         const tool = page.items.find((item) => item.name === input.tool);
         if (tool !== undefined) return { tool, version };
         cursor = page.next;
+        yield* progress(cursor);
       } while (cursor !== undefined);
       return undefined;
     });

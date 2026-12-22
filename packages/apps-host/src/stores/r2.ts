@@ -1,3 +1,4 @@
+import { pageProgress } from "@executor-js/utils/paging";
 import { Effect, Layer, Option, Schema } from "effect";
 import {
   KeptBuildSchema,
@@ -91,33 +92,43 @@ const listAll = (
   prefix: string,
   include?: { readonly customMetadata: true },
 ) =>
-  Effect.tryPromise(async () => {
+  Effect.gen(function* () {
     const objects: Array<R2ObjectLike> = [];
+    const progress = pageProgress("stored files");
     let cursor: string | undefined;
     do {
-      const page = await bucket.list({
-        prefix,
-        ...(include === undefined ? {} : { include: ["customMetadata" as const] }),
-        ...(cursor === undefined ? {} : { cursor }),
-      });
+      const after = cursor;
+      const page = yield* Effect.tryPromise(() =>
+        bucket.list({
+          prefix,
+          ...(include === undefined ? {} : { include: ["customMetadata" as const] }),
+          ...(after === undefined ? {} : { cursor: after }),
+        }),
+      );
       objects.push(...page.objects);
       cursor = page.truncated ? page.cursor : undefined;
+      yield* progress(cursor);
     } while (cursor !== undefined);
     return objects;
   });
 
 const listPrefixes = (bucket: R2BucketLike, prefix: string) =>
-  Effect.tryPromise(async () => {
+  Effect.gen(function* () {
     const prefixes: Array<string> = [];
+    const progress = pageProgress("stored files");
     let cursor: string | undefined;
     do {
-      const page = await bucket.list({
-        prefix,
-        delimiter: "/",
-        ...(cursor === undefined ? {} : { cursor }),
-      });
+      const after = cursor;
+      const page = yield* Effect.tryPromise(() =>
+        bucket.list({
+          prefix,
+          delimiter: "/",
+          ...(after === undefined ? {} : { cursor: after }),
+        }),
+      );
       prefixes.push(...page.delimitedPrefixes);
       cursor = page.truncated ? page.cursor : undefined;
+      yield* progress(cursor);
     } while (cursor !== undefined);
     return prefixes;
   });

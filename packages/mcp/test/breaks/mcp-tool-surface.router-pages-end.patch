@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/server.ts b/packages/mcp/src/implementation/server.ts
+--- a/packages/mcp/src/implementation/server.ts
++++ b/packages/mcp/src/implementation/server.ts
+@@ -322,7 +322,7 @@ export const makeMcp = (options: McpOptions) =>
+             });
+           const operation = input["operation"];
+           if (operation === undefined || operation === null)
+-            return Effect.flatMap(routerPage(resolved.app.slug, input), search);
++            return search({ namespace: resolved.app.slug });
+           if (typeof operation !== "string" || operation === "")
+             return Effect.fail(
+               new ExecutionRejected({

@@ -46,7 +46,7 @@ import {
   surfaceSource,
   type SurfaceDispatch,
 } from "./surface-tools.ts";
-import { operationPath, surfaceApps, surfaceLimits } from "./tool-surface.ts";
+import { operationPath, routerPage, surfaceApps, surfaceLimits } from "./tool-surface.ts";
 
 interface RequestEntry {
   readonly method: string;
@@ -322,7 +322,7 @@ export const makeMcp = (options: McpOptions) =>
             });
           const operation = input["operation"];
           if (operation === undefined || operation === null)
-            return search({ namespace: resolved.app.slug });
+            return Effect.flatMap(routerPage(resolved.app.slug, input), search);
           if (typeof operation !== "string" || operation === "")
             return Effect.fail(
               new ExecutionRejected({

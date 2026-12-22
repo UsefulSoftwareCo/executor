@@ -1146,6 +1146,83 @@ tests(declarations, {
       }),
     { runs: 25 },
   ),
+  "router-pages-end": property(
+    {
+      counts: Schema.Array(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 45 }))).check(
+        Schema.isMinLength(1),
+        Schema.isMaxLength(4),
+      ),
+      offset: Offset,
+      family: Family,
+      limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 20 }))),
+    },
+    ({ counts, offset, family, limit }) =>
+      Effect.gen(function* () {
+        const { connect } = yield* server;
+        const grant = makeApps(counts, offset);
+        const session = yield* connect(grant, "per-app", family);
+        const routers = yield* session.tools;
+        for (const target of grant) {
+          const router = routers.find((candidate) => candidate.title === target.name)?.name ?? "";
+          const sized = limit === undefined ? {} : { limit };
+          const follow = (
+            request: (next: Message) => readonly [string, Message],
+            asked: readonly [string, Message],
+            pagesLeft: number,
+          ): Effect.Effect<ReadonlyArray<string>> =>
+            Effect.gen(function* () {
+              expect(pagesLeft).toBeGreaterThan(0);
+              const called = yield* session.call(...asked);
+              expect(called.error).toBeUndefined();
+              expect(called.result["isError"]).not.toBe(true);
+              const paths = list(called.structured["items"]).map((item) =>
+                text(record(item)["path"]),
+              );
+              return called.structured["next"] === null
+                ? paths
+                : [
+                    ...paths,
+                    ...(yield* follow(
+                      request,
+                      request(record(called.structured["next"])),
+                      pagesLeft - 1,
+                    )),
+                  ];
+            });
+          for (const request of [
+            (next: Message) => [router, { input: next }] as const,
+            (next: Message) => [router, next] as const,
+            (next: Message) => ["search", next] as const,
+          ]) {
+            const paths = yield* follow(request, [router, sized], target.tools.length + 1);
+            expect(paths.length).toBe(target.tools.length);
+            expect(new Set(paths).size).toBe(target.tools.length);
+          }
+          for (const ignored of [
+            { input: { cursor: "10" } },
+            { input: { query: "image" } },
+            { input: { next: { offset: 10 } } },
+            { input: { offset: "10" } },
+            { input: { namespace: "another-app", offset: 10 } },
+            { input: "10" },
+            { next: { offset: 10 } },
+          ]) {
+            const refused = yield* session.call(router, ignored);
+            expect(refused.error).toBeUndefined();
+            expect(refused.result["isError"]).toBe(true);
+            expect(JSON.stringify(refused.result["content"])).toContain(
+              "pass the returned next object as input",
+            );
+          }
+        }
+        for (const ignored of [{ next: { offset: 10 } }, { input: { offset: 10 } }]) {
+          const refused = yield* session.call("search", ignored);
+          expect(record(refused.error)["code"]).toBe(-32602);
+          expect(text(record(refused.error)["message"])).toContain(Object.keys(ignored)[0]);
+        }
+      }),
+    { runs: 25 },
+  ),
   "surface-tools-call-without-session": property(
     {
       counts: ToolCounts(1, 8),
