@@ -136,21 +136,18 @@ export const recordInvocations = (
         ),
         Effect.flatMap((event) => invocationSummary(hosts, event)),
         Effect.flatMap((attributes) =>
-          Effect.logInfo("cloudflare.invocation").pipe(
-            Effect.annotateLogs(attributes),
-            Effect.withSpan("cloudflare.invocation", {
-              root: true,
-              attributes: { ...attributes, "executor.measurement.kind": "native-invocation" },
-              links: traceLinks(
-                {
-                  traceId: attributes["executor.trace_id"],
-                  spanId: attributes["executor.span_id"],
-                  sampled: attributes["executor.trace_sampled"],
-                },
-                "native-invocation",
-              ),
-            }),
-          ),
+          Effect.withSpan(Effect.void, "cloudflare.invocation", {
+            root: true,
+            attributes: { ...attributes, "executor.measurement.kind": "native-invocation" },
+            links: traceLinks(
+              {
+                traceId: attributes["executor.trace_id"],
+                spanId: attributes["executor.span_id"],
+                sampled: attributes["executor.trace_sampled"],
+              },
+              "native-invocation",
+            ),
+          }),
         ),
         Effect.catchTag("SchemaError", () =>
           Effect.logError("Invalid Cloudflare invocation timing record"),
