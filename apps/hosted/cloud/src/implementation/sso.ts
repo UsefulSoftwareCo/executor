@@ -1,9 +1,9 @@
 import { sso } from "@better-auth/sso";
 import type { AuthContext, BetterAuthPlugin, GenericEndpointContext } from "better-auth";
-import { getCurrentAdapter } from "better-auth";
+import { getCurrentAdapter, runWithTransaction } from "@better-auth/core/context";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { symmetricDecrypt, symmetricEncrypt } from "better-auth/crypto";
-import { inviterMayInvite } from "@executor-js/hosted-server";
+import { inviterMayInvite, joinOrganization } from "@executor-js/hosted-server";
 import { Option, Schema } from "effect";
 import type { CloudBillingHooks } from "./auth-options.ts";
 
@@ -118,7 +118,9 @@ export const cloudSso = (billing?: CloudBillingHooks) => {
       const provider = parse(Provider, row);
       const limit =
         billing === undefined ? undefined : await billing.memberLimit(provider.organizationId);
-      await auth.adapter.transaction(async (database) => {
+      const { adapter } = auth;
+      await runWithTransaction(adapter, async () => {
+        const database = await getCurrentAdapter(adapter);
         const team = await database.update({
           model: "organization",
           where: [{ field: "id", value: provider.organizationId }],
@@ -154,14 +156,10 @@ export const cloudSso = (billing?: CloudBillingHooks) => {
           throw new APIError("FORBIDDEN", {
             message: "This team has no available seats. Contact your team administrator.",
           });
-        await database.create({
-          model: "member",
-          data: {
-            organizationId: provider.organizationId,
-            userId: user.id,
-            role: "member",
-            createdAt: new Date(),
-          },
+        await joinOrganization(adapter, {
+          organizationId: provider.organizationId,
+          userId: user.id,
+          role: "member",
         });
       });
     },

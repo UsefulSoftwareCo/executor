@@ -2482,7 +2482,26 @@ export const invariants = {
     file: "apps/hosted/server/test/approved-codes.test.ts",
     rule: "An approved authorization or device code is exchanged only for a current member of the organization.",
     whyNoSurface: "The test reads the stored token rows, which no surface shows.",
-    imports: ["node:crypto", "../testing/auth-host.ts"],
+    imports: ["../testing/agent-sign-in.ts", "../testing/auth-host.ts"],
+  },
+  "hosted-refresh-needs-membership": {
+    file: "apps/hosted/server/test/approved-codes.test.ts",
+    rule: "A connection's token is refreshed only for a current member of the organization.",
+    whyNoSurface: "The test reads the stored token rows, which no surface shows.",
+    imports: ["../testing/agent-sign-in.ts", "../testing/auth-host.ts"],
+  },
+  "one-membership-per-person": {
+    file: "apps/hosted/self-host/test/single-membership.test.ts",
+    rule: "A person has one membership in an organization, however many invitations they accept.",
+    whyNoSurface:
+      "The test counts stored memberships and accepts invitations at the same moment, which no surface shows.",
+    imports: ["../testing/database-host.ts"],
+  },
+  "removal-ends-every-membership": {
+    file: "apps/hosted/self-host/test/single-membership.test.ts",
+    rule: "Removing a person ends every membership they hold in the organization.",
+    whyNoSurface: "The test prepares stored rows that a surface cannot create.",
+    imports: ["../testing/database-host.ts"],
   },
   "hosted-app-browser-origins": {
     file: "apps/hosted/server/test/app-browser-session.test.ts",

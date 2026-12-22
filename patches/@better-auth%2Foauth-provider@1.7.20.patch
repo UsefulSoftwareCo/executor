@@ -1,5 +1,5 @@
 diff --git a/dist/authorize-D1IhxxSO.mjs b/dist/authorize-D1IhxxSO.mjs
-index e8ed5d4..04f518c 100644
+index e8ed5d46d3ac0e0cfcda8ccd51de4edf0956c18a..6e0f87ce043ad0a0a1565d62b62d198864b7a787 100644
 --- a/dist/authorize-D1IhxxSO.mjs
 +++ b/dist/authorize-D1IhxxSO.mjs
 @@ -1016,6 +1016,8 @@ async function getResource(ctx, opts, identifier) {
@@ -103,7 +103,7 @@ index e8ed5d4..04f518c 100644
  async function handleRefreshTokenGrant(ctx, opts) {
  	const credentials = await extractClientCredentials(ctx, opts, `${ctx.context.baseURL}/oauth2/token`);
  	const { clientId: client_id, clientSecret: client_secret, preVerified, authMethod } = destructureCredentials(credentials);
-@@ -2305,18 +2334,27 @@ async function handleRefreshTokenGrant(ctx, opts) {
+@@ -2305,17 +2334,31 @@ async function handleRefreshTokenGrant(ctx, opts) {
  			value: await getStoredToken(opts.storeTokens, decodedRefresh.token, "refresh_token")
  		}]
  	});
@@ -118,7 +118,6 @@ index e8ed5d4..04f518c 100644
 -	if (refreshToken.expiresAt < /* @__PURE__ */ new Date()) throw new APIError("BAD_REQUEST", {
 -		error_description: "invalid refresh token",
 -		error: "invalid_grant"
--	});
 +	if (!refreshToken) {
 +		reportRefreshRejected(ctx, opts, "unknown_token");
 +		throw new APIError("BAD_REQUEST", {
@@ -140,10 +139,14 @@ index e8ed5d4..04f518c 100644
 +			error: "invalid_grant"
 +		});
 +	}
++	await opts.beforeRefresh?.({
++		ctx,
++		userId: refreshToken.userId,
++		referenceId: refreshToken.referenceId
+ 	});
  	if (resources && refreshToken.resources && !resources.every((v) => refreshToken.resources?.includes(v))) throw new APIError("BAD_REQUEST", {
  		error_description: "requested resource invalid",
- 		error: "invalid_target"
-@@ -2340,12 +2378,21 @@ async function handleRefreshTokenGrant(ctx, opts) {
+@@ -2340,12 +2383,21 @@ async function handleRefreshTokenGrant(ctx, opts) {
  				resources: resources ?? refreshToken.resources
  			}));
  			if (replay) return replayRefreshTokenRotationResponse(ctx, replay);
@@ -165,7 +168,7 @@ index e8ed5d4..04f518c 100644
  		throw new APIError("BAD_REQUEST", {
  			error_description: "invalid refresh token",
  			error: "invalid_grant"
-@@ -2357,6 +2404,11 @@ async function handleRefreshTokenGrant(ctx, opts) {
+@@ -2357,6 +2409,11 @@ async function handleRefreshTokenGrant(ctx, opts) {
  		error: "invalid_request"
  	});
  	const authTime = refreshToken.authTime != null ? normalizeTimestampValue(refreshToken.authTime) : void 0;
@@ -177,7 +180,7 @@ index e8ed5d4..04f518c 100644
  	return createUserTokens(ctx, opts, {
  		client,
  		scopes: requestedScopes ?? scopes,
-@@ -2364,7 +2416,7 @@ async function handleRefreshTokenGrant(ctx, opts) {
+@@ -2364,7 +2421,7 @@ async function handleRefreshTokenGrant(ctx, opts) {
  		grantType: "refresh_token",
  		referenceId: refreshToken.referenceId,
  		authorizationCodeId: refreshToken.authorizationCodeId,
@@ -186,7 +189,7 @@ index e8ed5d4..04f518c 100644
  		refreshToken,
  		resources: resources ?? refreshToken.resources,
  		authTime,
-@@ -2430,7 +2482,7 @@ async function validateJwtAccessToken(ctx, opts, token, clientId) {
+@@ -2430,7 +2487,7 @@ async function validateJwtAccessToken(ctx, opts, token, clientId) {
  	const jwtPlugin = getJwtPlugin(ctx.context);
  	const jwtPluginOptions = jwtPlugin.options;
  	const userInfoAud = `${ctx.context.baseURL ?? ""}/oauth2/userinfo`;
@@ -195,7 +198,7 @@ index e8ed5d4..04f518c 100644
  	let jwtPayload;
  	try {
  		const jwksFetch = jwtPluginOptions?.jwks?.remoteUrl ? jwtPluginOptions.jwks.remoteUrl : async () => {
-@@ -2552,7 +2604,7 @@ async function validateOpaqueAccessToken(ctx, opts, token, clientId) {
+@@ -2552,7 +2609,7 @@ async function validateOpaqueAccessToken(ctx, opts, token, clientId) {
  		payload: {
  			...accessTokenClaims,
  			active: true,
@@ -204,7 +207,7 @@ index e8ed5d4..04f518c 100644
  			aud: toAudienceClaim(audienceClaim),
  			client_id: accessToken.clientId,
  			azp: accessToken.clientId,
-@@ -2598,12 +2650,13 @@ async function validateRefreshToken(ctx, opts, token, clientId) {
+@@ -2598,12 +2655,13 @@ async function validateRefreshToken(ctx, opts, token, clientId) {
  		});
  		if (!session || session.expiresAt < /* @__PURE__ */ new Date()) sessionId = void 0;
  	}
@@ -219,7 +222,7 @@ index e8ed5d4..04f518c 100644
  		sub: user?.id,
  		sid: sessionId,
  		exp: Math.floor(new Date(refreshToken.expiresAt).getTime() / 1e3),
-@@ -3256,7 +3309,7 @@ function authServerMetadata(ctx, opts, overrides) {
+@@ -3256,7 +3314,7 @@ function authServerMetadata(ctx, opts, overrides) {
  	const backchannelSupported = !overrides?.jwt_disabled;
  	return {
  		scopes_supported: overrides?.scopes_supported,
@@ -228,7 +231,7 @@ index e8ed5d4..04f518c 100644
  		authorization_endpoint: `${baseURL}/oauth2/authorize`,
  		token_endpoint: `${baseURL}/oauth2/token`,
  		jwks_uri: overrides?.jwt_disabled ? void 0 : opts?.jwks?.remoteUrl ?? `${baseURL}${opts?.jwks?.jwksPath ?? "/jwks"}`,
-@@ -3309,6 +3362,7 @@ function buildAuthServerMetadata(ctx, opts) {
+@@ -3309,6 +3367,7 @@ function buildAuthServerMetadata(ctx, opts) {
  		jwtPluginOptions,
  		clientDiscoveries,
  		authMetadata: authServerMetadata(ctx, jwtPluginOptions, {
@@ -236,7 +239,7 @@ index e8ed5d4..04f518c 100644
  			scopes_supported: opts.advertisedMetadata?.scopes_supported ?? opts.scopes,
  			dynamic_client_registration_supported: opts.allowDynamicClientRegistration,
  			public_client_supported: publicClientSupported,
-@@ -6180,7 +6234,7 @@ async function revokeJwtAccessToken(ctx, opts, token) {
+@@ -6180,7 +6239,7 @@ async function revokeJwtAccessToken(ctx, opts, token) {
  			jwksFetch,
  			jwksCacheKey: jwtPlugin
  		});
@@ -245,7 +248,7 @@ index e8ed5d4..04f518c 100644
  	} catch (error) {
  		if (error instanceof errors.JWTExpired || error instanceof errors.JWTInvalid) return null;
  		if (error instanceof TypeError || isInvalidJwtError(error)) throw new APIError$1("BAD_REQUEST", {
-@@ -6968,7 +7022,7 @@ const oauthProvider = (options) => {
+@@ -6968,7 +7027,7 @@ const oauthProvider = (options) => {
  	const handleIssuerMetadataRequest = async (request, ctx) => {
  		const requestPathname = new URL(request.url).pathname;
  		const requestPath = ctx.options.advanced?.skipTrailingSlashes ? requestPathname.replace(/\/+$/, "") || "/" : requestPathname;
@@ -254,7 +257,7 @@ index e8ed5d4..04f518c 100644
  		let issuerPath = "/";
  		try {
  			issuerPath = new URL(issuer).pathname.replace(/\/$/, "") || "";
-@@ -8128,7 +8182,8 @@ function validateIssuerUrl(issuer) {
+@@ -8128,7 +8187,8 @@ function validateIssuerUrl(issuer) {
  */
  function getIssuer(ctx, opts) {
  	let issuer;
@@ -264,28 +267,25 @@ index e8ed5d4..04f518c 100644
  	else try {
  		issuer = getJwtPlugin(ctx.context).options?.jwt?.issuer ?? ctx.context.baseURL;
  	} catch {
-@@ -8545,3 +8600,4 @@ async function signParams(ctx, opts, flags) {
+@@ -8545,3 +8605,4 @@ async function signParams(ctx, opts, flags) {
  }
  //#endregion
  export { extractRepeatedResourceFromForm as _, registerClientMetadataDocument as a, oauthClientMetadataSchema as b, isForbiddenCimdClientMetadataField as c, metadataResponse as d, oauthAuthorizationServerMetadata as f, getOAuthProviderApi as g, oidcServerMetadata as h, oauthProvider as i, validatePublicClientJwks as l, oauthProviderOpenIdConfigMetadata as m, DEFAULT_OAUTH_SCOPES as n, client_assertion_exports as o, oauthProviderAuthServerMetadata as p, getOAuthProviderState as r, consumeClientAssertion as s, getIssuer as t, authServerMetadata as u, resolveResourcePolicy as v, ResourceUriSchema as y };
 +export { seedResources as seedResourcesForProvisioning };
 diff --git a/dist/index.d.mts b/dist/index.d.mts
-index 10d0acd..4f141d2 100644
+index 10d0acd22b33520305688dcf0cc1fa29fc96202a..4f141d2c20adb88336486eb73dc9fe0bbc630f99 100644
 --- a/dist/index.d.mts
 +++ b/dist/index.d.mts
-@@ -202,4 +202,7 @@ export declare function consumeClientAssertion(ctx: GenericEndpointContext, opts
-   expectedAudience: string;
+@@ -203,3 +203,6 @@ export declare function consumeClientAssertion(ctx: GenericEndpointContext, opts
  }): Promise<void>;
  //#endregion
--export { type ActiveAccessTokenPayload, type AuthMethod, type AuthServerMetadata, type AuthorizePrompt, type BearerMethodsSupported, type ClientDiscovery, type ClientMetadataResourceFetch, type ClientRegistrationRequest, type Confirmation, DEFAULT_OAUTH_SCOPES, DEVICE_CODE_GRANT_TYPE, type GrantType, type InitialAccessTokenAuthorization, type OAuthAuthenticatedClient, type OAuthAuthorizationQuery, type OAuthClaimExtensionInput, type OAuthClient, type OAuthClientAdministrativeResponse, type OAuthClientAuthenticationInput, type OAuthClientAuthenticationRequest, type OAuthClientAuthenticationResult, type OAuthClientAuthenticationStrategy, type OAuthClientMetadata, type OAuthClientRegistrationResponse, type OAuthClientResource, type OAuthConsent, type OAuthDeviceAuthorizationOptions, type OAuthEndpointErrorResult, type OAuthEndpointRedirectContext, type OAuthErrorCode, type OAuthExtensionGrantHandler, type OAuthExtensionGrantHandlerInput, type OAuthFieldErrorCode, type OAuthFieldErrorCodeMap, type OAuthMetadataExtensionInput, type OAuthOpaqueAccessToken, type OAuthOptions, type OAuthProviderApi, type OAuthProviderExtension, type OAuthRedirectOnError, type OAuthRefreshToken, type OAuthResource, type OAuthResourceInput, type OAuthTokenIssueParams, type OAuthTokenResponse, type OAuthUserInfoExtensionInput, type OIDCMetadata, type Prompt, type ResourceServerMetadata, ResourceUriSchema, type SchemaClient, type Scope, type StoreTokenType, type StoredAuthorizationQuery, type TokenEndpointAuthMethod, type TokenType, type VerificationValue, getIssuer, getOAuthProviderState, oauthClientMetadataSchema, oauthDeviceAuthorization, oauthProvider };
-\ No newline at end of file
-+export { type ActiveAccessTokenPayload, type AuthMethod, type AuthServerMetadata, type AuthorizePrompt, type BearerMethodsSupported, type ClientDiscovery, type ClientMetadataResourceFetch, type ClientRegistrationRequest, type Confirmation, DEFAULT_OAUTH_SCOPES, DEVICE_CODE_GRANT_TYPE, type GrantType, type InitialAccessTokenAuthorization, type OAuthAuthenticatedClient, type OAuthAuthorizationQuery, type OAuthClaimExtensionInput, type OAuthClient, type OAuthClientAdministrativeResponse, type OAuthClientAuthenticationInput, type OAuthClientAuthenticationRequest, type OAuthClientAuthenticationResult, type OAuthClientAuthenticationStrategy, type OAuthClientMetadata, type OAuthClientRegistrationResponse, type OAuthClientResource, type OAuthConsent, type OAuthDeviceAuthorizationOptions, type OAuthEndpointErrorResult, type OAuthEndpointRedirectContext, type OAuthErrorCode, type OAuthExtensionGrantHandler, type OAuthExtensionGrantHandlerInput, type OAuthFieldErrorCode, type OAuthFieldErrorCodeMap, type OAuthMetadataExtensionInput, type OAuthOpaqueAccessToken, type OAuthOptions, type OAuthProviderApi, type OAuthProviderExtension, type OAuthRedirectOnError, type OAuthRefreshToken, type OAuthResource, type OAuthResourceInput, type OAuthTokenIssueParams, type OAuthTokenResponse, type OAuthUserInfoExtensionInput, type OIDCMetadata, type Prompt, type ResourceServerMetadata, ResourceUriSchema, type SchemaClient, type Scope, type StoreTokenType, type StoredAuthorizationQuery, type TokenEndpointAuthMethod, type TokenType, type VerificationValue, getIssuer, getOAuthProviderState, oauthClientMetadataSchema, oauthDeviceAuthorization, oauthProvider };
+ export { type ActiveAccessTokenPayload, type AuthMethod, type AuthServerMetadata, type AuthorizePrompt, type BearerMethodsSupported, type ClientDiscovery, type ClientMetadataResourceFetch, type ClientRegistrationRequest, type Confirmation, DEFAULT_OAUTH_SCOPES, DEVICE_CODE_GRANT_TYPE, type GrantType, type InitialAccessTokenAuthorization, type OAuthAuthenticatedClient, type OAuthAuthorizationQuery, type OAuthClaimExtensionInput, type OAuthClient, type OAuthClientAdministrativeResponse, type OAuthClientAuthenticationInput, type OAuthClientAuthenticationRequest, type OAuthClientAuthenticationResult, type OAuthClientAuthenticationStrategy, type OAuthClientMetadata, type OAuthClientRegistrationResponse, type OAuthClientResource, type OAuthConsent, type OAuthDeviceAuthorizationOptions, type OAuthEndpointErrorResult, type OAuthEndpointRedirectContext, type OAuthErrorCode, type OAuthExtensionGrantHandler, type OAuthExtensionGrantHandlerInput, type OAuthFieldErrorCode, type OAuthFieldErrorCodeMap, type OAuthMetadataExtensionInput, type OAuthOpaqueAccessToken, type OAuthOptions, type OAuthProviderApi, type OAuthProviderExtension, type OAuthRedirectOnError, type OAuthRefreshToken, type OAuthResource, type OAuthResourceInput, type OAuthTokenIssueParams, type OAuthTokenResponse, type OAuthUserInfoExtensionInput, type OIDCMetadata, type Prompt, type ResourceServerMetadata, ResourceUriSchema, type SchemaClient, type Scope, type StoreTokenType, type StoredAuthorizationQuery, type TokenEndpointAuthMethod, type TokenType, type VerificationValue, getIssuer, getOAuthProviderState, oauthClientMetadataSchema, oauthDeviceAuthorization, oauthProvider };
 +/** Provision configured resources after migrations; preserve existing policies and reject missing tables. */
 +export type OAuthResourceSeedContext = { adapter: Pick<AuthContext["adapter"], "findOne" | "create"> };
 +export declare function seedOAuthResources(ctx: OAuthResourceSeedContext, options: OAuthOptions<Scope[]>): Promise<void>;
 \ No newline at end of file
 diff --git a/dist/index.mjs b/dist/index.mjs
-index 9b2564b..1e5a643 100644
+index 9b2564bf510377727988e1d2a4e622edaec601b0..1e5a643c64885de4d81faa4e9349d26c5fa045a1 100644
 --- a/dist/index.mjs
 +++ b/dist/index.mjs
 @@ -229,3 +229,8 @@ function oauthDeviceAuthorization(options = {}) {
@@ -298,7 +298,7 @@ index 9b2564b..1e5a643 100644
 +export const seedOAuthResources = (ctx, options) =>
 +  seedResourcesForProvisioning(ctx, { ...options, resourceSeedMode: "insertOnly" }, true);
 diff --git a/dist/oauth-CCxTS0dO.d.mts b/dist/oauth-CCxTS0dO.d.mts
-index cb45efe..b5e7fc5 100644
+index cb45efe2d4347f08d2f847e65f098dbc3ad453f0..25971093d19549e547d62fc911ae548fd96d43ad 100644
 --- a/dist/oauth-CCxTS0dO.d.mts
 +++ b/dist/oauth-CCxTS0dO.d.mts
 @@ -1210,7 +1210,10 @@ interface OAuthOptions<Scopes extends readonly Scope[] = InternallySupportedScop
@@ -313,7 +313,7 @@ index cb45efe..b5e7fc5 100644
    /**
     * Opt-in cache membership for resources by `identifier`. Mirrors the
     * {@link OAuthOptions.cachedTrustedClients} pattern.
-@@ -1315,6 +1318,27 @@ interface OAuthOptions<Scopes extends readonly Scope[] = InternallySupportedScop
+@@ -1315,6 +1318,36 @@ interface OAuthOptions<Scopes extends readonly Scope[] = InternallySupportedScop
     * @default 0
     */
    refreshTokenReuseInterval?: number;
@@ -327,6 +327,15 @@ index cb45efe..b5e7fc5 100644
 +   * @default 0
 +   */
 +  refreshTokenSupersededInterval?: number;
++  /**
++   * Runs for a known, unexpired refresh token before anything is issued or replayed. Throw an
++   * APIError to refuse the refresh; the presented token is left as it was.
++   */
++  beforeRefresh?: (refresh: {
++    ctx: GenericEndpointContext;
++    userId: string;
++    referenceId?: string | null;
++  }) => Promise<void>;
 +  /**
 +   * Observes why a refresh grant was refused; a throw is logged and never changes the answer.
 +   * `reused` means reuse detection revoked every refresh token of the client and user.
@@ -342,7 +351,7 @@ index cb45efe..b5e7fc5 100644
     * The amount of time in seconds that the authorization code is valid for.
     *
 diff --git a/dist/oauth-D7QYRdb3.d.mts b/dist/oauth-D7QYRdb3.d.mts
-index 8ee8904..c1cf153 100644
+index 8ee89046022f4655b0077bf53e5be473edcc2195..c1cf1534da5b0278ae9e6fb513746847fd06d903 100644
 --- a/dist/oauth-D7QYRdb3.d.mts
 +++ b/dist/oauth-D7QYRdb3.d.mts
 @@ -102,7 +102,6 @@ declare function buildOAuthDeviceGrant(): {
