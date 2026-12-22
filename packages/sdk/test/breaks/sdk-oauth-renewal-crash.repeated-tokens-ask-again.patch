@@ -1,0 +1,11 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -2756,7 +2756,6 @@
+             decode(OAuthGrant, {
+               ...Struct.omit(base, ["expiresAt"]),
+               fields,
+-              renewedAs,
+               ...(base.grant === "client_credentials" || refreshToken === undefined
+                 ? {}
+                 : { refreshToken }),

@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth-protocol.ts b/packages/sdk/src/implementation/oauth-protocol.ts
+--- a/packages/sdk/src/implementation/oauth-protocol.ts
++++ b/packages/sdk/src/implementation/oauth-protocol.ts
+@@ -1062,7 +1062,7 @@
+           const request = HttpClientRequest.fromWeb(outgoing);
+           const response =
+             renewal === undefined ||
+-            !(renewal.sends || renewal.unresolved) ||
++            
+             !(yield* relayReached(renewal))
+               ? yield* httpClient.execute(request)
+               : HttpClientResponse.fromWeb(request, yield* exchanged(renewal, outgoing));

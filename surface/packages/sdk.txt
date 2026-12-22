@@ -5165,6 +5165,7 @@
 @executor-js/sdk  OAuthFirstPartyGrant.redirectUri?: string | undefined
 @executor-js/sdk  OAuthFirstPartyGrant.refreshToken?: string | undefined
 @executor-js/sdk  OAuthFirstPartyGrant.rejectionRenewalAt?: number | undefined
+@executor-js/sdk  OAuthFirstPartyGrant.renewedAs?: string | undefined
 @executor-js/sdk  OAuthFirstPartyGrant.response: JsonObject
 @executor-js/sdk  OAuthFirstPartyGrant.scopes?: ReadonlyArray<string> | undefined
 @executor-js/sdk  OAuthGrant  const, type
@@ -5180,6 +5181,7 @@
 @executor-js/sdk  OAuthGrant  value{1}.redirectUri: optional<String>
 @executor-js/sdk  OAuthGrant  value{1}.refreshToken: optional<NonEmptyString>
 @executor-js/sdk  OAuthGrant  value{1}.rejectionRenewalAt: optional<Number>
+@executor-js/sdk  OAuthGrant  value{1}.renewedAs: optional<String>
 @executor-js/sdk  OAuthGrant  value{1}.resource: optional<String>
 @executor-js/sdk  OAuthGrant  value{1}.response: $Record<String, Codec<Json, Json, never, never>>
 @executor-js/sdk  OAuthGrant  value{1}.scopes: optionalKey<$Array<String>>
@@ -5192,6 +5194,7 @@
 @executor-js/sdk  OAuthGrant  value{2}.generation: optional<Int>
 @executor-js/sdk  OAuthGrant  value{2}.grant: Literal<"client_credentials">
 @executor-js/sdk  OAuthGrant  value{2}.rejectionRenewalAt: optional<Number>
+@executor-js/sdk  OAuthGrant  value{2}.renewedAs: optional<String>
 @executor-js/sdk  OAuthGrant  value{2}.resource: optional<String>
 @executor-js/sdk  OAuthGrant  value{2}.response: $Record<String, Codec<Json, Json, never, never>>
 @executor-js/sdk  OAuthGrant  value{2}.scopeSeparator: optional<NonEmptyString>
@@ -5206,6 +5209,7 @@
 @executor-js/sdk  OAuthGrant  value{3}.redirectUri: optional<String>
 @executor-js/sdk  OAuthGrant  value{3}.refreshToken: optional<NonEmptyString>
 @executor-js/sdk  OAuthGrant  value{3}.rejectionRenewalAt: optional<Number>
+@executor-js/sdk  OAuthGrant  value{3}.renewedAs: optional<String>
 @executor-js/sdk  OAuthGrant  value{3}.response: $Record<String, Codec<Json, Json, never, never>>
 @executor-js/sdk  OAuthGrant  value{3}.scopes: optionalKey<$Array<String>>
 @executor-js/sdk  OAuthMethodIssuer  const, type
@@ -5220,6 +5224,7 @@
 @executor-js/sdk  OAuthOptions.firstPartyClients?: ReadonlyArray<FirstPartyOAuthClient> | undefined
 @executor-js/sdk  OAuthOptions.httpClient: HttpClient
 @executor-js/sdk  OAuthOptions.previousRedirectUris?: ReadonlyArray<string> | undefined
+@executor-js/sdk  OAuthOptions.renewals?: OAuthRenewals | undefined
 @executor-js/sdk  OAuthOptions.statePrefix?: string | undefined
 @executor-js/sdk  OAuthOptions.urlPolicy: typeof defaultUrlPolicy
 @executor-js/sdk  OAuthOwnClientUnavailable  const, type
@@ -5240,6 +5245,13 @@
 @executor-js/sdk  OAuthRegistration  value{1}.client_id: NonEmptyString
 @executor-js/sdk  OAuthRegistration  value{1}.client_secret_expires_at: optional<Number>
 @executor-js/sdk  OAuthRegistration  value{1}.token_endpoint_auth_method: Literal<"none">
+@executor-js/sdk  OAuthRenewalAnswer  interface
+@executor-js/sdk  OAuthRenewalAnswer.answeredAt: number
+@executor-js/sdk  OAuthRenewalAnswer.body: Uint8Array<ArrayBufferLike>
+@executor-js/sdk  OAuthRenewalAnswer.headers: ReadonlyArray<readonly [string, string]>
+@executor-js/sdk  OAuthRenewalAnswer.kept: string
+@executor-js/sdk  OAuthRenewalAnswer.replayed: boolean
+@executor-js/sdk  OAuthRenewalAnswer.status: number
 @executor-js/sdk  OAuthRenewalFailed  const, type
 @executor-js/sdk  OAuthRenewalFailed  type: (typeof OAuthRenewalFailed)["Type"]
 @executor-js/sdk  OAuthRenewalFailed  value: Class<OAuthRenewalFailed, ErrorFields@packages/utils/src/user-facing-error.ts<"OAuthRenewalFailed", {1}>, UserFacingError>
@@ -5247,6 +5259,21 @@
 @executor-js/sdk  OAuthRenewalFailed  value{1}.cause: optional<typeof OAuthFailureCause>
 @executor-js/sdk  OAuthRenewalFailed  value{1}.reason: Literals<readonly ["service_unavailable", "rate_limited", "incompatible_response", "client_rejected", "renewal_rejected"]>
 @executor-js/sdk  OAuthRenewalFailed  value{1}.retryAfter: optional<Date>
+@executor-js/sdk  OAuthRenewalRequest  interface
+@executor-js/sdk  OAuthRenewalRequest.body: string
+@executor-js/sdk  OAuthRenewalRequest.headers: ReadonlyArray<readonly [string, string]>
+@executor-js/sdk  OAuthRenewalRequest.method: string
+@executor-js/sdk  OAuthRenewalRequest.url: string
+@executor-js/sdk  OAuthRenewals  interface
+@executor-js/sdk  OAuthRenewals.exchange: (renewal: {1}) => Effect<OAuthRenewalAnswer, unknown, never>
+@executor-js/sdk  OAuthRenewals.exchange{1}.id: string
+@executor-js/sdk  OAuthRenewals.exchange{1}.key: Uint8Array<ArrayBufferLike>
+@executor-js/sdk  OAuthRenewals.exchange{1}.request: OAuthRenewalRequest
+@executor-js/sdk  OAuthRenewals.reach: (id: string) => Effect<void, unknown, never>
+@executor-js/sdk  OAuthRenewals.sends: boolean
+@executor-js/sdk  OAuthRenewals.settle: (renewal: {1}) => Effect<void, unknown, never>
+@executor-js/sdk  OAuthRenewals.settle{1}.id: string
+@executor-js/sdk  OAuthRenewals.settle{1}.kept: string
 @executor-js/sdk  OAuthResource  const, type
 @executor-js/sdk  OAuthResource  type: (typeof OAuthResource)["Type"]
 @executor-js/sdk  OAuthResource  value: Struct<{1}>

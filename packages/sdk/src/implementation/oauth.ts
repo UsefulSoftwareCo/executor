@@ -248,6 +248,8 @@ const sameFields = Schema.toEquivalence(JsonObject);
 
 const renewalHeartbeat = 5_000;
 const renewalLease = 20_000;
+const unresolvedStatus = "ready_unresolved_";
+const relayedClaim = "refresh_relayed_";
 const rejectionRenewalInterval = 30_000;
 
 const heldClaims = new Set<string>();
@@ -648,7 +650,65 @@ export const makeOAuth = (
           ? { kind: "connection" }
           : { kind: "entered" };
 
-  const renewalOf = (protocol: ReturnType<typeof makeOAuthProtocol>, grant: OAuthGrant) =>
+  const keptRenewal = (
+    account: AccountId,
+    grant: OAuthGrant,
+    refreshToken: string,
+    unresolved: boolean,
+  ) =>
+    Effect.gen(function* () {
+      const renewals = options?.renewals;
+      if (renewals === undefined) return undefined;
+      const state = JSON.stringify([
+        account,
+        refreshToken,
+        grant.expiresAt ?? null,
+        Object.entries(grant.fields).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+        grant.generation ?? null,
+        grant.renewedAs ?? null,
+      ]);
+      const id = yield* hash(`executor oauth renewal id\n${state}`);
+      const answer: { at?: number; replayed?: boolean; kept?: string } = {};
+      let dispatched = false;
+      return {
+        id,
+        key: yield* crypto.digest.digest(
+          Digest.sha256,
+          new TextEncoder().encode(`executor oauth renewal key\n${state}`),
+        ),
+        reach: renewals.reach,
+        exchange: renewals.exchange,
+        unresolved,
+        sends: renewals.sends,
+        dispatching: () => {
+          dispatched = true;
+        },
+        outcomeUnknown: () => answer.at === undefined && (dispatched || unresolved),
+        answered: (received: {
+          readonly answeredAt: number;
+          readonly replayed: boolean;
+          readonly kept: string;
+        }) => {
+          answer.at = received.answeredAt;
+          answer.replayed = received.replayed;
+          answer.kept = received.kept;
+        },
+        answer,
+        settle: Effect.suspend(() =>
+          answer.kept === undefined
+            ? Effect.void
+            : renewals
+                .settle({ id, kept: answer.kept })
+                .pipe(Effect.timeout("2 seconds"), Effect.ignore),
+        ),
+      };
+    });
+  const renewalOf = (
+    protocol: ReturnType<typeof makeOAuthProtocol>,
+    grant: OAuthGrant,
+    account: AccountId,
+    unresolved: boolean,
+  ) =>
     Effect.gen(function* () {
       const operating = yield* operatingGrant(grant);
       if (operating === undefined) return undefined;
@@ -659,11 +719,19 @@ export const makeOAuth = (
         { name: "token_endpoint", url: operating.server.token_endpoint },
       );
       if (operating.grant === "client_credentials")
-        return { attributes, request: protocol.clientCredentials({ ...operating, clientKind }) };
+        return {
+          attributes,
+          request: protocol.clientCredentials({ ...operating, clientKind }),
+          kept: undefined,
+        };
       const { refreshToken } = operating;
-      return refreshToken === undefined
-        ? undefined
-        : { attributes, request: protocol.refresh({ ...operating, clientKind, refreshToken }) };
+      if (refreshToken === undefined) return undefined;
+      const kept = yield* keptRenewal(account, grant, refreshToken, unresolved);
+      return {
+        attributes,
+        request: protocol.refresh({ ...operating, clientKind, refreshToken, renewal: kept }),
+        kept,
+      };
     });
 
   const firstPartyClient = (
@@ -2566,10 +2634,18 @@ export const makeOAuth = (
         }
         if (protocol === undefined) return yield* reconnect("not_renewable");
         const stage = grant.grant === "client_credentials" ? "clientCredentials" : "refresh";
-        const renewal = yield* renewalOf(protocol, grant);
+        const renewal = yield* renewalOf(
+          protocol,
+          grant,
+          account.id,
+          row.status.startsWith(relayedClaim) || row.status.startsWith(unresolvedStatus),
+        );
         if (renewal === undefined) return yield* reconnect("not_renewable");
-        const claim = `refresh_${yield* nextId}`;
+        const relayed =
+          renewal.kept !== undefined && (renewal.kept.sends || renewal.kept.unresolved);
+        const claim = `${relayed ? relayedClaim : "refresh_"}${yield* nextId}`;
         const recorded: { claimedAt?: Date; lost?: "tokens" | OAuthFailureCause } = {};
+        const settleKept = renewal.kept?.settle ?? Effect.void;
         const settle = Effect.gen(function* () {
           const result = yield* renewal.request.pipe(
             Effect.annotateSpans("oauth.provider.id", account.provider),
@@ -2607,7 +2683,7 @@ export const makeOAuth = (
           if (result._tag === "Failure") {
             const { outcome, cause, retry, exceeded } = result.failure;
             yield* Effect.annotateCurrentSpan("oauth.renewal.outcome", outcome);
-            const released = `ready_${yield* nextId}`;
+            const released = `${renewal.kept?.outcomeUnknown() === true ? unresolvedStatus : "ready_"}${yield* nextId}`;
             const settled = yield* transaction(db, (tx) =>
               Effect.gen(function* () {
                 const current = yield* query(() =>
@@ -2639,6 +2715,7 @@ export const makeOAuth = (
               recorded.lost = exceeded === undefined ? cause : "tokens";
               return undefined;
             }
+            yield* settleKept;
             if (outcome === "reconnect")
               return yield* reconnect(abandoned ? "renewal_interrupted" : "renewal_refused", cause);
             if (
@@ -2666,6 +2743,11 @@ export const makeOAuth = (
           }
           const { fields, tokens } = result.success;
           const updatedAt = new Date(yield* Clock.currentTimeMillis);
+          const lifetime: { readonly expiresAt?: number } = expiry(
+            renewal.kept?.answer.at ?? updatedAt.getTime(),
+            tokens.expires_in,
+          );
+          const renewedAs = yield* nextId;
           const refreshToken =
             grant.grant === "client_credentials"
               ? undefined
@@ -2674,10 +2756,11 @@ export const makeOAuth = (
             decode(OAuthGrant, {
               ...Struct.omit(base, ["expiresAt"]),
               fields,
+              renewedAs,
               ...(base.grant === "client_credentials" || refreshToken === undefined
                 ? {}
                 : { refreshToken }),
-              ...expiry(updatedAt.getTime(), tokens.expires_in),
+              ...lifetime,
             }).pipe(Effect.flatMap((updated) => encrypt(account.id, updated)));
           const renewed = yield* renewedFrom(grant);
           const encryptedCredentials = yield* encrypt(account.id, fields);
@@ -2728,9 +2811,18 @@ export const makeOAuth = (
             recorded.lost = "tokens";
             return undefined;
           }
-          yield* Effect.annotateCurrentSpan("oauth.renewal.outcome", "renewed");
+          yield* settleKept;
+          yield* Effect.annotateCurrentSpan({
+            "oauth.renewal.outcome": "renewed",
+            ...(renewal.kept?.answer.replayed === true ? { "oauth.renewal.recovered": true } : {}),
+          });
+          if (
+            renewal.kept?.answer.replayed === true &&
+            lifetime.expiresAt !== undefined &&
+            lifetime.expiresAt <= (yield* Clock.currentTimeMillis)
+          )
+            return undefined;
           if (refused) resolution.renewal = "renewed";
-          const lifetime = expiry(updatedAt.getTime(), tokens.expires_in);
           return held(fields, "expiresAt" in lifetime ? lifetime.expiresAt : undefined);
         });
         resolution.contested = true;

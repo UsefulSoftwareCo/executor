@@ -253,6 +253,53 @@ export const invariants = {
       "A discovery that succeeds lists the same tools whether its spans failed or not; span status reaches only the operator's trace collector, which no surface returns.",
     imports: ["../src/implementation/mcp.ts", "@executor-js/telemetry"],
   },
+  "oauth-renewal-survives-process-death": {
+    file: "packages/sdk/test/oauth-renewal-crash.test.ts",
+    rule: "When a process is killed after a service replaced a refresh token and before the new one is saved, the next process saves that answer instead of sending the spent token. The spent token is sent once, and an answer found after its access token expired is renewed again.",
+    whyNoSurface:
+      "No surface can stop a process between a service's answer and the save. The test kills the renewing process there, with the relay in a real workerd and storage on disk.",
+    imports: ["../testing/renewal-relay.ts"],
+  },
+  "oauth-renewal-answer-used-once": {
+    file: "packages/sdk/test/oauth-renewal-crash.test.ts",
+    rule: "A kept renewal answer serves only the grant state it was asked for. Once a renewal is saved, a later renewal asks the service again, even if the service repeats its tokens and the kept answer could not be dropped.",
+    whyNoSurface:
+      "Which requests reach the service, and an answer the relay failed to drop, show on no surface. The test counts the service's requests and drops the relay's deletions.",
+    imports: ["../testing/renewal-relay.ts"],
+  },
+  "oauth-renewal-drop-names-its-answer": {
+    file: "packages/sdk/test/oauth-renewal-crash.test.ts",
+    rule: "Dropping a renewal's kept answer removes that answer only, so a drop that arrives late leaves the answer to a later renewal in place.",
+    whyNoSurface: "No surface shows the relay's kept answers or delays its deletions.",
+    imports: ["../testing/renewal-relay.ts"],
+  },
+  "oauth-renewal-answer-returned-at-once": {
+    file: "packages/sdk/test/oauth-renewal-crash.test.ts",
+    rule: "The renewal relay returns a service's answer without waiting to keep it, so the renewing process can save it even if the relay fails before its own copy is stored.",
+    whyNoSurface: "No surface can stall or stop the relay's storage. The test stalls it.",
+    imports: ["../testing/renewal-relay.ts"],
+  },
+  "oauth-renewal-works-without-relay": {
+    file: "packages/sdk/test/oauth-renewal-crash.test.ts",
+    rule: "A renewal waits a bounded time to reach the relay. If it cannot, the service was not contacted, and the renewing process sends the request itself, once.",
+    whyNoSurface:
+      "No surface can make the relay unreachable or slow. The test refuses or stalls it.",
+    imports: ["../testing/renewal-relay.ts"],
+  },
+  "oauth-renewal-unknown-outcome-waits": {
+    file: "packages/sdk/test/oauth-renewal-crash.test.ts",
+    rule: "After a renewal is handed to the relay and no answer returns, the refresh token is not sent directly. The grant stays usable, and the next renewal to reach the relay saves the kept answer.",
+    whyNoSurface:
+      "No surface can cut the relay's reply or count the service's requests. The test does both.",
+    imports: ["../testing/renewal-relay.ts"],
+  },
+  "oauth-renewal-relay-off-is-direct": {
+    file: "packages/sdk/test/oauth-renewal-crash.test.ts",
+    rule: "While a host does not send renewals through the relay, an ordinary renewal calls only the service. A renewal another server handed to the relay with its outcome unknown is still looked up there.",
+    whyNoSurface:
+      "No surface shows which process sent a renewal. The test counts calls to the relay.",
+    imports: ["../testing/renewal-relay.ts"],
+  },
   "app-worker-idle-unload-ends-cleanly": {
     file: "packages/sdk/test/app-worker-retirement.test.ts",
     rule: "The app Worker stays loaded during a call. After five idle minutes its retirement RPC completes without a workerd error, and a call of the same name immediately loads a new Worker.",

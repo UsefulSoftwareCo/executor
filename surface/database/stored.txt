@@ -451,6 +451,7 @@ record  OAuthGrant  value{1}.oauthClient: optionalKey<brand<NonEmptyString, "OAu
 record  OAuthGrant  value{1}.redirectUri: optional<String>
 record  OAuthGrant  value{1}.refreshToken: optional<NonEmptyString>
 record  OAuthGrant  value{1}.rejectionRenewalAt: optional<Number>
+record  OAuthGrant  value{1}.renewedAs: optional<String>
 record  OAuthGrant  value{1}.resource: optional<String>
 record  OAuthGrant  value{1}.response: $Record<String, Codec<Json, Json, never, never>>
 record  OAuthGrant  value{1}.scopes: optionalKey<$Array<String>>
@@ -463,6 +464,7 @@ record  OAuthGrant  value{2}.fields: $Record<String, Codec<Json, Json, never, ne
 record  OAuthGrant  value{2}.generation: optional<Int>
 record  OAuthGrant  value{2}.grant: Literal<"client_credentials">
 record  OAuthGrant  value{2}.rejectionRenewalAt: optional<Number>
+record  OAuthGrant  value{2}.renewedAs: optional<String>
 record  OAuthGrant  value{2}.resource: optional<String>
 record  OAuthGrant  value{2}.response: $Record<String, Codec<Json, Json, never, never>>
 record  OAuthGrant  value{2}.scopeSeparator: optional<NonEmptyString>
@@ -477,6 +479,7 @@ record  OAuthGrant  value{3}.grant: Literal<"authorization_code">
 record  OAuthGrant  value{3}.redirectUri: optional<String>
 record  OAuthGrant  value{3}.refreshToken: optional<NonEmptyString>
 record  OAuthGrant  value{3}.rejectionRenewalAt: optional<Number>
+record  OAuthGrant  value{3}.renewedAs: optional<String>
 record  OAuthGrant  value{3}.response: $Record<String, Codec<Json, Json, never, never>>
 record  OAuthGrant  value{3}.scopes: optionalKey<$Array<String>>
 record  OAuthRegistration  declared in packages/sdk/src/contracts/oauth.ts

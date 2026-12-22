@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the switch is ignored, turning the relay off does not stop new renewals from being handed to it."
+}

@@ -1,8 +1,8 @@
 {
   "api": {
-    "bytes": 5475170,
-    "staticBytes": 3934049,
-    "why": "Signed packages: redirect-checked DID fetches, organization liveness and purge, owner-serialized package writes, app-bound publishing and private bundle URLs"
+    "bytes": 5475482,
+    "staticBytes": 3985288,
+    "why": "Signed packages: redirect-checked DID fetches, organization liveness and purge, owner-serialized package writes, app-bound publishing and private bundle URLs. Since the last record: about 48.5 KB from changes already on main, and 2.7 KB for renewing sign-ins through the relay"
   },
   "api-apps": {
     "bytes": 5817513,

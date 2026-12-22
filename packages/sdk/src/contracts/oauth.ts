@@ -17,6 +17,7 @@ import {
 } from "apps/contracts";
 import { Account } from "./account.ts";
 export { OAuthClientAuth } from "apps/contracts";
+import type { Effect } from "effect";
 import type { HttpClient } from "effect/http";
 import { AccountId, HttpUrl, JsonObject, OwnerId, ProviderId } from "./shared.ts";
 
@@ -585,6 +586,55 @@ export interface OAuthOptions {
   readonly statePrefix?: string;
   /** The operator's own OAuth clients, offered after supplied and saved clients. */
   readonly firstPartyClients?: readonly FirstPartyOAuthClient[];
+  /** Sends token renewals where an answer survives this process. Unset, this process sends them. */
+  readonly renewals?: OAuthRenewals;
+}
+
+/** One token renewal request, as plain data. */
+export interface OAuthRenewalRequest {
+  readonly url: string;
+  readonly method: string;
+  readonly headers: ReadonlyArray<readonly [string, string]>;
+  readonly body: string;
+}
+/** The service's answer to a renewal, and when it arrived. */
+export interface OAuthRenewalAnswer {
+  readonly status: number;
+  readonly headers: ReadonlyArray<readonly [string, string]>;
+  readonly body: Uint8Array;
+  readonly answeredAt: number;
+  /** The answer was kept from an earlier request whose sender never settled it. */
+  readonly replayed: boolean;
+  /** Names this answer where it is kept, for `settle`. */
+  readonly kept: string;
+}
+/**
+ * A service may replace a refresh token as it answers, so an answer lost with its process ends the
+ * grant. `exchange` sends a request at most once at a time per `id`. It returns the answer at once and
+ * keeps a successful one, sealed with `key`, so losing either process after the answer loses nothing. Exchanging the same `id` again returns the kept answer.
+ * `settle` drops that answer, and no later one, once the grant holds its result. An `id` names one state of one grant, and
+ * `key` can be derived only from that grant's refresh token.
+ */
+export interface OAuthRenewals {
+  /**
+   * Whether new renewals are sent this way. When false they are sent by this process, and only a
+   * renewal another server sent this way, with its outcome unknown, is looked up here.
+   */
+  readonly sends: boolean;
+  /**
+   * Succeeds when `exchange` can be sent for this `id` and its answer can be stored. It never contacts the service, so after it
+   * fails the host may send the renewal itself.
+   */
+  readonly reach: (id: string) => Effect.Effect<void, unknown>;
+  readonly exchange: (renewal: {
+    readonly id: string;
+    readonly key: Uint8Array;
+    readonly request: OAuthRenewalRequest;
+  }) => Effect.Effect<OAuthRenewalAnswer, unknown>;
+  readonly settle: (renewal: {
+    readonly id: string;
+    readonly kept: string;
+  }) => Effect.Effect<void, unknown>;
 }
 
 /** At most five scopes, each at most 120 characters, and how many more there are. */
@@ -1630,6 +1680,12 @@ export const isFirstPartyAttempt = (
   attempt: typeof OAuthAttemptRecord.Type,
 ): attempt is OAuthFirstPartyAttempt => "firstParty" in attempt;
 export type OAuthAttempt = typeof OAuthAttempt.Type;
+/**
+ * A new random value each time a renewal is saved, so a grant never returns to an earlier state
+ * even when a service answers with the tokens it already gave. Grants not renewed since it was
+ * added lack it.
+ */
+const grantRenewedAs = Schema.optional(Schema.String);
 /** Private refresh context. Access-token projections are stored separately on the account. */
 const grantFields = {
   resource: Schema.optional(HttpUrl),
@@ -1647,6 +1703,7 @@ const grantFields = {
    * than renewing again. Its own value: `updatedAt` also moves on sign-in, claims and heartbeats.
    */
   rejectionRenewalAt: Schema.optional(Schema.Number),
+  renewedAs: grantRenewedAs,
 };
 /**
  * The account's credential generation the grant belongs to. The grant is read with its fields, so
@@ -1706,6 +1763,7 @@ export const OAuthGrant = Schema.Union([
     expiresAt: Schema.optional(Schema.Number),
     fields: JsonObject,
     rejectionRenewalAt: Schema.optional(Schema.Number),
+    renewedAs: grantRenewedAs,
     refreshToken: Schema.optional(Schema.NonEmptyString),
     /** The callback the sign-in sent, kept across host callback changes; see the grant above. */
     redirectUri: Schema.optional(HttpUrl),
