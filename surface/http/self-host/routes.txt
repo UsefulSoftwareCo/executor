@@ -121,7 +121,7 @@ GET /api/context  router middleware layers 7
 GET /api/context  signed-in member: rejected 401 Unauthorized
 GET /api/context/identity  anonymous: rejected 401 Unauthorized
 GET /api/context/identity  endpoint context.identity
-GET /api/context/identity  organization API key: rejected 403 OrganizationForbidden
+GET /api/context/identity  organization API key: admitted 200
 GET /api/context/identity  router middleware layers 7
 GET /api/context/identity  signed-in member: rejected 401 Unauthorized
 GET /api/mcp/approvals/:requestId  anonymous: admitted 400

@@ -640,7 +640,7 @@
     },
     "GET /api/context/identity": {
       "anonymous → 401 Unauthorized": 2,
-      "API key → 403 OrganizationForbidden": 2,
+      "API key → 200 success": 2,
       "owner session → 401 Unauthorized": 2,
       "foreign origin → 401 Unauthorized": 2
     },
