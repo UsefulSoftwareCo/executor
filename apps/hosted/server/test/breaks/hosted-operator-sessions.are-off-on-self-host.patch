@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/impersonation-policy.ts b/apps/hosted/server/src/implementation/impersonation-policy.ts
+index 72266780ed..7f9cd53c45 100644
+--- a/apps/hosted/server/src/implementation/impersonation-policy.ts
++++ b/apps/hosted/server/src/implementation/impersonation-policy.ts
+@@ -22,7 +22,6 @@ export const mayImpersonate = async (
+   policy: ImpersonationPolicy,
+   impersonator: string,
+ ) =>
+-  policy === "operators" &&
+   isOperator(
+     await adapter.findOne({
+       model: "user",
