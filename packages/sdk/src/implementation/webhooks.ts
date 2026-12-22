@@ -4,7 +4,7 @@ import { AppProviderFailed, mayHaveWritten } from "../contracts/tools.ts";
 import { CurrentActor, type ResourceLifecycle } from "../contracts/executor.ts";
 import type { WorkflowHostControls } from "apps/contracts";
 import { CompleteWebhookSetup, WebhookSetupView } from "../contracts/webhook-setup.ts";
-import { Clock, Effect, Exit, Redacted, Result, Schema } from "effect";
+import { Clock, Effect, Exit, Predicate, Redacted, Result, Schema } from "effect";
 import type { HostCrypto } from "./host-crypto.ts";
 import {
   ManualWebhookDescriptor,
@@ -617,20 +617,12 @@ export const makeWebhooks = (
                   row.actor === null &&
                   row.key.startsWith("setup-") &&
                   Object.entries(state.version.requirements.accounts).some(
-                    ([slot, requirement]) => {
-                      const selected = state.accounts[slot];
-                      return (
-                        requirement.scope === "app" &&
-                        requirement.definition.browser?.watchers === true &&
-                        (typeof selected === "string"
-                          ? selected === row.sourceAccount
-                          : selected?.includes(row.sourceAccount))
-                      );
-                    },
+                    ([slot, requirement]) =>
+                      requirement.scope === "app" &&
+                      requirement.definition.browser?.watchers === true &&
+                      [state.accounts[slot]].flat().includes(row.sourceAccount),
                   ) &&
-                  typeof value === "object" &&
-                  value !== null &&
-                  "executorBrowserWatcher" in value &&
+                  Predicate.hasProperty(value, "executorBrowserWatcher") &&
                   value.executorBrowserWatcher === "v1";
               }
               return yield* credentials.encrypt(

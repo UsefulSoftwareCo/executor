@@ -35,9 +35,9 @@ import {
   networkUnreachableStatus,
 } from "./app-network.ts";
 import {
+  browserService,
   forManagedBrowser,
   managedBrowserSecretHeader,
-  relayManagedBrowser,
   type ManagedBrowser,
 } from "./managed-browser.ts";
 
@@ -831,7 +831,7 @@ const forward = async (request: Request, outbound: CredentialOutbound): Promise<
     const relay = async (settings: NonNullable<typeof browser>) => {
       const handle = handlesWithin(requestHeaders.get("authorization") ?? "")[0];
       const account = handle === undefined ? undefined : opened.get(handle);
-      return relayManagedBrowser(substituted, {
+      return (await browserService()).relayManagedBrowser(substituted, {
         ...(account?.sharedProfile && account.field === "token"
           ? {
               profile: account.account,

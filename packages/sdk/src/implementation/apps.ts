@@ -262,13 +262,12 @@ export const makeApps = (
         ),
       ];
       if (
-        declared.some(([, , value]) => value.definition.browser && !browserSite(value.definition))
+        declared.some(
+          ([, scope, { cardinality, definition }]) =>
+            definition.browser &&
+            !(scope === "app" && cardinality === "many" && browserSite(definition)),
+        )
       )
-        return yield* invalidSource(
-          "A browser policy requires the managed browser host and token method.",
-        );
-      const sites = declared.filter(([, , value]) => browserSite(value.definition));
-      if (sites.some(([, scope, value]) => scope !== "app" || value.cardinality !== "many"))
         return yield* invalidSource(
           "Declare each managed site with provider.many() under app.accounts.",
         );

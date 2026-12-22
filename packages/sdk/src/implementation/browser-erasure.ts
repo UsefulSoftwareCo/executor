@@ -1,13 +1,8 @@
 import { Clock, Effect, Schema } from "effect";
 import { ProviderDefinition } from "../contracts/provider.ts";
-import {
-  type AccountId,
-  type OwnerId,
-  type ProviderId,
-  StorageError,
-} from "../contracts/shared.ts";
+import type { AccountId, OwnerId, ProviderId } from "../contracts/shared.ts";
 import { query, type Query } from "./database.ts";
-import { managedBrowserSecretHeader, type ManagedBrowser } from "./managed-browser.ts";
+import { browserService, type ManagedBrowser } from "./managed-browser.ts";
 
 export const queueBrowserErasure = (
   tx: Query,
@@ -46,62 +41,31 @@ export const queueOrganizationErasure = (tx: Query, owner: OwnerId) =>
     );
   });
 
-const send = async (browser: ManagedBrowser, owner: OwnerId, body: object, signal: AbortSignal) => {
-  const response = await fetch(new URL("/erase", browser.url), {
-    method: "POST",
-    redirect: "error",
-    signal,
-    headers: {
-      "content-type": "application/json",
-      [managedBrowserSecretHeader]: browser.secret,
-      "x-executor-organization": owner.replace(/^organization:/u, ""),
-    },
-    body: JSON.stringify(body),
-  });
-  await response.body?.cancel();
-  if (response.status !== 204) throw new Error("Browser erasure unavailable");
-};
-
 export const browserErasures = (db: Query, browser: ManagedBrowser | undefined) => {
-  const erase = (owner: OwnerId, body: object) =>
-    browser
-      ? Effect.tryPromise((signal) => send(browser, owner, body, signal)).pipe(
-          Effect.timeout("15 seconds"),
-          Effect.mapError(() => new StorageError()),
-        )
-      : Effect.void;
-  const deliver = (id: string) =>
+  if (browser === undefined) return { attempt: () => Effect.void, retry: Effect.void };
+  const attempt = (id: string) =>
     Effect.gen(function* () {
-      if (!browser) return;
       const row = yield* query(() =>
         db.findFirst("browserErasures", { where: (b) => b("id", "=", id) }),
       );
       if (!row) return;
-      if (row.id === row.owner && row.owner.startsWith("organization:")) {
-        yield* erase(row.owner, { scope: "organization" });
-      } else {
-        yield* erase(row.owner, { scope: "account", account: id });
-      }
-      yield* query(() => db.deleteMany("browserErasures", { where: (b) => b("id", "=", id) }));
-    });
-  const attempt = (id: string) =>
-    deliver(id).pipe(
-      Effect.catch(() =>
-        Effect.gen(function* () {
-          const now = yield* Clock.currentTimeMillis;
-          yield* query(() =>
-            db.updateMany("browserErasures", {
-              where: (b) => b("id", "=", id),
-              set: { retryAt: new Date(now + 60000) },
-            }),
-          );
-          yield* Effect.logWarning("Browser profile cleanup queued for retry");
+      const erased = yield* Effect.tryPromise(async (signal) =>
+        (await browserService()).eraseBrowserData(browser, row, signal),
+      ).pipe(Effect.timeout("15 seconds"), Effect.isSuccess);
+      if (erased)
+        return yield* query(() =>
+          db.deleteMany("browserErasures", { where: (b) => b("id", "=", id) }),
+        );
+      const now = yield* Clock.currentTimeMillis;
+      yield* query(() =>
+        db.updateMany("browserErasures", {
+          where: (b) => b("id", "=", id),
+          set: { retryAt: new Date(now + 60000) },
         }),
-      ),
-      Effect.catch(() => Effect.logWarning("Browser cleanup unavailable")),
-    );
+      );
+      yield* Effect.logWarning("Browser profile cleanup queued for retry");
+    }).pipe(Effect.catch(() => Effect.logWarning("Browser cleanup unavailable")));
   const retry = Effect.gen(function* () {
-    if (!browser) return;
     const now = new Date(yield* Clock.currentTimeMillis);
     const due = yield* query(() =>
       db.findMany("browserErasures", {

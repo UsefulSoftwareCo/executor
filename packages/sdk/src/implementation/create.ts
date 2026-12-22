@@ -210,7 +210,9 @@ export const createExecutor = (
       [WebhookSourceHost]: {
         tick: (limit) =>
           webhookSources.tick(limit).pipe(
-            Effect.tap(() => webhooks.renewWatchers(limit)),
+            Effect.tap(() =>
+              options.managedBrowser ? webhooks.renewWatchers(limit) : Effect.void,
+            ),
             Effect.tap(() =>
               options.background
                 ? options

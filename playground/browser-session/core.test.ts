@@ -22,6 +22,7 @@ import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "@effect/vitest";
+import { vi } from "vitest";
 import { Effect, Schema } from "effect";
 import { withoutHelp, DeclaredProvider } from "../../packages/apps/src/contracts/host.ts";
 import {
@@ -654,6 +655,75 @@ it.effect("fences a hosted upload that finishes after the deletion sweep", () =>
         )
       ).status,
     ).toBe(410);
+  }),
+);
+
+vi.mock("cloudflare:workers", () => ({ WorkerEntrypoint: class {} }));
+vi.mock("cloudflare:sockets", () => ({ connect: () => undefined }));
+
+it.effect("waits for a new container once and again only after it restarts", () =>
+  Effect.promise(async () => {
+    const { OrganizationBrowser } = await import("../../apps/hosted/cloud/browser/worker.ts");
+    const stored = new Map<string, unknown>();
+    const seen: string[] = [];
+    let booting = 0;
+    const container = {
+      running: false,
+      images: { browse: "image" },
+      start() {
+        container.running = true;
+        booting = 2;
+        seen.push("start");
+      },
+      interceptOutboundHttps: async () => undefined,
+      setInactivityTimeout: async () => undefined,
+      destroy: async () => undefined,
+      getTcpPort: () => ({
+        fetch: async (input: Request | string) => {
+          const path = new URL(typeof input === "string" ? input : input.url).pathname;
+          seen.push(path);
+          if (path !== "/ready") return new Response("done");
+          if (booting-- > 0) throw new Error("Not listening");
+          return new Response(null, { status: 204 });
+        },
+      }),
+    };
+    const target = { fetch: async () => new Response() };
+    const browser = new OrganizationBrowser(
+      {
+        container,
+        exports: { BrowserEgress: () => target },
+        storage: {
+          get: async (key) => stored.get(key),
+          put: async (key, value) => void stored.set(key, value),
+        },
+        blockConcurrencyWhile: (run) => run(),
+      },
+      {
+        EXECUTOR_BROWSER_SECRET: "s".repeat(32),
+        BROWSER_SNAPSHOT_KEY: "a".repeat(64),
+        BROWSER_ORIGIN: "https://browser.example.com",
+        BROWSERS: { getByName: () => target },
+        SNAPSHOTS: memoryBucket().bucket,
+      },
+    );
+    const call = async () => {
+      seen.length = 0;
+      const response = await browser.fetch(
+        new Request("https://browser.example.com/mcp", {
+          method: "POST",
+          body: "{}",
+          headers: { "x-executor-organization": "org" },
+        }),
+      );
+      expect(await response.text()).toBe("done");
+      return [...seen];
+    };
+    const cold = ["start", "/ready", "/ready", "/ready", "/mcp"];
+    expect(await call()).toEqual(cold);
+    expect(await call()).toEqual(["/mcp"]);
+    container.running = false;
+    expect(await call()).toEqual(cold);
   }),
 );
 

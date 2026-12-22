@@ -47,6 +47,8 @@ interface State {
   blockConcurrencyWhile<T>(callback: () => Promise<T>): Promise<T>;
 }
 
+const containerStartMs = 75_000;
+
 const bytes = (text: string) => new TextEncoder().encode(text);
 const hex = (value: ArrayBuffer) =>
   Array.from(new Uint8Array(value), (n) => n.toString(16).padStart(2, "0")).join("");
@@ -306,6 +308,7 @@ export class OrganizationBrowser {
   private readonly sites = new Map<string, Grant>();
   private readonly state: State;
   private readonly env: Environment;
+  private ready = false;
   constructor(state: State, env: Environment) {
     this.state = state;
     this.env = env;
@@ -389,6 +392,7 @@ export class OrganizationBrowser {
         await container.destroy();
       }
       if (!container.running) {
+        this.ready = false;
         await storage.put("revision", revision);
         const egress = this.state.exports.BrowserEgress({ props: { organization: org } });
         await container.interceptOutboundHttps("*", egress);
@@ -417,11 +421,15 @@ export class OrganizationBrowser {
     if (!port) return refused(410);
     const headers = new Headers(request.headers);
     headers.set("x-executor-browser-secret", secret);
-    for (let n = 0; n < 60; n++) {
-      const ready = await port
+    const deadline = Date.now() + containerStartMs;
+    while (Date.now() < deadline) {
+      this.ready ||= await port
         .fetch("http://container/ready", { signal: AbortSignal.timeout(1000) })
-        .catch(() => undefined);
-      if (ready?.status === 204)
+        .then(
+          (response) => response.status === 204,
+          () => false,
+        );
+      if (this.ready)
         return port.fetch(
           headers.has("x-executor-viewer-owner")
             ? "http://container/viewer"
@@ -433,7 +441,7 @@ export class OrganizationBrowser {
             redirect: "manual",
           },
         );
-      await new Promise((resolve) => setTimeout(resolve, 250));
+      await new Promise((resolve) => setTimeout(resolve, 50));
     }
     return refused(503);
   }
