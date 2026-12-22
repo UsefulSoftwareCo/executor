@@ -855,7 +855,9 @@ export const appsLateMinutes = 15;
 const appsWatchCommand = Command.make(
   "apps-watch",
   {
-    destination: destinationFlag,
+    destination: Flag.Literals("destination", ["public", "rehearsal"]).pipe(
+      Flag.withDescription("Whose registry to watch: npm, or the private rehearsal one"),
+    ),
     registry: Flag.String("registry").pipe(Flag.optional),
     issue: Flag.Boolean("issue").pipe(Flag.withDefault(false)),
   },
