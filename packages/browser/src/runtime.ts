@@ -296,6 +296,7 @@ const securePage = async (page: Page, frames: OriginPolicy) => {
 type Store = ReturnType<typeof snapshots>;
 interface Member {
   sites: string[];
+  access: OriginPolicy;
   path: string;
   contextId: string;
   key: string;
@@ -432,8 +433,8 @@ export const createRuntime = (options: RuntimeOptions) => {
     video = false,
     signIn?: typeof publicSignIn,
   ) => {
-    if (signIn && (!options.publicViewer || shared || !video))
-      throw new Error("Public browsing requires an isolated local viewer");
+    if (signIn && (!options.publicViewer || !video))
+      throw new Error("Public browsing requires a local viewer");
     const sites = [...new Set(origins)].sort();
     if (
       !sites.length ||
@@ -449,6 +450,7 @@ export const createRuntime = (options: RuntimeOptions) => {
     )
       throw new Error("Expected HTTPS origins on port 443");
     const permissions = JSON.stringify(sites);
+    const access = signIn ?? sites;
     const groupId = signIn || (watcherEnabled && !shared) ? key : permissions;
     return serial(groupId, async () => {
       const policy = shared
@@ -468,7 +470,7 @@ export const createRuntime = (options: RuntimeOptions) => {
       let restored: PromiseSettledResult<Awaited<ReturnType<typeof load>>> | undefined;
       if (!group) {
         const [launched, loaded] = await Promise.allSettled([
-          start(signIn ?? sites, video),
+          start(access, video || groupId !== key),
           load(),
         ]);
         if (launched.status === "rejected") throw launched.reason;
@@ -478,7 +480,7 @@ export const createRuntime = (options: RuntimeOptions) => {
       }
       try {
         if (restored?.status === "rejected") throw restored.reason;
-        if (group.publicViewer !== !!signIn) throw new Error("Changed browser access");
+        if (!shared && group.publicViewer !== !!signIn) throw new Error("Changed browser access");
         let member = group.members.get(key);
         if (!member) {
           if (group.members.size >= options.maxContexts) throw new Error("Capacity");
@@ -493,7 +495,7 @@ export const createRuntime = (options: RuntimeOptions) => {
             if (!proxy) throw new Error("Unassigned partition");
             const blank = await group.driver.page(partition.contextId);
             try {
-              await proxy.activate(blank, sites);
+              await proxy.verify(blank);
             } finally {
               await blank.close();
             }
@@ -508,6 +510,7 @@ export const createRuntime = (options: RuntimeOptions) => {
           member = {
             ...partition,
             sites,
+            access,
             key,
             store,
             previousFiles,
@@ -518,6 +521,8 @@ export const createRuntime = (options: RuntimeOptions) => {
         }
         if (JSON.stringify(member.sites) !== permissions) throw new Error("Changed profile policy");
         member.attached = true;
+        member.access = access;
+        group.proxies.get(member.contextId)?.allow(access);
         bindings.set(key, policy);
         return group.root;
       } catch (error) {
@@ -533,17 +538,14 @@ export const createRuntime = (options: RuntimeOptions) => {
       const group = groups.get(policy);
       const member = group?.members.get(key);
       if (!group || !member?.attached || member.page) throw new Error("Invalid browser lease");
-      if (group.publicViewer && !viewer) throw new Error("Interactive viewer required");
+      if (member.access === publicSignIn && !viewer) throw new Error("Interactive viewer required");
       member.page = await group.driver.page(member.contextId);
-      if (shared) await restrict(member.page, member.sites);
+      if (shared) await restrict(member.page, member.access);
       if (viewer) {
         viewerPages.add(member.page);
         await member.page.addInitScript(singleTabLinks);
       }
-      const secured = await securePage(
-        member.page,
-        group.publicViewer ? publicSignIn : member.sites,
-      );
+      const secured = await securePage(member.page, member.access);
       await keepHttpCache(secured);
       return secured;
     });
@@ -560,6 +562,7 @@ export const createRuntime = (options: RuntimeOptions) => {
       member.dirty ||= save;
       if (member.page && !member.page.isClosed()) await member.page.close().catch(() => undefined);
       delete member.page;
+      group.proxies.get(member.contextId)?.allow([]);
       if (!member.dirty) {
         group.members.delete(key);
         group.discarded.set(key, member);

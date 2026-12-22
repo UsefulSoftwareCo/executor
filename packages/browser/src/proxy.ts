@@ -15,6 +15,7 @@ export const startProxy = async (origins: OriginPolicy) => {
   let challenge: string | undefined;
   let confirmed = false;
   const connections = new Set<Duplex>();
+  const tunnels = new Map<Duplex, string>();
   const server = createServer({ headersTimeout: 5000 }, (_request, response) => {
     response.writeHead(403, { connection: "close" }).end();
   });
@@ -36,6 +37,8 @@ export const startProxy = async (origins: OriginPolicy) => {
       return;
     }
     if (!host || !allowsDestination(allowed, "https://" + host)) return socket.destroy();
+    tunnels.set(socket, "https://" + host);
+    socket.once("close", () => tunnels.delete(socket));
     void lookup(host, { all: true, family: 4 })
       .then((addresses) => {
         const first = addresses[0];
@@ -68,9 +71,13 @@ export const startProxy = async (origins: OriginPolicy) => {
   return {
     server: "http://127.0.0.1:" + address.port,
     port: address.port,
-    async activate(page: Page, sites: readonly string[]) {
-      if (allowed === publicSignIn || allowed.length || challenge || confirmed)
-        throw new Error("Proxy already assigned");
+    allow(policy: OriginPolicy) {
+      allowed = policy;
+      for (const [socket, origin] of tunnels)
+        if (!allowsDestination(policy, origin)) socket.destroy();
+    },
+    async verify(page: Page) {
+      if (challenge || confirmed) throw new Error("Proxy already assigned");
       challenge = randomUUID() + ".test";
       try {
         if (!/^about:blank(?:#.*)?$/u.test(page.url()))
@@ -88,7 +95,6 @@ export const startProxy = async (origins: OriginPolicy) => {
           }).catch(() => undefined);
         }, challenge);
         if (!confirmed) throw new Error("Partition proxy verification failed");
-        allowed = sites;
       } finally {
         challenge = undefined;
       }

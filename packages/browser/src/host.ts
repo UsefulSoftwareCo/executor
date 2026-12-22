@@ -40,7 +40,7 @@ export const startBrowserHost = async (options: Options) => {
       profileRoot: tmpdir(),
       maxContexts: 8,
       localPeer: scope.mode === "local",
-      publicViewer: scope.mode === "local" && !options.listen && !options.partitionProxies,
+      publicViewer: scope.mode === "local" && !options.listen,
       ...(options.turn ? { turn: options.turn } : {}),
       partitionProxies: options.partitionProxies,
       tabMs: 120000,

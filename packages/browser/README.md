@@ -76,11 +76,12 @@ Renaming the app or provider leaves site access unchanged.
 In the embedded local web viewer, a human signing in to a browser
 profile can follow public HTTPS redirects and load sign-in resources without
 adding identity providers to the app. Check the site in the browser tab title.
-Close the tab to save the profile automatically. Tool calls cannot take over a live viewer. A
-separate restricted browser process opens the saved profile for tool calls.
-No public access is granted to watchers or tools. Local sign-in
-requires a dedicated non-shared proxy. Hosted viewers stay on the declared site
-and the hosts approved for it.
+Close the tab to save the profile automatically. Tool calls cannot take over a live viewer.
+No public access is granted to watchers or tools. By default a separate restricted
+browser process opens the saved profile for tool calls. In shared-browser mode the
+profile's own proxy opens for the viewer and closes with it, which cuts any
+connection the page left behind. Other profiles keep their own rules throughout.
+Hosted viewers stay on the declared site and the hosts approved for it.
 
 Tool navigation stays on the declared URL's origin. The host can approve additional
 resource hosts via tenant `resources` entries scoped to an exact app ID and URL:
@@ -476,14 +477,14 @@ in the published builds.** Until then it needs a custom Browse binary, so leave
 `BROWSER_PARTITION_PROXIES` unset. Setting it to `1` requires verified routing. A failed
 probe refuses the profile before it loads a website.
 
-Before turning it on by default, close two gaps. A browser that a tool call starts has no
-tab-capture extension, so its viewer falls back to screencast frames. Local
-sign-in through sites outside an app's permissions still needs a dedicated browser.
+`shared.test.ts` covers sign-in, video and saving in this mode. On a published build it
+stands in for the missing proxies and checkpoints, so it cannot prove isolation between
+partitions or IndexedDB checkpoints. Run it on the patched build before changing the default.
 
 1. Use a verified Browse binary that includes [per-partition proxies and IndexedDB checkpoints](https://github.com/UsefulSoftwareCo/executor-browse/pull/32).
    Browse maintains the [build instructions](https://github.com/UsefulSoftwareCo/executor-browse/tree/main/browser/chromium#build-and-verify)
    and [release process](https://github.com/UsefulSoftwareCo/executor-browse/tree/main/release/browser).
-2. Set `EXECUTOR_BROWSE_BIN` to the packaged executable and run the managed tests below
+2. Set `EXECUTOR_BROWSE_BIN` to the packaged executable and run the managed and shared tests below
    with `BROWSER_PARTITION_PROXIES=1`. The cross-site test closes one profile, verifies
    its encrypted checkpoint, interrupts the browser while a sibling is open and restores
    the first profile's cookie, local storage, key and blob.
@@ -502,7 +503,9 @@ another browser if all eight IDs are used and an existing tab still needs the ol
 Reopening an account uses the existing partition until that browser exits.
 
 Closing a profile while another is open checkpoints cookies, local storage and the
-default first-party IndexedDB buckets of allowed origins. Browse snapshots each bucket
+default first-party IndexedDB buckets of the exact origins an app allows. Storage under
+wildcard hosts or sites visited during sign-in, apart from cookies, is saved once the
+last tab closes. Browse snapshots each bucket
 on its own storage sequence and rejects a busy bucket. Interim checkpoints retain
 previously saved File System and WebStorage files. Changes to those files are durable
 only after the last tab in that browser closes. A clean shutdown captures all native
@@ -513,10 +516,10 @@ files. Chromium releases the partitions together on exit.
 With `EXECUTOR_BROWSE_BIN` set, run from the repository root.
 
 ```sh
-bunx --no-install vitest run --config playground/browser-session/vitest.config.ts core.test.ts managed.test.ts
+bunx --no-install vitest run --config playground/browser-session/vitest.config.ts core.test.ts managed.test.ts shared.test.ts
 ```
 
-The managed tests need access to example.com and, in shared mode, example.org.
+The managed and shared tests need access to example.com, example.net and example.org.
 They use temporary state to check access, interaction,
 encrypted restart recovery and profile isolation. An intercepted HTTPS fixture exercises
 native WebMCP, network metadata, cookie-authenticated JSON, UI controls and file transfers.

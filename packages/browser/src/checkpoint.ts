@@ -5,6 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { Schema } from "effect";
 import type { Page } from "playwright";
 import type { PartitionDriver } from "./partitions.ts";
+import { wildcardOrigin } from "./policy.ts";
 import { captureFiles, type State } from "./state.ts";
 
 const Bucket = Schema.Struct({
@@ -51,7 +52,7 @@ export const checkpoint = async (
   const directories = new Map<string, string>();
   const pending = new Set<string>();
   try {
-    for (const origin of sites) {
+    for (const origin of sites.filter((site) => !wildcardOrigin(site))) {
       const page = await driver.page(contextId);
       try {
         await offline(page, origin);
