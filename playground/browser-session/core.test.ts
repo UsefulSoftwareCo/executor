@@ -572,7 +572,7 @@ it.effect("restores the browser cache from hosted storage after the container di
       await first.saveCache(id, files);
       await first.settled();
       expect([...objects.keys()].sort()).toEqual(["org/" + id, "org/" + id + ".cache"]);
-      const stored = Buffer.from(objects.get("org/" + id + ".cache")?.bytes ?? []);
+      const stored = Buffer.from(objects.get("org/" + id + ".cache")?.bytes ?? new ArrayBuffer(0));
       expect(stored.includes("compiled")).toBe(false);
       expect(stored.length).toBeLessThan(1000);
 

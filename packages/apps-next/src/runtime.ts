@@ -25,7 +25,8 @@
  * stand-in services that record what the app registers (scheduled jobs,
  * workflows) and refuse any I/O.
  */
-import { forget } from "./internal/secrets.ts";
+import { installRedirectGuard } from "./internal/redirect-guard.ts";
+import { forget, heldSecrets } from "./internal/secrets.ts";
 import { RpcTarget, WorkerEntrypoint } from "cloudflare:workers";
 import {
   Cause,
@@ -1631,6 +1632,7 @@ export const makeEntrypoint = (
   build: AppBuild,
   options: RuntimeOptions = {},
 ): EntrypointClass => {
+  installRedirectGuard(heldSecrets);
   const settings: Settings_ = {
     appLayer,
     build,

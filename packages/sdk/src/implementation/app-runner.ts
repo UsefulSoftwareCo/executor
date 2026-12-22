@@ -52,8 +52,8 @@ import {
   type CachePrefetchHint,
 } from "../contracts/cache-prefetch.ts";
 import { appFacetBridge, appNetworkModuleName, appRpcBridge } from "./worker-bridge.ts";
-import { appNetworkModule, outboundGroupHeader } from "./app-network.ts";
-import { sealAccounts, unsealedAccounts } from "./credential-handles.ts";
+import { appNetworkModule, outboundGroupHeader, plainCredentialsHeader } from "./app-network.ts";
+import { plainCredentials, sealAccounts, unsealedAccounts } from "./credential-handles.ts";
 import { AppRpcEntrypoint, AppRpcInvocation } from "./worker-elicitation.ts";
 import { invocationWorkflow } from "./worker-workflow-rpc.ts";
 import { type AppWorkerResidency, namedWorker } from "./app-worker-residency.ts";
@@ -790,6 +790,14 @@ export const makeAppRunner = (host: AppRunnerHost) => {
         const accountsFor = (resolved: HostAccounts) =>
           bundleAccounts(protocol, invocation.app, host.credentialKey, resolved);
         const accounts = yield* accountsFor(invocation.accounts);
+        const plain = plainCredentials(invocation.accounts, protocol.sealedCredentials);
+        const sent = {
+          ...invocation,
+          headers: {
+            ...invocation.headers,
+            ...(plain.length > 0 && { [plainCredentialsHeader]: JSON.stringify(plain) }),
+          },
+        };
         const body = protocol.invocation({
           command: invocation.command,
           accounts,
@@ -819,7 +827,7 @@ export const makeAppRunner = (host: AppRunnerHost) => {
               }
               return yield* facet(
                 data,
-                invocation,
+                sent,
                 identity,
                 capabilities,
                 protocol,
@@ -879,9 +887,7 @@ export const makeAppRunner = (host: AppRunnerHost) => {
         if (group !== undefined && host.outboundGroup !== undefined)
           yield* host.outboundGroup(group);
         const grouped =
-          group === undefined
-            ? invocation.headers
-            : { ...invocation.headers, [outboundGroupHeader]: group };
+          group === undefined ? sent.headers : { ...sent.headers, [outboundGroupHeader]: group };
         const reply = yield* start(name, load, {
           body,
           headers: grouped,

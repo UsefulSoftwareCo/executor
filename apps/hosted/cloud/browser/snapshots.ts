@@ -52,7 +52,7 @@ export async function snapshotRequest(
     request.body,
     expected && !cache
       ? { onlyIf: expected === "absent" ? { etagDoesNotMatch: "*" } : { etagMatches: expected } }
-      : {},
+      : undefined,
   );
   if (result && (await erased())) {
     await bucket.delete(key);

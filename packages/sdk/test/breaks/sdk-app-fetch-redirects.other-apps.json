@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Dropping a handle breaks an app whose service redirects between two hosts its provider declares."
+}

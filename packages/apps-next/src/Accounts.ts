@@ -42,10 +42,16 @@ import type {
   HostCapabilities,
 } from "./contract.ts";
 import { Host, HostInvocation } from "./internal/host.ts";
+import {
+  containsAny,
+  crossesWithHeader,
+  redirectTarget,
+  refusal,
+  sameOrigin,
+} from "./internal/redirect-guard.ts";
 import { remember } from "./internal/secrets.ts";
 import type { Check, Identity, Many, Provider } from "./Provider.ts";
 import * as Session from "./Session.ts";
-import { canParseUrl } from "./internal/url.ts";
 
 /**
  * The owner has not linked this account to the app. `url` is the page where
@@ -277,6 +283,19 @@ const redacted = (credential: AccountCredential): Credential => ({
 const declaredHosts = (name: string): ReadonlyArray<string> =>
   declarations.find((declaration) => declaration.name === name)?.provider.hosts ?? [];
 
+const secretsOf = (name: string, value: AccountCredential): ReadonlyArray<string> => {
+  const method = declarations.find((declaration) => declaration.name === name)?.provider.auth[
+    value.method
+  ];
+  const plain: unknown = method?.plain;
+  return [
+    value.token,
+    ...Object.entries(value.fields).flatMap(([field, text]) =>
+      Array.isArray(plain) && plain.includes(field) ? [] : [text],
+    ),
+  ];
+};
+
 const hostMatches = (pattern: string, url: URL) => {
   const separator = pattern.lastIndexOf(":");
   const [host, port] =
@@ -297,7 +316,6 @@ const onDeclaredHost = (name: string, url: URL) =>
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const MAX_REDIRECTS = 20;
-const CROSS_ORIGIN_DROPPED = ["authorization", "cookie", "proxy-authorization"] as const;
 
 const manualRedirects = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.flatMap(Effect.serviceOption(FetchHttpClient.RequestInit), (init) =>
@@ -328,8 +346,10 @@ const makeAccount = (
   Effect.gen(function* () {
     const base = yield* Effect.service(HttpClient.HttpClient);
     const held = yield* Ref.make<HeldCredential | undefined>(undefined);
+    let secrets: ReadonlyArray<string> = [];
     const kept = (value: AccountCredential) => {
-      remember(ref.name, ref.owner, [value.token, ...Object.values(value.fields)]);
+      secrets = secretsOf(ref.name, value);
+      remember(ref.name, ref.owner, [value.token, ...Object.values(value.fields)], secrets);
       return redacted(value);
     };
     const resolve = Effect.gen(function* () {
@@ -401,21 +421,31 @@ const makeAccount = (
             base.execute(carried ? HttpClientRequest.bearerToken(current, token) : current),
           );
           const location = response.headers["location"];
-          if (
-            !REDIRECT_STATUSES.has(response.status) ||
-            location === undefined ||
-            !canParseUrl(location, url)
-          )
+          if (!REDIRECT_STATUSES.has(response.status) || location === undefined)
             return { response, carried };
-          const next = new URL(location, url);
+          const next = redirectTarget(location, url);
+          if (next === undefined) return { response, carried };
+          if (!sameOrigin(new URL(origin), next) && containsAny(location, secrets))
+            return yield* Effect.fail(
+              new AccountUnavailable({
+                account: ref.name,
+                message: refusal(next, secrets, url),
+              }),
+            );
           const asGet =
             response.status === 303 ||
             ((response.status === 301 || response.status === 302) && current.method === "POST");
           if (!asGet && current.body._tag !== "Empty") return { response, carried };
           current = HttpClientRequest.setUrl(current, next.href);
           if (next.origin !== url.origin)
-            for (const name of CROSS_ORIGIN_DROPPED)
-              current = HttpClientRequest.removeHeader(current, name);
+            for (const [name, value] of Object.entries(current.headers))
+              if (
+                name === "authorization" ||
+                name === "cookie" ||
+                name === "proxy-authorization" ||
+                (!sameOrigin(url, next) && !crossesWithHeader(name, value, secrets))
+              )
+                current = HttpClientRequest.removeHeader(current, name);
           if (asGet)
             current = HttpClientRequest.setBody(
               HttpClientRequest.setMethod(current, current.method === "HEAD" ? "HEAD" : "GET"),
