@@ -1553,7 +1553,6 @@ const exerciseWatchers = async () => {
     const initial = await receive();
     expect(initial.batch.gap).toBe(true);
     initial.response.writeHead(204).end();
-    const notify = trigger;
     for (const [account, expected] of [
       ["acc_b", null],
       ["acc_c", null],
@@ -1581,13 +1580,14 @@ const exerciseWatchers = async () => {
       });
     }
     await subscribe();
-    await notify();
+    const pause = await pool.invoke(grant, "browser_open_tab", { ...scope, url: grant.url });
+    await pool.invoke(grant, "browser_close_tab", { ...scope, tabId: pause.tabId });
     const opening = await receive();
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    const notify = trigger;
     await notify();
     opening.response.writeHead(204).end();
     const failed = await receive();
-    expect([...new Set(failed.batch.events.map((event) => event.source))].sort()).toEqual([
+    expect(failed.batch.events.map((event) => event.source).sort()).toEqual([
       "dom",
       "notification",
       "response",
