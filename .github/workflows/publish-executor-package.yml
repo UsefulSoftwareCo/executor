@@ -32,10 +32,21 @@ env:
   EXECUTOR_DISABLE_INTEGRATIONS_FETCH: "1"
 
 jobs:
+  # The image is built, tested and tagged first: npm versions cannot be reused,
+  # so nothing reaches npm unless the self-host image published.
+  selfhost-image:
+    uses: ./.github/workflows/publish-selfhost-docker.yml
+    permissions:
+      contents: read
+      packages: write
+    secrets: inherit
+    with:
+      tag: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+
   publish:
+    needs: selfhost-image
     runs-on: ubuntu-latest
     permissions:
-      actions: write
       contents: write
       id-token: write
 
@@ -58,7 +69,7 @@ jobs:
 
       - name: Checkout release tag
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_PAT || github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           auth_remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git fetch --force --tags "$auth_remote" "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
@@ -95,24 +106,9 @@ jobs:
           export GITHUB_REF="refs/tags/$RELEASE_TAG"
           bun run --cwd apps/cli src/release.ts --stage-only --skip-build
 
-      # Desktop needs only the tag and the draft release staged above — it
-      # compiles its own sidecar from the tag's source. Triggering it before
-      # the npm publishes overlaps its build with them; its release job waits
-      # for THIS run (by the id passed here) to succeed before promoting the
-      # release, so a failed npm publish still leaves the release in draft.
-      - name: Trigger desktop build
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run publish-desktop.yml -f tag="$RELEASE_TAG" -f executor_run_id="$GITHUB_RUN_ID"
-
       - name: Publish executor to npm
         run: |
           export GITHUB_REF_TYPE=tag
           export GITHUB_REF_NAME="$RELEASE_TAG"
           export GITHUB_REF="refs/tags/$RELEASE_TAG"
           bun run --cwd apps/cli src/release.ts --publish-only
-
-      - name: Trigger self-host Docker publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run publish-selfhost-docker.yml -f tag="$RELEASE_TAG"
