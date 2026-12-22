@@ -132,9 +132,10 @@ const route = async (request: Request, env: Environment, storageOwner?: string) 
     );
   }
   if (!token && url.pathname !== "/viewer") return refused();
-  const match = /^\/state\/([a-zA-Z0-9_-]{1,128})\/([a-f0-9]{64})(?:\.([a-f0-9]{64}))?$/u.exec(
-    url.pathname,
-  );
+  const match =
+    /^\/state\/([a-zA-Z0-9_-]{1,128})\/([a-f0-9]{64})(?:\.([a-f0-9]{64}))?(\.cache)?$/u.exec(
+      url.pathname,
+    );
   if (match) {
     const org = match[1];
     if (
@@ -145,7 +146,7 @@ const route = async (request: Request, env: Environment, storageOwner?: string) 
     )
       return refused();
     if (!match[2]) return refused();
-    return snapshotRequest(env.SNAPSHOTS, request, org, match[2], match[3]);
+    return snapshotRequest(env.SNAPSHOTS, request, org, match[2], match[3], !!match[4]);
   }
   if (
     (url.pathname !== "/mcp" && url.pathname !== "/viewer") ||

@@ -27,8 +27,9 @@ export async function snapshotRequest(
   org: string,
   scope: string,
   policy?: string,
+  cache = false,
 ) {
-  const key = org + "/" + scope + (policy ? "." + policy : "");
+  const key = org + "/" + scope + (policy ? "." + policy : "") + (cache ? ".cache" : "");
   const erased = async () =>
     (await bucket.head("!erased/" + org)) !== null ||
     (await bucket.head("!erased/" + org + "/" + scope)) !== null;
@@ -45,10 +46,14 @@ export async function snapshotRequest(
   const size = Number(request.headers.get("content-length"));
   if (!Number.isSafeInteger(size) || size < 28 || size > 64 * 1024 * 1024) return refused(413);
   const expected = request.headers.get("x-snapshot-version");
-  if (!expected) return refused(428);
-  const result = await bucket.put(key, request.body, {
-    onlyIf: expected === "absent" ? { etagDoesNotMatch: "*" } : { etagMatches: expected },
-  });
+  if (!expected && !cache) return refused(428);
+  const result = await bucket.put(
+    key,
+    request.body,
+    expected && !cache
+      ? { onlyIf: expected === "absent" ? { etagDoesNotMatch: "*" } : { etagMatches: expected } }
+      : {},
+  );
   if (result && (await erased())) {
     await bucket.delete(key);
     return refused(410);

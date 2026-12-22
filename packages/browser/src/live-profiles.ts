@@ -256,7 +256,7 @@ export const liveProfiles = (
       const results = await Promise.allSettled(
         [...active].map(([key, profile]) => retire(key, profile, true)),
       );
-      await runtime.close();
+      await runtime.close().finally(store.settled);
       if (results.some((result) => result.status === "rejected"))
         throw new Error("Browser drain failed");
     },

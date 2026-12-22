@@ -191,7 +191,10 @@ account for operations that need the browser.
    response as `{ status, json }`. Match the exact `path` and put the record ID
    in `fields`, such as `{ channel: id, cursor: null }`, where `null` means
    absent. Set `origin` if the site's API is on another permitted origin.
-   Never patch `fetch` or `XMLHttpRequest`. This still depends on the UI.
+   Never patch `fetch` or `XMLHttpRequest`. On a page that just opened, pass
+   `() => page.goto(url)` for the record's address and return what the site
+   receives. Sites often get data long before they draw it. Fall back to the
+   interface when the response is incomplete.
 5. Read the rendered page or use fixed actions. Wait for the expected
    record or state change. A virtual list may render only a few rows.
 

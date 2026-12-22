@@ -960,10 +960,11 @@ const exerciseHttpCache = async () => {
   const profileRoot = await mkdtemp(join(tmpdir(), "executor-http-cache-"));
   const root = join(profileRoot, "state");
   const options = { profileRoot, executablePath, maxContexts: 1 };
-  const store = snapshots(root, randomBytes(32).toString("hex"));
+  const secret = randomBytes(32).toString("hex");
+  const store = snapshots(root, secret);
   const key = digest("account") + "." + digest("policy");
   const site = "https://www.iana.org";
-  const visit = async (save: boolean) => {
+  const visit = async (save: boolean, store: ReturnType<typeof snapshots>) => {
     const runtime = createRuntime(options);
     try {
       await runtime.open(key, [site], store);
@@ -990,13 +991,33 @@ const exerciseHttpCache = async () => {
   try {
     const downloaded = { stylesheet: false, script: false, refused: true };
     const reused = { stylesheet: true, script: true, refused: true };
-    expect(await visit(false)).toEqual(downloaded);
+    expect(await visit(false, store)).toEqual(downloaded);
     expect(await store.load(key)).toBeUndefined();
     const saved = join(root, key + ".cache");
+    const uploaded = new Map<string, Uint8Array<ArrayBuffer>>();
+    const container = (name: string) =>
+      snapshots(join(profileRoot, name), secret, {
+        url: "https://storage.invalid/state/org",
+        secret: "secret",
+        send: async (request) => {
+          const { pathname } = new URL(request.url);
+          if (request.method === "PUT") uploaded.set(pathname, await request.bytes());
+          const body = uploaded.get(pathname);
+          return new Response(request.method === "PUT" ? null : body, {
+            status: body ? 200 : 404,
+            headers: { "x-snapshot-version": "v1" },
+          });
+        },
+      });
+    const stopped = container("stopped");
+    expect(await visit(true, stopped)).toEqual(downloaded);
+    await stopped.settled();
+    expect([...uploaded.keys()].filter((path) => path.endsWith(".cache"))).toHaveLength(1);
+    expect(await visit(true, container("replacement"))).toEqual(reused);
     expect((await readFile(saved)).includes("iana.org")).toBe(false);
-    expect(await visit(true)).toEqual(reused);
+    expect(await visit(true, store)).toEqual(reused);
     await writeFile(saved, "damaged");
-    expect(await visit(true)).toEqual(downloaded);
+    expect(await visit(true, store)).toEqual(downloaded);
     await store.erase(digest("account"));
     expect(await readdir(root)).toEqual([".erased-" + digest("account")]);
   } finally {

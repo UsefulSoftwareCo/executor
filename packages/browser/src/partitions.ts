@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { BrowserContext, Page } from "playwright";
 import { Schema } from "effect";
+import type { CacheFiles } from "./cache-files.ts";
 import { digest, restoreCache, restoreFiles, type State } from "./state.ts";
 
 const Features = Schema.Struct({ features: Schema.Array(Schema.String) });
@@ -31,7 +32,6 @@ const Cookies = Schema.Struct({
   ),
 });
 
-type CacheFiles = NonNullable<State["nativeFiles"]>;
 const tabReadyMs = 15_000;
 const windowsByPage = new WeakMap<Page, () => Promise<void>>();
 export const focusWindow = (page: Page) => windowsByPage.get(page)?.() ?? page.bringToFront();

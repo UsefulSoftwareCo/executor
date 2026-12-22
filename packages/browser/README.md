@@ -164,6 +164,11 @@ host permits, such as `https://*.example.com`. Only fetch and XHR responses that
 page's own scripts could read are returned, up to 512 KiB of JSON. It waits
 15 seconds by default and up to 60 seconds with `timeoutMs`.
 
+A site often receives its data long before it draws it. On a page that just opened,
+use `() => page.goto(url)` as the trigger instead of waiting for the interface. To
+collect several responses from one load, start the next wait inside the previous
+wait's trigger, because calls on a page run one at a time.
+
 Use `webmcpRouter(browser, tools)` for an explicit mapping of local tool keys
 to reviewed site names, descriptions, input and output schemas. It requires approval
 for every call. Site descriptions never become app instructions automatically.
@@ -439,8 +444,13 @@ external effect. A successful handler alone cannot prove a site committed a chan
 Executor also keeps each profile's HTTP and compiled-script cache between browser
 restarts, so a cold start does not download the site's assets again. The cache is
 encrypted like the snapshot, holds up to 64 MiB and is erased with the profile. A
-missing or damaged cache only makes the next start slower. It stays on the machine
-that runs the browser, so a new Cloud container starts without one.
+missing or damaged cache only makes the next start slower. Local and
+self-host keep it beside the snapshot.
+
+A Cloud container loses its disk whenever it stops, so Cloud also uploads the cache
+to R2 as `<snapshot>.cache` after it saves the profile. A new container downloads it
+while the browser starts and continues without it after five seconds. A failed upload
+or download never fails a call or a save.
 
 Cloud stages encrypted state on the container filesystem before uploading it.
 It retries the same conditional write up to twice and checks the ciphertext on

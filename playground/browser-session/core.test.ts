@@ -507,6 +507,100 @@ it.effect("erases every policy of one account and fences late saves across store
   }),
 );
 
+const memoryBucket = () => {
+  const objects = new Map<string, { bytes: ArrayBuffer; etag: string }>();
+  let writes = 0;
+  const bucket: SnapshotBucket = {
+    head: async (key) => objects.get(key) ?? null,
+    get: async (key) => {
+      const found = objects.get(key);
+      const body = found && new Response(found.bytes).body;
+      return found && body ? { body, etag: found.etag } : null;
+    },
+    put: async (key, body, options) => {
+      const bytes = await new Response(body).arrayBuffer();
+      const current = objects.get(key)?.etag;
+      const only = options?.onlyIf;
+      if (only && ("etagMatches" in only ? only.etagMatches !== current : current)) return null;
+      const etag = "v" + ++writes;
+      objects.set(key, { bytes, etag });
+      return { etag };
+    },
+    delete: async (keys) => {
+      for (const key of [keys].flat()) objects.delete(key);
+    },
+    list: async ({ prefix, limit }) => ({
+      objects: [...objects.keys()]
+        .filter((key) => key.startsWith(prefix))
+        .slice(0, limit)
+        .map((key) => ({ key })),
+    }),
+  };
+  return { objects, bucket };
+};
+
+it.effect("restores the browser cache from hosted storage after the container disk is wiped", () =>
+  Effect.promise(async () => {
+    const dir = await mkdtemp(join(tmpdir(), "browser-cache-"));
+    const master = randomBytes(32).toString("hex");
+    const account = digest("acc_first");
+    const id = account + "." + digest("site");
+    const { objects, bucket } = memoryBucket();
+    let available = true;
+    const container = (name: string) =>
+      snapshots(join(dir, name), master, {
+        url: "https://storage.invalid/state/org",
+        secret: "secret",
+        send: async (request) => {
+          const cache = request.url.endsWith(".cache");
+          if (cache && !available) throw new Error("Offline");
+          const [scope = "", policy] = new URL(request.url).pathname.split("/").pop()!.split(".");
+          return snapshotRequest(bucket, request, "org", scope, policy, cache);
+        },
+      });
+    const files = [
+      { path: "Cache/Cache_Data/index", data: Buffer.from([0, 255, 128]) },
+      { path: "Code Cache/js/empty", data: Buffer.alloc(0) },
+      { path: "Code Cache/js/script", data: Buffer.from("compiled".repeat(1000)) },
+    ];
+    const state = { cookies: [], origins: [] };
+    try {
+      const first = container("first");
+      expect(await first.loadCache(id)).toEqual([]);
+      await first.save(id, state);
+      await first.saveCache(id, files.slice(0, 1));
+      await first.saveCache(id, files);
+      await first.settled();
+      expect([...objects.keys()].sort()).toEqual(["org/" + id, "org/" + id + ".cache"]);
+      const stored = Buffer.from(objects.get("org/" + id + ".cache")?.bytes ?? []);
+      expect(stored.includes("compiled")).toBe(false);
+      expect(stored.length).toBeLessThan(1000);
+
+      const second = container("second");
+      expect(await second.load(id)).toEqual(state);
+      expect(await second.loadCache(id)).toEqual(files);
+      available = false;
+      expect(await container("offline").loadCache(id)).toEqual([]);
+      await second.saveCache(id, files);
+      await second.save(id, state);
+      await second.settled();
+      expect(await second.loadCache(id)).toEqual(files);
+      available = true;
+
+      const swapped = account + "." + digest("other");
+      objects.set("org/" + swapped + ".cache", objects.get("org/" + id + ".cache")!);
+      expect(await container("swapped").loadCache(swapped)).toEqual([]);
+
+      await eraseSnapshots(bucket, "org", account);
+      await second.saveCache(id, files);
+      await second.settled();
+      expect([...objects.keys()].filter((key) => key.startsWith("org/"))).toEqual([]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }),
+);
+
 it.effect("fences a hosted upload that finishes after the deletion sweep", () =>
   Effect.promise(async () => {
     const account = digest("acc_first");
