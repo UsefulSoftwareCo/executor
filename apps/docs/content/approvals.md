@@ -20,7 +20,7 @@ Per-user schedules (`userCron` or `userInterval`) default to **Skip approvals**,
 - **Local:** open **Approvals** in the sidebar (`/approvals`) in a paired browser. Pending runs list the app name, run name, and `"Expires <time>"`. Click **Review** to open `/approvals/<runId>`, inspect the tool name and saved arguments under **Review tool request**, and click **Approve**, **Decline**, or **Cancel**. Click **Back to approvals** when finished.
 - **Cloud and Self-host:** open **Approvals** in your organization sidebar (`/org/<slug>/approvals`). Click **Review** on any pending run (`/org/<slug>/approvals/<runId>`), review the saved arguments, and click **Approve**, **Decline**, or **Cancel**.
 
-When no runs are waiting, the page shows **No approvals waiting** (`"Scheduled runs that need your review will appear here."`).
+When no runs are waiting, the page shows **No approvals waiting** (`"Scheduled runs that need your review will appear here."`). Requests from MCP clients never appear on this page, even while **Activity** shows them as **Needs approval**: answer them in the client, or through the `approvalUrl` the agent shows.
 
 ### Browser approvals and input forms for MCP clients
 

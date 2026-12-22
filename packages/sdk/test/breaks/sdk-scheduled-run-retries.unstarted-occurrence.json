@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a run is not recorded as started before its tool is called, a runner that stops during the call makes the same occurrence due again and repeats work the tool already did."
+}

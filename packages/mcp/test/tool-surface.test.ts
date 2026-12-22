@@ -1449,6 +1449,62 @@ tests(declarations, {
       }),
     { runs: 10 },
   ),
+  "resume-listing-fits-every-mode": property(
+    {
+      offset: Offset,
+      family: Family,
+      sent: Schema.Literals(["accept", "decline", "cancel"]),
+      approved: Schema.Boolean,
+    },
+    ({ offset, family, sent, approved }) =>
+      Effect.gen(function* () {
+        const { connect, approvals } = yield* server;
+        const grant = makeApps([1], offset, 1);
+        const target = grant[0];
+        const tool = target?.tools[0];
+        if (target === undefined || tool === undefined) return;
+        const args = {
+          calls: { path: `tools.${target.slug}.${tool.name}`, input: { query: "a" } },
+        };
+        const open = (elicit: ElicitationMode) =>
+          connect(grant, "legacy", family, "2025-06-18", { elicit });
+        for (const elicit of ["automatic", "model", "browser"] as const) {
+          const listed = (yield* (yield* open(elicit)).tools).find(({ name }) => name === "resume");
+          expect(record(listed?.raw["inputSchema"])["required"]).toEqual(["requestId"]);
+        }
+
+        const browser = yield* open("browser");
+        const linked = (yield* browser.call("call", args)).structured;
+        const requestId = text(linked["requestId"]);
+        expect(text(linked["next"])).toContain("{action: 'cancel'}");
+        const [decided] = yield* Effect.all(
+          [
+            browser.call("resume", { requestId, response: { action: sent } }),
+            approvals.answer(
+              "test",
+              { sessionId: browser.session, requestId: requestId as never },
+              { action: approved ? "accept" : "decline" },
+            ),
+          ],
+          { concurrency: "unbounded" },
+        );
+        expect(decided.structured["status"]).toBe("completed");
+        expect(record(record(decided.structured["execution"])["value"])["ok"]).toBe(approved);
+
+        const model = yield* open("model");
+        const asked = text((yield* model.call("call", args)).structured["requestId"]);
+        const refused = yield* model.call("resume", { requestId: asked });
+        expect(refused.result["isError"]).toBe(true);
+        expect(JSON.stringify(refused.result["content"])).toContain("resume needs response");
+        const resumed = yield* model.call("resume", {
+          requestId: asked,
+          response: { action: "accept" },
+        });
+        expect(resumed.structured["status"]).toBe("completed");
+        expect(record(record(resumed.structured["execution"])["value"])["ok"]).toBe(true);
+      }),
+    { runs: 6 },
+  ),
   "surface-follows-grant": property(
     {
       counts: ToolCounts(2, 12),

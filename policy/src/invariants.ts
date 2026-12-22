@@ -361,6 +361,22 @@ export const invariants = {
       "@executor-js/app-cache/contracts",
     ],
   },
+  "scheduled-occurrence-retried-only-before-start": {
+    file: "packages/sdk/test/scheduled-run-retries.test.ts",
+    rule: "When a runner stops, by crash or shutdown, before it called a scheduled run's tool, the run ends as RunnerStoppedBeforeStart and the same occurrence is due again, once, unless the schedule changed meanwhile. Once the tool was called the occurrence is never due again. A runner whose run was recovered calls nothing.",
+    whyNoSurface:
+      "A request cannot stop a host between claiming a run and calling its tool, or start a second runner while the first is still held there. The test holds a runner at each point.",
+    imports: [
+      "../src/contracts/app-slug.ts",
+      "../src/contracts/schedules.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/database.ts",
+      "../src/implementation/host-crypto.ts",
+      "../src/implementation/schedules.ts",
+      "../src/implementation/storage.ts",
+      "fumadb-effect/pglite",
+    ],
+  },
   "webhook-source-reads-only-live-subscriptions": {
     file: "packages/sdk/test/managed-webhooks.test.ts",
     rule: "Reconciling one account's webhook source reads only the subscriptions Executor set up for that app and account whose status is not stopped, in id order, whatever other subscriptions the app keeps.",
@@ -2168,6 +2184,13 @@ export const invariants = {
     rule: "A per-app router operation or all-tools direct tool that needs approval follows the connection's approval mode exactly as the generic call tool does: automatic mode treats the client's call as the approval and completes it at once, browser mode returns approval-required with the approval link for that session and request and completes on resume once the link is answered, and native mode treats the client's call as the approval and asks the client for a tool's input through one elicitation request on the call's own stream, completing when it accepts.",
     whyNoSurface:
       "The shipped hosts have no apps whose tools need approval to route a router or direct tool call to, and journeys cannot answer a native elicitation mid-call.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-resume-listing-fits-every-mode": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "The resume tool lists only requestId as required in the automatic, model and browser approval modes, so a client that keeps one mode's listing can resume in another. In browser mode a response sent with resume never answers the request: it stays pending until its approval link is answered, and that answer decides it. In model mode a resume without a response fails with what to pass and leaves the request waiting for one.",
+    whyNoSurface:
+      "Real clients read the listing again when they connect, and a journey's client cannot keep the listing of another approval mode.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
   },
   "mcp-tool-surface-reads-bounded": {

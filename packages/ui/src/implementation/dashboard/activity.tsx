@@ -1312,7 +1312,13 @@ function Narrow({
   );
 }
 
-function Approval({ approval }: { readonly approval: NonNullable<ToolCall["approval"]> }) {
+function Approval({
+  approval,
+  fromMcpClient,
+}: {
+  readonly approval: NonNullable<ToolCall["approval"]>;
+  readonly fromMcpClient: boolean;
+}) {
   const by = approval.decidedBy === null ? undefined : personName(approval.decidedBy);
   const at = approval.decidedAt ?? approval.expiresAt;
   switch (approval.decision) {
@@ -1323,6 +1329,11 @@ function Approval({ approval }: { readonly approval: NonNullable<ToolCall["appro
           <span className="block text-xs text-muted-foreground">
             Expires <LocalTime value={approval.expiresAt} options={shortMoment} />
           </span>
+          {fromMcpClient && (
+            <span className="block text-xs text-muted-foreground">
+              Answer it where the agent is working, or on the approval page it links to.
+            </span>
+          )}
         </>
       );
     case "approved":
@@ -1442,7 +1453,13 @@ function CallDetail({
         </Field>
         {call.approval !== null && (
           <Field label="Approval">
-            <Approval approval={call.approval} />
+            <Approval
+              approval={call.approval}
+              fromMcpClient={
+                call.source.kind === "agent" ||
+                (call.source.kind === "api-key" && call.session !== null)
+              }
+            />
           </Field>
         )}
         {reason !== undefined && (

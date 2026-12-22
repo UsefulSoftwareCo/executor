@@ -645,13 +645,37 @@ export const mcpChallenge = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest;
   const address = requestedMcpAddress(new URL(request.url, auth.origin));
   if (address === undefined) return invalidAddress;
-  return HttpServerResponse.empty({
-    status: 401,
-    headers: {
-      "www-authenticate": `Bearer resource_metadata="${mcpResourceMetadataUrl(requestResourceOrigin(auth.resourceOrigins.mcp, request.headers.host), address)}", scope="mcp offline_access"`,
-    },
-  });
+  const headers = {
+    "www-authenticate": `Bearer resource_metadata="${mcpResourceMetadataUrl(requestResourceOrigin(auth.resourceOrigins.mcp, request.headers.host), address)}", scope="mcp offline_access"`,
+  };
+  return openedInBrowser(request)
+    ? HttpServerResponse.text(browserVisitPage(auth.origin), {
+        status: 401,
+        contentType: "text/html; charset=utf-8",
+        headers: {
+          ...headers,
+          "content-security-policy":
+            "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+        },
+      })
+    : HttpServerResponse.empty({ status: 401, headers });
 });
+
+const openedInBrowser = (request: HttpServerRequest.HttpServerRequest) =>
+  request.method === "GET" &&
+  request.headers.authorization === undefined &&
+  (request.headers.accept ?? "").includes("text/html");
+
+const browserVisitPage = (origin: string) => `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="robots" content="noindex"><title>Executor MCP address</title></head>
+<body style="font-family: system-ui, sans-serif; max-width: 32rem; margin: 4rem auto; padding: 0 1rem; line-height: 1.5">
+<h1 style="font-size: 1.25rem">This address is for AI assistants</h1>
+<p>Add it to an assistant such as Claude or ChatGPT to connect Executor. It does not open in a browser.</p>
+<p>To sign in, manage your apps or see how to connect an assistant, <a href="${origin}">open Executor</a>.</p>
+</body>
+</html>
+`;
 
 const invalidAddress = HttpServerResponse.jsonUnsafe(
   { error: "Unsupported elicitation_mode, connection or tool_mode." },
