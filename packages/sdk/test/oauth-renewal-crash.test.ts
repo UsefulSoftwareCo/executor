@@ -2,6 +2,7 @@ import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
 import { Effect, Schema } from "effect";
 import {
+  killDuringDirectFallback,
   renewSteadyTokens,
   renewThroughCrash,
   renewAfterRelayCut,
@@ -142,6 +143,17 @@ tests(declarations, {
           result: { status: "ready", access: "access-1", refresh: "refresh-1" },
           requests: ["refresh-0"],
           relayed: 0,
+        });
+      }),
+    { runs: 1 },
+  ),
+  "direct-fallback-is-not-marked-relayed": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        expect(yield* Effect.promise(killDuringDirectFallback)).toEqual({
+          result: { status: "ready", access: "steady", refresh: "refresh-0" },
+          requests: 2,
         });
       }),
     { runs: 1 },

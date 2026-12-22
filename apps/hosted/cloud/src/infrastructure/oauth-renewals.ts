@@ -47,7 +47,7 @@ export const oauthRenewals = Effect.gen(function* () {
       Effect.map((relays) => relays.get(relays.idFromName(id))),
     );
   return {
-    sends: false,
+    sends: true,
     reach: (id) => Effect.flatMap(relayOf(id), (relay) => Effect.tryPromise(() => relay.reach())),
     exchange: ({ id, key, request }) =>
       Effect.flatMap(relayOf(id), (relay) => Effect.tryPromise(() => relay.exchange(key, request))),

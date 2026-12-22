@@ -983,34 +983,19 @@ export const registrationGrantTypes = (server: { readonly grant_types_supported?
     ? ["authorization_code", "refresh_token"]
     : ["authorization_code"];
 
+export type RenewalRoute = "relay" | "direct" | "refused";
 export interface ProtocolRenewal {
   readonly id: string;
   readonly key: Uint8Array;
-  readonly reach: OAuthRenewals["reach"];
   readonly exchange: OAuthRenewals["exchange"];
-  readonly unresolved: boolean;
-  readonly sends: boolean;
+  readonly route: RenewalRoute;
   readonly dispatching: () => void;
   readonly answered: (answer: Omit<OAuthRenewalAnswer, "status" | "headers" | "body">) => void;
 }
 
-const reachLimit = "3 seconds";
-
-const relayReached = (renewal: ProtocolRenewal) =>
-  Effect.gen(function* () {
-    const reached = yield* renewal.reach(renewal.id).pipe(
-      Effect.timeout(reachLimit),
-      Effect.as(true),
-      Effect.orElseSucceed(() => false),
-    );
-    const route = reached ? "relay" : renewal.unresolved ? "refused" : "direct";
-    yield* Effect.annotateCurrentSpan("oauth.renewal.route", route);
-    if (route === "refused") return yield* new OAuthProtocolFailed({ reason: "request" });
-    return reached;
-  }).pipe(Effect.withSpan("oauth.renewal.reach"));
-
 const exchanged = (renewal: ProtocolRenewal, request: Request) =>
   Effect.gen(function* () {
+    if (renewal.route === "refused") return yield* new OAuthProtocolFailed({ reason: "request" });
     const headers = new Headers(request.headers);
     if (!headers.has("user-agent")) headers.set("user-agent", executorUserAgent);
     const body = yield* Effect.tryPromise(() => request.text());
@@ -1061,9 +1046,7 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
           });
           const request = HttpClientRequest.fromWeb(outgoing);
           const response =
-            renewal === undefined ||
-            !(renewal.sends || renewal.unresolved) ||
-            !(yield* relayReached(renewal))
+            renewal === undefined || renewal.route === "direct"
               ? yield* httpClient.execute(request)
               : HttpClientResponse.fromWeb(request, yield* exchanged(renewal, outgoing));
           yield* Effect.annotateCurrentSpan("http.response.status_code", response.status);

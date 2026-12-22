@@ -375,3 +375,17 @@ export const renewAfterRelayCut = (sends: boolean) =>
     state.fault = undefined;
     return { cut, away, sentMeanwhile, back: await run(false).result, requests };
   });
+
+export const killDuringDirectFallback = () =>
+  withRelay("steady", { lifetime: 0, padding: 0, settles: true }, async (harness) => {
+    const { state, run, requests } = harness;
+    state.passing = true;
+    state.fault = "unreachable";
+    state.holding = true;
+    const first = run(true);
+    first.result.catch(() => undefined);
+    await until(() => state.held !== undefined || first.child.exitCode !== null);
+    await kill(first.child);
+    state.holding = false;
+    return { result: await run(false).result, requests: requests.length };
+  });

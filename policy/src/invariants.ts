@@ -300,6 +300,13 @@ export const invariants = {
       "No surface shows which process sent a renewal. The test counts calls to the relay.",
     imports: ["../testing/renewal-relay.ts"],
   },
+  "oauth-renewal-direct-claim-is-ordinary": {
+    file: "packages/sdk/test/oauth-renewal-crash.test.ts",
+    rule: "Only a renewal handed to the relay is claimed as relayed. One sent directly because the relay is away takes an ordinary claim, so if its process dies the next one renews without the relay.",
+    whyNoSurface:
+      "No surface shows how a renewal was claimed or can take the relay away. The test does.",
+    imports: ["../testing/renewal-relay.ts"],
+  },
   "app-worker-idle-unload-ends-cleanly": {
     file: "packages/sdk/test/app-worker-retirement.test.ts",
     rule: "The app Worker stays loaded during a call. After five idle minutes its retirement RPC completes without a workerd error, and a call of the same name immediately loads a new Worker.",

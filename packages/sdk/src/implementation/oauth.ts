@@ -130,6 +130,7 @@ import {
   registrationGrantTypes,
   type OAuthClientKind,
   type OAuthProtocolFailed,
+  type RenewalRoute,
 } from "./oauth-protocol.ts";
 import { defaultLabel, lockedAccount, ownedAccount, resumeWaitingSources } from "./accounts.ts";
 import type { OAuthCallbackField, OAuthFailureDetail } from "./oauth-diagnostics.ts";
@@ -250,6 +251,7 @@ const renewalHeartbeat = 5_000;
 const renewalLease = 20_000;
 const unresolvedStatus = "ready_unresolved_";
 const relayedClaim = "refresh_relayed_";
+const reachLimit = "3 seconds";
 const rejectionRenewalInterval = 30_000;
 
 const heldClaims = new Set<string>();
@@ -676,10 +678,17 @@ export const makeOAuth = (
           Digest.sha256,
           new TextEncoder().encode(`executor oauth renewal key\n${state}`),
         ),
-        reach: renewals.reach,
         exchange: renewals.exchange,
+        route: "direct" as RenewalRoute,
+        relayed: renewals.sends || unresolved,
         unresolved,
-        sends: renewals.sends,
+        reached: renewals.reach(id).pipe(
+          Effect.timeout(reachLimit),
+          Effect.as(true),
+          Effect.orElseSucceed(() => false),
+          Effect.tap((reached) => Effect.annotateCurrentSpan("oauth.renewal.reached", reached)),
+          Effect.withSpan("oauth.renewal.reach"),
+        ),
         dispatching: () => {
           dispatched = true;
         },
@@ -2570,6 +2579,7 @@ export const makeOAuth = (
       const reconnect = (reason: ReconnectReason, cause?: OAuthFailureCause) =>
         reconnectRequired("oauth.resolve", account.id, reason, cause);
       let awaited = false;
+      let relay: { readonly id: string; readonly reached: boolean } | undefined;
       const readAhead = yield* GrantReadAhead;
       while (true) {
         const ahead =
@@ -2641,8 +2651,19 @@ export const makeOAuth = (
           row.status.startsWith(relayedClaim) || row.status.startsWith(unresolvedStatus),
         );
         if (renewal === undefined) return yield* reconnect("not_renewable");
-        const relayed =
-          renewal.kept !== undefined && (renewal.kept.sends || renewal.kept.unresolved);
+        if (renewal.kept?.relayed === true) {
+          if (relay?.id !== renewal.kept.id) {
+            relay = { id: renewal.kept.id, reached: yield* renewal.kept.reached };
+            continue;
+          }
+          renewal.kept.route = relay.reached
+            ? "relay"
+            : renewal.kept.unresolved
+              ? "refused"
+              : "direct";
+          yield* Effect.annotateCurrentSpan("oauth.renewal.route", renewal.kept.route);
+        }
+        const relayed = renewal.kept !== undefined && renewal.kept.route !== "direct";
         const claim = `${relayed ? relayedClaim : "refresh_"}${yield* nextId}`;
         const recorded: { claimedAt?: Date; lost?: "tokens" | OAuthFailureCause } = {};
         const settleKept = renewal.kept?.settle ?? Effect.void;

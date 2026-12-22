@@ -1,12 +1,14 @@
-diff --git a/packages/sdk/src/implementation/oauth-protocol.ts b/packages/sdk/src/implementation/oauth-protocol.ts
---- a/packages/sdk/src/implementation/oauth-protocol.ts
-+++ b/packages/sdk/src/implementation/oauth-protocol.ts
-@@ -1003,7 +1003,7 @@
-       Effect.as(true),
-       Effect.orElseSucceed(() => false),
-     );
--    const route = reached ? "relay" : renewal.unresolved ? "refused" : "direct";
-+    const route = reached ? "relay" : "direct";
-     yield* Effect.annotateCurrentSpan("oauth.renewal.route", route);
-     if (route === "refused") return yield* new OAuthProtocolFailed({ reason: "request" });
-     return reached;
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -2658,9 +2658,7 @@
+           }
+           renewal.kept.route = relay.reached
+             ? "relay"
+-            : renewal.kept.unresolved
+-              ? "refused"
+-              : "direct";
++            : "direct";
+           yield* Effect.annotateCurrentSpan("oauth.renewal.route", renewal.kept.route);
+         }
+         const relayed = renewal.kept !== undefined && renewal.kept.route !== "direct";

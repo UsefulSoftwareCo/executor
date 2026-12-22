@@ -35,5 +35,10 @@ export default {
       title: "with the relay off, a renewal goes straight to the service and never calls the relay",
       invariant: "oauth-renewal-relay-off-is-direct",
     },
+    "direct-fallback-is-not-marked-relayed": {
+      title:
+        "a process killed while renewing directly, with the relay away, leaves a grant the next process renews directly",
+      invariant: "oauth-renewal-direct-claim-is-ordinary",
+    },
   },
 } as const satisfies TestFile;
