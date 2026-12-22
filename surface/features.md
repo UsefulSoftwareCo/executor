@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 411
+- behaviors: 412
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -2534,6 +2534,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `renewal-host-failed` fails: When the host fails while renewing the CLI's sign-in, the command says the host failed rather than that the CLI is signed out.
 - behavior `renewal-host-failed` proof: Once the host answers again, the next command works without executor login.
 - behavior `renewal-host-failed` only on: `cli`
+- behavior `locked-store` works: On Linux, when the system credential store is locked and no unlock prompt can be shown, executor login finishes and says it saved the session to a file only that person can read.
+- behavior `locked-store` proof: The login exits 0 and the next command works. Signing out removes the file and says the locked store could not be checked.
+- behavior `locked-store` only on: `cli`
 - behavior `api-context` works: With a token, the context endpoint names the organization and role the token acts as.
 - behavior `api-context` proof: The CLI shows that organization after signing in.
 - behavior `api-context` only on: `cloud-api`, `self-host-api`

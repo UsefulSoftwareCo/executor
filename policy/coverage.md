@@ -10,7 +10,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | --------------- | --------- | ---- | ------------ | --------- | ------- |
 | `local`         | 18        | 1    | 12           | 1         | 4       |
 | `install`       | 15        | 0    | 2            | 0         | 13      |
-| `sign-in`       | 25        | 0    | 19           | 4         | 2       |
+| `sign-in`       | 26        | 0    | 19           | 5         | 2       |
 | `organizations` | 30        | 0    | 21           | 0         | 9       |
 | `profile`       | 21        | 0    | 14           | 0         | 7       |
 | `billing`       | 5         | 0    | 2            | 0         | 3       |
@@ -24,13 +24,13 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `connections`   | 21        | 0    | 16           | 0         | 5       |
 | `activity`      | 8         | 0    | 7            | 0         | 1       |
 | `desktop`       | 37        | 0    | 0            | 0         | 37      |
-| all             | 411       | 14   | 248          | 25        | 124     |
+| all             | 412       | 14   | 248          | 26        | 124     |
 
 ## Entrypoints
 
 | Scope            | Entrypoints | both | journey only | test only | neither |
 | ---------------- | ----------- | ---- | ------------ | --------- | ------- |
-| `cli`            | 45          | 6    | 38           | 0         | 1       |
+| `cli`            | 45          | 7    | 37           | 0         | 1       |
 | `http cloud`     | 266         | 145  | 35           | 6         | 80      |
 | `http local`     | 284         | 114  | 107          | 1         | 62      |
 | `http self-host` | 180         | 135  | 18           | 2         | 25      |
@@ -41,12 +41,14 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `web local`      | 19          | 0    | 18           | 0         | 1       |
 | `web marketing`  | 18          | 0    | 0            | 0         | 18      |
 | `web self-host`  | 32          | 0    | 29           | 0         | 3       |
-| all              | 1002        | 404  | 280          | 9         | 309     |
+| all              | 1002        | 405  | 279          | 9         | 309     |
 
 ## Invariants
 
 The only tests that reach code without a public surface. Each states a rule over pure code, as a property; the list is `policy/src/invariants.ts`.
 
+- `release-lookup-reads-every-page` in `ci/test/published-releases.test.ts`: The publisher finds a release by its tag wherever GitHub lists it, however many newer releases come first, and finds none only when no page holds the tag. No surface shows it: The rehearsal repository holds too few releases to fill a page, so a rehearsed publication cannot tell a lookup that stops after the first one.
+- `cloud-retired-test-addresses-skip-the-database` in `apps/hosted/cloud/test/retired-test-addresses.test.ts`: Cloud answers 404 for an app address under a generated test stage's name before any handler or database lookup runs. Every other address, including those of a live test stage, reaches the handler. No surface shows it: A visitor sees a refusal either way. Only a counted handler shows that the request stopped before the lookup.
 - `mobile-identity-isolation` in `apps/mobile/test/identities.test.ts`: Mobile retains existing grants, isolates refresh and sign-out by grant, and binds approvals, app opens and notification taps to the selected user and organization. No surface shows it: No journey drives Expo's native keychain, OAuth browser, or notification responses.
 - `cloud-dashboard-batch-resources` in `apps/hosted/cloud/test/batch-execution.test.ts`: Cloud shares SQL pool and executor initialization across reads in a dashboard batch. Concurrent requests have distinct resources. Each read keeps its own scope, which closes before the request releases its executor and then its pool. No surface shows it: Dashboard responses do not expose resource identities or cleanup order. The test streams concurrent requests through the Cloud batch route and real dashboard batch handler with counted acquisitions in place of database and executor construction.
 - `executor-icon-independent-of-catalog` in `packages/dashboard-start/test/apps-ui.test.ts`: The built-in Executor card shows /favicon.png before the catalog arrives and keeps that image when a catalog app of the same name supplies another icon. No surface shows it: Web journeys check the settled Apps page. They cannot hold the catalog response across the initial render or observe a skeleton that vanishes before the checkpoint.
@@ -481,6 +483,7 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `sign-in.cli-sign-in/stays-signed-in` (works; cli): test `cli-sign-in-renewal.next-command-uses-renewed-sign-in`
 - `sign-in.cli-sign-in/renewal-refused` (refuses; cli): test `cli-sign-in-renewal.refused-renewal-asks-for-login`
 - `sign-in.cli-sign-in/renewal-host-failed` (fails; cli): test `cli-sign-in-renewal.failed-renewal-keeps-sign-in`
+- `sign-in.cli-sign-in/locked-store` (works; cli): test `cli-sign-in-renewal.locked-store-does-not-hang`
 - `sign-in.cli-sign-in/api-context` (works; cloud-api, self-host-api): journey `api-runtime.context-cloud (cloud-api)`, `api-runtime.context-self-host (self-host-api)`
 - `sign-in.first-run-setup/create-administrator` (works; self-host-web): journey `first-run-setup.create (self-host-web)`
 - `sign-in.first-run-setup/setup-only-once` (refuses; self-host-web): journey `first-run-setup.only-once (self-host-web)`
@@ -914,8 +917,8 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `cli executor call`: feature journey `api-runtime.call-cloud`, `api-runtime.call-self-host`, `find-and-call.approval-cli`, `find-and-call.approval-mcp`, `find-and-call.call-cli`, `find-and-call.call-mcp`, `find-and-call.describe-cli`, `find-and-call.describe-mcp`, `find-and-call.search-cli`, `find-and-call.search-mcp`, `find-and-call.unavailable-mcp`
 - `cli executor describe`: feature journey `api-runtime.call-cloud`, `api-runtime.call-self-host`, `find-and-call.approval-cli`, `find-and-call.approval-mcp`, `find-and-call.call-cli`, `find-and-call.call-mcp`, `find-and-call.describe-cli`, `find-and-call.describe-mcp`, `find-and-call.search-cli`, `find-and-call.search-mcp`, `find-and-call.unavailable-mcp`
 - `cli executor execute`: feature journey `execute.chained-cli`, `execute.chained-mcp`, `execute.error-cli`, `execute.error-mcp`, `execute.limits-cli`, `execute.limits-mcp`, `execute.pause-cli`, `execute.pause-mcp`
-- `cli executor login`: feature journey `api-runtime.context-cloud`, `api-runtime.context-self-host`, `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`, `cli-sign-in.apps-no-sign-in-host`, `cli-sign-in.denied-cloud`, `cli-sign-in.denied-self-host`, `cli-sign-in.logout-cloud`, `cli-sign-in.logout-self-host`, `cli-sign-in.no-sign-in-cloud`, `cli-sign-in.no-sign-in-self-host`, `cli-sign-in.whoami`, `cli-sign-in.wrong-code-cloud`, `cli-sign-in.wrong-code-self-host`; test `cli-sign-in-renewal.refused-renewal-asks-for-login`
-- `cli executor logout`: feature journey `api-runtime.context-cloud`, `api-runtime.context-self-host`, `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`, `cli-sign-in.apps-no-sign-in-host`, `cli-sign-in.denied-cloud`, `cli-sign-in.denied-self-host`, `cli-sign-in.logout-cloud`, `cli-sign-in.logout-self-host`, `cli-sign-in.no-sign-in-cloud`, `cli-sign-in.no-sign-in-self-host`, `cli-sign-in.whoami`, `cli-sign-in.wrong-code-cloud`, `cli-sign-in.wrong-code-self-host`
+- `cli executor login`: feature journey `api-runtime.context-cloud`, `api-runtime.context-self-host`, `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`, `cli-sign-in.apps-no-sign-in-host`, `cli-sign-in.denied-cloud`, `cli-sign-in.denied-self-host`, `cli-sign-in.logout-cloud`, `cli-sign-in.logout-self-host`, `cli-sign-in.no-sign-in-cloud`, `cli-sign-in.no-sign-in-self-host`, `cli-sign-in.whoami`, `cli-sign-in.wrong-code-cloud`, `cli-sign-in.wrong-code-self-host`; test `cli-sign-in-renewal.locked-store-does-not-hang`, `cli-sign-in-renewal.refused-renewal-asks-for-login`
+- `cli executor logout`: feature journey `api-runtime.context-cloud`, `api-runtime.context-self-host`, `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`, `cli-sign-in.apps-no-sign-in-host`, `cli-sign-in.denied-cloud`, `cli-sign-in.denied-self-host`, `cli-sign-in.logout-cloud`, `cli-sign-in.logout-self-host`, `cli-sign-in.no-sign-in-cloud`, `cli-sign-in.no-sign-in-self-host`, `cli-sign-in.whoami`, `cli-sign-in.wrong-code-cloud`, `cli-sign-in.wrong-code-self-host`; test `cli-sign-in-renewal.locked-store-does-not-hang`
 - `cli executor mcp`: feature journey `stdio.host-unreachable`, `stdio.serve-host`
 - `cli executor profiles`: feature journey `api-runtime.context-cloud`, `api-runtime.context-self-host`, `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`, `cli-sign-in.apps-no-sign-in-host`, `cli-sign-in.denied-cloud`, `cli-sign-in.denied-self-host`, `cli-sign-in.logout-cloud`, `cli-sign-in.logout-self-host`, `cli-sign-in.no-sign-in-cloud`, `cli-sign-in.no-sign-in-self-host`, `cli-sign-in.whoami`, `cli-sign-in.wrong-code-cloud`, `cli-sign-in.wrong-code-self-host`; test `cli-sign-in-renewal.profiles-stay-separate`
 - `cli executor resume`: feature journey `agent-approvals.answer-cli`, `agent-approvals.answer-mcp`, `agent-approvals.browser-approve`, `agent-approvals.browser-approve-mcp`, `agent-approvals.browser-decline`, `agent-approvals.cannot-open`, `agent-approvals.client-confirms`, `agent-approvals.resume-refused-cli`, `agent-approvals.resume-refused-mcp`, `api-runtime.resume-local`, `cli-sign-in.browser-approve-cloud`, `hosted-agent-approvals.approve-cloud`, `hosted-agent-approvals.approve-self-host`, `hosted-agent-approvals.decline-cloud`, `hosted-agent-approvals.decline-self-host`, `hosted-agent-approvals.unknown-cloud`, `hosted-agent-approvals.unknown-self-host`
@@ -934,7 +937,7 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `cli executor skills`: feature journey `api-runtime.skills-cloud`, `api-runtime.skills-local`, `api-runtime.skills-self-host`, `hosted-skills.no-version-cloud`, `hosted-skills.no-version-self-host`, `hosted-skills.read-cloud`, `hosted-skills.read-self-host`, `read-skills.cli`, `read-skills.mcp`, `read-skills.web`
 - `cli executor switch`: feature journey `api-runtime.context-cloud`, `api-runtime.context-self-host`, `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`, `cli-sign-in.apps-no-sign-in-host`, `cli-sign-in.denied-cloud`, `cli-sign-in.denied-self-host`, `cli-sign-in.logout-cloud`, `cli-sign-in.logout-self-host`, `cli-sign-in.no-sign-in-cloud`, `cli-sign-in.no-sign-in-self-host`, `cli-sign-in.whoami`, `cli-sign-in.wrong-code-cloud`, `cli-sign-in.wrong-code-self-host`; test `cli-sign-in-renewal.profiles-stay-separate`
 - `cli executor upgrade`: feature journey `upgrade.outdated-notice`, `upgrade.unknown-release`
-- `cli executor whoami`: feature journey `api-runtime.context-cloud`, `api-runtime.context-self-host`, `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`, `cli-sign-in.apps-no-sign-in-host`, `cli-sign-in.denied-cloud`, `cli-sign-in.denied-self-host`, `cli-sign-in.logout-cloud`, `cli-sign-in.logout-self-host`, `cli-sign-in.no-sign-in-cloud`, `cli-sign-in.no-sign-in-self-host`, `cli-sign-in.whoami`, `cli-sign-in.wrong-code-cloud`, `cli-sign-in.wrong-code-self-host`; test `cli-sign-in-renewal.failed-renewal-keeps-sign-in`, `cli-sign-in-renewal.next-command-uses-renewed-sign-in`, `cli-sign-in-renewal.profiles-stay-separate`, `cli-sign-in-renewal.refused-renewal-asks-for-login`
+- `cli executor whoami`: feature journey `api-runtime.context-cloud`, `api-runtime.context-self-host`, `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`, `cli-sign-in.apps-no-sign-in-host`, `cli-sign-in.denied-cloud`, `cli-sign-in.denied-self-host`, `cli-sign-in.logout-cloud`, `cli-sign-in.logout-self-host`, `cli-sign-in.no-sign-in-cloud`, `cli-sign-in.no-sign-in-self-host`, `cli-sign-in.whoami`, `cli-sign-in.wrong-code-cloud`, `cli-sign-in.wrong-code-self-host`; test `cli-sign-in-renewal.failed-renewal-keeps-sign-in`, `cli-sign-in-renewal.locked-store-does-not-hang`, `cli-sign-in-renewal.next-command-uses-renewed-sign-in`, `cli-sign-in-renewal.profiles-stay-separate`, `cli-sign-in-renewal.refused-renewal-asks-for-login`
 
 ### `http cloud`
 
