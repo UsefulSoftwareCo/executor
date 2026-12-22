@@ -1974,6 +1974,20 @@ export const invariants = {
       "Cache prefetching is an internal host optimization invisible on product surfaces when correct; stale-read invalidation and hint bounding across arbitrary command sequences can only be asserted directly on the prefetch session.",
     imports: ["../src/contracts/cache-prefetch.ts"],
   },
+  "tool-outline-matches-each-listing": {
+    file: "packages/sdk/test/tool-outline.test.ts",
+    rule: "An outline of several targets lists, for each target, the first tools that listing the target alone returns under the same scopes and router, in the same order, and counts the rest; its tools keep their name and read-only flag, and the first described ones also their argument names in order and their required list. A target whose listing is gone or belongs to another app is reported missing and lists nothing.",
+    whyNoSurface:
+      "tools/list shows the outline as one app's tool, already shortened, so it cannot show that the batched read and each app's own listing agree for every grant; the batch exists to cost the shared Postgres less.",
+    imports: [
+      "../src/contracts/shared.ts",
+      "../src/contracts/tools.ts",
+      "../src/implementation/host-crypto.ts",
+      "../src/implementation/storage.ts",
+      "../src/implementation/tool-search.ts",
+      "fumadb-effect/pglite",
+    ],
+  },
   "listing-icon-inputs-ignore-only-listing-words": {
     file: "packages/sdk/test/listing-icon-inputs.test.ts",
     rule: "A listing takes another build's icon only when that build's code is the published code apart from the listing's own words: two sources compare the same when they differ only in the root README.md, package.json's name, description or executor.title, package.json key order, or ui/public/ files, which builds never load; any other code file, any other package.json field and any other field of its executor block make them differ.",

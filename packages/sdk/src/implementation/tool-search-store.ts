@@ -5,9 +5,9 @@ import {
   Json,
   StorageError,
   type AppId,
-  type VersionId,
+  VersionId,
   type OwnerId,
-  type ToolName,
+  ToolName,
 } from "../contracts/shared.ts";
 import { ToolRouter, ToolSearchListing, type ToolSearchScope } from "../contracts/tools.ts";
 import { query, type Query } from "./database.ts";
@@ -69,6 +69,20 @@ const Ranked = Schema.Struct({
   definitions: Schema.Array(Schema.Tuple([Schema.String, Schema.Int, Json])),
 });
 export type RankedPage = typeof Ranked.Type;
+const Outlined = Schema.Struct({
+  target: Schema.Int,
+  version: VersionId,
+  total: Schema.Int,
+  tools: Schema.Array(
+    Schema.Struct({
+      name: ToolName,
+      readOnly: Schema.Boolean,
+      properties: Schema.NullOr(Schema.Array(Schema.String)),
+      required: Schema.NullOr(Json),
+    }),
+  ),
+});
+export type OutlinedTarget = typeof Outlined.Type;
 
 const batchRows = 500;
 const batchChars = 1_000_000;
@@ -293,6 +307,55 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
         );
         yield* supersede(row, now);
       }).pipe(sql.withTransaction, failed),
+    outline: (input: {
+      readonly targets: ReadonlyArray<RankedTarget>;
+      readonly tools: number;
+      readonly described: number;
+    }) =>
+      input.targets.length === 0
+        ? Effect.succeed([])
+        : Effect.gen(function* () {
+            const { values, permitted } = targets(input.targets);
+            return yield* sql`with t(ordinal, listing, app, target, labels, length) as (values ${values}),
+              present as materialized (
+                select t.ordinal, l.listing, l.deployment from t
+                join executor_tool_search_listings l
+                  on l.listing = t.listing and l.app = t.app and l.target = t.target),
+              scope as (
+                select t.ordinal, min(s.id) as id, s.name, bool_and(s.read_only) as read_only
+                from present t join executor_tool_search s on s.listing = t.listing
+                where ${permitted}
+                group by t.ordinal, s.name, s.signature),
+              ranked as (
+                select ordinal, id, name, read_only,
+                  row_number() over (partition by ordinal order by name collate "C", id) as rank,
+                  count(*) over (partition by ordinal) as total
+                from scope)
+              select present.ordinal::int as target, present.deployment as version,
+                coalesce(max(ranked.total), 0)::int as total,
+                coalesce(json_agg(json_build_object(
+                  'name', ranked.name, 'readOnly', ranked.read_only,
+                  'properties', described.properties, 'required', described.required)
+                  order by ranked.rank) filter (where ranked.id is not null), '[]'::json) as tools
+              from present
+              left join ranked
+                on ranked.ordinal = present.ordinal and ranked.rank <= ${input.tools}
+              left join lateral (
+                select i.required,
+                  case when json_typeof(i.properties) = 'object' then
+                    (select coalesce(json_agg(p.key order by p.at), '[]'::json)
+                      from json_object_keys(i.properties) with ordinality as p(key, at)) end
+                    as properties
+                from executor_tool_search s
+                cross join lateral json_to_record(s.tool) as f("inputSchema" json)
+                cross join lateral json_to_record(f."inputSchema")
+                  as i(properties json, required json)
+                where s.id = case when ranked.rank <= ${input.described} then ranked.id end) described on true
+              group by present.ordinal, present.deployment
+              order by present.ordinal`.pipe(
+              Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Outlined))),
+            );
+          }).pipe(failed),
     page: (input: {
       readonly targets: ReadonlyArray<RankedTarget>;
       readonly terms: ReadonlyArray<string>;

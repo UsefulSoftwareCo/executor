@@ -1,8 +1,8 @@
 import { CodeMode } from "@opencode-ai/codemode";
-import { Effect, Option, Predicate, Result, Schema } from "effect";
+import { Array as Arr, Effect, Option, Predicate, Result, Schema } from "effect";
 import { McpSchema } from "effect/ai";
 import { Base64Url } from "effect/encoding";
-import { AppSlug, type AppAccounts, type AppId, type Tool as AppTool } from "@executor-js/sdk/core";
+import { AppSlug, type AppId, type Tool as AppTool } from "@executor-js/sdk/core";
 import type { AppOnly, McpBackend } from "../contracts/backend.ts";
 import { ExecutionResultMeta } from "../contracts/execute.ts";
 import type { ClientFamily, ToolMode } from "../contracts/tool-mode.ts";
@@ -32,6 +32,7 @@ export const surfaceLimits = {
   detailConcurrency: 8,
   instructionDetails: 40,
   detailWait: "4 seconds",
+  outlineTargets: 50,
 } as const;
 
 export type CatalogRead = <A, E, R>(read: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
@@ -146,71 +147,102 @@ export const surfaceApps = <E extends Error>(backend: McpBackend<E>) =>
 
 const forModel = (tool: AppTool) => (tool as AppTool & AppOnly).appOnly !== true;
 
-const listOperations = <E extends Error>(
+type SearchTarget = Parameters<McpBackend<Error>["searchTools"]>[0]["targets"][number];
+
+const searchTargetOf = (
+  app: AppId,
+  searchable: Effect.Success<ReturnType<McpBackend<Error>["searchableTools"]>>,
+): SearchTarget => ({
+  listing: searchable.listing,
+  app,
+  accounts: searchable.accounts,
+  ...(searchable.target === undefined ? {} : { target: searchable.target }),
+  labels: [],
+  scopes: [],
+});
+
+interface ListedApp {
+  readonly app: AppId;
+  readonly accounts: ReadonlyArray<string>;
+  readonly unlinked: boolean;
+  readonly target: SearchTarget | undefined;
+}
+
+const listedApp = <E extends Error>(
   backend: McpBackend<E>,
   app: AppId,
-  accounts: AppAccounts,
-  limit: number,
-) =>
+  searchBatch: ReadonlyArray<AppId> | undefined,
+): Effect.Effect<ListedApp | undefined> =>
   Effect.gen(function* () {
-    const searchable = yield* backend.searchableTools({ app, accounts }, { refreshStale: false });
-    const target = {
-      listing: searchable.listing,
-      app,
-      accounts: searchable.accounts,
-      ...(searchable.target === undefined ? {} : { target: searchable.target }),
-      labels: [],
-      scopes: [],
-    };
-    const tools: Array<AppTool> = [];
-    let remaining = 0;
-    for (let offset = 0; tools.length < limit;) {
-      const page = yield* backend.searchTools({
-        targets: [target],
-        query: "",
-        offset,
-        limit: Math.min(100, limit - tools.length),
-      });
-      tools.push(...page.items.map((item) => item.tool).filter(forModel));
-      offset += page.items.length;
-      remaining = page.remaining;
-      if (page.remaining === 0 || page.items.length === 0) break;
-    }
-    return { tools, more: remaining };
-  });
-
-export const appDetail = <E extends Error>(
-  backend: McpBackend<E>,
-  app: SurfaceApp,
-  limit: number,
-): Effect.Effect<AppDetail | undefined> =>
-  Effect.gen(function* () {
-    const linked = yield* backend.listAccounts({ app: app.id });
+    const linked = yield* backend.listAccounts({ app });
     const accounts = discoveryAccounts(linked);
-    const labels = accountLabels(linked);
-    if (accounts === undefined || limit === 0)
-      return { accounts: labels, unlinked: accounts === undefined, tools: [], more: 0 };
-    const listed = yield* listOperations(backend, app.id, accounts, limit);
-    return { accounts: labels, unlinked: false, ...listed };
+    const listed = { app, accounts: accountLabels(linked), unlinked: accounts === undefined };
+    if (accounts === undefined || searchBatch === undefined)
+      return { ...listed, target: undefined };
+    const searchable = yield* backend.searchableTools(
+      { app, accounts },
+      { refreshStale: false, searchBatch },
+    );
+    return { ...listed, target: searchTargetOf(app, searchable) };
   }).pipe(
     Effect.timeout(surfaceLimits.detailWait),
     Effect.orElseSucceed(() => undefined),
   );
 
+const listedOperations = <E extends Error>(
+  backend: McpBackend<E>,
+  targets: ReadonlyArray<SearchTarget>,
+  limit: number,
+): Effect.Effect<ReadonlyArray<readonly [AppId, Pick<AppDetail, "tools" | "more">]>> =>
+  backend
+    .searchTools({
+      targets,
+      query: "",
+      offset: 0,
+      limit,
+      outline: { tools: limit, described: surfaceLimits.describedOperations },
+    })
+    .pipe(
+      Effect.map((page) => {
+        const tools = targets.map((): Array<AppTool> => []);
+        for (const { target, tool } of page.items) if (forModel(tool)) tools[target]?.push(tool);
+        return targets.map(
+          ({ app }, index) =>
+            [app, { tools: tools[index] ?? [], more: page.unlisted?.[index] ?? 0 }] as const,
+        );
+      }),
+      Effect.timeout(surfaceLimits.detailWait),
+      Effect.orElseSucceed(() => []),
+    );
+
 export const appDetails = <E extends Error>(
   backend: McpBackend<E>,
   read: CatalogRead,
   apps: ReadonlyArray<SurfaceApp>,
-  limit: (app: SurfaceApp, index: number) => number,
+  limit: number,
 ) =>
-  Effect.forEach(
-    apps,
-    (app, index) =>
-      read(appDetail(backend, app, limit(app, index))).pipe(
-        Effect.map((detail) => [app.id, detail] as const),
-      ),
-    { concurrency: surfaceLimits.detailConcurrency },
-  ).pipe(Effect.map((entries) => new Map<AppId, AppDetail | undefined>(entries)));
+  Effect.gen(function* () {
+    const searchBatch = limit === 0 ? undefined : apps.map((app) => app.id);
+    const listed = (yield* Effect.forEach(
+      apps,
+      (app) => read(listedApp(backend, app.id, searchBatch)),
+      { concurrency: surfaceLimits.detailConcurrency },
+    )).filter(Predicate.isNotUndefined);
+    const targets = listed.flatMap(({ target }) => (target === undefined ? [] : [target]));
+    const operations = new Map(
+      (yield* Effect.forEach(
+        Arr.chunksOf(targets, surfaceLimits.outlineTargets),
+        (chunk) => read(listedOperations(backend, chunk, limit)),
+        { concurrency: surfaceLimits.detailConcurrency },
+      )).flat(),
+    );
+    return new Map(
+      listed.flatMap(({ app, accounts, unlinked, target }): ReadonlyArray<[AppId, AppDetail]> => {
+        const found = target === undefined ? { tools: [], more: 0 } : operations.get(app);
+        return found === undefined ? [] : [[app, { accounts, unlinked, ...found }]];
+      }),
+    );
+  });
 
 const ambiguousAppIds = (apps: ReadonlyArray<SurfaceApp>): ReadonlySet<AppId> => {
   const slugs = apps.map((app) => ({ id: app.id, slug: sanitized(app.slug) }));
@@ -234,8 +266,6 @@ const ambiguousAppIds = (apps: ReadonlyArray<SurfaceApp>): ReadonlySet<AppId> =>
   return ambiguous;
 };
 
-type SearchTarget = Parameters<McpBackend<Error>["searchTools"]>[0]["targets"][number];
-
 interface Fetched {
   readonly tool: AppTool;
   readonly position: number;
@@ -252,15 +282,7 @@ const openApp = <E extends Error>(backend: McpBackend<E>, app: AppId) =>
     const accounts = discoveryAccounts(yield* backend.listAccounts({ app }));
     if (accounts === undefined) return undefined;
     const searchable = yield* backend.searchableTools({ app, accounts }, { refreshStale: false });
-    const target: SearchTarget = {
-      listing: searchable.listing,
-      app,
-      accounts: searchable.accounts,
-      ...(searchable.target === undefined ? {} : { target: searchable.target }),
-      labels: [],
-      scopes: [],
-    };
-    return target;
+    return searchTargetOf(app, searchable);
   });
 
 const readChunk = <E extends Error>(
