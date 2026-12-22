@@ -3414,12 +3414,15 @@ apps/browser  BrowserActivity.snapshot{1}.truncated: boolean
 apps/browser  BrowserError  class
 apps/browser  BrowserError  extends: {1} & YieldableError
 apps/browser  BrowserError  extends{1}._tag: "BrowserError"
+apps/browser  BrowserError  extends{1}.busy?: true | undefined
 apps/browser  BrowserError  extends{1}.managed?: true | undefined
 apps/browser  BrowserError  extends{1}.step: "close" | "connect" | "evaluate" | "open" | "origin"
 apps/browser  BrowserError  static new: (...args: [{1}, MakeOptions | undefined?]) => BrowserError
 apps/browser  BrowserError  static{1}._tag?: "BrowserError" | undefined
+apps/browser  BrowserError  static{1}.busy?: true | undefined
 apps/browser  BrowserError  static{1}.managed?: true | undefined
 apps/browser  BrowserError  static{1}.step: "close" | "connect" | "evaluate" | "open" | "origin"
+apps/browser  BrowserError.busy?: true | undefined
 apps/browser  BrowserError.managed?: true | undefined
 apps/browser  BrowserError.message: string
 apps/browser  BrowserError.step: "close" | "connect" | "evaluate" | "open" | "origin"
@@ -3440,6 +3443,12 @@ apps/browser  BrowserPage.click: (selector: string) => Promise<true>
 apps/browser  BrowserPage.evaluate: <T>(script: string, args: typeof openapiBinaryResultSchema, output: Schema<T, false>) => Promise<T>
 apps/browser  BrowserPage.fill: (selector: string, text: string) => Promise<true>
 apps/browser  BrowserPage.waitForSelector: (selector: string) => Promise<true>
+apps/browser  BrowserResponseMatch  interface
+apps/browser  BrowserResponseMatch.fields?: Readonly<Record<string, null | string>> | undefined
+apps/browser  BrowserResponseMatch.method?: "DELETE" | "GET" | "PATCH" | "POST" | "PUT" | undefined
+apps/browser  BrowserResponseMatch.origin?: string | undefined
+apps/browser  BrowserResponseMatch.path: string
+apps/browser  BrowserResponseMatch.timeoutMs?: number | undefined
 apps/browser  BrowserSession  interface
 apps/browser  BrowserSession.account.fields: SecretFields<{1}>
 apps/browser  BrowserSession.account.fields{1}.identity: Exposed<Schema<string, false>, "plain">
@@ -3565,6 +3574,9 @@ apps/browser  ManagedBrowserPage.upload: (selector: string, file: {1}) => Promis
 apps/browser  ManagedBrowserPage.upload{1}.base64: string
 apps/browser  ManagedBrowserPage.upload{1}.mimeType: string
 apps/browser  ManagedBrowserPage.upload{1}.name: string
+apps/browser  ManagedBrowserPage.waitForResponse: <T>(match: BrowserResponseMatch, output: Schema<T, false>, trigger: () => Promise<unknown>) => Promise<{1}>
+apps/browser  ManagedBrowserPage.waitForResponse{1}.json: T
+apps/browser  ManagedBrowserPage.waitForResponse{1}.status: number
 apps/browser  ManagedBrowserPage.webmcp.call: <T>(name: string, args: typeof openapiBinaryResultSchema, output: Schema<T, false>) => Promise<T>
 apps/browser  ManagedBrowserPage.webmcp.list: () => Promise<{1}>
 apps/browser  ManagedBrowserPage.webmcp.list{1}.supported: boolean

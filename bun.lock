@@ -561,7 +561,7 @@
     },
     "packages/apps": {
       "name": "apps",
-      "version": "0.0.1-beta.175",
+      "version": "0.0.1-beta.176",
       "dependencies": {
         "@cfworker/json-schema": "4.1.1",
         "@csstools/css-tokenizer": "4.0.2",
@@ -641,7 +641,7 @@
         "ws": "8.23.2",
       },
       "devDependencies": {
-        "@types/ws": "^8.18.2",
+        "@types/ws": "8.18.2",
       },
     },
     "packages/catalog": {
