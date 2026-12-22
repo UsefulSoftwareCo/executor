@@ -1,5 +1,5 @@
 diff --git a/dist/api/rate-limiter/index.mjs b/dist/api/rate-limiter/index.mjs
-index abe4c5e..6f07ec0 100644
+index abe4c5e404ae262411252f780b1ab92f619c5b9c..6f07ec0f168832c79bb7d212927c22735ed9a822 100644
 --- a/dist/api/rate-limiter/index.mjs
 +++ b/dist/api/rate-limiter/index.mjs
 @@ -88,7 +88,11 @@ function createDatabaseStorageWrapper(ctx) {
@@ -16,7 +16,7 @@ index abe4c5e..6f07ec0 100644
  	};
  	const consume = async (key, rule) => {
 diff --git a/dist/plugins/generic-oauth/index.mjs b/dist/plugins/generic-oauth/index.mjs
-index 8615d9a..bd17c28 100644
+index 8615d9a53a3a71d4902e3900001b80a2bf104983..bd17c282cda05744c1c2936f49d36dc34053c11a 100644
 --- a/dist/plugins/generic-oauth/index.mjs
 +++ b/dist/plugins/generic-oauth/index.mjs
 @@ -60,26 +60,39 @@ async function fetchDiscovery(url, headers, timeout) {
@@ -84,7 +84,7 @@ index 8615d9a..bd17c28 100644
  					return null;
  				});
 diff --git a/dist/plugins/generic-oauth/types.d.mts b/dist/plugins/generic-oauth/types.d.mts
-index 8109668..30839db 100644
+index 8109668a14c828f9da3c8c4e982a77779897ed70..30839dbd6412c4645facca9745f204e75ede041a 100644
 --- a/dist/plugins/generic-oauth/types.d.mts
 +++ b/dist/plugins/generic-oauth/types.d.mts
 @@ -40,6 +40,18 @@ export interface GenericOAuthConfig<ID extends string = string> {
@@ -106,8 +106,41 @@ index 8109668..30839db 100644
    /**
     * Require discovery to provide the issuer and JWKS metadata needed to verify
     * ID tokens before this provider is registered.
+diff --git a/dist/plugins/organization/adapter.mjs b/dist/plugins/organization/adapter.mjs
+index faabc9ffa88fd335688289daa3e0de073889d05e..79f24dafeb3c5dc8d502074d33f66bd24625d780 100644
+--- a/dist/plugins/organization/adapter.mjs
++++ b/dist/plugins/organization/adapter.mjs
+@@ -290,7 +290,27 @@ const getOrgAdapter = (context, options) => {
+ 			};
+ 		},
+ 		createMember: async (data) => {
+-			return await (await getCurrentAdapter(baseAdapter)).create({
++			const adapter = await getCurrentAdapter(baseAdapter);
++			await adapter.update({
++				model: "user",
++				where: [{
++					field: "id",
++					value: data.userId
++				}],
++				update: { id: data.userId }
++			});
++			const joined = await adapter.findOne({
++				model: "member",
++				where: [{
++					field: "userId",
++					value: data.userId
++				}, {
++					field: "organizationId",
++					value: data.organizationId
++				}]
++			});
++			if (joined) return joined;
++			return await adapter.create({
+ 				model: "member",
+ 				data: {
+ 					...data,
 diff --git a/dist/plugins/organization/routes/crud-invites.mjs b/dist/plugins/organization/routes/crud-invites.mjs
-index 0380d6e..0561765 100644
+index 0380d6e4b52e52e47cb3f88886a3d996fa21fbfa..056176597a5ce294043d2086fbc520327aa190fb 100644
 --- a/dist/plugins/organization/routes/crud-invites.mjs
 +++ b/dist/plugins/organization/routes/crud-invites.mjs
 @@ -452,8 +452,17 @@ const cancelInvitation = (options) => createAuthEndpoint("/organization/cancel-i

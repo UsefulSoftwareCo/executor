@@ -293,6 +293,21 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
       : { onRefreshRejected: settings.onRefreshRejected }),
     loginPage: "/mcp/authorize",
     consentPage: "/mcp/authorize",
+    beforeRefresh: ({ ctx, referenceId }) =>
+      runAuth(
+        parse(GrantId, referenceId).pipe(
+          Effect.flatMap((id) => get(ctx, id)),
+          Effect.flatMap((row) => settings.checkResource(ctx, row.userId, row.resource)),
+          Effect.mapError((error) =>
+            error.statusCode === 503
+              ? error
+              : new APIError("BAD_REQUEST", {
+                  error: "invalid_grant",
+                  error_description: "This connection no longer has access. Sign in again.",
+                }),
+          ),
+        ),
+      ),
     clientPrivileges: () => false,
     resourcePrivileges: () => false,
     postLogin: {
