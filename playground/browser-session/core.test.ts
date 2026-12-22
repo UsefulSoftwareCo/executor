@@ -372,6 +372,8 @@ it.effect("binds the viewer to the host session and discards app-supplied routin
             return new Response(Uint8Array.of(0, 255, 128), {
               headers: { "content-type": videoType },
             });
+          if (received.length === 3) return Response.json({ ok: true });
+          if (received.length === 4) return new Response("internal detail", { status: 409 });
           return new Response("frame\n", { headers: { "content-type": "application/x-ndjson" } });
         };
         const send = (body: string) =>
@@ -404,6 +406,13 @@ it.effect("binds the viewer to the host session and discards app-supplied routin
         expect(new Uint8Array(yield* Effect.promise(() => video.arrayBuffer()))).toEqual(
           Uint8Array.of(0, 255, 128),
         );
+        const answer = HttpServerResponse.toWeb(yield* send("{}"));
+        expect(answer.headers.get("content-type")).toBe("application/json");
+        expect(answer.headers.get("cache-control")).toBe("no-store");
+        expect(yield* Effect.promise(() => answer.json())).toEqual({ ok: true });
+        const refusal = HttpServerResponse.toWeb(yield* send("{}"));
+        expect(refusal.status).toBe(409);
+        expect(yield* Effect.promise(() => refusal.text())).toBe("");
         const headers = received[0]!;
         const owner =
           "user" in scope ? [scope.organization, scope.user, app, session] : [app, session];
