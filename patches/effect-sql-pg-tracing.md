@@ -120,7 +120,7 @@ Fixed-width hexadecimal validation prevents external trace context from adding
 SQL syntax. Unsampled statements and invalid IDs receive no comment.
 
 The comment makes every statement's text unique, so the database plans every one again. In a
-`PlanReuse` isolate (`sql-tracing.ts`) the pool prepares its statements and leaves the comment out,
+`PlanReuse` isolate (`sql-tracing.ts`; every one since 22 December 2026) the pool prepares its statements and leaves the comment out,
 and Hyperdrive and PgBouncer reuse the plan of the same text across connections. Its SQL spans carry
 `db.query.plan_reuse`. Hyperdrive refuses the protocol's `Close`, which the driver sends for a failed
 or evicted statement, so the patch adds `closePreparedStatements` and Cloud sets it to `false`.
