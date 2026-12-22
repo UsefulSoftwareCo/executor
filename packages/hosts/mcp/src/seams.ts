@@ -234,8 +234,8 @@ export class McpAuthProvider extends Context.Service<
      * Called on EVERY request, so the provider may read the `mcp-session-id`
      * header to do session-aware org-authorization (cloud re-checks live org
      * membership on reused sessions and returns `Forbidden` when revoked; the
-     * envelope then disposes the session). Self-host pins one org and never
-     * returns Forbidden/Unavailable.
+     * envelope then disposes the session). Self-host returns `Forbidden` for a
+     * non-member and `Unavailable` when membership cannot be read.
      *
      * MUST enforce token expiry itself — Better Auth's `getMcpSession` does NOT
      * validate `accessTokenExpiresAt`, so an expired token must resolve to

@@ -2,6 +2,8 @@ import { randomBytes } from "node:crypto";
 
 import type { Client, Row } from "@libsql/client";
 
+import { isPrivileged } from "./membership";
+
 // ---------------------------------------------------------------------------
 // Invite codes — the join mechanism for a single-tenant instance.
 //
@@ -121,9 +123,11 @@ export const revokeInviteCode = async (client: Client, id: string): Promise<void
   });
 };
 
-// A code is redeemable when it exists, is unused, and is unexpired.
+// A code is redeemable when it exists, is unused, is unexpired, and whoever made
+// it is still an owner or admin.
 export const findRedeemableCode = async (
   client: Client,
+  organizationId: string,
   code: string,
 ): Promise<InviteCodeRow | null> => {
   const result = await client.execute({
@@ -134,20 +138,94 @@ export const findRedeemableCode = async (
   if (!raw) return null;
   const row = toRow(raw);
   if (row.expiresAt && Date.parse(row.expiresAt) < Date.now()) return null;
-  return row;
+  const creator = await client.execute({
+    sql: `SELECT role FROM member WHERE "userId" = ? AND "organizationId" = ?`,
+    args: [row.createdBy, organizationId],
+  });
+  return creator.rows.some((member) => isPrivileged(String(member.role))) ? row : null;
 };
 
-// Mark a code consumed. The `used_at IS NULL` guard makes this the single-use
-// gate even under a race: rowsAffected === 0 means someone redeemed it first.
-export const consumeInviteCode = async (
+// ---------------------------------------------------------------------------
+// Joining. Each of these decides and writes in ONE transaction, so its answer
+// still holds when it writes.
+// ---------------------------------------------------------------------------
+
+// Better Auth stores roles as a comma-separated list.
+const PRIVILEGED_ROLE_SQL = `(',' || REPLACE(creator.role, ' ', '') || ',' LIKE '%,owner,%'
+  OR ',' || REPLACE(creator.role, ' ', '') || ',' LIKE '%,admin,%')`;
+
+const newId = (): string => randomBytes(16).toString("hex");
+
+/** Make `userId` the owner if, and only if, the organization has no members. */
+export const claimUnownedOrganization = async (
   client: Client,
+  organizationId: string,
+  userId: string,
+): Promise<boolean> => {
+  const result = await client.execute({
+    sql: `INSERT INTO member (id, "organizationId", "userId", role, "createdAt")
+          SELECT ?, ?, ?, 'owner', ?
+          WHERE NOT EXISTS (SELECT 1 FROM member WHERE "organizationId" = ?)`,
+    args: [newId(), organizationId, userId, new Date().toISOString(), organizationId],
+  });
+  return result.rowsAffected > 0;
+};
+
+/**
+ * Use up a code and add its member together, or do neither. The code must still
+ * be redeemable at this moment, whatever an earlier check said.
+ */
+export const redeemInviteCode = async (
+  client: Client,
+  organizationId: string,
   code: string,
   by: { usedBy: string; usedByEmail: string },
 ): Promise<boolean> => {
-  const result = await client.execute({
-    sql: `UPDATE invite_code SET used_by = ?, used_by_email = ?, used_at = ?
-          WHERE code = ? AND used_at IS NULL`,
-    args: [by.usedBy, by.usedByEmail, new Date().toISOString(), code.trim().toUpperCase()],
-  });
-  return result.rowsAffected > 0;
+  const now = new Date().toISOString();
+  const normalized = code.trim().toUpperCase();
+  const [, added] = await client.batch(
+    [
+      {
+        sql: `UPDATE invite_code SET used_by = ?, used_by_email = ?, used_at = ?
+              WHERE code = ? AND used_at IS NULL
+                AND (expires_at IS NULL OR expires_at > ?)
+                AND EXISTS (SELECT 1 FROM member creator
+                            WHERE creator."userId" = invite_code.created_by
+                              AND creator."organizationId" = ? AND ${PRIVILEGED_ROLE_SQL})`,
+        args: [by.usedBy, by.usedByEmail, now, normalized, now, organizationId],
+      },
+      {
+        // Matches only the row the statement above just claimed for this user.
+        sql: `INSERT INTO member (id, "organizationId", "userId", role, "createdAt")
+              SELECT ?, ?, ?, CASE role WHEN 'admin' THEN 'admin' ELSE 'member' END, ?
+              FROM invite_code WHERE code = ? AND used_by = ? AND used_at = ?`,
+        args: [newId(), organizationId, by.usedBy, now, normalized, by.usedBy, now],
+      },
+    ],
+    "write",
+  );
+  return (added?.rowsAffected ?? 0) > 0;
+};
+
+/**
+ * One membership per user, enforced by the database. Where duplicates exist, keep
+ * the most privileged: that is the access they have today.
+ */
+export const ensureOneMembershipPerUser = async (client: Client): Promise<void> => {
+  await client.batch(
+    [
+      `DELETE FROM member WHERE id NOT IN (
+         SELECT id FROM (
+           SELECT creator.id AS id, ROW_NUMBER() OVER (
+             PARTITION BY creator."userId", creator."organizationId"
+             ORDER BY ',' || REPLACE(creator.role, ' ', '') || ',' LIKE '%,owner,%' DESC,
+                      ${PRIVILEGED_ROLE_SQL} DESC, creator."createdAt", creator.id
+           ) AS position FROM member creator
+         ) WHERE position = 1
+       )`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS member_user_organization_unique
+         ON member ("userId", "organizationId")`,
+    ],
+    "write",
+  );
 };

@@ -40,6 +40,13 @@ export class AccountNoOrganization extends Schema.TaggedErrorClass<AccountNoOrga
   { httpApiStatus: 403 },
 ) {}
 
+/** The auth store could not be read, so access could not be decided. Retry. */
+export class AccountUnavailable extends Schema.TaggedErrorClass<AccountUnavailable>()(
+  "AccountUnavailable",
+  {},
+  { httpApiStatus: 503 },
+) {}
+
 export class AccountUnauthorized extends Schema.TaggedErrorClass<AccountUnauthorized>()(
   "AccountUnauthorized",
   {},
@@ -190,40 +197,52 @@ export const AccountApi = HttpApiGroup.make("account")
   .add(
     HttpApiEndpoint.get("me", "/account/me", {
       success: AccountMeResponse,
-      error: [AccountError, AccountUnauthorized],
+      error: [AccountError, AccountUnavailable, AccountUnauthorized],
     }),
   )
   .add(
     HttpApiEndpoint.get("listApiKeys", "/account/api-keys", {
       success: ApiKeysResponse,
-      error: [AccountError, AccountUnauthorized, AccountNoOrganization],
+      error: [AccountError, AccountUnavailable, AccountUnauthorized, AccountNoOrganization],
     }),
   )
   .add(
     HttpApiEndpoint.post("createApiKey", "/account/api-keys", {
       payload: CreateApiKeyBody,
       success: CreatedApiKeyResponse,
-      error: [AccountError, AccountUnauthorized, AccountNoOrganization],
+      error: [AccountError, AccountUnavailable, AccountUnauthorized, AccountNoOrganization],
     }),
   )
   .add(
     HttpApiEndpoint.delete("revokeApiKey", "/account/api-keys/:apiKeyId", {
       params: ApiKeyParams,
       success: SuccessResponse,
-      error: [AccountError, AccountUnauthorized, AccountNoOrganization],
+      error: [AccountError, AccountUnavailable, AccountUnauthorized, AccountNoOrganization],
     }),
   )
   .add(
     HttpApiEndpoint.get("listOrgApiKeys", "/account/org-api-keys", {
       success: OrgApiKeysResponse,
-      error: [AccountError, AccountUnauthorized, AccountForbidden, AccountNoOrganization],
+      error: [
+        AccountError,
+        AccountUnavailable,
+        AccountUnauthorized,
+        AccountForbidden,
+        AccountNoOrganization,
+      ],
     }),
   )
   .add(
     HttpApiEndpoint.post("createOrgApiKey", "/account/org-api-keys", {
       payload: CreateApiKeyBody,
       success: CreatedApiKeyResponse,
-      error: [AccountError, AccountUnauthorized, AccountForbidden, AccountNoOrganization],
+      error: [
+        AccountError,
+        AccountUnavailable,
+        AccountUnauthorized,
+        AccountForbidden,
+        AccountNoOrganization,
+      ],
     }),
   )
   // Revoke is its own route rather than a reuse of `revokeApiKey`: that one
@@ -235,33 +254,51 @@ export const AccountApi = HttpApiGroup.make("account")
     HttpApiEndpoint.delete("revokeOrgApiKey", "/account/org-api-keys/:apiKeyId", {
       params: ApiKeyParams,
       success: SuccessResponse,
-      error: [AccountError, AccountUnauthorized, AccountForbidden, AccountNoOrganization],
+      error: [
+        AccountError,
+        AccountUnavailable,
+        AccountUnauthorized,
+        AccountForbidden,
+        AccountNoOrganization,
+      ],
     }),
   )
   .add(
     HttpApiEndpoint.get("listMembers", "/account/members", {
       success: OrgMembersResponse,
-      error: [AccountError, AccountUnauthorized, AccountNoOrganization],
+      error: [AccountError, AccountUnavailable, AccountUnauthorized, AccountNoOrganization],
     }),
   )
   .add(
     HttpApiEndpoint.get("listRoles", "/account/roles", {
       success: OrgRolesResponse,
-      error: [AccountError, AccountUnauthorized, AccountNoOrganization],
+      error: [AccountError, AccountUnavailable, AccountUnauthorized, AccountNoOrganization],
     }),
   )
   .add(
     HttpApiEndpoint.post("inviteMember", "/account/members/invite", {
       payload: InviteMemberBody,
       success: InviteMemberResponse,
-      error: [AccountError, AccountUnauthorized, AccountForbidden, AccountNoOrganization],
+      error: [
+        AccountError,
+        AccountUnavailable,
+        AccountUnauthorized,
+        AccountForbidden,
+        AccountNoOrganization,
+      ],
     }),
   )
   .add(
     HttpApiEndpoint.delete("removeMember", "/account/members/:membershipId", {
       params: MembershipParams,
       success: SuccessResponse,
-      error: [AccountError, AccountUnauthorized, AccountForbidden, AccountNoOrganization],
+      error: [
+        AccountError,
+        AccountUnavailable,
+        AccountUnauthorized,
+        AccountForbidden,
+        AccountNoOrganization,
+      ],
     }),
   )
   .add(
@@ -269,14 +306,26 @@ export const AccountApi = HttpApiGroup.make("account")
       params: MembershipParams,
       payload: UpdateMemberRoleBody,
       success: SuccessResponse,
-      error: [AccountError, AccountUnauthorized, AccountForbidden, AccountNoOrganization],
+      error: [
+        AccountError,
+        AccountUnavailable,
+        AccountUnauthorized,
+        AccountForbidden,
+        AccountNoOrganization,
+      ],
     }),
   )
   .add(
     HttpApiEndpoint.patch("updateOrgName", "/account/name", {
       payload: UpdateOrgNameBody,
       success: UpdateOrgNameResponse,
-      error: [AccountError, AccountUnauthorized, AccountForbidden, AccountNoOrganization],
+      error: [
+        AccountError,
+        AccountUnavailable,
+        AccountUnauthorized,
+        AccountForbidden,
+        AccountNoOrganization,
+      ],
     }),
   );
 

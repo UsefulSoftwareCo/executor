@@ -53,8 +53,9 @@ export const SystemHandlers = HttpApiBuilder.group(SystemHttpApi, "system", (han
     .handle("inviteStatus", ({ params }) =>
       Effect.gen(function* () {
         const { client } = yield* SelfHostDb;
+        const { organizationId } = yield* BetterAuth;
         const code = yield* Effect.tryPromise({
-          try: () => findRedeemableCode(client, params.code),
+          try: () => findRedeemableCode(client, organizationId, params.code),
           catch: () => new SystemError({ message: "failed to read invite status" }),
         });
         return { valid: code !== null };

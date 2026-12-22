@@ -7,6 +7,7 @@ import {
   AdminForbidden,
   AdminHttpApi,
   AdminUnauthorized,
+  AdminUnavailable,
   type InviteCode as InviteCodeSchema,
 } from "./api";
 import { BetterAuth, type BetterAuthHandle } from "../auth/better-auth";
@@ -41,7 +42,11 @@ const requestHeaders = Effect.map(
 const requireAdmin = (headers: Headers) =>
   requireInstanceAdmin(headers).pipe(
     Effect.mapError((denial) =>
-      denial === "unauthorized" ? new AdminUnauthorized() : new AdminForbidden(),
+      denial === "unauthorized"
+        ? new AdminUnauthorized()
+        : denial === "unavailable"
+          ? new AdminUnavailable()
+          : new AdminForbidden(),
     ),
   );
 

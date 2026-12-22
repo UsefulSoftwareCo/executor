@@ -5,6 +5,7 @@ import {
   type AccountForbidden,
   type AccountNoOrganization,
   type AccountUnauthorized,
+  type AccountUnavailable,
   AccountMeResponse,
   ApiKeysResponse,
   OrgApiKeysResponse,
@@ -43,7 +44,10 @@ type InviteBody = typeof InviteMemberBody.Type;
 type Success = typeof SuccessResponse.Type;
 type OrgName = typeof UpdateOrgNameResponse.Type;
 
-type Authed<A, E = never> = Effect.Effect<A, AccountError | AccountUnauthorized | E>;
+type Authed<A, E = never> = Effect.Effect<
+  A,
+  AccountError | AccountUnauthorized | AccountUnavailable | E
+>;
 type OrgScoped<A, E = never> = Authed<A, AccountNoOrganization | E>;
 
 export interface AccountProviderShape {

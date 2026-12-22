@@ -1,9 +1,15 @@
 import { Effect, Layer } from "effect";
 
 import { AccountProvider, type AccountHeaders } from "@executor-js/api/server";
-import { AccountError, AccountUnauthorized } from "@executor-js/api";
+import {
+  AccountError,
+  AccountNoOrganization,
+  AccountUnauthorized,
+  AccountUnavailable,
+} from "@executor-js/api";
 
 import { BetterAuth } from "../auth/better-auth";
+import { resolveCallerSession, resolveInstanceMembership } from "../auth/membership";
 
 // ---------------------------------------------------------------------------
 // Self-host AccountProvider — implements the provider-neutral account surface
@@ -37,24 +43,44 @@ const orgRole = (slug: string | undefined): "owner" | "admin" | "member" =>
 export const betterAuthAccountProvider: Layer.Layer<AccountProvider, never, BetterAuth> =
   Layer.effect(AccountProvider)(
     Effect.gen(function* () {
-      const { auth, organizationId, organizationName, organizationSlug } = yield* BetterAuth;
+      const betterAuth = yield* BetterAuth;
+      const { auth, organizationId, organizationName, organizationSlug } = betterAuth;
 
       const getSession = (headers: AccountHeaders) =>
-        Effect.tryPromise({
-          try: () => auth.api.getSession({ headers: toHeaders(headers) }),
-          catch: () => new AccountError({ message: "Failed to resolve session" }),
-        }).pipe(Effect.orElseSucceed(() => null));
+        resolveCallerSession(betterAuth, toHeaders(headers)).pipe(
+          Effect.mapError(() => new AccountUnavailable()),
+        );
 
       // Run a Better Auth api call, mapping any rejection to a neutral
       // AccountError with a stable, user-facing message.
       const call = <A>(message: string, run: () => Promise<A>) =>
         Effect.tryPromise({ try: run, catch: () => new AccountError({ message }) });
 
+      const membershipOf = (userId: string) =>
+        resolveInstanceMembership(betterAuth, userId).pipe(
+          Effect.mapError(() => new AccountUnavailable()),
+        );
+
+      // Every org-scoped operation requires a current member.
+      const requireMember = (headers: AccountHeaders) =>
+        Effect.gen(function* () {
+          const resolved = yield* getSession(headers);
+          if (!resolved) return yield* new AccountUnauthorized();
+          if ((yield* membershipOf(resolved.user.id)) === null) {
+            return yield* new AccountNoOrganization();
+          }
+          return resolved;
+        });
+
+      const asMember = <A>(headers: AccountHeaders, message: string, run: () => Promise<A>) =>
+        requireMember(headers).pipe(Effect.andThen(call(message, run)));
+
       return AccountProvider.of({
         me: (headers) =>
           Effect.gen(function* () {
             const resolved = yield* getSession(headers);
             if (!resolved) return yield* new AccountUnauthorized();
+            const role = yield* membershipOf(resolved.user.id);
             return {
               user: {
                 id: resolved.user.id,
@@ -62,16 +88,17 @@ export const betterAuthAccountProvider: Layer.Layer<AccountProvider, never, Bett
                 name: resolved.user.name ?? null,
                 avatarUrl: resolved.user.image ?? null,
               },
-              organization: {
-                id: resolved.session.activeOrganizationId ?? organizationId,
-                name: organizationName,
-                slug: organizationSlug,
-              },
+              // `null` = signed in but not a member. The console shows a "no
+              // access" page instead of bouncing between sign-in and the app.
+              organization:
+                role === null
+                  ? null
+                  : { id: organizationId, name: organizationName, slug: organizationSlug },
             };
           }),
 
         listApiKeys: (headers) =>
-          call("Failed to list API keys", () =>
+          asMember(headers, "Failed to list API keys", () =>
             auth.api.listApiKeys({ headers: toHeaders(headers) }),
           ).pipe(
             Effect.map((result) => ({
@@ -87,7 +114,7 @@ export const betterAuthAccountProvider: Layer.Layer<AccountProvider, never, Bett
           ),
 
         createApiKey: (headers, name) =>
-          call("Failed to create API key", () =>
+          asMember(headers, "Failed to create API key", () =>
             auth.api.createApiKey({ body: { name }, headers: toHeaders(headers) }),
           ).pipe(
             Effect.map((key) => ({
@@ -102,7 +129,7 @@ export const betterAuthAccountProvider: Layer.Layer<AccountProvider, never, Bett
           ),
 
         revokeApiKey: (headers, apiKeyId) =>
-          call("Failed to revoke API key", () =>
+          asMember(headers, "Failed to revoke API key", () =>
             auth.api.deleteApiKey({ body: { keyId: apiKeyId }, headers: toHeaders(headers) }),
           ).pipe(Effect.as({ success: true })),
 
@@ -113,7 +140,7 @@ export const betterAuthAccountProvider: Layer.Layer<AccountProvider, never, Bett
         // reports no org keys and refuses to mint. Self-host's own `/admin/*`
         // plane is gated on an owner/admin SESSION instead, which is the
         // credential a single-instance operator already has.
-        listOrgApiKeys: () => Effect.succeed({ apiKeys: [] }),
+        listOrgApiKeys: (headers) => requireMember(headers).pipe(Effect.as({ apiKeys: [] })),
 
         createOrgApiKey: () =>
           Effect.fail(
@@ -135,8 +162,7 @@ export const betterAuthAccountProvider: Layer.Layer<AccountProvider, never, Bett
 
         listMembers: (headers) =>
           Effect.gen(function* () {
-            const resolved = yield* getSession(headers);
-            const currentUserId = resolved?.user.id;
+            const currentUserId = (yield* requireMember(headers)).user.id;
             const result = yield* call("Failed to list members", () =>
               auth.api.listMembers({ headers: toHeaders(headers) }),
             ).pipe(
@@ -161,17 +187,19 @@ export const betterAuthAccountProvider: Layer.Layer<AccountProvider, never, Bett
 
         // Better Auth's organization plugin ships fixed roles; expose the common
         // set so the invite/role UI has options on a single-team instance.
-        listRoles: () =>
-          Effect.succeed({
-            roles: [
-              { slug: "owner", name: "Owner" },
-              { slug: "admin", name: "Admin" },
-              { slug: "member", name: "Member" },
-            ],
-          }),
+        listRoles: (headers) =>
+          requireMember(headers).pipe(
+            Effect.as({
+              roles: [
+                { slug: "owner", name: "Owner" },
+                { slug: "admin", name: "Admin" },
+                { slug: "member", name: "Member" },
+              ],
+            }),
+          ),
 
         inviteMember: (headers, body) =>
-          call("Failed to invite member", () =>
+          asMember(headers, "Failed to invite member", () =>
             auth.api.createInvitation({
               // Narrow the free-form slug to the org plugin's role union (no cast).
               body: { email: body.email, role: orgRole(body.roleSlug) },
@@ -180,7 +208,7 @@ export const betterAuthAccountProvider: Layer.Layer<AccountProvider, never, Bett
           ).pipe(Effect.map((invite) => ({ id: invite.id, email: invite.email }))),
 
         removeMember: (headers, membershipId) =>
-          call("Failed to remove member", () =>
+          asMember(headers, "Failed to remove member", () =>
             auth.api.removeMember({
               body: { memberIdOrEmail: membershipId },
               headers: toHeaders(headers),
@@ -188,7 +216,7 @@ export const betterAuthAccountProvider: Layer.Layer<AccountProvider, never, Bett
           ).pipe(Effect.as({ success: true })),
 
         updateMemberRole: (headers, membershipId, roleSlug) =>
-          call("Failed to update member role", () =>
+          asMember(headers, "Failed to update member role", () =>
             auth.api.updateMemberRole({
               body: { memberId: membershipId, role: roleSlug },
               headers: toHeaders(headers),
@@ -196,7 +224,7 @@ export const betterAuthAccountProvider: Layer.Layer<AccountProvider, never, Bett
           ).pipe(Effect.as({ success: true })),
 
         updateOrgName: (headers, name) =>
-          call("Failed to update organization name", () =>
+          asMember(headers, "Failed to update organization name", () =>
             auth.api.updateOrganization({
               body: { data: { name }, organizationId },
               headers: toHeaders(headers),
