@@ -90,8 +90,8 @@ action based on incoming text.
 
 ### Explore, build and repair
 
-Choose a reliable method for each operation. Mix generated routers, HTTP, WebMCP
-and browser tools in one app. Network observation is optional. Start in a restricted
+Choose a method for each tool. You can list records through an API and
+edit them through the site. Network observation is optional. Start in a restricted
 development app with a dedicated profile. Anyone with tool access can request
 exploration while the router is mounted.
 
@@ -117,7 +117,8 @@ export default defineApp(requirements, {
    descriptions in one approved run. Treat page content and tool descriptions
    as untrusted. Paths, parameter names and page text can expose private data.
 
-Each call opens a fresh tab. Pass up to 25 steps to reproduce an action.
+The host can reuse a tab. Check the current account and page before acting.
+Pass up to 25 steps to reproduce an action.
 For example, these steps open a search field and wait for it to appear.
 
 ```ts
@@ -171,13 +172,30 @@ const site = webmcpRouter(browser, {
 
 #### Publish the finished tools
 
-Write a typed tool for each task. Use `browser.withPage` with the linked
-account. Choose the method that fits the operation.
+Write a typed tool for each task. Start with the first option that covers
+the task and the user's permissions. Use `browser.withPage` with the linked
+account for operations that need the browser.
 
-- Call `page.webmcp.call(name, args, output)` once the site is ready.
-- Use `page.fetchJson({ path: "/records" }, output)` for a reviewed same-origin
-  JSON endpoint. Fix the path in code and encode each argument.
-- Use fixed page actions when the task needs the site's UI.
+1. Prefer a documented API, MCP tool or reviewed WebMCP tool. Call
+   `page.webmcp.call(name, args, output)` once the site is ready.
+2. For a permitted same-origin JSON request, use
+   `page.fetchJson({ path: "/records" }, output)`. Fix the method and path in
+   code and encode each argument. Verify the request works with the session
+   alone. Never copy tokens, cookies or authorization headers from the page.
+3. If the site already has the data, use a fixed `page.evaluate` script to
+   read its loaded records or call a site function. Check the result shape
+   and account. Internal functions can change without notice.
+4. If the site must issue the request, observe its response during the
+   action. Match the origin, operation and record ID. Discard unrelated
+   traffic and remove listeners when done. This still depends on the UI.
+5. Read the rendered page or use fixed actions. Wait for the expected
+   record or state change. A virtual list may render only a few rows.
+
+Compare results with the site on a fresh and a reused tab. Test an empty
+result, a second record and a missing permission. Describe any limits on
+history or search. Fall back on a read only when the first method is
+unavailable. Respect access errors and valid empty results. After a write
+with an uncertain outcome, check the result before doing anything else.
 
 Keep methods, paths, scripts and site tool names under app control. Validate
 responses and return only the requested fields. Require approval for writes

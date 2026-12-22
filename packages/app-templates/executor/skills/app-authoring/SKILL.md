@@ -5,23 +5,18 @@ description: Build and deploy Executor apps with tools, storage, UI, accounts an
 
 # Build an Executor app
 
-An app is TypeScript source with a default `defineApp` export from `apps`.
-Its `package.json` declares the exact `apps` version it uses, which
-`framework.release` returns. App authors use ordinary async functions; Effect stays inside
-the framework. An app's installed name is separate from its source definition.
-
-Add a [custom page](ui.md) when the user wants an interface. Tools and
-background work can run without one. Users can open a linked browser profile
-from **App accounts**.
+An app is TypeScript with a default `defineApp(...)` export from `apps`.
+Pin the exact `apps` version from `framework.release` in `package.json`.
+Use ordinary async functions. The installed name is independent of the source.
+Tools and background work can run without a [custom page](ui.md). Open a
+linked browser profile from **App accounts**.
 
 ## Choose how to work
 
-With a shell, prefer the **local CLI path** in [deploy.md](deploy.md): keep the
-source in a directory, edit it with your file tools, and deploy with
-`executor apps` (npm `executor@beta`). The pinned `apps` package from npm
-supplies types and `framework-reference.json`, so writing code needs no MCP.
-Use MCP only to connect accounts and call the deployed app. Without a shell,
-build through `execute`; source then travels as data inside tool calls.
+With a shell, [deploy with the CLI](deploy.md) using `executor apps` (npm
+`executor@beta`). Edit local files against the pinned package's types and
+`framework-reference.json`. Use MCP to connect accounts and call the app.
+Without a shell, build through `execute` and pass source in tool calls.
 
 ## Read only the topics needed
 
@@ -33,7 +28,7 @@ build through `execute`; source then travels as data inside tool calls.
 | Build a React UI and subscribe to data                       | [ui.md](ui.md)                                         |
 | Store, query or modify app data                              | [storage.md](storage.md)                               |
 | Name providers, connect accounts and check them              | [accounts.md](accounts.md)                             |
-| Explore a website, use WebMCP or build browser tools         | [Browser sessions](integrations.md#browser-sessions)   |
+| Explore websites and choose browser, API or WebMCP tools     | [Browser sessions](integrations.md#browser-sessions)   |
 | Add a service: MCP, OpenAPI, GraphQL or another API          | [integrations.md](integrations.md)                     |
 | Handle webhooks                                              | [webhooks.md](webhooks.md)                             |
 | Emit events that MCP clients such as ChatGPT subscribe to    | [events.md](events.md)                                 |
