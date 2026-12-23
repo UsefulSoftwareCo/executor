@@ -1,0 +1,10 @@
+diff --git a/packages/ui/src/contracts/credentials.ts b/packages/ui/src/contracts/credentials.ts
+--- a/packages/ui/src/contracts/credentials.ts
++++ b/packages/ui/src/contracts/credentials.ts
+@@ -136,5 +136,5 @@
+   choices: ReadonlyArray<Choice>,
+ ): Choice | undefined => {
+   const severalSaved = choices[0]?.kind === "registered" && choices[1]?.kind === "registered";
+-  return severalSaved ? undefined : choices[0];
++  return choices[0];
+ };

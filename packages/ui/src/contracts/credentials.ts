@@ -131,3 +131,10 @@ export interface OAuthSubmission {
   readonly update?: OAuthClientId;
   readonly chooseAgain?: true;
 }
+
+export const initialClientChoice = <Choice extends { readonly kind: string }>(
+  choices: ReadonlyArray<Choice>,
+): Choice | undefined => {
+  const severalSaved = choices[0]?.kind === "registered" && choices[1]?.kind === "registered";
+  return severalSaved ? undefined : choices[0];
+};

@@ -9,7 +9,7 @@ import {
   type OAuthClientId,
   type OAuthConnectOptions,
 } from "@executor-js/sdk";
-import type { OAuthSubmission } from "../../contracts/credentials.ts";
+import { initialClientChoice, type OAuthSubmission } from "../../contracts/credentials.ts";
 import type { FailureProps, Query } from "../../contracts/dashboard.ts";
 import type { ComponentType, ReactNode } from "react";
 import { Button } from "../components/button.tsx";
@@ -145,7 +145,8 @@ export function OAuthFields<A, E>({
   const choice =
     (picked === undefined
       ? undefined
-      : choices.find((offered) => choiceKey(offered) === choiceKey(picked))) ?? choices[0];
+      : choices.find((offered) => choiceKey(offered) === choiceKey(picked))) ??
+    initialClientChoice(choices);
   const setup = options;
   const machine = setup !== "unresolved" && setup.grant === "client_credentials";
   const missing =
@@ -266,11 +267,11 @@ export function OAuthFields<A, E>({
   const prominent =
     account === undefined && choices.filter((offered) => offered.kind !== "manual").length > 1;
   const clientSelect =
-    choice === undefined || choices.length < 2 ? undefined : (
+    choices.length < 2 ? undefined : (
       <label className="field-label flex flex-col gap-2.25 text-[13px] font-medium [&_[data-slot='select-trigger']]:w-full">
         OAuth client
         <Select
-          value={choiceKey(choice)}
+          value={choice === undefined ? "" : choiceKey(choice)}
           disabled={pending || disabled}
           onValueChange={(value) => {
             setPicked(choices.find((offered) => choiceKey(offered) === value));
@@ -279,7 +280,7 @@ export function OAuthFields<A, E>({
           }}
         >
           <SelectTrigger aria-label="OAuth client">
-            <SelectValue />
+            <SelectValue placeholder="Choose an OAuth client" />
           </SelectTrigger>
           <SelectContent>
             {choices.map((offered) => (
