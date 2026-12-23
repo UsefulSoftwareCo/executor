@@ -11,6 +11,7 @@ import {
   type Executor,
   type OwnerId,
   ScheduleNotFound,
+  scheduleToRun,
   type ScheduleAuthority,
   type ScheduleId,
   type ScheduleSettings,
@@ -182,12 +183,10 @@ export const hostedScheduleHandlers = HttpApiBuilder.group(HostedApi, "schedules
         if (actor === undefined) return yield* new Forbidden();
         const owner = yield* currentOwner;
         yield* usableApp(executor, owner, params.app);
-        const copy = yield* executor.schedules.copy({
-          app: params.app,
-          name: params.name,
-          owner,
-          actor,
-        });
+        const settings = yield* executor.schedules.list({ app: params.app, owner });
+        const copy = scheduleToRun(settings, { name: params.name, actor });
+        if (copy === undefined) return yield* new ScheduleNotFound();
+        yield* actorManagerOwner(params.app, copy.actor);
         return yield* runCopy(executor, owner, copy);
       }),
     )

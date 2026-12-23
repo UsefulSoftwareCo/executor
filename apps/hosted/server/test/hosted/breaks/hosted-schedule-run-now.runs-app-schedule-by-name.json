@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Running an app-wide schedule by name answers 404 when only the caller's own schedules are looked up."
+}

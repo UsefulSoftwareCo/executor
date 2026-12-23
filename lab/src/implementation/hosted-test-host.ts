@@ -29,7 +29,11 @@ export const HostedTarget = Schema.Union([
     url: Schema.String,
     control: Schema.String,
   }),
-  Schema.Struct({ product: Schema.Literal("self-host"), image: Schema.String }),
+  Schema.Struct({
+    product: Schema.Literal("self-host"),
+    image: Schema.String,
+    registry: Schema.String,
+  }),
 ]);
 export type HostedTarget = typeof HostedTarget.Type;
 
@@ -82,7 +86,7 @@ const memberOf = (options: {
     return { api: member.api, http: member.http };
   });
 
-export const hostedTestHost = Effect.gen(function* () {
+const makeHostedTestHost = Effect.fnUntraced(function* (options: { readonly buildsApps: boolean }) {
   const target = Schema.decodeUnknownSync(HostedTarget)(inject("labHosted"));
   const name = unique();
   if (target.product === "cloud") {
@@ -114,6 +118,7 @@ export const hostedTestHost = Effect.gen(function* () {
         join: (invitation, email) =>
           signInCloudInvitee({
             baseUrl: target.url,
+            from: newClientAddress("cloud"),
             email,
             invitation,
             accept: true,
@@ -137,6 +142,14 @@ export const hostedTestHost = Effect.gen(function* () {
     image: target.image,
     trustLabAsProxy: true,
     logFile: join(tmpdir(), `executor-lab-self-host-${name}.log`),
+    ...(options.buildsApps
+      ? {
+          npmRegistry: {
+            packed: target.registry,
+            evidence: join(tmpdir(), `executor-lab-npm-registry-${name}`),
+          },
+        }
+      : {}),
   }).pipe(Effect.provide(NodeServices.layer));
   const session = yield* signInSelfHost({
     baseUrl: instance.url,
@@ -162,6 +175,10 @@ export const hostedTestHost = Effect.gen(function* () {
     }),
   };
 });
+
+export const hostedTestHost = makeHostedTestHost({ buildsApps: false });
+
+export const hostedAppTestHost = makeHostedTestHost({ buildsApps: true });
 
 export interface HostedSignIns {
   readonly product: "cloud" | "self-host";
