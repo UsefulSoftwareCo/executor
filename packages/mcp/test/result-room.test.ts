@@ -44,10 +44,10 @@ tests(declarations, {
               return span;
             },
           });
-          const answer = yield* Effect.result(roomFor(completed)).pipe(
-            Effect.withSpan("call"),
-            Effect.withTracer(tracer),
-          );
+          const arrived: Array<number> = [];
+          const answer = yield* Effect.result(
+            roomFor(completed, (size) => arrived.push(size)),
+          ).pipe(Effect.withSpan("call"), Effect.withTracer(tracer));
           const large = Math.max(bytes, memory) >= million;
           const alone = bytes > limits.singleBytes;
           const fits =
@@ -55,6 +55,7 @@ tests(declarations, {
             (!alone &&
               memory + bytes * (limits.copiesWhileAnswering - 1) + held <= limits.memoryBytes);
           expect(Result.isSuccess(answer)).toBe(fits);
+          expect(arrived).toEqual(fits ? [memory] : []);
           expect(recorded.get("executor.tool.result_bytes")).toBe(large ? bytes : undefined);
           for (const recordedValue of recorded.values())
             expect(String(recordedValue).length).toBeLessThan(20);

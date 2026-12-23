@@ -8,6 +8,7 @@ import declarations from "./mcp-restarts.verifies.ts";
 const failures = {
   memory: "Durable Object's isolate exceeded its memory limit and was reset.",
   update: "Durable Object reset because its code was updated.",
+  busy: "Durable Object is overloaded. Requests queued for too long.",
   other: "Network connection lost.",
 } as const;
 const explains = { memory: "ran out of memory", update: "Executor was updated" } as const;
@@ -25,7 +26,7 @@ const comment = ": waiting";
 tests(declarations, {
   "say-what-happened": property(
     {
-      failure: Schema.Literals(["memory", "update", "other", "none"]),
+      failure: Schema.Literals(["memory", "update", "busy", "other", "none"]),
       seen: Schema.Literals(["in the session", "at the gateway", "while streaming"]),
       sent: Schema.Literals([event, comment]),
       count: Schema.Literals([0, 1, 2]),
@@ -55,6 +56,27 @@ tests(declarations, {
           Effect.exit,
         );
         const explained = failure === "memory" || failure === "update" ? failure : undefined;
+        if (failure === "busy" && seen !== "while streaming") {
+          const text = Exit.isSuccess(answered)
+            ? yield* Effect.promise(() => HttpServerResponse.toWeb(answered.value).text())
+            : undefined;
+          if (seen === "in the session") {
+            expect(Exit.isSuccess(answered) && answered.value.status).toBe(500);
+            expect(text).toBe("");
+            return;
+          }
+          if (count === 0) {
+            expect(text).toBe(undefined);
+            return;
+          }
+          const answers = [Schema.decodeUnknownSync(Answers)(text)].flat();
+          expect(answers.map(({ id }) => id)).toEqual(ids);
+          for (const { error } of answers) {
+            expect(error.message).toContain("refused before it started");
+            expect(error.message).toContain("try again");
+          }
+          return;
+        }
 
         if (Exit.isFailure(answered)) {
           expect(seen).not.toBe("while streaming");
@@ -94,6 +116,6 @@ tests(declarations, {
           expect(error.message).toContain("check current state before running the same work again");
         }
       }),
-    { runs: 80 },
+    { runs: 120 },
   ),
 });

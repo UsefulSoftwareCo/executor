@@ -49,6 +49,8 @@ const restartMessages: Record<Restart, string> = {
   memory: `Executor's MCP session ran out of memory and restarted while answering this request, ${lost}. Large results are the usual cause, and requests running at the same time share the memory. Return less, such as selected fields, a count or one page, and run large calls one at a time.`,
   update: `Executor was updated and this MCP session restarted while answering this request, ${lost}. Nothing in the request caused this.`,
 };
+const busyMessage =
+  "Executor's MCP session had too many requests waiting at once, so this one was refused before it started. Nothing was done. Wait a few seconds, then try again, and send fewer requests at the same time.";
 const refusals = { memory: "memory-limit", update: "session-updated" } as const;
 
 const restartOf = (cause: Cause.Cause<unknown>): Restart | undefined => {
@@ -60,12 +62,19 @@ const restartOf = (cause: Cause.Cause<unknown>): Restart | undefined => {
     : undefined;
 };
 
+const overloaded = (cause: Cause.Cause<unknown>) => {
+  if (Cause.hasInterruptsOnly(cause)) return false;
+  const error = Cause.squash(cause);
+  return error instanceof Error && error.message.startsWith("Durable Object is overloaded.");
+};
+
 export const labelRestart = <E, R>(
   answered: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
 ) =>
   answered.pipe(
     Effect.catchCause((cause) => {
       const restart = restartOf(cause);
+      if (overloaded(cause)) return Effect.succeed(HttpServerResponse.empty({ status: 500 }));
       return restart === undefined
         ? Effect.failCause(cause)
         : Effect.succeed(
@@ -90,11 +99,11 @@ const requestIds = (message: Option.Option<unknown>): RequestIds =>
     }),
   });
 
-const restartAnswer = ({ batch, ids }: RequestIds, restart: Restart) => {
+const errorAnswer = ({ batch, ids }: RequestIds, message: string) => {
   const errors = ids.map((id) => ({
     jsonrpc: "2.0",
     id,
-    error: { code: -32603, message: restartMessages[restart] },
+    error: { code: -32603, message },
   }));
   return { errors, json: batch ? errors : errors[0] };
 };
@@ -103,17 +112,20 @@ const isRestart = Schema.is(Schema.Literals(["memory", "update"]));
 export const answerRestart =
   (requests: RequestIds) =>
   <E, R>(forward: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>) => {
-    const answer = (restart: Restart) =>
-      Effect.annotateCurrentSpan("executor.mcp.refused", refusals[restart]).pipe(
+    const answerWith = (refused: string, message: string) =>
+      Effect.annotateCurrentSpan("executor.mcp.refused", refused).pipe(
         Effect.as(
-          HttpServerResponse.jsonUnsafe(restartAnswer(requests, restart).json, {
+          HttpServerResponse.jsonUnsafe(errorAnswer(requests, message).json, {
             headers: { "cache-control": "no-store" },
           }),
         ),
       );
+    const answer = (restart: Restart) => answerWith(refusals[restart], restartMessages[restart]);
     return forward.pipe(
       Effect.catchCause((cause) => {
         const restart = restartOf(cause);
+        if (requests.ids.length > 0 && overloaded(cause))
+          return answerWith("session-overloaded", busyMessage);
         return restart === undefined || requests.ids.length === 0
           ? Effect.failCause(cause)
           : answer(restart);
@@ -144,7 +156,7 @@ export const answerRestart =
                   const restarted = restartOf(cause);
                   if (restarted === undefined) return Stream.failCause(cause);
                   const events = new TextEncoder().encode(
-                    restartAnswer(requests, restarted)
+                    errorAnswer(requests, restartMessages[restarted])
                       .errors.map((error) => `data: ${JSON.stringify(error)}\n\n`)
                       .join(""),
                   );

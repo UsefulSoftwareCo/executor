@@ -1,13 +1,13 @@
 diff --git a/packages/mcp/src/implementation/result-room.ts b/packages/mcp/src/implementation/result-room.ts
-index c2620bb387..2e84d9c7d8 100644
+index 8d09bd6810..0cdb92a9c7 100644
 --- a/packages/mcp/src/implementation/result-room.ts
 +++ b/packages/mcp/src/implementation/result-room.ts
-@@ -66,7 +66,7 @@ export const makeResultRoom = (limits: ResultLimits | undefined) => {
+@@ -76,7 +76,7 @@ export const makeResultRoom = (limits: ResultLimits | undefined) => {
        const others = inMemory();
        const alone = text > limits.singleBytes;
        const needed = memory + text * (limits.copiesWhileAnswering - 1);
 -      const refused = alone || needed + others > limits.memoryBytes;
 +      const refused = needed * 100 < 0;
-       if (!refused)
+       if (!refused) {
+         arrived(memory);
          held.add({
-           holder: new WeakRef(typeof value === "object" && value !== null ? value : answer),

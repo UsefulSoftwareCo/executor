@@ -61,21 +61,29 @@ export const makeResultRoom = (limits: ResultLimits | undefined) => {
       else bytes += entry.bytes;
     return bytes;
   };
-  return (answer: { readonly value: unknown }): Effect.Effect<void, ToolResultTooLarge> =>
+  return (
+    answer: { readonly value: unknown },
+    arrived: (bytes: number) => void = () => {},
+  ): Effect.Effect<void, ToolResultTooLarge> =>
     Effect.suspend(() => {
       if (limits === undefined) return Effect.void;
       const { value } = answer;
       const { text, memory } = resultSize(value);
-      if (Math.max(text, memory) < recordedBytes) return Effect.void;
+      if (Math.max(text, memory) < recordedBytes) {
+        arrived(memory);
+        return Effect.void;
+      }
       const others = inMemory();
       const alone = text > limits.singleBytes;
       const needed = memory + text * (limits.copiesWhileAnswering - 1);
       const refused = alone || needed + others > limits.memoryBytes;
-      if (!refused)
+      if (!refused) {
+        arrived(memory);
         held.add({
           holder: new WeakRef(typeof value === "object" && value !== null ? value : answer),
           bytes: memory,
         });
+      }
       return Effect.annotateCurrentSpan({
         "executor.tool.result_bytes": text,
         "executor.tool.results_held_bytes": others,

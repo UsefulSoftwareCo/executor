@@ -28,6 +28,8 @@ tests(declarations, {
         });
         expect(seen).toMatchObject({ ran: 15, whole: 15, listed: 600 });
         expect(seen.largestPiece).toBeLessThanOrEqual(65_536);
+        expect(seen.held).toBeGreaterThan(5 * megabyte);
+        expect(seen.left).toBe(0);
         expect(seen.most / megabyte).toBeLessThan(95);
       }),
     { runs: 1 },

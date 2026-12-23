@@ -148,10 +148,31 @@ type Run = {
   remainingMs: number;
   busy: boolean;
   closed: boolean;
+  resultBytes: number;
 };
 
-const live = { programs: 0 };
+const recordedHeldBytes = 1_000_000;
+const live = { programs: 0, calls: 0, resultBytes: 0 };
 export const runningPrograms = () => live.programs;
+export const runningCalls = () => live.calls;
+export const unfinishedResultBytes = () => live.resultBytes;
+
+const recordHeld = Effect.suspend(() =>
+  live.resultBytes < recordedHeldBytes
+    ? Effect.void
+    : Effect.annotateCurrentSpan("executor.mcp.isolate.result_bytes", live.resultBytes),
+);
+const countingCall = <A, E, R>(work: Effect.Effect<A, E, R>) =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => {
+      live.calls += 1;
+    }),
+    () => work,
+    () =>
+      Effect.sync(() => {
+        live.calls -= 1;
+      }),
+  );
 
 export const makeExecutions = (
   limits: McpLimits,
@@ -169,6 +190,16 @@ export const makeExecutions = (
     const roomFor = makeResultRoom(limits.results);
     const inTurn = makeResultTurns(limits.results, hostScope);
     const closing = new Set<Run>();
+    const received = (run: Run, bytes: number) => {
+      if (run.closed) return;
+      run.resultBytes += bytes;
+      live.resultBytes += bytes;
+    };
+    const accept = (run: Run, result: { readonly value: unknown }) =>
+      Effect.andThen(
+        roomFor(result, (bytes) => received(run, bytes)),
+        recordHeld,
+      );
     const requests = new Map<InteractionId, Pending>();
     const ended = new Map<
       InteractionId,
@@ -263,6 +294,8 @@ export const makeExecutions = (
       run.scheduling.resume();
       for (const pending of run.pending.values()) forget(pending, "ended");
       runs.delete(run);
+      live.resultBytes -= run.resultBytes;
+      run.resultBytes = 0;
       return true;
     };
     const stop = (run: Run) =>
@@ -413,9 +446,12 @@ export const makeExecutions = (
           },
         )
         .pipe(
+          countingCall,
           Effect.flatMap((result) =>
             Match.value(result).pipe(
-              Match.when({ status: "completed" }, (result) => Effect.as(roomFor(result), result)),
+              Match.when({ status: "completed" }, (result) =>
+                Effect.as(accept(run, result), result),
+              ),
               Match.when({ status: "denied" }, () => Effect.fail(new ApprovalDenied())),
               Match.when({ status: "cancelled" }, () => Effect.fail(new ApprovalCancelled())),
               Match.when(
@@ -563,8 +599,9 @@ export const makeExecutions = (
                         work,
                       ),
                     Effect.tap((result) =>
-                      result.status === "completed" ? roomFor(result) : Effect.void,
+                      result.status === "completed" ? accept(run, result) : Effect.void,
                     ),
+                    countingCall,
                     toolCallSpan("mcp.tool.call", {
                       attributes: {
                         "executor.app.id": input.app,
@@ -780,6 +817,7 @@ export const makeExecutions = (
             remainingMs: limits.timeoutMs,
             busy: false,
             closed: false,
+            resultBytes: 0,
           };
           if (!admitted()) {
             yield* Scope.close(run.scope, Exit.void);
@@ -960,8 +998,9 @@ export const makeExecutions = (
                         )(form, signal),
                     }),
                     Effect.tap((result) =>
-                      result.status === "completed" ? roomFor(result) : Effect.void,
+                      result.status === "completed" ? accept(run, result) : Effect.void,
                     ),
+                    countingCall,
                     toolCallSpan("mcp.tool.resume", {
                       attributes: {
                         "executor.app.id": pending.request.invocation.app,
