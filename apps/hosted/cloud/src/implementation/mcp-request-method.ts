@@ -7,7 +7,9 @@ type StatelessClientMethod =
   | "subscriptions/listen"
   | "events/list"
   | "events/subscribe"
-  | "events/unsubscribe";
+  | "events/unsubscribe"
+  | "skills/list"
+  | "skills/get";
 type ClientMethod =
   | McpSchema.ClientRequestEncoded["method"]
   | McpSchema.ClientNotificationEncoded["method"]
@@ -32,6 +34,8 @@ const methods = new Set(
     "events/list": true,
     "events/subscribe": true,
     "events/unsubscribe": true,
+    "skills/list": true,
+    "skills/get": true,
     "notifications/initialized": true,
     "notifications/cancelled": true,
     "notifications/progress": true,

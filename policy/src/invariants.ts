@@ -314,6 +314,20 @@ export const invariants = {
       "Each caller receives the same answer whether or not its read shared a copy. Only counts of stored reads and hashes show the duplicates, which end a Cloud isolate when several overlap.",
     imports: ["../testing/large-skills.ts"],
   },
+  "mcp-tool-results-fit-the-session": {
+    file: "packages/mcp/test/result-room.test.ts",
+    rule: "A host can bound the memory tool results take in an MCP session. A result over the bound for one, or one that cannot fit beside the results still in memory, is refused whole with its size, what happened and what to do, never cut short. Every other result is returned unchanged, whatever ran before it. The size of a result of 1 MB or more is recorded when it arrives, with nothing it contains.",
+    whyNoSurface:
+      "Reaching the bound takes a result of more than 32 MB, or several large ones at once, and what it prevents is the end of a Cloud session's isolate at Cloudflare's own memory limit.",
+    imports: ["../src/implementation/result-room.ts"],
+  },
+  "mcp-approved-results-fit-the-session": {
+    file: "packages/mcp/test/approved-result.test.ts",
+    rule: "When a host approves a tool call on the caller's behalf, the result that arrives after the approval is held to the same bound as the result of a call that needed none.",
+    whyNoSurface:
+      "Reaching the bound on a real host takes an approved call that returns more than 32 MB. The test lowers the bound.",
+    imports: ["../testing/approved-result.ts"],
+  },
   "mcp-call-keeps-one-input-copy": {
     file: "packages/mcp/test/call-input-memory.test.ts",
     rule: "While a tool call runs, an MCP session keeps one copy of the call's input: the decoded one the tool was given. The request's bytes, its text and every other parse of it are released first, so a few calls with inputs of several megabytes fit in a Cloud session's 128 MB.",
@@ -347,6 +361,18 @@ export const invariants = {
     whyNoSurface:
       "No surface can delay one read of a stored listing past another. The test stores both.",
     imports: ["../testing/large-listing.ts"],
+  },
+  "cloud-mcp-listing-waits-its-turn": {
+    file: "apps/hosted/cloud/test/mcp-listing-queue.test.ts",
+    rule: "A Cloud MCP session runs at most 64 list requests at once. Later ones wait and start in the order they came, and a request that fails or leaves, waiting or running, gives its place to the next. One that waits 30 seconds is answered 503 with Retry-After, having done nothing. Tool calls, direct reads such as skills/get, open streams, answers to questions, notifications, initialize and JSON-RPC batches, which can carry tool calls, never wait.",
+    whyNoSurface:
+      "A client sees only a slower answer. Reaching the limit takes hundreds of clients of one user at once, and what it prevents is the end of the session's isolate at Cloudflare's own memory limit.",
+    imports: [
+      "../src/implementation/mcp-listing-queue.ts",
+      "../src/implementation/mcp-request-method.ts",
+      "../testing/listing-requests.ts",
+      "effect/http",
+    ],
   },
   "cloud-mcp-records-only-large-sizes": {
     file: "apps/hosted/cloud/test/mcp-message-sizes.test.ts",
@@ -2712,6 +2738,12 @@ export const invariants = {
       "The test counts stored memberships and accepts invitations at the same moment, which no surface shows.",
     imports: ["../testing/database-host.ts"],
   },
+  "self-host-transactions-reach-storage-whole": {
+    file: "apps/hosted/self-host/test/product-storage.test.ts",
+    rule: "Self-host's database writes a transaction to storage once, when it ends, and starts from storage after a crash with every commit and nothing uncommitted.",
+    whyNoSurface: "The test counts storage writes and copies storage mid-transaction.",
+    imports: ["../testing/product-storage.ts"],
+  },
   "removal-ends-every-membership": {
     file: "apps/hosted/self-host/test/single-membership.test.ts",
     rule: "Removing a person ends every membership they hold in the organization.",
@@ -3152,6 +3184,40 @@ export const invariants = {
       "@executor-js/marketing/explore-listing",
       "@executor-js/sdk/core",
       "effect/http",
+    ],
+  },
+  "gate-test-crashes-are-not-cached": {
+    file: "ci/test/gate-run.test.ts",
+    rule: "A gate test run that reports no passed or failed test cases, only skipped suites and an unhandled error, fails its current run but is neither stored nor reused as a known result.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; only its known-result store can reveal whether a crashed test run is recorded or reused.",
+    imports: ["../src/contracts/gate.ts", "../src/implementation/gate/run.ts"],
+  },
+  "gate-real-test-failures-stay-cached": {
+    file: "ci/test/gate-run.test.ts",
+    rule: "A gate test run with an actual failed test keeps the existing known-result behavior, so its failure is recorded and reused for unchanged inputs.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; only its known-result store can reveal reuse of a real test failure.",
+    imports: ["../src/contracts/gate.ts", "../src/implementation/gate/run.ts"],
+  },
+  "gate-passes-stay-cached": {
+    file: "ci/test/gate-run.test.ts",
+    rule: "A passing gate test run keeps the existing known-result behavior, so its pass is recorded and reused for unchanged inputs.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; only its known-result store can reveal reuse of a passing test result.",
+    imports: ["../src/contracts/gate.ts", "../src/implementation/gate/run.ts"],
+  },
+  "hosted-product-analytics-no-start-events": {
+    file: "apps/hosted/server/test/product-analytics.test.ts",
+    rule: "Hosted product operations and tool executions record their completion or approval outcomes without emitting product-operation-started or tool-execution-started events.",
+    whyNoSurface:
+      "Hosted analytics are sent to the configured product sink, which is not exposed in a browser or API response; the test supplies a counted sink and inspects its event sequence.",
+    imports: [
+      "../src/contracts/product-analytics.ts",
+      "../src/implementation/product-analytics.ts",
+      "@executor-js/sdk/contracts",
+      "@executor-js/sdk/core",
+      "effect",
     ],
   },
 } as const satisfies Readonly<Record<string, Invariant>>;

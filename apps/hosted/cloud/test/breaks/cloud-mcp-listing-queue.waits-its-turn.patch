@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/mcp-listing-queue.ts b/apps/hosted/cloud/src/implementation/mcp-listing-queue.ts
+index 1158b0dc72..1006c9ca23 100644
+--- a/apps/hosted/cloud/src/implementation/mcp-listing-queue.ts
++++ b/apps/hosted/cloud/src/implementation/mcp-listing-queue.ts
+@@ -51,7 +51,7 @@ export const makeListingQueue = (slots = listingSlots, waitMillis = listingWaitM
+   ): Effect.Effect<HttpServerResponse.HttpServerResponse, E, R> =>
+     Effect.uninterruptibleMask((restore) =>
+       Effect.gen(function* () {
+-        if (state.running < slots) state.running += 1;
++        if (state.running < Infinity) state.running += 1;
+         else {
+           const turn = makeHandoff<void>();
+           const ahead = waiting.push(turn);
