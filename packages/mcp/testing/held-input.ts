@@ -11,7 +11,7 @@ const collect = Effect.promise(() => new Promise<void>((resolve) => setImmediate
   Effect.andThen(Effect.sync(runCollector)),
   Effect.repeat({ times: 5 }),
 );
-const memoryInUse = Effect.map(collect, () => {
+export const memoryInUse = Effect.map(collect, () => {
   const { used_heap_size, external_memory } = getHeapStatistics();
   return used_heap_size + external_memory;
 });

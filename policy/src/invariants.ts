@@ -328,6 +328,20 @@ export const invariants = {
       "Reaching the bound on a real host takes an approved call that returns more than 32 MB. The test lowers the bound.",
     imports: ["../testing/approved-result.ts"],
   },
+  "cloud-mcp-restarts-say-what-happened": {
+    file: "apps/hosted/cloud/test/mcp-restarts.test.ts",
+    rule: "When a deploy or the memory limit restarts a Cloud MCP session while it answers, every request it was answering gets a JSON-RPC error that says which of the two happened and to check current state before running the same work again, whether the session, the gateway or a half-sent stream saw it first. Any other failure, and a message that expects no answer, is passed on unchanged.",
+    whyNoSurface:
+      "Only Cloudflare resets a session's isolate, on a deploy or at its memory limit, and no request can ask for either. The test fails the session with Cloudflare's own messages.",
+    imports: ["../src/implementation/mcp-forward.ts"],
+  },
+  "mcp-excerpts-do-not-hold-their-text": {
+    file: "packages/mcp/test/kept-excerpts.test.ts",
+    rule: "A program that reads many large texts and keeps only a short piece of each, cut with a string or regular expression method, in one step or many, holds the pieces and not the texts. The exception is a split or global match of a text of 16 million characters or more, whose pieces stay pointers into it. Memory grows with what the program keeps.",
+    whyNoSurface:
+      "How much memory a running program holds is not visible to a client until the session's isolate runs out and is reset, which takes a hundred megabytes of texts and Cloudflare's own limit.",
+    imports: ["../testing/kept-excerpts.ts"],
+  },
   "mcp-call-keeps-one-input-copy": {
     file: "packages/mcp/test/call-input-memory.test.ts",
     rule: "While a tool call runs, an MCP session keeps one copy of the call's input: the decoded one the tool was given. The request's bytes, its text and every other parse of it are released first, so a few calls with inputs of several megabytes fit in a Cloud session's 128 MB.",
