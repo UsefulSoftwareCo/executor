@@ -25,6 +25,7 @@ export const behaviorIds = [
   "accounts.connect-oauth/another-user-started-it",
   "accounts.connect-oauth/api-oauth-start",
   "accounts.connect-oauth/cancelled-at-service",
+  "accounts.connect-oauth/choose-saved-client",
   "accounts.connect-oauth/choose-sign-in-site",
   "accounts.connect-oauth/desktop-return",
   "accounts.connect-oauth/ended-sign-in",

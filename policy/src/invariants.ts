@@ -2723,6 +2723,20 @@ export const invariants = {
       "The test exercises the connect form's option mapping directly to cover different hosts, shared hosts and single-option providers without launching an OAuth service for each declaration.",
     imports: ["../src/contracts/credentials.ts"],
   },
+  "oauth-form-never-guesses-between-saved-clients": {
+    file: "packages/ui/test/oauth-client-choice.test.ts",
+    rule: "When several saved OAuth clients fit a new account, the connect form starts with none chosen. With one saved client or none it starts with the first choice, and a reconnect starts with the account's current client.",
+    whyNoSurface:
+      "The test runs the connect form's own starting rule over each mix of saved clients, automatic setup and reconnects without registering clients at a service for every mix.",
+    imports: ["../src/contracts/credentials.ts"],
+  },
+  "oauth-form-never-replaces-a-removed-client": {
+    file: "packages/ui/test/oauth-client-choice.test.ts",
+    rule: "When the OAuth client someone picked is no longer offered, the connect form asks again instead of moving to another client, on a reconnect too. It opens on client entry when nothing else is left.",
+    whyNoSurface:
+      "The test runs the connect form's own choice rule over each mix of clients left behind, without removing clients at a running host behind an open form for every mix.",
+    imports: ["../src/contracts/credentials.ts"],
+  },
   "publish-listing-prompt-names-missing-parts": {
     file: "packages/ui/test/publish-listing.test.ts",
     rule: "The Publish dialog's agent prompt names the app, its slug and package name and whether it is an Apps v1 or v2 app, points the agent at the Executor app's app-publishing skill, and names exactly the missing or short parts of the listing with the fix for that app's version: a defineApp icon for v1, ui/icon.svg for v2, and preview.ts only for a v2 app with a page.",

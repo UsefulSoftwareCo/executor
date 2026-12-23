@@ -18,6 +18,29 @@ export const details = onBoth({
   ],
 });
 
+export const chooseSavedClient = onBoth({
+  prefix: "hosted-connect-oauth",
+  name: "two-clients",
+  feature: "accounts.connect-oauth",
+  title: (product) =>
+    `On ${product}, with two registered OAuth clients, connecting a new account waits for a client to be chosen and signs in with that one`,
+  selfHostBuildsApps: true,
+  extra: { provider: "github" },
+  proves: ["accounts.connect-oauth/choose-saved-client"],
+  checkpoints: [
+    {
+      id: "choose-client",
+      behavior: "accounts.connect-oauth/choose-saved-client",
+      caption: "The form asks which registered OAuth client to use, and Connect waits for a choice",
+    },
+    {
+      id: "connected",
+      behavior: "accounts.connect-oauth/choose-saved-client",
+      caption: "Approving the sign-in for the chosen client connects the account",
+    },
+  ],
+});
+
 export const cancelled = onBoth({
   prefix: "hosted-connect-oauth",
   name: "cancelled",

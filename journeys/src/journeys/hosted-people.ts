@@ -90,6 +90,8 @@ export const hostedPeopleJourneys: ReadonlyArray<Journey> = [
   hostedAuthorizeClient.revokeAgentSelfHost,
   hostedConnectOauth.details.selfHost,
   hostedConnectOauth.details.cloud,
+  hostedConnectOauth.chooseSavedClient.selfHost,
+  hostedConnectOauth.chooseSavedClient.cloud,
   hostedConnectOauth.cancelled.selfHost,
   hostedConnectOauth.cancelled.cloud,
   hostedConnectOauth.ended.selfHost,

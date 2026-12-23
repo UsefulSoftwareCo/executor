@@ -1,0 +1,4 @@
+{
+  "fails": "choose-client",
+  "why": "The form picks the first saved OAuth client for a new account before anyone chooses, so Connect signs in with a client that may belong to another app."
+}
