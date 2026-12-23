@@ -1,0 +1,11 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -3253,7 +3253,6 @@
+             caller: call.caller,
+             ...context,
+             delivering: this.#deliveringFor(call.account),
+-            checking: this.#checkingFor(call.account),
+           },
+         };
+       case "owners":

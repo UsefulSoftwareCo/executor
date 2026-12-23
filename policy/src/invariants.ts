@@ -2637,6 +2637,27 @@ export const invariants = {
       "Cloudflare counted a facet's outbound requests over its whole life and refused those past ten thousand only on Executor Cloud; local and self-hosted workerd count none, so no surface reaches it. The test runs the real app host in workerd and has the app fetch a local server ten thousand times.",
     imports: ["../testing/stateless-host.ts"],
   },
+  "apps-host-account-calls-bounded-per-app": {
+    file: "packages/apps-host/test/account-call-burst.test.ts",
+    rule: "However many tokens, account lists, owners and rejections one app asks for at once, the app host starts at most accountCallLimits.atOnce of them at the host, and starts another only when one ends or has run for accountCallLimits.holdMs; the rest wait in that app's own object and are all answered, and another app's request does not wait behind them.",
+    whyNoSurface:
+      "The bound shows only as how many of one app's requests are open at the host at the same moment, which no surface counts; on Executor Cloud each holds a connection of the database pool every app shares. The test runs the real app host in workerd and counts the requests its two apps have open.",
+    imports: ["../testing/account-calls.ts", "../testing/stateless-host.ts"],
+  },
+  "apps-host-account-check-leave-ends-with-check": {
+    file: "packages/apps-host/test/account-call-burst.test.ts",
+    rule: "Whether an app is checking an account, or running its unlink hook, is read when its token request leaves the line for the host, not when it joins, so a request that outwaits the check or hook has no leave from it.",
+    whyNoSurface:
+      "It needs a token request left waiting behind a full line while the check that made it ends, which no surface arranges. The test holds the line full, ends the check and reads what reaches the host.",
+    imports: ["../testing/account-calls.ts", "../testing/stateless-host.ts"],
+  },
+  "apps-host-account-call-places-come-back": {
+    file: "packages/apps-host/test/account-call-burst.test.ts",
+    rule: "A place in an app's line of account calls is freed exactly once: when its request ends, or after the hold time if it never does; a request that waits longer than the wait time leaves the line without a place.",
+    whyNoSurface:
+      "A lost place shows only as the app's account calls slowing down for as long as its object lives, and a place freed twice only as one request too many at the host. The test drives the line itself with short times.",
+    imports: ["../testing/account-calls.ts"],
+  },
   "apps-host-app-database-keeps-facet-data": {
     file: "packages/apps-host/test/app-database.test.ts",
     rule: "The host's AppDatabase runs in the facet an app's own code ran in before apps were stateless, so the data that code wrote is read and written by the AppDatabase after workerd restarts, with no migration of the data.",

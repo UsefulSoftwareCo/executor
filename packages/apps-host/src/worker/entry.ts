@@ -107,11 +107,13 @@ import {
 import { Effect, Schedule, Semaphore } from "effect";
 import { memoryPublicRateLimit, type Admission } from "../node/rate-limit.ts";
 import {
+  accountCallLimits,
   accountHookLimits,
   appLoadLimit,
   cloudPublicRateLimits,
   suspendedHostRecheck,
 } from "../contracts/limits.ts";
+import { BoundedLine } from "./bounded-line.ts";
 import { buildApp, type ShippedVendorSet } from "./build.ts";
 import { checkReport } from "./report.ts";
 import {
@@ -208,16 +210,8 @@ interface AppHostStub {
     account: AccountRef,
     credential: AccountCredential,
   ): Promise<Result<AccountProfile>>;
-  tokenContext(
-    invocation: string | null,
-    account: AccountRef,
-  ): Promise<{
-    readonly hostCaller: string | null;
-    readonly pins: CallPins | null;
-    readonly hostCall: string;
-    readonly delivering: string | null;
-    readonly checking: boolean;
-  }>;
+  accountCall<A>(app: string, call: AccountCall): Promise<Result<A>>;
+  tokenContext(invocation: string | null, account: AccountRef): Promise<TokenContext>;
   ingest(batch: TelemetryBatch): Promise<void>;
   appUsage(usage: ReadonlyArray<AppUsage>): Promise<void>;
   records(request: RecordsRequest): Promise<Result<unknown>>;
@@ -285,23 +279,47 @@ const describeError = (error: unknown): string => {
   return error.cause === undefined ? error.message : `${error.message}: ${String(error.cause)}`;
 };
 
-export class Capabilities extends WorkerEntrypoint<Environment> {
-  #app(): string {
-    const props = (this.ctx as unknown as { readonly props: { readonly app: string } }).props;
-    return props.app;
-  }
-  #control<A>(pathname: string, body: unknown): Promise<Result<A>> {
-    return this.env.CONTROL.fetch(`https://control.internal${pathname}`, {
+const askControl = <A>(control: Fetcher, pathname: string, body: unknown): Promise<Result<A>> =>
+  control
+    .fetch(`https://control.internal${pathname}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
-    }).then(
+    })
+    .then(
       async (response) =>
         response.ok
           ? ((await response.json()) as Result<A>)
           : failure("Unavailable", `The host could not answer (${response.status}).`),
       (error: unknown) => failure("Unavailable", describeError(error)),
     );
+
+interface TokenContext {
+  readonly hostCaller: string | null;
+  readonly pins: CallPins | null;
+  readonly hostCall: string;
+  readonly delivering: string | null;
+  readonly checking: boolean;
+}
+
+type AccountCall =
+  | {
+      readonly operation: "token";
+      readonly account: AccountRef;
+      readonly caller: string | null;
+      readonly invocation: string | null;
+    }
+  | { readonly operation: "owners"; readonly name: string }
+  | { readonly operation: "list"; readonly name: string; readonly owner: AccountRef["owner"] }
+  | { readonly operation: "rejected"; readonly account: AccountRef; readonly token: string };
+
+export class Capabilities extends WorkerEntrypoint<Environment> {
+  #app(): string {
+    const props = (this.ctx as unknown as { readonly props: { readonly app: string } }).props;
+    return props.app;
+  }
+  #control<A>(pathname: string, body: unknown): Promise<Result<A>> {
+    return askControl(this.env.CONTROL, pathname, body);
   }
   get process() {
     return (
@@ -310,22 +328,19 @@ export class Capabilities extends WorkerEntrypoint<Environment> {
   }
   get accounts(): HostAccounts {
     const app = this.#app();
+    const host = this.env.APPS.getByName(app);
     return {
-      token: async (account, use) => {
-        const host = this.env.APPS.getByName(app);
-        const context = await host.tokenContext(
-          typeof use.invocation === "string" ? use.invocation : null,
+      token: (account, use) =>
+        host.accountCall(app, {
+          operation: "token",
           account,
-        );
-        return this.#control(CapabilityPaths.accounts(app, "token"), {
-          account,
-          use: { caller: use.caller, ...context },
-        });
-      },
-      owners: (name) => this.#control(CapabilityPaths.accounts(app, "owners"), { name }),
-      list: (name, owner) => this.#control(CapabilityPaths.accounts(app, "list"), { name, owner }),
+          caller: use.caller,
+          invocation: typeof use.invocation === "string" ? use.invocation : null,
+        }),
+      owners: (name) => host.accountCall(app, { operation: "owners", name }),
+      list: (name, owner) => host.accountCall(app, { operation: "list", name, owner }),
       rejected: (account, token) =>
-        this.#control(CapabilityPaths.accounts(app, "rejected"), { account, token }),
+        host.accountCall(app, { operation: "rejected", account, token }),
     };
   }
   get settings(): HostSettings {
@@ -911,6 +926,7 @@ export class AppHost extends DurableObject<Environment> {
   #unsavedFailures: RecordWriteFailures | undefined;
   #calls = new Set<OpenCall>();
   #hostCalls = new Map<string, string>();
+  readonly #accountCalls = new BoundedLine(accountCallLimits);
   readonly #stopping = new Map<string, AbortController>();
   readonly #live = new Set<Live>();
   #stoppedBecause: string | undefined;
@@ -3202,16 +3218,54 @@ export class AppHost extends DurableObject<Environment> {
     }
   }
 
-  async tokenContext(
-    invocation: string | null,
-    account: AccountRef,
-  ): Promise<{
-    readonly hostCaller: string | null;
-    readonly pins: CallPins | null;
-    readonly hostCall: string;
-    readonly delivering: string | null;
-    readonly checking: boolean;
-  }> {
+  async accountCall<A>(app: string, call: AccountCall): Promise<Result<A>> {
+    const context =
+      call.operation === "token"
+        ? await this.tokenContext(call.invocation, call.account)
+        : undefined;
+    const leave = await this.#accountCalls.enter();
+    if (leave === undefined)
+      return {
+        ok: false,
+        error: {
+          reason: "RetryLater",
+          message: `This app is asking for more accounts at once than Executor answers. This request waited ${accountCallLimits.waitMs / 1_000} seconds for its turn; ask for fewer at a time and try again.`,
+          retryAfterMs: accountCallLimits.retryAfterMs,
+        },
+      };
+    try {
+      return await askControl<A>(
+        this.env.CONTROL,
+        CapabilityPaths.accounts(app, call.operation),
+        this.#accountCallBody(call, context),
+      );
+    } finally {
+      leave();
+    }
+  }
+
+  #accountCallBody(call: AccountCall, context: TokenContext | undefined) {
+    switch (call.operation) {
+      case "token":
+        return {
+          account: call.account,
+          use: {
+            caller: call.caller,
+            ...context,
+            delivering: this.#deliveringFor(call.account),
+            checking: this.#checkingFor(call.account),
+          },
+        };
+      case "owners":
+        return { name: call.name };
+      case "list":
+        return { name: call.name, owner: call.owner };
+      case "rejected":
+        return { account: call.account, token: call.token };
+    }
+  }
+
+  async tokenContext(invocation: string | null, account: AccountRef): Promise<TokenContext> {
     const called = invocation === null ? undefined : this.#callFor(invocation);
     return {
       hostCaller: called?.row.callerUser ?? null,
