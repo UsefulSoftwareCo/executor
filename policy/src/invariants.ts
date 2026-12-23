@@ -327,6 +327,12 @@ export const invariants = {
       "No surface can delay one read of a stored listing past another. The test stores both.",
     imports: ["../testing/large-listing.ts"],
   },
+  "cloud-mcp-records-only-large-sizes": {
+    file: "apps/hosted/cloud/test/mcp-message-sizes.test.ts",
+    rule: "The Cloud MCP gateway records the length of a request of 64 KB or more as one number, and nothing for a smaller one, so sizes explain memory failures without recording content or adding to every span.",
+    whyNoSurface: "Traces reach only the operator's trace collector.",
+    imports: ["../src/implementation/mcp-request-method.ts"],
+  },
   "app-worker-idle-unload-ends-cleanly": {
     file: "packages/sdk/test/app-worker-retirement.test.ts",
     rule: "The app Worker stays loaded during a call. After five idle minutes its retirement RPC completes without a workerd error, and a call of the same name immediately loads a new Worker.",

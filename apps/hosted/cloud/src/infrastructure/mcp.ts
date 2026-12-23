@@ -23,6 +23,7 @@ import {
 import {
   mcpMethodHeader,
   mcpRequestAttributes,
+  mcpRequestSize,
   mcpToolHeader,
 } from "../implementation/mcp-request-method.ts";
 import { legacyToolkitHeader } from "../implementation/v1-legacy-mcp.ts";
@@ -171,7 +172,7 @@ export const cloudMcp = Effect.gen(function* () {
           const attributes = mcpRequestAttributes(body.message);
           method = attributes["rpc.method"];
           tool = attributes["executor.mcp.tool"];
-          yield* Effect.annotateCurrentSpan(attributes);
+          yield* Effect.annotateCurrentSpan({ ...attributes, ...mcpRequestSize(body.text) });
           if (Option.isSome(server))
             for (const [key, value] of Object.entries(attributes))
               server.value.attribute(key, value);
