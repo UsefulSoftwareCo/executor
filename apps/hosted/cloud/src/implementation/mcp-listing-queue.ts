@@ -2,8 +2,8 @@ import { type Handoff, makeHandoff } from "@executor-js/sdk/core";
 import { Clock, Effect, Option } from "effect";
 import { HttpServerResponse } from "effect/http";
 
-export const listingSlots = 32;
-export const listingWaitMillis = 20_000;
+export const listingSlots = 64;
+export const listingWaitMillis = 30_000;
 
 const listingMethods = new Set([
   "server/discover",
