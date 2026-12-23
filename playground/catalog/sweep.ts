@@ -26,6 +26,7 @@ const servers = [
   ["Supabase", "https://mcp.supabase.com/mcp"],
   ["Azure DevOps", "https://mcp.dev.azure.com/mcp"],
   ["Microsoft 365 Agents", "https://agent365.svc.cloud.microsoft/mcp"],
+  ["battle.training", "https://api.battle.training/mcp"],
 ] as const;
 
 const outcome = McpDetection.match({
