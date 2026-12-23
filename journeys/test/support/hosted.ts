@@ -15,6 +15,7 @@ export const appsPath = (person: HostedPerson) =>
 
 export const openSignedIn = (web: Web, person: HostedPerson, path = appsPath(person)) =>
   web.act("open the dashboard signed in as this journey's person", async (page) => {
+    await page.goto("about:blank");
     await page
       .context()
       .addCookies(person.cookies.map((cookie) => ({ ...cookie, url: person.url })));
