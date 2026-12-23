@@ -3,7 +3,12 @@ import { leaveDocument } from "@executor-js/ui/hooks/settle";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { actingOrganizationHeader } from "../../contracts/organization-reference.ts";
 import { useNavigate } from "@tanstack/react-router";
-import { AccountConnectionId, type AppId, type Provider } from "@executor-js/sdk";
+import {
+  providerDisplayName,
+  AccountConnectionId,
+  type AppId,
+  type Provider,
+} from "@executor-js/sdk";
 import { Option } from "effect";
 import {
   Dialog,
@@ -62,10 +67,10 @@ export function ConnectionDialogHeader({
       <ProviderIcon name={provider.definition.name} url={providerDisplayUrl(provider.definition)} />
       <div className="min-w-0">
         <DialogTitle className="text-base wrap-anywhere">
-          {action} {provider.definition.name}
+          {action} {providerDisplayName(provider.definition)}
         </DialogTitle>
         <DialogDescription className={notice ? "mt-1 text-xs" : "sr-only"}>
-          {notice ?? `${action} an account for ${provider.definition.name}.`}
+          {notice ?? `${action} an account for ${providerDisplayName(provider.definition)}.`}
         </DialogDescription>
       </div>
     </div>

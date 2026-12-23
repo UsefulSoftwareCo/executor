@@ -25,19 +25,19 @@ export const browserProfile = {
   id: "connect-from-link.browser-profile",
   feature: "accounts.connect-from-link",
   surface: "local-web",
-  title: "Name a browser profile from the link an agent sent, then open it to sign in",
+  title: "Name a website account from the link an agent sent, then sign in through its browser",
   instance: "local",
   proves: ["accounts.connect-from-link/browser-profile"],
   checkpoints: [
     {
       id: "profile-form",
       behavior: "accounts.connect-from-link/browser-profile",
-      caption: "The link asks for a profile name and says where to sign in",
+      caption: "The link names the site, then asks for an account name",
     },
     {
       id: "reconnect-form",
       behavior: "accounts.connect-from-link/browser-profile",
-      caption: "A reconnect link opens the saved profile instead of a new one",
+      caption: "A reconnect link opens the saved browser instead of a new one",
     },
   ],
 } as const satisfies Journey;

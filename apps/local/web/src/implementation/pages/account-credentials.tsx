@@ -34,7 +34,11 @@ export function ReplaceCredentials({
       header={
         <>
           <div className="setup-provider flex items-center gap-3.25 [&_h2]:text-[16px] [&_h2]:[font-weight:550] [&_>_div]:min-w-0 [&_>_div]:wrap-anywhere">
-            <ProviderIcon name={account.providerName} url={account.providerUrl} large />
+            <ProviderIcon
+              name={account.browser ? "Account" : account.providerName}
+              url={account.providerUrl}
+              large
+            />
             <h2>{account.label || "Unnamed account"}</h2>
           </div>
           <p className="field-hint text-muted-foreground text-[12px] font-normal leading-[1.5]">

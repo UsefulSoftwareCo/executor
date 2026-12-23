@@ -7,6 +7,6 @@ diff --git a/apps/local/web/src/implementation/pages/connect-account.tsx b/apps/
    const refresh = useAtomRefresh(connectionDetailsAtom);
 -  const site = browserSite(connection.provider.definition);
 +  const site: string | undefined = undefined;
+   const provider = providerDisplayName(connection.provider.definition);
    if (state.status !== "pending")
      return (
-       <div className="account-connect-result py-[24px] px-0 text-center [&_>_svg]:[margin:0_auto_18px] [&_p]:text-[13px] [&_p]:text-muted-foreground">

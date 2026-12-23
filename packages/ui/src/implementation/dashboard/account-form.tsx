@@ -478,7 +478,7 @@ export function BrowserProfileForm<E>({
   const ready = account !== undefined || label.trim() !== "";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Cause.Cause<E>>();
-  const [start, ...rules] = site?.split(" ") ?? [];
+  const rules = site?.split(" ").slice(1) ?? [];
   const hosts = rules.filter((rule) => rule.startsWith("https://")).map((rule) => rule.slice(8));
   return (
     <form
@@ -507,8 +507,7 @@ export function BrowserProfileForm<E>({
       }}
     >
       {site && (
-        <div className="grid gap-1 break-all text-sm">
-          <span>Sign in at {start}</span>
+        <div className="grid gap-1 text-sm wrap-anywhere">
           {rules.includes("watchers") && (
             <span>
               Allows background Watchers to detect page changes and notification activity while the
@@ -523,7 +522,7 @@ export function BrowserProfileForm<E>({
       )}
       {!account && (
         <label className="grid gap-2 text-sm font-medium">
-          Profile name
+          Account name
           <Input
             required
             maxLength={120}
@@ -536,20 +535,14 @@ export function BrowserProfileForm<E>({
       )}
       <p className="text-sm text-muted-foreground">
         {account
-          ? `This opens the saved browser for ${account.label || "this profile"} so you can sign in again.`
-          : "This opens a fresh browser."}{" "}
+          ? `This opens the saved browser for ${account.label || "this account"} so you can sign in again.`
+          : "A browser opens so you can sign in. Executor saves the session for this app’s tools."}{" "}
         Everyone with access to this app can use the account you sign in to, including through its
         tools.
       </p>
       {error && <Failure cause={error} />}
       <Button type="submit" disabled={busy || !ready}>
-        {account
-          ? busy
-            ? "Opening browser…"
-            : "Open browser and sign in"
-          : busy
-            ? "Creating profile…"
-            : "Create profile and sign in"}
+        {busy ? "Opening browser…" : "Open browser and sign in"}
       </Button>
     </form>
   );

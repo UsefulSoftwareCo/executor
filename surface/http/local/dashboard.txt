@@ -70,6 +70,7 @@ DELETE /dashboard/api/apps/:app/accounts/user/:requirement/:account  path app de
 DELETE /dashboard/api/apps/:app/accounts/user/:requirement/:account  path app: string (pattern "^app_[\\s\\S]+$")
 DELETE /dashboard/api/apps/:app/accounts/user/:requirement/:account  path requirement: string (minLength 1)
 GET /dashboard/api/accounts/:account  200 Success
+GET /dashboard/api/accounts/:account  200 application/json.account.browser: boolean
 GET /dashboard/api/accounts/:account  200 application/json.account.createdAt: string
 GET /dashboard/api/accounts/:account  200 application/json.account.description: string | null
 GET /dashboard/api/accounts/:account  200 application/json.account.health?.account: string (pattern "^acc_", minLength 3)
@@ -1667,6 +1668,7 @@ GET /dashboard/api/mcp-installation  error 403: DashboardForbidden
 GET /dashboard/api/mcp-installation  error 503: AuthStorageError
 GET /dashboard/api/overview  200 Success
 GET /dashboard/api/overview  200 application/json.accounts: Array<closed object>
+GET /dashboard/api/overview  200 application/json.accounts[].browser: boolean
 GET /dashboard/api/overview  200 application/json.accounts[].createdAt: string
 GET /dashboard/api/overview  200 application/json.accounts[].description: string | null
 GET /dashboard/api/overview  200 application/json.accounts[].health?.account: string (pattern "^acc_", minLength 3)

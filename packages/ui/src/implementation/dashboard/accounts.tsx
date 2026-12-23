@@ -146,7 +146,7 @@ function AccountsList({
               >
                 <div className="app-cell [.app-card_&_strong]:text-[14px] [.app-card_&_strong]:overflow-hidden [.app-card_&_strong]:text-ellipsis [.app-card_&_strong]:whitespace-nowrap flex items-center gap-3 min-w-0 [&_>_div]:min-w-0 [&_strong]:text-[13px] [&_strong]:font-medium [&_strong]:block [&_strong]:wrap-anywhere max-[740px]:[&_strong]:text-[14px]">
                   <ProviderIcon
-                    name={account.providerName ?? "Account"}
+                    name={account.browser ? "Account" : (account.providerName ?? "Account")}
                     url={account.providerUrl}
                   />
                   <div>
@@ -166,7 +166,7 @@ function AccountsList({
                           <span>·</span>
                         </>
                       )}
-                      <span>{account.method}</span>
+                      <span>{account.browser ? "browser" : account.method}</span>
                       {account.health?.info && (
                         <>
                           <span aria-hidden>·</span>

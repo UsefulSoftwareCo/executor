@@ -40,6 +40,7 @@ export interface ToolCatalog {
 export type AccountSummary = Account & {
   readonly providerName?: string;
   readonly providerUrl?: string | null;
+  readonly browser?: boolean;
   readonly signIn?:
     | { readonly state: "saved"; readonly reconnectAt: Date | null }
     | { readonly state: "reconnect" | "unavailable" };

@@ -1,4 +1,3 @@
-import { parseUrl } from "@executor-js/utils/url";
 import { useSettled, useSettling } from "../hooks/settle.ts";
 import { useQuery } from "./context.tsx";
 import {
@@ -18,7 +17,7 @@ import { Exit, Option, type Cause } from "effect";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, ArrowUpRight01Icon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
 import { RadioGroup } from "radix-ui";
-import { browserSite } from "@executor-js/sdk";
+import { providerDisplayName, browserSite } from "@executor-js/sdk";
 import type { Account, AccountScope, App, AccountId, AccountRequirement } from "@executor-js/sdk";
 import type { RequirementChoice, RequirementLink } from "../../contracts/app-accounts.ts";
 import {
@@ -185,7 +184,7 @@ function DeleteUnusedAccount<E, A>({
   const run = useSettled(useAtomSet(remove, { mode: "promiseExit" }));
   const result = useAtomValue(remove);
   const pending = AsyncResult.isWaiting(result);
-  const provider = data.provider.definition.name;
+  const provider = providerDisplayName(data.provider.definition);
   return (
     <Dialog
       open
@@ -196,7 +195,10 @@ function DeleteUnusedAccount<E, A>({
       <DialogContent className="sm:max-w-[440px]">
         <DialogTitle>Delete unused account?</DialogTitle>
         <div className="flex min-w-0 items-center gap-2.5 text-sm font-medium">
-          <ProviderIcon name={provider} url={providerDisplayUrl(data.provider.definition)} />
+          <ProviderIcon
+            name={data.provider.definition.name}
+            url={providerDisplayUrl(data.provider.definition)}
+          />
           <span className="min-w-0 break-words">
             {data.account.label || "Unnamed account"} · {provider}
           </span>
@@ -573,12 +575,15 @@ function LinkScope<E>({
               )}
               label={
                 all.length > 1
-                  ? `${requirement.definition.name} (${slot})`
-                  : requirement.definition.name
+                  ? `${providerDisplayName(requirement.definition)} (${slot})`
+                  : providerDisplayName(requirement.definition)
               }
               showSlot={
-                all.filter((other) => other.definition.name === requirement.definition.name)
-                  .length > 1
+                all.filter(
+                  (other) =>
+                    providerDisplayName(other.definition) ===
+                    providerDisplayName(requirement.definition),
+                ).length > 1
               }
             />
           ))}
@@ -616,17 +621,12 @@ function RequirementView<E>({
   readonly showSlot: boolean;
 }) {
   const { data } = props;
-  const start = requirement.definition.browser?.url;
   return (
     <section aria-label={label} className="min-w-0 space-y-2.5">
       <div className="flex min-h-8 min-w-0 items-center gap-3 text-sm [&_.provider-icon]:size-14 [&_.provider-icon]:rounded-xl">
         <AppProviderIcon app={props.app} provider={requirement.definition} large />
         <div className="min-w-0">
-          <p className="truncate font-medium">
-            {start
-              ? (parseUrl(start)?.host ?? requirement.definition.name)
-              : requirement.definition.name}
-          </p>
+          <p className="truncate font-medium">{providerDisplayName(requirement.definition)}</p>
           <p className="text-pretty text-xs leading-4.5 text-muted-foreground">
             {showSlot && `${slot} · `}
             {requirementNote(requirement, linked.length)}
@@ -699,7 +699,7 @@ function ReadOnlyChoices<E>({
   ));
   const list = (
     <ul
-      aria-label={`${requirement.definition.name} accounts`}
+      aria-label={`${providerDisplayName(requirement.definition)} accounts`}
       className="divide-y divide-border/50 text-[13px]"
     >
       {rows}
@@ -709,7 +709,7 @@ function ReadOnlyChoices<E>({
     <RadioGroup.Root
       value={linked.at(-1)?.id ?? ""}
       disabled
-      aria-label={`${requirement.definition.name} account`}
+      aria-label={`${providerDisplayName(requirement.definition)} account`}
     >
       {list}
     </RadioGroup.Root>
@@ -768,7 +768,7 @@ function EditableChoices<E>({
   ));
   const list = (
     <ul
-      aria-label={`${requirement.definition.name} accounts`}
+      aria-label={`${providerDisplayName(requirement.definition)} accounts`}
       className="divide-y divide-border/50 text-[13px]"
     >
       {rows}
@@ -785,7 +785,7 @@ function EditableChoices<E>({
         (plain ? (
           <RadioGroup.Root
             value={choices.find((choice) => choice.linked)?.account.id ?? ""}
-            aria-label={`${requirement.definition.name} account`}
+            aria-label={`${providerDisplayName(requirement.definition)} account`}
           >
             {list}
           </RadioGroup.Root>

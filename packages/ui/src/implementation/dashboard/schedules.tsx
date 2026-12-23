@@ -5,6 +5,7 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { Cause, Exit, Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import {
+  providerDisplayName,
   AccountRequired,
   ScheduleApprovalMode,
   type AccountScope,
@@ -305,7 +306,9 @@ function DeclarationRow<E>({
   const required =
     copy?.accountRequired === undefined
       ? undefined
-      : (requiredBy?.definition.name ?? copy.accountRequired);
+      : requiredBy
+        ? providerDisplayName(requiredBy.definition)
+        : copy.accountRequired;
   const accountsLink = (
     <AppLink
       app={app.id}

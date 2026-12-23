@@ -1,4 +1,4 @@
-import { activeId, browserSite } from "@executor-js/sdk";
+import { providerDisplayName, activeId, browserSite } from "@executor-js/sdk";
 import { useContext, useState } from "react";
 import { RegistryContext } from "@effect/atom-react";
 import { AtomRegistry } from "effect/reactivity";
@@ -155,7 +155,7 @@ export function AppAccounts({
       >
         <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-[560px]">
           <DialogTitle className="wrap-anywhere">
-            Connect {connection?.requirement.definition.name}
+            Connect {connection && providerDisplayName(connection.requirement.definition)}
           </DialogTitle>
           <DialogDescription className="sr-only">
             Connect an account for {app.name}.

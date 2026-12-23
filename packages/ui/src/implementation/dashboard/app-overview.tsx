@@ -1,4 +1,4 @@
-import { isDeployed } from "@executor-js/sdk";
+import { providerDisplayName, isDeployed } from "@executor-js/sdk";
 import { OverviewCatalog } from "./overview-catalog.tsx";
 import type { App, ToolSummary } from "@executor-js/sdk";
 import type { AppAuthoringMetadata } from "@executor-js/app-management/contracts";
@@ -255,14 +255,15 @@ export function AppOverviewAccounts({
         const showSlot = requirements.some(
           (other) =>
             other.slot !== slot &&
-            other.requirement.definition.name === requirement.definition.name,
+            providerDisplayName(other.requirement.definition) ===
+              providerDisplayName(requirement.definition),
         );
         return (
           <div key={slot} className="flex items-center gap-3 py-2.5">
             <AppProviderIcon app={app} provider={requirement.definition} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13px] font-medium">
-                {requirement.definition.name}
+                {providerDisplayName(requirement.definition)}
                 {showSlot && <span className="ml-2 text-xs text-muted-foreground">{slot}</span>}
               </p>
               <p

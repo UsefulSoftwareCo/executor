@@ -1,3 +1,4 @@
+import { providerDisplayName } from "@executor-js/sdk";
 import { hydrated } from "@executor-js/ui/contracts/http";
 import { settles } from "@executor-js/ui/hooks/settle";
 import { revalidated } from "@executor-js/ui/contracts/refresh";
@@ -129,8 +130,9 @@ const inventory = Atom.family((key: ListKey) =>
       );
       const accounts = data.accounts.map(({ account, provider, signIn, health }) => ({
         ...account,
-        providerName: provider.definition.name,
+        providerName: providerDisplayName(provider.definition),
         providerUrl: providerDisplayUrl(provider.definition),
+        browser: provider.definition.browser !== undefined,
         signIn,
         ...(health === undefined ? {} : { health }),
       }));

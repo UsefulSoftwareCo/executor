@@ -1,11 +1,11 @@
 - main:
   - text: executor
-  - heading "Connect Browser profile" [level=1]
+  - heading "Connect example.com" [level=1]
   - paragraph: For Website
-  - text: Sign in at https://example.com/ Tools can use this site as you. The app also connects to api.example.com. Profile name
-  - textbox "Profile name":
+  - text: Tools can use this site as you. The app also connects to api.example.com. Account name
+  - textbox "Account name":
     - /placeholder: Work
-  - paragraph: This opens a fresh browser. Everyone with access to this app can use the account you sign in to, including through its tools.
-  - button "Create profile and sign in" [disabled]
-  - paragraph: Credentials go directly to Executor.
+  - paragraph: A browser opens so you can sign in. Executor saves the session for this app’s tools. Everyone with access to this app can use the account you sign in to, including through its tools.
+  - button "Open browser and sign in" [disabled]
+  - paragraph: Your session is stored encrypted.
   - button "Cancel"

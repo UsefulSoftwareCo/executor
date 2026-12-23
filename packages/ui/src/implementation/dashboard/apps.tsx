@@ -6,7 +6,13 @@ import { useMemo, useState, type ReactNode } from "react";
 import { QueryResult, useQuery, useDashboard } from "./context.tsx";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { AlertCircleIcon, ArrowRight02Icon, Key01Icon } from "@hugeicons/core-free-icons";
-import { accountNeeds, hasDeclaredAccounts, type AccountId, type AppId } from "@executor-js/sdk";
+import {
+  providerDisplayName,
+  accountNeeds,
+  hasDeclaredAccounts,
+  type AccountId,
+  type AppId,
+} from "@executor-js/sdk";
 import type { Inventory, QueryProps } from "../../contracts/dashboard.ts";
 import { accountNeedsSignIn } from "../../contracts/dashboard.ts";
 import { missingRequirements, requirementAccounts } from "../../contracts/app-accounts.ts";
@@ -166,7 +172,7 @@ function AppsList({
             const unavailable = owned.some((account) => account.signIn?.state === "unavailable");
             const provider = accountNeeds(app)[0]?.definition;
             const declared = hasDeclaredAccounts(app)
-              ? [...new Set(accountNeeds(app).map((need) => need.definition.name))]
+              ? [...new Set(accountNeeds(app).map((need) => providerDisplayName(need.definition)))]
               : undefined;
             const needsSetup = data.setup?.some((entry) => entry.app === app.id) === true;
             return (

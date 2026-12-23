@@ -45,16 +45,16 @@ journey(browserProfile, ({ local, cli, web }) =>
     yield* web.signIn(yield* local.signInLink);
     yield* web.act("open the link from the agent", (page) => page.goto(link));
     yield* web.act("see the connection", (page) =>
-      page.getByRole("heading", { level: 1, name: "Connect Browser profile" }).waitFor(),
+      page.getByRole("heading", { level: 1, name: "Connect example.com" }).waitFor(),
     );
     const form = yield* web.checkpoint("profile-form");
-    expect(form).toContain("Sign in at https://example.com/");
+    expect(form).not.toMatch(/profile/iu);
     expect(form).toContain("api.example.com");
     expect(form).not.toMatch(/token/iu);
     let profile = "";
-    yield* web.act("name the profile and open its browser", async (page) => {
-      await page.getByRole("textbox", { name: "Profile name" }).fill("Work");
-      await page.getByRole("button", { name: "Create profile and sign in" }).click();
+    yield* web.act("name the account and open its browser", async (page) => {
+      await page.getByRole("textbox", { name: "Account name" }).fill("Work");
+      await page.getByRole("button", { name: "Open browser and sign in" }).click();
       profile = await openedProfile(page, app.id);
     });
     const completed = yield* finished(link);

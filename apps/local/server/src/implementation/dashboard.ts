@@ -1,3 +1,4 @@
+import { providerDisplayName } from "@executor-js/sdk";
 import { orNewFormatAccounts, refuseServedApp } from "@executor-js/apps-host";
 import { recordCallDetails } from "@executor-js/sdk/tool-call-log";
 import type { LocalToolCallLog } from "./tool-call-log.ts";
@@ -345,8 +346,9 @@ export const dashboard = (
       const health = checks.get(account.id);
       display.push({
         ...account,
-        providerName: definition.name,
+        providerName: providerDisplayName(definition),
         providerUrl: providerDisplayUrl(definition),
+        browser: definition.browser !== undefined,
         signIn: signInsById.get(account.id) ?? { state: "unavailable" as const },
         ...(health === undefined ? {} : { health }),
       });
@@ -427,8 +429,9 @@ export const dashboard = (
       return {
         account: {
           ...account,
-          providerName: provider.definition.name,
+          providerName: providerDisplayName(provider.definition),
           providerUrl: providerDisplayUrl(provider.definition),
+          browser: provider.definition.browser !== undefined,
           signIn: signInState,
         },
         provider,

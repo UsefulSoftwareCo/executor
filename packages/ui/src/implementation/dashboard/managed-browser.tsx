@@ -93,7 +93,7 @@ const failureMessage = async (response: Response) => {
   if (response.status === 422)
     return "The browser could not complete this request. Try opening the profile again.";
   if (response.status === 404)
-    return "This browser profile is unavailable. Check the linked profile in App accounts.";
+    return "This browser is unavailable. Check the linked account in App accounts.";
   if (response.status === 401 || response.status === 403)
     return "You are not signed in to this Executor, or this app is not yours.";
   return `The browser host answered ${response.status}.`;

@@ -51,9 +51,9 @@ export const feature: Feature = {
       id: "browser-profile",
       outcome: "works",
       observed:
-        "A link for a browser profile asks for a profile name, never for a token, then opens that profile's browser to sign in. A link to reconnect one opens the same profile.",
+        "A link for an account a browser signs in to names the site and asks for an account name, never for a token, then opens a browser to sign in. A link to reconnect one opens the same browser.",
       proof:
-        "The app lists the named profile once, and the agent's connection request is complete.",
+        "The app lists the named account once, and the agent's connection request is complete.",
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {

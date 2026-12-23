@@ -1,3 +1,4 @@
+import { providerDisplayName } from "@executor-js/sdk";
 import { EmptyState } from "./empty-state.tsx";
 import type { Account, App } from "@executor-js/sdk";
 import { Exit, type Cause } from "effect";
@@ -84,8 +85,12 @@ export function AccountDialogIdentity({ data }: { readonly data: AccountDetail }
       <div className="min-w-0 wrap-anywhere">
         <div className="text-sm font-medium">{account.label || "Unnamed account"}</div>
         <div className="text-xs text-muted-foreground">
-          {provider.definition.name} ·{" "}
-          {provider.definition.auth[account.method]?.type === "oauth2" ? "OAuth" : account.method}
+          {providerDisplayName(provider.definition)} ·{" "}
+          {provider.definition.browser
+            ? "Browser"
+            : provider.definition.auth[account.method]?.type === "oauth2"
+              ? "OAuth"
+              : account.method}
         </div>
       </div>
     </div>
@@ -197,8 +202,8 @@ export function DisconnectAccountForm<E>({
       <AccountDialogIdentity data={data} />
       <p className="text-sm text-muted-foreground">
         {data.revocation === "automatic"
-          ? `This deletes the saved credentials from Executor and asks ${provider.definition.name} to revoke its access.`
-          : `This deletes the saved credentials from Executor but does not revoke access at ${provider.definition.name}. To end access, revoke it there too.`}{" "}
+          ? `This deletes the saved credentials from Executor and asks ${providerDisplayName(provider.definition)} to revoke its access.`
+          : `This deletes the saved credentials from Executor but does not revoke access at ${providerDisplayName(provider.definition)}. To end access, revoke it there too.`}{" "}
         {apps.length === 0 && "No apps use this account."}
       </p>
       {apps.length > 0 && (

@@ -1,3 +1,4 @@
+import { parseUrl } from "@executor-js/utils/url";
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
 /** Provider definitions are authored in apps, not registered through SDK CRUD. */
 import { Schema } from "effect";
@@ -27,6 +28,11 @@ export const ProviderDefinition = Schema.Struct({
 });
 
 export type ProviderDefinition = typeof ProviderDefinition.Type;
+
+export const providerDisplayName = (definition: ProviderDefinition) => {
+  const host = definition.browser && parseUrl(definition.browser.url)?.host;
+  return host ? host.replace(/^www\./u, "") : definition.name;
+};
 
 export const browserSite = (definition: ProviderDefinition) => {
   const method = definition.auth.token;

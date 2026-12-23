@@ -9003,6 +9003,8 @@
 @executor-js/sdk  profileAppCopies  value{1}.status: Column<String, false>
 @executor-js/sdk  profileAppCopies  value{1}.subject: Column<String, false>
 @executor-js/sdk  profileAppCopies  value{1}.webhookConfig: Column<Codec<Json, Json, never, never>, false>
+@executor-js/sdk  providerDisplayName  const
+@executor-js/sdk  providerDisplayName  signature: (definition: ProviderDefinition) => string
 @executor-js/sdk  publicFileContentType  const
 @executor-js/sdk  publicFileContentType  signature: (path: string, fallback?: string) => string
 @executor-js/sdk  publicFileFolder  const

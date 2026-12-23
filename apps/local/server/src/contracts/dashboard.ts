@@ -356,6 +356,7 @@ export const DashboardAccount = Schema.Struct({
   ...Account.fields,
   providerName: Schema.String,
   providerUrl: Schema.NullOr(HttpUrl),
+  browser: Schema.Boolean,
   signIn: AccountSignIn,
   health: Schema.optionalKey(AccountHealth),
 });

@@ -258,8 +258,8 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `mcp` 1: Ask your agent to connect an account › It returns a link to open
 - behavior `connect-from-link` works: Opening the link shows the account form for the app, and saving says Account connected.
 - behavior `connect-from-link` proof: The agent's next call to the app uses the new account.
-- behavior `browser-profile` works: A link for a browser profile asks for a profile name, never for a token, then opens that profile's browser to sign in. A link to reconnect one opens the same profile.
-- behavior `browser-profile` proof: The app lists the named profile once, and the agent's connection request is complete.
+- behavior `browser-profile` works: A link for an account a browser signs in to names the site and asks for an account name, never for a token, then opens a browser to sign in. A link to reconnect one opens the same browser.
+- behavior `browser-profile` proof: The app lists the named account once, and the agent's connection request is complete.
 - behavior `browser-profile` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `cancel` works: Cancelling says Connection cancelled and that no credentials were saved.
 - behavior `cancel` proof: No account is added.

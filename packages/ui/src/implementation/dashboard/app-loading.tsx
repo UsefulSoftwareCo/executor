@@ -5,7 +5,13 @@ import {
 } from "./app-browser-loading.tsx";
 import type { ReactElement, ReactNode } from "react";
 import { AppDetailLayout } from "./app-detail.tsx";
-import { accountNeeds, hasDeclaredAccounts, type App, isDeployed } from "@executor-js/sdk";
+import {
+  providerDisplayName,
+  accountNeeds,
+  hasDeclaredAccounts,
+  type App,
+  isDeployed,
+} from "@executor-js/sdk";
 import type { AppView } from "../../contracts/dashboard.ts";
 import { Skeleton } from "../components/skeleton.tsx";
 import { AppSectionHeader, AppSectionTitle } from "./app-section-header.tsx";
@@ -101,7 +107,7 @@ export function AppAccountsLoading({
           <div className="accounts-section space-y-8">
             {accountScopes.map(({ scope, title, description }) => {
               const names = accountNeeds(app).flatMap((need) =>
-                need.scope === scope ? [need.definition.name] : [],
+                need.scope === scope ? [providerDisplayName(need.definition)] : [],
               );
               return (
                 <AccountScopeSection key={scope} title={title} description={description}>
