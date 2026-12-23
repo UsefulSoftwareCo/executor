@@ -1,4 +1,5 @@
 import { createApp, type InMemoryFileSystem } from "@cloudflare/worker-bundler";
+import { packageImports } from "@executor-js/sdk/package-imports";
 import { compileUiTailwind, type UiBuildFile } from "@executor-js/sdk/ui-build";
 import { Effect } from "effect";
 import type { Plugin } from "esbuild";
@@ -238,6 +239,7 @@ export const buildPreview = async (
     minify: true,
     loader: PREVIEW_LOADERS,
     __dangerouslyUseEsBuildPluginsDoNotUseOrYouWillBeFired: [
+      packageImports(fileSystem),
       previewPlugin(options.vendor, options.readChunk, withTailwind, (found) => {
         outputs = found;
       }),

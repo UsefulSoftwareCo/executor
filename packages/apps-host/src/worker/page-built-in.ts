@@ -1,5 +1,6 @@
 import { PAGE_API_DOCS } from "../contracts/page-vendor.ts";
 import { createApp, installDependencies, InMemoryFileSystem } from "@cloudflare/worker-bundler";
+import { packageImports } from "@executor-js/sdk/package-imports";
 import { compileUiTailwind, type UiBuildFile } from "@executor-js/sdk/ui-build";
 import { Effect } from "effect";
 import type { Plugin, PluginBuild } from "esbuild";
@@ -555,6 +556,7 @@ export const buildBuiltInPage = async (
         minify: true,
         __dangerouslyUseEsBuildPluginsDoNotUseOrYouWillBeFired: [
           ownFileSize.plugin,
+          packageImports(page),
           browserPlugin(
             vendor,
             surfaceInUse,

@@ -141,6 +141,15 @@ export const feature: Feature = {
       surfaces: ["local-api"],
     },
     {
+      id: "package-imports",
+      outcome: "works",
+      observed:
+        "An app and its npm packages can use # imports from package.json in a tool and its UI. The tool gets the Worker target and the UI gets the browser target.",
+      proof:
+        "The app deploys, and the tool returns values from its own mapped file and from the package's Worker target.",
+      surfaces: ["local-api"],
+    },
+    {
       id: "effect-schema",
       outcome: "works",
       observed: "An app can import apps/effect to use an Effect Schema as a tool input.",

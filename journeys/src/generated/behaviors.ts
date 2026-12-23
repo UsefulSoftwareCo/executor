@@ -115,6 +115,7 @@ export const behaviorIds = [
   "apps.deploy/failed-build-keeps-version",
   "apps.deploy/not-deployed-marker",
   "apps.deploy/package-conditions",
+  "apps.deploy/package-imports",
   "apps.rename-app/api-rename",
   "apps.rename-app/name-taken",
   "apps.rename-app/rename",
