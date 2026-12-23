@@ -37,7 +37,7 @@ export interface Choice {
   readonly target: ConnectionTarget;
   readonly description: string;
   readonly accounts: readonly AccountId[];
-  readonly provider: ProviderId;
+  readonly provider?: ProviderId;
 }
 
 export interface AppChoices {
@@ -56,7 +56,7 @@ export function appChoices(
     (requirement) => requirement.scope === "user",
   );
   const linked = new Set(links.flatMap((link) => (link.app === app.id ? [link.account] : [])));
-  const options = accounts
+  const ownAccountOptions = accounts
     .filter((account) =>
       requirements.some((requirement) => requirement.provider === account.provider),
     )
@@ -67,6 +67,20 @@ export function appChoices(
       accounts: [account.id],
       provider: account.provider,
     }));
+  const runsOnSharedAccounts =
+    requirements.every((requirement) => requirement.cardinality === "many") &&
+    Object.values(app.requirements.accounts).some((requirement) => requirement.scope === "app");
+  const options: readonly Choice[] =
+    requirements.length > 0 && runsOnSharedAccounts
+      ? [
+          ...ownAccountOptions,
+          {
+            target: { kind: "app" },
+            description: "Uses only accounts linked for everyone",
+            accounts: [],
+          },
+        ]
+      : ownAccountOptions;
   const ownAccounts = accountNeeds(app).some(
     (need) => hasDeclaredAccounts(app) && need.scope === "user",
   );
@@ -79,7 +93,9 @@ export const declaredEventNames = (app: App | undefined): readonly string[] =>
 export const declaresEvents = (app: App | undefined) => declaredEventNames(app).length > 0;
 
 export function initialSelection(choices: AppChoices): ConnectionApp {
-  const only = choices.options.length === 1 ? choices.options[0] : undefined;
+  const own = choices.options.filter((choice) => choice.target.kind === "account");
+  const [first, ...rest] = own.length === 0 ? choices.options : own;
+  const only = rest.length === 0 ? first : undefined;
   return {
     id: choices.app.id,
     name: choices.app.name,
