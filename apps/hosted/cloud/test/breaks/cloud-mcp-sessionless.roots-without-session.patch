@@ -1,0 +1,11 @@
+--- a/apps/hosted/cloud/src/implementation/mcp-sessionless.ts
++++ b/apps/hosted/cloud/src/implementation/mcp-sessionless.ts
+@@ -54,7 +54,7 @@
+       const request = yield* HttpServerRequest.HttpServerRequest;
+       const body = yield* readBody;
+       if (
+-        !missingRootsSession(request, body) ||
++        missingRootsSession(request, body) ||
+         (request.headers["mcp-protocol-version"] === "2025-03-26" &&
+           access.grant.target.kind === "mcp" &&
+           access.grant.target.mode === "native") ||

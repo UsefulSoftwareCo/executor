@@ -2179,6 +2179,19 @@ export const invariants = {
       "Which edits keep a listing's icon is decided inside publishing, and a surface shows only the icon it settled on for one pair of commits; the comparison over arbitrary words can only be asserted directly.",
     imports: ["../src/contracts/source.ts", "../src/implementation/listing-icon.ts"],
   },
+  "cloud-mcp-roots-without-session": {
+    file: "apps/hosted/cloud/test/mcp-sessionless.test.ts",
+    rule: "After authentication and grant checks, Cloud refuses repeated roots list changes missing a required session exactly as the MCP transport does without forwarding any to a Durable Object.",
+    whyNoSurface:
+      "The wire response is identical whether the gateway or the session object refuses the notification. Only a count of object fetches shows whether they can queue behind one another.",
+    imports: [
+      "../src/implementation/mcp-forward.ts",
+      "../src/implementation/mcp-sessionless.ts",
+      "@executor-js/hosted-server",
+      "effect/ai",
+      "effect/http",
+    ],
+  },
   "cloud-mcp-session-store-restores-earlier-rows": {
     file: "apps/hosted/cloud/test/mcp-session-store.test.ts",
     rule: "A session row Cloud's MCP session store wrote on Effect 4.1.4, the negotiated initialize payload as Effect 4.1.4 encoded it and the level the client set, under the key for its elicitation mode, restores when a request names its session id: the request is answered as that session's, and the row is kept.",

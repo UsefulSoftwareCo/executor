@@ -2,7 +2,6 @@ import type { DurableObjectNamespace } from "@cloudflare/workers-types";
 import { traceHeaders } from "@executor-js/telemetry";
 import {
   McpAuthentication,
-  authenticatedMcp,
   browserMcpRequest,
   callerSpanAttributes,
   mcpChallenge,
@@ -32,6 +31,10 @@ import {
   sessionOrganizationHeader,
   verifyMcpSessionId,
 } from "../implementation/mcp-session-id.ts";
+import {
+  authenticatedSessionlessMcp,
+  missingRootsSession,
+} from "../implementation/mcp-sessionless.ts";
 import { timedForward } from "../implementation/mcp-session-timing.ts";
 import { observeMcpStream } from "../implementation/mcp-stream-observability.ts";
 import { coloOf } from "./colo.ts";
@@ -260,7 +263,10 @@ export const cloudMcp = Effect.gen(function* () {
       !/^Bearer \S+$/iu.test(authorization) ||
       request.headers[legacyToolkitHeader] !== undefined
     )
-      return yield* authenticatedMcp(forward("json-rpc", readBody, forgetNothing));
+      return yield* authenticatedSessionlessMcp(
+        readBody,
+        forward("json-rpc", readBody, forgetNothing),
+      );
     const parsedUrl = new URL(request.url, "https://mcp.internal");
     const key = yield* routingHintKey(
       authorization,
@@ -268,7 +274,8 @@ export const cloudMcp = Effect.gen(function* () {
       parsedUrl.search,
       request.headers["x-executor-organization"] ?? "",
     );
-    const authenticated = authenticatedMcp(
+    const authenticated = authenticatedSessionlessMcp(
+      readBody,
       forward("json-rpc", readBody, (routed) =>
         Effect.flatMap(Clock.currentTimeMillis, (now) =>
           Effect.sync(() =>
@@ -287,7 +294,9 @@ export const cloudMcp = Effect.gen(function* () {
       yield* Effect.annotateCurrentSpan("executor.mcp.route_hint", "miss");
       return yield* authenticated;
     }
-    const response = yield* hinted(hint, yield* readBody);
+    const message = yield* readBody;
+    if (missingRootsSession(request, message)) return yield* authenticated;
+    const response = yield* hinted(hint, message);
     if (response.headers[mcpBindingHeader] === "refused") {
       const body = response.body;
       const cleanup =

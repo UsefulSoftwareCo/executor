@@ -132,6 +132,7 @@ export {
 export {
   makeHostedMcp,
   mcpSessionKey,
+  mcpAccessRefusal,
   dispatchHostedMcp,
   authenticatedMcp,
   rememberedMcp,
