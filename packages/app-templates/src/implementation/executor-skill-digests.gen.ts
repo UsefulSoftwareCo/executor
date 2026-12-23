@@ -17,6 +17,6 @@ export const executorSkillDigests: Readonly<Record<string, string>> = {
   "app-authoring/workflows.md": "96f6e59d62314916d8a06f7063e5966ba506340cfff82c2648166006d0058669",
   "app-publishing/SKILL.md": "6cac5d90ca82e2f5e83141ac39250051205317d2398af2658cf0a7eeab3ca87e",
   "code-mode/SKILL.md": "272e09e80c75d46096cd760c83adf199683891694fb216bfb5e611af26b0f43d",
-  "executor/SKILL.md": "e2fcad861869965e2180169303885ee5796cef68ce89928d05d59a15fd066f6f",
+  "executor/SKILL.md": "ff3f45d0c387c5b08e08859e48f04d8a463b089067632e3f0daf4e7fea82f88b",
   "executor/feedback.md": "11397bd260917e5a21e92897a19368d0426bf5944a7c081adc2c061d1ea797cd"
 };

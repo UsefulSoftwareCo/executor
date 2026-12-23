@@ -57,7 +57,7 @@
       - navigation "Skill files":
         - group "app-authoring":
           - button "app-authoring Read-only" [expanded]
-          - text: 3,511 lines · ~42.9K tokens
+          - text: 3,701 lines · ~45.5K tokens
           - button "Instructions"
           - button "accounts.md"
           - button "deploy.md"
@@ -81,10 +81,10 @@
           - button "Instructions"
         - group "executor":
           - button "executor Read-only" [expanded]
-          - text: 77 lines · ~996 tokens
+          - text: 77 lines · ~1K tokens
           - button "Instructions"
           - button "feedback.md"
-    - text: executor Instructions 48 lines · ~618 tokens
+    - text: executor Instructions 48 lines · ~647 tokens
     - paragraph: This skill is read-only. Ask your agent to update it.
     - heading "Executor" [level=1]
     - heading "What Executor is" [level=2]
@@ -140,25 +140,25 @@
       - text: pauses for approval or input, show the request to the user and resume it; never repeat the call or run the program again.
     - heading "Build an app" [level=2]
     - paragraph:
-      - text: "Try the catalog first: Apps → Add app in the Local dashboard, or on Cloud and Self-host"
+      - text: Try the catalog before building. In the Local dashboard, open Apps → Add app and choose Browse app catalog or From an MCP server. On Cloud and Self-host only, use
       - code: "organization.catalog({ query: { search: \"gmail\", limit: \"20\" } })"
       - text: ", then"
       - code: apps.install
       - text: a match or
       - code: apps.importCustom
-      - text: "a remote MCP URL. If the user can't sign in to an app, MCP server or API today, don't ask: build one from the website ("
+      - text: "a remote MCP URL. If the user can't sign in to any of these today, don't ask: build one from the website ("
       - code: app-authoring
       - text: ","
       - code: integrations.md
-      - text: "). With a shell, use the"
+      - text: ). Use the
       - code: executor apps
-      - text: CLI, else
+      - text: CLI, or
       - code: execute
-      - text: ; read
+      - text: without a shell; read
       - code: app-authoring
       - text: first, and
       - code: app-publishing
-      - text: before you publish.
+      - text: before you polish or publish an app for Explore.
     - heading "Send feedback" [level=2]
     - paragraph:
       - text: Send feedback with the Executor app's
