@@ -1,7 +1,15 @@
 diff --git a/packages/apps/src/implementation/schema.ts b/packages/apps/src/implementation/schema.ts
 --- a/packages/apps/src/implementation/schema.ts
 +++ b/packages/apps/src/implementation/schema.ts
-@@ -1610,7 +1610,6 @@
+@@ -462,7 +462,6 @@
+ ): JsonObject => {
+   const document = structuredClone(input);
+   const draft = declaredDraft(input.$schema);
+-  if (draft === "2020-12" || draft === "2019-09") stripDraft04IdKeys(document);
+   const lookup = dereference(document);
+   const evaluated = evaluatedSchemas(document, lookup);
+   if (targetDraft === "2020-12" && draft !== targetDraft)
+@@ -1610,7 +1609,6 @@
          const normalized = interpretedDocument(document);
          if (normalized === null || typeof normalized !== "object" || Array.isArray(normalized))
            throw new ValidationError();

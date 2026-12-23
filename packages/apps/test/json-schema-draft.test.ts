@@ -1,6 +1,6 @@
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
-import { Effect, Schema } from "effect";
+import { Effect, Exit, Schema } from "effect";
 import {
   combineJsonSchemas,
   compileJsonSchemaDecoder,
@@ -99,11 +99,26 @@ tests(declarations, {
             },
           },
         };
-        const accepts = Schema.is(yield* compileJsonSchemaDecoder(duplicate));
+        const compiled = yield* Effect.exit(compileJsonSchemaDecoder(duplicate));
+        expect(Exit.isSuccess(compiled)).toBe(true);
+        if (Exit.isFailure(compiled)) return;
+        const accepts = Schema.is(compiled.value);
         expect(accepts({ monitor: { url: "https://example.com" } })).toBe(true);
         expect(accepts({ monitor: { pattern: "ok" } })).toBe(true);
-        const combined = combineJsonSchemas([duplicate], (index) => `/schemas/${index}`);
-        expect(combined.schemas.length).toBe(1);
+        const combined = yield* Effect.exit(
+          Effect.try(() => combineJsonSchemas([duplicate], (index) => `#/anyOf/${index}`)),
+        );
+        expect(Exit.isSuccess(combined)).toBe(true);
+        if (Exit.isFailure(combined)) return;
+        expect(combined.value.schemas.length).toBe(1);
+        const combinedCompiled = yield* Effect.exit(
+          compileJsonSchemaDecoder({ anyOf: combined.value.schemas }),
+        );
+        expect(Exit.isSuccess(combinedCompiled)).toBe(true);
+        if (Exit.isFailure(combinedCompiled)) return;
+        const acceptsCombined = Schema.is(combinedCompiled.value);
+        expect(acceptsCombined({ monitor: { url: "https://example.com" } })).toBe(true);
+        expect(acceptsCombined({ monitor: { pattern: "ok" } })).toBe(true);
 
         const propertyIdPreserved = {
           $schema: base,
