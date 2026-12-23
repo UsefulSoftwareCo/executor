@@ -348,6 +348,18 @@ export const invariants = {
       "No surface can delay one read of a stored listing past another. The test stores both.",
     imports: ["../testing/large-listing.ts"],
   },
+  "cloud-mcp-listing-waits-its-turn": {
+    file: "apps/hosted/cloud/test/mcp-listing-queue.test.ts",
+    rule: "A Cloud MCP session runs at most 32 list requests at once. Later ones wait and start in the order they came, and a request that fails or leaves, waiting or running, gives its place to the next. One that waits 20 seconds is answered 503 with Retry-After, having done nothing. Tool calls, direct reads such as skills/get, open streams, answers to questions, notifications, initialize and JSON-RPC batches, which can carry tool calls, never wait.",
+    whyNoSurface:
+      "A client sees only a slower answer. Reaching the limit takes hundreds of clients of one user at once, and what it prevents is the end of the session's isolate at Cloudflare's own memory limit.",
+    imports: [
+      "../src/implementation/mcp-listing-queue.ts",
+      "../src/implementation/mcp-request-method.ts",
+      "../testing/listing-requests.ts",
+      "effect/http",
+    ],
+  },
   "cloud-mcp-records-only-large-sizes": {
     file: "apps/hosted/cloud/test/mcp-message-sizes.test.ts",
     rule: "The Cloud MCP gateway records the length of a request of 64 KB or more as one number, and nothing for a smaller one. A session records how many response streams its isolate holds only from 50. The numbers explain memory failures without recording content or adding to every span.",

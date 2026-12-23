@@ -37,6 +37,7 @@ import {
 import { isolateTelemetryFlushes } from "@executor-js/telemetry/isolate";
 import { makeAnswer } from "../implementation/mcp-session-timing.ts";
 import { makeMcpFirstUse } from "../implementation/mcp-first-use.ts";
+import { isListing, makeListingQueue } from "../implementation/mcp-listing-queue.ts";
 import { mcpOpenStreams } from "../implementation/mcp-request-method.ts";
 import {
   observeMcpStream,
@@ -116,6 +117,7 @@ export const makeMcpSession = Effect.fn(function* ({
         ...mcpOpenStreams(openSessionStreams()),
       };
     });
+    const listing = makeListingQueue();
     const callState = new Map<string, CallState>();
     const slugHints = new Map<string, SlugHint>();
     const accessHints = new Map<string, McpAccess>();
@@ -272,7 +274,9 @@ export const makeMcpSession = Effect.fn(function* ({
         addressed(
           new URL(request.url, "https://mcp.internal").pathname.startsWith("/api/mcp/approvals/")
             ? browser
-            : http,
+            : isListing(request.method, request.headers[mcpMethodHeader])
+              ? listing(http)
+              : http,
         ),
       ).pipe(
         Effect.flatMap(observeMcpStream("session")),
