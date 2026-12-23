@@ -2,7 +2,7 @@
   authorization: Bearer <this organization's token>
 ← 200
   {
-    "version": "0.0.1-beta.155"
+    "version": "0.0.1-beta.158"
   }
 
 → POST /api/organizations/<organization>/apps/deploy
@@ -20,7 +20,7 @@
       },
       {
         "path": "package.json",
-        "content": "{\n  \"name\": \"counter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.155\"\n  }\n}\n"
+        "content": "{\n  \"name\": \"counter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.158\"\n  }\n}\n"
       }
     ]
   }
@@ -81,6 +81,34 @@
 ← 200
   {
     "total": 1
+  }
+
+→ POST /api/organizations/<organization>/apps/<id:1>/data/query
+  authorization: Bearer <this organization's token>
+  {
+    "name": "missing",
+    "input": {}
+  }
+← 404
+  {
+    "_tag": "AppDataNotFound",
+    "app": "<id:1>",
+    "name": "missing",
+    "message": "The selected version does not define the operation “missing”."
+  }
+
+→ POST /api/organizations/<organization>/apps/<id:1>/data/mutate
+  authorization: Bearer <this organization's token>
+  {
+    "name": "missing",
+    "input": {}
+  }
+← 404
+  {
+    "_tag": "AppDataNotFound",
+    "app": "<id:1>",
+    "name": "missing",
+    "message": "The selected version does not define the operation “missing”."
   }
 
 → POST /api/organizations/<organization>/apps/<id:1>/data/mutate

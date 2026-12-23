@@ -45,6 +45,22 @@ export const callStatus = (sql: Statement.Constructor, now: string): Statement.F
   sql`(case when c.status = 'awaiting-approval'
     and c.approval_expires_at <= ${now}::timestamptz then 'expired' else c.status end)`;
 
+const storedStatuses: Readonly<Record<string, string>> = {
+  failed: "c.status = 'failed'",
+  denied: "c.status = 'denied'",
+  "awaiting-approval": "c.status = 'awaiting-approval'",
+  expired: "c.status in ('expired', 'awaiting-approval')",
+};
+
+// external: Postgres uses a partial index only when the query's own text implies its condition.
+const storedStatus = (
+  sql: Statement.Constructor,
+  status: string | undefined,
+): ReadonlyArray<Statement.Fragment> =>
+  status !== undefined && Object.hasOwn(storedStatuses, status)
+    ? [sql`${sql.literal(storedStatuses[status] ?? "true")}`]
+    : [];
+
 const equal = (
   sql: Statement.Constructor,
   column: Statement.Fragment,
@@ -82,6 +98,7 @@ export const callMatching = (
           ...equal(sql, sql`c.user_id`, match.filters.member),
           ...equal(sql, sql`c.app_id`, match.filters.app),
           ...equal(sql, sql`c.tool`, match.filters.tool),
+          ...storedStatus(sql, match.filters.status),
           ...equal(sql, callStatus(sql, options.now), match.filters.status),
           ...equal(sql, sql`c.source`, match.filters.source),
           ...equal(sql, sql`c.source_id`, match.filters.agent),

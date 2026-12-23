@@ -23,12 +23,13 @@ import {
   BrowserMcpToolkit,
   type McpOptions,
 } from "../contracts/tools.ts";
-import type { BrowserExecutionResult } from "../contracts/browser-tools.ts";
+import { browserResumeHint, type BrowserExecutionResult } from "../contracts/browser-tools.ts";
 import type { BrowserApprovals, BrowserDelivery } from "../contracts/browser.ts";
 import {
   ExecutionRejected,
   type CallInput,
   type McpExecutionResult,
+  resumeResponseMissing,
 } from "../contracts/execute.ts";
 import { makeExecutions } from "./executions.ts";
 import { executeNative } from "./native-elicitation.ts";
@@ -46,7 +47,7 @@ import {
   surfaceSource,
   type SurfaceDispatch,
 } from "./surface-tools.ts";
-import { operationPath, surfaceApps, surfaceLimits } from "./tool-surface.ts";
+import { operationPath, routerPage, surfaceApps, surfaceLimits } from "./tool-surface.ts";
 
 interface RequestEntry {
   readonly method: string;
@@ -93,6 +94,22 @@ const parseRequestBody = (body: string) => {
   }
   const parsed = decodeEntry(raw);
   return Option.isNone(parsed) ? undefined : { batch: false as const, entries: [parsed.value] };
+};
+
+const singleReadText = (request: HttpServerRequest.HttpServerRequest, body: string) => {
+  let held: string | undefined = body;
+  return Object.create(request, {
+    text: {
+      get: () =>
+        Effect.suspend(() => {
+          const text = held;
+          held = undefined;
+          return text === undefined
+            ? Effect.die(new Error("The MCP request body was already read"))
+            : Effect.succeed(text);
+        }),
+    },
+  }) as HttpServerRequest.HttpServerRequest;
 };
 
 const observeExecution =
@@ -201,7 +218,7 @@ const withLink = (
   result.status === "approval-required" || result.status === "input-required"
     ? delivery
         .url({ sessionId, requestId: result.requestId })
-        .pipe(Effect.map((approvalUrl) => ({ ...result, approvalUrl })))
+        .pipe(Effect.map((approvalUrl) => ({ ...result, approvalUrl, next: browserResumeHint })))
     : Effect.succeed(result);
 
 export const makeMcp = (options: McpOptions) =>
@@ -326,7 +343,7 @@ export const makeMcp = (options: McpOptions) =>
             });
           const operation = input["operation"];
           if (operation === undefined || operation === null)
-            return search({ namespace: resolved.app.slug });
+            return Effect.flatMap(routerPage(resolved.app.slug, input), search);
           if (typeof operation !== "string" || operation === "")
             return Effect.fail(
               new ExecutionRejected({
@@ -458,9 +475,20 @@ export const makeMcp = (options: McpOptions) =>
                       call: callPlain,
                       search,
                       describe,
-                      resume: (input) =>
+                      resume: ({ requestId, response }) =>
                         caller.pipe(
-                          Effect.flatMap(({ id }) => executions.resume(id, options.backend, input)),
+                          Effect.flatMap(({ id }) =>
+                            Effect.gen(function* () {
+                              if (response === undefined)
+                                return yield* new ExecutionRejected({
+                                  message: resumeResponseMissing,
+                                });
+                              return yield* executions.resume(id, options.backend, {
+                                requestId,
+                                response,
+                              });
+                            }),
+                          ),
                           observeExecution("mcp.resume"),
                         ),
                       skills: skill,
@@ -510,21 +538,32 @@ export const makeMcp = (options: McpOptions) =>
               read,
             });
             if (request.method !== "POST") return yield* surfaced;
-            const body = yield* Effect.orElseSucceed(request.text, () => "");
-            const parsed = parseRequestBody(body);
-            if (
-              native !== undefined &&
-              registersNative(body, parsed?.entries, nativeRegistration.known)
-            )
-              yield* nativeRegistration.current;
-            const single = parsed?.batch === false ? parsed.entries[0] : undefined;
-            const listing =
-              single === undefined
-                ? undefined
-                : yield* catalogPreparation.current(single.method, single.params ?? {});
-            return yield* listing === undefined
-              ? surfaced
-              : Effect.provideService(surfaced, CurrentCatalogListing, listing);
+            const prepared = yield* Effect.orElseSucceed(request.modify({}).text, () => "").pipe(
+              Effect.flatMap((body) =>
+                Effect.gen(function* () {
+                  const parsed = parseRequestBody(body);
+                  if (
+                    native !== undefined &&
+                    registersNative(body, parsed?.entries, nativeRegistration.known)
+                  )
+                    yield* nativeRegistration.current;
+                  const single = parsed?.batch === false ? parsed.entries[0] : undefined;
+                  const listing =
+                    single === undefined
+                      ? undefined
+                      : yield* catalogPreparation.current(single.method, single.params ?? {});
+                  return { listing, request: singleReadText(request, body) };
+                }),
+              ),
+            );
+            const answered = Effect.provideService(
+              surfaced,
+              HttpServerRequest.HttpServerRequest,
+              prepared.request,
+            );
+            return yield* prepared.listing === undefined
+              ? answered
+              : Effect.provideService(answered, CurrentCatalogListing, prepared.listing);
           }),
         );
       }).pipe(

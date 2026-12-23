@@ -1,0 +1,12 @@
+diff --git a/packages/app-management/src/implementation/node-auth.ts b/packages/app-management/src/implementation/node-auth.ts
+--- a/packages/app-management/src/implementation/node-auth.ts
++++ b/packages/app-management/src/implementation/node-auth.ts
+@@ -726,7 +726,7 @@
+       return yield* missingProfile(host, name);
+     return {
+       name,
+-      key: profileKey(host, name),
++      key: host,
+       showProfile:
+         Option.isSome(requested) ||
+         name !== "default" ||

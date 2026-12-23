@@ -20,7 +20,9 @@ import {
   type ResolvedAccounts,
 } from "apps/contracts";
 import { isLoopbackHostname, isPrivateHostname } from "@executor-js/utils/url-policy";
+import { parseUrl } from "@executor-js/utils/url";
 import type { HostApiCheck } from "../contracts/host-api.ts";
+import { containsValue } from "./redirect-secrets.ts";
 import { executorUserAgent } from "./user-agent.ts";
 import {
   hostApiChangingHeader,
@@ -190,6 +192,36 @@ const isMany = (value: Selected): value is Extract<Selected, ReadonlyArray<unkno
   Array.isArray(value);
 const accountsOf = (accounts: HostAccounts) =>
   scopedSlots(accounts).flatMap(([, selected]) => (isMany(selected) ? selected : [selected]));
+
+const strings = (value: unknown): ReadonlyArray<string> =>
+  typeof value === "string"
+    ? [value]
+    : typeof value === "object" && value !== null
+      ? Object.values(value).flatMap(strings)
+      : [];
+
+export const plainCredentials = (
+  accounts: HostAccounts,
+  sealed: boolean,
+): ReadonlyArray<string> => [
+  ...new Set(
+    accountsOf(accounts).flatMap((account) => {
+      if (account.managed !== undefined) return [];
+      const method = Object.hasOwn(account.provider.auth, account.method)
+        ? account.provider.auth[account.method]
+        : undefined;
+      const readable = new Set(method?.plain ?? []);
+      const raw = new Set(method?.raw ?? []);
+      return Object.entries(account.fields)
+        .filter(
+          ([name]) =>
+            !readable.has(name) &&
+            (!sealed || account.provider.hosts === undefined || raw.has(name)),
+        )
+        .flatMap(([, value]) => strings(value));
+    }),
+  ),
+];
 
 export const unsealedAccounts = (accounts: HostAccounts): ResolvedAccounts | undefined =>
   accountsOf(accounts).some((account) => account.managed !== undefined) ? undefined : accounts;
@@ -742,6 +774,11 @@ const forward = async (request: Request, outbound: CredentialOutbound): Promise<
         ...(text === undefined && request.body !== null ? { duplex: "half" } : {}),
       }),
     );
+    const refusal = redirectRefusal(response, url, opened);
+    if (refusal !== undefined) {
+      await response.body?.cancel();
+      return networkRefusalResponse(refusal);
+    }
     return redactResponse(response, values);
   } catch (error) {
     throw scrubbed(error, values);
@@ -766,6 +803,28 @@ const unmarked = (response: Response) => {
     statusText: response.statusText,
     headers,
   });
+};
+
+const redirected = (response: Response, from: URL) => {
+  const location = response.headers.get("location");
+  if (location === null || response.status < 300 || response.status >= 400) return undefined;
+  const to = parseUrl(location, from);
+  return to === null ? undefined : { location, to };
+};
+
+const redirectRefusal = (response: Response, from: URL, opened: ReadonlyMap<string, Sealed>) => {
+  const redirect = redirected(response, from);
+  if (redirect === undefined || redirect.to.origin === from.origin) return undefined;
+  for (const { value, hosts, provider } of opened.values())
+    if (
+      !hosts.some((host) => credentialHostMatches(host, redirect.to)) &&
+      containsValue(redirect.location, value)
+    )
+      return new NetworkRefused({
+        host: redirect.to.host,
+        refusal: { reason: "credential_host", provider, allowedHosts: hosts },
+      });
+  return undefined;
 };
 
 const redactResponse = async (response: Response, values: ReadonlyMap<string, string>) => {

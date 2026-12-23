@@ -16,7 +16,9 @@
     "./release-notes": "./src/release-notes.ts",
     "./legacy-keys": "./src/legacy-keys.ts",
     "./schema-definitions": "./src/schema-definitions.ts",
-    "./server-identity": "./src/server-identity.ts"
+    "./server-identity": "./src/server-identity.ts",
+    "./url": "./src/url.ts",
+    "./paging": "./src/paging.ts"
   },
   "dependencies": {
     "@effect/platform-node": "4.2.1",

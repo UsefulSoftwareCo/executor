@@ -29,7 +29,7 @@ export {
 } from "./implementation/fresh-connections.ts";
 export * from "./contracts/journey.ts";
 export { launchBrowser, openBrowser } from "./implementation/browser.ts";
-export { checkoutCli, openCli } from "./implementation/cli.ts";
+export { checkoutCli, lockedSignInStore, openCli } from "./implementation/cli.ts";
 export { freePort, serviceHandle } from "./implementation/service.ts";
 export {
   fixedAnswer,
@@ -136,3 +136,4 @@ export {
 } from "./implementation/catalog-feed.ts";
 export { openApi, apiEvidenceFiles } from "./implementation/api.ts";
 export { processProbe, stdioApp } from "./implementation/stdio-app.ts";
+export { isolateFetch } from "./implementation/isolate-fetch.ts";

@@ -1,4 +1,4 @@
-# The 2 typed endpoints of the context API group served by the self-hosted server on its product host.
+# The 3 typed endpoints of the context API group served by the self-hosted server on its product host.
 # Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
 # endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
 GET /api/context  200 Success
@@ -14,6 +14,20 @@ GET /api/context  error 401: Unauthorized
 GET /api/context  error 403: OrganizationForbidden
 GET /api/context  error 503: AuthenticationUnavailable
 GET /api/context  security [{"oauth":["executor"]}]
+GET /api/context/identity  200 Success
+GET /api/context/identity  200 application/json.email: string
+GET /api/context/identity  200 application/json.organization: string (minLength 1)
+GET /api/context/identity  200 application/json.slug: string (minLength 1)
+GET /api/context/identity  200 application/json.userId: string (minLength 1)
+GET /api/context/identity  200 application/json: closed object
+GET /api/context/identity  api middleware executor/RequestRejection
+GET /api/context/identity  description: Read the user and organization that authorized this OAuth client.
+GET /api/context/identity  endpoint context.identity
+GET /api/context/identity  error 400: RequestInvalid
+GET /api/context/identity  error 401: Unauthorized
+GET /api/context/identity  error 403: OrganizationForbidden
+GET /api/context/identity  error 503: AuthenticationUnavailable
+GET /api/context/identity  security [{"oauth":["executor"]}]
 POST /api/context/revoke  200 <No Content>
 POST /api/context/revoke  api middleware executor/RequestRejection
 POST /api/context/revoke  description: Sign this client out: revoke the OAuth grant the access token belongs to, with its access and refresh tokens and the app sessions opened with it. API keys are refused; revoke them on the Tokens page.

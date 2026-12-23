@@ -16,6 +16,7 @@ import {
   publishSteps,
   type PublishStep,
 } from "../contracts/release-rules.ts";
+import { findPublishedRelease, PublishedRelease } from "./published-releases.ts";
 import { releaseChannel } from "./recipes/desktop.ts";
 import {
   feedFiles,
@@ -193,25 +194,8 @@ export const publisher = (request: PublishRequest) =>
 
     const newer = (current: string | undefined) => !channelMayMove(channelMove(current, version));
 
-    const ReleaseView = Schema.Struct({
-      id: Schema.Number,
-      draft: Schema.Boolean,
-      tag_name: Schema.String,
-      assets: Schema.Array(
-        Schema.Struct({
-          id: Schema.Number,
-          name: Schema.String,
-          size: Schema.Number,
-          state: Schema.String,
-        }),
-      ),
-    });
-    const findRelease = (repository: string, wanted: string) =>
-      Effect.gen(function* () {
-        const listed = yield* api("draft", [`repos/${repository}/releases?per_page=100`]);
-        const releases = Schema.decodeUnknownSync(Schema.Array(ReleaseView))(listed);
-        return Option.fromNullishOr(releases.find((release) => release.tag_name === wanted));
-      });
+    const findRelease = (step: string, repository: string, wanted: string) =>
+      findPublishedRelease((args) => api(step, args), repository, wanted);
 
     const sums = sha256Sums(manifest);
     if (sums.value === undefined)
@@ -222,7 +206,7 @@ export const publisher = (request: PublishRequest) =>
     );
 
     const feedCurrent = Effect.gen(function* () {
-      const release = yield* findRelease(destination.feedRepository, destination.feedTag);
+      const release = yield* findRelease("feed", destination.feedRepository, destination.feedTag);
       const versions: Record<string, string> = {};
       if (Option.isNone(release)) return { release, versions };
       for (const asset of release.value.assets.filter((entry) => entry.name.endsWith(".yml"))) {
@@ -477,10 +461,10 @@ export const publisher = (request: PublishRequest) =>
       "draft",
       Effect.gen(function* () {
         yield* request.claim;
-        const existing = yield* findRelease(destination.releaseRepository, tag);
+        const existing = yield* findRelease("draft", destination.releaseRepository, tag);
         const release = Option.isSome(existing)
           ? existing.value
-          : Schema.decodeUnknownSync(ReleaseView)(
+          : Schema.decodeUnknownSync(PublishedRelease)(
               yield* api("draft", [
                 "-X",
                 "POST",
@@ -595,7 +579,7 @@ export const publisher = (request: PublishRequest) =>
     yield* step(
       "release",
       Effect.gen(function* () {
-        const existing = yield* findRelease(destination.releaseRepository, tag);
+        const existing = yield* findRelease("draft", destination.releaseRepository, tag);
         if (Option.isNone(existing))
           return yield* new PublishFailed({ step: "release", reason: `the draft ${tag} vanished` });
         const missing = [...assetFiles.map((file) => file.path), "SHA256SUMS"].filter(

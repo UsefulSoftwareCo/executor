@@ -73,6 +73,18 @@ const apiContext = HttpApiBuilder.group(HostedApi, "context", (handlers) =>
           };
         }),
       )
+      .handle("identity", () =>
+        Effect.gen(function* () {
+          const request = yield* HttpServerRequest.HttpServerRequest;
+          const grant = yield* auth.authenticate(new Headers(request.headers));
+          return {
+            userId: grant.userId,
+            email: grant.user.email,
+            organization: grant.access.organization,
+            slug: grant.organizationSlug,
+          };
+        }),
+      )
       .handle("revoke", () =>
         Effect.gen(function* () {
           const request = yield* HttpServerRequest.HttpServerRequest;

@@ -3,6 +3,7 @@ import type { NetworkRefused } from "./network.ts";
 /** Credential-free OpenAPI request declarations and validation schemas retained with app source. */
 import { Schema, type Effect } from "effect";
 import { AccountId, HttpUrl, JsonObject } from "./schema.ts";
+import { parseUrl } from "../../../url.ts";
 import { ApiErrorResponse, type OpenapiResponseError } from "./api-response-error.ts";
 
 /** Tagged error shapes retain an explicit source for their public message. */
@@ -154,7 +155,7 @@ export class OpenapiError extends Schema.TaggedError<OpenapiError>()("OpenapiErr
   reason: Schema.Literals(["invalid_definition", "invalid_input", "request", "source_fetch"]),
   /** Only the public document's origin. Paths, query strings and redirect targets can hold secrets. */
   sourceOrigin: Schema.optionalKey(
-    HttpUrl.check(Schema.makeFilter((url) => URL.parse(url)?.origin === url)),
+    HttpUrl.check(Schema.makeFilter((url) => parseUrl(url)?.origin === url)),
   ),
   sourceProblem: Schema.optionalKey(Schema.Literals(["redirect", "redirect_limit", "too_large"])),
   status: Schema.optional(Schema.Number),

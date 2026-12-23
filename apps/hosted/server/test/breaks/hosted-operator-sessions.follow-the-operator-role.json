@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An operator's access must be rechecked on every session lookup."
+}

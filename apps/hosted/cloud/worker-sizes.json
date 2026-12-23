@@ -1,13 +1,13 @@
 {
   "api": {
-    "bytes": 5475170,
-    "staticBytes": 3934049,
-    "why": "Signed packages: redirect-checked DID fetches, organization liveness and purge, owner-serialized package writes, app-bound publishing and private bundle URLs"
+    "bytes": 5475482,
+    "staticBytes": 3985288,
+    "why": "Signed packages: redirect-checked DID fetches, organization liveness and purge, owner-serialized package writes, app-bound publishing and private bundle URLs. Since the last record: about 48.5 KB from changes already on main, and 2.7 KB for renewing sign-ins through the relay"
   },
   "api-apps": {
-    "bytes": 5815893,
-    "staticBytes": 4273655,
-    "why": "Apps V2 twin of the API Worker, serving the organisations named for new-format apps"
+    "bytes": 5817513,
+    "staticBytes": 4326351,
+    "why": "About 48.4 KB from changes merged since the last record, then 1.7 KB for reading Activity's filters through its indexes, which takes them from 5 seconds or a 503 to under 0.7 seconds in large organizations"
   },
   "app-cards": {
     "bytes": 713080,
@@ -60,13 +60,13 @@
     "why": "Effect 4.1.4 to 4.2.1: the Effect modules the marketing Worker bundles grew with the release, as they did in every Worker; it is 50,087 bytes past its record, and taking the upgrade is worth about 2 ms of its cold start."
   },
   "mcp-server": {
-    "bytes": 2472441,
-    "staticBytes": 2352421,
-    "why": "Removed in-worker Better Auth, Kysely, @better-auth/api-key, and better-auth/api from mcp-server by delegating browser-grant checks to Api RPC"
+    "bytes": 2522921,
+    "staticBytes": 2403472,
+    "why": "About 47.4 KB from changes merged since the last record, then 3.6 KB for reading every app's tools together in tools/list, which sends up to twenty times fewer statements to Postgres"
   },
   "mcp-server-apps": {
-    "bytes": 2730896,
-    "staticBytes": 2592287,
-    "why": "Removed in-worker Better Auth, Kysely, @better-auth/api-key, and better-auth/api from mcp-server-apps by delegating browser-grant checks to Api RPC"
+    "bytes": 2783767,
+    "staticBytes": 2645691,
+    "why": "About 49.8 KB from changes merged since the last record, then 3.6 KB for reading every app's tools together in tools/list, which sends up to twenty times fewer statements to Postgres"
   }
 }

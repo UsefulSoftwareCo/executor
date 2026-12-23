@@ -262,6 +262,11 @@ const dataBody = (api: ApiDriver) =>
     expect(added.body).toEqual({ total: 1 });
     const counted = yield* run("query", "count");
     expect(counted.body).toEqual({ total: 1 });
+    for (const operation of ["query", "mutate"] as const) {
+      const unknown = yield* run(operation, "missing");
+      yield* answers(unknown, 404);
+      expect((yield* decoded(unknown, Tagged))._tag).toBe("AppDataNotFound");
+    }
     const refused = yield* api.request("POST", dataPath(api, app, "mutate"), {
       body: { ...(isLocal(api) ? { app } : {}), name: "add", input: {} },
       credential: wrongKey,

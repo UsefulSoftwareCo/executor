@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the duration is not checked, a listed step that took measurable time is left out, so a slow request loses the steps that made it slow."
+}

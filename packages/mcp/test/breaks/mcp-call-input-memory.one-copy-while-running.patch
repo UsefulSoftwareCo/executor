@@ -1,0 +1,23 @@
+diff --git a/packages/mcp/src/implementation/server.ts b/packages/mcp/src/implementation/server.ts
+index dbf6184404..b45ae48d7d 100644
+--- a/packages/mcp/src/implementation/server.ts
++++ b/packages/mcp/src/implementation/server.ts
+@@ -103,8 +103,7 @@ const singleReadText = (request: HttpServerRequest.HttpServerRequest, body: stri
+       get: () =>
+         Effect.suspend(() => {
+           const text = held;
+-          held = undefined;
+-          return text === undefined
++            return text === undefined
+             ? Effect.die(new Error("The MCP request body was already read"))
+             : Effect.succeed(text);
+         }),
+@@ -548,7 +547,7 @@ export const makeMcp = (options: McpOptions) =>
+                     single === undefined
+                       ? undefined
+                       : yield* catalogPreparation.current(single.method, single.params ?? {});
+-                  return { listing, request: singleReadText(request, body) };
++                  return { listing, parsed, request: singleReadText(request, body) };
+                 }),
+               ),
+             );

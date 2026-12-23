@@ -62,6 +62,7 @@ const membership = (
         Effect.mapError(
           () =>
             new APIError("FORBIDDEN", {
+              code: "MCP_ORGANIZATION_ACCESS_DENIED",
               message: "You no longer have access to this organization.",
             }),
         ),

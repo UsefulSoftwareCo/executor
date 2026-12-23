@@ -21,10 +21,19 @@ export const feature: Feature = {
       ["Sign in to Executor", "Email and password, or Continue with SSO"],
       [route("/login"), http("*", "/api/auth/*")],
     ),
+    ...hosted(["Account menu", "Add account", "Switch account"], [http("*", "/api/auth/*")]),
     ...hosted(["Account menu", "Sign out"], [http("*", "/api/auth/*")]),
     reach("cloud-web", ["Sign in"], [http("GET", "/api/entry")]),
   ],
   behaviors: [
+    {
+      id: "switch-account",
+      outcome: "works",
+      observed:
+        "Add a second sign-in, switch between saved identities, and sign out of just one identity.",
+      proof:
+        "The account menu shows the other email. After signing out, the remaining account opens without credentials.",
+    },
     {
       id: "social-sign-in",
       outcome: "works",

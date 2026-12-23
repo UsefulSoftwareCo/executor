@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { HttpRouter, HttpServerResponse } from "effect/http";
 import { SqlClient } from "effect/sql";
 import { readIcon } from "./storage.ts";
+import { canParseUrl } from "@executor-js/utils/url";
 
 export const iconBounds = {
   perList: 64,
@@ -47,7 +48,7 @@ export interface DroppedIcon {
 
 const addressKind = (src: string) => {
   if (src.startsWith("data:")) return { kind: "data" };
-  if (!URL.canParse(src)) return { kind: "not a URL" };
+  if (!canParseUrl(src)) return { kind: "not a URL" };
   const url = new URL(src);
   return url.protocol === "https:" || url.protocol === "http:"
     ? {

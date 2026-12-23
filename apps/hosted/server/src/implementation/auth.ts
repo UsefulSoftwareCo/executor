@@ -1,3 +1,6 @@
+import { deviceAccounts } from "./device-accounts.ts";
+import type { ImpersonationPolicy } from "./impersonation-policy.ts";
+import { endImpersonations, guardImpersonation } from "./impersonation.ts";
 import { apiKeys, apiKeyManagement } from "./api-keys.ts";
 import { requestAuthentication } from "./batch-authentication.ts";
 import { recordNoSession, recordSessionCredential, refuse } from "./auth-telemetry.ts";
@@ -12,10 +15,12 @@ import { explicitOrganizationAuth } from "./organization-auth.ts";
 import { mcpOAuthPlugins, type GrantObservers } from "./mcp-oauth.ts";
 import type { ResourceOrigins } from "@executor-js/mcp-auth";
 import type { BetterAuthOptions } from "better-auth";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import { viewerChangedHeader, viewerHeader } from "@executor-js/dashboard-start/document-api";
 import { admin } from "better-auth/plugins/admin";
 import { Config, ErrorReporter, Effect, Layer, Schema } from "effect";
 import { HttpUrl } from "@executor-js/sdk/core";
-import { HttpServerRequest, HttpServerResponse } from "effect/http";
+import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http";
 import {
   SessionAuthentication,
   AuthenticationUnavailable,
@@ -57,10 +62,31 @@ export const authSettings = Config.all({
   ),
 );
 
+// external: Better Auth runs this hook before plugins, including OAuth consent grant creation.
+const beforeAuth = (impersonation: ImpersonationPolicy) =>
+  createAuthMiddleware(async (ctx) => {
+    await guardImpersonation(ctx, impersonation);
+    const viewer = ctx.request?.headers.get(viewerHeader);
+    if (viewer !== null && viewer !== undefined) {
+      const session = await getSessionFromCtx(ctx, {
+        disableCookieCache: true,
+        disableRefresh: true,
+      });
+      if (session?.user.id !== viewer)
+        throw new APIError(
+          "FORBIDDEN",
+          { code: "VIEWER_CHANGED", message: "Your signed-in account changed. Reload this page." },
+          { [viewerChangedHeader]: "1" },
+        );
+    }
+    await apiKeyManagement(ctx);
+  });
+
 export const authOptions = (
   settings: Pick<Effect.Success<typeof authSettings>, "url" | "oauthRedirectUri"> & {
     readonly resourceOrigins: ResourceOrigins;
     readonly issuer: string;
+    readonly impersonation: ImpersonationPolicy;
   },
   ipAddressHeaders: string[],
   observers: GrantObservers = {},
@@ -75,7 +101,9 @@ export const authOptions = (
     onAPIError: { errorURL: `${settings.url}/login` },
     plugins: [
       admin(),
+      endImpersonations,
       explicitOrganizationAuth,
+      deviceAccounts,
       apiKeys,
       ...mcpOAuthPlugins({
         origin: settings.url,
@@ -84,7 +112,7 @@ export const authOptions = (
         ...observers,
       }),
     ],
-    hooks: { before: apiKeyManagement },
+    hooks: { before: beforeAuth(settings.impersonation) },
     session: { cookieCache: { enabled: false }, freshAge: 0 },
     rateLimit: {
       enabled: true,
@@ -103,8 +131,14 @@ export const sessionPrincipal = (
     readonly user: { readonly id: string; readonly name: string };
     readonly session: { readonly id: string; readonly impersonatedBy?: string | null | undefined };
   } | null,
-) =>
-  session === null
+  headers: Headers,
+) => {
+  const viewer = headers.get(viewerHeader);
+  if (viewer !== null && viewer !== session?.user.id)
+    return HttpEffect.appendPreResponseHandler((_request, response) =>
+      Effect.succeed(HttpServerResponse.setHeader(response, viewerChangedHeader, "1")),
+    ).pipe(Effect.as(null));
+  return session === null
     ? Effect.succeed(null)
     : Schema.decodeUnknownEffect(Principal)({
         userId: session.user.id,
@@ -114,6 +148,7 @@ export const sessionPrincipal = (
           ? { impersonatedBy: session.session.impersonatedBy }
           : {}),
       }).pipe(Effect.mapError(() => new AuthenticationUnavailable()));
+};
 
 export const requireBrowserSessionLive = Layer.effect(
   RequireBrowserSession,

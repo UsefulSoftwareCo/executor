@@ -5,7 +5,8 @@ import { Effect, Schema } from "effect";
 import { Atom } from "effect/reactivity";
 import type { GrantSettings, ResourceOrigins } from "@executor-js/mcp-auth/grants";
 import { DeviceDecision, DeviceRequestView } from "@executor-js/mcp-auth/device";
-import { authCallOptions, mcpAuthorization, type AuthCallOptions } from "./auth.ts";
+import { authCallOptions, type AuthCallOptions } from "./auth.ts";
+import { mcpAuthorization, mcpForbiddenMessage } from "./auth-client.ts";
 
 export const resourceOriginsAtom = Atom.make<ResourceOrigins | null>(null).pipe(
   Atom.serializable({
@@ -25,11 +26,14 @@ export class McpConnectionFailed extends Schema.TaggedError<McpConnectionFailed>
   "McpConnectionFailed",
   { message: Schema.String },
 ) {}
+
+type RequestError = { status: number; code?: string | undefined };
+
 const request = <A>(
   operation: string,
   run: (
     options: AuthCallOptions,
-  ) => Promise<{ data: A; error: null } | { data: null; error: { status: number } }>,
+  ) => Promise<{ data: A; error: null } | { data: null; error: RequestError }>,
 ) =>
   Effect.flatMap(authCallOptions, (options) =>
     Effect.tryPromise({
@@ -44,7 +48,7 @@ const request = <A>(
             new McpConnectionFailed({
               message:
                 result.error?.status === 403
-                  ? "You no longer have access to this organization. Choose another one."
+                  ? mcpForbiddenMessage(result.error.code)
                   : "This connection request could not be completed. Start again from your MCP client.",
             }),
           ),
@@ -93,7 +97,7 @@ const deviceCall = <A>(
   operation: string,
   run: (
     options: AuthCallOptions,
-  ) => Promise<{ data: unknown; error: null } | { data: null; error: { status: number } }>,
+  ) => Promise<{ data: unknown; error: null } | { data: null; error: RequestError }>,
   schema: Schema.Decoder<A>,
 ) =>
   Effect.flatMap(authCallOptions, (options) =>
@@ -117,7 +121,7 @@ const deviceCall = <A>(
                   : result.error.status === 409
                     ? "This code was already used. Start signing in again on your device."
                     : result.error.status === 403
-                      ? "You no longer have access to this organization. Choose another one."
+                      ? mcpForbiddenMessage(result.error.code)
                       : result.error.status === 429
                         ? "Too many attempts. Wait a minute and try again."
                         : "This request could not be completed. Try again.",

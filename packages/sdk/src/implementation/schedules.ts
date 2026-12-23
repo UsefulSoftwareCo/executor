@@ -38,6 +38,8 @@ import type { makeTools } from "./tools.ts";
 type Waiting = { readonly reconnectAccount: AccountId } | { readonly accountRequired: string };
 const terminal = (status: ScheduledRun["status"]) =>
   !["running", "ready", "awaiting-approval"].includes(status);
+const revisionBeforeToolCall = (id: ScheduledRunId) => `unstarted:${id}`;
+const stoppedBeforeStart = "RunnerStoppedBeforeStart";
 const diagnostic = (error: unknown) =>
   error instanceof Error && Schema.isSchema(error.constructor)
     ? (SchemaAST.resolveIdentifier(error.constructor.ast) ?? "ExecutionFailed")
@@ -202,6 +204,15 @@ export const makeSchedules = (
     status: ScheduledRun["status"],
     failure: string | null = null,
     source: CallFailureSource | null = null,
+    {
+      heldRevisions = run.revision === revisionBeforeToolCall(run.id)
+        ? [run.revision, run.id]
+        : [run.revision],
+      sameOccurrenceDueAgain = false,
+    }: {
+      readonly heldRevisions?: ReadonlyArray<string>;
+      readonly sameOccurrenceDueAgain?: boolean;
+    } = {},
   ) =>
     transaction(db, () =>
       Effect.gen(function* () {
@@ -212,14 +223,14 @@ export const makeSchedules = (
               b.and(
                 b("id", "=", run.id),
                 b("status", "=", run.status),
-                b("revision", "=", run.revision),
+                b("revision", "in", heldRevisions),
               ),
             set: { status, finishedAt, failure },
           }),
         );
         if (terminal(status)) {
           const current = yield* readRun(run.id);
-          if (current.revision !== run.revision || current.status !== status) return;
+          if (!heldRevisions.includes(current.revision) || current.status !== status) return;
           const completed = {
             id: run.id,
             scheduleId: run.scheduleId,
@@ -235,18 +246,20 @@ export const makeSchedules = (
           if (saved === null) {
             yield* query(() =>
               db.deleteMany("scheduledRuns", {
-                where: (b) => b.and(b("id", "=", run.id), b("revision", "=", run.revision)),
+                where: (b) => b.and(b("id", "=", run.id), b("revision", "in", heldRevisions)),
               }),
             );
             return completed;
           }
           const settings = yield* parse(ScheduleSettings, saved);
           const nextAt =
-            settings.nextAt !== null && settings.nextAt <= finishedAt && settings.enabled
-              ? yield* nextOccurrence(settings.timing, finishedAt).pipe(
-                  Effect.mapError(() => new StorageError()),
-                )
-              : settings.nextAt;
+            sameOccurrenceDueAgain && settings.enabled && settings.revision === run.id
+              ? run.scheduledAt
+              : settings.nextAt !== null && settings.nextAt <= finishedAt && settings.enabled
+                ? yield* nextOccurrence(settings.timing, finishedAt).pipe(
+                    Effect.mapError(() => new StorageError()),
+                  )
+                : settings.nextAt;
           yield* query(() =>
             db.updateMany("schedules", {
               where: (b) =>
@@ -270,7 +283,7 @@ export const makeSchedules = (
     ).pipe(
       Effect.flatMap((completed) =>
         completed === undefined
-          ? Effect.void
+          ? Effect.succeed(false)
           : Effect.annotateCurrentSpan({
               "executor.run.id": run.id,
               "executor.schedule.id": run.scheduleId,
@@ -287,10 +300,53 @@ export const makeSchedules = (
               Effect.andThen(
                 Effect.flatMap(ScheduleObservation, (observer) => observer.completed(completed)),
               ),
+              Effect.as(true),
             ),
       ),
-      Effect.catchTag("ScheduleNotFound", () => Effect.void),
+      Effect.catchTag("ScheduleNotFound", () => Effect.succeed(false)),
     );
+  const claimToolCall = (run: StoredScheduledRun) =>
+    transaction(db, () =>
+      Effect.gen(function* () {
+        yield* query(() =>
+          db.updateMany("scheduledRuns", {
+            where: (b) =>
+              b.and(
+                b("id", "=", run.id),
+                b("status", "=", "running"),
+                b("revision", "=", revisionBeforeToolCall(run.id)),
+              ),
+            set: { revision: run.id },
+          }),
+        );
+        const current = yield* readRun(run.id);
+        return current.status === "running" && current.revision === run.id;
+      }),
+    );
+  const endStoppedRun = (run: StoredScheduledRun, failure: string) =>
+    Effect.gen(function* () {
+      if (run.revision === revisionBeforeToolCall(run.id)) {
+        const alreadyRetried = yield* query(() =>
+          db.findFirst("scheduledRuns", {
+            select: ["id"],
+            where: (b) =>
+              b.and(
+                b("app", "=", run.app),
+                b("startedAt", ">=", run.scheduledAt),
+                b("scheduleId", "=", run.scheduleId),
+                b("scheduledAt", "=", run.scheduledAt),
+                b("failure", "=", stoppedBeforeStart),
+              ),
+          }),
+        );
+        const ended = yield* finish(run, "interrupted", stoppedBeforeStart, "runtime", {
+          heldRevisions: [run.revision],
+          sameOccurrenceDueAgain: alreadyRetried === null,
+        });
+        if (ended) return;
+      }
+      yield* finish(run, "interrupted", failure, "runtime");
+    });
   const deleteCopy = (id: ScheduleId) =>
     Effect.gen(function* () {
       const runs = yield* query(() =>
@@ -627,7 +683,7 @@ export const makeSchedules = (
           }),
         );
         const runs = yield* parse(Schema.Array(StoredScheduledRun), rows);
-        for (const run of runs) yield* finish(run, "interrupted", "RunnerStopped", "runtime");
+        for (const run of runs) yield* endStoppedRun(run, "RunnerStopped");
       }),
     nextWake: Effect.gen(function* () {
       const settings = yield* query(() =>
@@ -821,7 +877,7 @@ export const makeSchedules = (
                       expiresAt: null,
                       failure: null,
                       runner,
-                      revision: id,
+                      revision: revisionBeforeToolCall(id),
                       answer: null,
                     });
                     yield* query(() => db.create("scheduledRuns", run));
@@ -858,6 +914,7 @@ export const makeSchedules = (
                       set: { nextAt, timing: declared.timing },
                     }),
                   );
+                  if (!(yield* claimToolCall(claim))) return;
                   const response = yield* tools.call({
                     app: setting.app,
                     accounts,
@@ -949,7 +1006,7 @@ export const makeSchedules = (
                       yield* finish(claim, "failed", diagnostic(error), sources.source(error));
                     }),
                   ),
-                  Effect.onInterrupt(() => finish(claim, "interrupted", "Interrupted", "runtime")),
+                  Effect.onInterrupt(() => endStoppedRun(claim, "Interrupted")),
                   Effect.provideService(CurrentActor, setting.actor ?? undefined),
                   Effect.provideService(CallFailureSources, sources.observe),
                   Effect.provideService(InvocationRun, claim.id),

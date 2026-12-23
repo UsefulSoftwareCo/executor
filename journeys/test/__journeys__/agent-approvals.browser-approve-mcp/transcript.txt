@@ -40,7 +40,8 @@
       }
     },
     "expiresAt": "<time>",
-    "approvalUrl": "http://<loopback>/mcp/approve/<id:6>?sessionId=<id:7>&grantId=local-administrator"
+    "approvalUrl": "http://<loopback>/mcp/approve/<id:6>?sessionId=<id:7>&grantId=local-administrator",
+    "next": "Show the user approvalUrl, then call resume with this requestId; it waits briefly, so call it again while the request is still pending. Only the answer given at approvalUrl counts. If your resume tool requires response, pass {action: 'cancel'}: it is ignored here."
   }
 
 → tools/call resume

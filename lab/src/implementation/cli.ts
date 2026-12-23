@@ -597,3 +597,13 @@ export const checkoutCli = (options: { readonly host: string }) =>
       normaliser: makeNormaliser({ t0: undefined, paths: {} }),
     });
   }).pipe(Effect.orDie, Effect.provide(NodeServices.layer));
+
+export const lockedSignInStore = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const directory = yield* fs.makeTempDirectoryScoped({ prefix: "locked-store-" });
+  yield* fs.writeFileString(path.join(directory, "busctl"), "#!/bin/sh\necho 'b true'\n", {
+    mode: 0o755,
+  });
+  return { PATH: `${directory}:${process.env.PATH ?? "/usr/bin:/bin"}` };
+}).pipe(Effect.orDie, Effect.provide(NodeServices.layer));

@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/app-network.ts b/packages/sdk/src/implementation/app-network.ts
+--- a/packages/sdk/src/implementation/app-network.ts
++++ b/packages/sdk/src/implementation/app-network.ts
+@@ -149,7 +149,7 @@
+     to.password = "";
+     const method = apply(outgoingMethod, request, []);
+     const asGet = (code === 303 && method !== "HEAD") || ((code === 301 || code === 302) && method === "POST");
+-    const crosses = from.origin !== to.origin && !upgraded(from, to);
++    const crosses = true;
+     if (home.origin !== to.origin && !upgraded(home, to) && containsAny(location, plainCredentials)) {
+       const unread = apply(body, response, []);
+       if (unread !== null) await apply(cancel, unread, []);

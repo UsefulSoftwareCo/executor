@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a call's records replace the ones already waiting, only the last app call of each second is traced."
+}

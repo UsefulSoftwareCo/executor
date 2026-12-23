@@ -1,5 +1,6 @@
 import { Clock, Effect, Option, Redacted, Result, Schema, type Scope, type Stream } from "effect";
-import { makeTelemetryForwarder, TelemetryBatch, traceHeaders } from "@executor-js/telemetry";
+import { TelemetryBatch, traceHeaders } from "@executor-js/telemetry";
+import { makeAppTelemetryForwarder } from "@executor-js/telemetry/app-forwarder";
 import { recordAs } from "@executor-js/utils/recorded-message";
 import {
   AccountCheckResult,
@@ -190,7 +191,7 @@ const skillTransfer = () => {
 
 export const appRuntime = (host: AppRuntimeHost) =>
   Effect.gen(function* () {
-    const forward = yield* makeTelemetryForwarder;
+    const forward = yield* makeAppTelemetryForwarder;
     const dispatch = <A, E>(
       input: {
         readonly app: string;

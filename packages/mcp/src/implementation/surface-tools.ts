@@ -167,7 +167,7 @@ const listPage = <E extends Error>(backend: McpBackend<E>, cursor: string | unde
         backend,
         surface.read,
         routed,
-        () => surfaceLimits.enumOperations,
+        surfaceLimits.enumOperations,
       );
       return { tools: routed.map((app) => routerTool(app, details.get(app.id))) };
     }
@@ -213,7 +213,7 @@ export const surfaceInstructions = <E extends Error>(
       backend,
       surface.read,
       surface.apps.slice(0, surfaceLimits.instructionDetails),
-      () => 0,
+      0,
     );
     return instructionsFor(surface.layout, surface.apps, details);
   }).pipe(Effect.orElseSucceed(() => undefined));

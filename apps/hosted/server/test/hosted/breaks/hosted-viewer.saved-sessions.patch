@@ -1,0 +1,11 @@
+--- a/apps/hosted/server/src/implementation/device-accounts.ts
++++ b/apps/hosted/server/src/implementation/device-accounts.ts
+@@ -151,7 +151,7 @@
+           const saved = await read(ctx);
+           if (!saved.length) return;
+           const active = await getSessionFromCtx(ctx, { disableRefresh: true });
+-          const all = ctx.request?.headers.get("x-executor-sign-out-all") === "1";
++          const all = false;
+           const revoke = saved.filter(({ user }) => all || user.id === active?.user.id);
+           if (!revoke.length) return;
+           await ctx.context.internalAdapter.deleteSessions(

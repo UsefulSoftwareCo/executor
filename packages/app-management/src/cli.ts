@@ -1,5 +1,4 @@
 import {
-  Config,
   Console,
   Effect,
   FileSystem,
@@ -54,7 +53,13 @@ import {
   ToolsSignInRequired,
   WhoamiUnavailable,
 } from "./client-error.ts";
-import { hostFlag, namedHost, type LocalServer } from "./implementation/hosts.ts";
+import {
+  credentials,
+  targetFlags,
+  targetHost,
+  type LocalServer,
+  type TargetFlags,
+} from "./implementation/hosts.ts";
 import type { AppAccess, appManagementApi } from "./contracts/api.ts";
 import type { frameworkApi } from "./contracts/framework.ts";
 import {
@@ -63,6 +68,7 @@ import {
   gitSession,
   sessionRefreshMarginMs,
 } from "./implementation/node-auth.ts";
+import { canParseUrl } from "@executor-js/utils/url";
 
 const organization = Flag.String("organization").pipe(
   Flag.withDescription(
@@ -70,7 +76,7 @@ const organization = Flag.String("organization").pipe(
   ),
   Flag.optional,
 );
-const connection = { host: hostFlag, organization };
+const connection = { host: targetFlags, organization };
 const app = Flag.String("app").pipe(
   Flag.withSchema(AppId),
   Flag.withDescription("App ID, such as app_…; executor apps list prints each app's id"),
@@ -127,32 +133,21 @@ export const loadModule = <M>(module: string, load: () => Promise<M>) =>
   });
 interface Host {
   readonly origin: string;
-  readonly local?: Redacted.Redacted<string>;
+  readonly source: Effect.Success<ReturnType<typeof credentials>>;
 }
-const access = ({ origin: host, local: localToken }: Host, organization: Option.Option<string>) =>
+const access = ({ origin: host, source }: Host, organization: Option.Option<string>) =>
   Effect.gen(function* () {
-    if (localToken !== undefined) {
-      if (Option.isSome(organization))
-        return yield* new AppClientError({ reason: "authentication" });
-      return { token: localToken, organization: undefined };
-    }
-    yield* Schema.decodeUnknownEffect(RegistryOrigin)(host).pipe(
-      Effect.mapError(() => new AppClientError({ reason: "authentication" })),
-    );
-    const token = yield* Config.Redacted("EXECUTOR_ACCESS_TOKEN").pipe(Config.option);
-    if (Option.isSome(token)) {
+    if (source.kind === "token") {
       if (Option.isNone(organization))
         return yield* new AppClientError({ reason: "authentication" });
-      return { token: token.value, organization: organization.value };
+      return { token: source.token, organization: organization.value };
     }
-    const local = yield* Config.Redacted("EXECUTOR_API_KEY").pipe(Config.option);
-    if (
-      Option.isSome(local) &&
-      Option.isNone(organization) &&
-      ["127.0.0.1", "localhost", "[::1]"].includes(new URL(host).hostname)
-    )
-      return { token: local.value, organization: undefined };
-    const session = Redacted.value(yield* appManagementSession(host));
+    if (source.kind === "local") {
+      if (Option.isSome(organization))
+        return yield* new AppClientError({ reason: "authentication" });
+      return { token: source.token, organization: undefined };
+    }
+    const session = Redacted.value(yield* appManagementSession(host, source.key));
     if (Option.isSome(organization) && organization.value !== session.organization)
       return yield* new AppClientError({ reason: "forbidden" });
     return { token: Redacted.make(session.accessToken), organization: session.organization };
@@ -198,7 +193,7 @@ const hostFailure = (error: HttpClientError.HttpClientError | Schema.SchemaError
       return new HostRequestFailed({ reason: "response" });
     const request = {
       method: error.request.method,
-      ...(URL.canParse(error.request.url) ? { path: new URL(error.request.url).pathname } : {}),
+      ...(canParseUrl(error.request.url) ? { path: new URL(error.request.url).pathname } : {}),
     };
     const response = error.response;
     if (response === undefined) return new HostRequestFailed({ reason: "network", ...request });
@@ -580,7 +575,10 @@ const describeLoaded = (
     return {
       code: "NotSignedIn",
       ...(error.host === undefined ? {} : { status: 401 }),
-      message: toolsNotSignedIn(error.host),
+      message:
+        error.host !== undefined && error.profile !== undefined && error.profile !== "default"
+          ? `Profile ${error.profile} needs a new sign-in. Run executor login --host ${error.host} --profile ${error.profile}.`
+          : toolsNotSignedIn(error.host),
     };
   if (Schema.is(ToolCallRefused)(error))
     return {
@@ -598,12 +596,12 @@ const describeLoaded = (
   if (Schema.is(SignOutUnconfirmed)(error))
     return {
       code: "SignOutUnconfirmed",
-      message: `The CLI removed its saved sign-in for ${error.host}, but could not read the system credential store to confirm it holds none. Unlock the store (for example GNOME Keyring or KWallet), then run executor logout --host ${error.host} again.`,
+      message: `The CLI removed its saved sign-in for ${error.host}, but could not read the system credential store to confirm it holds none. Unlock the store (for example GNOME Keyring or KWallet), then run executor logout --host ${error.host} --profile ${error.profile} again.`,
     };
   if (Schema.is(SignInStateInvalid)(error))
     return {
       code: "SignInStateInvalid",
-      message: `${error.file} is not a record this CLI wrote. Run executor logout to clear it, or remove the file.`,
+      message: `${error.file} is not a record this CLI wrote. Check the saved sign-in data or restore this file from a backup.`,
     };
   if (isPlatformError(error)) return { code: "LocalFileError", message: error.message };
   const wire = Schema.encodeUnknownOption(Schema.toCodecJson(Schema.Union(packageOperationErrors)))(
@@ -653,16 +651,18 @@ export const encodeAppFailure = (failure: AppCommandFailure): string =>
 export const appsCommand = <E = never, R = never>(
   localServer?: Effect.Effect<LocalServer, E, R>,
 ) => {
-  const withHost = <A, E2, R2>(
-    flag: Option.Option<string>,
-    run: (host: Host) => Effect.Effect<A, E2, R2>,
-  ) =>
+  const withHost = <A, E2, R2>(flag: TargetFlags, run: (host: Host) => Effect.Effect<A, E2, R2>) =>
     Effect.gen(function* () {
-      const named = yield* namedHost(flag);
-      if (Option.isSome(named)) return yield* run({ origin: named.value });
+      const named = yield* targetHost(flag);
+      if (Option.isSome(named)) {
+        const origin = yield* Schema.decodeUnknownEffect(RegistryOrigin)(named.value).pipe(
+          Effect.mapError(() => new AppClientError({ reason: "authentication" })),
+        );
+        return yield* run({ origin, source: yield* credentials(origin, flag.profile) });
+      }
       if (localServer === undefined) return yield* new AppClientError({ reason: "authentication" });
       const { url, token } = yield* localServer;
-      return yield* run({ origin: url, local: token });
+      return yield* run({ origin: url, source: { kind: "local", token } });
     });
   return Command.make("apps").pipe(
     Command.withDescription(
@@ -1188,6 +1188,7 @@ export const appsCommand = <E = never, R = never>(
         ]),
       ),
       Command.make("credential", {
+        host: targetFlags,
         action: Argument.Literals("action", ["get", "store", "erase"]).pipe(
           Argument.withDescription(
             "Operation Git passes to the helper. get supplies the signed-in session for the remote's Git paths, including remotes on another origin than the host you signed in to; store and erase are ignored",
@@ -1197,7 +1198,7 @@ export const appsCommand = <E = never, R = never>(
         Command.withDescription(
           "Git credential helper; set credential.useHttpPath=true, after an empty credential.helper so other helpers do not keep its short-lived tokens",
         ),
-        Command.withHandler(({ action }) =>
+        Command.withHandler(({ action, host }) =>
           Effect.gen(function* () {
             if (action !== "get") return;
             const stdio = yield* Stdio.Stdio;
@@ -1210,7 +1211,7 @@ export const appsCommand = <E = never, R = never>(
             );
             const origin = `${fields.get("protocol")}://${fields.get("host")}`;
             if (!Schema.is(RegistryOrigin)(origin)) return;
-            const found = yield* gitSession(origin).pipe(
+            const found = yield* gitSession(origin, host.origin, host.profile).pipe(
               Effect.catch((error) =>
                 describeAppFailure(error).pipe(
                   Effect.flatMap((failure) =>

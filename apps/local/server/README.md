@@ -374,17 +374,45 @@ recovers it. Run `bun run desktop:dev` from the repository root.
 - Tools: `skills`, for app documents; `execute`, with a `code` string
 
 A client that starts a command can use `executor mcp` instead, a stdio relay to
-the same endpoint. The client commands live in `packages/app-management`:
-`src/tools-cli.ts` declares `login`, `logout`, `whoami`, the tool commands and
-`mcp`; `src/implementation/hosts.ts` resolves their host (`--host`,
-`EXECUTOR_HOST`, the host signed in to last, then this server);
-`src/implementation/node-auth.ts` keeps each host's app management and tools
-sign-ins; `src/implementation/tools-client.ts` is the MCP client and relay,
-which opens a new host session when the host forgets its own; and
-`src/implementation/paused-calls.ts` keeps the session of a call paused for
-browser approval, which `resume` continues.
-Without a host they reach this server with the registered password, or
-`EXECUTOR_API_KEY` when it is set.
+the same endpoint. Without a host, the CLI reaches this server with the
+registered password or `EXECUTOR_API_KEY` when it is set.
+
+### Keep several sign-ins on one host
+
+Use a different profile name for each sign-in. Each successful login makes
+that profile active. Existing CLI sign-ins have the name `default`.
+
+```sh
+executor login --profile work
+executor login --profile personal
+executor profiles
+executor switch work
+executor whoami
+executor apps list --profile personal
+EXECUTOR_PROFILE=personal executor search
+executor mcp --profile work
+executor logout --profile personal
+```
+
+Profiles belong to one host. Pass `--host` or set `EXECUTOR_HOST` to choose it.
+Otherwise login targets Cloud and later commands use the last host you signed
+in to or switched to. Login uses `--profile`, then `EXECUTOR_PROFILE`, then
+`default`. It replaces only that profile. Other commands use `--profile`, then
+`EXECUTOR_PROFILE`, then the host's active profile. A one-command selection
+leaves the active profile unchanged. Unset `EXECUTOR_ACCESS_TOKEN` and
+`EXECUTOR_API_KEY` when selecting a saved profile.
+
+The Git credential helper uses the same selection. Set `EXECUTOR_PROFILE` for
+a Git command or configure `!executor apps credential --profile work` as the
+helper with `credential.useHttpPath=true` and an empty helper first.
+An MCP relay keeps the profile it started with. Resume paused calls with the
+same profile. Signing out of the active profile leaves any other profiles
+saved. Choose one with `executor switch` before running more commands.
+
+The commands live in `packages/app-management/src/tools-cli.ts` and `cli.ts`.
+In `src/implementation/`, `hosts.ts` resolves the host and credentials,
+`node-auth.ts` stores each sign-in, `tools-client.ts` runs the MCP client and
+relay, and `paused-calls.ts` stores browser approvals by profile and request.
 
 Do not configure a client with the `server.json` password, which changes every
 time the server starts. The client reaches the background server only while it

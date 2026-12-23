@@ -1,3 +1,4 @@
+import { dashboardFetch } from "@executor-js/ui/contracts/http";
 import { leaveDocument } from "@executor-js/ui/hooks/settle";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { actingOrganizationHeader } from "../../contracts/organization-reference.ts";
@@ -88,7 +89,7 @@ export const returnToApp = (
 ) => {
   const token = window.sessionStorage.getItem(returnTokenKey(connection));
   if (returnPath === undefined || token === null) return Promise.resolve(false);
-  return fetch(returnPath(connection), {
+  return dashboardFetch(returnPath(connection), {
     method: "POST",
     headers: {
       "content-type": "application/json",

@@ -32,6 +32,7 @@ import {
 } from "../components/select.tsx";
 import { Skeleton } from "../components/skeleton.tsx";
 import type { ConsentConnection } from "../../contracts/scoped-connections.ts";
+import { parseUrl } from "@executor-js/utils/url";
 
 const row =
   "grid min-h-12 grid-cols-[7.5rem_1fr] items-center gap-x-4 py-1 max-[740px]:min-h-13 max-[740px]:py-0.5";
@@ -116,7 +117,7 @@ export function McpConsentLoading({
 
 export const consentDestination = (redirectUri: string | null): string | undefined => {
   if (redirectUri === null || redirectUri.length === 0) return undefined;
-  const target = URL.parse(redirectUri);
+  const target = parseUrl(redirectUri);
   if (target === null) return undefined;
   return target.origin === "null" ? `${target.protocol}//` : target.origin;
 };

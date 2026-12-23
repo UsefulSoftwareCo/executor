@@ -32,6 +32,21 @@ export const feature: Feature = {
       proof: "The account menu lists the Cloud organization, and choosing it shows its dashboard.",
     },
     {
+      id: "switch-people-in-one-team",
+      outcome: "works",
+      observed:
+        "Adding another person in the same team keeps both accounts in the menu, each with its email address.",
+      proof:
+        "Each row opens that person's dashboard. Signing out or removing one leaves the other signed in with their own installed apps.",
+    },
+    {
+      id: "wrong-person-signing-in-again",
+      outcome: "refuses",
+      observed:
+        "Signing in again with another person's account asks for the original person and team.",
+      proof: "The original account still needs sign-in and neither person's apps change hands.",
+    },
+    {
       id: "add-self-hosted",
       outcome: "works",
       observed: "Self-hosted server… asks for the server's address and signs in to it.",

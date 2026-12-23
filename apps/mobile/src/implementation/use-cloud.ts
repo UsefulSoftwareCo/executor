@@ -1,24 +1,24 @@
 import { Effect, Schema } from "effect";
 import { SignedOut } from "../contracts/cloud.ts";
 import { useCallback, useEffect, useState } from "react";
-import { useSession, type Workspace } from "./session.tsx";
+import { useSession } from "./session.tsx";
+import type { Workspace } from "./identities.ts";
 
 export type Loaded<A> =
   | { readonly kind: "loading" }
-  | { readonly kind: "ready"; readonly value: A; readonly stale: boolean }
+  | { readonly kind: "ready"; readonly grant: string; readonly value: A; readonly stale: boolean }
   | { readonly kind: "failed" };
 
 export const useCloud = <A, E>(read: (workspace: Workspace) => Effect.Effect<A, E>) => {
-  const { state, expired } = useSession();
+  const { workspace, expired } = useSession();
   const [loaded, setLoaded] = useState<Loaded<A>>({ kind: "loading" });
   const [refreshing, setRefreshing] = useState(false);
-  const workspace = state.kind === "signed-in" ? state.workspace : null;
 
   const load = useCallback(
     (from: Workspace) =>
       Effect.runPromise(
         read(from).pipe(
-          Effect.map((value) => ({ kind: "ready" as const, value, stale: false })),
+          Effect.map((value) => ({ kind: "ready" as const, grant: from.id, value, stale: false })),
           Effect.catchIf(Schema.is(SignedOut), () =>
             Effect.succeed({ kind: "signed-out" as const }),
           ),
@@ -30,15 +30,16 @@ export const useCloud = <A, E>(read: (workspace: Workspace) => Effect.Effect<A, 
 
   const apply = useCallback(
     (result: Awaited<ReturnType<typeof load>>) => {
-      if (result.kind === "signed-out") expired();
+      if (workspace === null) return;
+      if (result.kind === "signed-out") expired(workspace.id);
       else
         setLoaded((previous) =>
-          result.kind === "failed" && previous.kind === "ready"
+          result.kind === "failed" && previous.kind === "ready" && previous.grant === workspace.id
             ? { ...previous, stale: true }
             : result,
         );
     },
-    [expired],
+    [expired, workspace],
   );
 
   useEffect(() => {
@@ -59,5 +60,7 @@ export const useCloud = <A, E>(read: (workspace: Workspace) => Effect.Effect<A, 
     setRefreshing(false);
   }, [workspace, load, apply]);
 
-  return { loaded, refreshing, refresh };
+  const visible: Loaded<A> =
+    loaded.kind === "ready" && loaded.grant !== workspace?.id ? { kind: "loading" } : loaded;
+  return { loaded: visible, refreshing, refresh };
 };

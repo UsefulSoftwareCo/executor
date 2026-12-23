@@ -1,5 +1,11 @@
 import { expect } from "@effect/vitest";
-import { checkoutCli, fixedAnswer, startFixedServer, tests } from "@executor-js/lab";
+import {
+  checkoutCli,
+  fixedAnswer,
+  lockedSignInStore,
+  startFixedServer,
+  tests,
+} from "@executor-js/lab";
 import { Effect } from "effect";
 import declarations from "./cli-sign-in-renewal.verifies.ts";
 
@@ -59,6 +65,75 @@ const presented = (exchange: { readonly requestBody?: unknown }) =>
     : undefined;
 
 tests(declarations, {
+  "profiles-stay-separate": () =>
+    Effect.gen(function* () {
+      const { host, cli, renewals } = yield* signedIn;
+      yield* host.answer("/api/context", { organization: "work" });
+      yield* host.answer("/api/organizations/work/apps", []);
+      yield* host.answer("/token", renewedBeforeEveryUse("work"));
+      expect((yield* cli.run(["login", "--profile", "work"])).exitCode).toBe(0);
+      const profiles = yield* cli.run(["profiles"], { host: "none" });
+      expect(yield* cli.json(profiles)).toEqual([
+        { name: "default", active: false, organization: null, host: "http://<loopback>" },
+        { name: "work", active: true, organization: "work", host: "http://<loopback>" },
+      ]);
+      expect(profiles.stdout).not.toContain("access-work");
+      expect(profiles.stdout).not.toContain("refresh-work");
+
+      yield* host.answer("/token", renewedBeforeEveryUse("personal"));
+      const personal = yield* cli.run(["whoami", "--profile", "default"], {
+        environment: { EXECUTOR_PROFILE: "work" },
+      });
+      expect(personal.exitCode).toBe(0);
+      expect(yield* cli.json(personal)).toMatchObject({ profile: "default" });
+      expect((yield* renewals).map(presented)[0]).toBe("refresh-first");
+
+      yield* host.answer("/token", renewedBeforeEveryUse("updated-work"));
+      const apps = yield* cli.run(["apps", "list"]);
+      expect(apps.exitCode).toBe(0);
+      expect((yield* renewals).map(presented).at(-1)).toBe("refresh-work");
+      yield* host.answer("/git/work/example.git/info/refs", fixedAnswer(401, {}));
+      yield* host.answer("/token", renewedBeforeEveryUse("git-work"));
+      const clone = yield* cli.git(["clone", `${host.url}/git/work/example.git`]);
+      expect(clone.exitCode).toBe(128);
+      expect((yield* renewals).map(presented).at(-1)).toBe("refresh-updated-work");
+      expect((yield* cli.run(["switch", "default"])).exitCode).toBe(0);
+      yield* host.answer("/token", fixedAnswer(400, { error: "invalid_grant" }));
+      const start = (yield* renewals).length;
+      for (const command of ["search", "mcp"]) {
+        const refused = yield* cli.run([command, "--profile", "work"]);
+        expect(refused.exitCode).toBe(1);
+        expect(refused.stderr).toContain("executor login --host http://<loopback> --profile work");
+      }
+      expect((yield* renewals).slice(start).map(presented)).toEqual([
+        "refresh-git-work",
+        "refresh-git-work",
+      ]);
+      yield* host.answer("/token", issued("final-work", 3600));
+      const work = yield* cli.run(["whoami"], { environment: { EXECUTOR_PROFILE: "work" } });
+      expect(work.exitCode).toBe(0);
+      expect(yield* cli.json(work)).toMatchObject({ profile: "work" });
+      expect((yield* renewals).map(presented).at(-1)).toBe("refresh-git-work");
+
+      const before = (yield* host.requested).length;
+      expect((yield* cli.run(["switch", "missing"])).exitCode).toBe(1);
+      expect((yield* cli.run(["apps", "list", "--profile", "missing"])).exitCode).toBe(1);
+      const missing = yield* cli.run(["search", "--profile", "missing"], {
+        environment: { EXECUTOR_API_KEY: "unrelated" },
+      });
+      expect(missing.exitCode).toBe(1);
+      expect((yield* host.requested).length).toBe(before);
+      yield* host.answer("/token", issued("final-personal", 3600));
+      expect((yield* cli.run(["whoami"])).exitCode).toBe(0);
+      expect((yield* renewals).map(presented).at(-1)).toBe("refresh-personal");
+
+      expect((yield* cli.run(["logout"])).exitCode).toBe(0);
+      expect((yield* cli.run(["whoami"])).exitCode).toBe(1);
+      expect((yield* cli.run(["whoami", "--profile", "default"])).exitCode).toBe(1);
+      expect((yield* cli.run(["switch", "work"], { host: "none" })).exitCode).toBe(0);
+      expect((yield* cli.run(["apps", "list"])).exitCode).toBe(0);
+      expect((yield* cli.run(["logout", "--profile", "work"])).exitCode).toBe(0);
+    }),
   "next-command-uses-renewed-sign-in": () =>
     Effect.gen(function* () {
       const { host, cli, renewals } = yield* signedIn;
@@ -102,5 +177,20 @@ tests(declarations, {
       yield* host.answer("/token", renewedBeforeEveryUse("second"));
       const recovered = yield* cli.run(["whoami"]);
       expect(recovered.exitCode).toBe(0);
+    }),
+  "locked-store-does-not-hang": () =>
+    Effect.gen(function* () {
+      const { host, cli } = yield* signedIn;
+      const locked = { environment: yield* lockedSignInStore };
+
+      const login = yield* cli.run(["login", "--host", host.url], locked);
+      expect(login.exitCode).toBe(0);
+      expect(login.stderr).toContain("The system credential store is locked");
+      expect((yield* cli.run(["whoami"], locked)).exitCode).toBe(0);
+
+      const logout = yield* cli.run(["logout"], locked);
+      expect(logout.exitCode).toBe(1);
+      expect(logout.stderr).toContain("could not read the system credential store");
+      expect((yield* cli.run(["whoami"], locked)).exitCode).toBe(1);
     }),
 });

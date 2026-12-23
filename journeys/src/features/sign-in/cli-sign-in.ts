@@ -18,6 +18,11 @@ export const feature: Feature = {
       ["Run executor whoami or executor logout"],
       [cli("executor whoami"), cli("executor logout")],
     ),
+    reach(
+      "cli",
+      ["List saved sign-ins", "Choose which profile to use"],
+      [cli("executor profiles"), cli("executor switch")],
+    ),
     ...hosted(
       ["Open the link the CLI prints", "Enter the code shown on your device"],
       [route("/device")],
@@ -90,11 +95,20 @@ export const feature: Feature = {
       surfaces: ["cli"],
     },
     {
-      id: "logout",
+      id: "profiles",
       outcome: "works",
       observed:
-        "executor logout removes the CLI's sign-ins for a host and stops using it by default.",
-      proof: "Later commands use the local Executor until the CLI signs in again.",
+        "One host can have several saved CLI profiles. A command can select a profile by flag or environment variable, or use the active profile.",
+      proof:
+        "Each profile renews its own sign-in. Switching changes the default and signing out of one profile leaves the others available only by explicit choice.",
+      surfaces: ["cli"],
+    },
+    {
+      id: "logout",
+      outcome: "works",
+      observed: "executor logout removes only the selected profile on this host.",
+      proof:
+        "After the last profile signs out, later commands without a named host use the local Executor.",
       surfaces: ["cli"],
     },
     {
@@ -119,6 +133,15 @@ export const feature: Feature = {
       observed:
         "When the host fails while renewing the CLI's sign-in, the command says the host failed rather than that the CLI is signed out.",
       proof: "Once the host answers again, the next command works without executor login.",
+      surfaces: ["cli"],
+    },
+    {
+      id: "locked-store",
+      outcome: "works",
+      observed:
+        "On Linux, when the system credential store is locked and no unlock prompt can be shown, executor login finishes and says it saved the session to a file only that person can read.",
+      proof:
+        "The login exits 0 and the next command works. Signing out removes the file and says the locked store could not be checked.",
       surfaces: ["cli"],
     },
     {

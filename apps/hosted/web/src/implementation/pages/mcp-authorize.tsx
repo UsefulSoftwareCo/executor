@@ -1,3 +1,4 @@
+import { CornerSessionMenu } from "../components/auth.tsx";
 import { usePageUrl } from "@executor-js/dashboard-start/page";
 import { EmptyState } from "@executor-js/ui/dashboard/empty-state";
 import { reportBrowserUsage } from "../../contracts/product-analytics.ts";
@@ -151,6 +152,7 @@ function McpConsent({
         connectDisabled={!choices.ready}
         waiting={state.waiting}
       />
+      <CornerSessionMenu consent disabled={state.waiting} />
     </McpConsentLayout>
   );
 }

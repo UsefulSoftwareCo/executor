@@ -218,7 +218,7 @@ export const cloudAuth = (send: SendAuthEmail) =>
                   }),
                 ),
                 Effect.mapError(() => new AuthenticationUnavailable()),
-                Effect.flatMap(sessionPrincipal),
+                Effect.flatMap((session) => sessionPrincipal(session, headers)),
               )
               .pipe(Effect.withSpan("auth.current")),
           organization: (reference) =>

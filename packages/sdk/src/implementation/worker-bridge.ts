@@ -2,7 +2,7 @@ import { retireMethod } from "@executor-js/app-data/worker-bundle";
 import { skillReplyLimits } from "../contracts/workerd-host.ts";
 import type { SourceFile } from "../contracts/version.ts";
 import { asciiJson } from "./ascii-json.ts";
-import { outboundGroupHeader } from "./app-network.ts";
+import { outboundGroupHeader, plainCredentialsHeader } from "./app-network.ts";
 
 export const serverFiles = <File extends SourceFile>(files: readonly File[]) =>
   files.filter((file) => !file.path.startsWith("ui/"));
@@ -42,7 +42,7 @@ export const nodeAppEntry = (protocol: number) => (files: readonly SourceFile[])
   ].join("\n");
 
 export const appNetworkModuleName = "__executor_network.js";
-const networkImport = `import "./${appNetworkModuleName}";`;
+const networkImport = `import { holdPlainCredentials } from "./${appNetworkModuleName}";`;
 
 const dispatchTiming = `const dispatched = (clock, started, value) => clock === undefined || typeof value !== "object" || value === null || Array.isArray(value) ? value : { ...value, dispatch: { elapsedMs: Number(clock() - started) / 1000000 } };`;
 
@@ -50,7 +50,7 @@ const collectGarbage = `let collected = 0;
 const collect = () => { const gc = globalThis.gc; if (typeof gc !== "function" || Date.now() - collected < 10000) return; collected = Date.now(); gc(); };`;
 
 export const appRpcBridge = (module: string, load: "module" | "call" = "module") => `
-import { outboundGroup } from "./${appNetworkModuleName}";
+import { holdPlainCredentials, outboundGroup } from "./${appNetworkModuleName}";
 ${
   load === "module"
     ? `import app from ${JSON.stringify(`./${module}`)};`
@@ -90,7 +90,8 @@ class Invocation extends RpcTarget {
     // The app runs once the runner asks for its result, after this start has returned: starting is
     // the runner's own time and never overlaps the app's.
     // A call the host names a group for runs in \`outboundGroup\`, so each request it sends names it.
-    const { [${JSON.stringify(outboundGroupHeader)}]: group, ...forwarded } = headers;
+    const { [${JSON.stringify(outboundGroupHeader)}]: group, [${JSON.stringify(plainCredentialsHeader)}]: plain, ...forwarded } = headers;
+    if (plain !== undefined) holdPlainCredentials(JSON.parse(plain));
     this.#dispatch = (skillChunk) => {
       const clock = bridge.clock;
       const started = clock?.();
@@ -153,7 +154,8 @@ export class ExecutorAppData extends DurableObject {
   #calls = new Map();
   #caches = new Map();
   fetch(request) { return bridge.fetch(request, { STORAGE: this.#storage }); }
-  async invoke(id, body, headers, elicitation, workflows, cache) {
+  async invoke(id, body, { [${JSON.stringify(plainCredentialsHeader)}]: plain, ...headers }, elicitation, workflows, cache) {
+    if (plain !== undefined) holdPlainCredentials(JSON.parse(plain));
     // The runtime disposes a stub passed to a call when the call returns, and a stale read's
     // refresh outlives the call: keep a duplicate until the call's session is over.
     const callback = cache == null || bridge.cacheSession == null ? null : cache.dup();

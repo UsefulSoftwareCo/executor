@@ -810,7 +810,7 @@ func serve(mode string) error {
 		return err
 	case <-stalled:
 		endWatching()
-		return stopStalled(command.Process, stopped, stallGrace)
+		return stopStalled(public, command.Process, stopped, stallGrace)
 	case <-signals:
 	case err := <-serverError:
 		if !errors.Is(err, http.ErrServerClosed) {
@@ -818,6 +818,7 @@ func serve(mode string) error {
 		}
 	}
 	endWatching()
+	stopPublicServer(public)
 	command.Process.Signal(syscall.SIGTERM)
 	select {
 	case err := <-stopped:
@@ -827,6 +828,18 @@ func serve(mode string) error {
 		return <-stopped
 	}
 }
+
+// stopPublicServer closes the listener and every active client connection before the
+// supervised workerd begins its shutdown. This keeps host shutdown bounded by workerd's grace period even when a client left a request open.
+func stopPublicServer(public *http.Server) {
+	ctx, cancel := context.WithTimeout(context.Background(), publicShutdownGrace)
+	defer cancel()
+	if err := public.Shutdown(ctx); err != nil {
+		_ = public.Close()
+	}
+}
+
+const publicShutdownGrace = time.Second
 
 // collectorBounds are the bounds the image gives its telemetry collector, the ones it gave Motel:
 // four exports at once of at most 16 MiB each, a week of telemetry in at most 1 GiB.

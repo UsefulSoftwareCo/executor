@@ -1,6 +1,6 @@
 import { isToolSelectionSubset } from "@executor-js/authorization";
 import type { AuthContext, BetterAuthPlugin, GenericEndpointContext } from "@better-auth/core";
-import { defineRequestState } from "@better-auth/core/context";
+import { defineRequestState, getCurrentAuthContext } from "@better-auth/core/context";
 import {
   oauthProvider,
   seedOAuthResources,
@@ -52,6 +52,7 @@ import {
   connectionGrantPolicy,
 } from "../contracts/connection.ts";
 import { ConnectedAgent, type ConnectedAgentAccess } from "../contracts/agents.ts";
+import { parseUrl } from "@executor-js/utils/url";
 
 export type { OAuthResourceSeedContext } from "@better-auth/oauth-provider";
 export { authCall, runAuth } from "./auth-call.ts";
@@ -128,7 +129,7 @@ const loopback = (value: string) => {
 };
 
 const desktopLoopback = (value: string) => {
-  const url = URL.parse(value);
+  const url = parseUrl(value);
   return url !== null && url.protocol === "http:" && ["127.0.0.1", "[::1]"].includes(url.hostname);
 };
 
@@ -161,6 +162,7 @@ export interface ResourceBinding {
   readonly organization: string;
   readonly connection?: ConnectionId | undefined;
 }
+type AuthCaller = Pick<GenericEndpointContext, "context">;
 export interface GrantOAuthOptions {
   readonly origin: string;
   readonly resourceOrigins: ResourceOrigins;
@@ -176,7 +178,7 @@ export interface GrantOAuthOptions {
     required?: string,
   ) => Effect.Effect<string, APIError>;
   readonly checkResource: (
-    context: GenericEndpointContext,
+    context: AuthCaller,
     userId: string,
     resource: string,
   ) => Effect.Effect<void, APIError>;
@@ -248,6 +250,12 @@ export const sessionGrantResource = (
     return Option.some(row.resource);
   });
 const SessionToken = Schema.Struct({ token: Schema.String });
+const ApprovedCode = Schema.Struct({ referenceId: GrantId });
+const refusedCode = () =>
+  new APIError("BAD_REQUEST", {
+    error: "invalid_grant",
+    error_description: "This approval no longer gives access. Start signing in again.",
+  });
 const SlidSession = Schema.Struct({ id: Schema.String, expiresAt: Schema.Date });
 export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
   const { origin, resourceOrigins } = settings;
@@ -285,6 +293,21 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
       : { onRefreshRejected: settings.onRefreshRejected }),
     loginPage: "/mcp/authorize",
     consentPage: "/mcp/authorize",
+    beforeRefresh: ({ ctx, referenceId }) =>
+      runAuth(
+        parse(GrantId, referenceId).pipe(
+          Effect.flatMap((id) => get(ctx, id)),
+          Effect.flatMap((row) => settings.checkResource(ctx, row.userId, row.resource)),
+          Effect.mapError((error) =>
+            error.statusCode === 503
+              ? error
+              : new APIError("BAD_REQUEST", {
+                  error: "invalid_grant",
+                  error_description: "This connection no longer has access. Sign in again.",
+                }),
+          ),
+        ),
+      ),
     clientPrivileges: () => false,
     resourcePrivileges: () => false,
     postLogin: {
@@ -302,6 +325,19 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
         ),
     },
     customAccessTokenClaims: ({ referenceId }) => ({ grant_id: referenceId }),
+    customTokenResponseFields: ({ grantType, verificationValue }) =>
+      runAuth(
+        grantType === "authorization_code"
+          ? Effect.gen(function* () {
+              const ctx = yield* authCall(() => getCurrentAuthContext());
+              const code = yield* parse(ApprovedCode, verificationValue).pipe(
+                Effect.mapError(() => refusedCode()),
+              );
+              yield* requireIssuable(ctx, code.referenceId);
+              return {};
+            })
+          : Effect.succeed({}),
+      ),
     enforcePerClientResources: false,
   } satisfies OAuthOptions<Scope[]>;
   const seedConnectionResources = (context: OAuthResourceSeedContext, connection: ConnectionId) =>
@@ -309,7 +345,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
       ...options,
       resources: mcpOAuthResources(resourceOrigins.mcp, connection),
     });
-  const get = (context: GenericEndpointContext, id: GrantId) =>
+  const get = (context: AuthCaller, id: GrantId) =>
     authCall(() =>
       context.context.adapter.findOne({ model: "mcpGrant", where: [{ field: "id", value: id }] }),
     ).pipe(
@@ -318,6 +354,11 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
       Effect.flatMap((row) =>
         row.revoked ? Effect.fail(new APIError("UNAUTHORIZED")) : Effect.succeed(row),
       ),
+    );
+  const requireIssuable = (context: AuthCaller, id: GrantId) =>
+    get(context, id).pipe(
+      Effect.flatMap((row) => settings.checkResource(context, row.userId, row.resource)),
+      Effect.mapError((error) => (error.statusCode === 503 ? error : refusedCode())),
     );
   const findConnection = (context: GenericEndpointContext, id: ConnectionId) =>
     authCall(() =>
@@ -405,7 +446,12 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
         (context.headers?.has("origin") && context.headers.get("origin") !== origin) ||
         (context.request?.method !== "GET" && context.headers?.get("origin") !== origin)
       )
-        return yield* Effect.fail(new APIError("FORBIDDEN"));
+        return yield* Effect.fail(
+          new APIError("FORBIDDEN", {
+            code: "MCP_BROWSER_REQUEST_REJECTED",
+            message: "Executor could not verify the browser request.",
+          }),
+        );
       const session = yield* authCall(() => getSessionFromCtx(context));
       if (session === null) return yield* Effect.fail(new APIError("UNAUTHORIZED"));
       return { userId: session.user.id, sessionId: session.session.id };
@@ -1185,6 +1231,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
       return target !== undefined && target.kind !== "desktop";
     },
     session: browserSession,
+    requireIssuable,
     approve: (ctx, request) =>
       Effect.gen(function* () {
         const grant = yield* createGrant(ctx, request.userId, request.clientId, [request.resource]);

@@ -1,5 +1,5 @@
-# Every HTTP route the self-hosted server serves to requests for its product host: 165 routes,
-# 139 of them typed endpoints described in the API group file of the same name.
+# Every HTTP route the self-hosted server serves to requests for its product host: 166 routes,
+# 140 of them typed endpoints described in the API group file of the same name.
 # Recorded from the router table of a real in-process boot on a fresh data directory, by `bun run surface`.
 # Who gets in: each route got one request with no credentials, cookies or Origin header (`anonymous`),
 # and each GET, HEAD or any-method route also got one request as each of these callers: signed-in member, organization API key.
@@ -119,6 +119,11 @@ GET /api/context  endpoint context.get
 GET /api/context  organization API key: admitted 200
 GET /api/context  router middleware layers 7
 GET /api/context  signed-in member: rejected 401 Unauthorized
+GET /api/context/identity  anonymous: rejected 401 Unauthorized
+GET /api/context/identity  endpoint context.identity
+GET /api/context/identity  organization API key: admitted 200
+GET /api/context/identity  router middleware layers 7
+GET /api/context/identity  signed-in member: rejected 401 Unauthorized
 GET /api/mcp/approvals/:requestId  anonymous: admitted 400
 GET /api/mcp/approvals/:requestId  organization API key: rejected 403
 GET /api/mcp/approvals/:requestId  raw router handler

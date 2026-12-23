@@ -90,6 +90,15 @@ export const feature: Feature = {
       surfaces: ["mcp"],
     },
     {
+      id: "call-service-refusal",
+      outcome: "fails",
+      observed:
+        "When a service refuses a call with a 403, or another 4xx its OpenAPI document does not describe, the error quotes the message the service stated in its JSON body. This holds for imported OpenAPI tools and for apps that read the answer with decodeJson.",
+      proof:
+        "An undeclared 400 and a 403 show the service's own message, and nothing else from the body.",
+      surfaces: ["mcp"],
+    },
+    {
       id: "call-result-undefined",
       outcome: "works",
       observed:

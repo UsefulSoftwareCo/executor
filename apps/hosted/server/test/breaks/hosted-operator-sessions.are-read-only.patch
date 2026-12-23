@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/impersonation.ts b/apps/hosted/server/src/implementation/impersonation.ts
+index 82e46b6f73..fe6fa13ba6 100644
+--- a/apps/hosted/server/src/implementation/impersonation.ts
++++ b/apps/hosted/server/src/implementation/impersonation.ts
+@@ -45,7 +45,7 @@ export const guardImpersonation = async (
+   policy: ImpersonationPolicy,
+ ) => {
+   const sessions = ctx.context.internalAdapter;
+-  const allowed = isAllowedWhileImpersonating(ctx.path);
++  const allowed = true;
+   let refused = false;
+   ctx.context.internalAdapter = {
+     ...sessions,

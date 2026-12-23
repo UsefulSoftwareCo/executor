@@ -1,4 +1,25 @@
-→ GET /api/organizations/<organization>/apps/<id:1>/ui
+→ GET /api/context/identity
+  authorization: Bearer <the client's OAuth access token>
+← 200
+(userId is shown as an <id:N>: The account has a unique ID on each run.)
+  {
+    "userId": "<id:1>",
+    "email": "person@example.com",
+    "organization": "<organization>",
+    "slug": "executor"
+  }
+
+→ GET /api/context/identity
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "userId": "<id:1>",
+    "email": "person@example.com",
+    "organization": "<organization>",
+    "slug": "executor"
+  }
+
+→ GET /api/organizations/<organization>/apps/<id:2>/ui
   authorization: Bearer <the client's OAuth access token>
 ← 200
   {
@@ -12,7 +33,7 @@
 → POST /api/organizations/<organization>/app-sign-ins
   authorization: Bearer <the client's OAuth access token>
   {
-    "request": "<id:2>"
+    "request": "<id:3>"
   }
 ← 200
 (location is shown as <redacted>: the approved answer carries a one-time code for the web view's sign-in)

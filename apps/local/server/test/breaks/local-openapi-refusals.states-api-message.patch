@@ -1,0 +1,13 @@
+diff --git a/packages/apps/src/implementation/openapi-request.ts b/packages/apps/src/implementation/openapi-request.ts
+index 106780e780..264bd06f3c 100644
+--- a/packages/apps/src/implementation/openapi-request.ts
++++ b/packages/apps/src/implementation/openapi-request.ts
+@@ -405,7 +405,7 @@ export function createRequest(config: {
+             (!declares || provider.upstream !== undefined)
+           )
+             return yield* provider;
+-          const refused = response.status >= 400;
++          const refused = false;
+           const json =
+             provider !== undefined || declares || refused ? yield* errorBody(response) : undefined;
+           const declared =

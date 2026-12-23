@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Forwarding roots notifications that lack a session sends a burst to the same object and exposes clients to its failure."
+}

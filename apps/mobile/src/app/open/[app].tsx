@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams } from "expo-router";
+import { Redirect, Stack, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { Effect } from "effect";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -7,12 +7,19 @@ import { WebView } from "react-native-webview";
 import { appPage, approveAppSignIn } from "../../implementation/api.ts";
 import { navigation } from "../../implementation/app-page.ts";
 import { Placeholder } from "../../implementation/placeholder.tsx";
-import { useSession, type Workspace } from "../../implementation/session.tsx";
+import { appDestination, type Workspace } from "../../implementation/identities.ts";
+import { useSession } from "../../implementation/session.tsx";
 import { useCloud } from "../../implementation/use-cloud.ts";
 
 export default function AppPageScreen() {
-  const { app } = useLocalSearchParams<{ app: string }>();
-  const read = useCallback((workspace: Workspace) => appPage(workspace.organization, app), [app]);
+  const { app, grant } = useLocalSearchParams<{ app: string; grant?: string }>();
+  const { workspace } = useSession();
+  if (!workspace || !appDestination(workspace, grant, app)) return <Redirect href="/" />;
+  return <AppPage key={`${workspace.id}/${app}`} app={app} workspace={workspace} />;
+}
+
+const AppPage = ({ app, workspace }: { readonly app: string; readonly workspace: Workspace }) => {
+  const read = useCallback((workspace: Workspace) => appPage(workspace, app), [app]);
   const { loaded, refresh } = useCloud(read);
   if (loaded.kind !== "ready")
     return (
@@ -22,25 +29,32 @@ export default function AppPageScreen() {
         message="This app has no page to open."
       />
     );
-  return <AppWebView name={loaded.value.name} url={loaded.value.url} />;
-}
+  return <AppWebView workspace={workspace} name={loaded.value.name} url={loaded.value.url} />;
+};
 
 type Problem = "sign-in" | "load";
 
-const AppWebView = ({ name, url }: { readonly name: string; readonly url: string }) => {
-  const { state, expired } = useSession();
+const AppWebView = ({
+  workspace,
+  name,
+  url,
+}: {
+  readonly workspace: Workspace;
+  readonly name: string;
+  readonly url: string;
+}) => {
+  const { expired } = useSession();
   const home = useMemo(() => new URL(url), [url]);
   const [source, setSource] = useState({ uri: url });
   const [problem, setProblem] = useState<Problem | null>(null);
   const [attempt, setAttempt] = useState(0);
   const open = useRef(true);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    open.current = true;
+    return () => {
       open.current = false;
-    },
-    [],
-  );
-  const organization = state.kind === "signed-in" ? state.workspace.organization : null;
+    };
+  }, []);
 
   const follow = useCallback(
     (target: string) => {
@@ -57,9 +71,9 @@ const AppWebView = ({ name, url }: { readonly name: string; readonly url: string
           setProblem("sign-in");
           return false;
         case "sign-in":
-          if (organization === null) return false;
+          if (!open.current) return false;
           void Effect.runPromise(
-            approveAppSignIn(organization, next.request).pipe(
+            approveAppSignIn(workspace, next.request).pipe(
               Effect.map((location) => ({ kind: "approved", location }) as const),
               Effect.catchTag("SignedOut", () => Effect.succeed({ kind: "signed-out" } as const)),
               Effect.catchCause(() => Effect.succeed({ kind: "failed" } as const)),
@@ -68,13 +82,13 @@ const AppWebView = ({ name, url }: { readonly name: string; readonly url: string
             if (!open.current) return;
             if (outcome.kind === "approved")
               setSource({ uri: `${outcome.location}${next.fragment}` });
-            else if (outcome.kind === "signed-out") expired();
+            else if (outcome.kind === "signed-out") expired(workspace.id);
             else setProblem("sign-in");
           });
           return false;
       }
     },
-    [home, organization, expired],
+    [home, workspace, expired],
   );
 
   const retry = useCallback(() => {

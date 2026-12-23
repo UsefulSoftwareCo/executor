@@ -23,6 +23,8 @@ On a fresh install with no existing Local data, the **Welcome to Executor** wind
 
 ### Switch accounts and manage local settings
 
+When two accounts belong to the same team, check the email under the team name in the sidebar menu. Open **Add account**, choose the server, and select the other email in your browser before approving. An install link that matches multiple people asks which account to use. Installed apps stay with the person who installed them.
+
 - **Switch or add accounts:** click the account button at the bottom of the sidebar. On a fresh Local-only install, look for **This computer**—its menu offers **Sign in to Executor Cloud** and **Self-hosted server…**. Once a hosted account is present, the menu switches one dashboard at a time under **Switch to**. Use **Add account** to sign in to Cloud (**Sign in to Executor Cloud**) or a self-hosted server (**Self-hosted server…**); if Local is absent, this menu also offers **Run locally**. Hosted accounts also expose **Sign out of `<team>`**, **Remove from this computer…**, and (when available) **Account settings**.
 - **Local server controls (`File` menu):** when running locally, **File** exposes **Open in browser**, **Server port…**, and **Rotate local API key…**.
 

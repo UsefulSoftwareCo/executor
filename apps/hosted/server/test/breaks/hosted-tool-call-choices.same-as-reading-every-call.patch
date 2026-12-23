@@ -1,0 +1,15 @@
+diff --git a/apps/hosted/server/src/implementation/tool-call-log-choices.ts b/apps/hosted/server/src/implementation/tool-call-log-choices.ts
+--- a/apps/hosted/server/src/implementation/tool-call-log-choices.ts
++++ b/apps/hosted/server/src/implementation/tool-call-log-choices.ts
+@@ -71,11 +71,6 @@ export const appChoices = (sql: Statement.Constructor, { organization, since }:
+             where organization_id = ${organization} and app_id = seen.app_id and tool > seen.tool
+             order by tool, started_at desc limit 1)
+           union all
+-          (select app_id, tool, started_at from hosted_tool_calls
+-            where organization_id = ${organization} and app_id = seen.app_id
+-              and seen.tool is not null and tool is null
+-            order by started_at desc limit 1)
+-          union all
+           (select app_id, tool, started_at from hosted_tool_calls
+             where organization_id = ${organization} and app_id > seen.app_id
+             order by app_id, tool, started_at desc limit 1)

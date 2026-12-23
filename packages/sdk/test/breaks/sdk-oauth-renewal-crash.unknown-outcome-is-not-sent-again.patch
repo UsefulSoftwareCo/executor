@@ -1,0 +1,14 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -2658,9 +2658,7 @@
+           }
+           renewal.kept.route = relay.reached
+             ? "relay"
+-            : renewal.kept.unresolved
+-              ? "refused"
+-              : "direct";
++            : "direct";
+           yield* Effect.annotateCurrentSpan("oauth.renewal.route", renewal.kept.route);
+         }
+         const relayed = renewal.kept !== undefined && renewal.kept.route !== "direct";

@@ -1,0 +1,4 @@
+{
+  "fails": "switched",
+  "why": "The account menu omits the option to sign out of all accounts when there is exactly one other sign-in."
+}

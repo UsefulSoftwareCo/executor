@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Schema, Struct } from "effect";
 import { AccountKey, DesktopId } from "./installed-apps.ts";
 
 export const cloudDashboardOrigin = "https://app.executor.sh";
@@ -31,24 +31,85 @@ const hostedFields = {
   partition: Schema.String.check(Schema.isUUID()),
   state: Schema.Literals(["signed-in", "sign-in-again"]),
   endpoints: ServerEndpoints,
+  sealedRefreshToken: Schema.NullOr(Schema.String),
 };
 
 export const HostedServer = Schema.Struct({
   ...hostedFields,
-  sealedRefreshToken: Schema.NullOr(Schema.String),
+  keyScope: Schema.Literals(["team", "account"]),
 });
 export type HostedServer = typeof HostedServer.Type;
 
-export const ServersFile = Schema.Struct({
-  version: Schema.Literal(2),
-  accounts: Schema.Array(HostedServer),
-});
-export type ServersFile = typeof ServersFile.Type;
+export const accountKey = (record: HostedServer): AccountKey => {
+  const team = `${record.serverId}.${record.organizationId}`;
+  return record.keyScope === "team" ? team : `${team}.${record.partition}`;
+};
 
-export const accountKey = (record: {
+interface HostedUser {
   readonly serverId: string;
   readonly organizationId: string;
-}): AccountKey => `${record.serverId}.${record.organizationId}`;
+  readonly userId: string;
+}
+
+export interface SignInExpectation extends HostedUser {
+  readonly key: AccountKey;
+}
+
+const matches = (record: HostedServer, user: HostedUser) =>
+  record.serverId === user.serverId &&
+  record.organizationId === user.organizationId &&
+  record.account.id === user.userId;
+
+export const signInTarget = (
+  records: Iterable<HostedServer>,
+  user: HostedUser,
+  expected: SignInExpectation | undefined,
+) => {
+  for (const record of records) {
+    if (!matches(record, user)) continue;
+    if (
+      expected !== undefined &&
+      (accountKey(record) !== expected.key || !matches(record, expected))
+    )
+      return "refused";
+    return record;
+  }
+  return expected === undefined ? "new" : "refused";
+};
+
+const SavedServers = Schema.Union([
+  Schema.Struct({
+    version: Schema.Literal(2),
+    accounts: Schema.Array(Schema.Struct(hostedFields)),
+  }),
+  Schema.Struct({ version: Schema.Literal(3), accounts: Schema.Array(HostedServer) }),
+]);
+
+export const storedAccounts = (file: typeof SavedServers.Type): ReadonlyArray<HostedServer> =>
+  file.version === 2
+    ? file.accounts.map((record) => ({ ...record, keyScope: "team" }))
+    : file.accounts;
+
+export const ServersFile = SavedServers.check(
+  Schema.makeFilter((file) => {
+    const accounts = storedAccounts(file);
+    const unique = (key: (record: HostedServer) => string) =>
+      new Set(accounts.map(key)).size === accounts.length;
+    return (
+      unique(accountKey) &&
+      unique((record) => record.partition) &&
+      unique((record) =>
+        JSON.stringify([record.serverId, record.organizationId, record.account.id]),
+      )
+    );
+  }),
+);
+export type ServersFile = typeof ServersFile.Type;
+
+export const serversForSave = (accounts: ReadonlyArray<HostedServer>): ServersFile =>
+  accounts.some((record) => record.keyScope === "account")
+    ? { version: 3, accounts }
+    : { version: 2, accounts: accounts.map(Struct.omit(["keyScope"])) };
 
 export const AccountPreferences = Schema.Struct({
   version: Schema.Literal(1),
@@ -120,8 +181,8 @@ export const AppLocation = Schema.Union([
 ]);
 
 export const DesktopAccount = Schema.Struct({
-  user: Schema.Struct({ id: Schema.String, email: Schema.String }),
-  organization: Schema.Struct({ id: Schema.String, slug: Schema.String, name: Schema.String }),
+  user: Schema.Struct({ id: Schema.NonEmptyString, email: Schema.String }),
+  organization: Schema.Struct({ id: DesktopId, slug: Schema.String, name: Schema.String }),
 });
 
 export class ServerRefused extends Schema.TaggedError<ServerRefused>()("ServerRefused", {

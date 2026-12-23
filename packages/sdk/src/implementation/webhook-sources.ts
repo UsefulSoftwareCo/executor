@@ -17,7 +17,6 @@ import {
   WebhookSource,
   WebhookSourceFields,
   WebhookSourceSummary,
-  type WebhookSubscription,
 } from "../contracts/webhooks.ts";
 import {
   RequestInvalid,
@@ -89,6 +88,7 @@ export const makeWebhookSources = (
   lifecycle: ResourceLifecycle | undefined,
   resources: {
     readonly webhooks: ReturnType<typeof makeWebhooks>["webhooks"];
+    readonly managedUnlessStopped: ReturnType<typeof makeWebhooks>["managedUnlessStopped"];
     readonly liveDefinitions: ReturnType<typeof makeWebhooks>["liveDefinitions"];
     readonly retarget: ReturnType<typeof makeWebhooks>["retarget"];
     readonly createManaged: ReturnType<typeof makeWebhooks>["createManaged"];
@@ -132,18 +132,6 @@ export const makeWebhookSources = (
       actor: source.actor ?? undefined,
       source: source.account,
     });
-  const managed = (source: StoredSource) =>
-    resources.webhooks
-      .list({ app: source.app })
-      .pipe(
-        Effect.map((hooks) =>
-          hooks.filter(
-            (hook: WebhookSubscription) =>
-              hook.sourceAccount === source.account && hook.key.startsWith("setup-"),
-          ),
-        ),
-      );
-
   const reconcile = (
     input: { readonly app: AppId; readonly account: AccountId },
     automatic = false,
@@ -185,7 +173,10 @@ export const makeWebhookSources = (
             let status: WebhookSource["status"] = removing ? "removing" : "ready";
             let served: number | undefined;
             const attempt = yield* Effect.gen(function* () {
-              const hooks = yield* managed(current);
+              const hooks = yield* resources.managedUnlessStopped({
+                app: current.app,
+                account: current.account,
+              });
               if (removing) {
                 for (const hook of hooks)
                   if (hook.status !== "stopped") {

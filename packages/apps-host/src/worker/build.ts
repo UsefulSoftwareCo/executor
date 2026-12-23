@@ -15,6 +15,7 @@ import { entrySource } from "../../../apps-next/src/entry.ts";
 import { servedSourceFile } from "../../../apps-next/src/internal/source-rule.ts";
 import { VENDORED, buildVendor, externalsFor, vendorKeyFor, vendoredPackage } from "./vendor.ts";
 import type { BuiltPreview } from "./preview-build.ts";
+import { parseUrl } from "@executor-js/utils/url";
 
 export const ENTRY = "__executor_app.ts";
 
@@ -317,7 +318,7 @@ const boundedText = async (response: Response, heard: () => void) => {
 
 // external: npm encodings differ for the same scoped package, so its path is decoded before it is a key.
 const packumentKey = (url: string) => {
-  const parsed = URL.parse(url);
+  const parsed = parseUrl(url);
   if (parsed === null) return url;
   let path = parsed.pathname;
   try {
@@ -337,7 +338,7 @@ interface Packuments {
 const servingWrappers = new WeakMap<typeof fetch, typeof fetch>();
 
 const packumentsFor = (registry: string): Packuments => {
-  const origin = URL.parse(registry)?.origin;
+  const origin = parseUrl(registry)?.origin;
   const texts = new Map<string, string>();
   const metadata = (url: URL) =>
     origin !== undefined && url.origin === origin && !url.pathname.includes("/-/");
@@ -363,7 +364,7 @@ const packumentsFor = (registry: string): Packuments => {
         if (!live) return outer(input, init);
         const request = input instanceof Request ? input : undefined;
         (init?.signal ?? request?.signal)?.throwIfAborted();
-        const url = URL.parse(request?.url ?? String(input));
+        const url = parseUrl(request?.url ?? String(input));
         const method = (init?.method ?? request?.method ?? "GET").toUpperCase();
         if (url !== null && method === "GET" && metadata(url)) {
           const text = texts.get(packumentKey(url.href));
@@ -417,7 +418,7 @@ const registryRead = async (
         return { answered: true, metadata: await boundedText(response, heard) } as const;
       }
       await response.body?.cancel();
-      const next = URL.parse(location, current);
+      const next = parseUrl(location, current);
       if (next === null || next.origin !== origin)
         throw new Error(
           `it redirected a metadata read to ${next === null ? "an invalid address" : next.origin}, outside the registry's own origin`,

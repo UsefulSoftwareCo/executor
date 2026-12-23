@@ -186,8 +186,31 @@ const fakeBackend = (): McpBackend<Error> => {
         accounts: accounts ?? { app: {} },
         routers: [],
       }),
-    searchTools: ({ targets, query, offset, limit }) =>
+    searchTools: ({ targets, query, offset, limit, outline }) =>
       Effect.map(Grant, (apps) => {
+        if (outline !== undefined) {
+          const listed = targets.map((target) => {
+            const app = apps.find((candidate) => candidate.slug === slugOf(target.app));
+            return app === undefined
+              ? []
+              : app.tools
+                  .map((tool) => sdkTool(app, tool))
+                  .toSorted((left, right) => (left.name < right.name ? -1 : 1));
+          });
+          const unlisted = listed.map((tools) => Math.max(0, tools.length - outline.tools));
+          return {
+            items: listed.flatMap((tools, target) =>
+              tools.slice(0, outline.tools).map((tool, index) => ({
+                target,
+                also: [],
+                tool: index < outline.described ? tool : { ...tool, inputSchema: {} },
+              })),
+            ),
+            remaining: unlisted.reduce((sum, count) => sum + count, 0),
+            missing: [],
+            unlisted,
+          };
+        }
         const words = query
           .toLowerCase()
           .split(/\s+/u)
@@ -737,7 +760,7 @@ const readsBeforeToolSource: Readonly<
   },
   "optimized/Codex": {
     initialize: { listAccounts: 5, listApps: 1 },
-    "tools/list": { listAccounts: 5, listApps: 1, searchTools: 5, searchableTools: 5 },
+    "tools/list": { listAccounts: 5, listApps: 1, searchTools: 1, searchableTools: 5 },
     "tools/call surfaced": { callTool: 1, hintAppBySlug: 1, listApps: 1 },
     "tools/call search": { listAccounts: 6, listApps: 1, searchTools: 1, searchableTools: 6 },
     "tools/call unknown": { listApps: 1 },
@@ -751,14 +774,14 @@ const readsBeforeToolSource: Readonly<
   },
   "per-app/Codex": {
     initialize: { listAccounts: 5, listApps: 1 },
-    "tools/list": { listAccounts: 5, listApps: 1, searchTools: 5, searchableTools: 5 },
+    "tools/list": { listAccounts: 5, listApps: 1, searchTools: 1, searchableTools: 5 },
     "tools/call surfaced": { callTool: 1, hintAppBySlug: 1, listApps: 1 },
     "tools/call search": { listAccounts: 6, listApps: 1, searchTools: 1, searchableTools: 6 },
     "tools/call unknown": { listApps: 1 },
   },
   "per-app/executor-cli": {
     initialize: { listAccounts: 5, listApps: 1 },
-    "tools/list": { listAccounts: 5, listApps: 1, searchTools: 5, searchableTools: 5 },
+    "tools/list": { listAccounts: 5, listApps: 1, searchTools: 1, searchableTools: 5 },
     "tools/call surfaced": { callTool: 1, hintAppBySlug: 1, listApps: 1 },
     "tools/call search": { listAccounts: 6, listApps: 1, searchTools: 1, searchableTools: 6 },
     "tools/call unknown": { listApps: 1 },
@@ -1123,6 +1146,83 @@ tests(declarations, {
       }),
     { runs: 25 },
   ),
+  "router-pages-end": property(
+    {
+      counts: Schema.Array(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 45 }))).check(
+        Schema.isMinLength(1),
+        Schema.isMaxLength(4),
+      ),
+      offset: Offset,
+      family: Family,
+      limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 20 }))),
+    },
+    ({ counts, offset, family, limit }) =>
+      Effect.gen(function* () {
+        const { connect } = yield* server;
+        const grant = makeApps(counts, offset);
+        const session = yield* connect(grant, "per-app", family);
+        const routers = yield* session.tools;
+        for (const target of grant) {
+          const router = routers.find((candidate) => candidate.title === target.name)?.name ?? "";
+          const sized = limit === undefined ? {} : { limit };
+          const follow = (
+            request: (next: Message) => readonly [string, Message],
+            asked: readonly [string, Message],
+            pagesLeft: number,
+          ): Effect.Effect<ReadonlyArray<string>> =>
+            Effect.gen(function* () {
+              expect(pagesLeft).toBeGreaterThan(0);
+              const called = yield* session.call(...asked);
+              expect(called.error).toBeUndefined();
+              expect(called.result["isError"]).not.toBe(true);
+              const paths = list(called.structured["items"]).map((item) =>
+                text(record(item)["path"]),
+              );
+              return called.structured["next"] === null
+                ? paths
+                : [
+                    ...paths,
+                    ...(yield* follow(
+                      request,
+                      request(record(called.structured["next"])),
+                      pagesLeft - 1,
+                    )),
+                  ];
+            });
+          for (const request of [
+            (next: Message) => [router, { input: next }] as const,
+            (next: Message) => [router, next] as const,
+            (next: Message) => ["search", next] as const,
+          ]) {
+            const paths = yield* follow(request, [router, sized], target.tools.length + 1);
+            expect(paths.length).toBe(target.tools.length);
+            expect(new Set(paths).size).toBe(target.tools.length);
+          }
+          for (const ignored of [
+            { input: { cursor: "10" } },
+            { input: { query: "image" } },
+            { input: { next: { offset: 10 } } },
+            { input: { offset: "10" } },
+            { input: { namespace: "another-app", offset: 10 } },
+            { input: "10" },
+            { next: { offset: 10 } },
+          ]) {
+            const refused = yield* session.call(router, ignored);
+            expect(refused.error).toBeUndefined();
+            expect(refused.result["isError"]).toBe(true);
+            expect(JSON.stringify(refused.result["content"])).toContain(
+              "pass the returned next object as input",
+            );
+          }
+        }
+        for (const ignored of [{ next: { offset: 10 } }, { input: { offset: 10 } }]) {
+          const refused = yield* session.call("search", ignored);
+          expect(record(refused.error)["code"]).toBe(-32602);
+          expect(text(record(refused.error)["message"])).toContain(Object.keys(ignored)[0]);
+        }
+      }),
+    { runs: 25 },
+  ),
   "surface-tools-call-without-session": property(
     {
       counts: ToolCounts(1, 8),
@@ -1348,6 +1448,62 @@ tests(declarations, {
         expect(valueOf(elicited.structured)).toEqual({ tool: tool.name, asked: "accept" });
       }),
     { runs: 10 },
+  ),
+  "resume-listing-fits-every-mode": property(
+    {
+      offset: Offset,
+      family: Family,
+      sent: Schema.Literals(["accept", "decline", "cancel"]),
+      approved: Schema.Boolean,
+    },
+    ({ offset, family, sent, approved }) =>
+      Effect.gen(function* () {
+        const { connect, approvals } = yield* server;
+        const grant = makeApps([1], offset, 1);
+        const target = grant[0];
+        const tool = target?.tools[0];
+        if (target === undefined || tool === undefined) return;
+        const args = {
+          calls: { path: `tools.${target.slug}.${tool.name}`, input: { query: "a" } },
+        };
+        const open = (elicit: ElicitationMode) =>
+          connect(grant, "legacy", family, "2025-06-18", { elicit });
+        for (const elicit of ["automatic", "model", "browser"] as const) {
+          const listed = (yield* (yield* open(elicit)).tools).find(({ name }) => name === "resume");
+          expect(record(listed?.raw["inputSchema"])["required"]).toEqual(["requestId"]);
+        }
+
+        const browser = yield* open("browser");
+        const linked = (yield* browser.call("call", args)).structured;
+        const requestId = text(linked["requestId"]);
+        expect(text(linked["next"])).toContain("{action: 'cancel'}");
+        const [decided] = yield* Effect.all(
+          [
+            browser.call("resume", { requestId, response: { action: sent } }),
+            approvals.answer(
+              "test",
+              { sessionId: browser.session, requestId: requestId as never },
+              { action: approved ? "accept" : "decline" },
+            ),
+          ],
+          { concurrency: "unbounded" },
+        );
+        expect(decided.structured["status"]).toBe("completed");
+        expect(record(record(decided.structured["execution"])["value"])["ok"]).toBe(approved);
+
+        const model = yield* open("model");
+        const asked = text((yield* model.call("call", args)).structured["requestId"]);
+        const refused = yield* model.call("resume", { requestId: asked });
+        expect(refused.result["isError"]).toBe(true);
+        expect(JSON.stringify(refused.result["content"])).toContain("resume needs response");
+        const resumed = yield* model.call("resume", {
+          requestId: asked,
+          response: { action: "accept" },
+        });
+        expect(resumed.structured["status"]).toBe("completed");
+        expect(record(record(resumed.structured["execution"])["value"])["ok"]).toBe(true);
+      }),
+    { runs: 6 },
   ),
   "surface-follows-grant": property(
     {
