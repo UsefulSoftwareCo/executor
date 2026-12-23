@@ -110,6 +110,20 @@ const scheduleCopy = (
       return found === undefined ? Effect.fail(new ScheduleNotFound()) : Effect.succeed(found);
     }),
   );
+const namedCopy = (
+  executor: Executor,
+  owner: OwnerId,
+  params: { readonly app: AppId; readonly name: string; readonly actor: string },
+) =>
+  executor.schedules.list({ app: params.app, owner }).pipe(
+    Effect.flatMap((settings) => {
+      const named = settings.filter((item) => item.name === params.name);
+      const own = named.find((item) => item.actor === params.actor);
+      const shared = named.find((item) => item.actor === null);
+      const found = [own, shared].find((item) => item?.enabled) ?? own ?? shared;
+      return found === undefined ? Effect.fail(new ScheduleNotFound()) : Effect.succeed(found);
+    }),
+  );
 const runCopy = (executor: Executor, owner: OwnerId, copy: ScheduleSettings) =>
   Effect.gen(function* () {
     if (copy.actor !== null) {
@@ -182,12 +196,8 @@ export const hostedScheduleHandlers = HttpApiBuilder.group(HostedApi, "schedules
         if (actor === undefined) return yield* new Forbidden();
         const owner = yield* currentOwner;
         yield* usableApp(executor, owner, params.app);
-        const copy = yield* executor.schedules.copy({
-          app: params.app,
-          name: params.name,
-          owner,
-          actor,
-        });
+        const copy = yield* namedCopy(executor, owner, { ...params, actor });
+        yield* actorManagerOwner(params.app, copy.actor);
         return yield* runCopy(executor, owner, copy);
       }),
     )

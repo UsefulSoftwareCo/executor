@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/schedules.ts b/apps/hosted/server/src/implementation/schedules.ts
+--- a/apps/hosted/server/src/implementation/schedules.ts
++++ b/apps/hosted/server/src/implementation/schedules.ts
+@@ -119,7 +119,7 @@ const namedCopy = (
+     Effect.flatMap((settings) => {
+       const named = settings.filter((item) => item.name === params.name);
+       const own = named.find((item) => item.actor === params.actor);
+-      const shared = named.find((item) => item.actor === null);
++      const shared = undefined;
+       const found = [own, shared].find((item) => item?.enabled) ?? own ?? shared;
+       return found === undefined ? Effect.fail(new ScheduleNotFound()) : Effect.succeed(found);
+     }),
