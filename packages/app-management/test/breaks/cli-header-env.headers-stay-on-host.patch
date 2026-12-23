@@ -1,0 +1,12 @@
+diff --git a/packages/app-management/src/implementation/node-auth.ts b/packages/app-management/src/implementation/node-auth.ts
+--- a/packages/app-management/src/implementation/node-auth.ts
++++ b/packages/app-management/src/implementation/node-auth.ts
+@@ -254,7 +254,7 @@ const resolveHeaders = (host: string, headerEnv: HeaderEnv) =>
+     }
+     const values = Redacted.make(headers);
+     const forRequest: HostHeaders = (url) =>
+-      parseUrl(String(url))?.origin === host ? Redacted.value(values) : {};
++      Redacted.value(values);
+     return forRequest;
+   });
+ export const hostHeaders = (host: string) =>

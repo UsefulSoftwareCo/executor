@@ -109,6 +109,15 @@ export const appLoadLimit = {
     "How long a deploy waits for the app host to read a build's code and vendor set, load it and describe it. A build whose load outlives it is refused by name, and the app host's process is restarted, so the next deploy does not wait on what is stuck.",
 } as const;
 
+export const accountCallLimits = {
+  atOnce: 8,
+  waitMs: 30_000,
+  retryAfterMs: 5_000,
+  holdMs: 10_000,
+  reason:
+    "How many of one app's account calls (tokens, lists, owners, rejections) the app host sends to the host at once; the rest wait their turn in the app's own object, and one that waits longer than waitMs is told to try again. Each holds a database connection while it runs, and every app shares one small pool, so without this a single app asking for several hundred tokens at once leaves none for anyone else. A call still running after holdMs, such as a renewal waiting on a slow provider, gives up its place but not its answer.",
+} as const;
+
 export const accountHookLimits = {
   hookMs: 30_000,
   resultReserveMs: 2_000,

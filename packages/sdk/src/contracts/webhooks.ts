@@ -221,10 +221,12 @@ export const WebhookSource = WebhookSourceFields.pipe(
   withLegacyKeys({ reconciledVersion: "reconciledDeployment" }),
 );
 export type WebhookSource = typeof WebhookSource.Type;
-/** A listed webhook source, with its account's label so views can name it. */
+/** A listed webhook source, with its account's label and provider name so views can name it. */
 export const WebhookSourceSummary = Schema.Struct({
   ...WebhookSourceFields.fields,
   label: Schema.String,
+  /** Absent when the server predates it or the provider's stored definition has no name. */
+  providerName: Schema.optionalKey(Schema.String),
 }).pipe(withLegacyKeys({ reconciledVersion: "reconciledDeployment" }));
 export type WebhookSourceSummary = typeof WebhookSourceSummary.Type;
 /** Change a webhook source's configuration. */

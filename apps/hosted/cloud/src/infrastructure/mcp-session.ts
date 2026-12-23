@@ -20,7 +20,14 @@ import {
 } from "@executor-js/hosted-server";
 import { PgPool } from "@effect/sql-pg";
 import { CacheHintBook, makeCacheHintBook } from "@executor-js/sdk/core";
-import { defaultMcpLimits, runningPrograms, type ResultLimits } from "@executor-js/mcp";
+import {
+  defaultMcpLimits,
+  heldByPrograms,
+  runningCalls,
+  runningPrograms,
+  unfinishedResultBytes,
+  type ResultLimits,
+} from "@executor-js/mcp";
 import type { RuntimeContext } from "alchemy";
 import * as Cloudflare from "alchemy/Cloudflare";
 import * as PgConnection from "@effect/sql-pg/PgConnection";
@@ -127,8 +134,13 @@ export const makeMcpSession = Effect.fn(function* ({
     const activation = yield* Effect.sync(() => crypto.randomUUID());
     const answer = makeAnswer(() => {
       const kept = isolateDeclarations.usage();
+      const held = heldByPrograms();
       return {
         "executor.mcp.isolate.programs": runningPrograms(),
+        "executor.mcp.isolate.calls": runningCalls(),
+        "executor.mcp.isolate.result_bytes": unfinishedResultBytes(),
+        "executor.mcp.isolate.held_bytes": held.alive,
+        "executor.mcp.isolate.held_text_bytes": held.text,
         "executor.mcp.isolate.kept_entries": kept.entries,
         "executor.mcp.isolate.kept_bytes": kept.bytes,
         "executor.telemetry.isolate.flushes": isolateTelemetryFlushes(),

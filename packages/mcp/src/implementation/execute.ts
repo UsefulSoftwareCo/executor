@@ -41,6 +41,8 @@ import {
   reportFailure,
   type FailureSite,
 } from "./diagnostics.ts";
+import { type HeldResults, makeHeldResults } from "./held-results.ts";
+import { measuredSize, type ResultSize } from "./result-room.ts";
 import { nearest } from "./suggestions.ts";
 import { truncateWholeCharacters as cut } from "./truncate.ts";
 import { withOperationSpan } from "./telemetry.ts";
@@ -1062,8 +1064,9 @@ function catalog(
             yield* Effect.annotateCurrentSpan("executor.discovery.wait_ms", now - queued);
             const at = stopped.get(app);
             if (at !== undefined) return yield* Effect.fail(timedOut(app, at));
-            if (!started.has(app)) started.set(app, now);
-            running.set(app, (running.get(app) ?? 0) + 1);
+            const runs = running.get(app) ?? 0;
+            if (runs === 0) started.set(app, now);
+            running.set(app, runs + 1);
             return yield* work.pipe(
               Effect.tap(() => settled),
               Effect.raceFirst(
@@ -1186,6 +1189,7 @@ function catalog(
                   );
                 if (result.status !== "completed") return yield* approvalRequired(result);
                 if (result.toolError === true) yield* toolReportedError(progress);
+                yield* noteSize(progress, result.value);
                 return result.value;
               }).pipe(
                 Effect.mapError((error) => {
@@ -1460,22 +1464,23 @@ function catalog(
       selected: ReadonlyArray<{ readonly app: ListedApp; readonly load: Effect.Effect<void> }>,
     ) =>
       Effect.gen(function* () {
-        const began = yield* Clock.currentTimeMillis;
-        let restarted = began;
         const watch: Effect.Effect<never> = Effect.gen(function* () {
           const now = yield* Clock.currentTimeMillis;
-          const due = Math.max(
-            began + discoveryWaitMs,
-            Math.max(progressed, restarted) + discoveryIdleMs,
-          );
-          if (now < due) {
-            yield* Effect.sleep(Duration.millis(due - now));
-            return yield* watch;
+          const quiet = progressed + discoveryIdleMs;
+          let next = now + discoveryWaitMs;
+          const stalled: Array<AppId> = [];
+          for (const { app } of selected) {
+            const from = started.get(app.id);
+            if (from === undefined || !running.get(app.id)) continue;
+            const due = Math.max(from + discoveryWaitMs, quiet);
+            if (due <= now) stalled.push(app.id);
+            else next = Math.min(next, due);
           }
-          const stalled = selected.filter(({ app }) => (running.get(app.id) ?? 0) > 0);
-          yield* Effect.annotateCurrentSpan("executor.discovery.stopped", stalled.length);
-          for (const { app } of stalled) yield* stop(app.id);
-          restarted = now;
+          if (stalled.length > 0) {
+            yield* Effect.annotateCurrentSpan("executor.discovery.stopped", stalled.length);
+            for (const app of stalled) yield* stop(app);
+          }
+          yield* Effect.sleep(Duration.millis(next - now));
           return yield* watch;
         });
         yield* Effect.raceFirst(
@@ -1780,6 +1785,8 @@ export type ExecutionProgress = {
   phase: "discovery" | "program";
   unavailableApps: ReadonlyArray<typeof UnavailableApp.Type>;
   readonly failures: Array<Error>;
+  readonly held: HeldResults;
+  readonly sizes: Map<number, ResultSize>;
   reference: string | undefined;
 };
 export const executionProgress = (reference: string | undefined): ExecutionProgress => ({
@@ -1788,6 +1795,8 @@ export const executionProgress = (reference: string | undefined): ExecutionProgr
   phase: "discovery",
   unavailableApps: [],
   failures: [],
+  held: makeHeldResults(),
+  sizes: new Map(),
   reference,
 });
 const recordFailure = (progress: ExecutionProgress, error: Error) =>
@@ -1814,6 +1823,13 @@ const toolReportedError = (progress: ExecutionProgress) =>
     const index = progress.callFibers.get(fiber);
     const call = index === undefined ? undefined : progress.calls[index];
     if (call !== undefined) call.toolError = true;
+  });
+
+const noteSize = (progress: ExecutionProgress, value: unknown) =>
+  Effect.map(Effect.fiberId, (fiber) => {
+    const index = progress.callFibers.get(fiber);
+    const size = measuredSize(value);
+    if (index !== undefined && size !== undefined) progress.sizes.set(index, size);
   });
 
 const unknownPath = (error: CodeMode.Diagnostic) =>
@@ -2054,6 +2070,7 @@ function runProgram(
                                 }),
                               );
                             if (result.toolError === true) yield* toolReportedError(progress);
+                            yield* noteSize(progress, result.value);
                             return result.value;
                           }
                           const error = attempt.failure;
@@ -2198,8 +2215,11 @@ function runProgram(
             progress.calls[index] = { name, outcome: "running" };
             progress.callFibers.set(fiber, index);
           }),
-        onToolCallEnd: ({ index, outcome, durationMs }) =>
+        onToolCallEnd: ({ index, outcome, durationMs, result }) =>
           Effect.map(Effect.fiberId, (fiber) => {
+            const size = progress.sizes.get(index);
+            progress.sizes.delete(index);
+            if (outcome === "success" && size !== undefined) progress.held.add(result, size);
             progress.callFibers.delete(fiber);
             const call = progress.calls[index];
             if (call === undefined) return;

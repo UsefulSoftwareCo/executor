@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -3223,7 +3223,7 @@
+       call.operation === "token"
+         ? await this.tokenContext(call.invocation, call.account)
+         : undefined;
+-    const leave = await this.#accountCalls.enter();
++    const leave = () => undefined;
+     if (leave === undefined)
+       return {
+         ok: false,

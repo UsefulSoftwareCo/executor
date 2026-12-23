@@ -1,8 +1,8 @@
 diff --git a/packages/mcp/src/implementation/executions.ts b/packages/mcp/src/implementation/executions.ts
-index 3cac0f2ddd..5440a37092 100644
+index 90e22e8c18..d2617604ba 100644
 --- a/packages/mcp/src/implementation/executions.ts
 +++ b/packages/mcp/src/implementation/executions.ts
-@@ -166,6 +166,7 @@ export const makeExecutions = (
+@@ -187,6 +187,7 @@ export const makeExecutions = (
        Context.add(Scheduler.Scheduler, scheduler),
      );
      const runs = new Set<Run>();
@@ -10,14 +10,12 @@ index 3cac0f2ddd..5440a37092 100644
      const roomFor = makeResultRoom(limits.results);
      const inTurn = makeResultTurns(limits.results, hostScope);
      const closing = new Set<Run>();
-@@ -562,8 +563,8 @@ export const makeExecutions = (
-                         { scope: run.scope, answersWhole: run.origin !== "execute" },
+@@ -599,7 +600,7 @@ export const makeExecutions = (
                          work,
                        ),
--                    Effect.tap((result) =>
--                      result.status === "completed" ? roomFor(result) : Effect.void,
-+                    Effect.tap((result) => (
-+                      everyResult.push(result), result.status === "completed" ? roomFor(result) : Effect.void),
+                     Effect.tap((result) =>
+-                      result.status === "completed" ? accept(run, result) : Effect.void,
++                      everyResult.push(result) > 0 && result.status === "completed" ? accept(run, result) : Effect.void,
                      ),
+                     countingCall,
                      toolCallSpan("mcp.tool.call", {
-                       attributes: {

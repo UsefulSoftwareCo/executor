@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import type { ResultLimits } from "../src/contracts/execute.ts";
+import { unfinishedResultBytes } from "../src/implementation/executions.ts";
 import { memoryInUse } from "./held-input.ts";
 import { notesSession } from "./notes-session.ts";
 
@@ -10,7 +11,7 @@ export const downloadsThenReconnects = (
   results: ResultLimits,
 ) =>
   Effect.gen(function* () {
-    const seen = { ran: 0, most: 0, before: 0, whole: 0, listed: 0, largestPiece: 0 };
+    const seen = { ran: 0, most: 0, before: 0, whole: 0, listed: 0, largestPiece: 0, held: 0 };
     const sample = Effect.map(memoryInUse, (now) => {
       seen.most = Math.max(seen.most, now - seen.before);
     });
@@ -21,6 +22,7 @@ export const downloadsThenReconnects = (
             seen.ran += 1;
             const file = Buffer.alloc((characters * 3) / 4, seen.ran).toString("base64");
             yield* sample;
+            seen.held = Math.max(seen.held, unfinishedResultBytes());
             return {
               status: "completed" as const,
               value: { file: { type: "resource", resource: { uri: "file:///a", blob: file } } },
@@ -53,5 +55,5 @@ export const downloadsThenReconnects = (
       ]).then(() => undefined),
     );
     yield* sample;
-    return seen;
+    return { ...seen, left: unfinishedResultBytes() };
   }).pipe(Effect.scoped);

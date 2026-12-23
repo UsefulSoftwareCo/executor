@@ -18,6 +18,7 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import {
   AppClientError,
+  HeaderVariableUnset,
   HostRequestFailed,
   LoginFailed,
   SignInStateInvalid,
@@ -25,6 +26,7 @@ import {
   ToolInputInvalid,
 } from "../client-error.ts";
 import { parseUrl } from "@executor-js/utils/url";
+import { HeaderEnv, headerEnvSetting } from "../contracts/header-env.ts";
 
 /**
  * Credential-bearing traffic is permitted only over TLS or to loopback development hosts,
@@ -211,8 +213,64 @@ const sent = (request: HttpClientRequest.HttpClientRequest) => ({
   method: request.method,
   path: parseUrl(request.url)?.pathname ?? request.url,
 });
-const fetchJson = <A>(request: HttpClientRequest.HttpClientRequest, schema: Schema.Decoder<A>) =>
-  HttpClient.execute(request).pipe(
+export type HostHeaders = (url: string | URL) => Readonly<Record<string, string>>;
+const SavedHeaderEnv = Schema.fromJsonString(
+  Schema.Struct({ host: RegistryOrigin, headers: HeaderEnv }),
+);
+const headerEnvFile = (host: string) =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    return path.join(yield* authDirectory, `${yield* digest(`header-env\n${host}`)}.headers.json`);
+  });
+const savedHeaderEnv = (host: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const file = yield* headerEnvFile(host);
+    if (!(yield* fs.exists(file))) return {} satisfies HeaderEnv;
+    const saved = yield* Schema.decodeUnknownEffect(SavedHeaderEnv)(
+      yield* fs.readFileString(file),
+    ).pipe(Effect.mapError(() => new SignInStateInvalid({ file })));
+    if (saved.host !== host) return yield* new SignInStateInvalid({ file });
+    return saved.headers;
+  });
+const saveHeaderEnv = (host: string, headers: HeaderEnv) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    yield* fs.makeDirectory(yield* authDirectory, { recursive: true, mode: 0o700 });
+    const file = yield* headerEnvFile(host);
+    const temporary = `${file}.${crypto.randomUUID()}.tmp`;
+    yield* fs.writeFileString(temporary, JSON.stringify({ host, headers }), { mode: 0o600 });
+    yield* fs.rename(temporary, file);
+  });
+const passedHeaderEnv = Effect.serviceOption(headerEnvSetting).pipe(Effect.map(Option.flatten));
+const resolveHeaders = (host: string, headerEnv: HeaderEnv) =>
+  Effect.gen(function* () {
+    const headers: Record<string, string> = Object.create(null);
+    for (const [header, variable] of Object.entries(headerEnv)) {
+      const value = yield* Config.Redacted(variable).pipe(Config.option);
+      if (Option.isNone(value) || Redacted.value(value.value) === "")
+        return yield* new HeaderVariableUnset({ host, header, variable });
+      headers[header] = Redacted.value(value.value);
+    }
+    const values = Redacted.make(headers);
+    const forRequest: HostHeaders = (url) =>
+      parseUrl(String(url))?.origin === host ? Redacted.value(values) : {};
+    return forRequest;
+  });
+export const hostHeaders = (host: string) =>
+  Effect.gen(function* () {
+    const passed = yield* passedHeaderEnv;
+    return yield* resolveHeaders(
+      host,
+      Option.isSome(passed) ? passed.value : yield* savedHeaderEnv(host),
+    );
+  });
+const fetchJson = <A>(
+  request: HttpClientRequest.HttpClientRequest,
+  schema: Schema.Decoder<A>,
+  headers: HostHeaders,
+) =>
+  HttpClient.execute(HttpClientRequest.setHeaders(request, headers(request.url))).pipe(
     Effect.mapError(() => new HostRequestFailed({ reason: "network", ...sent(request) })),
     Effect.flatMap((response) =>
       response.status >= 200 && response.status < 300
@@ -234,12 +292,21 @@ const fetchJson = <A>(request: HttpClientRequest.HttpClientRequest, schema: Sche
     Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
     Effect.provide(FetchHttpClient.layer),
   );
-const request = <A>(url: string, body: URLSearchParams | object, schema: Schema.Decoder<A>) =>
+const request = <A>(
+  url: string,
+  body: URLSearchParams | object,
+  schema: Schema.Decoder<A>,
+  headers: HostHeaders,
+) =>
   body instanceof URLSearchParams
-    ? fetchJson(HttpClientRequest.post(url).pipe(HttpClientRequest.bodyUrlParams(body)), schema)
+    ? fetchJson(
+        HttpClientRequest.post(url).pipe(HttpClientRequest.bodyUrlParams(body)),
+        schema,
+        headers,
+      )
     : HttpClientRequest.bodyJson(HttpClientRequest.post(url), body).pipe(
         Effect.mapError(authError),
-        Effect.flatMap((request) => fetchJson(request, schema)),
+        Effect.flatMap((request) => fetchJson(request, schema, headers)),
       );
 const Endpoint = Schema.String.check(
   Schema.makeFilter((input) => Schema.is(RegistryOrigin)(parseUrl(input)?.origin ?? "")),
@@ -260,7 +327,7 @@ const isMcpResource = (resource: string) => {
  * be on another host than the API (hosted Executor's are). The issuer must match exactly. The
  * resource is the `/mcp` endpoint the host names.
  */
-const discover = (host: string) =>
+const discover = (host: string, headers: HostHeaders) =>
   Effect.gen(function* () {
     const protectedResource = yield* fetchJson(
       HttpClientRequest.get(`${host}/.well-known/oauth-protected-resource/mcp`),
@@ -268,6 +335,7 @@ const discover = (host: string) =>
         resource: Schema.String,
         authorization_servers: Schema.NonEmptyArray(Endpoint),
       }),
+      headers,
     );
     if (!isMcpResource(protectedResource.resource))
       return yield* new HostRequestFailed({
@@ -288,6 +356,7 @@ const discover = (host: string) =>
         // RFC 8628; hosts released before device sign-in do not advertise it.
         device_authorization_endpoint: Schema.optional(Endpoint),
       }),
+      headers,
     );
     if (metadata.issuer !== issuer)
       return yield* new HostRequestFailed({
@@ -302,10 +371,10 @@ const discover = (host: string) =>
       device: metadata.device_authorization_endpoint,
     };
   });
-export const mcpResource = (host: string) =>
+export const mcpResource = (host: string, headers: HostHeaders) =>
   Schema.decodeUnknownEffect(RegistryOrigin)(host).pipe(
     Effect.mapError(authError),
-    Effect.andThen(discover(host)),
+    Effect.andThen(discover(host, headers)),
     Effect.map(({ resource }) => resource),
   );
 const withSessionLock = <A, E, R>(host: string, work: Effect.Effect<A, E, R>) =>
@@ -362,8 +431,10 @@ const refusedRefresh = new Set(["invalid_grant", "invalid_client", "unauthorized
 const refreshDue = (host: string, saved: ToolsSession) =>
   Effect.gen(function* () {
     if (saved.expiresAt > Date.now() + sessionRefreshMarginMs) return Option.none<ToolsSession>();
-    const endpoints = yield* discover(host);
+    const headers = yield* hostHeaders(host);
+    const endpoints = yield* discover(host, headers);
     const refresh = HttpClientRequest.post(endpoints.token).pipe(
+      HttpClientRequest.setHeaders(headers(endpoints.token)),
       HttpClientRequest.bodyUrlParams(
         new URLSearchParams({
           grant_type: "refresh_token",
@@ -453,10 +524,11 @@ const ContextAnswer = Schema.Struct({
   organization: Schema.String,
   gitOrigins: Schema.optional(Schema.Array(RegistryOrigin)),
 });
-const readAppManagement = (host: string, accessToken: string) =>
+const readAppManagement = (host: string, accessToken: string, headers: HostHeaders) =>
   Effect.gen(function* () {
     const response = yield* HttpClient.execute(
       HttpClientRequest.get(`${host}${contextRequest.path}`).pipe(
+        HttpClientRequest.setHeaders(headers(host)),
         HttpClientRequest.bearerToken(accessToken),
       ),
     ).pipe(Effect.mapError(() => new HostRequestFailed({ reason: "network", ...contextRequest })));
@@ -511,7 +583,8 @@ export const appManagementSession = (host: string, key: string) =>
         const current = Option.getOrElse(refreshed, () => saved);
         if (Option.isSome(refreshed)) yield* writeToolsSession(key, current);
         const appManagement =
-          current.appManagement ?? (yield* readAppManagement(host, current.accessToken));
+          current.appManagement ??
+          (yield* readAppManagement(host, current.accessToken, yield* hostHeaders(host)));
         const session = rememberSession(key, { ...current, appManagement });
         if (current.appManagement === undefined) yield* saveWithAppManagement(host, key, session);
         return Redacted.make({
@@ -584,7 +657,7 @@ const openBrowser = (platform: string, url: string) =>
  * open that page when a browser can, then poll the token endpoint at the host's interval, slowing
  * down when asked, until approval, denial or expiry.
  */
-const deviceLogin = (endpoints: Endpoints, platform: string) =>
+const deviceLogin = (endpoints: Endpoints, platform: string, headers: HostHeaders) =>
   Effect.gen(function* () {
     if (endpoints.device === undefined) return yield* fail("unsupported")();
     const client = yield* request(
@@ -597,6 +670,7 @@ const deviceLogin = (endpoints: Endpoints, platform: string) =>
         scope,
       },
       Schema.Struct({ client_id: Schema.NonEmptyString }),
+      headers,
     ).pipe(Effect.mapError(fail("registration")));
     const started = yield* request(
       endpoints.device,
@@ -609,6 +683,7 @@ const deviceLogin = (endpoints: Endpoints, platform: string) =>
         expires_in: Schema.Number,
         interval: Schema.optional(Schema.Number),
       }),
+      headers,
     ).pipe(Effect.mapError(fail("registration")));
     yield* Console.error(
       [
@@ -628,6 +703,7 @@ const deviceLogin = (endpoints: Endpoints, platform: string) =>
     );
     yield* openBrowser(platform, started.verification_uri_complete ?? started.verification_uri);
     const poll = HttpClientRequest.post(endpoints.token).pipe(
+      HttpClientRequest.setHeaders(headers(endpoints.token)),
       HttpClientRequest.bodyUrlParams(
         new URLSearchParams({
           grant_type: deviceGrant,
@@ -813,9 +889,13 @@ export const toolsLogin = (host: string, platform: string, name: string) =>
   Effect.scoped(
     Effect.gen(function* () {
       yield* Schema.decodeUnknownEffect(RegistryOrigin)(host).pipe(Effect.mapError(fail("host")));
-      const endpoints = yield* discover(host).pipe(Effect.mapError(fail("host")));
-      const { clientId, token } = yield* deviceLogin(endpoints, platform);
-      const appManagement = yield* readAppManagement(host, token.access_token).pipe(Effect.option);
+      const passed = yield* passedHeaderEnv;
+      const headers = yield* hostHeaders(host);
+      const endpoints = yield* discover(host, headers).pipe(Effect.mapError(fail("host")));
+      const { clientId, token } = yield* deviceLogin(endpoints, platform, headers);
+      const appManagement = yield* readAppManagement(host, token.access_token, headers).pipe(
+        Effect.option,
+      );
       const session: ToolsSession = {
         clientId,
         accessToken: token.access_token,
@@ -831,6 +911,7 @@ export const toolsLogin = (host: string, platform: string, name: string) =>
           const index = yield* profilesFor(host);
           const file = yield* saveWithAppManagement(host, key, session);
           if (name === "default") yield* deleteCredential(retiredAppSignInService, host);
+          if (Option.isSome(passed)) yield* saveHeaderEnv(host, passed.value);
           yield* activate(host, name, index);
           return file;
         }),
@@ -870,6 +951,7 @@ export const logout = (host: string, profile: Option.Option<string>) =>
         });
       } else {
         yield* fs.remove(yield* profileFile(host), { force: true });
+        yield* fs.remove(yield* headerEnvFile(host), { force: true });
         const remembered = yield* rememberedHost.pipe(
           Effect.catchTag("SignInStateInvalid", () => Effect.succeed(Option.some(host))),
         );

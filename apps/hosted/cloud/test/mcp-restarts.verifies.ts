@@ -6,7 +6,7 @@ export default {
   tests: {
     "say-what-happened": {
       title:
-        "a request lost to a deploy or a memory reset is answered with the reason and to check before running it again, and every other failure stays as it was",
+        "a request lost to a deploy or a memory reset is answered with the reason and to check before running it again, one refused by an overloaded session with that nothing was done, and every other failure stays as it was",
       invariant: "cloud-mcp-restarts-say-what-happened",
     },
   },

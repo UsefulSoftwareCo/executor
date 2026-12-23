@@ -368,14 +368,14 @@ export const invariants = {
   },
   "mcp-tool-results-fit-the-session": {
     file: "packages/mcp/test/result-room.test.ts",
-    rule: "A host can bound the memory tool results take in an MCP session. A result over the bound for one, or one that cannot fit beside the results still in memory, is refused whole with its size, what happened and what to do, never cut short. Every other result is returned unchanged, whatever ran before it. The size of a result of 1 MB or more is recorded when it arrives, with nothing it contains.",
+    rule: "A host can bound the memory tool results take in an MCP session. A result over the bound for one, or one that cannot fit beside the results still in memory, is refused whole with its size, what happened and what to do, never cut short. Every other result is returned unchanged, whatever ran before it. The size of every accepted result is counted when it arrives, and that of one of 1 MB or more is recorded, with nothing it contains.",
     whyNoSurface:
       "Reaching the bound takes a result of more than 32 MB, or several large ones at once, and what it prevents is the end of a Cloud session's isolate at Cloudflare's own memory limit.",
     imports: ["../src/implementation/result-room.ts"],
   },
   "mcp-download-burst-fits-the-session": {
     file: "packages/mcp/test/download-burst.test.ts",
-    rule: "When 15 calls fetch the same 5.6 MB file at once and 600 clients then ask for their tools, an MCP session with the Cloud's bounds stays under 95 MB, runs each call once, returns every file whole, sends it in pieces of at most 64 KB and answers every client. A Cloud session's isolate ends at 128 MB, with everything else it holds.",
+    rule: "When 15 calls fetch the same 5.6 MB file at once and 600 clients then ask for their tools, an MCP session with the Cloud's bounds stays under 95 MB, counts the results of unfinished calls and none after, runs each call once, returns every file whole, sends it in pieces of at most 64 KB and answers every client. A Cloud session's isolate ends at 128 MB, with everything else it holds.",
     whyNoSurface:
       "Memory is not visible to a client until Cloudflare ends the isolate, and no local host has that limit.",
     imports: ["../testing/download-burst.ts"],
@@ -389,14 +389,14 @@ export const invariants = {
   },
   "mcp-approved-results-fit-the-session": {
     file: "packages/mcp/test/approved-result.test.ts",
-    rule: "When a host approves a tool call on the caller's behalf, the result that arrives after the approval is held to the same bound as the result of a call that needed none.",
+    rule: "When a host approves a tool call on the caller's behalf, the result that arrives after the approval is held to the same bound as the result of a call that needed none. A result that arrives after any approval counts among those its unfinished program holds, and the call counts as running meanwhile.",
     whyNoSurface:
       "Reaching the bound on a real host takes an approved call that returns more than 32 MB. The test lowers the bound.",
     imports: ["../testing/approved-result.ts"],
   },
   "cloud-mcp-restarts-say-what-happened": {
     file: "apps/hosted/cloud/test/mcp-restarts.test.ts",
-    rule: "When a deploy or the memory limit restarts a Cloud MCP session while it answers, every request it was answering gets a JSON-RPC error that says which of the two happened and to check current state before running the same work again, whether the session, the gateway or a half-sent stream saw it first. Any other failure, and a message that expects no answer, is passed on unchanged.",
+    rule: "When a deploy or the memory limit restarts a Cloud MCP session while it answers, every request it was answering gets a JSON-RPC error that says which of the two happened and to check current state before running the same work again, whether the session, the gateway or a half-sent stream saw it first. When Cloudflare refuses a request because the session has too many waiting, each request gets a JSON-RPC error that says it was refused before it started and to try again; an overload of something the session itself called never says so, and neither does a stream that breaks after the answer began, because work may have been done. Any other failure, and a message that expects no answer, is passed on unchanged.",
     whyNoSurface:
       "Only Cloudflare resets a session's isolate, on a deploy or at its memory limit, and no request can ask for either. The test fails the session with Cloudflare's own messages.",
     imports: ["../src/implementation/mcp-forward.ts"],
@@ -407,6 +407,25 @@ export const invariants = {
     whyNoSurface:
       "How much memory a running program holds is not visible to a client until the session's isolate runs out and is reset, which takes a hundred megabytes of texts and Cloudflare's own limit.",
     imports: ["../testing/kept-excerpts.ts"],
+  },
+  "mcp-program-values-stay-near-their-text": {
+    file: "packages/mcp/test/program-values.test.ts",
+    rule: "A program that holds many results made of rows with the same fields, as it was given them or as new objects built from them, takes less than 2.6 times the memory of their JSON text, everything the session keeps for it included.",
+    whyNoSurface:
+      "How much memory a running program holds is not visible to a client until the session's isolate runs out and is reset, which takes Cloudflare's own limit.",
+    imports: ["../testing/program-values.ts"],
+  },
+  "mcp-held-results-are-estimated": {
+    file: "packages/mcp/test/held-results.test.ts",
+    rule: "A host can ask how much of the results its running programs received they still hold. Below 8 MB received in all, the answer is all of it. Above, a result counts whole while a sampled part of it is still in memory, and one that is mostly long text is counted apart once its object is gone, because a program can keep the text alone. Following a result does not keep it in memory, and a program that ends holds nothing.",
+    whyNoSurface:
+      "The estimate is only recorded, as sizes, for Executor's operators. No client sees it.",
+    imports: [
+      "../testing/held-results.ts",
+      "../testing/held-input.ts",
+      "../src/implementation/held-results.ts",
+      "../src/implementation/result-room.ts",
+    ],
   },
   "mcp-call-keeps-one-input-copy": {
     file: "packages/mcp/test/call-input-memory.test.ts",
@@ -460,6 +479,13 @@ export const invariants = {
     whyNoSurface:
       "Whether two requests shared a read is not visible in their answers. The test records who each read was for, and what had changed when it began.",
     imports: ["../testing/shared-lists.ts"],
+  },
+  "openapi-import-callable-operations": {
+    file: "packages/apps/test/openapi-import.test.ts",
+    rule: "OpenAPI import reports unfillable route templates as skipped. A GET or HEAD that declares a body, optional or required, stays callable and is sent without it. A usable sibling still sends its path prefix, route and fixed query without a body or fragment.",
+    whyNoSurface:
+      "The test compares per-operation import diagnostics with the exact request received by the upstream for varying path templates and GET or HEAD bodies. A tool result cannot establish the URL or absence of a body.",
+    imports: ["../src/implementation/openapi-compile.ts", "../src/implementation/openapi.ts"],
   },
   "cloud-mcp-list-storm-is-answered": {
     file: "apps/hosted/cloud/test/mcp-list-storm.test.ts",
@@ -934,6 +960,13 @@ export const invariants = {
     whyNoSurface:
       "The export's filter is the boundary between this private repository and the public one; a rehearsal exports one tree, while the rule must hold for every line a commit could add.",
     imports: ["../src/contracts/public-export.ts"],
+  },
+  "webhook-configuration-titles": {
+    file: "packages/ui/test/webhook-titles.test.ts",
+    rule: "Each webhook configuration title identifies the provider and account, adding the account ID only when titles coincide.",
+    whyNoSurface:
+      "The webhook journeys cover individual accounts. Testing the title mapping with fixed IDs distinguishes accounts with the same label, provider and ID prefix across reordering and removal of a duplicate. Journeys normalize generated IDs in recordings.",
+    imports: ["@executor-js/sdk", "../src/implementation/dashboard/webhook-titles.ts"],
   },
   "release-decided-before-building": {
     file: "ci/test/release-rules.test.ts",
@@ -1444,6 +1477,13 @@ export const invariants = {
       "The plan is the harness's own preparation, not the product. A Cloud entry that held only for short runs lets a whole suite start on a machine it outgrows, which shows only as a machine that stops part-way, as a different journey's failure each time.",
     imports: ["../src/implementation/memory-plan.ts", "../src/contracts/memory-storage.ts"],
   },
+  "cli-git-headers-stay-on-remote": {
+    file: "packages/app-management/test/git-redirects.test.ts",
+    rule: "The CLI's Git client refuses every redirect, so the sign-in and the --header-env headers only ever reach the app's Git remote.",
+    whyNoSurface:
+      "Only a host that answers its own Git endpoint with a redirect shows this, and no Executor host does. Calling the Git client against two servers shows that the second receives nothing.",
+    imports: ["@executor-js/app-source/git-client"],
+  },
   "journey-run-fits-in-memory": {
     file: "lab/test/memory-plan.test.ts",
     rule: "Before any journey starts, a run's memory need is the measured amount for the run, plus one worker's measured amount for the dearest kind of journey selected (Local, self-host or Cloud) for each worker it will use, never more workers than journeys, plus the measured amount for each hosted product the selected journeys start, with headroom; a run whose need is above the memory the machine has available is refused, and the refusal gives the need, what it is made of, where it was measured, what the machine has, and the largest worker count that fits or, when none does, the memory the run asked for needs and what one worker would need.",
@@ -1893,6 +1933,34 @@ export const invariants = {
     whyNoSurface:
       "What a name resolves to is decided by DNS, which a test may not reach; the guard can be given chosen answers only through its resolver.",
     imports: ["../src/safe-fetch.ts", "../src/url-policy.ts"],
+  },
+  "mcp-discovery-budget-per-app": {
+    file: "packages/mcp/test/discovery-budget.test.ts",
+    rule: "Search runs at most discoveryConcurrency listings at once. Each app gets its discovery wait from the time it acquires a slot. An app that never answers times out after its wait and the idle interval have both elapsed, with its queue time excluded from the reported duration.",
+    whyNoSurface:
+      "A controlled clock and an instrumented backend expose slot acquisition, concurrent listings and the elapsed time of an interrupted listing across multiple waves of apps.",
+    imports: ["../src/index.ts", "../src/implementation/execute.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-discovery-caller-deadline": {
+    file: "packages/mcp/test/discovery-budget.test.ts",
+    rule: "A shorter execute deadline interrupts all active listings at the caller's deadline, leaves queued apps untouched and returns TimeoutExceeded before any program code runs.",
+    whyNoSurface:
+      "A caller can see the timeout but cannot measure when each listing was interrupted or whether a queued listing started after cancellation.",
+    imports: ["../src/index.ts", "../src/implementation/execute.ts", "@executor-js/sdk/core"],
+  },
+  "app-cache-leases-survive-failed-renewals": {
+    file: "packages/app-cache/test/hold-leases.test.ts",
+    rule: "The host attempts to renew every held lease every renewMs even if an earlier request failed or is still pending. An immediate success at least every other tick keeps the lease live until the store refuses renewal.",
+    whyNoSurface:
+      "A caller cannot stall a particular renewal or observe its timing alongside another key. The cache transport and a controlled clock expose the exact expiry boundary.",
+    imports: ["../src/index.ts"],
+  },
+  "app-cache-lease-renewals-respect-replacement": {
+    file: "packages/app-cache/test/hold-leases.test.ts",
+    rule: "A late refusal to renew an expired lease leaves a replacement on the same key intact. The host renews the replacement and releases it on close even with a renewal still pending.",
+    whyNoSurface:
+      "A caller cannot delay a refusal past the next acquisition or directly observe which lease the host releases when the invocation closes.",
+    imports: ["../src/index.ts"],
   },
   "url-secrets-removed-from-text": {
     file: "packages/utils/test/url-policy.test.ts",
@@ -2580,6 +2648,27 @@ export const invariants = {
     whyNoSurface:
       "Cloudflare counted a facet's outbound requests over its whole life and refused those past ten thousand only on Executor Cloud; local and self-hosted workerd count none, so no surface reaches it. The test runs the real app host in workerd and has the app fetch a local server ten thousand times.",
     imports: ["../testing/stateless-host.ts"],
+  },
+  "apps-host-account-calls-bounded-per-app": {
+    file: "packages/apps-host/test/account-call-burst.test.ts",
+    rule: "However many tokens, account lists, owners and rejections one app asks for at once, the app host starts at most accountCallLimits.atOnce of them at the host, and starts another only when one ends or has run for accountCallLimits.holdMs; the rest wait in that app's own object and are all answered, and another app's request does not wait behind them.",
+    whyNoSurface:
+      "The bound shows only as how many of one app's requests are open at the host at the same moment, which no surface counts; on Executor Cloud each holds a connection of the database pool every app shares. The test runs the real app host in workerd and counts the requests its two apps have open.",
+    imports: ["../testing/account-calls.ts", "../testing/stateless-host.ts"],
+  },
+  "apps-host-account-check-leave-ends-with-check": {
+    file: "packages/apps-host/test/account-call-burst.test.ts",
+    rule: "Whether an app is checking an account, or running its unlink hook, is read when its token request leaves the line for the host, not when it joins, so a request that outwaits the check or hook has no leave from it.",
+    whyNoSurface:
+      "It needs a token request left waiting behind a full line while the check that made it ends, which no surface arranges. The test holds the line full, ends the check and reads what reaches the host.",
+    imports: ["../testing/account-calls.ts", "../testing/stateless-host.ts"],
+  },
+  "apps-host-account-call-places-come-back": {
+    file: "packages/apps-host/test/account-call-burst.test.ts",
+    rule: "A place in an app's line of account calls is freed exactly once: when its request ends, or after the hold time if it never does; a request that waits longer than the wait time leaves the line without a place.",
+    whyNoSurface:
+      "A lost place shows only as the app's account calls slowing down for as long as its object lives, and a place freed twice only as one request too many at the host. The test drives the line itself with short times.",
+    imports: ["../testing/account-calls.ts"],
   },
   "apps-host-app-database-keeps-facet-data": {
     file: "packages/apps-host/test/app-database.test.ts",

@@ -12,10 +12,12 @@ import {
   ProfileName,
   RegistryOrigin,
   forgetSession,
+  hostHeaders,
   mcpResource,
   rememberedHost,
   selectProfile,
   toolsSession,
+  type HostHeaders,
 } from "./node-auth.ts";
 
 export interface LocalServer {
@@ -78,6 +80,7 @@ export interface ToolsTarget<E = never> {
   readonly sessionKey?: string;
   readonly url: string;
   readonly token: Effect.Effect<Redacted.Redacted<string>, E>;
+  readonly headers: HostHeaders;
   readonly local: boolean;
   readonly refresh?: Effect.Effect<void>;
 }
@@ -113,6 +116,7 @@ export const toolsTarget = <E, R>(
       return target({
         host: local.url,
         url: `${local.url}/mcp`,
+        headers: yield* hostHeaders(local.url),
         token: options.fresh
           ? cachedLocalServer(localServer).pipe(
               Effect.map(({ token }) => token),
@@ -132,13 +136,15 @@ export const toolsTarget = <E, R>(
     const origin = host.value;
     if (!Schema.is(RegistryOrigin)(origin)) return yield* new LoginFailed({ reason: "host" });
     const source = yield* credentials(origin, flag.profile);
+    const headers = yield* hostHeaders(origin);
     if (source.kind === "token")
       return target({
         host: origin,
-        url: yield* mcpResource(origin).pipe(
+        url: yield* mcpResource(origin, headers).pipe(
           Effect.mapError(() => new LoginFailed({ reason: "host" })),
         ),
         token: Effect.succeed(source.token),
+        headers,
         local: false,
       });
     if (source.kind === "local")
@@ -146,6 +152,7 @@ export const toolsTarget = <E, R>(
         host: origin,
         url: `${origin}/mcp`,
         token: Effect.succeed(source.token),
+        headers,
         local: false,
       });
     const signedIn = (error: Effect.Error<ReturnType<typeof toolsSession>>) =>
@@ -166,6 +173,7 @@ export const toolsTarget = <E, R>(
         Effect.mapError(signedIn),
         Effect.provideContext(services),
       ),
+      headers,
       local: false,
       refresh: forgetSession(source.key),
     });
