@@ -1,8 +1,9 @@
 diff --git a/apps/hosted/cloud/src/implementation/mcp-request-method.ts b/apps/hosted/cloud/src/implementation/mcp-request-method.ts
+index 746fd39f9d..7b0ce953e5 100644
 --- a/apps/hosted/cloud/src/implementation/mcp-request-method.ts
 +++ b/apps/hosted/cloud/src/implementation/mcp-request-method.ts
-@@ -73,7 +73,7 @@
- export const largeMessageBytes = 64 * 1024;
+@@ -78,7 +78,7 @@ export const mcpOpenStreams = (open: number): Record<string, number> =>
+   open < manyStreams ? {} : { "executor.mcp.isolate.streams": open };
  
  export const mcpRequestSize = (body: string | undefined): Record<string, number> =>
 -  body === undefined || body.length < largeMessageBytes

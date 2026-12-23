@@ -350,7 +350,7 @@ export const invariants = {
   },
   "cloud-mcp-records-only-large-sizes": {
     file: "apps/hosted/cloud/test/mcp-message-sizes.test.ts",
-    rule: "The Cloud MCP gateway records the length of a request of 64 KB or more as one number, and nothing for a smaller one, so sizes explain memory failures without recording content or adding to every span.",
+    rule: "The Cloud MCP gateway records the length of a request of 64 KB or more as one number, and nothing for a smaller one. A session records how many response streams its isolate holds only from 50. The numbers explain memory failures without recording content or adding to every span.",
     whyNoSurface: "Traces reach only the operator's trace collector.",
     imports: ["../src/implementation/mcp-request-method.ts"],
   },
@@ -2202,7 +2202,7 @@ export const invariants = {
   },
   "cloud-mcp-roots-without-session": {
     file: "apps/hosted/cloud/test/mcp-sessionless.test.ts",
-    rule: "After authentication and grant checks, Cloud refuses a roots list change that names no session exactly as the MCP transport does, for every protocol version and approval mode, without forwarding it to a Durable Object. One with headers or metadata the transport checks further is forwarded.",
+    rule: "After authentication and grant checks, Cloud refuses a roots list change that names no session exactly as the MCP transport does, for every protocol version and approval mode, without forwarding it to a Durable Object. One the transport might accept, or refuse for a reason the gateway does not know, is forwarded.",
     whyNoSurface:
       "The wire response is identical whether the gateway or the session object refuses the notification. Only a count of object fetches shows whether they can queue behind one another.",
     imports: [

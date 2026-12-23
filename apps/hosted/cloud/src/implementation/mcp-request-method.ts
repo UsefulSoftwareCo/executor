@@ -72,6 +72,11 @@ export const parseMcpBody = (body: string | undefined): Option.Option<unknown> =
 
 export const largeMessageBytes = 64 * 1024;
 
+export const manyStreams = 50;
+
+export const mcpOpenStreams = (open: number): Record<string, number> =>
+  open < manyStreams ? {} : { "executor.mcp.isolate.streams": open };
+
 export const mcpRequestSize = (body: string | undefined): Record<string, number> =>
   body === undefined || body.length < largeMessageBytes
     ? {}
