@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -2663,7 +2663,7 @@
+               : "direct";
+           yield* Effect.annotateCurrentSpan("oauth.renewal.route", renewal.kept.route);
+         }
+-        const relayed = renewal.kept !== undefined && renewal.kept.route !== "direct";
++        const relayed = renewal.kept?.relayed === true;
+         const claim = `${relayed ? relayedClaim : "refresh_"}${yield* nextId}`;
+         const recorded: { claimedAt?: Date; lost?: "tokens" | OAuthFailureCause } = {};
+         const settleKept = renewal.kept?.settle ?? Effect.void;

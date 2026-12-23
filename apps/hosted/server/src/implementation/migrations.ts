@@ -17,9 +17,10 @@ import { migrateOrganizationRemovals } from "./organization-removal-schema.ts";
 import { migrateApiKeyMemberships } from "./api-key-membership-schema.ts";
 import { queueExecutorAppUpgrades } from "./executor-app-upgrades.ts";
 import { migrateAppAccountLinks } from "./app-account-schema.ts";
+import { toolCallLogIndexes } from "./tool-call-log-indexes.ts";
 import { migrateToolCallLog } from "./tool-call-log-migration.ts";
 import { migratePersonalAccounts } from "./personal-account-schema.ts";
-import { buildConcurrently } from "./concurrent-indexes.ts";
+import { buildConcurrently, createMissingIndexes } from "./concurrent-indexes.ts";
 import { migrateOAuthTokenIndexes, oauthTokenIndexes } from "./oauth-token-indexes.ts";
 
 export class HostedMigrationFailed extends Schema.TaggedError<HostedMigrationFailed>()(
@@ -126,6 +127,7 @@ const hostedProductMigrations = migrateProductSteps("private_hosted_migrations",
       drop column if exists audience, drop column if exists revision`;
     yield* sql`alter table hosted_connection_access drop column if exists destination`;
   }),
+  "17_tool_call_status_index": createMissingIndexes(toolCallLogIndexes),
 });
 
 const migrationLock = 641028113;
@@ -140,7 +142,13 @@ const buildIndexesConcurrently = Effect.gen(function* () {
     () =>
       run(`set lock_timeout = '1min'`).pipe(
         Effect.andThen(run(`set statement_timeout = 0`)),
-        Effect.andThen(buildConcurrently(connection, [...oauthTokenIndexes, ...ownedReadIndexes])),
+        Effect.andThen(
+          buildConcurrently(connection, [
+            ...oauthTokenIndexes,
+            ...ownedReadIndexes,
+            ...toolCallLogIndexes,
+          ]),
+        ),
       ),
     () =>
       run(`reset lock_timeout`).pipe(

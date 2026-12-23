@@ -132,6 +132,28 @@ export const makeListings = (options: {
     search
       .write(state, ToolSearchListing.make(id), listing, at)
       .pipe(Effect.catchCause(() => Effect.logWarning("Tool search rows were not saved")));
+  const recalledListing = (
+    state: InvocationSnapshot,
+    id: string,
+    recalled: { readonly at: number; readonly json: string },
+  ) =>
+    Effect.gen(function* () {
+      const known = cache.shared(id, recalled.at);
+      const decoded =
+        known instanceof Listed
+          ? Option.some(known.listing)
+          : yield* decodeListing(recalled.json).pipe(Effect.option);
+      if (Option.isNone(decoded)) return undefined;
+      const listed = known instanceof Listed ? known : new Listed(decoded.value);
+      yield* cache.set(id, {
+        kind: "value",
+        app: state.app.id,
+        at: recalled.at,
+        value: listed,
+        bytes: recalled.json.length * 2,
+      });
+      return listed;
+    });
   const renewal = (
     id: string,
     state: InvocationSnapshot,
@@ -363,17 +385,8 @@ export const makeListings = (options: {
                 cache.outdated(state.app.id, recalled.at)
               )
                 return undefined;
-              const decoded = yield* decodeListing(recalled.json).pipe(Effect.option);
-              if (Option.isNone(decoded)) return undefined;
-              const listed = new Listed(decoded.value);
-              yield* cache.set(id, {
-                kind: "value",
-                app: state.app.id,
-                at: recalled.at,
-                value: listed,
-                bytes: recalled.json.length * 2,
-              });
-              return { at: recalled.at, listed };
+              const listed = yield* recalledListing(state, id, recalled);
+              return listed === undefined ? undefined : { at: recalled.at, listed };
             }),
           ),
         ),
@@ -543,9 +556,9 @@ export const makeListings = (options: {
                 ? Effect.succeed(undefined)
                 : Effect.flatMap(fresh(recalled.at), (servable) =>
                     servable
-                      ? decodeListing(recalled.json).pipe(
-                          Effect.option,
-                          Effect.map(Option.getOrUndefined),
+                      ? Effect.map(
+                          recalledListing(state, id, recalled),
+                          (listed) => listed?.listing,
                         )
                       : Effect.succeed(undefined),
                   ),

@@ -28,6 +28,7 @@ const workerIds = [
   "InvocationTelemetry",
   "Marketing",
   "McpServer",
+  "OAuthRenewals",
 ];
 const workerNameLength = 54;
 

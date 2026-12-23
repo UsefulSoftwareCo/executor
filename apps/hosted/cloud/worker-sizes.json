@@ -1,13 +1,13 @@
 {
   "api": {
-    "bytes": 5475170,
-    "staticBytes": 3934049,
-    "why": "Signed packages: redirect-checked DID fetches, organization liveness and purge, owner-serialized package writes, app-bound publishing and private bundle URLs"
+    "bytes": 5475482,
+    "staticBytes": 3985288,
+    "why": "Signed packages: redirect-checked DID fetches, organization liveness and purge, owner-serialized package writes, app-bound publishing and private bundle URLs. Since the last record: about 48.5 KB from changes already on main, and 2.7 KB for renewing sign-ins through the relay"
   },
   "api-apps": {
-    "bytes": 5819491,
-    "staticBytes": 4325630,
-    "why": "Adds browser apps: the viewer route, account erasure and watcher renewal (about 6 KB static, the relay loads on demand). The other 46 KB of growth was already on v2 since the last record."
+    "bytes": 5817513,
+    "staticBytes": 4326351,
+    "why": "About 48.4 KB from changes merged since the last record, then 1.7 KB for reading Activity's filters through its indexes, which takes them from 5 seconds or a 503 to under 0.7 seconds in large organizations"
   },
   "app-cards": {
     "bytes": 713080,
@@ -15,24 +15,24 @@
     "why": "Draws the preview card image for a public app page"
   },
   "app-data": {
-    "bytes": 675393,
-    "staticBytes": 675393,
-    "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
+    "bytes": 729844,
+    "staticBytes": 727135,
+    "why": "About 49.1 KB from changes already on v2 since the last record, then 5.4 KB for browser sign-in on account requirements"
   },
   "app-pages": {
-    "bytes": 2540669,
-    "staticBytes": 2181029,
-    "why": "Cumulative growth from MCP Tools connection mode on main plus signed package support"
+    "bytes": 2466365,
+    "staticBytes": 2232103,
+    "why": "Static imports: about 44.2 KB from changes already on v2 since the last record, then 6.8 KB for browser apps"
   },
   "app-pages-apps": {
-    "bytes": 2542760,
-    "staticBytes": 2182919,
-    "why": "Apps V2 twin of app-pages, serving app pages for the organisations named for new-format apps"
+    "bytes": 2468381,
+    "staticBytes": 2233963,
+    "why": "Static imports: about 44.2 KB from changes already on v2 since the last record, then 6.9 KB for browser apps"
   },
   "authoring": {
-    "bytes": 939235,
-    "staticBytes": 939235,
-    "why": "Includes the apps/browser reference for authoring managed and local site tools and the session setup instructions in the bundled authoring guide."
+    "bytes": 967261,
+    "staticBytes": 967261,
+    "why": "About 42.3 KB from changes already on v2 since the last record, then 36.4 KB for browser apps: the types authors compile against and the website-to-app guide agents read"
   },
   "compiler": {
     "bytes": 1578832,

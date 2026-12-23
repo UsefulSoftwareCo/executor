@@ -96,6 +96,22 @@ const parseRequestBody = (body: string) => {
   return Option.isNone(parsed) ? undefined : { batch: false as const, entries: [parsed.value] };
 };
 
+const singleReadText = (request: HttpServerRequest.HttpServerRequest, body: string) => {
+  let held: string | undefined = body;
+  return Object.create(request, {
+    text: {
+      get: () =>
+        Effect.suspend(() => {
+          const text = held;
+          held = undefined;
+          return text === undefined
+            ? Effect.die(new Error("The MCP request body was already read"))
+            : Effect.succeed(text);
+        }),
+    },
+  }) as HttpServerRequest.HttpServerRequest;
+};
+
 const observeExecution =
   (name: "mcp.execute" | "mcp.call" | "mcp.resume") =>
   <A extends McpExecutionResult, E, R>(work: Effect.Effect<A, E, R>) =>
@@ -518,21 +534,32 @@ export const makeMcp = (options: McpOptions) =>
               read,
             });
             if (request.method !== "POST") return yield* surfaced;
-            const body = yield* Effect.orElseSucceed(request.text, () => "");
-            const parsed = parseRequestBody(body);
-            if (
-              native !== undefined &&
-              registersNative(body, parsed?.entries, nativeRegistration.known)
-            )
-              yield* nativeRegistration.current;
-            const single = parsed?.batch === false ? parsed.entries[0] : undefined;
-            const listing =
-              single === undefined
-                ? undefined
-                : yield* catalogPreparation.current(single.method, single.params ?? {});
-            return yield* listing === undefined
-              ? surfaced
-              : Effect.provideService(surfaced, CurrentCatalogListing, listing);
+            const prepared = yield* Effect.orElseSucceed(request.modify({}).text, () => "").pipe(
+              Effect.flatMap((body) =>
+                Effect.gen(function* () {
+                  const parsed = parseRequestBody(body);
+                  if (
+                    native !== undefined &&
+                    registersNative(body, parsed?.entries, nativeRegistration.known)
+                  )
+                    yield* nativeRegistration.current;
+                  const single = parsed?.batch === false ? parsed.entries[0] : undefined;
+                  const listing =
+                    single === undefined
+                      ? undefined
+                      : yield* catalogPreparation.current(single.method, single.params ?? {});
+                  return { listing, request: singleReadText(request, body) };
+                }),
+              ),
+            );
+            const answered = Effect.provideService(
+              surfaced,
+              HttpServerRequest.HttpServerRequest,
+              prepared.request,
+            );
+            return yield* prepared.listing === undefined
+              ? answered
+              : Effect.provideService(answered, CurrentCatalogListing, prepared.listing);
           }),
         );
       }).pipe(

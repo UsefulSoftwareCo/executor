@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a renewal of unknown outcome falls back to asking directly, it sends a refresh token the service may already have replaced, and the account has to be reconnected."
+}

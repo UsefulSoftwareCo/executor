@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If every request records its length, millions of small requests a day each grow the traces without explaining any memory failure."
+}

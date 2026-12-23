@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/declarations.ts b/packages/sdk/src/implementation/declarations.ts
+--- a/packages/sdk/src/implementation/declarations.ts
++++ b/packages/sdk/src/implementation/declarations.ts
+@@ -78,7 +78,7 @@
+         const known = large.get(key);
+         if (known !== undefined && known.at > entry.at && known.value.deref() !== undefined) return;
+         const kept = entries.get(key);
+-        if (kept !== undefined && kept.at > entry.at && size(entry) > limits.entryBytes) return;
++        if (kept !== undefined && kept.at < entry.at && size(entry) > limits.entryBytes) return;
+         remove(key);
+         if (entry.at <= (changes.get(entry.app) ?? -Infinity)) return;
+         if (size(entry) > limits.entryBytes) {

@@ -70,6 +70,18 @@ const Json = Schema.fromJsonString(Schema.Unknown);
 export const parseMcpBody = (body: string | undefined): Option.Option<unknown> =>
   body === undefined ? Option.none() : Schema.decodeUnknownOption(Json)(body);
 
+export const largeMessageBytes = 64 * 1024;
+
+export const manyStreams = 50;
+
+export const mcpOpenStreams = (open: number): Record<string, number> =>
+  open < manyStreams ? {} : { "executor.mcp.isolate.streams": open };
+
+export const mcpRequestSize = (body: string | undefined): Record<string, number> =>
+  body === undefined || body.length < largeMessageBytes
+    ? {}
+    : { "executor.mcp.request_chars": body.length };
+
 export const mcpRequestAttributes = (message: Option.Option<unknown>) => {
   const value = Option.getOrUndefined(message);
   const method = Array.isArray(value)

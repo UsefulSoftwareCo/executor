@@ -77,7 +77,6 @@ const apiContext = HttpApiBuilder.group(HostedApi, "context", (handlers) =>
         Effect.gen(function* () {
           const request = yield* HttpServerRequest.HttpServerRequest;
           const grant = yield* auth.authenticate(new Headers(request.headers));
-          if (grant.grant === undefined) return yield* new OrganizationForbidden();
           return {
             userId: grant.userId,
             email: grant.user.email,

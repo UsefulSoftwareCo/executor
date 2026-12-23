@@ -1,7 +1,8 @@
 import { Cause, Effect, Option, Schema, Stream } from "effect";
 import { HttpBody, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { HttpServerError } from "effect/http/HttpServerError";
-import { parseMcpBody } from "./mcp-request-method.ts";
+import { mcpRequestAttributes, parseMcpBody } from "./mcp-request-method.ts";
+import { type RootsNotice, rootsNotice } from "./mcp-roots-changed.ts";
 import { providerFailureCode } from "./provider-failure.ts";
 
 export const refuseTooDeep = <E, R>(
@@ -43,24 +44,36 @@ const Requests = Schema.Union([RpcMessage, Schema.Array(RpcMessage)]);
 const memoryLimitMessage =
   "Executor's MCP session ran out of memory while answering this request, so its response was lost: the Durable Object running it, or another in the same isolate, exceeded Cloudflare's 128 MB memory limit and was reset. A very large result is the usual cause. Executor sets no limit on a result, but Cloud holds one several times over while sending it, so a result of a few tens of megabytes can exceed the limit. Return less, such as selected fields, a count or one page. Tool calls made before this may have completed, so check current state before running the same work again";
 
-const memoryLimitAnswer = (body: Option.Option<unknown>) =>
-  Option.getOrUndefined(
-    Option.flatMap(Option.flatMap(body, Schema.decodeUnknownOption(Requests)), (requests) => {
-      const errors = (Array.isArray(requests) ? requests : [requests]).flatMap(({ id }) =>
-        id === undefined
-          ? []
-          : [{ jsonrpc: "2.0", id, error: { code: -32603, message: memoryLimitMessage } }],
-      );
-      return errors.length === 0
-        ? Option.none()
-        : Option.some({ errors, json: Array.isArray(requests) ? errors : errors[0] });
+interface RequestIds {
+  readonly batch: boolean;
+  readonly ids: ReadonlyArray<string | number>;
+}
+
+const requestIds = (message: Option.Option<unknown>): RequestIds =>
+  Option.match(Option.flatMap(message, Schema.decodeUnknownOption(Requests)), {
+    onNone: () => ({ batch: false, ids: [] }),
+    onSome: (requests) => ({
+      batch: Array.isArray(requests),
+      ids: (Array.isArray(requests) ? requests : [requests]).flatMap(({ id }) =>
+        id === undefined ? [] : [id],
+      ),
     }),
-  );
+  });
+
+const memoryLimitAnswer = ({ batch, ids }: RequestIds) => {
+  if (ids.length === 0) return undefined;
+  const errors = ids.map((id) => ({
+    jsonrpc: "2.0",
+    id,
+    error: { code: -32603, message: memoryLimitMessage },
+  }));
+  return { errors, json: batch ? errors : errors[0] };
+};
 
 export const answerMemoryLimit =
-  (body: Option.Option<unknown>) =>
+  (requests: RequestIds) =>
   <E, R>(forward: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>) => {
-    const answer = memoryLimitAnswer(body);
+    const answer = memoryLimitAnswer(requests);
     if (answer === undefined) return forward;
     const exceeded = (cause: Cause.Cause<unknown>) =>
       !Cause.hasInterruptsOnly(cause) &&
@@ -120,22 +133,32 @@ const Initialize = Schema.Struct({
 
 export interface McpRequestBody {
   readonly text: string | undefined;
-  readonly message: Option.Option<unknown>;
+  readonly attributes: Record<string, string>;
+  readonly requests: RequestIds;
+  readonly initialize: boolean;
+  readonly rootsNotice: RootsNotice | undefined;
 }
+
+const describeBody = (text: string | undefined): McpRequestBody => {
+  const message = parseMcpBody(text);
+  return {
+    text,
+    attributes: mcpRequestAttributes(message),
+    requests: requestIds(message),
+    initialize: Option.exists(message, Schema.is(Initialize)),
+    rootsNotice: rootsNotice(message),
+  };
+};
 
 export const readMcpRequestBody = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest;
-  if (request.method !== "POST")
-    return { text: undefined, message: Option.none() } satisfies McpRequestBody;
+  if (request.method !== "POST") return describeBody(undefined);
   const text = yield* HttpServerRequest.toWeb(request).pipe(
     Effect.flatMap((web) => Effect.tryPromise(() => web.text())),
     Effect.option,
     Effect.map(Option.getOrUndefined),
   );
-  return {
-    text,
-    message: parseMcpBody(text),
-  } satisfies McpRequestBody;
+  return describeBody(text);
 });
 
 const inactiveObject =
@@ -167,7 +190,7 @@ export const forwardMcpRequest = (
     if (
       request.headers["mcp-session-id"] !== undefined ||
       !/^\/(?:org\/[^/]+\/)?mcp$/.test(new URL(request.url, "https://mcp.internal").pathname) ||
-      !Option.exists(body.message, Schema.is(Initialize))
+      !body.initialize
     )
       return yield* attempt;
     return yield* attempt.pipe(

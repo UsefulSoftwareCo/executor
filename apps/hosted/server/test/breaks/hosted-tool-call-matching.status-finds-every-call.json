@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If expired is looked up only as stored, approvals whose time ran out since are missing from the expired calls."
+}

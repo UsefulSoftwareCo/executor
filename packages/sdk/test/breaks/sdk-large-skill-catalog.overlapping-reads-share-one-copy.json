@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Every overlapping read loads, decodes and hashes its own copy of the catalog."
+}

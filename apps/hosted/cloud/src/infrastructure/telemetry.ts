@@ -37,6 +37,9 @@ export const telemetryExport = Effect.gen(function* () {
   return telemetry === "export";
 }).pipe(Effect.orDie);
 
+const unsizedLoss = 100;
+const tolerableLoss = 500;
+
 export const telemetryResources = Effect.gen(function* () {
   const stage = yield* Stage;
   const { shared, names } = yield* telemetryDatasets;
@@ -48,7 +51,12 @@ export const telemetryResources = Effect.gen(function* () {
   const traces = yield* dataset("TelemetryTraces", names.traces, "otel:traces:v1");
   const logs = yield* dataset("TelemetryLogs", names.logs, "otel:logs:v1");
   const metrics = yield* dataset("TelemetryMetrics", names.metrics, "otel:metrics:v1");
-  for (const monitor of [
+  const monitors: ReadonlyArray<{
+    readonly id: string;
+    readonly title: string;
+    readonly query: string;
+    readonly threshold?: number;
+  }> = [
     {
       id: "AppTelemetryRejected",
       title: "app telemetry rejected",
@@ -77,15 +85,17 @@ export const telemetryResources = Effect.gen(function* () {
     {
       id: "TelemetryExportFailures",
       title: "telemetry export failures",
-      query: `['${names.logs}'] | where ['resource.deployment.environment.name'] == '${stage}' | where body == 'Telemetry export failed' | summarize count()`,
+      query: `['${names.logs}'] | where ['resource.deployment.environment.name'] == '${stage}' | where body == 'Telemetry export failed' | extend records = toint(['attributes.executor.telemetry.rejected_records']) | summarize sum(iff(records > 0, records, ${unsizedLoss}))`,
+      threshold: tolerableLoss,
     },
-  ]) {
+  ];
+  for (const monitor of monitors) {
     yield* Axiom.Monitor(monitor.id, {
       name: `Executor ${stage}: ${monitor.title}`,
       type: "Threshold",
       aplQuery: monitor.query,
       operator: "Above",
-      threshold: 0,
+      threshold: monitor.threshold ?? 0,
       intervalMinutes: 5,
       rangeMinutes: 5,
       alertOnNoData: false,

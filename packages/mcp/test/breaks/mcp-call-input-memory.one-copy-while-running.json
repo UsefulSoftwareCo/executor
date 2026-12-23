@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The session keeps the request text and its own parsed message until the call ends, so a running call holds its input three times."
+}
