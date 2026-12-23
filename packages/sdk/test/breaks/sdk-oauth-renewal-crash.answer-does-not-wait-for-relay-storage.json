@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the relay keeps an answer before returning it, a relay that stalls or stops in between withholds the new token from the process that could still save it."
+}

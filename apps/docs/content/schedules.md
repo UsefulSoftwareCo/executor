@@ -122,7 +122,8 @@ On the **Schedules** tab, click **Enable** on **syncEveryHour**, click **Run now
 - **Must be enabled to run:** **Run now** is unavailable on a new declaration without a saved copy and disabled on paused copies, copies with a run in progress, or declarations removed from source.
 - **No overlap:** at most one active run per schedule at a time. Overdue ticks coalesce into a single run.
 - Scheduled mutations cannot prompt for [interactive input](/docs/build/input-and-approvals#interactive-input-in-automations), even with **Browser approvals**.
-- Scheduled mutations have no automatic retries or durable checkpoints. Start a [workflow](/docs/workflows) from the mutation when you need retries, sleeps, or multi-step durability.
+- **Stopped servers:** if Executor stops before it calls the mutation, it runs that tick again once and records the first run as `RunnerStoppedBeforeStart`. If it stops after calling the mutation (`RunnerStopped` or `Interrupted`), some of the work may be done, so the tick is not run again. Record completed work in the app's database if the next run needs to catch up.
+- Scheduled mutations have no other automatic retries or durable checkpoints. Start a [workflow](/docs/workflows) from the mutation when you need retries, sleeps, or multi-step durability.
 - **Mutation placement:** the scheduled mutation must appear exactly once in `tools` outside dynamic routers. App schedules cannot target mutations with an `approval` handler.
 
 ## Related

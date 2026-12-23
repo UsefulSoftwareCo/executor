@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
 import type { Connection } from "effect/sql/SqlConnection";
 
 export interface TableIndex {
@@ -15,6 +16,16 @@ export const indexState = `
   join pg_class c on c.oid = i.indexrelid
   join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relname = $1`;
+
+// external: Postgres locks the table against writes before "if not exists" finds the index.
+export const createMissingIndexes = (indexes: ReadonlyArray<TableIndex>) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    for (const index of indexes) {
+      const [state] = yield* sql.unsafe<{ readonly valid: boolean }>(indexState, [index.name]);
+      if (state?.valid !== true) yield* sql.unsafe(createIndex(index, false));
+    }
+  });
 
 // external: Postgres builds an index without blocking writes only outside a transaction.
 export const buildConcurrently = (connection: Connection, indexes: ReadonlyArray<TableIndex>) =>

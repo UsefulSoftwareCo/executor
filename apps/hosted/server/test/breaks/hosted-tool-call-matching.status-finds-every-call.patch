@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/tool-call-log-matching.ts b/apps/hosted/server/src/implementation/tool-call-log-matching.ts
+--- a/apps/hosted/server/src/implementation/tool-call-log-matching.ts
++++ b/apps/hosted/server/src/implementation/tool-call-log-matching.ts
+@@ -49,7 +49,7 @@ const storedStatuses: Readonly<Record<string, string>> = {
+   failed: "c.status = 'failed'",
+   denied: "c.status = 'denied'",
+   "awaiting-approval": "c.status = 'awaiting-approval'",
+-  expired: "c.status in ('expired', 'awaiting-approval')",
++  expired: "c.status = 'expired'",
+ };
+ 
+ // external: Postgres uses a partial index only when the query's own text implies its condition.

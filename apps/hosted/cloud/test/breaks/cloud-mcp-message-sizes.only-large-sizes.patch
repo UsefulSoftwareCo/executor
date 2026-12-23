@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/mcp-request-method.ts b/apps/hosted/cloud/src/implementation/mcp-request-method.ts
+--- a/apps/hosted/cloud/src/implementation/mcp-request-method.ts
++++ b/apps/hosted/cloud/src/implementation/mcp-request-method.ts
+@@ -73,7 +73,7 @@
+ export const largeMessageBytes = 64 * 1024;
+ 
+ export const mcpRequestSize = (body: string | undefined): Record<string, number> =>
+-  body === undefined || body.length < largeMessageBytes
++  body === undefined || body.length < 0
+     ? {}
+     : { "executor.mcp.request_chars": body.length };
+ 

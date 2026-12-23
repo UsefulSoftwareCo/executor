@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an unreachable relay refuses the renewal, every sign-in that needs renewing stops working while the relay is down, though the service could be asked directly."
+}

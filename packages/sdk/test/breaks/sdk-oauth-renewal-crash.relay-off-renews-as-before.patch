@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -680,7 +680,7 @@
+         ),
+         exchange: renewals.exchange,
+         route: "direct" as RenewalRoute,
+-        relayed: renewals.sends || unresolved,
++        relayed: true,
+         unresolved,
+         reached: renewals.reach(id).pipe(
+           Effect.timeout(reachLimit),

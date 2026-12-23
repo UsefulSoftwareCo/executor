@@ -3,7 +3,7 @@ import { parseDestination } from "@executor-js/utils/url-policy";
 import { Clock, Effect, Match, Result, Schema } from "effect";
 import { Base64 } from "effect/encoding";
 import { captureTelemetry } from "@executor-js/telemetry";
-import { FetchHttpClient, HttpClientRequest } from "effect/http";
+import { FetchHttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import * as oauth from "oauth4webapi";
 import {
   AuthorizationServerSignal,
@@ -20,6 +20,8 @@ import {
   type OAuthConfidentialRegistration,
   OAuthRegistration,
   type OAuthOptions,
+  type OAuthRenewalAnswer,
+  type OAuthRenewals,
   type OAuthClientAuth,
   OAuthConnectionClient,
   ResourceMetadataSignal,
@@ -40,7 +42,7 @@ import {
   providerCodeDiagnostics,
 } from "./oauth-diagnostics.ts";
 import { probeOAuthChallenge } from "./oauth-probe.ts";
-import { withExecutorUserAgent } from "./user-agent.ts";
+import { executorUserAgent, withExecutorUserAgent } from "./user-agent.ts";
 
 const ProtocolCode = Schema.Literals([
   oauth.WWW_AUTHENTICATE_CHALLENGE,
@@ -981,6 +983,39 @@ export const registrationGrantTypes = (server: { readonly grant_types_supported?
     ? ["authorization_code", "refresh_token"]
     : ["authorization_code"];
 
+export type RenewalRoute = "relay" | "direct" | "refused";
+export interface ProtocolRenewal {
+  readonly id: string;
+  readonly key: Uint8Array;
+  readonly exchange: OAuthRenewals["exchange"];
+  readonly route: RenewalRoute;
+  readonly dispatching: () => void;
+  readonly answered: (answer: Omit<OAuthRenewalAnswer, "status" | "headers" | "body">) => void;
+}
+
+const exchanged = (renewal: ProtocolRenewal, request: Request) =>
+  Effect.gen(function* () {
+    if (renewal.route === "refused") return yield* new OAuthProtocolFailed({ reason: "request" });
+    const headers = new Headers(request.headers);
+    if (!headers.has("user-agent")) headers.set("user-agent", executorUserAgent);
+    const body = yield* Effect.tryPromise(() => request.text());
+    renewal.dispatching();
+    const answer = yield* renewal.exchange({
+      id: renewal.id,
+      key: renewal.key,
+      request: { url: request.url, method: request.method, headers: [...headers], body },
+    });
+    yield* Effect.annotateCurrentSpan("oauth.renewal.replayed", answer.replayed);
+    renewal.answered(answer);
+    return new Response(
+      [101, 204, 205, 304].includes(answer.status) ? null : Uint8Array.from(answer.body),
+      { status: answer.status, headers: answer.headers.map(([name, value]) => [name, value]) },
+    );
+  }).pipe(
+    Effect.mapError(() => new OAuthProtocolFailed({ reason: "request" })),
+    Effect.withSpan("oauth.renewal.exchange"),
+  );
+
 export const makeOAuthProtocol = (options: OAuthOptions) => {
   const httpClient = withExecutorUserAgent(options.httpClient);
   const transport =
@@ -988,6 +1023,7 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
       telemetry: Effect.Success<typeof captureTelemetry>,
       answered: (answer: Answer) => void,
       format: OAuthTokenRequestFormat,
+      renewal: ProtocolRenewal | undefined,
     ) =>
     (url: string, init: oauth.CustomFetchOptions<string, BodyInit | undefined>) =>
       Effect.runPromiseWith(telemetry.context)(
@@ -995,22 +1031,24 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
           const destination = parseDestination(url, options.urlPolicy);
           if (destination === undefined)
             return yield* new OAuthProtocolFailed({ reason: "destination_blocked" });
-          const request = yield* Effect.try({
+          const outgoing = yield* Effect.try({
             try: () =>
-              HttpClientRequest.fromWeb(
-                new Request(destination, {
-                  method: init.method,
-                  ...(init.body instanceof URLSearchParams
-                    ? (format === "json" ? jsonBody : formBody)(init.headers, init.body)
-                    : {
-                        headers: init.headers,
-                        ...(init.body === undefined ? {} : { body: init.body }),
-                      }),
-                }),
-              ),
+              new Request(destination, {
+                method: init.method,
+                ...(init.body instanceof URLSearchParams
+                  ? (format === "json" ? jsonBody : formBody)(init.headers, init.body)
+                  : {
+                      headers: init.headers,
+                      ...(init.body === undefined ? {} : { body: init.body }),
+                    }),
+              }),
             catch: failure,
           });
-          const response = yield* httpClient.execute(request);
+          const request = HttpClientRequest.fromWeb(outgoing);
+          const response =
+            renewal === undefined || renewal.route === "direct"
+              ? yield* httpClient.execute(request)
+              : HttpClientResponse.fromWeb(request, yield* exchanged(renewal, outgoing));
           yield* Effect.annotateCurrentSpan("http.response.status_code", response.status);
           const answer = {
             status: response.status,
@@ -1035,8 +1073,9 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
     telemetry: Effect.Success<typeof captureTelemetry>,
     answered: (answer: Answer) => void,
     format: OAuthTokenRequestFormat,
+    renewal: ProtocolRenewal | undefined,
   ) => ({
-    [oauth.customFetch]: transport(telemetry, answered, format),
+    [oauth.customFetch]: transport(telemetry, answered, format, renewal),
     [oauth.allowInsecureRequests]: true,
     signal,
   });
@@ -1045,6 +1084,7 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
     options: {
       readonly format?: OAuthTokenRequestFormat | undefined;
       readonly sent?: SentSecrets | undefined;
+      readonly renewal?: ProtocolRenewal | undefined;
     } = {},
   ) =>
     Effect.gen(function* () {
@@ -1062,6 +1102,7 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
                 if (answer.status === 429) limited = answer;
               },
               options.format ?? "form",
+              options.renewal,
             ),
           ),
         catch: (error) => {
@@ -1829,6 +1870,7 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
       scopes?: readonly string[] | undefined;
       tokenRequestFormat?: OAuthTokenRequestFormat | undefined;
       tokenResponse?: OAuthTokenResponse | undefined;
+      renewal?: ProtocolRenewal | undefined;
     }) =>
       request(
         async (settings) => {
@@ -1862,6 +1904,7 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
             input.refreshToken,
             ...clientSecrets(input.client),
           ]),
+          renewal: input.renewal,
         },
       ).pipe(tokenStage("refresh", input)),
     /** RFC 7009 revocation with the grant's own client authentication. */

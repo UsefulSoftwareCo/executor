@@ -46,6 +46,7 @@ import { cloudOrigin, cloudResourceOrigins, productionStage, stageName } from ".
 import { missingFirstPartyGitHubClient } from "./first-party-oauth-settings.ts";
 import { cloudAccountSignIns } from "../implementation/oauth-proxy-settings.ts";
 import { cloudClientMetadata } from "./client-metadata.ts";
+import { oauthRenewals } from "./oauth-renewals.ts";
 import type { AppDataSupervisor } from "./app-data.ts";
 
 export const cloudEgress = Effect.gen(function* () {
@@ -97,6 +98,7 @@ export const cloudExecutor = Effect.fn(function* (
         );
   const accountSignIns = yield* cloudAccountSignIns.pipe(Effect.orDie);
   const egress = yield* cloudEgress;
+  const renewals = yield* oauthRenewals;
   const clientMetadata = yield* cloudClientMetadata.pipe(Effect.orDie);
   const firstPartyClients = yield* cloudFirstPartyOAuthClients.pipe(Effect.orDie);
   const { toolListings } = yield* declarationConfig.pipe(Effect.orDie);
@@ -226,6 +228,7 @@ export const cloudExecutor = Effect.fn(function* (
             : {}),
           statePrefix: accountSignIns.statePrefix,
           firstPartyClients,
+          renewals,
         },
         cache: {
           memory: isolateDeclarations,

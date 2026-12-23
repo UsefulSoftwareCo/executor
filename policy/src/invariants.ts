@@ -232,12 +232,106 @@ export const invariants = {
       "Traces reach only the operator's trace collector; the test reads the batch the isolate sends it.",
     imports: ["../src/idle-spans.ts", "../src/isolate.ts", "../src/transport.ts"],
   },
+  "cloud-telemetry-app-records-share-one-export": {
+    file: "packages/telemetry/test/isolate-app-records.test.ts",
+    rule: "Every span a Cloud isolate's app calls hand over reaches the collector once, in one export for all the calls of that second, and the export is tried again when the collector answers that it is busy.",
+    whyNoSurface:
+      "Traces reach only the operator's trace collector; the test reads the batches the isolate sends it.",
+    imports: ["../src/app-forwarder.ts", "../src/isolate.ts", "../src/transport.ts"],
+  },
+  "cloud-telemetry-lost-export-recorded": {
+    file: "packages/telemetry/test/isolate-app-records.test.ts",
+    rule: "When the collector refuses every attempt at an export, the isolate's next export carries a record of the loss with the signal and the number of records lost.",
+    whyNoSurface:
+      "The record reaches only the operator's collector, where a monitor counts it; the test reads the batches the isolate sends.",
+    imports: ["../src/app-forwarder.ts", "../src/isolate.ts", "../src/transport.ts"],
+  },
   "mcp-optional-refusals-not-failures": {
     file: "packages/apps/test/mcp-optional-refusals.test.ts",
     rule: "When an MCP server refuses the optional event stream GET and the session-ending DELETE with 405, as the Streamable HTTP spec allows, a discovery that lists every tool records each refused request with its 405 response status and no error.",
     whyNoSurface:
       "A discovery that succeeds lists the same tools whether its spans failed or not; span status reaches only the operator's trace collector, which no surface returns.",
     imports: ["../src/implementation/mcp.ts", "@executor-js/telemetry"],
+  },
+  "oauth-renewal-survives-process-death": {
+    file: "packages/sdk/test/oauth-renewal-crash.test.ts",
+    rule: "When a process is killed after a service replaced a refresh token and before the new one is saved, the next process saves that answer instead of sending the spent token. The spent token is sent once, and an answer found after its access token expired is renewed again.",
+    whyNoSurface:
+      "No surface can stop a process between a service's answer and the save. The test kills the renewing process there, with the relay in a real workerd and storage on disk.",
+    imports: ["../testing/renewal-relay.ts"],
+  },
+  "oauth-renewal-answer-used-once": {
+    file: "packages/sdk/test/oauth-renewal-crash.test.ts",
+    rule: "A kept renewal answer serves only the grant state it was asked for. Once a renewal is saved, a later renewal asks the service again, even if the service repeats its tokens and the kept answer could not be dropped.",
+    whyNoSurface:
+      "Which requests reach the service, and an answer the relay failed to drop, show on no surface. The test counts the service's requests and drops the relay's deletions.",
+    imports: ["../testing/renewal-relay.ts"],
+  },
+  "oauth-renewal-drop-names-its-answer": {
+    file: "packages/sdk/test/oauth-renewal-crash.test.ts",
+    rule: "Dropping a renewal's kept answer removes that answer only, so a drop that arrives late leaves the answer to a later renewal in place.",
+    whyNoSurface: "No surface shows the relay's kept answers or delays its deletions.",
+    imports: ["../testing/renewal-relay.ts"],
+  },
+  "oauth-renewal-answer-returned-at-once": {
+    file: "packages/sdk/test/oauth-renewal-crash.test.ts",
+    rule: "The renewal relay returns a service's answer without waiting to keep it, so the renewing process can save it even if the relay fails before its own copy is stored.",
+    whyNoSurface: "No surface can stall or stop the relay's storage. The test stalls it.",
+    imports: ["../testing/renewal-relay.ts"],
+  },
+  "oauth-renewal-works-without-relay": {
+    file: "packages/sdk/test/oauth-renewal-crash.test.ts",
+    rule: "A renewal waits a bounded time to reach the relay. If it cannot, the service was not contacted, and the renewing process sends the request itself, once.",
+    whyNoSurface:
+      "No surface can make the relay unreachable or slow. The test refuses or stalls it.",
+    imports: ["../testing/renewal-relay.ts"],
+  },
+  "oauth-renewal-unknown-outcome-waits": {
+    file: "packages/sdk/test/oauth-renewal-crash.test.ts",
+    rule: "After a renewal is handed to the relay and no answer returns, the refresh token is not sent directly. The grant stays usable, and the next renewal to reach the relay saves the kept answer.",
+    whyNoSurface:
+      "No surface can cut the relay's reply or count the service's requests. The test does both.",
+    imports: ["../testing/renewal-relay.ts"],
+  },
+  "oauth-renewal-relay-off-is-direct": {
+    file: "packages/sdk/test/oauth-renewal-crash.test.ts",
+    rule: "While a host does not send renewals through the relay, an ordinary renewal calls only the service. A renewal another server handed to the relay with its outcome unknown is still looked up there.",
+    whyNoSurface:
+      "No surface shows which process sent a renewal. The test counts calls to the relay.",
+    imports: ["../testing/renewal-relay.ts"],
+  },
+  "oauth-renewal-direct-claim-is-ordinary": {
+    file: "packages/sdk/test/oauth-renewal-crash.test.ts",
+    rule: "Only a renewal handed to the relay is claimed as relayed. One sent directly because the relay is away takes an ordinary claim, so if its process dies the next one renews without the relay.",
+    whyNoSurface:
+      "No surface shows how a renewal was claimed or can take the relay away. The test does.",
+    imports: ["../testing/renewal-relay.ts"],
+  },
+  "large-listing-shared-while-in-use": {
+    file: "packages/sdk/test/large-listing-sharing.test.ts",
+    rule: "A tool listing too large for a Cloud isolate to retain is loaded once while its copy is still in memory, however many pages and readers there are, and remembering it does not keep it there. Another account selection never shares it, and a change to the app's data forgets it. Past the change check window the stored copy is read again: the same one is not decoded twice, a newer one is served, and an older one never replaces it.",
+    whyNoSurface:
+      "Every surface returns the same tools whether a listing was loaded once or for each page. The test counts loads and collects garbage between reads.",
+    imports: ["../testing/large-listing.ts"],
+  },
+  "large-listings-remembered-are-bounded": {
+    file: "packages/sdk/test/large-listing-sharing.test.ts",
+    rule: "A process remembers at most 32 tool listings that are too large to retain, however many it reads.",
+    whyNoSurface: "What a process remembers changes only its memory, which no surface shows.",
+    imports: ["../testing/large-listing.ts"],
+  },
+  "large-listing-never-replaces-newer": {
+    file: "packages/sdk/test/large-listing-sharing.test.ts",
+    rule: "When a listing shrinks below the size a process retains, a slower read of the older, larger one does not replace it.",
+    whyNoSurface:
+      "No surface can delay one read of a stored listing past another. The test stores both.",
+    imports: ["../testing/large-listing.ts"],
+  },
+  "cloud-mcp-records-only-large-sizes": {
+    file: "apps/hosted/cloud/test/mcp-message-sizes.test.ts",
+    rule: "The Cloud MCP gateway records the length of a request of 64 KB or more as one number, and nothing for a smaller one, so sizes explain memory failures without recording content or adding to every span.",
+    whyNoSurface: "Traces reach only the operator's trace collector.",
+    imports: ["../src/implementation/mcp-request-method.ts"],
   },
   "app-worker-idle-unload-ends-cleanly": {
     file: "packages/sdk/test/app-worker-retirement.test.ts",
@@ -359,6 +453,22 @@ export const invariants = {
       "../src/skills.ts",
       "./skill-cache.ts",
       "@executor-js/app-cache/contracts",
+    ],
+  },
+  "scheduled-occurrence-retried-only-before-start": {
+    file: "packages/sdk/test/scheduled-run-retries.test.ts",
+    rule: "When a runner stops, by crash or shutdown, before it called a scheduled run's tool, the run ends as RunnerStoppedBeforeStart and the same occurrence is due again, once, unless the schedule changed meanwhile. Once the tool was called the occurrence is never due again. A runner whose run was recovered calls nothing.",
+    whyNoSurface:
+      "A request cannot stop a host between claiming a run and calling its tool, or start a second runner while the first is still held there. The test holds a runner at each point.",
+    imports: [
+      "../src/contracts/app-slug.ts",
+      "../src/contracts/schedules.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/database.ts",
+      "../src/implementation/host-crypto.ts",
+      "../src/implementation/schedules.ts",
+      "../src/implementation/storage.ts",
+      "fumadb-effect/pglite",
     ],
   },
   "webhook-source-reads-only-live-subscriptions": {
@@ -2069,6 +2179,19 @@ export const invariants = {
       "Which edits keep a listing's icon is decided inside publishing, and a surface shows only the icon it settled on for one pair of commits; the comparison over arbitrary words can only be asserted directly.",
     imports: ["../src/contracts/source.ts", "../src/implementation/listing-icon.ts"],
   },
+  "cloud-mcp-roots-without-session": {
+    file: "apps/hosted/cloud/test/mcp-sessionless.test.ts",
+    rule: "After authentication and grant checks, Cloud refuses repeated roots list changes missing a required session exactly as the MCP transport does without forwarding any to a Durable Object.",
+    whyNoSurface:
+      "The wire response is identical whether the gateway or the session object refuses the notification. Only a count of object fetches shows whether they can queue behind one another.",
+    imports: [
+      "../src/implementation/mcp-forward.ts",
+      "../src/implementation/mcp-sessionless.ts",
+      "@executor-js/hosted-server",
+      "effect/ai",
+      "effect/http",
+    ],
+  },
   "cloud-mcp-session-store-restores-earlier-rows": {
     file: "apps/hosted/cloud/test/mcp-session-store.test.ts",
     rule: "A session row Cloud's MCP session store wrote on Effect 4.1.4, the negotiated initialize payload as Effect 4.1.4 encoded it and the level the client set, under the key for its elicitation mode, restores when a request names its session id: the request is answered as that session's, and the row is kept.",
@@ -2598,6 +2721,24 @@ export const invariants = {
     whyNoSurface:
       "Bearer checks and Executor's own minted keys look up rows that Better Auth's plugin wrote by this hash. A key made in the dashboard and used once proves one hash agrees; a key whose hash differs is refused as unknown, which a surface cannot tell from a revoked key, and no test can enumerate the keys people paste.",
     imports: ["../src/implementation/api-key-tokens.ts", "@better-auth/api-key"],
+  },
+  "activity-filter-choices-match-the-calls": {
+    file: "apps/hosted/server/test/tool-call-log-choices.test.ts",
+    rule: "Activity offers as filters exactly the members, apps, agents and connections with a call in the range that the viewer may see, latest first, each named as its latest call names it, though the reads step through indexes instead of reading every call.",
+    whyNoSurface:
+      "Activity shows the choices, but only many combinations of missing tools, sources, members who left, other organizations and old calls show that a step through an index skipped none.",
+    imports: [
+      "fumadb-effect/pglite",
+      "../src/implementation/tool-call-log-choices.ts",
+      "../src/implementation/tool-call-log-migration.ts",
+    ],
+  },
+  "activity-status-filter-finds-every-call": {
+    file: "apps/hosted/server/test/tool-call-log-matching.test.ts",
+    rule: "Activity filtered by a status lists every call shown with that status and no other, including approvals whose time ran out, which are stored as awaiting and shown as expired.",
+    whyNoSurface:
+      "Activity shows one filter at a time, and an approval takes a day to run out; the test runs the list's condition over every mix of stored status and expiry.",
+    imports: ["fumadb-effect/pglite", "../src/implementation/tool-call-log-matching.ts"],
   },
   "activity-list-names-only-set-filters": {
     file: "apps/hosted/server/test/tool-call-log-matching.test.ts",

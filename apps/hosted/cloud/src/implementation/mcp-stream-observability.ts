@@ -1,5 +1,6 @@
 import { Cause, Clock, Effect, Exit, Stream } from "effect";
 import { HttpBody, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { largeMessageBytes } from "./mcp-request-method.ts";
 import { providerFailureCode } from "./provider-failure.ts";
 
 const heldHeader = "x-executor-session-stream";
@@ -23,10 +24,15 @@ export const observeMcpStream =
       const native = yield* HttpServerRequest.toWeb(request);
       const requestSpan = yield* Effect.currentSpan.pipe(Effect.orDie);
       const opened = yield* Clock.currentTimeMillis;
+      let sent = 0;
       return HttpServerResponse.setBody(
         forwarded,
         HttpBody.stream(
           body.stream.pipe(
+            Stream.map((chunk) => {
+              sent += chunk.byteLength;
+              return chunk;
+            }),
             Stream.onExit((exit) =>
               Clock.currentTimeMillis.pipe(
                 Effect.flatMap((closed) =>
@@ -36,6 +42,7 @@ export const observeMcpStream =
                         "executor.mcp.stream.phase": phase,
                         "executor.mcp.stream.held": held,
                         "executor.mcp.stream.open_ms": closed - opened,
+                        ...(sent < largeMessageBytes ? {} : { "executor.mcp.stream.bytes": sent }),
                         "executor.mcp.stream.outcome": Exit.isSuccess(exit)
                           ? "completed"
                           : Cause.hasInterruptsOnly(exit.cause)

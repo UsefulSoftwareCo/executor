@@ -18,7 +18,15 @@ import {
   OtlpSerialization,
   OtlpTracer,
 } from "effect/observability";
-import { CurrentTelemetryConfig, type TelemetryConfig, type TelemetryTarget } from "./config.ts";
+import { CurrentTelemetryConfig, type TelemetryConfig } from "./config.ts";
+import { recordExportFailure } from "./measurements.ts";
+import {
+  type AppBatch,
+  AppTelemetryBuffer,
+  appResourceLogs,
+  appResourceSpans,
+  batchSize,
+} from "./app-buffer.ts";
 import { withoutIdleSpans } from "./idle-spans.ts";
 import { spanAttributes } from "./span-attributes.ts";
 import { retryTelemetryExport, telemetryHttpClient } from "./transport.ts";
@@ -26,6 +34,14 @@ import { retryTelemetryExport, telemetryHttpClient } from "./transport.ts";
 type ResourceSpans = OtlpTracer.TraceData["resourceSpans"][number];
 type ResourceLogs = OtlpLogger.LogsData["resourceLogs"][number];
 type ResourceMetrics = OtlpMetrics.MetricsData["resourceMetrics"][number];
+
+const appBufferBytes = 8 * 1_048_576;
+const appSendWait = Duration.seconds(30);
+
+interface Lost {
+  readonly signal: "traces" | "logs" | "metrics" | "app";
+  readonly records: number;
+}
 
 interface Pending {
   traces: Array<ResourceSpans>;
@@ -66,6 +82,20 @@ const buffering = (pending: Pending, onBuffered: () => void) =>
     ),
   );
 
+const exporterNames = { traces: "OtlpTracer", logs: "OtlpLogger", metrics: "OtlpMetrics" };
+
+const spanCount = (
+  batch: ReadonlyArray<{
+    readonly scopeSpans: ReadonlyArray<{ readonly spans: ReadonlyArray<unknown> }>;
+  }>,
+) => batch.flatMap(({ scopeSpans }) => scopeSpans.flatMap(({ spans }) => spans)).length;
+
+const logCount = (
+  batch: ReadonlyArray<{
+    readonly scopeLogs: ReadonlyArray<{ readonly logRecords?: ReadonlyArray<unknown> | undefined }>;
+  }>,
+) => batch.flatMap(({ scopeLogs }) => scopeLogs.flatMap((s) => s.logRecords ?? [])).length;
+
 const measured = (batch: ResourceMetrics) =>
   batch.scopeMetrics.some((scope) => scope.metrics.length > 0);
 
@@ -78,6 +108,10 @@ export const isolateTelemetry = (
 ) =>
   Effect.gen(function* () {
     const pending: Pending = { traces: [], logs: [], metrics: [] };
+    const apps: Array<AppBatch> = [];
+    let appBytes = 0;
+    let appSends: Array<{ readonly at: number; readonly size: number }> = [];
+    const lost: Array<Lost> = [];
     const clock = yield* Clock.Clock;
     let dirty = false;
     let armed: { readonly at: number } | undefined;
@@ -105,6 +139,19 @@ export const isolateTelemetry = (
     const isolate = yield* Layer.buildWithScope(
       Layer.mergeAll(
         Layer.succeed(CurrentTelemetryConfig, config),
+        Layer.succeed(AppTelemetryBuffer, (batch) => {
+          const size = batchSize(batch.batch);
+          if (size === 0) return true;
+          const now = clock.currentTimeMillisUnsafe();
+          // external: Cloudflare can end the event that started a send before the send settles.
+          appSends = appSends.filter(({ at }) => now - at < Duration.toMillis(appSendWait));
+          const sending = appSends.reduce((total, send) => total + send.size, 0);
+          if (appBytes + sending + size > appBufferBytes) return false;
+          appBytes += size;
+          apps.push(batch);
+          onBuffered();
+          return true;
+        }),
         config.traces === undefined
           ? Layer.empty
           : spanAttributes(config.clock, true, onBuffered).pipe(
@@ -143,42 +190,96 @@ export const isolateTelemetry = (
       ),
       retryTelemetryExport,
     );
-    const post = (label: string, target: TelemetryTarget, body: HttpBody.HttpBody) =>
-      client
-        .execute(
-          HttpClientRequest.post(target.url).pipe(
-            HttpClientRequest.setHeaders({
-              ...(target.headers === undefined ? {} : Redacted.value(target.headers)),
-              "user-agent": `effect-opentelemetry-${label}/0.0.0`,
+    const post = (
+      signal: "traces" | "logs" | "metrics",
+      records: number,
+      body: () => HttpBody.HttpBody,
+    ) => {
+      const target = config[signal];
+      return target === undefined || records === 0
+        ? Effect.void
+        : client
+            .execute(
+              HttpClientRequest.post(target.url).pipe(
+                HttpClientRequest.setHeaders({
+                  ...(target.headers === undefined ? {} : Redacted.value(target.headers)),
+                  "user-agent": `effect-opentelemetry-${exporterNames[signal]}/0.0.0`,
+                }),
+                HttpClientRequest.setBody(body()),
+              ),
+            )
+            .pipe(
+              Effect.catch(() => Effect.sync(() => lost.push({ signal, records }))),
+              Effect.asVoid,
+            );
+    };
+
+    const reportLost = Effect.suspend(() =>
+      Effect.forEach(
+        lost.splice(0),
+        ({ signal, records }) =>
+          signal === "app"
+            ? recordExportFailure("app", "relay", records)
+            : recordExportFailure(`/${signal}`, "transport", records),
+        { discard: true },
+      ),
+    ).pipe(Effect.provide(isolate));
+
+    const appRecords = <A, E>(
+      batches: ReadonlyArray<AppBatch>,
+      records: (batch: AppBatch, config: TelemetryConfig) => Effect.Effect<A, E>,
+    ) =>
+      Effect.forEach(batches, (batch) =>
+        records(batch, config).pipe(
+          Effect.map((resource): Array<A> => [resource]),
+          Effect.catch(() =>
+            Effect.sync((): Array<A> => {
+              lost.push({ signal: "app", records: 0 });
+              return [];
             }),
-            HttpClientRequest.setBody(body),
           ),
-        )
-        .pipe(Effect.ignore);
+        ),
+      ).pipe(Effect.map((all) => all.flat()));
 
     const flush = Effect.uninterruptible(
       Effect.gen(function* () {
         counted.flushes += 1;
+        yield* reportLost;
         dirty = false;
         yield* flusher.flush;
         const traces = withoutIdleSpans(pending.traces.splice(0));
         const logs = pending.logs.splice(0);
         const metrics = pending.metrics.splice(0).filter(measured);
+        const batches = apps.splice(0);
+        const send = { at: clock.currentTimeMillisUnsafe(), size: appBytes };
+        appBytes = 0;
+        if (send.size > 0) appSends.push(send);
         yield* Effect.all(
           [
-            config.traces === undefined || traces.length === 0
-              ? Effect.void
-              : post("OtlpTracer", config.traces, json.traces({ resourceSpans: traces })),
-            config.logs === undefined || logs.length === 0
-              ? Effect.void
-              : post("OtlpLogger", config.logs, json.logs({ resourceLogs: logs })),
-            config.metrics === undefined || metrics.length === 0
-              ? Effect.void
-              : post(
-                  "OtlpMetrics",
-                  config.metrics,
-                  metricsEncoding.metrics({ resourceMetrics: metrics }),
+            post("traces", spanCount(traces), () => json.traces({ resourceSpans: traces })),
+            post("logs", logCount(logs), () => json.logs({ resourceLogs: logs })),
+            post("metrics", metrics.length, () =>
+              metricsEncoding.metrics({ resourceMetrics: metrics }),
+            ),
+            Effect.all(
+              [
+                Effect.flatMap(appRecords(batches, appResourceSpans), (resourceSpans) =>
+                  post("traces", spanCount(resourceSpans), () =>
+                    HttpBody.jsonUnsafe({ resourceSpans }),
+                  ),
                 ),
+                Effect.flatMap(appRecords(batches, appResourceLogs), (resourceLogs) =>
+                  post("logs", logCount(resourceLogs), () => HttpBody.jsonUnsafe({ resourceLogs })),
+                ),
+              ],
+              { concurrency: "unbounded", discard: true },
+            ).pipe(
+              Effect.ensuring(
+                Effect.sync(() => {
+                  appSends = appSends.filter((other) => other !== send);
+                }),
+              ),
+            ),
           ],
           { concurrency: "unbounded", discard: true },
         );

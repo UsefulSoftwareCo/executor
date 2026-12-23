@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/declarations.ts b/packages/sdk/src/implementation/declarations.ts
+--- a/packages/sdk/src/implementation/declarations.ts
++++ b/packages/sdk/src/implementation/declarations.ts
+@@ -87,7 +87,7 @@
+           if (entry.kind === "value" && typeof entry.value === "object" && entry.value !== null)
+             large.set(key, { ...entry, readAt: now, value: new WeakRef(entry.value) });
+           for (const oldest of large.keys()) {
+-            if (large.size <= largeEntries) break;
++            if (large.size > 0) break;
+             large.delete(oldest);
+           }
+           return;

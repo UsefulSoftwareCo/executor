@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the step to calls recorded without a tool name is missing, an app whose latest calls have none is left out or named as in an older call."
+}
