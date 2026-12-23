@@ -99,8 +99,17 @@ tests(declarations, {
       expect(movedRun.status).toBe(200);
       expect(yield* movedRun.json).toMatchObject({ id: movedToApp.id, actor: null });
 
-      const member = yield* (yield* host.member).http();
-      const refused = yield* member.execute(run("shared"));
+      const access = yield* api.resourceAccess.app({ params });
+      yield* api.resourceAccess.shareApp({
+        params,
+        payload: { audience: { kind: "everyone" }, revision: access.revision },
+      });
+      const member = yield* host.member;
+      expect(yield* (yield* member.api(HostedApi)).resourceAccess.app({ params })).toMatchObject({
+        canUse: true,
+        canManage: false,
+      });
+      const refused = yield* (yield* member.http()).execute(run("shared"));
       expect(refused.status).toBe(403);
     }),
 });
