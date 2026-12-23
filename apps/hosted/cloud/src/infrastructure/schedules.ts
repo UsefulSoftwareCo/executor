@@ -3,14 +3,19 @@ import { dispatchBackground } from "../implementation/background-dispatch.ts";
 import { makeScheduleDispatch } from "../implementation/schedule-dispatch.ts";
 import { cloudSentry } from "../implementation/error-reporting.ts";
 import { cloudAnalytics, recordBackgroundUsage } from "../implementation/product-analytics.ts";
-import { ScheduleObservation } from "@executor-js/sdk/scheduling";
+import { ScheduleObservation, type ScheduledWork } from "@executor-js/sdk/scheduling";
 import { previewActivity } from "./preview-activity.ts";
 import { previewLifetime } from "./test-stage-expiry.ts";
 import { EventCleanup } from "./event-cleanup.ts";
 import { WebhookSourceHost } from "@executor-js/sdk/core";
 import {
+  cloudRunLease,
+  coordinatorCallMilliseconds,
   cloudScheduleConcurrency,
   heldAlarmMilliseconds,
+  repeatedHandOffMilliseconds,
+  replacedWithinMilliseconds,
+  runHolderAwakeMilliseconds,
   scheduleRecoveryMilliseconds,
 } from "../contracts/schedules.ts";
 import * as Cloudflare from "alchemy/Cloudflare";
@@ -29,7 +34,11 @@ import { cloudObjectDatabase, ObjectDatabase } from "./object-database.ts";
 
 const coordinatorName = "coordinator";
 
+const cloudRunner = "cloud";
+
 const retiredName = "executor";
+
+const runHolderName = (work: ScheduledWork) => `run:${"run" in work ? work.run : work.schedule}`;
 
 const handoverKey = "handover";
 
@@ -43,6 +52,27 @@ interface WakeAlarm {
 
 type WakeSource = "change" | "job";
 
+const observeRuns = Effect.provideService(ScheduleObservation, {
+  completed: (run) =>
+    recordBackgroundUsage("schedule_run_completed", run.owner, {
+      run_id: run.id,
+      schedule_id: run.scheduleId,
+      app_id: run.app,
+      status: run.status,
+      outcome:
+        run.status === "succeeded"
+          ? "success"
+          : run.status === "cancelled"
+            ? "cancelled"
+            : "failure",
+      ok: run.status === "succeeded",
+      duration_ms:
+        run.finishedAt === null
+          ? 0
+          : Math.max(0, run.finishedAt.getTime() - run.startedAt.getTime()),
+    }),
+});
+
 const makePlacedScheduleCoordinator = Effect.gen(function* () {
   const analytics = yield* cloudAnalytics;
   const report = yield* cloudSentry;
@@ -55,7 +85,6 @@ const makePlacedScheduleCoordinator = Effect.gen(function* () {
     const state = yield* Cloudflare.DurableObjectState;
     const lifetime = yield* previewLifetime;
     const database = yield* objectDatabase("schedules", Duration.zero);
-    const pool = yield* Semaphore.make(cloudScheduleConcurrency);
     const lifecycle = yield* Semaphore.make(1);
     const alarms = yield* Semaphore.make(1);
     const restoring = yield* Semaphore.make(1);
@@ -64,7 +93,14 @@ const makePlacedScheduleCoordinator = Effect.gen(function* () {
       environment.COLO_LOOKUP === false
         ? Effect.succeed("development")
         : yield* Effect.cached(lookupColo);
+    const handOff = (work: ScheduledWork) =>
+      Effect.suspend(() => retired.getByName(runHolderName(work)).hold(work)).pipe(
+        Effect.timeout(coordinatorCallMilliseconds),
+        Effect.catch(() => Effect.logError("Scheduled run was not handed off")),
+        Effect.provide(RuntimeContext.phantom),
+      );
     let initialized = false;
+    let recoverAgainAt: number | undefined;
     let heartbeat = false;
     let alarmEvents = 0;
     const provide = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
@@ -165,7 +201,7 @@ const makePlacedScheduleCoordinator = Effect.gen(function* () {
           Effect.gen(function* () {
             const executor = yield* Effect.flatten(HostedExecutor);
             const authorize = yield* ScheduledAuthority;
-            yield* Effect.annotateCurrentSpan("executor.schedule.runner", "cloud");
+            yield* Effect.annotateCurrentSpan("executor.schedule.runner", cloudRunner);
             yield* Effect.all(
               [
                 colo.pipe(
@@ -173,10 +209,23 @@ const makePlacedScheduleCoordinator = Effect.gen(function* () {
                 ),
                 lifecycle.withPermits(1)(
                   Effect.gen(function* () {
-                    if (initialized) return;
-                    yield* restore;
-                    yield* executor.scheduler.recover("cloud");
-                    initialized = true;
+                    const now = yield* Clock.currentTimeMillis;
+                    if (!initialized) {
+                      yield* restore;
+                      yield* executor.scheduler.recover(cloudRunner, cloudRunLease);
+                      initialized = true;
+                      recoverAgainAt = now + replacedWithinMilliseconds;
+                      return;
+                    }
+                    const again = recoverAgainAt !== undefined && now >= recoverAgainAt;
+                    const ended = yield* (
+                      again
+                        ? executor.scheduler.recover(cloudRunner, cloudRunLease)
+                        : executor.scheduler.endExpired(cloudRunner)
+                    ).pipe(Effect.timeout(coordinatorCallMilliseconds), Effect.exit);
+                    if (Exit.isFailure(ended))
+                      return yield* Effect.logError("Stopped scheduled runs were not checked");
+                    if (again) recoverAgainAt = now + replacedWithinMilliseconds;
                   }),
                 ),
               ],
@@ -185,11 +234,11 @@ const makePlacedScheduleCoordinator = Effect.gen(function* () {
             yield* dispatch.run(
               executor[WebhookSourceHost].tick(defaultScheduleWorkerOptions.concurrency),
               executor.scheduler.tick({
-                runner: "cloud",
+                runner: cloudRunner,
                 maxCandidates: cloudScheduleConcurrency,
+                maxRunning: cloudScheduleConcurrency,
                 authorize,
-                execute: (operation) =>
-                  pool.withPermitsIfAvailable(1)(operation).pipe(Effect.asVoid),
+                execute: (_operation, work) => handOff(work),
               }),
             );
             yield* executor.events.deliver({ maxDeliveries: 64 }).pipe(
@@ -198,28 +247,7 @@ const makePlacedScheduleCoordinator = Effect.gen(function* () {
             );
             yield* arm;
           }),
-        ).pipe(
-          Effect.provideService(ScheduleObservation, {
-            completed: (run) =>
-              recordBackgroundUsage("schedule_run_completed", run.owner, {
-                run_id: run.id,
-                schedule_id: run.scheduleId,
-                app_id: run.app,
-                status: run.status,
-                outcome:
-                  run.status === "succeeded"
-                    ? "success"
-                    : run.status === "cancelled"
-                      ? "cancelled"
-                      : "failure",
-                ok: run.status === "succeeded",
-                duration_ms:
-                  run.finishedAt === null
-                    ? 0
-                    : Math.max(0, run.finishedAt.getTime() - run.startedAt.getTime()),
-              }),
-          }),
-        ),
+        ).pipe(observeRuns),
       ),
     ).pipe(
       lifetime.background,
@@ -323,9 +351,29 @@ const makeRetiredScheduleCoordinator = Effect.gen(function* () {
     const forward = Effect.scoped(report(jobs.request("schedule-wake"))).pipe(
       Effect.catch(() => Effect.logError("Retired coordinator forward failed")),
     );
+    let heldSince: number | undefined;
     const retired = (wake: "wake" | "alarm") =>
       Effect.withSpan("schedule.retired", { attributes: { "executor.schedule.wake": wake } });
     return {
+      hold: (work: ScheduledWork) =>
+        Effect.gen(function* () {
+          const now = yield* Clock.currentTimeMillis;
+          if (heldSince !== undefined && now - heldSince < repeatedHandOffMilliseconds) return;
+          heldSince = now;
+          yield* state.waitUntil(
+            jobs.requestScheduledRun(work).pipe(
+              Effect.catch((error) =>
+                Effect.logError("Scheduled run request failed", { status: error.status }),
+              ),
+              Effect.ensuring(
+                Effect.sync(() => {
+                  if (heldSince === now) heldSince = undefined;
+                }),
+              ),
+            ),
+          );
+        }),
+      stayAwake: () => Effect.void,
       retire: () => keep.pipe(Effect.withSpan("schedule.retire")),
       wake: () => keep.pipe(Effect.andThen(forward), retired("wake")),
       alarm: () =>
@@ -359,6 +407,7 @@ export const PlacedScheduleCoordinatorLive = PlacedScheduleCoordinator.make(
 
 export const cloudSchedules = Effect.gen(function* () {
   const coordinator = yield* PlacedScheduleCoordinator;
+  const holders = yield* ScheduleCoordinator;
   const report = yield* cloudSentry;
   const lifetime = yield* previewLifetime;
   const cleanup = yield* EventCleanup;
@@ -378,6 +427,14 @@ export const cloudSchedules = Effect.gen(function* () {
       Effect.withSpan("schedule.wake", { attributes: { "executor.schedule.wake": source } }),
       Effect.provide(RuntimeContext.phantom),
     );
+  const keepHolderAwake = (work: ScheduledWork) =>
+    Effect.suspend(() => holders.getByName(runHolderName(work)).stayAwake()).pipe(
+      Effect.timeout(coordinatorCallMilliseconds),
+      Effect.catch(() => Effect.logWarning("Scheduled run holder was not reached")),
+      Effect.provide(RuntimeContext.phantom),
+      Effect.delay(runHolderAwakeMilliseconds),
+      Effect.forever,
+    );
   const change = wake("change").pipe(
     Effect.catch(() => Effect.logError("Schedule coordinator wake failed")),
   );
@@ -392,6 +449,21 @@ export const cloudSchedules = Effect.gen(function* () {
   return {
     layer: Layer.succeed(ScheduleWakeup, afterResponse),
     immediateLayer: Layer.succeed(ScheduleWakeup, change),
+    run: (work: ScheduledWork) =>
+      Effect.gen(function* () {
+        const executor = yield* Effect.flatten(HostedExecutor);
+        const authorize = yield* ScheduledAuthority;
+        yield* Effect.raceFirst(
+          executor.scheduler.run({
+            runner: cloudRunner,
+            authorize,
+            lease: cloudRunLease,
+            maxRunning: cloudScheduleConcurrency,
+            work,
+          }),
+          keepHolderAwake(work),
+        ).pipe(Effect.ensuring(change));
+      }).pipe(observeRuns, report, Effect.scoped, lifetime.background),
     wake: wake("job").pipe(lifetime.background),
   };
 });

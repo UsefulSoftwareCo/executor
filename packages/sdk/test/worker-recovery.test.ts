@@ -114,7 +114,9 @@ tests(declarations, {
         {
           scheduler: {
             tick: () => Effect.void,
+            run: () => Effect.void,
             recover: () => Effect.void,
+            endExpired: () => Effect.void,
             nextWake: Effect.succeed(null),
           },
           [WebhookSourceHost]: { tick: () => pass },

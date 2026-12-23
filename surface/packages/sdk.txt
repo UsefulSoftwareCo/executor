@@ -6466,6 +6466,9 @@
 @executor-js/sdk  RowFields  declared in packages/fumadb-effect/src/contracts/schema/table.ts, not exported
 @executor-js/sdk  RowFields  type: RowFields<Columns>
 @executor-js/sdk  RowFields type parameters: <Columns extends Record<string, AnyColumn>>
+@executor-js/sdk  RunLease  interface
+@executor-js/sdk  RunLease.milliseconds: number
+@executor-js/sdk  RunLease.renewMilliseconds: number
 @executor-js/sdk  Runtime  interface
 @executor-js/sdk  Runtime type parameters: <Requirements = never>
 @executor-js/sdk  Runtime.asset?: (input: {1}) => Effect<RuntimePublicFile | undefined | {2}, RuntimeBuildUnavailable, Requirements> | undefined
@@ -6896,13 +6899,16 @@
 @executor-js/sdk  ScheduleConflict  type: (typeof ScheduleConflict)["Type"]
 @executor-js/sdk  ScheduleConflict  value: Class<ScheduleConflict, ErrorFields@packages/utils/src/api-error.ts<"ScheduleConflict", {}>, ApiError>
 @executor-js/sdk  ScheduleDispatcher  interface
+@executor-js/sdk  ScheduleDispatcher.endExpired: (runner: string) => Effect<void, StorageError, never>
 @executor-js/sdk  ScheduleDispatcher.nextWake: Effect<Date | null, StorageError, never>
-@executor-js/sdk  ScheduleDispatcher.recover: (runner: string) => Effect<void, StorageError, never>
-@executor-js/sdk  ScheduleDispatcher.tick: (options: {1}) => Effect<void, StorageError, never>
-@executor-js/sdk  ScheduleDispatcher.tick{1}.authorize: (target: ScheduleAuthority) => Effect<void, Error, never>
-@executor-js/sdk  ScheduleDispatcher.tick{1}.execute: (operation: Effect<void, StorageError, never>) => Effect<void, StorageError, never>
+@executor-js/sdk  ScheduleDispatcher.recover: (runner: string, lease?: RunLease | undefined) => Effect<void, StorageError, never>
+@executor-js/sdk  ScheduleDispatcher.run: (options: ScheduledRunOptions & {1}) => Effect<void, StorageError, never>
+@executor-js/sdk  ScheduleDispatcher.run{1}.maxRunning?: number | undefined
+@executor-js/sdk  ScheduleDispatcher.run{1}.work: ScheduledWork
+@executor-js/sdk  ScheduleDispatcher.tick: (options: ScheduledRunOptions & {1}) => Effect<void, StorageError, never>
+@executor-js/sdk  ScheduleDispatcher.tick{1}.execute: (operation: Effect<void, StorageError, never>, work: ScheduledWork) => Effect<void, StorageError, never>
 @executor-js/sdk  ScheduleDispatcher.tick{1}.maxCandidates: number
-@executor-js/sdk  ScheduleDispatcher.tick{1}.runner: string
+@executor-js/sdk  ScheduleDispatcher.tick{1}.maxRunning?: number | undefined
 @executor-js/sdk  ScheduleErrors  const
 @executor-js/sdk  ScheduleErrors  value: readonly [typeof StorageError, typeof RequestInvalid, typeof ScheduleNotFound, typeof ScheduleConflict, typeof ScheduleInvalid, typeof AppNotFound, typeof AppNotDeployed, typeof AccountRequired, typeof AccountChoiceUnsupported, typeof AccountSelectionInvalid, typeof AccountNotFound, typeof VersionNotFound, typeof OAuthReconnectRequired, typeof OAuthRenewalFailed, typeof CredentialsError, typeof AppEvaluationFailed, typeof AppProviderFailed]
 @executor-js/sdk  ScheduleId  const, type
@@ -7020,6 +7026,10 @@
 @executor-js/sdk  ScheduledRunId  const, type
 @executor-js/sdk  ScheduledRunId  type: (typeof ScheduledRunId)["Type"]
 @executor-js/sdk  ScheduledRunId  value: brand<NonEmptyString, "ScheduledRunId">
+@executor-js/sdk  ScheduledRunOptions  interface
+@executor-js/sdk  ScheduledRunOptions.authorize: (target: ScheduleAuthority) => Effect<void, Error, never>
+@executor-js/sdk  ScheduledRunOptions.lease?: RunLease | undefined
+@executor-js/sdk  ScheduledRunOptions.runner: string
 @executor-js/sdk  ScheduledRunStatus  const
 @executor-js/sdk  ScheduledRunStatus  value: Literals<readonly ["running", "awaiting-approval", "ready", "succeeded", "failed", "denied", "cancelled", "expired", "interrupted"]>
 @executor-js/sdk  ScheduledRunsQuery  const
@@ -7028,6 +7038,11 @@
 @executor-js/sdk  ScheduledRunsQuery  value{1}.cursor: optional<brand<NonEmptyString, "Cursor">>
 @executor-js/sdk  ScheduledRunsQuery  value{1}.limit: optional<NumberFromString>
 @executor-js/sdk  ScheduledRunsQuery  value{1}.pending: optional<Boolean>
+@executor-js/sdk  ScheduledWork  const, type
+@executor-js/sdk  ScheduledWork  type: (typeof ScheduledWork)["Type"]
+@executor-js/sdk  ScheduledWork  value: Union<readonly [Struct<{1}>, Struct<{2}>]>
+@executor-js/sdk  ScheduledWork  value{1}.schedule: brand<NonEmptyString, "ScheduleId">
+@executor-js/sdk  ScheduledWork  value{2}.run: brand<NonEmptyString, "ScheduledRunId">
 @executor-js/sdk  SchedulesGroup  const
 @executor-js/sdk  SchedulesGroup  value: HttpApiGroup<"schedules", {1}, false>
 @executor-js/sdk  SchedulesGroup  value{1}|"answer": HttpApiEndpoint<"answer", "POST", "/v1/scheduled-runs/:run/approval", toCodecStringTree<Struct<{1}>>, never, toCodecJson<Struct<{2}>>, never, toCodecJson<typeof ScheduledRun>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof RequestInvalid | typeof ScheduleConflict | typeof ScheduleInvalid | typeof ScheduleNotFound | typeof StorageError | typeof VersionNotFound>, never, never>

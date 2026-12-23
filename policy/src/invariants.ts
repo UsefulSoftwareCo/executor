@@ -612,6 +612,22 @@ export const invariants = {
       "fumadb-effect/pglite",
     ],
   },
+  "scheduled-run-outlives-its-coordinator": {
+    file: "packages/sdk/test/scheduled-run-leases.test.ts",
+    rule: "A run executing under a lease stays running, and is never executed twice, however often a new coordinator recovers its runner. The executor renews the lease, and the next wake is no later than its end. A run whose executor stops renewing ends once the lease has passed: as RunnerStoppedBeforeStart and due again once if its tool was not called, otherwise as RunnerStopped and never repeated.",
+    whyNoSurface:
+      "A request cannot replace the coordinator or kill the Worker request executing a run at a chosen point. The test holds an executor at each point.",
+    imports: [
+      "../src/contracts/app-slug.ts",
+      "../src/contracts/schedules.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/database.ts",
+      "../src/implementation/host-crypto.ts",
+      "../src/implementation/schedules.ts",
+      "../src/implementation/storage.ts",
+      "fumadb-effect/pglite",
+    ],
+  },
   "scheduled-run-pages-make-the-whole-history": {
     file: "packages/sdk/test/scheduled-run-pages.test.ts",
     rule: "Scheduled runs are listed newest first, one page at a time. Following `older` from page to page lists every run of the owner and apps asked for exactly once, and nothing of another owner or app. Only the last run of a page with more after it has `older`. Runs waiting for approval are listed in full. A cursor Executor did not issue, or a page size or cursor on that full list, is refused.",
