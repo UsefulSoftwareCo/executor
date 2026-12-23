@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/json-copy.ts b/packages/sdk/src/implementation/json-copy.ts
+index a9fe5ffa56..566afbfe83 100644
+--- a/packages/sdk/src/implementation/json-copy.ts
++++ b/packages/sdk/src/implementation/json-copy.ts
+@@ -6,7 +6,7 @@ const notPlain = Symbol("notPlain");
+ const copyPlain = (value: unknown, depth: number): Json | typeof notPlain => {
+   if (value === null || typeof value === "string" || typeof value === "boolean") return value;
+   if (typeof value === "number")
+-    return Number.isFinite(value) && !Object.is(value, -0) ? value : notPlain;
++    return value;
+   if (typeof value !== "object" || depth === maxDepth) return notPlain;
+   if (typeof (value as { readonly toJSON?: unknown }).toJSON === "function") return notPlain;
+   if (Array.isArray(value)) {

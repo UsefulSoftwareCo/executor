@@ -1,4 +1,5 @@
 import { ProviderError } from "apps/contracts";
+import { copyJson } from "./json-copy.ts";
 import { appProviderFailure } from "./provider-error.ts";
 import { invocationAccount } from "./provider.ts";
 import type { FirstPartyOAuthClient } from "../contracts/oauth.ts";
@@ -1256,7 +1257,7 @@ export const makeTools = (
       Effect.map(toListing(state)),
     );
   const readOf = (state: InvocationSnapshot, name: ToolName, kind: ToolKind | undefined) =>
-    kind === "query"
+    kind !== "mutation"
       ? listings.kept(state).pipe(
           Effect.orElseSucceed(() => Effect.succeed<ToolListing | undefined>(undefined)),
           Effect.flatMap((kept) =>
@@ -1279,7 +1280,7 @@ export const makeTools = (
         )
       : Effect.succeed(Effect.succeed(false));
   const declaredReadOf = (state: InvocationSnapshot, name: ToolName, kind: ToolKind | undefined) =>
-    kind === "query"
+    kind !== "mutation"
       ? listings.kept(state).pipe(
           Effect.orElseSucceed(() => Effect.succeed<ToolListing | undefined>(undefined)),
           Effect.flatMap((kept) =>
@@ -1454,9 +1455,9 @@ export const makeTools = (
         );
         const args = yield* Effect.try({
           try: () => {
-            const raw = JSON.stringify(parsed.input === undefined ? {} : parsed.input);
-            if (raw === undefined) throw new Error("non-json");
-            return JSON.parse(raw) as Json;
+            const copy = copyJson(parsed.input === undefined ? {} : parsed.input);
+            if (copy === undefined) throw new Error("non-json");
+            return copy;
           },
           catch: () => new RequestInvalid(),
         });

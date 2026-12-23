@@ -21,7 +21,6 @@ import {
 } from "../implementation/mcp-forward.ts";
 import {
   mcpMethodHeader,
-  mcpRequestAttributes,
   mcpRequestSize,
   mcpToolHeader,
 } from "../implementation/mcp-request-method.ts";
@@ -172,7 +171,7 @@ export const cloudMcp = Effect.gen(function* () {
         let method: string | undefined;
         let tool: string | undefined;
         if (carries === "json-rpc" && request.method === "POST") {
-          const attributes = mcpRequestAttributes(body.message);
+          const attributes = body.attributes;
           method = attributes["rpc.method"];
           tool = attributes["executor.mcp.tool"];
           yield* Effect.annotateCurrentSpan({ ...attributes, ...mcpRequestSize(body.text) });
@@ -202,7 +201,7 @@ export const cloudMcp = Effect.gen(function* () {
           if (organization !== undefined)
             yield* Effect.annotateCurrentSpan("executor.organization.id", organization);
           return HttpServerResponse.removeHeader(response, sessionOrganizationHeader);
-        }).pipe(Effect.flatMap(observeMcpStream("gateway")), answerMemoryLimit(body.message));
+        }).pipe(Effect.flatMap(observeMcpStream("gateway")), answerMemoryLimit(body.requests));
       }).pipe(Effect.withSpan("mcp.session.forward")),
     );
   const forward =

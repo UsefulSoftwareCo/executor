@@ -1521,8 +1521,23 @@
 @executor-js/sdk  DeclarationCache.get{1}|2{1}.kind: "json"
 @executor-js/sdk  DeclarationCache.outdated: (app: string, at: number) => boolean
 @executor-js/sdk  DeclarationCache.pending: (key: string) => PendingLoad | undefined
+@executor-js/sdk  DeclarationCache.recalls: Map<string, Handoff<undefined | {1}>>
+@executor-js/sdk  DeclarationCache.recalls{1}.value: {1}
+@executor-js/sdk  DeclarationCache.recalls{1}.value{1} | undefined
+@executor-js/sdk  DeclarationCache.recalls{1}.value{1}|1: {1}
+@executor-js/sdk  DeclarationCache.recalls{1}.value{1}|1{1}.app: string
+@executor-js/sdk  DeclarationCache.recalls{1}.value{1}|1{1}.at: number
+@executor-js/sdk  DeclarationCache.recalls{1}.value{1}|1{1}.bytes: number
+@executor-js/sdk  DeclarationCache.recalls{1}.value{1}|1{1}.kind: "value"
+@executor-js/sdk  DeclarationCache.recalls{1}.value{1}|1{1}.value: unknown
+@executor-js/sdk  DeclarationCache.recalls{1}.value{1}|2: {1}
+@executor-js/sdk  DeclarationCache.recalls{1}.value{1}|2{1}.app: string
+@executor-js/sdk  DeclarationCache.recalls{1}.value{1}|2{1}.at: number
+@executor-js/sdk  DeclarationCache.recalls{1}.value{1}|2{1}.json: string
+@executor-js/sdk  DeclarationCache.recalls{1}.value{1}|2{1}.kind: "json"
 @executor-js/sdk  DeclarationCache.renewed: () => void
 @executor-js/sdk  DeclarationCache.renewing: () => boolean
+@executor-js/sdk  DeclarationCache.retains: (json: string) => boolean
 @executor-js/sdk  DeclarationCache.set: (key: string, entry: KeptEntry) => Effect<void, never, never>
 @executor-js/sdk  DeclarationCache.shared: (key: string, at: number) => unknown
 @executor-js/sdk  DeclarationCache.usage: () => {1}
@@ -8603,6 +8618,8 @@
 @executor-js/sdk  describedAccounts  value{1}.provider: Column<brand<String, "prv">, false>
 @executor-js/sdk  durableHeadStartMillis  const
 @executor-js/sdk  durableHeadStartMillis  value: 100
+@executor-js/sdk  durablePatienceMillis  const
+@executor-js/sdk  durablePatienceMillis  value: 400
 @executor-js/sdk  encodeBase64  const
 @executor-js/sdk  encodeBase64  signature: (bytes: Uint8Array<ArrayBufferLike>) => string
 @executor-js/sdk  entry packages/sdk/src/index.ts

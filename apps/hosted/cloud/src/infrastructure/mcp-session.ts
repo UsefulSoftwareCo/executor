@@ -37,7 +37,11 @@ import {
 import { isolateTelemetryFlushes } from "@executor-js/telemetry/isolate";
 import { makeAnswer } from "../implementation/mcp-session-timing.ts";
 import { makeMcpFirstUse } from "../implementation/mcp-first-use.ts";
-import { observeMcpStream } from "../implementation/mcp-stream-observability.ts";
+import { mcpOpenStreams } from "../implementation/mcp-request-method.ts";
+import {
+  observeMcpStream,
+  openSessionStreams,
+} from "../implementation/mcp-stream-observability.ts";
 import { cloudAnalytics } from "../implementation/product-analytics.ts";
 import type { cloudServingProduct } from "./serving-product.ts";
 import { isolateDeclarations } from "./isolate-memory.ts";
@@ -109,6 +113,7 @@ export const makeMcpSession = Effect.fn(function* ({
         "executor.mcp.isolate.kept_entries": kept.entries,
         "executor.mcp.isolate.kept_bytes": kept.bytes,
         "executor.telemetry.isolate.flushes": isolateTelemetryFlushes(),
+        ...mcpOpenStreams(openSessionStreams()),
       };
     });
     const callState = new Map<string, CallState>();

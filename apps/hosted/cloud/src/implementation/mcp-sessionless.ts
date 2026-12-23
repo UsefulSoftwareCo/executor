@@ -4,28 +4,10 @@ import {
   callerSpanAttributes,
   mcpAccessRefusal,
 } from "@executor-js/hosted-server";
-import { Effect, Option, Schema } from "effect";
-import { McpSchema } from "effect/ai";
+import { Effect } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { McpRequestBody } from "./mcp-forward.ts";
-import { mcpRequestAttributes } from "./mcp-request-method.ts";
-
-const rootsChanged = Schema.is(
-  Schema.Struct({
-    jsonrpc: Schema.Literal("2.0"),
-    method: Schema.Literal("notifications/roots/list_changed"),
-    id: Schema.optional(Schema.Never),
-    params: Schema.optional(
-      Schema.Struct({
-        _meta: Schema.optional(
-          Schema.Struct({
-            "io.modelcontextprotocol/protocolVersion": Schema.optional(Schema.Never),
-          }),
-        ),
-      }),
-    ),
-  }),
-);
+import { rootsRefusal } from "./mcp-roots-changed.ts";
 
 const mediaTypes = (header: string | undefined) =>
   (header ?? "")
@@ -45,19 +27,11 @@ const passesTransportHeaders = (request: HttpServerRequest.HttpServerRequest) =>
 export const missingRootsSession = (
   request: HttpServerRequest.HttpServerRequest,
   body: McpRequestBody,
-) => {
-  const version = request.headers["mcp-protocol-version"];
-  return (
-    request.method === "POST" &&
-    request.headers["mcp-session-id"] === undefined &&
-    passesTransportHeaders(request) &&
-    (version === undefined ||
-      version === "2025-11-25" ||
-      version === "2025-06-18" ||
-      version === "2025-03-26") &&
-    Option.exists(body.message, rootsChanged)
-  );
-};
+) =>
+  request.method === "POST" &&
+  request.headers["mcp-session-id"] === undefined &&
+  passesTransportHeaders(request) &&
+  body.rootsNotice !== undefined;
 
 export const authenticatedSessionlessMcp = <E, R>(
   readBody: Effect.Effect<McpRequestBody, never, HttpServerRequest.HttpServerRequest>,
@@ -67,29 +41,39 @@ export const authenticatedSessionlessMcp = <E, R>(
     Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest;
       const body = yield* readBody;
-      if (
-        !missingRootsSession(request, body) ||
-        (request.headers["mcp-protocol-version"] === "2025-03-26" &&
-          access.grant.target.kind === "mcp" &&
-          access.grant.target.mode === "native") ||
-        mcpAccessRefusal(access, address) !== undefined
-      )
+      const target = access.grant.target;
+      const error =
+        body.rootsNotice !== undefined &&
+        target.kind === "mcp" &&
+        missingRootsSession(request, body) &&
+        mcpAccessRefusal(access, address) === undefined
+          ? rootsRefusal(
+              body.rootsNotice,
+              request.headers["mcp-protocol-version"],
+              request.headers["mcp-method"],
+              target.mode,
+            )
+          : undefined;
+      if (error === undefined) {
+        if (body.attributes["rpc.method"] === "notifications/roots/list_changed")
+          yield* Effect.annotateCurrentSpan(
+            "executor.mcp.roots_forwarded",
+            body.rootsNotice === undefined
+              ? "message"
+              : !passesTransportHeaders(request)
+                ? "headers"
+                : mcpAccessRefusal(access, address) !== undefined || target.kind !== "mcp"
+                  ? "access"
+                  : "metadata",
+          );
         return yield* forward(access);
+      }
 
       yield* Effect.annotateCurrentSpan({
         ...callerSpanAttributes(access.access.organization, access.userId),
-        ...mcpRequestAttributes(body.message),
+        ...body.attributes,
         "executor.mcp.refused": "missing-session",
       });
-      return HttpServerResponse.jsonUnsafe(
-        {
-          jsonrpc: "2.0",
-          id: null,
-          error: new McpSchema.InvalidRequest({
-            message: "MCP-Session-Id header is required; send initialize to start a session",
-          }),
-        },
-        { status: 400 },
-      );
+      return HttpServerResponse.jsonUnsafe({ jsonrpc: "2.0", id: null, error }, { status: 400 });
     }),
   );

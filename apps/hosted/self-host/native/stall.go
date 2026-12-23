@@ -407,7 +407,8 @@ func watchStalls(settings stallSettings, armed <-chan struct{}, ticks <-chan tim
 
 // stopStalled ends a stalled workerd: SIGTERM, then SIGKILL after grace. It returns
 // errWorkerdStalled whatever workerd's exit, so the host exits non-zero.
-func stopStalled(process *os.Process, stopped <-chan error, grace time.Duration) error {
+func stopStalled(public *http.Server, process *os.Process, stopped <-chan error, grace time.Duration) error {
+	stopPublicServer(public)
 	process.Signal(syscall.SIGTERM)
 	select {
 	case <-stopped:

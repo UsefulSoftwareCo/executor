@@ -307,6 +307,27 @@ export const invariants = {
       "No surface shows how a renewal was claimed or can take the relay away. The test does.",
     imports: ["../testing/renewal-relay.ts"],
   },
+  "large-skill-catalog-shared-while-read": {
+    file: "packages/sdk/test/large-skill-catalog.test.ts",
+    rule: "While a skill catalog too large for a Cloud isolate to retain is being read, every overlapping read of the same app, version and account selection uses one stored copy, decoded and hashed once. A reader that leaves early strands nobody, no other app's read shares it, and a caller that edits its answer changes nobody else's.",
+    whyNoSurface:
+      "Each caller receives the same answer whether or not its read shared a copy. Only counts of stored reads and hashes show the duplicates, which end a Cloud isolate when several overlap.",
+    imports: ["../testing/large-skills.ts"],
+  },
+  "mcp-call-keeps-one-input-copy": {
+    file: "packages/mcp/test/call-input-memory.test.ts",
+    rule: "While a tool call runs, an MCP session keeps one copy of the call's input: the decoded one the tool was given. The request's bytes, its text and every other parse of it are released first, so a few calls with inputs of several megabytes fit in a Cloud session's 128 MB.",
+    whyNoSurface:
+      "How much memory a running call holds is not visible to a client until the session's isolate runs out and is reset, which takes several large calls at once and Cloudflare's own limit.",
+    imports: ["../testing/held-input.ts"],
+  },
+  "sdk-tool-input-copy-is-json": {
+    file: "packages/sdk/test/json-copy.test.ts",
+    rule: "A tool receives its own copy of its input, equal to writing the input as JSON and reading it back. Values JSON cannot carry are dropped, converted or refused exactly as JSON.stringify does.",
+    whyNoSurface:
+      "A client's input arrives as JSON, so only a caller in the same process can pass values such as dates, negative zero, cycles or objects with toJSON.",
+    imports: ["../src/implementation/json-copy.ts"],
+  },
   "large-listing-shared-while-in-use": {
     file: "packages/sdk/test/large-listing-sharing.test.ts",
     rule: "A tool listing too large for a Cloud isolate to retain is loaded once while its copy is still in memory, however many pages and readers there are, and remembering it does not keep it there. Another account selection never shares it, and a change to the app's data forgets it. Past the change check window the stored copy is read again: the same one is not decoded twice, a newer one is served, and an older one never replaces it.",
@@ -329,7 +350,7 @@ export const invariants = {
   },
   "cloud-mcp-records-only-large-sizes": {
     file: "apps/hosted/cloud/test/mcp-message-sizes.test.ts",
-    rule: "The Cloud MCP gateway records the length of a request of 64 KB or more as one number, and nothing for a smaller one, so sizes explain memory failures without recording content or adding to every span.",
+    rule: "The Cloud MCP gateway records the length of a request of 64 KB or more as one number, and nothing for a smaller one. A session records how many response streams its isolate holds only from 50. The numbers explain memory failures without recording content or adding to every span.",
     whyNoSurface: "Traces reach only the operator's trace collector.",
     imports: ["../src/implementation/mcp-request-method.ts"],
   },
@@ -2181,7 +2202,7 @@ export const invariants = {
   },
   "cloud-mcp-roots-without-session": {
     file: "apps/hosted/cloud/test/mcp-sessionless.test.ts",
-    rule: "After authentication and grant checks, Cloud refuses repeated roots list changes missing a required session exactly as the MCP transport does without forwarding any to a Durable Object.",
+    rule: "After authentication and grant checks, Cloud refuses a roots list change that names no session exactly as the MCP transport does, for every protocol version and approval mode, without forwarding it to a Durable Object. One the transport might accept, or refuse for a reason the gateway does not know, is forwarded.",
     whyNoSurface:
       "The wire response is identical whether the gateway or the session object refuses the notification. Only a count of object fetches shows whether they can queue behind one another.",
     imports: [

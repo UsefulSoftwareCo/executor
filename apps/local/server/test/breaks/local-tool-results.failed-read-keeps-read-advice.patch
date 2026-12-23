@@ -1,0 +1,21 @@
+diff --git a/packages/sdk/src/implementation/tools.ts b/packages/sdk/src/implementation/tools.ts
+--- a/packages/sdk/src/implementation/tools.ts
++++ b/packages/sdk/src/implementation/tools.ts
+@@ -1257,7 +1257,7 @@ export const makeTools = (
+       Effect.map(toListing(state)),
+     );
+   const readOf = (state: InvocationSnapshot, name: ToolName, kind: ToolKind | undefined) =>
+-    kind !== "mutation"
++    kind === "query"
+       ? listings.kept(state).pipe(
+           Effect.orElseSucceed(() => Effect.succeed<ToolListing | undefined>(undefined)),
+           Effect.flatMap((kept) =>
+@@ -1280,7 +1280,7 @@ export const makeTools = (
+         )
+       : Effect.succeed(Effect.succeed(false));
+   const declaredReadOf = (state: InvocationSnapshot, name: ToolName, kind: ToolKind | undefined) =>
+-    kind !== "mutation"
++    kind === "query"
+       ? listings.kept(state).pipe(
+           Effect.orElseSucceed(() => Effect.succeed<ToolListing | undefined>(undefined)),
+           Effect.flatMap((kept) =>
