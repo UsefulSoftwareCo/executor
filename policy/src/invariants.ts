@@ -314,6 +314,20 @@ export const invariants = {
       "Each caller receives the same answer whether or not its read shared a copy. Only counts of stored reads and hashes show the duplicates, which end a Cloud isolate when several overlap.",
     imports: ["../testing/large-skills.ts"],
   },
+  "mcp-tool-results-fit-the-session": {
+    file: "packages/mcp/test/result-room.test.ts",
+    rule: "A host can bound the memory tool results take in an MCP session. A result over the bound for one, or one that cannot fit beside the results still in memory, is refused whole with its size, what happened and what to do, never cut short. Every other result is returned unchanged, whatever ran before it. The size of a result of 1 MB or more is recorded when it arrives, with nothing it contains.",
+    whyNoSurface:
+      "Reaching the bound takes a result of more than 32 MB, or several large ones at once, and what it prevents is the end of a Cloud session's isolate at Cloudflare's own memory limit.",
+    imports: ["../src/implementation/result-room.ts"],
+  },
+  "mcp-approved-results-fit-the-session": {
+    file: "packages/mcp/test/approved-result.test.ts",
+    rule: "When a host approves a tool call on the caller's behalf, the result that arrives after the approval is held to the same bound as the result of a call that needed none.",
+    whyNoSurface:
+      "Reaching the bound on a real host takes an approved call that returns more than 32 MB. The test lowers the bound.",
+    imports: ["../testing/approved-result.ts"],
+  },
   "mcp-call-keeps-one-input-copy": {
     file: "packages/mcp/test/call-input-memory.test.ts",
     rule: "While a tool call runs, an MCP session keeps one copy of the call's input: the decoded one the tool was given. The request's bytes, its text and every other parse of it are released first, so a few calls with inputs of several megabytes fit in a Cloud session's 128 MB.",

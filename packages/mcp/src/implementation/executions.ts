@@ -62,6 +62,7 @@ import {
 import type { BrowserApprovalView, BrowserApprovalAcknowledgement } from "../contracts/browser.ts";
 import type { McpCallAudience } from "../contracts/mcp-apps.ts";
 import { programScheduler } from "./program-scheduler.ts";
+import { makeResultRoom } from "./result-room.ts";
 import { failureReference, reportFailure } from "./diagnostics.ts";
 import {
   callTools,
@@ -164,6 +165,7 @@ export const makeExecutions = (
       Context.add(Scheduler.Scheduler, scheduler),
     );
     const runs = new Set<Run>();
+    const roomFor = makeResultRoom(limits.results);
     const closing = new Set<Run>();
     const requests = new Map<InteractionId, Pending>();
     const ended = new Map<
@@ -411,7 +413,7 @@ export const makeExecutions = (
         .pipe(
           Effect.flatMap((result) =>
             Match.value(result).pipe(
-              Match.when({ status: "completed" }, (result) => Effect.succeed(result)),
+              Match.when({ status: "completed" }, (result) => Effect.as(roomFor(result), result)),
               Match.when({ status: "denied" }, () => Effect.fail(new ApprovalDenied())),
               Match.when({ status: "cancelled" }, () => Effect.fail(new ApprovalCancelled())),
               Match.when(
@@ -552,6 +554,9 @@ export const makeExecutions = (
                           requestId,
                         )(form, signal),
                     }),
+                    Effect.tap((result) =>
+                      result.status === "completed" ? roomFor(result) : Effect.void,
+                    ),
                     toolCallSpan("mcp.tool.call", {
                       attributes: {
                         "executor.app.id": input.app,
@@ -946,6 +951,9 @@ export const makeExecutions = (
                           requestId,
                         )(form, signal),
                     }),
+                    Effect.tap((result) =>
+                      result.status === "completed" ? roomFor(result) : Effect.void,
+                    ),
                     toolCallSpan("mcp.tool.resume", {
                       attributes: {
                         "executor.app.id": pending.request.invocation.app,

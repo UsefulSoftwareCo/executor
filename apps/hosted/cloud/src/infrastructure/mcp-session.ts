@@ -18,7 +18,7 @@ import {
 } from "@executor-js/hosted-server";
 import { PgPool } from "@effect/sql-pg";
 import { CacheHintBook, makeCacheHintBook } from "@executor-js/sdk/core";
-import { runningPrograms } from "@executor-js/mcp";
+import { defaultMcpLimits, runningPrograms, type ResultLimits } from "@executor-js/mcp";
 import type { RuntimeContext } from "alchemy";
 import * as Cloudflare from "alchemy/Cloudflare";
 import * as PgConnection from "@effect/sql-pg/PgConnection";
@@ -54,6 +54,11 @@ import { mcpInteractionStore } from "./mcp-interaction-store.ts";
 import { mcpSessionStore } from "./mcp-session-store.ts";
 import { mcpAppsHost } from "./product-services.ts";
 
+const sessionResults: ResultLimits = {
+  singleBytes: 32_000_000,
+  memoryBytes: 128_000_000,
+  copiesWhileAnswering: 3,
+};
 const holdMillis = 30_000;
 const accessHintLimit = 256;
 const hintText = new TextEncoder();
@@ -127,7 +132,7 @@ export const makeMcpSession = Effect.fn(function* ({
     const handler = yield* makeHostedMcp(
       mcpAppsHost,
       undefined,
-      undefined,
+      { ...defaultMcpLimits, results: sessionResults },
       mcpSessionStore(state.storage),
       mcpInteractionStore(state.storage.kv, () => clock.currentTimeMillisUnsafe()),
     ).pipe(Effect.provide(HttpServer.layerServices));
