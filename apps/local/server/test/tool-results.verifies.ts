@@ -15,6 +15,16 @@ export default {
         "http local GET /api/framework/release",
       ],
     },
+    "failed-read-keeps-read-advice": {
+      title:
+        "a query that fails, called by its app and tool name, gets the advice for a read, while a failed mutation still warns that it may have changed data",
+      verifies: [
+        "tools.find-and-call/call-failed-read",
+        "http local POST /v1/tools/call",
+        "http local POST /v1/apps/deploy",
+        "http local GET /api/framework/release",
+      ],
+    },
     "undefined-dropped-like-json": {
       title:
         "tool results omit undefined properties and preserve array positions with or without a schema, and a mutation completes exactly once",

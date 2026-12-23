@@ -51,6 +51,9 @@ export default defineApp({}, {
     failedHandler: mutation({ input: object({}) }, async () => {
       throw new Error("InputInvalid");
     }),
+    failedRead: query({ input: object({}) }, async () => {
+      throw new Error("The service refused the request.");
+    }),
     countWrites: query(
       { input: object({}), output: object({ count: number() }) },
       async ({ sql }: QueryContext<{}>) => ({
@@ -165,6 +168,24 @@ tests(declarations, {
       expect(result).toMatchObject({
         structuredContent: {
           execution: { ok: true, value: [rejected, rejected, uncertain, uncertain] },
+        },
+      });
+    }),
+  "failed-read-keeps-read-advice": () =>
+    Effect.gen(function* () {
+      const { call } = yield* deployedApp;
+      const read = yield* call("failedRead");
+      const write = yield* call("failedHandler");
+      expect(read).toMatchObject({
+        status: 502,
+        body: {
+          recovery: { instructions: expect.not.stringContaining("may have changed data") },
+        },
+      });
+      expect(write).toMatchObject({
+        status: 502,
+        body: {
+          recovery: { instructions: expect.stringContaining("may have changed data") },
         },
       });
     }),
