@@ -74,6 +74,7 @@ export const hostedPeopleJourneys: ReadonlyArray<Journey> = [
   hostedAgentApprovals.approveCloud,
   hostedAgentApprovals.declineSelfHost,
   hostedAgentApprovals.declineCloud,
+  hostedAgentApprovals.nativeSelfHost,
   hostedAuthorizeClient.connectCloud,
   hostedAuthorizeClient.cancelCloud,
   hostedAuthorizeClient.cancelSelfHost,

@@ -1539,6 +1539,16 @@ export const invariants = {
       "The clients belong to the harness, not the product. A journey meets a closing connection only when a server's idle timeout and the harness's next request happen to coincide, which no journey can arrange.",
     imports: ["../src/implementation/one-request-server.ts"],
   },
+  "http-recorder-events-pass-as-they-arrive": {
+    file: "lab/test/http-recorder.test.ts",
+    rule: "The recorder the harness puts in front of self-host passes each event of a text/event-stream answer to the client as it arrives, never holding it until the stream ends, so a client can answer an event the server is waiting on; when the client leaves mid-stream, the recorder closes its request to the server, and the exchange is recorded once either way.",
+    whyNoSurface:
+      "The recorder belongs to the harness. A journey that answers a prompt mid-call shows only the first event passing, not every event or what the server sees when a client leaves.",
+    imports: [
+      "../src/implementation/event-stream-server.ts",
+      "../src/implementation/http-recorder.ts",
+    ],
+  },
   "instance-forwarder-admitted-while-it-accepts": {
     file: "lab/test/instance-forwarder.test.ts",
     rule: "The harness's forwarder to an instance outside loopback holds the guard's allowance for the instance's address from the moment it is pointed there until it has stopped accepting: any request that reaches it, however late in the journey's teardown, is forwarded with no egress denial, and once it is closed a request is refused on loopback and never reaches the instance.",
