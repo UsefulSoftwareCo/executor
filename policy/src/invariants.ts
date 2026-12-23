@@ -408,6 +408,13 @@ export const invariants = {
       "How much memory a running program holds is not visible to a client until the session's isolate runs out and is reset, which takes a hundred megabytes of texts and Cloudflare's own limit.",
     imports: ["../testing/kept-excerpts.ts"],
   },
+  "mcp-program-values-stay-near-their-text": {
+    file: "packages/mcp/test/program-values.test.ts",
+    rule: "A program that holds many results made of rows with the same fields, as it was given them or as new objects built from them, takes less than 2.6 times the memory of their JSON text, everything the session keeps for it included.",
+    whyNoSurface:
+      "How much memory a running program holds is not visible to a client until the session's isolate runs out and is reset, which takes Cloudflare's own limit.",
+    imports: ["../testing/program-values.ts"],
+  },
   "mcp-call-keeps-one-input-copy": {
     file: "packages/mcp/test/call-input-memory.test.ts",
     rule: "While a tool call runs, an MCP session keeps one copy of the call's input: the decoded one the tool was given. The request's bytes, its text and every other parse of it are released first, so a few calls with inputs of several megabytes fit in a Cloud session's 128 MB.",

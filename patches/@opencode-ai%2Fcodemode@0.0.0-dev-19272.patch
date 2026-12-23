@@ -763,7 +763,7 @@ index bd1bc70..3ad5894 100644
      private evaluateBlock;
      private createFunction;
 diff --git a/dist/interpreter/runtime.js b/dist/interpreter/runtime.js
-index 8c1b549..3575409 100644
+index 8c1b549..95141b7 100644
 --- a/dist/interpreter/runtime.js
 +++ b/dist/interpreter/runtime.js
 @@ -154,6 +154,8 @@ export class Interpreter {
@@ -995,6 +995,15 @@ index 8c1b549..3575409 100644
      }
      dequeueGeneratorRequest(state) {
          const request = state.pending[state.pendingIndex];
+@@ -1939,7 +1964,7 @@ export class Interpreter {
+         });
+     }
+     evaluateObjectExpression(node) {
+-        const objectValue = Object.create(null);
++        const objectValue = Object.setPrototypeOf({}, null);
+         const properties = getArray(node, "properties");
+         const self = this;
+         return Effect.gen(function* () {
 diff --git a/dist/interpreter/transpile.node.d.ts b/dist/interpreter/transpile.node.d.ts
 index 043fc57..1398797 100644
 --- a/dist/interpreter/transpile.node.d.ts
@@ -1346,7 +1355,7 @@ index 7b04d8e..98c08f7 100644
 +export declare const make: <R>(tools: Tools<R>, maxToolCalls: number | undefined, searchIndex: () => ReadonlyArray<SearchEntry>, hooks?: ToolCallHooks<R>, search?: Search<R>) => ToolRuntime<R>;
  export * as ToolRuntime from "./tool-runtime.js";
 diff --git a/dist/tool-runtime.js b/dist/tool-runtime.js
-index f649a9a..8ccc826 100644
+index f649a9a..498fc61 100644
 --- a/dist/tool-runtime.js
 +++ b/dist/tool-runtime.js
 @@ -1,5 +1,5 @@
@@ -1357,7 +1366,97 @@ index f649a9a..8ccc826 100644
  import { decodeInput as decodeToolInput, decodeOutput as decodeToolOutput, identifierSegment, inputProperties, inputTypeScript, isEmptyInput, outputTypeScript, } from "./tool-schema.js";
  import { isNamespace } from "./namespace.js";
  import { isTool } from "./tool.js";
-@@ -172,29 +172,32 @@ export const copyOut = (value, mode) => {
+@@ -49,8 +49,37 @@ export class ToolRuntimeError extends Error {
+ const blockedMemberNames = new Set(["__proto__", "constructor", "prototype"]);
+ export const isBlockedMember = (name) => blockedMemberNames.has(name);
+ // Checkpoint mode preserves CodeMode values; boundary mode JSON-normalizes them.
+-export const copyIn = (value, label, preserveCodeModeValues = false) => copyBounded(value, label, 0, new Set(), preserveCodeModeValues);
+-const copyBounded = (value, label, depth, seen, preserveCodeModeValues) => {
++export const copyIn = (value, label, preserveCodeModeValues = false) => copyBounded(value, label, 0, new Set(), preserveCodeModeValues, compactFields());
++// V8 stores objects made this way like parsed JSON, but learns each new field name slowly.
++const maxCompactFields = 512;
++const maxCompactWidth = 128;
++const maxIrregularObjects = 256;
++const compactFields = () => {
++    const names = new Set();
++    let last = [];
++    let irregular = 0;
++    return (value) => {
++        if (irregular === maxIrregularObjects)
++            return false;
++        const keys = Object.keys(value);
++        if (keys.length > maxCompactWidth)
++            return false;
++        if (keys.length === last.length && keys.every((key, index) => key === last[index]))
++            return true;
++        for (const key of keys) {
++            if (names.has(key))
++                continue;
++            if (names.size >= maxCompactFields) {
++                irregular += 1;
++                return false;
++            }
++            names.add(key);
++        }
++        last = keys;
++        return true;
++    };
++};
++const copyBounded = (value, label, depth, seen, preserveCodeModeValues, isCompact) => {
+     if (depth > MAX_VALUE_DEPTH) {
+         throw new ToolRuntimeError("InvalidDataValue", `${label} exceeds the maximum value depth of ${MAX_VALUE_DEPTH}.`);
+     }
+@@ -83,14 +112,14 @@ const copyBounded = (value, label, depth, seen, preserveCodeModeValues) => {
+         if (value instanceof Map) {
+             const wrapped = new CodeModeMap();
+             for (const [key, item] of value.entries()) {
+-                wrapped.map.set(copyBounded(key, label, depth + 1, seen, true), copyBounded(item, label, depth + 1, seen, true));
++                wrapped.map.set(copyBounded(key, label, depth + 1, seen, true, isCompact), copyBounded(item, label, depth + 1, seen, true, isCompact));
+             }
+             return wrapped;
+         }
+         if (value instanceof Set) {
+             const wrapped = new CodeModeSet();
+             for (const item of value.values())
+-                wrapped.set.add(copyBounded(item, label, depth + 1, seen, true));
++                wrapped.set.add(copyBounded(item, label, depth + 1, seen, true, isCompact));
+             return wrapped;
+         }
+         if (value instanceof URL)
+@@ -123,7 +152,7 @@ const copyBounded = (value, label, depth, seen, preserveCodeModeValues) => {
+     }
+     seen.add(value);
+     if (Array.isArray(value)) {
+-        const copied = value.map((item) => copyBounded(item, label, depth + 1, seen, preserveCodeModeValues));
++        const copied = value.map((item) => copyBounded(item, label, depth + 1, seen, preserveCodeModeValues, isCompact));
+         if (preserveCodeModeValues) {
+             // Checkpoint copies retain array metadata that boundary copies omit.
+             for (const [key, item] of Object.entries(value)) {
+@@ -132,7 +161,7 @@ const copyBounded = (value, label, depth, seen, preserveCodeModeValues) => {
+                 if (isBlockedMember(key)) {
+                     throw new ToolRuntimeError("InvalidDataValue", `${label} contains blocked property '${key}'.`);
+                 }
+-                Reflect.set(copied, key, copyBounded(item, label, depth + 1, seen, true));
++                Reflect.set(copied, key, copyBounded(item, label, depth + 1, seen, true, isCompact));
+             }
+         }
+         seen.delete(value);
+@@ -142,12 +171,12 @@ const copyBounded = (value, label, depth, seen, preserveCodeModeValues) => {
+     if (prototype !== Object.prototype && prototype !== null) {
+         throw new ToolRuntimeError("InvalidDataValue", `${label} must contain plain objects only.`);
+     }
+-    const copied = Object.create(null);
++    const copied = isCompact(value) ? Object.setPrototypeOf({}, null) : Object.create(null);
+     for (const [key, item] of Object.entries(value)) {
+         if (isBlockedMember(key)) {
+             throw new ToolRuntimeError("InvalidDataValue", `${label} contains blocked property '${key}'.`);
+         }
+-        copied[key] = copyBounded(item, label, depth + 1, seen, preserveCodeModeValues);
++        copied[key] = copyBounded(item, label, depth + 1, seen, preserveCodeModeValues, isCompact);
+     }
+     seen.delete(value);
+     return copied;
+@@ -172,29 +201,32 @@ export const copyOut = (value, mode) => {
      }
      return value;
  };
@@ -1411,7 +1510,7 @@ index f649a9a..8ccc826 100644
      return root;
  };
  const canonicalSegments = (path) => path.flatMap((segment) => segment.split("."));
-@@ -227,18 +230,20 @@ const termForms = (term) => {
+@@ -227,18 +259,20 @@ const termForms = (term) => {
          forms.push(term.slice(0, -1));
      return forms;
  };
@@ -1434,7 +1533,7 @@ index f649a9a..8ccc826 100644
                  entry.description.path.startsWith(`${request.namespace}.`));
          const trimmed = query.trim();
          const pathQuery = trimmed.startsWith("tools.") ? trimmed.slice("tools.".length) : trimmed;
-@@ -276,7 +281,7 @@ const makeSearchTool = (searchIndex) => ({
+@@ -276,7 +310,7 @@ const makeSearchTool = (searchIndex) => ({
  });
  /** Exact callable signature of the built-in `search` function, for host-owned instructions. */
  export const searchSignature = (() => {
@@ -1443,7 +1542,7 @@ index f649a9a..8ccc826 100644
      return `search(input: ${inputTypeScript(tool, true)}): ${outputTypeScript(tool, true)}`;
  })();
  const toSearchEntry = (visible) => ({
-@@ -290,40 +295,95 @@ const toSearchEntry = (visible) => ({
+@@ -290,40 +324,95 @@ const toSearchEntry = (visible) => ({
          .join("\n")
          .toLowerCase(),
  });
@@ -1560,7 +1659,7 @@ index f649a9a..8ccc826 100644
      const observeEnd = (effect, call) => {
          const onEnd = hooks?.onToolCallEnd;
          if (onEnd === undefined)
-@@ -365,9 +425,14 @@ export const make = (tools, maxToolCalls, searchIndex, hooks) => {
+@@ -365,9 +454,14 @@ export const make = (tools, maxToolCalls, searchIndex, hooks) => {
              const raw = yield* Effect.suspend(() => tool.execute(input)).pipe(Effect.catchCause((cause) => {
                  if (Cause.hasInterruptsOnly(cause))
                      return Effect.interrupt;
@@ -1576,7 +1675,7 @@ index f649a9a..8ccc826 100644
              }));
              return yield* Effect.try({
                  try: () => copyIn(decodeToolOutput(tool, raw), `Result from tool '${name}'`),
-@@ -383,7 +448,7 @@ export const make = (tools, maxToolCalls, searchIndex, hooks) => {
+@@ -383,7 +477,7 @@ export const make = (tools, maxToolCalls, searchIndex, hooks) => {
          execute: (path, args) => Effect.gen(function* () {
              const name = canonicalSegments(path).join(".");
              const externalArgs = args.map((arg) => copyOut(copyIn(arg, `Arguments for tool '${name}'`), "json"));
