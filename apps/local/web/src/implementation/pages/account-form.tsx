@@ -52,10 +52,11 @@ export function AppAccountForm({
   const submit = useSettled(useAtomSet(atoms.submit, { mode: "promiseExit" }));
   const checkCredentials = useSettled(useAtomSet(checkCredentialsAtom, { mode: "promiseExit" }));
   const requestName = useAtomSet(accountToNameAtom);
-  if (scope === "app" && !account && browserSite(provider.definition))
+  if (scope === "app" && browserSite(provider.definition))
     return (
       <BrowserProfileForm
         site={browserSite(provider.definition)}
+        account={account}
         url={"/apps/" + encodeURIComponent(app) + "/browser"}
         submit={submit}
         Failure={Failure}

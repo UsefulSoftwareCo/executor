@@ -324,10 +324,11 @@ function AppConnectionFields({
   useAtomMount(atoms.request);
   const submit = useSettled(useAtomSet(atoms.submit, { mode: "promiseExit" }));
   const start = useSettled(useAtomSet(atoms.startOAuth, { mode: "promiseExit" }));
-  if (scope === "app" && !account && browserSite(form.provider.definition))
+  if (scope === "app" && browserSite(form.provider.definition))
     return (
       <BrowserProfileForm
         site={browserSite(form.provider.definition)}
+        account={account}
         url={
           "/org/" +
           encodeURIComponent(organizationSlug) +

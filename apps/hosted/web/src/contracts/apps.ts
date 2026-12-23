@@ -255,7 +255,7 @@ export function appConnectionAtoms(key: {
 
 const submitConnection = Atom.family((key: ConnectionKey) =>
   HostedClient.runtime.fn(
-    (payload: { method: string; fields: typeof AccountFieldsInput.Type }, get) =>
+    (payload: { method: string; label?: string; fields: typeof AccountFieldsInput.Type }, get) =>
       Effect.flatMap(HostedClient, (client) =>
         client.accounts.submit({ params: key, payload }),
       ).pipe(

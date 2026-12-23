@@ -459,6 +459,7 @@ function CredentialVerdict({
 
 export function BrowserProfileForm<E>({
   site,
+  account,
   url,
   submit,
   Failure,
@@ -466,13 +467,15 @@ export function BrowserProfileForm<E>({
   onSaved,
 }: {
   site: string | undefined;
+  account?: Pick<Account, "label"> | undefined;
   url: string;
-  submit: (input: AccountSubmission & { label: string }) => Promise<Exit.Exit<Account, E>>;
+  submit: (input: AccountSubmission & { label?: string }) => Promise<Exit.Exit<Account, E>>;
   Failure: ComponentType<FailureProps<NoInfer<E>>>;
   onPendingChange?: ((value: boolean) => void) | undefined;
-  onSaved: (account: Account) => void;
+  onSaved?: ((account: Account) => void) | undefined;
 }) {
   const [label, setLabel] = useState("");
+  const ready = account !== undefined || label.trim() !== "";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Cause.Cause<E>>();
   const [start, ...rules] = site?.split(" ") ?? [];
@@ -482,7 +485,7 @@ export function BrowserProfileForm<E>({
       className="grid gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (busy || !label.trim()) return;
+        if (busy || !ready) return;
         setBusy(true);
         onPendingChange?.(true);
         const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) =>
@@ -490,13 +493,13 @@ export function BrowserProfileForm<E>({
         ).join("");
         void submit({
           method: "token",
-          label: label.trim(),
+          ...(account ? {} : { label: label.trim() }),
           fields: Redacted.make({ token }),
         }).then((exit) => {
           setBusy(false);
           onPendingChange?.(false);
           if (Exit.isFailure(exit)) return setError(exit.cause);
-          onSaved(exit.value);
+          onSaved?.(exit.value);
           leaveDocument((here) =>
             here.assign(url + "#profile=" + encodeURIComponent(exit.value.id)),
           );
@@ -518,24 +521,35 @@ export function BrowserProfileForm<E>({
           </span>
         </div>
       )}
-      <label className="grid gap-2 text-sm font-medium">
-        Profile name
-        <Input
-          required
-          maxLength={120}
-          placeholder="Work"
-          value={label}
-          onChange={(e) => setLabel(e.target.value)}
-          disabled={busy}
-        />
-      </label>
+      {!account && (
+        <label className="grid gap-2 text-sm font-medium">
+          Profile name
+          <Input
+            required
+            maxLength={120}
+            placeholder="Work"
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+            disabled={busy}
+          />
+        </label>
+      )}
       <p className="text-sm text-muted-foreground">
-        This opens a fresh browser. Everyone with access to this app can use the account you sign in
-        to, including through its tools.
+        {account
+          ? `This opens the saved browser for ${account.label || "this profile"} so you can sign in again.`
+          : "This opens a fresh browser."}{" "}
+        Everyone with access to this app can use the account you sign in to, including through its
+        tools.
       </p>
       {error && <Failure cause={error} />}
-      <Button type="submit" disabled={busy || !label.trim()}>
-        {busy ? "Creating profile…" : "Create profile and sign in"}
+      <Button type="submit" disabled={busy || !ready}>
+        {account
+          ? busy
+            ? "Opening browser…"
+            : "Open browser and sign in"
+          : busy
+            ? "Creating profile…"
+            : "Create profile and sign in"}
       </Button>
     </form>
   );

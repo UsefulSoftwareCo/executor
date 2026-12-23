@@ -48,6 +48,15 @@ export const feature: Feature = {
       proof: "The agent's next call to the app uses the new account.",
     },
     {
+      id: "browser-profile",
+      outcome: "works",
+      observed:
+        "A link for a browser profile asks for a profile name, never for a token, then opens that profile's browser to sign in. A link to reconnect one opens the same profile.",
+      proof:
+        "The app lists the named profile once, and the agent's connection request is complete.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
       id: "cancel",
       outcome: "works",
       observed: "Cancelling says Connection cancelled and that no credentials were saved.",

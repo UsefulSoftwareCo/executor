@@ -19,6 +19,7 @@ export const behaviorIds = [
   "accounts.connect-account/rejected-credentials",
   "accounts.connect-account/setup-guide",
   "accounts.connect-account/validate-credentials",
+  "accounts.connect-from-link/browser-profile",
   "accounts.connect-from-link/cancel",
   "accounts.connect-from-link/connect-from-link",
   "accounts.connect-from-link/expired-link",

@@ -196,6 +196,7 @@ export const journeys: ReadonlyArray<Journey> = [
   connectAccount.name,
   connectAssistant.steps,
   connectFromLink.connect,
+  connectFromLink.browserProfile,
   connectFromLink.cancel,
   findAndCall.searchMcp,
   findAndCall.searchCli,

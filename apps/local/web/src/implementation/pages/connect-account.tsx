@@ -7,7 +7,7 @@ import { Exit, Cause, Redacted, Result } from "effect";
 import { useEffect, useState, type ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { LockKeyholeIcon, Tick02Icon } from "@hugeicons/core-free-icons";
-import type { AccountConnection } from "@executor-js/sdk";
+import { browserSite, type AccountConnection } from "@executor-js/sdk";
 import type { ConnectionGrant } from "@executor-js/local-server/account-connections";
 import { providerDisplayUrl } from "@executor-js/ui/contracts/dashboard";
 import {
@@ -18,7 +18,7 @@ import {
 } from "../../contracts/account-connections.ts";
 import { Button } from "@executor-js/ui/components/button";
 import { ConnectionLinkFailure, ProviderIcon } from "../components/common.tsx";
-import { AccountForm } from "@executor-js/ui/dashboard/account-form";
+import { AccountForm, BrowserProfileForm } from "@executor-js/ui/dashboard/account-form";
 import { LinkOAuthFields } from "./oauth-fields.tsx";
 import { useSettled, leaveDocument } from "@executor-js/ui/hooks/settle";
 import { parseUrl } from "@executor-js/utils/url";
@@ -83,6 +83,7 @@ function ConnectionForm({
   const submit = useSettled(useAtomSet(submitConnectionAtom, { mode: "promiseExit" }));
   const cancel = useSettled(useAtomSet(cancelConnectionAtom, { mode: "promiseExit" }));
   const refresh = useAtomRefresh(connectionDetailsAtom);
+  const site = browserSite(connection.provider.definition);
   if (state.status !== "pending")
     return (
       <div className="account-connect-result py-[24px] px-0 text-center [&_>_svg]:[margin:0_auto_18px] [&_p]:text-[13px] [&_p]:text-muted-foreground">
@@ -130,31 +131,42 @@ function ConnectionForm({
         <p className="text-[13px] text-muted-foreground">For {connection.target.name}</p>
       </header>
       {failure && <div className="-mt-3 mb-4">{failure}</div>}
-      <AccountForm
-        provider={connection.provider}
-        {...(connection.reconnectAccount ? { account: connection.reconnectAccount } : {})}
-        Failure={ConnectionLinkFailure}
-        submitLabel="Connect account"
-        disabled={pending}
-        onPendingChange={setPending}
-        submit={(input: AccountSubmission) => submit({ ...grant, ...input })}
-        onSaved={(account) => {
-          setState({ status: "completed", account });
-          if (connection.target.format === "new") refresh();
-        }}
-        oauth={(props) => (
-          <LinkOAuthFields
-            provider={connection.provider}
-            grant={grant}
-            onSaved={(account) => {
-              setState({ status: "completed", account });
-              if (connection.target.format === "new") refresh();
-            }}
-            {...(connection.reconnectAccount ? { account: connection.reconnectAccount } : {})}
-            {...props}
-          />
-        )}
-      />
+      {site ? (
+        <BrowserProfileForm<DashboardError>
+          site={site}
+          account={connection.reconnectAccount ?? undefined}
+          url={`/apps/${encodeURIComponent(connection.target.app)}/browser`}
+          Failure={ConnectionLinkFailure}
+          onPendingChange={setPending}
+          submit={(input) => submit({ ...grant, ...input })}
+        />
+      ) : (
+        <AccountForm
+          provider={connection.provider}
+          {...(connection.reconnectAccount ? { account: connection.reconnectAccount } : {})}
+          Failure={ConnectionLinkFailure}
+          submitLabel="Connect account"
+          disabled={pending}
+          onPendingChange={setPending}
+          submit={(input: AccountSubmission) => submit({ ...grant, ...input })}
+          onSaved={(account) => {
+            setState({ status: "completed", account });
+            if (connection.target.format === "new") refresh();
+          }}
+          oauth={(props) => (
+            <LinkOAuthFields
+              provider={connection.provider}
+              grant={grant}
+              onSaved={(account) => {
+                setState({ status: "completed", account });
+                if (connection.target.format === "new") refresh();
+              }}
+              {...(connection.reconnectAccount ? { account: connection.reconnectAccount } : {})}
+              {...props}
+            />
+          )}
+        />
+      )}
       {error && <ConnectionLinkFailure cause={error} />}
       <p className="account-connect-privacy flex items-center justify-center gap-1.5 [margin:22px_0_8px] text-[13px] text-muted-foreground">
         <HugeiconsIcon icon={LockKeyholeIcon} strokeWidth={2} aria-hidden size={13} />

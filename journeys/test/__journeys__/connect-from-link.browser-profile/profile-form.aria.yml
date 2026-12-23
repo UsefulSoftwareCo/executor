@@ -1,0 +1,11 @@
+- main:
+  - text: executor
+  - heading "Connect Browser profile" [level=1]
+  - paragraph: For Website
+  - text: Sign in at https://example.com/ Tools can use this site as you. The app also connects to api.example.com. Profile name
+  - textbox "Profile name":
+    - /placeholder: Work
+  - paragraph: This opens a fresh browser. Everyone with access to this app can use the account you sign in to, including through its tools.
+  - button "Create profile and sign in" [disabled]
+  - paragraph: Credentials go directly to Executor.
+  - button "Cancel"

@@ -4,9 +4,9 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 
 | Surface         | Behaviors | With a journey | Blocked | Without |
 | --------------- | --------- | -------------- | ------- | ------- |
-| `local-web`     | 142       | 109            | 27      | 6       |
-| `cloud-web`     | 230       | 133            | 92      | 5       |
-| `self-host-web` | 202       | 118            | 79      | 5       |
+| `local-web`     | 143       | 110            | 27      | 6       |
+| `cloud-web`     | 231       | 133            | 92      | 6       |
+| `self-host-web` | 203       | 118            | 79      | 6       |
 | `local-api`     | 36        | 19             | 8       | 9       |
 | `cloud-api`     | 47        | 22             | 9       | 16      |
 | `self-host-api` | 31        | 20             | 7       | 4       |
@@ -33,6 +33,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.connect-account/rejected-credentials` (refuses): journey `connect-account.rejected`
 - `accounts.connect-account/setup-guide` (works): journey `connect-account.connect`
 - `accounts.connect-account/validate-credentials` (works): journey `connect-account.connect`
+- `accounts.connect-from-link/browser-profile` (works): journey `connect-from-link.browser-profile`
 - `accounts.connect-from-link/cancel` (works): journey `connect-from-link.cancel`
 - `accounts.connect-from-link/connect-from-link` (works): journey `connect-from-link.connect`
 - `accounts.connect-from-link/expired-link` (refuses): blocked: a connection link expires on the Local process's wall clock, which no journey controls; needs a clock seam for the Local process, or a lab option to start Local with a short link lifetime
@@ -180,6 +181,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.connect-account/rejected-credentials` (refuses): journey `hosted-connect-account.rejected-cloud`
 - `accounts.connect-account/setup-guide` (works): journey `hosted-connect-account.connect-cloud`
 - `accounts.connect-account/validate-credentials` (works): journey `hosted-connect-account.connect-cloud`
+- `accounts.connect-from-link/browser-profile` (works): none
 - `accounts.connect-from-link/connect-from-link` (works): journey `hosted-account-link.connect-cloud`
 - `accounts.connect-oauth/another-user-started-it` (refuses): journey `hosted-account-link.other-user-cloud`
 - `accounts.connect-oauth/cancelled-at-service` (refuses): journey `hosted-connect-oauth.cancelled-cloud`
@@ -413,6 +415,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.connect-account/rejected-credentials` (refuses): journey `hosted-connect-account.rejected-self-host`
 - `accounts.connect-account/setup-guide` (works): journey `hosted-connect-account.connect-self-host`
 - `accounts.connect-account/validate-credentials` (works): journey `hosted-connect-account.connect-self-host`
+- `accounts.connect-from-link/browser-profile` (works): none
 - `accounts.connect-from-link/connect-from-link` (works): journey `hosted-account-link.connect-self-host`
 - `accounts.connect-oauth/another-user-started-it` (refuses): journey `hosted-account-link.other-user-self-host`
 - `accounts.connect-oauth/cancelled-at-service` (refuses): journey `hosted-connect-oauth.cancelled-self-host`
