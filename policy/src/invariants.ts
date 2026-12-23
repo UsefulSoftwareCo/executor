@@ -1922,6 +1922,34 @@ export const invariants = {
       "What a name resolves to is decided by DNS, which a test may not reach; the guard can be given chosen answers only through its resolver.",
     imports: ["../src/safe-fetch.ts", "../src/url-policy.ts"],
   },
+  "mcp-discovery-budget-per-app": {
+    file: "packages/mcp/test/discovery-budget.test.ts",
+    rule: "Search runs at most discoveryConcurrency listings at once. Each app gets its discovery wait from the time it acquires a slot. An app that never answers times out after its wait and the idle interval have both elapsed, with its queue time excluded from the reported duration.",
+    whyNoSurface:
+      "A controlled clock and an instrumented backend expose slot acquisition, concurrent listings and the elapsed time of an interrupted listing across multiple waves of apps.",
+    imports: ["../src/index.ts", "../src/implementation/execute.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-discovery-caller-deadline": {
+    file: "packages/mcp/test/discovery-budget.test.ts",
+    rule: "A shorter execute deadline interrupts all active listings at the caller's deadline, leaves queued apps untouched and returns TimeoutExceeded before any program code runs.",
+    whyNoSurface:
+      "A caller can see the timeout but cannot measure when each listing was interrupted or whether a queued listing started after cancellation.",
+    imports: ["../src/index.ts", "../src/implementation/execute.ts", "@executor-js/sdk/core"],
+  },
+  "app-cache-leases-survive-failed-renewals": {
+    file: "packages/app-cache/test/hold-leases.test.ts",
+    rule: "The host attempts to renew every held lease every renewMs even if an earlier request failed or is still pending. An immediate success at least every other tick keeps the lease live until the store refuses renewal.",
+    whyNoSurface:
+      "A caller cannot stall a particular renewal or observe its timing alongside another key. The cache transport and a controlled clock expose the exact expiry boundary.",
+    imports: ["../src/index.ts"],
+  },
+  "app-cache-lease-renewals-respect-replacement": {
+    file: "packages/app-cache/test/hold-leases.test.ts",
+    rule: "A late refusal to renew an expired lease leaves a replacement on the same key intact. The host renews the replacement and releases it on close even with a renewal still pending.",
+    whyNoSurface:
+      "A caller cannot delay a refusal past the next acquisition or directly observe which lease the host releases when the invocation closes.",
+    imports: ["../src/index.ts"],
+  },
   "url-secrets-removed-from-text": {
     file: "packages/utils/test/url-policy.test.ts",
     rule: "Cleaned text keeps no URL password, user token, query or fragment, whatever the scheme, the characters around the URL or an @ in its path.",

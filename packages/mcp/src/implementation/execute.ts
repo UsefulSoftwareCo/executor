@@ -1062,8 +1062,9 @@ function catalog(
             yield* Effect.annotateCurrentSpan("executor.discovery.wait_ms", now - queued);
             const at = stopped.get(app);
             if (at !== undefined) return yield* Effect.fail(timedOut(app, at));
-            if (!started.has(app)) started.set(app, now);
-            running.set(app, (running.get(app) ?? 0) + 1);
+            const runs = running.get(app) ?? 0;
+            if (runs === 0) started.set(app, now);
+            running.set(app, runs + 1);
             return yield* work.pipe(
               Effect.tap(() => settled),
               Effect.raceFirst(
@@ -1460,22 +1461,23 @@ function catalog(
       selected: ReadonlyArray<{ readonly app: ListedApp; readonly load: Effect.Effect<void> }>,
     ) =>
       Effect.gen(function* () {
-        const began = yield* Clock.currentTimeMillis;
-        let restarted = began;
         const watch: Effect.Effect<never> = Effect.gen(function* () {
           const now = yield* Clock.currentTimeMillis;
-          const due = Math.max(
-            began + discoveryWaitMs,
-            Math.max(progressed, restarted) + discoveryIdleMs,
-          );
-          if (now < due) {
-            yield* Effect.sleep(Duration.millis(due - now));
-            return yield* watch;
+          const quiet = progressed + discoveryIdleMs;
+          let next = now + discoveryWaitMs;
+          const stalled: Array<AppId> = [];
+          for (const { app } of selected) {
+            const from = started.get(app.id);
+            if (from === undefined || !running.get(app.id)) continue;
+            const due = Math.max(from + discoveryWaitMs, quiet);
+            if (due <= now) stalled.push(app.id);
+            else next = Math.min(next, due);
           }
-          const stalled = selected.filter(({ app }) => (running.get(app.id) ?? 0) > 0);
-          yield* Effect.annotateCurrentSpan("executor.discovery.stopped", stalled.length);
-          for (const { app } of stalled) yield* stop(app.id);
-          restarted = now;
+          if (stalled.length > 0) {
+            yield* Effect.annotateCurrentSpan("executor.discovery.stopped", stalled.length);
+            for (const app of stalled) yield* stop(app);
+          }
+          yield* Effect.sleep(Duration.millis(next - now));
           return yield* watch;
         });
         yield* Effect.raceFirst(

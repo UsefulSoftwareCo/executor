@@ -251,6 +251,7 @@ const spanAttributes: Readonly<Record<string, Kept>> = {
   "cache.flush.entries": count,
   "cache.flush.bytes": count,
   "cache.leases": count,
+  "cache.lease.renew.failed": flag,
   "mcp.transport": oneOf("http", "sse", "stdio"),
   "mcp.operation": oneOf("discover", "call", "check", "health"),
   "mcp.session.reused": flag,
