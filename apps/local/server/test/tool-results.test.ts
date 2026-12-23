@@ -51,6 +51,9 @@ export default defineApp({}, {
     failedHandler: mutation({ input: object({}) }, async () => {
       throw new Error("InputInvalid");
     }),
+    failedRead: query({ input: object({}) }, async () => {
+      throw new Error("The service refused the request.");
+    }),
     countWrites: query(
       { input: object({}), output: object({ count: number() }) },
       async ({ sql }: QueryContext<{}>) => ({
@@ -165,6 +168,48 @@ tests(declarations, {
       expect(result).toMatchObject({
         structuredContent: {
           execution: { ok: true, value: [rejected, rejected, uncertain, uncertain] },
+        },
+      });
+    }),
+  "failed-read-keeps-read-advice": () =>
+    Effect.gen(function* () {
+      const { host, call } = yield* deployedApp;
+      const httpRead = yield* call("failedRead");
+      const httpWrite = yield* call("failedHandler");
+      const unknown = yield* call("missing");
+      const mcp = yield* host.mcp;
+      const exact = yield* mcp.callTool("call", {
+        calls: [{ path: "tools.results.failedRead", input: {} }],
+      });
+      expect(httpRead).toMatchObject({
+        status: 502,
+        body: { recovery: { instructions: expect.not.stringContaining("may have changed data") } },
+      });
+      expect(httpWrite).toMatchObject({
+        status: 502,
+        body: { recovery: { instructions: expect.stringContaining("may have changed data") } },
+      });
+      expect(unknown).toMatchObject({
+        status: 404,
+        body: { _tag: "ToolNotFound", mayHaveWritten: true },
+      });
+      expect(exact).toMatchObject({
+        structuredContent: {
+          execution: {
+            ok: true,
+            value: [
+              {
+                ok: false,
+                error: {
+                  response: {
+                    recovery: {
+                      instructions: expect.not.stringContaining("may have changed data"),
+                    },
+                  },
+                },
+              },
+            ],
+          },
         },
       });
     }),

@@ -7,7 +7,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | `local-web`     | 142       | 109            | 27      | 6       |
 | `cloud-web`     | 230       | 133            | 92      | 5       |
 | `self-host-web` | 202       | 118            | 79      | 5       |
-| `local-api`     | 35        | 19             | 8       | 8       |
+| `local-api`     | 36        | 19             | 8       | 9       |
 | `cloud-api`     | 47        | 22             | 9       | 16      |
 | `self-host-api` | 31        | 20             | 7       | 4       |
 | `desktop`       | 39        | 0              | 5       | 34      |
@@ -634,6 +634,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `skills.read-skills/api-read` (works): journey `api-runtime.skills-local`
 - `tools.browse-tools/api-list` (works): journey `api-runtime.tools-local`
 - `tools.find-and-call/api-call` (works): blocked: map and product disagree: the proof says the call is recorded like a call made over MCP, but Local keeps no record of tool calls a client can read (tool-call activity exists on Cloud and self-host only, and Local's dashboard has no activity page), so the API call's result can be shown but not the record the map names
+- `tools.find-and-call/call-failed-read` (fails): none
 - `tools.find-and-call/call-result-undefined` (works): none
 - `tools.find-and-call/managed-browser-session` (works): blocked: The lab cannot provision the signed Executor Browse executable and an isolated managed grant for a deployed app.
 

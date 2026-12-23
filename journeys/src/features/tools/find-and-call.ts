@@ -99,6 +99,14 @@ export const feature: Feature = {
       surfaces: ["mcp"],
     },
     {
+      id: "call-failed-read",
+      outcome: "fails",
+      observed:
+        "When a query fails, the error gives the advice for a read. It does not say the call may have changed data, even when the call names only the app and tool.",
+      proof: "A failed query is not told to avoid repeating it, while a failed mutation still is.",
+      surfaces: ["local-api"],
+    },
+    {
       id: "call-service-refusal",
       outcome: "fails",
       observed:

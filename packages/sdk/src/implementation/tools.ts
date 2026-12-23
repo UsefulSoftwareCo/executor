@@ -1263,7 +1263,7 @@ export const makeTools = (
       Effect.map(toListing(state)),
     );
   const readOf = (state: InvocationSnapshot, name: ToolName, kind: ToolKind | undefined) =>
-    kind === "query"
+    kind !== "mutation"
       ? listings.kept(state).pipe(
           Effect.orElseSucceed(() => Effect.succeed<ToolListing | undefined>(undefined)),
           Effect.flatMap((kept) =>
@@ -1286,7 +1286,7 @@ export const makeTools = (
         )
       : Effect.succeed(Effect.succeed(false));
   const declaredReadOf = (state: InvocationSnapshot, name: ToolName, kind: ToolKind | undefined) =>
-    kind === "query"
+    kind !== "mutation"
       ? listings.kept(state).pipe(
           Effect.orElseSucceed(() => Effect.succeed<ToolListing | undefined>(undefined)),
           Effect.flatMap((kept) =>
