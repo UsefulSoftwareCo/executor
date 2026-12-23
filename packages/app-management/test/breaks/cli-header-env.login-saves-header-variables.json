@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "executor login never saves the header variables, so the next command reaches the access proxy without them and is refused."
+}

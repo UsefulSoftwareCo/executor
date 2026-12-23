@@ -1451,6 +1451,13 @@ export const invariants = {
       "The plan is the harness's own preparation, not the product. A Cloud entry that held only for short runs lets a whole suite start on a machine it outgrows, which shows only as a machine that stops part-way, as a different journey's failure each time.",
     imports: ["../src/implementation/memory-plan.ts", "../src/contracts/memory-storage.ts"],
   },
+  "cli-git-headers-stay-on-remote": {
+    file: "packages/app-management/test/git-redirects.test.ts",
+    rule: "The CLI's Git client refuses every redirect, so the sign-in and the --header-env headers only ever reach the app's Git remote.",
+    whyNoSurface:
+      "Only a host that answers its own Git endpoint with a redirect shows this, and no Executor host does. Calling the Git client against two servers shows that the second receives nothing.",
+    imports: ["@executor-js/app-source/git-client"],
+  },
   "journey-run-fits-in-memory": {
     file: "lab/test/memory-plan.test.ts",
     rule: "Before any journey starts, a run's memory need is the measured amount for the run, plus one worker's measured amount for the dearest kind of journey selected (Local, self-host or Cloud) for each worker it will use, never more workers than journeys, plus the measured amount for each hosted product the selected journeys start, with headroom; a run whose need is above the memory the machine has available is refused, and the refusal gives the need, what it is made of, where it was measured, what the machine has, and the largest worker count that fits or, when none does, the memory the run asked for needs and what one worker would need.",

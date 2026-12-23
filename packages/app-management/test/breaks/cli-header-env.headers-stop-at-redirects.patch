@@ -1,0 +1,12 @@
+diff --git a/packages/app-management/src/cli.ts b/packages/app-management/src/cli.ts
+--- a/packages/app-management/src/cli.ts
++++ b/packages/app-management/src/cli.ts
+@@ -167,7 +167,7 @@ const transport = (host: string, token: Redacted.Redacted<string>, headers: Host
+         ),
+       ),
+       HttpClient.transform((response) =>
+-        Effect.provideService(response, FetchHttpClient.RequestInit, { redirect: "error" }),
++        Effect.provideService(response, FetchHttpClient.RequestInit, { redirect: "follow" }),
+       ),
+     ),
+   ).pipe(Effect.provide(FetchHttpClient.layer));

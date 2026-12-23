@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 416
+- behaviors: 420
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -2542,6 +2542,18 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `locked-store` works: On Linux, when the system credential store is locked and no unlock prompt can be shown, executor login finishes and says it saved the session to a file only that person can read.
 - behavior `locked-store` proof: The login exits 0 and the next command works. Signing out removes the file and says the locked store could not be checked.
 - behavior `locked-store` only on: `cli`
+- behavior `headers-from-environment` works: executor login --header-env HEADER=VARIABLE, for a host behind an access proxy such as Cloudflare Access, saves which environment variable supplies each header, and later commands to that host send those headers.
+- behavior `headers-from-environment` proof: The host behind the proxy answers executor login, executor whoami and executor apps list, and a command run after a variable changes sends its new value, so no value was saved.
+- behavior `headers-from-environment` only on: `cli`
+- behavior `headers-stay-on-host` works: The CLI sends --header-env headers only to the selected Executor origin, even when the host names separate OAuth and MCP servers.
+- behavior `headers-stay-on-host` proof: Login and whoami succeed when the Executor host requires the headers and the other server refuses them, including during sign-in renewal.
+- behavior `headers-stay-on-host` only on: `cli`
+- behavior `headers-for-one-command` works: --header-env on a command other than executor login sends the headers for that run only, so a pasted EXECUTOR_ACCESS_TOKEN can reach a host behind an access proxy without signing in.
+- behavior `headers-for-one-command` proof: executor apps list reaches the host with --header-env and is refused by the proxy without it.
+- behavior `headers-for-one-command` only on: `cli`
+- behavior `header-variable-unset` refuses: A command for a host whose header comes from an environment variable that is not set fails at once and names the header and the variable.
+- behavior `header-variable-unset` proof: The command exits 1 and the host receives no request.
+- behavior `header-variable-unset` only on: `cli`
 - behavior `api-context` works: With a token, the context endpoint names the organization and role the token acts as.
 - behavior `api-context` proof: The CLI shows that organization after signing in.
 - behavior `api-context` only on: `cloud-api`, `self-host-api`

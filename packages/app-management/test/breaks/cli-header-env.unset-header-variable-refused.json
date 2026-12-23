@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A header whose variable is not set is left out instead of failing the command, so the request goes to the host and the variable is never named."
+}
