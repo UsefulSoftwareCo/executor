@@ -99,8 +99,8 @@ still fail now and then; only three failures in a row count. Give your own probe
   period.
 
   On a very slow disk the first start, which creates the database, can outlast that: with the disk
-  limited to 5 writes a second it took 204 seconds. On storage that slow, raise the startup probe's
-  `failureThreshold`, for example to 36 for about six minutes.
+  limited to 5 writes a second it took 61 seconds. On storage slower than that, raise the startup
+  probe's `failureThreshold`, for example to 36 for about six minutes.
 
 - **Railway** checks `/health` only while a deployment starts, to decide when to send it traffic,
   and does not probe a running service. Set the path to `/health` and the timeout to 120 seconds.

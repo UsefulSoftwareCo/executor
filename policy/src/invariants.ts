@@ -2724,6 +2724,12 @@ export const invariants = {
       "The test counts stored memberships and accepts invitations at the same moment, which no surface shows.",
     imports: ["../testing/database-host.ts"],
   },
+  "self-host-transactions-reach-storage-whole": {
+    file: "apps/hosted/self-host/test/product-storage.test.ts",
+    rule: "Self-host's database writes a transaction to storage once, when it ends, and starts from storage after a crash with every commit and nothing uncommitted.",
+    whyNoSurface: "The test counts storage writes and copies storage mid-transaction.",
+    imports: ["../testing/product-storage.ts"],
+  },
   "removal-ends-every-membership": {
     file: "apps/hosted/self-host/test/single-membership.test.ts",
     rule: "Removing a person ends every membership they hold in the organization.",
