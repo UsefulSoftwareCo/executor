@@ -348,6 +348,18 @@ export const invariants = {
       "No surface can delay one read of a stored listing past another. The test stores both.",
     imports: ["../testing/large-listing.ts"],
   },
+  "cloud-mcp-listing-waits-its-turn": {
+    file: "apps/hosted/cloud/test/mcp-listing-queue.test.ts",
+    rule: "A Cloud MCP session runs at most 32 list requests at once. Later ones wait and start in the order they came, and a request that fails or leaves, waiting or running, gives its place to the next. One that waits 20 seconds is answered 503 with Retry-After, having done nothing. Tool calls, direct reads such as skills/get, open streams, answers to questions, notifications, initialize and JSON-RPC batches, which can carry tool calls, never wait.",
+    whyNoSurface:
+      "A client sees only a slower answer. Reaching the limit takes hundreds of clients of one user at once, and what it prevents is the end of the session's isolate at Cloudflare's own memory limit.",
+    imports: [
+      "../src/implementation/mcp-listing-queue.ts",
+      "../src/implementation/mcp-request-method.ts",
+      "../testing/listing-requests.ts",
+      "effect/http",
+    ],
+  },
   "cloud-mcp-records-only-large-sizes": {
     file: "apps/hosted/cloud/test/mcp-message-sizes.test.ts",
     rule: "The Cloud MCP gateway records the length of a request of 64 KB or more as one number, and nothing for a smaller one. A session records how many response streams its isolate holds only from 50. The numbers explain memory failures without recording content or adding to every span.",
@@ -3169,6 +3181,40 @@ export const invariants = {
       "@executor-js/marketing/explore-listing",
       "@executor-js/sdk/core",
       "effect/http",
+    ],
+  },
+  "gate-test-crashes-are-not-cached": {
+    file: "ci/test/gate-run.test.ts",
+    rule: "A gate test run that reports no passed or failed test cases, only skipped suites and an unhandled error, fails its current run but is neither stored nor reused as a known result.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; only its known-result store can reveal whether a crashed test run is recorded or reused.",
+    imports: ["../src/contracts/gate.ts", "../src/implementation/gate/run.ts"],
+  },
+  "gate-real-test-failures-stay-cached": {
+    file: "ci/test/gate-run.test.ts",
+    rule: "A gate test run with an actual failed test keeps the existing known-result behavior, so its failure is recorded and reused for unchanged inputs.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; only its known-result store can reveal reuse of a real test failure.",
+    imports: ["../src/contracts/gate.ts", "../src/implementation/gate/run.ts"],
+  },
+  "gate-passes-stay-cached": {
+    file: "ci/test/gate-run.test.ts",
+    rule: "A passing gate test run keeps the existing known-result behavior, so its pass is recorded and reused for unchanged inputs.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; only its known-result store can reveal reuse of a passing test result.",
+    imports: ["../src/contracts/gate.ts", "../src/implementation/gate/run.ts"],
+  },
+  "hosted-product-analytics-no-start-events": {
+    file: "apps/hosted/server/test/product-analytics.test.ts",
+    rule: "Hosted product operations and tool executions record their completion or approval outcomes without emitting product-operation-started or tool-execution-started events.",
+    whyNoSurface:
+      "Hosted analytics are sent to the configured product sink, which is not exposed in a browser or API response; the test supplies a counted sink and inspects its event sequence.",
+    imports: [
+      "../src/contracts/product-analytics.ts",
+      "../src/implementation/product-analytics.ts",
+      "@executor-js/sdk/contracts",
+      "@executor-js/sdk/core",
+      "effect",
     ],
   },
 } as const satisfies Readonly<Record<string, Invariant>>;
