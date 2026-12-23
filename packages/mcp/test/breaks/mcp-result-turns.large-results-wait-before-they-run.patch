@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/result-turns.ts b/packages/mcp/src/implementation/result-turns.ts
+index 3efb4247d8..a8c8df734b 100644
+--- a/packages/mcp/src/implementation/result-turns.ts
++++ b/packages/mcp/src/implementation/result-turns.ts
+@@ -103,7 +103,7 @@ const makeTurns = (capacity: number) => {
+           return admit;
+         });
+         return restore(Effect.timeoutOption(place.turn.await, millis)).pipe(
+-          Effect.onInterrupt(() => leave),
++          Effect.onInterrupt(() => Effect.void),
+           Effect.flatMap((turn) =>
+             Option.isSome(turn) ? Effect.succeed(turn.value) : Effect.as(leave, "refused" as const),
+           ),

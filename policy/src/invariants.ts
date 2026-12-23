@@ -366,6 +366,20 @@ export const invariants = {
       "Reaching the bound takes a result of more than 32 MB, or several large ones at once, and what it prevents is the end of a Cloud session's isolate at Cloudflare's own memory limit.",
     imports: ["../src/implementation/result-room.ts"],
   },
+  "mcp-download-burst-fits-the-session": {
+    file: "packages/mcp/test/download-burst.test.ts",
+    rule: "When 15 calls fetch the same 5.6 MB file at once and 600 clients then ask for their tools, an MCP session with the Cloud's bounds stays under 95 MB, runs each call once, returns every file whole and answers every client. A Cloud session's isolate ends at 128 MB, with everything else it holds.",
+    whyNoSurface:
+      "Memory is not visible to a client until Cloudflare ends the isolate, and no local host has that limit.",
+    imports: ["../testing/download-burst.ts"],
+  },
+  "mcp-large-results-take-turns": {
+    file: "packages/mcp/test/result-turns.test.ts",
+    rule: "A host can make calls whose results are large take turns. Such a call waits before it runs, never after, while the large results of others are being fetched or answered. If its turn does not come within a bounded time it fails saying it did not run, and it did not. Every call that ran gets its result. A call known or expected to be small, and any call of a tool that has asked for approval in this session, starts at once, whatever waits. A call that leaves, waiting or running, asks for approval or fails gives its place to the next, and an answer nobody finishes reading gives it up after a bounded time.",
+    whyNoSurface:
+      "The order in which calls start is not visible to a client, and filling a real session takes tens of megabytes at once. The test uses small bounds and a test clock.",
+    imports: ["../testing/turn-calls.ts"],
+  },
   "mcp-approved-results-fit-the-session": {
     file: "packages/mcp/test/approved-result.test.ts",
     rule: "When a host approves a tool call on the caller's behalf, the result that arrives after the approval is held to the same bound as the result of a call that needed none.",
@@ -609,6 +623,13 @@ export const invariants = {
       "../src/testing.ts",
       "fumadb-effect/pglite",
     ],
+  },
+  "stated-rate-limits-are-reported-as-rate-limits": {
+    file: "packages/sdk/test/stated-rate-limits.test.ts",
+    rule: "When a service answers 403 with a message that Google or GitHub documents for a rate limit, the caller is told the service is limiting requests, that credentials are not the problem, and to wait and run fewer calls at once. Any other refusal, status or message keeps the reason it had.",
+    whyNoSurface:
+      "No service in a test host answers with these messages, and what decides the wording is the message the app passes on.",
+    imports: ["../src/contracts/shared.ts", "../src/contracts/tools.ts", "apps/contracts"],
   },
   "webhook-source-reads-only-live-subscriptions": {
     file: "packages/sdk/test/managed-webhooks.test.ts",

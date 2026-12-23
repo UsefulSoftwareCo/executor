@@ -5,7 +5,7 @@ import { accounts, notesSession, version } from "./notes-session.ts";
 
 export const automaticallyApprovedResult = (value: string, results: ResultLimits) =>
   Effect.gen(function* () {
-    const call = yield* notesSession(
+    const { call } = yield* notesSession(
       {
         callTool: ({ app, input }) =>
           Effect.succeed({

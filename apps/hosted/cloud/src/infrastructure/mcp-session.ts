@@ -61,6 +61,13 @@ const sessionResults: ResultLimits = {
   singleBytes: 32_000_000,
   memoryBytes: 128_000_000,
   copiesWhileAnswering: 3,
+  turns: {
+    runningBytes: 32_000_000,
+    answeringBytes: 24_000_000,
+    waitMillis: 30_000,
+    firstMillis: 10_000,
+    longestMillis: 60_000,
+  },
 };
 const holdMillis = 30_000;
 const accessHintLimit = 256;

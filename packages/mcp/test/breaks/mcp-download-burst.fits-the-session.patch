@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/result-turns.ts b/packages/mcp/src/implementation/result-turns.ts
+index 3efb4247d8..430d22c51b 100644
+--- a/packages/mcp/src/implementation/result-turns.ts
++++ b/packages/mcp/src/implementation/result-turns.ts
+@@ -51,7 +51,7 @@ interface Place {
+ const makeTurns = (capacity: number) => {
+   const state = { used: 0 };
+   const waiting: Array<Place> = [];
+-  const fits = (bytes: number) => state.used === 0 || state.used + bytes <= capacity;
++  const fits = (bytes: number) => state.used >= 0 || state.used + bytes <= capacity;
+   const admit = Effect.suspend(() => {
+     const given: Array<Effect.Effect<boolean>> = [];
+     for (let next = waiting[0]; next !== undefined && fits(next.bytes); next = waiting[0]) {

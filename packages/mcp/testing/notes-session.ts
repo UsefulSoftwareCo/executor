@@ -13,6 +13,19 @@ const notes = {
   activeVersion: version,
 };
 const protocol = "2025-06-18";
+const keptCharacters = 200_000;
+
+const read = async (response: Response, answered: { characters: number }) => {
+  const reader = response.body?.getReader();
+  const decoder = new TextDecoder();
+  let kept = "";
+  for (let part = await reader?.read(); part?.value !== undefined; part = await reader?.read()) {
+    answered.characters += part.value.byteLength;
+    if (kept.length < keptCharacters)
+      kept += decoder.decode(part.value.subarray(0, keptCharacters));
+  }
+  return kept;
+};
 
 export const notesSession = (
   answers: Pick<McpBackend<Error>, "callTool" | "resumeInvocation">,
@@ -53,14 +66,14 @@ export const notesSession = (
     });
     const send = (id: number, method: string, params: unknown, headers: Record<string, string>) =>
       Effect.gen(function* () {
-        const answered = { session: "", text: "" };
+        const answered = { session: "", text: "", characters: 0 };
         yield* HttpEffect.toHandled(host.http, (_request, response) =>
           Effect.gen(function* () {
             const web = HttpServerResponse.toWeb(response, {
               context: yield* Effect.context<never>(),
             });
             answered.session = web.headers.get("mcp-session-id") ?? "";
-            answered.text = yield* Effect.promise(() => web.text());
+            answered.text = yield* Effect.promise(() => read(web, answered));
           }),
         ).pipe(
           Effect.provideService(
@@ -90,11 +103,16 @@ export const notesSession = (
       },
       {},
     );
-    return (name: string, args: unknown) =>
-      send(
-        1,
-        "tools/call",
-        { name, arguments: args },
-        { "mcp-session-id": session, "mcp-protocol-version": protocol },
-      ).pipe(Effect.map(({ text }) => text));
+    const ask = (method: string, params: unknown) =>
+      send(1, method, params, {
+        "mcp-session-id": session,
+        "mcp-protocol-version": protocol,
+      });
+    return {
+      call: (name: string, args: unknown) =>
+        Effect.map(ask("tools/call", { name, arguments: args }), ({ text }) => text),
+      measured: (name: string, args: unknown) =>
+        Effect.map(ask("tools/call", { name, arguments: args }), ({ characters }) => characters),
+      list: Effect.map(ask("tools/list", {}), ({ text }) => text),
+    };
   });

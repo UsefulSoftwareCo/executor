@@ -5,7 +5,7 @@ import { notesSession } from "./notes-session.ts";
 export const programKeepingExcerpts = (excerpt: string, texts: number, characters: number) =>
   Effect.gen(function* () {
     const seen = { calls: 0, before: 0, after: 0 };
-    const call = yield* notesSession(
+    const { call } = yield* notesSession(
       {
         callTool: () =>
           Effect.gen(function* () {
