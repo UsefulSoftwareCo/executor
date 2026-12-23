@@ -62,12 +62,14 @@ const sessionResults: ResultLimits = {
   memoryBytes: 128_000_000,
   copiesWhileAnswering: 3,
   turns: {
-    runningBytes: 32_000_000,
+    runningBytes: 48_000_000,
+    copiesWhileArriving: 3,
     answeringBytes: 24_000_000,
     waitMillis: 30_000,
     firstMillis: 10_000,
     guessMillis: 5_000,
     longestMillis: 60_000,
+    restMillisPerMegabyte: 150,
   },
 };
 const holdMillis = 30_000;

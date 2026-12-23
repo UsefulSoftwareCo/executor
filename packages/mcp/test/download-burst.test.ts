@@ -16,15 +16,18 @@ tests(declarations, {
           memoryBytes: 128 * megabyte,
           copiesWhileAnswering: 3,
           turns: {
-            runningBytes: 32 * megabyte,
+            runningBytes: 48 * megabyte,
+            copiesWhileArriving: 3,
             answeringBytes: 24 * megabyte,
             waitMillis: 30_000,
             firstMillis: 10_000,
             guessMillis: 5_000,
             longestMillis: 60_000,
+            restMillisPerMegabyte: 150,
           },
         });
         expect(seen).toMatchObject({ ran: 15, whole: 15, listed: 600 });
+        expect(seen.largestPiece).toBeLessThanOrEqual(65_536);
         expect(seen.most / megabyte).toBeLessThan(95);
       }),
     { runs: 1 },

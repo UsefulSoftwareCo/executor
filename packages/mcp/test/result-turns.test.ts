@@ -119,6 +119,31 @@ tests(declarations, {
         yield* pass(10_000);
         for (const { fiber } of [biggest, ...others, guessed]) yield* Fiber.join(fiber);
 
+        const crowds = [
+          { tool: "new", takes: turnLimits.firstMillis * 2, inputs: ["one"] },
+          { tool: "file", takes: 100, inputs: Array.from({ length: 24 }, (_, at) => `file ${at}`) },
+        ];
+        for (const { tool, takes, inputs } of crowds) {
+          seen.mostUnsent = 0;
+          const crowd = yield* Effect.forEach(Array.from({ length: 24 }).keys(), (at) =>
+            start({ ...large, tool, takes, input: inputs[at % inputs.length] ?? "", sends: 500 }),
+          );
+          for (const _step of Array.from({ length: 70 })) yield* pass(500);
+          expect(crowd.every(({ fiber }) => fiber.pollUnsafe() !== undefined)).toBe(true);
+          expect(seen.mostUnsent).toBeLessThanOrEqual(4);
+          yield* pass(60_000);
+        }
+
+        const answered = yield* start({ ...large, tool: "video", megabytes: 11, sends: 5_000 });
+        const next = yield* start(large);
+        yield* pass(large.takes);
+        yield* pass(5_000);
+        expect(answered.fiber.pollUnsafe()).toBeDefined();
+        expect(next.asked.started).toBe(false);
+        yield* pass(24 * turnLimits.restMillisPerMegabyte);
+        expect(next.asked.started).toBe(true);
+        yield* pass(10_000);
+
         const slow = yield* start({ ...large, tool: "video", megabytes: 12, takes: 100_000 });
         const refused = yield* start(large);
         yield* pass(turnLimits.waitMillis);
@@ -127,6 +152,40 @@ tests(declarations, {
         expect(refused.asked.started).toBe(false);
         yield* pass(100_000);
         yield* Fiber.join(slow.fiber);
+
+        const clip = { ...large, tool: "clip", megabytes: 12, sends: 5_000 };
+        for (const before of ["sent", "resting"]) {
+          const closing = yield* turnedCalls;
+          const first = yield* closing.start({ ...clip, sends: before === "sent" ? 5_000 : 50 });
+          yield* pass(clip.takes);
+          const next = yield* closing.start(clip);
+          yield* pass(60);
+          expect(first.fiber.pollUnsafe() === undefined).toBe(before === "sent");
+          expect(next.asked.started).toBe(false);
+          yield* closing.closeHost;
+          yield* pass(0);
+          expect(next.asked.started).toBe(true);
+          yield* pass(10_000);
+          const last = yield* closing.start(clip);
+          yield* pass(clip.takes);
+          const after = yield* closing.start(clip);
+          expect([last, after].map(({ asked }) => asked.started)).toEqual([true, true]);
+          yield* pass(10_000);
+          for (const { fiber } of [first, next, last, after]) yield* Fiber.join(fiber);
+        }
+
+        const closing = yield* turnedCalls;
+        const answers = yield* Effect.forEach(["a", "b", "c"], (input) =>
+          closing.start({ ...clip, input, megabytes: 4 }),
+        );
+        yield* pass(clip.takes);
+        yield* closing.closeHost;
+        yield* pass(clip.sends);
+        expect(answers.map(({ fiber }) => fiber.pollUnsafe() !== undefined)).toEqual([
+          true,
+          true,
+          true,
+        ]);
       }).pipe(Effect.scoped),
     { runs: 60 },
   ),

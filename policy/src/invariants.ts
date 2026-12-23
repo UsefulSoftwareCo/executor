@@ -375,14 +375,14 @@ export const invariants = {
   },
   "mcp-download-burst-fits-the-session": {
     file: "packages/mcp/test/download-burst.test.ts",
-    rule: "When 15 calls fetch the same 5.6 MB file at once and 600 clients then ask for their tools, an MCP session with the Cloud's bounds stays under 95 MB, runs each call once, returns every file whole and answers every client. A Cloud session's isolate ends at 128 MB, with everything else it holds.",
+    rule: "When 15 calls fetch the same 5.6 MB file at once and 600 clients then ask for their tools, an MCP session with the Cloud's bounds stays under 95 MB, runs each call once, returns every file whole, sends it in pieces of at most 64 KB and answers every client. A Cloud session's isolate ends at 128 MB, with everything else it holds.",
     whyNoSurface:
       "Memory is not visible to a client until Cloudflare ends the isolate, and no local host has that limit.",
     imports: ["../testing/download-burst.ts"],
   },
   "mcp-large-results-take-turns": {
     file: "packages/mcp/test/result-turns.test.ts",
-    rule: "A host can make calls whose results are large take turns. Such a call waits before it runs, never after, while the large results of others are being fetched or answered. If its turn does not come within a bounded time it fails saying it did not run, and it did not. Every call that ran gets its result. A call with an input not seen before is expected to be as large as most of its tool's recent results; on such a guess it waits only a short time and then runs. A call known or expected to be small, and any call of a tool that has asked for approval in this session, starts at once, whatever waits. A call that leaves, waiting or running, asks for approval or fails gives its place to the next, and an answer nobody finishes reading gives it up after a bounded time.",
+    rule: "A host can make calls whose results are large take turns. Such a call waits before it runs, never after, while the large results of others are being fetched or answered. If its turn does not come within a bounded time it fails saying it did not run, and it did not. Every call that ran gets its result. A call with an input not seen before is expected to be as large as most of its tool's recent results; on such a guess it waits only a short time for room, and then for one of two places set aside for calls of uncertain size. Copies of a call whose size is still unknown when the first of them has taken too long share those two places. A result taken in one keeps it until it is sent. A call known or expected to be small, and any call of a tool that has asked for approval in this session, starts at once, whatever waits. A call that leaves, waiting or running, asks for approval or fails gives its place to the next. A sent answer gives it up shortly after, an answer nobody finishes reading gives it up after a bounded time, and a closing session gives up all of them at once.",
     whyNoSurface:
       "The order in which calls start is not visible to a client, and filling a real session takes tens of megabytes at once. The test uses small bounds and a test clock.",
     imports: ["../testing/turn-calls.ts"],

@@ -10,7 +10,7 @@ export const downloadsThenReconnects = (
   results: ResultLimits,
 ) =>
   Effect.gen(function* () {
-    const seen = { ran: 0, most: 0, before: 0, whole: 0, listed: 0 };
+    const seen = { ran: 0, most: 0, before: 0, whole: 0, listed: 0, largestPiece: 0 };
     const sample = Effect.map(memoryInUse, (now) => {
       seen.most = Math.max(seen.most, now - seen.before);
     });
@@ -40,7 +40,8 @@ export const downloadsThenReconnects = (
           answered(
             measured("call", { calls: { path: "tools.notes.download", input: { id: "same" } } }),
             (received) => {
-              if (received >= characters) seen.whole += 1;
+              seen.largestPiece = Math.max(seen.largestPiece, received.largestPiece);
+              if (received.characters >= characters) seen.whole += 1;
             },
           ),
         ),

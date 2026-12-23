@@ -5,14 +5,28 @@ import { ToolNotRunYet, type ResultLimits } from "../contracts/execute.ts";
 import { resultSize } from "./result-room.ts";
 
 const largeResultBytes = 1_000_000;
+const sentPieceBytes = 65_536;
 const rememberedSizes = 256;
 const rememberedAsking = 4_096;
 const comparedResults = 9;
+const overdueAtOnce = 2;
 const comparableInputChars = 2_000;
 const firstOfAKind = 2;
 
 const CurrentAnswer = Context.Reference<Scope.Scope | undefined>("executor/mcp/CurrentAnswer", {
   defaultValue: () => undefined,
+});
+
+const inPieces = (part: Uint8Array) =>
+  Stream.fromIterable(
+    Array.from({ length: Math.ceil(part.byteLength / sentPieceBytes) }, (_, index) =>
+      part.subarray(index * sentPieceBytes, (index + 1) * sentPieceBytes),
+    ),
+  );
+
+const sizeAndType = (body: HttpBody.Stream | HttpBody.Uint8Array) => ({
+  type: body.contentType,
+  length: body.contentLength,
 });
 
 export const holdingUntilSent = <E, R>(
@@ -26,13 +40,19 @@ export const holdingUntilSent = <E, R>(
         Effect.onError(() => sent),
       );
       const { body } = response;
-      if (!(body instanceof HttpBody.Stream)) return yield* Effect.as(sent, response);
+      const content =
+        body instanceof HttpBody.Stream
+          ? { ...sizeAndType(body), parts: body.stream }
+          : body instanceof HttpBody.Uint8Array && body.body.byteLength > sentPieceBytes
+            ? { ...sizeAndType(body), parts: Stream.succeed(body.body) }
+            : undefined;
+      if (content === undefined) return yield* Effect.as(sent, response);
       return HttpServerResponse.setBody(
         response,
         HttpBody.stream(
-          body.stream.pipe(Stream.ensuring(sent)),
-          body.contentType,
-          body.contentLength,
+          content.parts.pipe(Stream.flatMap(inPieces), Stream.rechunk(1), Stream.ensuring(sent)),
+          content.type,
+          content.length,
         ),
       );
     }),
@@ -158,6 +178,7 @@ const completedValue = (result: { readonly status: string }) =>
 export const makeResultTurns = (limits: ResultLimits | undefined, host: Scope.Scope) => {
   const running = makeTurns(limits?.turns?.runningBytes ?? 0);
   const answering = makeTurns(limits?.turns?.answeringBytes ?? 0);
+  const overdue = makeTurns(overdueAtOnce);
   const answers = new WeakSet<Scope.Scope>();
   const until = (sent: Scope.Scope, release: Effect.Effect<void>, millis: number) =>
     Effect.gen(function* () {
@@ -167,7 +188,10 @@ export const makeResultTurns = (limits: ResultLimits | undefined, host: Scope.Sc
         held.yet = false;
         return release;
       });
-      const longest = yield* Effect.forkIn(Effect.andThen(Effect.sleep(millis), once), host);
+      if (host.state._tag === "Closed") return yield* once;
+      const longest = yield* Effect.forkIn(Effect.ensuring(Effect.sleep(millis), once), host, {
+        startImmediately: true,
+      });
       yield* Scope.addFinalizer(sent, Effect.andThen(once, Fiber.interrupt(longest)));
     });
   const sizes = makeSizes();
@@ -216,35 +240,48 @@ export const makeResultTurns = (limits: ResultLimits | undefined, host: Scope.Sc
             const keys = keysOf(call);
             const { same } = keys;
             const began = yield* Clock.currentTimeMillis;
-            const known = same === undefined ? undefined : alike.get(same);
-            if (
-              known !== undefined &&
-              known.running >= firstOfAKind &&
-              expected(keys).bytes === undefined
-            )
-              yield* restore(Effect.timeoutOption(known.first.await, turns.firstMillis));
-            const place = { bytes: 0 };
+            const place: { leave: Effect.Effect<void>; aside: boolean } = {
+              leave: Effect.void,
+              aside: false,
+            };
             const leave = Effect.suspend(() => {
-              const { bytes } = place;
-              place.bytes = 0;
-              return bytes === 0 ? Effect.void : running.release(bytes);
+              const { leave } = place;
+              place.leave = Effect.void;
+              return leave;
             });
+            const wait = (turnsOf: typeof running, amount: number, millis: number) =>
+              turnsOf.wait(amount, keys.tool, millis, restore);
+            const sizeUnknown = () => expected(keys).bytes === undefined;
+            const known = same === undefined ? undefined : alike.get(same);
+            if (known !== undefined && known.running >= firstOfAKind && sizeUnknown()) {
+              yield* restore(Effect.timeoutOption(known.first.await, turns.firstMillis));
+              if (sizeUnknown()) {
+                const turn = yield* wait(overdue, 1, turns.waitMillis - turns.firstMillis);
+                if (turn === "given" && sizeUnknown()) {
+                  place.leave = overdue.release(1);
+                  place.aside = true;
+                } else if (turn === "given") yield* overdue.release(1);
+              }
+            }
             const { bytes = 0, known: certain } = expected(keys);
             if (bytes > 0) {
-              const turn = yield* running.wait(
-                bytes,
-                keys.tool,
-                certain ? turns.waitMillis : turns.guessMillis,
-                restore,
-              );
-              if (turn === "given") place.bytes = bytes;
+              const cost = bytes * turns.copiesWhileArriving;
+              let turn = yield* wait(running, cost, certain ? turns.waitMillis : turns.guessMillis);
+              if (turn === "given") place.leave = running.release(cost);
+              else if (turn === "refused" && !certain) {
+                turn = yield* wait(overdue, 1, turns.waitMillis - turns.guessMillis);
+                if (turn === "given") {
+                  place.leave = overdue.release(1);
+                  place.aside = true;
+                }
+              }
               const waited = (yield* Clock.currentTimeMillis) - began;
               if (waited > 0)
                 yield* Effect.annotateCurrentSpan({
                   "executor.tool.turn_waited_ms": waited,
-                  "executor.tool.turn": turn === "refused" && !certain ? "ran-anyway" : turn,
+                  "executor.tool.turn": turn,
                 });
-              if (turn === "refused" && certain)
+              if (turn === "refused")
                 return yield* new ToolNotRunYet({
                   megabytes: Math.ceil(running.used() / 1_000_000),
                   seconds: Math.round(turns.waitMillis / 1_000),
@@ -268,6 +305,7 @@ export const makeResultTurns = (limits: ResultLimits | undefined, host: Scope.Sc
                     if (asksFirst.size > rememberedAsking)
                       asksFirst.delete(asksFirst.values().next().value!);
                     yield* running.excuse(keys.tool);
+                    yield* overdue.excuse(keys.tool);
                   }
                   const size = completed === undefined ? undefined : resultSize(completed.value);
                   if (size !== undefined) {
@@ -280,9 +318,31 @@ export const makeResultTurns = (limits: ResultLimits | undefined, host: Scope.Sc
                   }
                   if (size === undefined || size.memory < largeResultBytes || !run.answersWhole)
                     return yield* leave;
-                  yield* running.take(size.memory);
-                  yield* until(sent, running.release(size.memory), turns.longestMillis);
+                  const cost = size.memory * turns.copiesWhileArriving;
+                  yield* running.take(cost);
+                  const { leave: leaveAside } = place;
+                  if (place.aside) place.leave = Effect.void;
                   yield* leave;
+                  const rest = Effect.sleep(
+                    (size.memory / 1_000_000) * turns.restMillisPerMegabyte,
+                  );
+                  const free = Effect.andThen(
+                    running.release(cost),
+                    place.aside ? leaveAside : Effect.void,
+                  );
+                  yield* until(
+                    sent,
+                    Effect.suspend(() =>
+                      host.state._tag === "Closed"
+                        ? free
+                        : Effect.asVoid(
+                            Effect.forkIn(Effect.ensuring(rest, free), host, {
+                              startImmediately: true,
+                            }),
+                          ),
+                    ),
+                    turns.longestMillis,
+                  );
                   yield* answer(
                     sent,
                     size.text * copies,

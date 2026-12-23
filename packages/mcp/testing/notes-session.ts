@@ -15,12 +15,13 @@ const notes = {
 const protocol = "2025-06-18";
 const keptCharacters = 200_000;
 
-const read = async (response: Response, answered: { characters: number }) => {
+const read = async (response: Response, answered: { characters: number; largestPiece: number }) => {
   const reader = response.body?.getReader();
   const decoder = new TextDecoder();
   let kept = "";
   for (let part = await reader?.read(); part?.value !== undefined; part = await reader?.read()) {
     answered.characters += part.value.byteLength;
+    answered.largestPiece = Math.max(answered.largestPiece, part.value.byteLength);
     if (kept.length < keptCharacters)
       kept += decoder.decode(part.value.subarray(0, keptCharacters));
   }
@@ -66,7 +67,7 @@ export const notesSession = (
     });
     const send = (id: number, method: string, params: unknown, headers: Record<string, string>) =>
       Effect.gen(function* () {
-        const answered = { session: "", text: "", characters: 0 };
+        const answered = { session: "", text: "", characters: 0, largestPiece: 0 };
         yield* HttpEffect.toHandled(host.http, (_request, response) =>
           Effect.gen(function* () {
             const web = HttpServerResponse.toWeb(response, {
@@ -112,7 +113,13 @@ export const notesSession = (
       call: (name: string, args: unknown) =>
         Effect.map(ask("tools/call", { name, arguments: args }), ({ text }) => text),
       measured: (name: string, args: unknown) =>
-        Effect.map(ask("tools/call", { name, arguments: args }), ({ characters }) => characters),
+        Effect.map(
+          ask("tools/call", { name, arguments: args }),
+          ({ characters, largestPiece }) => ({
+            characters,
+            largestPiece,
+          }),
+        ),
       list: Effect.map(ask("tools/list", {}), ({ text }) => text),
     };
   });

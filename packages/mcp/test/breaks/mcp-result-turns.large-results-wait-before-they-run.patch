@@ -1,8 +1,8 @@
 diff --git a/packages/mcp/src/implementation/result-turns.ts b/packages/mcp/src/implementation/result-turns.ts
-index 169eaab47f..98a194eaef 100644
+index 2e4717c5c5..d19ea89a6f 100644
 --- a/packages/mcp/src/implementation/result-turns.ts
 +++ b/packages/mcp/src/implementation/result-turns.ts
-@@ -104,7 +104,7 @@ const makeTurns = (capacity: number) => {
+@@ -124,7 +124,7 @@ const makeTurns = (capacity: number) => {
            return admit;
          });
          return restore(Effect.timeoutOption(place.turn.await, millis)).pipe(

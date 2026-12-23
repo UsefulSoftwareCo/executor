@@ -439,11 +439,13 @@ export interface ResultLimits {
   readonly copiesWhileAnswering: number;
   readonly turns?: {
     readonly runningBytes: number;
+    readonly copiesWhileArriving: number;
     readonly answeringBytes: number;
     readonly waitMillis: number;
     readonly firstMillis: number;
     readonly guessMillis: number;
     readonly longestMillis: number;
+    readonly restMillisPerMegabyte: number;
   };
 }
 export type McpLimits = typeof McpLimits.Type & { readonly results?: ResultLimits };
