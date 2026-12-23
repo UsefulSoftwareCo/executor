@@ -1,11 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/mcp-sessionless.ts b/apps/hosted/cloud/src/implementation/mcp-sessionless.ts
+index 0b9e19357d..276962c574 100644
 --- a/apps/hosted/cloud/src/implementation/mcp-sessionless.ts
 +++ b/apps/hosted/cloud/src/implementation/mcp-sessionless.ts
-@@ -54,7 +54,7 @@
-       const request = yield* HttpServerRequest.HttpServerRequest;
-       const body = yield* readBody;
-       if (
--        !missingRootsSession(request, body) ||
-+        missingRootsSession(request, body) ||
-         (request.headers["mcp-protocol-version"] === "2025-03-26" &&
-           access.grant.target.kind === "mcp" &&
-           access.grant.target.mode === "native") ||
+@@ -50,7 +50,7 @@ export const authenticatedSessionlessMcp = <E, R>(
+         mcpAccessRefusal(access, address) === undefined
+           ? rootsRefusal(body.rootsNotice, request.headers["mcp-protocol-version"], target.mode)
+           : undefined;
+-      if (error === undefined) return yield* forward(access);
++      if (error !== undefined) return yield* forward(access);
+ 
+       yield* Effect.annotateCurrentSpan({
+         ...callerSpanAttributes(access.access.organization, access.userId),

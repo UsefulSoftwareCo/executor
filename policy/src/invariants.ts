@@ -307,6 +307,13 @@ export const invariants = {
       "No surface shows how a renewal was claimed or can take the relay away. The test does.",
     imports: ["../testing/renewal-relay.ts"],
   },
+  "large-skill-catalog-shared-while-read": {
+    file: "packages/sdk/test/large-skill-catalog.test.ts",
+    rule: "While a skill catalog too large for a Cloud isolate to retain is being read, every overlapping read of the same app, version and account selection uses one stored copy, decoded and hashed once. A reader that leaves early strands nobody, no other app's read shares it, and a caller that edits its answer changes nobody else's.",
+    whyNoSurface:
+      "Each caller receives the same answer whether or not its read shared a copy. Only counts of stored reads and hashes show the duplicates, which end a Cloud isolate when several overlap.",
+    imports: ["../testing/large-skills.ts"],
+  },
   "mcp-call-keeps-one-input-copy": {
     file: "packages/mcp/test/call-input-memory.test.ts",
     rule: "While a tool call runs, an MCP session keeps one copy of the call's input: the decoded one the tool was given. The request's bytes, its text and every other parse of it are released first, so a few calls with inputs of several megabytes fit in a Cloud session's 128 MB.",
@@ -2195,7 +2202,7 @@ export const invariants = {
   },
   "cloud-mcp-roots-without-session": {
     file: "apps/hosted/cloud/test/mcp-sessionless.test.ts",
-    rule: "After authentication and grant checks, Cloud refuses repeated roots list changes missing a required session exactly as the MCP transport does without forwarding any to a Durable Object.",
+    rule: "After authentication and grant checks, Cloud refuses a roots list change that names no session exactly as the MCP transport does, for every protocol version and approval mode, without forwarding it to a Durable Object. One with headers or metadata the transport checks further is forwarded.",
     whyNoSurface:
       "The wire response is identical whether the gateway or the session object refuses the notification. Only a count of object fetches shows whether they can queue behind one another.",
     imports: [

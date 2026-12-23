@@ -7,6 +7,7 @@ import {
   declarationFreshness,
   declarationLimits,
   durableHeadStartMillis,
+  durablePatienceMillis,
   type BackgroundWork,
   type DeclarationCache,
   type DeclarationLimits,
@@ -21,6 +22,7 @@ import { appCacheNamespace, type HostApiCheck } from "../contracts/host-api.ts";
 import { type AccountId, type OwnerId, StorageError } from "../contracts/shared.ts";
 import type { makeOAuth } from "./oauth.ts";
 import { makeHandoff } from "./handoff.ts";
+import { joinWork } from "./shared-work.ts";
 import { resolve, type InvocationSnapshot } from "./tools.ts";
 import { accountAuthority } from "./selection.ts";
 
@@ -33,6 +35,13 @@ interface LargeEntry {
 }
 
 const largeEntries = 32;
+
+class Decoded {
+  readonly value: unknown;
+  constructor(value: unknown) {
+    this.value = value;
+  }
+}
 
 export const makeDeclarationCache = (
   limits: DeclarationLimits = declarationLimits,
@@ -99,6 +108,8 @@ export const makeDeclarationCache = (
           remove(oldest);
         }
       }),
+    retains: (json) => json.length * 2 <= limits.entryBytes,
+    recalls: new Map(),
     pending: (key) => loads.get(key),
     begin: (key, load) => {
       loads.set(key, load);
@@ -241,6 +252,10 @@ export const makeDeclarations = (options: {
         },
       );
     });
+  const entryOf = (app: string, at: number, json: string, value: unknown): KeptEntry =>
+    value === undefined || options.cache.retains(json)
+      ? { kind: "json", app, at, json }
+      : { kind: "value", app, at, value: new Decoded(value), bytes: json.length * 2 };
   const recall = (app: string, id: string) =>
     options.durable === undefined ? Effect.succeed(undefined) : options.durable.get(app, id);
   const persist = <E>(
@@ -303,6 +318,7 @@ export const makeDeclarations = (options: {
         readonly revalidate?: (value: unknown) => boolean;
         readonly live?: boolean;
         readonly refreshStale?: boolean;
+        readonly shareDecoded?: boolean;
       } = {},
     ) =>
       Effect.gen(function* () {
@@ -320,7 +336,10 @@ export const makeDeclarations = (options: {
           const json = yield* Schema.encodeEffect(JsonText)(value).pipe(
             Effect.mapError(() => new StorageError()),
           );
-          yield* options.cache.set(id, { kind: "json", app: state.app.id, at: started, json });
+          yield* options.cache.set(
+            id,
+            entryOf(state.app.id, started, json, policy.shareDecoded === true ? value : undefined),
+          );
           const kept = { at: started, json, until: started + declarationFreshness.maxStaleMillis };
           return { value, kept };
         });
@@ -338,17 +357,23 @@ export const makeDeclarations = (options: {
           ),
         );
         const fresh = (entry: KeptEntry | undefined, now: number) =>
-          entry?.kind === "json" && now - entry.at < declarationFreshness.maxStaleMillis
+          (entry?.kind === "json" || entry?.value instanceof Decoded) &&
+          now - entry.at < declarationFreshness.maxStaleMillis
             ? entry
             : undefined;
         const miss = Effect.annotateCurrentSpan("executor.declarations.cache", "miss").pipe(
           Effect.andThen(load),
         );
-        const serve = (cached: KeptEntry & { readonly kind: "json" }) =>
+        const serve = (cached: KeptEntry) =>
           Effect.gen(function* () {
             const age = (yield* Clock.currentTimeMillis) - cached.at;
             if (age >= declarationFreshness.maxStaleMillis) return yield* miss;
-            const decoded = yield* Schema.decodeEffect(JsonText)(cached.json).pipe(Effect.option);
+            const decoded =
+              cached.kind === "json"
+                ? yield* Schema.decodeEffect(JsonText)(cached.json).pipe(Effect.option)
+                : cached.value instanceof Decoded
+                  ? Option.some(cached.value.value)
+                  : Option.none();
             if (Option.isNone(decoded)) {
               yield* Effect.annotateCurrentSpan("executor.declarations.cache", "miss");
               return yield* load;
@@ -418,7 +443,12 @@ export const makeDeclarations = (options: {
         const beside = Effect.uninterruptible(
           Effect.gen(function* () {
             const background = options.background;
-            if (background === undefined || options.cache.pending(id) !== undefined) return miss;
+            if (background === undefined) return miss;
+            if (options.cache.pending(id) !== undefined)
+              return Fiber.join(recalling).pipe(
+                Effect.timeoutOption(durablePatienceMillis),
+                Effect.flatMap((found) => recalled(Option.getOrUndefined(found)) ?? miss),
+              );
             const result = yield* Deferred.make<
               Effect.Success<typeof evaluation>,
               Effect.Error<typeof evaluation>
@@ -471,23 +501,44 @@ export const makeDeclarations = (options: {
         );
         yield* followChanges(state.app.id);
         const kept = fresh(yield* options.cache.get(id), yield* Clock.currentTimeMillis);
-        if (kept?.kind === "json") return yield* serve(kept);
+        if (kept !== undefined) return yield* serve(kept);
         if (options.durable === undefined) return yield* miss;
         const recalling = yield* Effect.forkChild(
-          recall(state.app.id, id).pipe(
-            Effect.flatMap((found) =>
-              Effect.gen(function* () {
-                if (found === undefined || options.cache.outdated(state.app.id, found.at))
-                  return undefined;
-                const entry = { kind: "json" as const, app: state.app.id, ...found };
-                yield* options.cache.set(id, entry);
-                return fresh(entry, yield* Clock.currentTimeMillis);
-              }),
+          joinWork(
+            options.cache.recalls,
+            id,
+            recall(state.app.id, id).pipe(
+              Effect.flatMap((found) =>
+                Effect.gen(function* () {
+                  if (found === undefined || options.cache.outdated(state.app.id, found.at))
+                    return undefined;
+                  const decoded =
+                    policy.shareDecoded !== true || options.cache.retains(found.json)
+                      ? Option.none()
+                      : yield* Schema.decodeEffect(JsonText)(found.json).pipe(Effect.option);
+                  const entry = entryOf(
+                    state.app.id,
+                    found.at,
+                    found.json,
+                    Option.getOrUndefined(decoded),
+                  );
+                  yield* options.cache.set(id, entry);
+                  return entry;
+                }),
+              ),
+            ),
+          ).pipe(
+            Effect.flatMap((entry) =>
+              Effect.map(Clock.currentTimeMillis, (now) =>
+                entry === undefined || options.cache.outdated(state.app.id, entry.at)
+                  ? undefined
+                  : fresh(entry, now),
+              ),
             ),
           ),
         );
         const recalled = (found: KeptEntry | undefined) =>
-          found?.kind === "json"
+          found !== undefined
             ? Effect.annotateCurrentSpan("executor.declarations.source", "durable").pipe(
                 Effect.andThen(serve(found)),
               )

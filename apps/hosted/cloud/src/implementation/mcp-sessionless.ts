@@ -5,9 +5,9 @@ import {
   mcpAccessRefusal,
 } from "@executor-js/hosted-server";
 import { Effect } from "effect";
-import { McpSchema } from "effect/ai";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { McpRequestBody } from "./mcp-forward.ts";
+import { rootsRefusal } from "./mcp-roots-changed.ts";
 
 const mediaTypes = (header: string | undefined) =>
   (header ?? "")
@@ -27,19 +27,12 @@ const passesTransportHeaders = (request: HttpServerRequest.HttpServerRequest) =>
 export const missingRootsSession = (
   request: HttpServerRequest.HttpServerRequest,
   body: McpRequestBody,
-) => {
-  const version = request.headers["mcp-protocol-version"];
-  return (
-    request.method === "POST" &&
-    request.headers["mcp-session-id"] === undefined &&
-    passesTransportHeaders(request) &&
-    (version === undefined ||
-      version === "2025-11-25" ||
-      version === "2025-06-18" ||
-      version === "2025-03-26") &&
-    body.rootsChanged
-  );
-};
+) =>
+  request.method === "POST" &&
+  request.headers["mcp-session-id"] === undefined &&
+  request.headers["mcp-method"] === undefined &&
+  passesTransportHeaders(request) &&
+  body.rootsNotice !== undefined;
 
 export const authenticatedSessionlessMcp = <E, R>(
   readBody: Effect.Effect<McpRequestBody, never, HttpServerRequest.HttpServerRequest>,
@@ -49,29 +42,21 @@ export const authenticatedSessionlessMcp = <E, R>(
     Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest;
       const body = yield* readBody;
-      if (
-        !missingRootsSession(request, body) ||
-        (request.headers["mcp-protocol-version"] === "2025-03-26" &&
-          access.grant.target.kind === "mcp" &&
-          access.grant.target.mode === "native") ||
-        mcpAccessRefusal(access, address) !== undefined
-      )
-        return yield* forward(access);
+      const target = access.grant.target;
+      const error =
+        body.rootsNotice !== undefined &&
+        target.kind === "mcp" &&
+        missingRootsSession(request, body) &&
+        mcpAccessRefusal(access, address) === undefined
+          ? rootsRefusal(body.rootsNotice, request.headers["mcp-protocol-version"], target.mode)
+          : undefined;
+      if (error === undefined) return yield* forward(access);
 
       yield* Effect.annotateCurrentSpan({
         ...callerSpanAttributes(access.access.organization, access.userId),
         ...body.attributes,
         "executor.mcp.refused": "missing-session",
       });
-      return HttpServerResponse.jsonUnsafe(
-        {
-          jsonrpc: "2.0",
-          id: null,
-          error: new McpSchema.InvalidRequest({
-            message: "MCP-Session-Id header is required; send initialize to start a session",
-          }),
-        },
-        { status: 400 },
-      );
+      return HttpServerResponse.jsonUnsafe({ jsonrpc: "2.0", id: null, error }, { status: 400 });
     }),
   );

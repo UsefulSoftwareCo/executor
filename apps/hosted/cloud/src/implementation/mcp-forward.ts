@@ -2,7 +2,7 @@ import { Cause, Effect, Option, Schema, Stream } from "effect";
 import { HttpBody, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { HttpServerError } from "effect/http/HttpServerError";
 import { mcpRequestAttributes, parseMcpBody } from "./mcp-request-method.ts";
-import { isRootsChanged } from "./mcp-roots-changed.ts";
+import { type RootsNotice, rootsNotice } from "./mcp-roots-changed.ts";
 import { providerFailureCode } from "./provider-failure.ts";
 
 export const refuseTooDeep = <E, R>(
@@ -136,7 +136,7 @@ export interface McpRequestBody {
   readonly attributes: Record<string, string>;
   readonly requests: RequestIds;
   readonly initialize: boolean;
-  readonly rootsChanged: boolean;
+  readonly rootsNotice: RootsNotice | undefined;
 }
 
 const describeBody = (text: string | undefined): McpRequestBody => {
@@ -146,7 +146,7 @@ const describeBody = (text: string | undefined): McpRequestBody => {
     attributes: mcpRequestAttributes(message),
     requests: requestIds(message),
     initialize: Option.exists(message, Schema.is(Initialize)),
-    rootsChanged: Option.exists(message, isRootsChanged),
+    rootsNotice: rootsNotice(message),
   };
 };
 

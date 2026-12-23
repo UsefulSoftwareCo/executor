@@ -119,7 +119,8 @@ export const processDeclarationLimits: DeclarationLimits = {
 };
 
 /**
- * One kept result. Declarations are kept as JSON text and decoded per read. A tool listing, or
+ * One kept result. Declarations are kept as JSON text and decoded per read; one
+ * too large to retain is shared decoded while a reader still holds it. A tool listing, or
  * the failure of one, is kept as the evaluated value and shared by reference: readers never
  * mutate it, and anything derived from it can live exactly as long as it does. `at` is when the
  * evaluation that produced it started. `app` lets an app cache change forget every result of that
@@ -172,6 +173,10 @@ export interface DeclarationCache {
    * reader reads the durable copy again and uses this only to avoid decoding the same one twice.
    */
   readonly shared: (key: string, at: number) => unknown;
+  /** Whether a result with this JSON text is small enough to retain. */
+  readonly retains: (json: string) => boolean;
+  /** Durable reads running now, by key, so readers of one key share its text and decoded value. */
+  readonly recalls: Map<string, Handoff<{ readonly value: KeptEntry | undefined } | undefined>>;
   /** The evaluation of a key that is running now, if any. */
   readonly pending: (key: string) => PendingLoad | undefined;
   readonly begin: (key: string, load: PendingLoad) => void;
@@ -218,6 +223,12 @@ export const changeCheckMillis = 10_000;
  * one, such as a Durable Object waking up, delays a miss by at most this much.
  */
 export const durableHeadStartMillis = 100;
+
+/**
+ * How much longer such a read waits when another read already evaluates the same key. Past it the
+ * read evaluates too, so a slow durable store costs it at most this much.
+ */
+export const durablePatienceMillis = 400;
 
 /** A result kept beyond this process: its JSON text and when the read that produced it began. */
 export interface DurableEntry {
