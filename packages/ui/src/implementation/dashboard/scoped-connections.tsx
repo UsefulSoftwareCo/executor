@@ -327,7 +327,10 @@ function ConnectionCard({
 
 const choicesFor = (inventory: Inventory): ReadonlyMap<AppId, AppChoices> =>
   new Map(
-    inventory.apps.map((app) => [app.id, appChoices(app, inventory.links, inventory.accounts)]),
+    inventory.apps.map((app) => [
+      app.id,
+      appChoices(app, inventory.links, inventory.appLinks, inventory.accounts),
+    ]),
   );
 
 const draftFrom = (

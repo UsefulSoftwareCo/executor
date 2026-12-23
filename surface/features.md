@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 414
+- behaviors: 415
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -1567,6 +1567,8 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `revoke-agent` works: Revoke agent under Connected agents signs that agent out.
 - behavior `revoke-agent` proof: The agent is no longer listed and its next request is refused.
 - behavior `revoke-agent` only on: `cloud-web`, `self-host-web`
+- behavior `run-on-shared-account` works: An app with an account linked for everyone, which accepts personal accounts without needing one, can run on the shared account alone.
+- behavior `run-on-shared-account` proof: The connection saves with the app running as Shared account.
 - behavior `app-not-deployed` refuses: An app with no version yet cannot have individual tools chosen and says to deploy it first.
 - behavior `app-not-deployed` proof: Only All tools is available for it.
 

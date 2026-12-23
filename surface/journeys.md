@@ -4,9 +4,9 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 
 | Surface         | Behaviors | With a journey | Blocked | Without |
 | --------------- | --------- | -------------- | ------- | ------- |
-| `local-web`     | 140       | 109            | 25      | 6       |
-| `cloud-web`     | 229       | 133            | 91      | 5       |
-| `self-host-web` | 201       | 118            | 78      | 5       |
+| `local-web`     | 141       | 110            | 25      | 6       |
+| `cloud-web`     | 230       | 133            | 92      | 5       |
+| `self-host-web` | 202       | 118            | 79      | 5       |
 | `local-api`     | 35        | 19             | 7       | 9       |
 | `cloud-api`     | 46        | 22             | 8       | 16      |
 | `self-host-api` | 30        | 20             | 6       | 4       |
@@ -125,6 +125,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `connections.manage-connections/choose-tools` (works): journey `manage-connections.create`
 - `connections.manage-connections/create-connection` (works): journey `manage-connections.create`
 - `connections.manage-connections/revoke-connection` (works): journey `manage-connections.revoke`
+- `connections.manage-connections/run-on-shared-account` (works): journey `manage-connections.shared-account`
 - `desktop.app-permissions/grant-and-deny` (works): none
 - `desktop.app-permissions/start-at-login` (works): none
 - `desktop.installed-apps/install-from-browser` (works): blocked: Open in Executor needs a desktop driver to receive the install link
@@ -290,6 +291,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `connections.manage-connections/create-connection` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
 - `connections.manage-connections/revoke-agent` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
 - `connections.manage-connections/revoke-connection` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
+- `connections.manage-connections/run-on-shared-account` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
 - `desktop.app-permissions/grant-and-deny` (works): none
 - `desktop.app-permissions/start-at-login` (works): none
 - `desktop.installed-apps/install-from-browser` (works): blocked: Open in Executor needs a desktop driver to receive the install link
@@ -515,6 +517,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `connections.manage-connections/create-connection` (works): journey `hosted-manage-connections.create-self-host`
 - `connections.manage-connections/revoke-agent` (works): journey `hosted-authorize-client.revoke-self-host`
 - `connections.manage-connections/revoke-connection` (works): journey `hosted-manage-connections.revoke-self-host`
+- `connections.manage-connections/run-on-shared-account` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on self-host the proof needs a deployed app, so the journey must use the npm registry stand-in, and then the default app installs in the background and these pages show it or its account (Accounts lists the managed account, Tokens its key, New connection and a group's page the app) before or after they read as settled
 - `desktop.app-permissions/grant-and-deny` (works): none
 - `desktop.app-permissions/start-at-login` (works): none
 - `desktop.installed-apps/install-from-browser` (works): blocked: Open in Executor needs a desktop driver to receive the install link

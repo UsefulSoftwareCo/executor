@@ -176,6 +176,7 @@ export const behaviorIds = [
   "connections.manage-connections/create-connection",
   "connections.manage-connections/revoke-agent",
   "connections.manage-connections/revoke-connection",
+  "connections.manage-connections/run-on-shared-account",
   "connections.stdio/host-unreachable",
   "connections.stdio/local-by-default",
   "connections.stdio/serve-host",
