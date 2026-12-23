@@ -3154,6 +3154,27 @@ export const invariants = {
       "effect/http",
     ],
   },
+  "gate-test-crashes-are-not-cached": {
+    file: "ci/test/gate-run.test.ts",
+    rule: "A gate test run that reports no passed or failed test cases, only skipped suites and an unhandled error, fails its current run but is neither stored nor reused as a known result.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; only its known-result store can reveal whether a crashed test run is recorded or reused.",
+    imports: ["../src/contracts/gate.ts", "../src/implementation/gate/run.ts"],
+  },
+  "gate-real-test-failures-stay-cached": {
+    file: "ci/test/gate-run.test.ts",
+    rule: "A gate test run with an actual failed test keeps the existing known-result behavior, so its failure is recorded and reused for unchanged inputs.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; only its known-result store can reveal reuse of a real test failure.",
+    imports: ["../src/contracts/gate.ts", "../src/implementation/gate/run.ts"],
+  },
+  "gate-passes-stay-cached": {
+    file: "ci/test/gate-run.test.ts",
+    rule: "A passing gate test run keeps the existing known-result behavior, so its pass is recorded and reused for unchanged inputs.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; only its known-result store can reveal reuse of a passing test result.",
+    imports: ["../src/contracts/gate.ts", "../src/implementation/gate/run.ts"],
+  },
 } as const satisfies Readonly<Record<string, Invariant>>;
 
 export type InvariantId = keyof typeof invariants;

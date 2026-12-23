@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/gate.ts b/ci/src/contracts/gate.ts
+index d7b670a62d..b1010339a8 100644
+--- a/ci/src/contracts/gate.ts
++++ b/ci/src/contracts/gate.ts
+@@ -149,7 +149,7 @@ export const shouldRecordKnownResult = (
+   step: StepDefinition,
+   deterministic: boolean,
+   tests: TestSummary | undefined,
+-) => deterministic && !(step.id === "test" && tests !== undefined && isPreTestCrash(tests));
++) => false;
+ 
+ export const TimelineStep = Schema.Struct({
+   name: Schema.String,
