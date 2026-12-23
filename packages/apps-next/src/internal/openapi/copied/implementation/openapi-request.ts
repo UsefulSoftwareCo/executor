@@ -1,5 +1,6 @@
 import { owned } from "../../telemetry.ts";
 import { loadSwaggerClient } from "./swagger-client.ts";
+import { declaredPath, placeholderPattern } from "./openapi-path.ts";
 import { httpProviderError, accountProviderError, providerErrorDetail } from "./provider-error.ts";
 import { bodyUpstreamError, statedUpstream } from "./upstream-error.ts";
 import { NetworkRefused } from "../contracts/network.ts";
@@ -164,25 +165,12 @@ function reservedPathValue(value: unknown): string {
  * A prefix check alone permits an empty item ID to reach a collection endpoint.
  * Reserved resource names may span segments; ordinary values must stay in one segment.
  */
-/**
- * A declared path's route and its fixed query. A path Executor v1 imported can carry a query, such
- * as `/search?type=items`, which is sent before the operation's own parameters, and a fragment,
- * which is never sent.
- */
-function declaredPath(path: string) {
-  const [declared = path] = path.split("#");
-  const at = declared.indexOf("?");
-  return at === -1
-    ? { route: declared, query: "" }
-    : { route: declared.slice(0, at), query: declared.slice(at + 1) };
-}
-
 function operationPath(op: OpenapiOperation): RegExp {
   const template = op.baseUrl.replace(/\/$/, "") + declaredPath(op.path).route;
   let marker = "executorPathParameter";
   while (template.includes(marker)) marker += "_";
   const expansions: { token: string; pattern: string }[] = [];
-  const address = template.replace(/\{[^{}]+\}/g, (placeholder) => {
+  const address = template.replace(placeholderPattern, (placeholder) => {
     const parameter = op.request.parameters.find(
       (p) => p.in === "path" && p.name === placeholder.slice(1, -1),
     );

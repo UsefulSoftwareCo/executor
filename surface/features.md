@@ -1324,7 +1324,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `list-subscriptions` works: Webhooks lists the app's subscriptions and their state, or No webhook subscriptions.
 - behavior `list-subscriptions` proof: A subscription created by the app appears in the list.
 - behavior `list-subscriptions` only on: `local-web`, `cloud-web`, `self-host-web`
-- behavior `configure` works: Save webhook configuration stores a JSON object with one configuration per webhook name.
+- behavior `configure` works: Configuration titles show the account and provider, adding the account ID when titles match. Save webhook configuration stores a JSON object with one configuration per webhook name.
 - behavior `configure` proof: The saved configuration is shown after a reload.
 - behavior `configure` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `invalid-configuration` refuses: Configuration that is not a JSON object is refused with Enter a JSON object.

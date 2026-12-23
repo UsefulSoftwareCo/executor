@@ -468,6 +468,13 @@ export const invariants = {
       "Whether two requests shared a read is not visible in their answers. The test records who each read was for, and what had changed when it began.",
     imports: ["../testing/shared-lists.ts"],
   },
+  "openapi-import-callable-operations": {
+    file: "packages/apps/test/openapi-import.test.ts",
+    rule: "OpenAPI import reports unfillable route templates and required GET or HEAD bodies as skipped. A usable sibling with an optional body still sends its path prefix, route and fixed query without a body or fragment.",
+    whyNoSurface:
+      "The test compares per-operation import diagnostics with the exact request received by the upstream for varying path templates and GET or HEAD bodies. A tool result cannot establish the URL or absence of a body.",
+    imports: ["../src/implementation/openapi-compile.ts", "../src/implementation/openapi.ts"],
+  },
   "cloud-mcp-list-storm-is-answered": {
     file: "apps/hosted/cloud/test/mcp-list-storm.test.ts",
     rule: "A Cloud MCP session that gets up to 900 list requests of one caller at once answers all of them within the 30 seconds a request may wait, on four database connections and 100 ms a query, by sharing their reads.",
@@ -941,6 +948,13 @@ export const invariants = {
     whyNoSurface:
       "The export's filter is the boundary between this private repository and the public one; a rehearsal exports one tree, while the rule must hold for every line a commit could add.",
     imports: ["../src/contracts/public-export.ts"],
+  },
+  "webhook-configuration-titles": {
+    file: "packages/ui/test/webhook-titles.test.ts",
+    rule: "Each webhook configuration title identifies the provider and account, adding the account ID only when titles coincide.",
+    whyNoSurface:
+      "The webhook journeys cover individual accounts. Testing the title mapping with fixed IDs distinguishes accounts with the same label, provider and ID prefix across reordering and removal of a duplicate. Journeys normalize generated IDs in recordings.",
+    imports: ["@executor-js/sdk", "../src/implementation/dashboard/webhook-titles.ts"],
   },
   "release-decided-before-building": {
     file: "ci/test/release-rules.test.ts",
