@@ -176,6 +176,13 @@ export const invariants = {
       "OpenAPI imports always use draft 2020-12, so no imported API shows the other drafts, and a tool signature omits identifiers. Only the decoder shows which schema a reference reached.",
     imports: ["../src/implementation/schema.ts"],
   },
+  "apps-json-schema-plain-id-reference": {
+    file: "packages/apps/test/json-schema-draft.test.ts",
+    rule: "When a reference resolves only through a plain `id`, the `id` identifies its schema in every draft and in undeclared documents, directly, nested in a field, and as a remote MCP tool's input or output.",
+    whyNoSurface:
+      "A tool signature omits identifiers and shows a schema whether or not its references resolve. Only the decoder shows which schema a reference reached, across every draft.",
+    imports: ["../src/implementation/schema.ts", "../src/implementation/mcp-tools.ts"],
+  },
   "openapi-call-asks-for-one-answer-type": {
     file: "packages/apps/test/openapi-accept.test.ts",
     rule: "Without an explicit Accept value, an OpenAPI call requests the first JSON media type among successful responses, then the first declared success type if none is JSON. It omits Accept if no 2xx response declares a media type.",
