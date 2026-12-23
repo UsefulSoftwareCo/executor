@@ -20,6 +20,7 @@ tests(declarations, {
             answeringBytes: 24 * megabyte,
             waitMillis: 30_000,
             firstMillis: 10_000,
+            guessMillis: 5_000,
             longestMillis: 60_000,
           },
         });

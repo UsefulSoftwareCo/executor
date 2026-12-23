@@ -8,12 +8,14 @@ export const turnLimits = {
   answeringBytes: 10 * megabyte,
   waitMillis: 30_000,
   firstMillis: 1_000,
+  guessMillis: 2_000,
   longestMillis: 60_000,
 };
 
 export interface TurnedCall {
   readonly tool: string;
   readonly megabytes: number;
+  readonly input?: string;
   readonly from: "call" | "program";
   readonly ends: "answers" | "asks approval" | "fails";
   readonly takes: number;
@@ -53,7 +55,7 @@ export const turnedCalls = Effect.gen(function* () {
       });
       const fiber = yield* Effect.forkChild(
         inTurn(
-          { app: "app", tool: call.tool, input: {} },
+          { app: "app", tool: call.tool, input: { of: call.input ?? "same" } },
           { scope: sent, answersWhole: call.from === "call" },
           work,
         ).pipe(

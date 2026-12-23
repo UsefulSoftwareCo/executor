@@ -7,6 +7,7 @@ import { resultSize } from "./result-room.ts";
 const largeResultBytes = 1_000_000;
 const rememberedSizes = 256;
 const rememberedAsking = 4_096;
+const comparedResults = 9;
 const comparableInputChars = 2_000;
 const firstOfAKind = 2;
 
@@ -112,15 +113,33 @@ const makeTurns = (capacity: number) => {
   };
 };
 
-const makeSizes = () => {
-  const sizes = new Map<string, number>();
-  const remember = (key: string, bytes: number) => {
-    sizes.delete(key);
-    sizes.set(key, bytes < largeResultBytes ? 0 : bytes);
-    if (sizes.size > rememberedSizes) sizes.delete(sizes.keys().next().value!);
-  };
-  return { sizes, remember };
+const newest = <K, V>(kept: Map<K, V>, key: K, value: V) => {
+  kept.delete(key);
+  kept.set(key, value);
+  if (kept.size > rememberedSizes) kept.delete(kept.keys().next().value!);
 };
+
+const makeSizes = () => {
+  const exact = new Map<string, number>();
+  const recent = new Map<string, ReadonlyArray<number>>();
+  return {
+    remember: ({ tool, same }: CallKeys, memory: number) => {
+      const bytes = memory < largeResultBytes ? 0 : memory;
+      if (same !== undefined) newest(exact, same, bytes);
+      newest(recent, tool, [...(recent.get(tool) ?? []), bytes].slice(-comparedResults));
+    },
+    known: ({ same }: CallKeys) => (same === undefined ? undefined : exact.get(same)),
+    guessed: ({ tool }: CallKeys) => {
+      const sizes = recent.get(tool)?.toSorted((left, right) => left - right);
+      return sizes?.[Math.floor((sizes.length - 1) / 2)];
+    },
+  };
+};
+
+interface CallKeys {
+  readonly tool: string;
+  readonly same: string | undefined;
+}
 
 export interface TurnCall {
   readonly app: string;
@@ -151,18 +170,21 @@ export const makeResultTurns = (limits: ResultLimits | undefined, host: Scope.Sc
       const longest = yield* Effect.forkIn(Effect.andThen(Effect.sleep(millis), once), host);
       yield* Scope.addFinalizer(sent, Effect.andThen(once, Fiber.interrupt(longest)));
     });
-  const { sizes, remember } = makeSizes();
+  const sizes = makeSizes();
   const asksFirst = new Set<string>();
   const alike = new Map<string, { running: number; readonly first: Handoff<void> }>();
-  const keysOf = (call: TurnCall) => {
+  const keysOf = (call: TurnCall): CallKeys => {
     const tool = JSON.stringify([call.app, call.tool]);
     const comparable = resultSize(call.input).text <= comparableInputChars;
     return { tool, same: comparable ? `${tool}${JSON.stringify(call.input)}` : undefined };
   };
-  const expected = ({ tool, same }: ReturnType<typeof keysOf>) =>
-    asksFirst.has(tool)
-      ? 0
-      : ((same === undefined ? undefined : sizes.get(same)) ?? sizes.get(tool));
+  const expected = (keys: CallKeys) => {
+    if (asksFirst.has(keys.tool)) return { bytes: 0, known: true };
+    const known = sizes.known(keys);
+    return known === undefined
+      ? { bytes: sizes.guessed(keys), known: false }
+      : { bytes: known, known: true };
+  };
   const answer = (
     sent: Scope.Scope,
     bytes: number,
@@ -198,7 +220,7 @@ export const makeResultTurns = (limits: ResultLimits | undefined, host: Scope.Sc
             if (
               known !== undefined &&
               known.running >= firstOfAKind &&
-              expected(keys) === undefined
+              expected(keys).bytes === undefined
             )
               yield* restore(Effect.timeoutOption(known.first.await, turns.firstMillis));
             const place = { bytes: 0 };
@@ -207,17 +229,22 @@ export const makeResultTurns = (limits: ResultLimits | undefined, host: Scope.Sc
               place.bytes = 0;
               return bytes === 0 ? Effect.void : running.release(bytes);
             });
-            const bytes = expected(keys) ?? 0;
+            const { bytes = 0, known: certain } = expected(keys);
             if (bytes > 0) {
-              const turn = yield* running.wait(bytes, keys.tool, turns.waitMillis, restore);
+              const turn = yield* running.wait(
+                bytes,
+                keys.tool,
+                certain ? turns.waitMillis : turns.guessMillis,
+                restore,
+              );
               if (turn === "given") place.bytes = bytes;
               const waited = (yield* Clock.currentTimeMillis) - began;
               if (waited > 0)
                 yield* Effect.annotateCurrentSpan({
                   "executor.tool.turn_waited_ms": waited,
-                  "executor.tool.turn": turn,
+                  "executor.tool.turn": turn === "refused" && !certain ? "ran-anyway" : turn,
                 });
-              if (turn === "refused")
+              if (turn === "refused" && certain)
                 return yield* new ToolNotRunYet({
                   megabytes: Math.ceil(running.used() / 1_000_000),
                   seconds: Math.round(turns.waitMillis / 1_000),
@@ -244,8 +271,7 @@ export const makeResultTurns = (limits: ResultLimits | undefined, host: Scope.Sc
                   }
                   const size = completed === undefined ? undefined : resultSize(completed.value);
                   if (size !== undefined) {
-                    if (same !== undefined) remember(same, size.memory);
-                    remember(keys.tool, size.memory);
+                    sizes.remember(keys, size.memory);
                   }
                   if (group !== undefined && same !== undefined) {
                     group.running -= 1;

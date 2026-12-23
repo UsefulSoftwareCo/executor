@@ -1,8 +1,8 @@
 diff --git a/packages/mcp/src/implementation/result-turns.ts b/packages/mcp/src/implementation/result-turns.ts
-index 3efb4247d8..430d22c51b 100644
+index 169eaab47f..dfa2762c9e 100644
 --- a/packages/mcp/src/implementation/result-turns.ts
 +++ b/packages/mcp/src/implementation/result-turns.ts
-@@ -51,7 +51,7 @@ interface Place {
+@@ -52,7 +52,7 @@ interface Place {
  const makeTurns = (capacity: number) => {
    const state = { used: 0 };
    const waiting: Array<Place> = [];

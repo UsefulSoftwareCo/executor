@@ -375,7 +375,7 @@ export const invariants = {
   },
   "mcp-large-results-take-turns": {
     file: "packages/mcp/test/result-turns.test.ts",
-    rule: "A host can make calls whose results are large take turns. Such a call waits before it runs, never after, while the large results of others are being fetched or answered. If its turn does not come within a bounded time it fails saying it did not run, and it did not. Every call that ran gets its result. A call known or expected to be small, and any call of a tool that has asked for approval in this session, starts at once, whatever waits. A call that leaves, waiting or running, asks for approval or fails gives its place to the next, and an answer nobody finishes reading gives it up after a bounded time.",
+    rule: "A host can make calls whose results are large take turns. Such a call waits before it runs, never after, while the large results of others are being fetched or answered. If its turn does not come within a bounded time it fails saying it did not run, and it did not. Every call that ran gets its result. A call with an input not seen before is expected to be as large as most of its tool's recent results; on such a guess it waits only a short time and then runs. A call known or expected to be small, and any call of a tool that has asked for approval in this session, starts at once, whatever waits. A call that leaves, waiting or running, asks for approval or fails gives its place to the next, and an answer nobody finishes reading gives it up after a bounded time.",
     whyNoSurface:
       "The order in which calls start is not visible to a client, and filling a real session takes tens of megabytes at once. The test uses small bounds and a test clock.",
     imports: ["../testing/turn-calls.ts"],

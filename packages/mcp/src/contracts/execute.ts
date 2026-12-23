@@ -442,6 +442,7 @@ export interface ResultLimits {
     readonly answeringBytes: number;
     readonly waitMillis: number;
     readonly firstMillis: number;
+    readonly guessMillis: number;
     readonly longestMillis: number;
   };
 }

@@ -100,6 +100,25 @@ tests(declarations, {
         yield* pass(10_000);
         for (const { fiber } of [askingLate, full, waits]) yield* Fiber.join(fiber);
 
+        const source = { ...large, tool: "source" };
+        for (const input of ["a", "b", "c", "big", "d"]) {
+          const read = yield* start({ ...source, input, megabytes: input === "big" ? 9 : 0.1 });
+          yield* pass(500);
+          yield* Fiber.join(read.fiber);
+        }
+        const biggest = yield* start({ ...source, input: "big", megabytes: 9, takes: 5_000 });
+        const others = yield* Effect.forEach(["e", "f", "g", "h"], (input) =>
+          start({ ...source, input, megabytes: 0.1 }),
+        );
+        expect(others.every(({ asked }) => asked.started)).toBe(true);
+        const guess = { ...large, input: "unseen" };
+        const guessed = yield* start(guess);
+        expect(guessed.asked.started).toBe(false);
+        yield* pass(turnLimits.guessMillis);
+        expect(guessed.asked.started).toBe(true);
+        yield* pass(10_000);
+        for (const { fiber } of [biggest, ...others, guessed]) yield* Fiber.join(fiber);
+
         const slow = yield* start({ ...large, tool: "video", megabytes: 12, takes: 100_000 });
         const refused = yield* start(large);
         yield* pass(turnLimits.waitMillis);

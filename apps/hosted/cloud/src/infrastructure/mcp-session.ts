@@ -66,6 +66,7 @@ const sessionResults: ResultLimits = {
     answeringBytes: 24_000_000,
     waitMillis: 30_000,
     firstMillis: 10_000,
+    guessMillis: 5_000,
     longestMillis: 60_000,
   },
 };
