@@ -73,6 +73,21 @@ To revoke a session at the site itself, sign out there or revoke the device.
 Declare one HTTPS URL. Changing it requires a new account link.
 Renaming the app or provider leaves site access unchanged.
 
+List other hosts the site needs in `hosts`, such as its API and script hosts:
+
+```ts
+const browser = managedBrowserSession({
+  url: "https://app.example.com/",
+  hosts: ["https://api.example.com", "https://*.example-cdn.com"],
+});
+```
+
+Pages and direct requests can reach these hosts, and the sign-in form lists them.
+Changing them keeps linked accounts and signed-in profiles. Direct requests send
+the profile's cookies only to hosts on the declared site's own domain. A profile can
+also hold a login for the identity provider the person used, and an app cannot
+reach that by declaring the provider's host.
+
 In the embedded local web viewer, a human signing in to a browser
 profile can follow public HTTPS redirects and load sign-in resources without
 adding identity providers to the app. Check the site in the browser tab title.
@@ -83,10 +98,9 @@ profile's own proxy opens for the viewer and closes with it, which cuts any
 connection the page left behind. Other profiles keep their own rules throughout.
 Hosted viewers stay on the declared site and the hosts approved for it.
 
-Tool navigation stays on the declared URL's origin. The host can approve additional
-resource hosts via tenant `resources` entries scoped to an exact app ID and URL:
+Tool navigation stays on the declared URL's origin. An operator can approve more
+hosts through tenant `resources` entries scoped to an exact app ID and URL:
 `{ "app": "app_example", "url": "https://example.org/", "hosts": ["https://cdn.example.org"] }`.
-Applications cannot grant themselves extra network access.
 
 ## Building tools with a managed page
 
@@ -96,39 +110,65 @@ The router reads `app.accounts.browser` by default. Pass a different slot name
 as the last argument to `browserExplorationRouter` or `webmcpRouter` if needed.
 
 1. Call `explore.profiles` and choose a linked account.
-2. Pass its `profileId` to `explore.observe` to read the page structure, network
-   metadata and WebMCP descriptions together. For a single result, use
-   `snapshot`, `screenshot`, `network` or `webmcp`.
-3. Add up to 25 steps to reproduce an action. Each call asks for approval and
-   starts in a fresh tab. A failed step stops the batch. Earlier steps may
-   have changed the site. Check before repeating them.
+2. Pass its `profileId` to `explore.network` to record the site's requests. Use
+   `snapshot`, `screenshot` or `webmcp` for another view, or `observe` for the
+   structure, requests and WebMCP descriptions of one run.
+3. Pass `path` to open another page of the site. Add up to 25 steps to reproduce an
+   action. Each call starts in a fresh tab. Clicking, filling, pressing and selecting
+   ask for approval. A failed step stops the batch. Earlier steps may have changed
+   the site. Check before repeating them.
 
-Remove the exploration router before sharing the app. Screenshots, page text,
-paths and parameter names can reveal private data.
+Remove the exploration router before sharing the app. Its results contain the
+account's data.
 
-### Inspect requests
+### Recorded requests
 
-Executor records the step that was running when each request started. It marks
-requests during the first 300 ms of navigation as startup until an action starts.
-It also marks requests within 750 ms of an action as nearby. Timing alone cannot
-tell you which action caused a request.
+`network` returns each different request once, with its `count`, what it sent and a
+shortened reply. `step` is the action that ran before it; 0 is the page load.
+Values that look like credentials are replaced by names such as `<credential-1>`, and
+`credentials` says where the site keeps each one. Detection uses names and formats, so
+review the result as private data. `blockedHosts` lists hosts the app has not declared.
+WebSocket traffic and redirects are not recorded.
 
-For a search or filter on a recognized GET route, the result can suggest which
-input supplied a parameter. Verify the match with a different input before
-writing a tool. Executor does not replay requests.
+### Send requests without a browser
+
+Once you know which requests a site makes, send them directly. Nothing opens, so
+the first call is as fast as later ones.
+
+```ts
+const { json } = await browser.fetchJson(
+  { account, signal },
+  { url: "https://example.com/api/records", form: { query } },
+  object({ records: array(string()) }),
+);
+```
+
+`browser.fetch` returns `{ status, url, headers, text }` instead. Both take `url`,
+`method`, `headers` and one of `form`, `json` or `body`. Executor adds the profile's
+cookies from its saved session, or from its browser if one is open. It saves renewed
+cookies and never returns them. The app sees any token it reads from a response.
+
+`browser.storage(session, key)` reads one `localStorage` value of the declared site from
+the saved profile. It opens the page if nothing is saved yet. Pass `{ fresh: true }`
+after a site rejects a token, so the page can renew it.
+
+Requests reach the declared origin and the hosts approved for it, over HTTPS and only
+at public addresses. Redirects between those hosts are followed. Any other redirect is
+returned. Responses are limited to 3 MiB and 25 seconds. A site can still tell these
+requests from a browser's, and some refuse them.
 
 ### Page methods
 
 Call these methods inside `browser.withPage`.
 
-| Methods                                                                          | Scope                                                                                                                                                                                           |
-| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `goto`, `waitForSelector`, `click`, `fill`, `select`, `hover`, `press`, `scroll` | Same-origin navigation, CSS selectors, a fixed key list and scroll deltas up to 4000 pixels per axis                                                                                            |
-| `snapshot()`, `screenshot()`                                                     | Bounded DOM roles, names and selectors or a viewport JPEG. Snapshots omit form values.                                                                                                          |
-| `network.list()`                                                                 | Set `observeNetwork: true` beside the account and signal to observe from navigation onward. Returns up to 200 aggregated same-origin fetch/XHR entries without query values, headers or bodies. |
-| `fetchJson(request, output)`                                                     | Relative path on the current origin, fixed headers, session cookies, no redirects. Returns status and schema-checked JSON. Responses up to 512 KiB.                                             |
-| `webmcp.list()`, `webmcp.call(name, args, output)`                               | Native main-document tools via CDP, with schema validation on calls. A supported browser can report an empty list.                                                                              |
-| `upload(selector, file)`, `download(selector)`                                   | Base64 in memory. Uploads up to 64 KiB. Downloads up to 512 KiB from direct same-origin or blob links. No machine paths or form downloads.                                                      |
+| Methods                                                                          | Scope                                                                                                                                                   |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `goto`, `waitForSelector`, `click`, `fill`, `select`, `hover`, `press`, `scroll` | Same-origin navigation, CSS selectors, a fixed key list and scroll deltas up to 4000 pixels per axis                                                    |
+| `snapshot()`, `screenshot()`                                                     | Bounded DOM roles, names and selectors or a viewport JPEG. Snapshots omit form values.                                                                  |
+| `network.list()`                                                                 | Set `observeNetwork: true` beside the account and signal to record from navigation onward. Returns up to 120 different requests with shortened replies. |
+| `fetchJson(request, output)`                                                     | Relative path on the current origin, fixed headers, session cookies, no redirects. Returns status and schema-checked JSON. Responses up to 512 KiB.     |
+| `webmcp.list()`, `webmcp.call(name, args, output)`                               | Native main-document tools via CDP, with schema validation on calls. A supported browser can report an empty list.                                      |
+| `upload(selector, file)`, `download(selector)`                                   | Base64 in memory. Uploads up to 64 KiB. Downloads up to 512 KiB from direct same-origin or blob links. No machine paths or form downloads.              |
 
 For `fill`, select the editable control directly. Labels and their children cannot stand in for a form control.
 

@@ -41,6 +41,11 @@ const domain = (host: string) => getDomain(host, { allowPrivateDomains: true });
 export const wildcardOrigin = (value: string) =>
   validWildcard(value) && !!domain(value.slice("https://*.".length));
 
+export const sameSite = (a: string, b: string) => {
+  const [first, second] = [parseUrl(a), parseUrl(b)];
+  return !!first && !!second && domain(first.hostname) === domain(second.hostname);
+};
+
 export const allowsOrigin = (origins: readonly string[], origin: string) => {
   const url = parseUrl(origin);
   return (
@@ -77,6 +82,7 @@ export interface Grant {
   readonly identity: string;
   readonly url: string;
   readonly origins: readonly string[];
+  readonly hosts?: readonly string[];
   readonly watchers?: boolean;
   readonly expiresAt: number;
 }
@@ -103,8 +109,10 @@ export const declaredGrant = (tenant: Tenant, app: string, site: string): Grant 
     throw new Error("Site unavailable");
   const [url, ...extra] = site.split(" ");
   const watchers = extra[0] === "watchers";
-  const origins =
+  const approved =
     tenant.resources?.find((rule) => rule.app === app && rule.url === url)?.hosts ?? [];
+  const hosts = extra.slice(watchers ? 1 : 0).filter((host) => !approved.includes(host));
+  const origins = [...approved, ...hosts];
   const start = url && parseUrl(url);
   if (
     !start ||
@@ -114,8 +122,7 @@ export const declaredGrant = (tenant: Tenant, app: string, site: string): Grant 
     start.password ||
     start.search ||
     start.hash ||
-    extra.length !== (watchers ? 1 : 0) ||
-    origins.length > 31 ||
+    origins.length > 63 ||
     !Schema.is(Origin)(start.origin) ||
     !origins.every((value) => Schema.is(Origin)(value) || wildcardOrigin(value))
   )
@@ -125,6 +132,7 @@ export const declaredGrant = (tenant: Tenant, app: string, site: string): Grant 
     identity: "shared",
     url,
     origins: [start.origin, ...origins],
+    ...(hosts.length ? { hosts } : {}),
     ...(watchers ? { watchers: true } : {}),
     expiresAt: Date.now() + 31 * 60_000,
   };
@@ -135,7 +143,7 @@ export const profileDescriptor = (organization: string, grant: Grant) =>
     organization,
     grant.app,
     grant.identity,
-    [...grant.origins].sort(),
+    grant.origins.filter((origin) => !grant.hosts?.includes(origin)).sort(),
     ...(grant.watchers ? ["watchers"] : []),
     new URL(grant.url).origin,
   ]);

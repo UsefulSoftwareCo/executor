@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     include: [
       "playground/browser-session/core.test.ts",
+      "playground/browser-session/direct.test.ts",
       "playground/browser-session/managed.test.ts",
       "playground/browser-session/shared.test.ts",
     ],

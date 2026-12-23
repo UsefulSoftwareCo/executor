@@ -476,6 +476,7 @@ export function BrowserProfileForm<E>({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Cause.Cause<E>>();
   const [start, ...rules] = site?.split(" ") ?? [];
+  const hosts = rules.filter((rule) => rule.startsWith("https://")).map((rule) => rule.slice(8));
   return (
     <form
       className="grid gap-4"
@@ -512,7 +513,8 @@ export function BrowserProfileForm<E>({
             </span>
           )}
           <span>
-            Tools can open pages on this site. The host controls access to other resources.
+            Tools can use this site as you.
+            {hosts.length > 0 && ` The app also connects to ${hosts.join(", ")}.`}
           </span>
         </div>
       )}

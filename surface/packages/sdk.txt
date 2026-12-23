@@ -1108,6 +1108,7 @@
 @executor-js/sdk  BrowserPolicy  declared in packages/apps/src/contracts/browser.ts, not exported
 @executor-js/sdk  BrowserPolicy  type: (typeof BrowserPolicy)["Type"]
 @executor-js/sdk  BrowserPolicy  value: Struct<{1}>
+@executor-js/sdk  BrowserPolicy  value{1}.hosts: optionalKey<$Array<String>>
 @executor-js/sdk  BrowserPolicy  value{1}.url: String
 @executor-js/sdk  BrowserPolicy  value{1}.watchers: Boolean
 @executor-js/sdk  BrowserViewerAction  const
@@ -4338,6 +4339,7 @@
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.provider.auth: object
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.provider.auth[string]: ProviderAuthMethod
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.provider.browser?: undefined | {1}
+@executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.provider.browser?{1}.hosts?: ReadonlyArray<string> | undefined
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.provider.browser?{1}.url: string
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.provider.browser?{1}.watchers: boolean
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.provider.hosts?: ReadonlyArray<string> | undefined
@@ -6179,6 +6181,7 @@
 @executor-js/sdk  ResolvedAppRuntime.call{1}.accounts.app[string]{1}|1{1}.provider.auth[string]{1}|5{1}.request?: ReadonlyArray<(recursive) | (recursive)> | undefined
 @executor-js/sdk  ResolvedAppRuntime.call{1}.accounts.app[string]{1}|1{1}.provider.auth[string]{1}|5{1}.type: "secrets"
 @executor-js/sdk  ResolvedAppRuntime.call{1}.accounts.app[string]{1}|1{1}.provider.browser?: undefined | {1}
+@executor-js/sdk  ResolvedAppRuntime.call{1}.accounts.app[string]{1}|1{1}.provider.browser?{1}.hosts?: ReadonlyArray<string> | undefined
 @executor-js/sdk  ResolvedAppRuntime.call{1}.accounts.app[string]{1}|1{1}.provider.browser?{1}.url: string
 @executor-js/sdk  ResolvedAppRuntime.call{1}.accounts.app[string]{1}|1{1}.provider.browser?{1}.watchers: boolean
 @executor-js/sdk  ResolvedAppRuntime.call{1}.accounts.app[string]{1}|1{1}.provider.hosts?: ReadonlyArray<string> | undefined

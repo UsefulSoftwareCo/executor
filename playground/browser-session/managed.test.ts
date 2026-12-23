@@ -261,9 +261,9 @@ const run = async () => {
       "https://example.com:8443/",
     ])
       expect(() => declaredGrant(tenant, "app_new", invalid)).toThrow();
-    expect(() =>
-      declaredGrant(tenant, "app_new", "https://example.com/ https://cdn.example.com"),
-    ).toThrow();
+    expect(
+      declaredGrant(tenant, "app_new", "https://example.com/ https://cdn.example.com").origins,
+    ).toEqual(["https://example.com", "https://cdn.example.com"]);
     await expect(invoke("open_tab", { url: "https://example.org/" })).rejects.toThrow("Denied");
     await expect(open({ ...grant, expiresAt: 0 })).rejects.toThrow("Unavailable");
     const tabId = await open();
@@ -458,7 +458,7 @@ const exercisePrimitives = async () => {
       if(event.key!=="Enter")return;
       await Promise.all([
         fetch("/search?q="+encodeURIComponent(input.value)),
-        fetch("/search",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({count:2,password:"supersecret"})})
+        fetch("/search",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({count:2,password:"supersecret-value"})})
       ]);
       document.body.appendChild(document.createElement("div")).id="loaded";
     };
@@ -488,7 +488,7 @@ const exercisePrimitives = async () => {
                   {
                     title: url.searchParams.get("q") ?? "unsafeTitle",
                     price: 12,
-                    token: "supersecret",
+                    token: "supersecret-value",
                     "private-key": { count: 555 },
                   },
                 ],
@@ -590,19 +590,19 @@ const exercisePrimitives = async () => {
     await act("fetch", { path: "/api/12345?privateflag&%74oken=test" });
     const network = await act("network");
     expect(network).toMatchObject({
-      entries: expect.arrayContaining([
+      requests: expect.arrayContaining([
         expect.objectContaining({
           method: "POST",
-          path: "/api/:id",
-          query: ["q"],
+          url: origin + "/api/12345",
+          query: { q: "hidden-value" },
+          json: { test: "secret-body" },
+          sendsCookies: true,
           status: 200,
-          type: "json",
+          response: { signedIn: true, method: "POST" },
         }),
       ]),
     });
-    expect(JSON.stringify(network)).not.toMatch(
-      /hidden-value|secret-body|test=fixture|12345|privateflag|%74oken/u,
-    );
+    expect(JSON.stringify(network)).not.toContain("test=fixture");
     await expect(
       act("fetch", { path: "/api/12345", headers: { authorization: "invalid" } }),
     ).rejects.toThrow("Headers are fixed");
@@ -642,30 +642,25 @@ const exercisePrimitives = async () => {
     await action("fill", { selector: "#query", text: "Blue + green" });
     await action("press", { selector: "#query", key: "Enter" });
     await action("wait", { selector: "#loaded" });
-    const metadata = await action("network");
-    expect(metadata).toMatchObject({
-      observations: expect.arrayContaining([
-        expect.objectContaining({ timing: "initial" }),
+    const recorded = await action("network");
+    expect(recorded).toMatchObject({
+      requests: expect.arrayContaining([
+        expect.objectContaining({ step: 0, url: origin + "/items", response: [] }),
         expect.objectContaining({
           step: 2,
-          candidate: {
-            method: "GET",
-            path: "/search",
-            parameters: [{ key: "q", inputFromStep: 1 }],
-          },
+          method: "GET",
+          url: origin + "/search",
+          query: { q: "Blue + green" },
+        }),
+        expect.objectContaining({
+          step: 2,
+          method: "POST",
+          url: origin + "/search",
+          json: { count: 2, password: expect.stringMatching(/^<credential-\d+>$/u) },
         }),
       ]),
     });
-    expect(JSON.stringify(metadata)).not.toMatch(
-      /blue|green|sensitive|test-cookie|supersecret|private-key|unsafeTitle/iu,
-    );
-    await action("fill", { selector: "#query", text: "Blue + green" });
-    await action("press", { selector: "#query", key: "Enter" });
-    await action("fill", { selector: "#secret", text: "Sensitive" });
-    await action("press", { selector: "#secret", key: "Enter" });
-    const trace = JSON.stringify(await action("network"));
-    expect(trace.match(/inputFromStep/gu)).toHaveLength(1);
-    expect(trace).not.toMatch(/sensitive|supersecret/iu);
+    expect(JSON.stringify(recorded)).not.toContain("supersecret");
     expect(await action("fetch", { path: "/search?q=Orange" })).toMatchObject({
       status: 200,
       json: { items: [{ title: "Orange" }] },

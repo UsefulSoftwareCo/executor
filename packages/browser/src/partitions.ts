@@ -37,6 +37,9 @@ const tabReadyMs = 15_000;
 export type PartitionDriver = Awaited<ReturnType<typeof partitionDriver>>;
 
 export const partitionName = (id: string) => digest(id).slice(0, 12).toUpperCase();
+const unexpired = (state: State | undefined) =>
+  (state?.cookies ?? []).filter((c) => c.expires === -1 || c.expires > Date.now() / 1000);
+
 export const partitionDriver = async (root: BrowserContext, profile: string, ids?: string[]) => {
   const paths = new Set<string>();
   const allocate = async (state: State | undefined, cache: CacheFiles) => {
@@ -68,26 +71,23 @@ export const partitionDriver = async (root: BrowserContext, profile: string, ids
     throw new Error("Executor Browse with persistent contexts required");
   const sessionId = randomUUID();
   await send("Executor.upsertSession", { session: { sessionId, status: "working" } });
+  const setCookies = async (contextId: string, values: State["cookies"]) => {
+    const cookies = values.map((c) => ({
+      name: c.name,
+      value: c.value,
+      path: c.path,
+      secure: c.secure,
+      httpOnly: c.httpOnly,
+      expires: c.expires,
+      ...(c.domain.startsWith(".") ? { domain: c.domain } : { url: "https://" + c.domain + "/" }),
+      ...(c.sameSite ? { sameSite: c.sameSite } : {}),
+    }));
+    if (cookies.length) await send("Executor.setContextCookies", { contextId, cookies });
+  };
   const create = async (state: State | undefined, cache: CacheFiles = []) => {
-    const { contextId, path } = await allocate(state, cache);
-    if (state?.cookies.length) {
-      const cookies = state.cookies
-        .filter((c) => c.expires === -1 || c.expires > Date.now() / 1000)
-        .map((c) => ({
-          name: c.name,
-          value: c.value,
-          path: c.path,
-          secure: c.secure,
-          httpOnly: c.httpOnly,
-          expires: c.expires,
-          ...(c.domain.startsWith(".")
-            ? { domain: c.domain }
-            : { url: "https://" + c.domain + "/" }),
-          ...(c.sameSite ? { sameSite: c.sameSite } : {}),
-        }));
-      if (cookies.length) await send("Executor.setContextCookies", { contextId, cookies });
-    }
-    return { contextId, path };
+    const member = await allocate(state, cache);
+    await setCookies(member.contextId, unexpired(state));
+    return member;
   };
   const page = async (contextId: string): Promise<Page> => {
     const pending = root.waitForEvent("page", { timeout: tabReadyMs }).catch(() => undefined);
@@ -132,7 +132,7 @@ export const partitionDriver = async (root: BrowserContext, profile: string, ids
         sameSite: sameSite === "Unspecified" ? "Lax" : sameSite,
       }));
   };
-  return { create, page, cookies };
+  return { create, page, cookies, setCookies };
 };
 
 // external: Linux Browse 0.2.7 exposes persistent tabs only through its original internal shell.
@@ -180,25 +180,25 @@ const linuxDriver = async (
     }
     return candidate;
   };
+  const setCookies = async (contextId: string, values: State["cookies"]) => {
+    if (!values.length) return;
+    const blank = await page(contextId);
+    try {
+      const session = await root.newCDPSession(blank);
+      await session.send("Network.setCookies", {
+        cookies: values.map(({ domain, expires, ...cookie }) => ({
+          ...cookie,
+          ...(expires === -1 ? {} : { expires }),
+          ...(domain.startsWith(".") ? { domain } : { url: "https://" + domain + "/" }),
+        })),
+      });
+    } finally {
+      await blank.close();
+    }
+  };
   const create = async (state: State | undefined, cache: CacheFiles = []) => {
     const member = await allocate(state, cache);
-    if (state?.cookies.length) {
-      const blank = await page(member.contextId);
-      try {
-        const session = await root.newCDPSession(blank);
-        await session.send("Network.setCookies", {
-          cookies: state.cookies
-            .filter((c) => c.expires === -1 || c.expires > Date.now() / 1000)
-            .map(({ domain, expires, ...cookie }) => ({
-              ...cookie,
-              ...(expires === -1 ? {} : { expires }),
-              ...(domain.startsWith(".") ? { domain } : { url: "https://" + domain + "/" }),
-            })),
-        });
-      } finally {
-        await blank.close();
-      }
-    }
+    await setCookies(member.contextId, unexpired(state));
     return member;
   };
   const cookies = async (contextId: string): Promise<State["cookies"]> => {
@@ -222,5 +222,5 @@ const linuxDriver = async (
       await blank.close();
     }
   };
-  return { create, page, cookies };
+  return { create, page, cookies, setCookies };
 };

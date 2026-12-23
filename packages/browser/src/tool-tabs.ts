@@ -9,9 +9,10 @@ import {
   type LiveProfiles,
   type ToolTab,
 } from "./live-profiles.ts";
-import { observe, requestJson, stepActions } from "./network.ts";
+import { requestJson } from "./network.ts";
 import { allowed, allowsDestination, toolOrigins, type Grant } from "./policy.ts";
 import { primitive } from "./primitives.ts";
+import { record, stepActions } from "./recorder.ts";
 import { responseWaits } from "./responses.ts";
 import type { createRuntime } from "./runtime.ts";
 import { ProfileBusy } from "./turns.ts";
@@ -107,9 +108,8 @@ export const toolTabs = (
       const expires = Math.min(grant.expiresAt, Date.now() + options.tabMs);
       const page = await runtime.page(key);
       const loading = trackLoading(page);
-      const network = args.observeNetwork === true ? observe(page, origin) : undefined;
+      const network = args.observeNetwork === true ? record(page, grant.origins) : undefined;
       await profiles.visit(page, address, grant, [origin]);
-      network?.ready();
       if (profiles.revoked(key)) throw new Error("Deleted profile");
       const tab: ToolTab = {
         kind: "tool",
@@ -147,7 +147,7 @@ export const toolTabs = (
     if (typeof address !== "string" || !allowed(address, toolOrigins(grant)))
       throw new Error("Denied");
     const reusable = !watched(key) && args.observeNetwork === undefined;
-    const tab = (await profiles.current(key))?.tab;
+    const tab = (await profiles.current(key, grant))?.tab;
     if (
       reusable &&
       tab?.kind === "tool" &&
@@ -179,8 +179,8 @@ export const toolTabs = (
       if (Date.now() >= deadline || !allowed(tab.page.url(), [tab.origin]))
         throw new DeadlineExceeded();
       try {
-        if (tab.network) await tab.network.action(step, execute);
-        else await execute();
+        await tab.network?.begin();
+        await execute();
       } catch {
         return { failed: index, refused: step.action === "fill" };
       }
@@ -194,7 +194,6 @@ export const toolTabs = (
         return runSteps(tab, args.steps);
       case "network":
         if (!tab.network) throw new Error("Network observation disabled");
-        await tab.network.settle();
         return tab.network.list();
       case "fetch":
         return requestJson(tab.page, tab.origin, args, tab.expires);
@@ -265,12 +264,17 @@ export const toolTabs = (
       const tab = leased(key, args.tabId);
       const tabId = tab.id;
       const run = () => perform(tab, args);
-      const ms = args.action === "steps" ? 26000 : args.action === "fetch" ? 12000 : 10000;
-      const value = await guarded(key, tab, ms, () =>
-        tab.network && args.action !== "network" && args.action !== "steps"
-          ? tab.network.action(args, run)
-          : run(),
-      );
+      const ms =
+        args.action === "network"
+          ? 20000
+          : args.action === "steps"
+            ? 26000
+            : args.action === "fetch"
+              ? 12000
+              : 10000;
+      if (typeof args.action === "string" && stepActions.has(args.action))
+        await tab.network?.begin();
+      const value = await guarded(key, tab, ms, run);
       return { ...metadata, tabId, ok: true, value };
     },
 

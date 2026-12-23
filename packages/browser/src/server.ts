@@ -104,7 +104,7 @@ export const browserEndpoint = (
     if (rpc.id === undefined) return end(202);
     const reply = (data: object) => {
       const payload = JSON.stringify({ jsonrpc: "2.0", id: rpc.id, ...data });
-      if (Buffer.byteLength(payload) > 1024 * 1024) return end(413);
+      if (Buffer.byteLength(payload) > 8 * 1024 * 1024) return end(413);
       return response.writeHead(200, { "content-type": "application/json" }).end(payload);
     };
     if (rpc.method === "initialize")
@@ -124,7 +124,12 @@ export const browserEndpoint = (
         if (!response.writableFinished) caller.abort();
       });
       const { name, arguments: args } = rpc.params;
-      const result = await pool.invoke(grant, name, args, caller.signal);
+      const result =
+        name === "browser_request"
+          ? await pool.request(grant, args, caller.signal)
+          : name === "browser_storage"
+            ? await pool.storage(grant, args)
+            : await pool.invoke(grant, name, args, caller.signal);
       return reply({ result: { content: [], structuredContent: result } });
     } catch (error) {
       const busy = error instanceof ProfileBusy;

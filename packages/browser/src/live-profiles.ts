@@ -1,7 +1,7 @@
 import type { BrowserContext, Page } from "playwright";
 import type { tabAudio } from "./audio.ts";
 import type { interactive } from "./interactive.ts";
-import type { observe } from "./network.ts";
+import type { record } from "./recorder.ts";
 import {
   allowed,
   profileDescriptor,
@@ -26,6 +26,7 @@ export interface SessionOptions {
   maxContexts: number;
   tabMs: number;
   queueMs?: number;
+  send?: typeof import("./direct.ts").sendPublic;
 }
 
 interface OpenTab {
@@ -39,7 +40,7 @@ export interface ToolTab extends OpenTab {
   reuse?: { idle: boolean; reload: boolean; continued: boolean; grantDeadline: number };
   loading: () => boolean;
   responses: ReturnType<typeof responseWaits>;
-  network?: ReturnType<typeof observe>;
+  network?: ReturnType<typeof record>;
 }
 export interface ViewerTab extends OpenTab {
   kind: "viewer";
@@ -57,6 +58,7 @@ export interface WatchTab extends OpenTab {
 }
 export interface LiveProfile {
   context: BrowserContext;
+  origins: string;
   tab?: ToolTab | ViewerTab | WatchTab;
 }
 
@@ -146,9 +148,11 @@ export const liveProfiles = (
     retire,
     stopped: () => stopped,
 
-    async current(key: string) {
+    async current(key: string, grant?: Grant) {
       const profile = active.get(key);
       if (!profile) return undefined;
+      if (grant && profile.origins !== String(grant.origins)) await this.yieldTab(key);
+      if (active.get(key) !== profile) return undefined;
       if (!profile.context.isClosed() && !profile.tab?.page.isClosed()) return profile;
       await discard(key);
       return undefined;
@@ -157,6 +161,7 @@ export const liveProfiles = (
     async finish(key: string, tab: ToolTab | ViewerTab) {
       try {
         await bounded(detach(tab), 2000);
+        await runtime.keepStorage(key);
         await bounded(tab.page.close(), 2000);
         active.delete(key);
         const session = await runtime.release(key, true);
@@ -202,7 +207,7 @@ export const liveProfiles = (
         await runtime.release(key, false);
         throw new Error("Deleted profile");
       }
-      const profile: LiveProfile = { context };
+      const profile: LiveProfile = { context, origins: String(grant.origins) };
       active.set(key, profile);
       return profile;
     },

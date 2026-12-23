@@ -9,6 +9,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { BrowserContext, Page } from "playwright";
 import { keepHttpCache } from "./http-cache.ts";
+import { bounded } from "./live-profiles.ts";
 import { captureCache, captureFiles, httpCacheBytes, type State, type snapshots } from "./state.ts";
 import {
   allowed,
@@ -304,6 +305,7 @@ interface Member {
   attached: boolean;
   dirty: boolean;
   previousFiles: State["nativeFiles"];
+  storage: State["origins"];
   page?: Page | undefined;
 }
 interface Group {
@@ -317,6 +319,8 @@ interface Group {
   proxies: Map<string, Awaited<ReturnType<typeof startProxy>>>;
   major: number;
 }
+
+const storageBytes = 2 * 1024 * 1024;
 
 export const createRuntime = (options: RuntimeOptions) => {
   const groups = new Map<string, Group>();
@@ -408,7 +412,7 @@ export const createRuntime = (options: RuntimeOptions) => {
           const nativeFiles = await captureFiles(member.path);
           await member.store.save(member.key, {
             cookies,
-            origins: [],
+            origins: member.storage,
             nativeFiles,
             browserMajor: group.major,
           });
@@ -500,7 +504,10 @@ export const createRuntime = (options: RuntimeOptions) => {
               await blank.close();
             }
           }
-          if (state?.origins.length)
+          if (
+            state?.origins.length &&
+            (shared || !state.nativeFiles.some((file) => file.path.startsWith("Local Storage/")))
+          )
             await hydrate(group.driver, partition.contextId, state.origins);
           const previousFiles = shared
             ? (state?.nativeFiles.filter(
@@ -514,6 +521,7 @@ export const createRuntime = (options: RuntimeOptions) => {
             key,
             store,
             previousFiles,
+            storage: state?.origins ?? [],
             dirty: false,
             attached: true,
           };
@@ -550,6 +558,24 @@ export const createRuntime = (options: RuntimeOptions) => {
       return secured;
     });
   };
+  const readStorage = async (member: Member) => {
+    const { page: open } = member;
+    if (!open || open.isClosed()) return;
+    const origin = parseUrl(open.url())?.origin ?? "";
+    if (!allowsOrigin(member.sites, origin)) return;
+    const items = await bounded(
+      open.evaluate(() =>
+        Object.entries(window.localStorage).map(([name, value]) => ({ name, value })),
+      ),
+      1000,
+    ).catch(() => undefined);
+    const size = items?.reduce((sum, { name, value }) => sum + name.length + value.length, 0);
+    if (!items || !size || size > storageBytes) return;
+    member.storage = [
+      ...member.storage.filter((saved) => saved.origin !== origin),
+      { origin, localStorage: items },
+    ];
+  };
   const release = async (key: string, save: boolean) => {
     const policy = bindings.get(key);
     if (!policy) return;
@@ -560,6 +586,7 @@ export const createRuntime = (options: RuntimeOptions) => {
       bindings.delete(key);
       member.attached = false;
       member.dirty ||= save;
+      if (save) await readStorage(member);
       if (member.page && !member.page.isClosed()) await member.page.close().catch(() => undefined);
       delete member.page;
       group.proxies.get(member.contextId)?.allow([]);
@@ -576,10 +603,40 @@ export const createRuntime = (options: RuntimeOptions) => {
       return "saved" as const;
     });
   };
+  const inOpenBrowser = async <T>(
+    key: string,
+    run: (group: Group, member: Member) => Promise<T>,
+  ): Promise<T | undefined> => {
+    const policy = [...groups].find(([, group]) => group.members.has(key))?.[0];
+    if (!policy) return undefined;
+    return serial(policy, async () => {
+      const group = groups.get(policy);
+      const member = group?.members.get(key);
+      return group && member && !group.root.isClosed() ? run(group, member) : undefined;
+    });
+  };
   return {
     open,
     page,
     release,
+    session: (key: string) =>
+      inOpenBrowser(key, async ({ driver, major }, { contextId }) => ({
+        cookies: await driver.cookies(contextId),
+        browserMajor: major,
+      })),
+    storage: (key: string) =>
+      inOpenBrowser(key, async (_, member) => {
+        await readStorage(member);
+        return member.storage;
+      }),
+    keepStorage: async (key: string) => {
+      await inOpenBrowser(key, (_, member) => readStorage(member));
+    },
+    setCookies: (key: string, cookies: State["cookies"]) =>
+      inOpenBrowser(key, async ({ driver }, { contextId }) => {
+        await driver.setCookies(contextId, cookies);
+        return true;
+      }),
     async forget(matches: (key: string) => boolean) {
       for (const [policy, group] of groups) {
         if (![...group.members.keys()].some(matches)) continue;

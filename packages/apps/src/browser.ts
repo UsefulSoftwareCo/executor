@@ -5,6 +5,7 @@
 import { normalizeSite, type BrowserSite } from "./contracts/browser.ts";
 import { Effect, Exit, Schema } from "effect";
 import {
+  array,
   literal,
   mutation,
   router,
@@ -31,13 +32,15 @@ import { parseUrl } from "@executor-js/utils/url";
 
 /** A failed browser step. Never includes page content, credentials or upstream errors. */
 export class BrowserError extends Schema.TaggedError<BrowserError>()("BrowserError", {
-  step: Schema.Literals(["connect", "open", "origin", "evaluate", "close"]),
+  step: Schema.Literals(["connect", "open", "origin", "evaluate", "request", "close"]),
   /** Present when other calls or an open viewer kept the managed profile in use. */
   busy: Schema.optionalKey(Schema.Literal(true)),
 }) {
   override get message() {
     if (this.busy)
       return "This browser profile is still in use. Close its browser window or wait for other calls to finish, then try again.";
+    if (this.step === "request")
+      return "The direct request failed or was refused, and a write may have gone through. Check the site before repeating an action.";
     if (this.step === "evaluate" || this.step === "close")
       return "The browser could not confirm the outcome. Check the site before repeating an action.";
     return `Executor's managed browser failed at ${this.step}. Check the browser account and try again.`;
@@ -74,7 +77,7 @@ const managedProvider = (site: ReturnType<typeof normalizeSite>) =>
 
 /** The managed browser account selected for this user and the host's cancellation signal. */
 export interface ManagedBrowserSession {
-  /** Collect bounded same-origin fetch/XHR metadata for this tab, starting before navigation. */
+  /** Record the page's requests in a fresh tab, starting before navigation. */
   readonly observeNetwork?: boolean;
   readonly account: AccountOf<ReturnType<typeof managedProvider>>;
   readonly signal: AbortSignal;
@@ -129,38 +132,30 @@ const BrowserFile = Schema.Struct({
   base64: Schema.String,
 });
 const Network = Schema.Struct({
-  entries: Schema.Array(
+  requests: Schema.Array(
     Schema.Struct({
+      step: Schema.Number,
       method: Schema.String,
-      path: Schema.String,
-      query: Schema.Array(Schema.String),
+      url: Schema.String,
+      query: Schema.optionalKey(Schema.Json),
+      headers: Schema.optionalKey(Schema.Json),
+      form: Schema.optionalKey(Schema.Json),
+      json: Schema.optionalKey(Schema.Json),
+      text: Schema.optionalKey(Schema.Json),
+      large: Schema.optionalKey(Schema.Json),
+      sendsCookies: Schema.Boolean,
       status: Schema.Number,
-      type: Schema.String,
-      resource: Schema.Literals(["xhr", "fetch"]),
-      count: Schema.Number,
+      response: Schema.optionalKey(Schema.Json),
+      count: Schema.optionalKey(Schema.Number),
     }),
   ),
-  dropped: Schema.Number,
-  observations: Schema.optionalKey(
-    Schema.Array(
-      Schema.Struct({
-        entry: Schema.Number,
-        step: Schema.optionalKey(Schema.Number),
-        timing: Schema.Literals(["initial", "during", "nearby", "background"]),
-        concurrent: Schema.Boolean,
-        delayed: Schema.Boolean,
-        candidate: Schema.optionalKey(
-          Schema.Struct({
-            method: Schema.Literal("GET"),
-            path: Schema.String,
-            parameters: Schema.Array(
-              Schema.Struct({ key: Schema.String, inputFromStep: Schema.Number }),
-            ),
-          }),
-        ),
-      }),
-    ),
+  credentials: Schema.Array(
+    Schema.Struct({ name: Schema.String, sources: Schema.Array(Schema.String) }),
   ),
+  blockedHosts: Schema.Array(
+    Schema.Struct({ host: Schema.String, kinds: Schema.Array(Schema.String) }),
+  ),
+  dropped: Schema.Number,
 });
 const WebTools = Schema.Struct({
   supported: Schema.Boolean,
@@ -214,6 +209,7 @@ export interface ManagedBrowserPage {
   readonly hover: (selector: string) => Promise<true>;
   readonly upload: (selector: string, file: typeof BrowserFile.Type) => Promise<true>;
   readonly download: (selector: string) => Promise<typeof BrowserFile.Type>;
+  /** Requests recorded so far, with replies shortened and credential values replaced by names. */
   readonly network: { readonly list: () => Promise<typeof Network.Type> };
   /** Same-origin JSON request. No credential headers, caller-controlled origins or redirects. */
   readonly fetchJson: <T>(
@@ -239,6 +235,27 @@ export interface ManagedBrowserPage {
     readonly call: <T>(name: string, args: JsonObject, output: ValueSchema<T>) => Promise<T>;
   };
 }
+
+/** One HTTPS request to the declared site or a host approved for it. */
+export interface BrowserRequest {
+  readonly url: string;
+  /** Defaults to GET, or POST with `form`, `json` or `body`. */
+  readonly method?: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE";
+  /** Any header except Cookie and connection headers. The profile's cookies are always added. */
+  readonly headers?: Readonly<Record<string, string>>;
+  /** Sent URL-encoded. */
+  readonly form?: Readonly<Record<string, string>>;
+  readonly json?: Schema.Json;
+  readonly body?: string;
+}
+const BrowserResponse = Schema.Struct({
+  status: Schema.Number,
+  url: Schema.String,
+  headers: Schema.Record(Schema.String, Schema.String),
+  text: Schema.String,
+});
+/** The site's reply. Set-Cookie is applied to the profile and left out of `headers`. */
+export type BrowserResponse = typeof BrowserResponse.Type;
 
 /** Covers waiting for the profile and then opening it. The host bounds both. */
 const managedCallMs = 90_000;
@@ -427,6 +444,53 @@ const runPage = <T>(
     { signal },
   );
 
+const requestOf = ({ url, method, headers = {}, form, json, body }: BrowserRequest) => {
+  const [type, content] =
+    form !== undefined
+      ? ["application/x-www-form-urlencoded", new URLSearchParams(form).toString()]
+      : json !== undefined
+        ? ["application/json", JSON.stringify(json)]
+        : [undefined, body];
+  return {
+    url,
+    method: method ?? (content === undefined ? "GET" : "POST"),
+    headers: {
+      ...(type ? { "content-type": type } : {}),
+      ...Object.fromEntries(
+        Object.entries(headers).map(([name, value]) => [name.toLowerCase(), value]),
+      ),
+    },
+    ...(content === undefined ? {} : { body: content }),
+  };
+};
+const Stored = Schema.Struct({ saved: Schema.Boolean, value: Schema.optionalKey(Schema.String) });
+const storedValue = ({ account }: ManagedBrowserSession, key: string) =>
+  Effect.gen(function* () {
+    const client = yield* connect(account, managedCallMs);
+    const { isError, structuredContent } = yield* client.call(
+      "browser_storage",
+      { key, ...scope },
+      {},
+    );
+    if (isError || !structuredContent) return yield* failure("request");
+    return yield* Schema.decodeUnknownEffect(Stored)(structuredContent).pipe(
+      Effect.mapError(() => failure("request")),
+    );
+  });
+const direct = ({ account }: ManagedBrowserSession, request: BrowserRequest) =>
+  Effect.gen(function* () {
+    const client = yield* connect(account, managedCallMs);
+    const { isError, structuredContent } = yield* client.call(
+      "browser_request",
+      { request: requestOf(request), ...scope },
+      {},
+    );
+    if (isError || !structuredContent) return yield* failure("request");
+    return yield* Schema.decodeUnknownEffect(BrowserResponse)(structuredContent.response).pipe(
+      Effect.mapError(() => failure("request")),
+    );
+  });
+
 /**
  * Use withPageResult to receive the handler result and session status separately. Check the site
  * before retrying any side effect if persistence is pending or unconfirmed.
@@ -447,6 +511,53 @@ export const managedBrowserSession = (options: BrowserSite) => {
   ): Promise<T> =>
     // oxlint-disable-next-line executor/authored-code-through-adapter -- runPage adapts the handler through fromPromise
     (await runPage(session, url, run)).result;
+  /**
+   * Send a request with the profile's cookies and no browser tab. Works while a viewer is open.
+   * Follows redirects between approved hosts. Responses up to 3 MiB, untrusted.
+   */
+  const fetch = (session: ManagedBrowserSession, request: BrowserRequest) =>
+    Effect.runPromise(direct(session, request), { signal: session.signal });
+  /** `fetch`, with the body parsed and checked against `output`. */
+  const fetchJson = <T>(
+    session: ManagedBrowserSession,
+    request: BrowserRequest,
+    output: ValueSchema<T>,
+  ): Promise<{ status: number; json: T }> =>
+    Effect.runPromise(
+      direct(session, request).pipe(
+        Effect.flatMap(({ status, text }) =>
+          Schema.decodeUnknownEffect(Schema.fromJsonString(decoderOf(output)))(text).pipe(
+            Effect.map((json) => ({ status, json })),
+            Effect.mapError(() => failure("request")),
+          ),
+        ),
+      ),
+      { signal: session.signal },
+    );
+  /**
+   * Read one `localStorage` value of the declared site, such as the token it signs requests with.
+   * Uses the saved profile and opens the page only if nothing is saved yet or `fresh` is set.
+   */
+  const storage = async (
+    session: ManagedBrowserSession,
+    key: string,
+    { fresh = false }: { readonly fresh?: boolean } = {},
+  ): Promise<string | undefined> => {
+    if (!fresh) {
+      // oxlint-disable-next-line executor/authored-code-through-adapter -- the managed browser service
+      const saved = await Effect.runPromise(storedValue(session, key), { signal: session.signal });
+      if (saved.saved) return saved.value;
+    }
+    // oxlint-disable-next-line executor/authored-code-through-adapter -- the managed page, with no app callback
+    const [value] = await withPage(session, site.url, (page) =>
+      page.evaluate(
+        "({ key }) => [localStorage.getItem(key)].filter((value) => value !== null)",
+        { key },
+        array(string()),
+      ),
+    );
+    return value;
+  };
   /** Register as an app-account webhook. Executor owns the callback destination and renews the Watcher. */
   const watcher = <Context extends { readonly signal: AbortSignal }, Slot extends string>(
     slot: Slot,
@@ -566,6 +677,9 @@ export const managedBrowserSession = (options: BrowserSite) => {
   return {
     url: site.url,
     provider,
+    fetch,
+    fetchJson,
+    storage,
     withPage,
     withPageResult: runPage,
     watcher,

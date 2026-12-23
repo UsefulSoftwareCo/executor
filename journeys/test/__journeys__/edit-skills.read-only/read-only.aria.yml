@@ -140,21 +140,25 @@
       - text: pauses for approval or input, show the request to the user and resume it; never repeat the call or run the program again.
     - heading "Build an app" [level=2]
     - paragraph:
-      - text: Try the catalog before building. In the Local dashboard, open Apps → Add app and choose Browse app catalog or From an MCP server. On Cloud and Self-host only, use
+      - text: "Try the catalog first: Apps → Add app in the Local dashboard, or on Cloud and Self-host"
       - code: "organization.catalog({ query: { search: \"gmail\", limit: \"20\" } })"
       - text: ", then"
       - code: apps.install
       - text: a match or
       - code: apps.importCustom
-      - text: a remote MCP URL. With a shell, use the
+      - text: "a remote MCP URL. If the user can't sign in to an app, MCP server or API today, don't ask: build one from the website ("
+      - code: app-authoring
+      - text: ","
+      - code: integrations.md
+      - text: "). With a shell, use the"
       - code: executor apps
       - text: CLI, else
       - code: execute
-      - text: ; read the
+      - text: ; read
       - code: app-authoring
-      - text: skill first, and
+      - text: first, and
       - code: app-publishing
-      - text: before you polish or publish an app for Explore.
+      - text: before you publish.
     - heading "Send feedback" [level=2]
     - paragraph:
       - text: Send feedback with the Executor app's

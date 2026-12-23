@@ -95,7 +95,7 @@ export const viewerTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cr
     owner: string,
     args: Args,
   ): Promise<ViewerReply> => {
-    await profiles.current(key);
+    await profiles.current(key, grant);
     const tab = (await resume(key, grant, owner)) ?? (await start(key, grant, owner, args));
     return {
       session: tab.id,

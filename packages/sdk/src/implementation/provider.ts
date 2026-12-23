@@ -31,7 +31,10 @@ export const identifyProvider = (definition: ProviderDefinition, crypto: HostCry
     const parsed = yield* Schema.decodeUnknownEffect(ProviderDefinition)(definition).pipe(
       Effect.mapError(() => new StorageError()),
     );
-    const { hosts: _hosts, ...shared } = withoutHelp(parsed);
+    const { hosts: _hosts, browser, ...rest } = withoutHelp(parsed);
+    const shared = browser
+      ? { ...rest, browser: { url: browser.url, watchers: browser.watchers } }
+      : rest;
     const content = yield* Schema.decodeUnknownEffect(JsonObject)(shared).pipe(
       Effect.mapError(() => new StorageError()),
     );

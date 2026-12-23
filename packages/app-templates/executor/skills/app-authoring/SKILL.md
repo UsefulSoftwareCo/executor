@@ -28,7 +28,7 @@ Without a shell, build through `execute` and pass source in tool calls.
 | Build a React UI and subscribe to data                       | [ui.md](ui.md)                                         |
 | Store, query or modify app data                              | [storage.md](storage.md)                               |
 | Name providers, connect accounts and check them              | [accounts.md](accounts.md)                             |
-| Explore websites and choose browser, API or WebMCP tools     | [Browser sessions](integrations.md#browser-sessions)   |
+| Make an app from a website that has no usable API            | [Browser sessions](integrations.md#browser-sessions)   |
 | Add a service: MCP, OpenAPI, GraphQL or another API          | [integrations.md](integrations.md)                     |
 | Handle webhooks                                              | [webhooks.md](webhooks.md)                             |
 | Emit events that MCP clients such as ChatGPT subscribe to    | [events.md](events.md)                                 |
