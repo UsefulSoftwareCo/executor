@@ -950,6 +950,71 @@ it.effect("reuses an encrypted HTTP cache after a restart without weakening page
   Effect.promise(exerciseHttpCache),
 );
 
+const exerciseLargeProfile = async () => {
+  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
+  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN");
+  const profileRoot = await mkdtemp(join(tmpdir(), "executor-large-profile-"));
+  const site = "https://example.com";
+  const key = digest("account") + "." + digest("policy");
+  const store = snapshots(join(profileRoot, "state"), randomBytes(32).toString("hex"));
+  const runtime = createRuntime({ profileRoot, executablePath, maxContexts: 1 });
+  const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const visit = async (writes: number) => {
+    await runtime.open(key, [site], store);
+    const page = await runtime.page(key);
+    await page.goto(site);
+    return page.evaluate(async (writes) => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const opening = indexedDB.open("chats", 1);
+        opening.onupgradeneeded = () => opening.result.createObjectStore("messages");
+        opening.onsuccess = () => resolve(opening.result);
+        opening.onerror = () => reject(opening.error);
+      });
+      const messages = (mode: IDBTransactionMode) =>
+        db.transaction("messages", mode).objectStore("messages");
+      if (writes)
+        await new Promise<void>((resolve, reject) => {
+          const store = messages("readwrite");
+          let seed = 1;
+          for (let id = 0; id < writes; id++)
+            store.put(
+              Uint32Array.from({ length: 262_144 }, () => (seed = Math.imul(seed, 48271) + 1)),
+              id,
+            );
+          store.transaction.oncomplete = () => resolve();
+          store.transaction.onabort = () => reject(store.transaction.error);
+        });
+      return new Promise<number>((resolve, reject) => {
+        const counting = messages("readonly").count();
+        counting.onsuccess = () => resolve(counting.result);
+        counting.onerror = () => reject(counting.error);
+      });
+    }, writes);
+  };
+  try {
+    expect(await visit(60)).toBe(60);
+    expect(await runtime.release(key, true)).toBe("saved");
+    expect(log).not.toHaveBeenCalled();
+
+    expect(await visit(61)).toBe(61);
+    const save = vi.spyOn(store, "save").mockRejectedValue(new Error("cookie=private"));
+    await expect(runtime.release(key, true)).rejects.toThrow("Could not save");
+    save.mockRestore();
+    expect(log.mock.calls).toEqual([["Browser profile save failed (snapshot): Error"]]);
+    expect(await readdir(profileRoot)).toEqual(["state"]);
+
+    expect(await visit(0)).toBe(60);
+  } finally {
+    log.mockRestore();
+    await runtime.close();
+    await rm(profileRoot, { recursive: true, force: true });
+  }
+};
+
+it.effect("saves a site's storage past 47 MiB and logs why a save failed", () =>
+  Effect.promise(exerciseLargeProfile),
+);
+
 const exercisePartitionPolicies = async () => {
   const executablePath = process.env.EXECUTOR_BROWSE_BIN;
   if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN");

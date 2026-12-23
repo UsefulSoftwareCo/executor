@@ -435,8 +435,15 @@ the sandbox enabled.
 
 Profiles preserve cookies, local storage and IndexedDB values such as
 `CryptoKey` and `Blob`. Older snapshots may require a new sign-in. Local and
-Cloud accept up to 47 MiB of native files per profile and 64 MiB per encrypted
-snapshot including encoding overhead. Cloud stores snapshots in R2.
+Cloud accept up to 256 MiB of site storage files per profile. Files are compressed
+before they are encrypted. Cloud stores snapshots in R2. It uploads one over 64 MiB
+in parts and switches to them in a single step, so an interrupted upload leaves the
+last saved snapshot in place. A site that rewrites records often can use several times its live data on
+disk until Chromium compacts it, and that space counts.
+
+If a save fails, Executor logs the step and cause, deletes the open profile and keeps
+the last saved snapshot. The next launch starts from that older state. The deleted
+profile is unencrypted, so it is never left on disk for recovery.
 
 `withPage` returns the handler result even when closing the managed tab fails.
 Managed calls retain the tab automatically for up to 15 minutes. After a handler

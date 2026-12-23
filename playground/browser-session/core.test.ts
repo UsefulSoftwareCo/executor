@@ -5,6 +5,7 @@ import {
 import {
   eraseSnapshots,
   snapshotRequest,
+  snapshotTarget,
   type SnapshotBucket,
 } from "../../apps/hosted/cloud/browser/snapshots.ts";
 import { viewport } from "../../packages/browser/src/interactive.ts";
@@ -22,10 +23,10 @@ import {
 import { AccountId } from "../../packages/apps/src/contracts/schema.ts";
 import { object, string } from "../../packages/apps/src/index.ts";
 
-import { createHmac, randomBytes } from "node:crypto";
+import { createCipheriv, createHmac, randomBytes } from "node:crypto";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "@effect/vitest";
@@ -44,7 +45,7 @@ import {
 } from "../../packages/sdk/src/implementation/browser-viewer.ts";
 import { ProviderId } from "../../packages/sdk/src/contracts/shared.ts";
 import { declaredGrant } from "../../packages/browser/src/policy.ts";
-import { snapshots, digest } from "../../packages/browser/src/state.ts";
+import { captureFiles, snapshots, digest } from "../../packages/browser/src/state.ts";
 import { ProfileBusy, turns } from "../../packages/browser/src/turns.ts";
 
 import {
@@ -498,6 +499,47 @@ it.effect("keeps wheel bursts ahead of clicks and keys on both viewer transports
   }),
 );
 
+it("packs saved site files and still opens snapshots saved as JSON", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "browser-format-"));
+  const secret = randomBytes(32);
+  const id = digest("account") + "." + digest("site");
+  const data = randomBytes(300_000);
+  const saved = { cookies: [], origins: [], browserMajor: 146 };
+  const file = { path: "IndexedDB/https_site_0.indexeddb.leveldb/000003.log", data };
+  try {
+    const iv = randomBytes(12);
+    const cipher = createCipheriv("aes-256-gcm", secret, iv).setAAD(Buffer.from(id));
+    const old = { ...saved, nativeFiles: [{ ...file, data: data.toString("base64") }] };
+    const body = Buffer.concat([cipher.update(JSON.stringify(old)), cipher.final()]);
+    await writeFile(join(dir, id), Buffer.concat([iv, cipher.getAuthTag(), body]));
+
+    const store = snapshots(dir, secret.toString("hex"));
+    const state = await store.load(id);
+    expect(state).toEqual({ ...saved, nativeFiles: [file] });
+    if (!state) throw new Error("Missing snapshot");
+    await store.save(id, state);
+    expect((await readFile(join(dir, id))).length).toBeLessThan(data.length * 1.05);
+    expect(await store.load(id)).toEqual(state);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+it("reports the size of site storage it cannot save, without naming the site", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "browser-limit-"));
+  const database = join(dir, "IndexedDB", "https_private.example_0.indexeddb.leveldb");
+  try {
+    await mkdir(database, { recursive: true });
+    await writeFile(join(database, "000003.log"), "");
+    await truncate(join(database, "000003.log"), 257 * 1024 * 1024);
+    await expect(captureFiles(dir)).rejects.toThrow(
+      /^Browser storage limit exceeded: 257 MiB of 256 MiB in 1 of 4096 files$/u,
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 it.effect("erases every policy of one account and fences late saves across store restarts", () =>
   Effect.promise(async () => {
     const dir = await mkdtemp(join(tmpdir(), "browser-erase-"));
@@ -529,14 +571,17 @@ it.effect("erases every policy of one account and fences late saves across store
 );
 
 const memoryBucket = () => {
-  const objects = new Map<string, { bytes: ArrayBuffer; etag: string }>();
+  const objects = new Map<
+    string,
+    { bytes: ArrayBuffer; etag: string; customMetadata: Record<string, string> }
+  >();
   let writes = 0;
   const bucket: SnapshotBucket = {
     head: async (key) => objects.get(key) ?? null,
     get: async (key) => {
       const found = objects.get(key);
       const body = found && new Response(found.bytes).body;
-      return found && body ? { body, etag: found.etag } : null;
+      return found && body ? { ...found, body } : null;
     },
     put: async (key, body, options) => {
       const bytes = await new Response(body).arrayBuffer();
@@ -544,7 +589,8 @@ const memoryBucket = () => {
       const only = options?.onlyIf;
       if (only && ("etagMatches" in only ? only.etagMatches !== current : current)) return null;
       const etag = "v" + ++writes;
-      objects.set(key, { bytes, etag });
+      const { customMetadata = {} } = options ?? {};
+      objects.set(key, { bytes, etag, customMetadata });
       return { etag };
     },
     delete: async (keys) => {
@@ -559,6 +605,76 @@ const memoryBucket = () => {
   };
   return { objects, bucket };
 };
+
+const hostedStore = (bucket: SnapshotBucket, request: Request) => {
+  const target = snapshotTarget(new URL(request.url).pathname.split("/").pop() ?? "");
+  return target
+    ? snapshotRequest(bucket, request, "org", target)
+    : Promise.resolve(new Response(null, { status: 403 }));
+};
+
+it("saves a large hosted profile in parts and never exposes a half-finished upload", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "browser-parts-"));
+  const master = randomBytes(32).toString("hex");
+  const account = digest("acc_first");
+  const id = account + "." + digest("site");
+  const { objects, bucket } = memoryBucket();
+  let offline = (_name: string) => false;
+  const container = (name: string) =>
+    snapshots(join(dir, name), master, {
+      url: "https://storage.invalid/state/org",
+      secret: "secret",
+      send: async (request) => {
+        if (request.method === "PUT" && offline(request.url)) throw new Error("Offline");
+        return hostedStore(bucket, request);
+      },
+    });
+  const profile = (data: Buffer) => ({
+    cookies: [],
+    origins: [],
+    nativeFiles: [{ path: "IndexedDB/chats", data }],
+  });
+  const parts = () => [...objects.keys()].filter((key) => key.includes(".part."));
+  const same = (left: Buffer | undefined, right: Buffer) => left?.equals(right) === true;
+  const file = async (name: string) => (await container(name).load(id))?.nativeFiles[0]?.data;
+  const first = randomBytes(70 * 1024 * 1024);
+  const second = randomBytes(first.length);
+  try {
+    const active = container("active");
+    await active.save(id, profile(first), true);
+    expect(parts()).toHaveLength(2);
+    expect(same(await file("reader"), first)).toBe(true);
+    const stale = container("stale");
+    await stale.load(id);
+
+    offline = (url) => url.endsWith(".2");
+    await expect(active.save(id, profile(second), true)).rejects.toThrow("Offline");
+    offline = () => false;
+    expect(same(await file("during"), first)).toBe(true);
+    expect(same(await file("active"), second)).toBe(true);
+    expect(parts()).toHaveLength(2);
+
+    await expect(stale.save(id, profile(first))).rejects.toThrow("changed");
+    expect(same(await file("after-conflict"), second)).toBe(true);
+
+    const kept = parts().find((key) => objects.get(key)?.bytes.byteLength !== 64 * 1024 * 1024)!;
+    const tail = objects.get(kept)!;
+    for (const key of parts().filter((key) => key.endsWith(".2"))) objects.delete(key);
+    await expect(file("missing-part")).rejects.toThrow();
+    objects.set(kept, tail);
+
+    const last = container("last");
+    await last.load(id);
+    await last.save(id, profile(Buffer.from("small")));
+    expect([...objects.keys()]).toEqual(["org/" + id]);
+    await last.load(id);
+    await last.save(id, profile(first));
+    await eraseSnapshots(bucket, "org", account);
+    expect([...objects.keys()].filter((key) => key.startsWith("org/"))).toEqual([]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
 
 it.effect("restores the browser cache from hosted storage after the container disk is wiped", () =>
   Effect.promise(async () => {
@@ -575,8 +691,7 @@ it.effect("restores the browser cache from hosted storage after the container di
         send: async (request) => {
           const cache = request.url.endsWith(".cache");
           if (cache && !available) throw new Error("Offline");
-          const [scope = "", policy] = new URL(request.url).pathname.split("/").pop()!.split(".");
-          return snapshotRequest(bucket, request, "org", scope, policy, cache);
+          return hostedStore(bucket, request);
         },
       });
     const files = [
@@ -656,8 +771,7 @@ it.effect("fences a hosted upload that finishes after the deletion sweep", () =>
           headers: { "content-length": "28", "x-snapshot-version": "absent" },
         }),
         "org",
-        account,
-        policyId,
+        { scope: account, policy: policyId, cache: false, part: undefined },
       );
     expect((await upload()).status).toBe(410);
     expect((await upload()).status).toBe(410);
@@ -667,12 +781,12 @@ it.effect("fences a hosted upload that finishes after the deletion sweep", () =>
     expect(objects.has(other)).toBe(true);
     expect(
       (
-        await snapshotRequest(
-          bucket,
-          new Request("https://storage.invalid/"),
-          "org",
-          digest("fresh"),
-        )
+        await snapshotRequest(bucket, new Request("https://storage.invalid/"), "org", {
+          scope: digest("fresh"),
+          policy: undefined,
+          cache: false,
+          part: undefined,
+        })
       ).status,
     ).toBe(410);
   }),

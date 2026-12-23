@@ -3,23 +3,27 @@ import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/p
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { BrowserContext } from "playwright";
-import { packCache, unpackCache, type CacheFiles } from "./cache-files.ts";
+import { packFiles, SnapshotError, unpackFiles, type StoredFiles } from "./packed-files.ts";
 
 export type State = Awaited<ReturnType<BrowserContext["storageState"]>> & {
   browserMajor?: number;
-  nativeFiles: Files;
+  nativeFiles: StoredFiles;
 };
 
 // external: Chromium must close its LevelDB files before copying site storage. Playwright JSON loses native IndexedDB values.
 const siteStorage = {
   directories: ["IndexedDB", "Local Storage", "File System", "WebStorage"],
-  limit: 47 * 1024 * 1024,
+  // external: LevelDB keeps superseded records on disk until it compacts, so a busy site can hold about three times its live data.
+  limit: 256 * 1024 * 1024,
 };
 export const httpCacheBytes = 32 * 1024 * 1024;
 const httpCache = { directories: ["Cache", "Code Cache"], limit: 2 * httpCacheBytes };
-type Files = Array<{ path: string; data: string }>;
 const maxFiles = 4096;
-const nativeLimit = 64 * 1024 * 1024;
+const stateBytes = 32 * 1024 * 1024;
+const unpackedLimit = siteStorage.limit + stateBytes;
+// external: Cloudflare refuses request bodies over 100 MB, so Cloud receives larger snapshots in parts.
+const partBytes = 64 * 1024 * 1024;
+const snapshotTransferMs = 30_000;
 const cacheDownloadMs = 5000;
 const cacheUploadMs = 10_000;
 const storagePath = (profile: string, path: string, { directories } = siteStorage) => {
@@ -32,21 +36,17 @@ const storagePath = (profile: string, path: string, { directories } = siteStorag
     throw new Error("Invalid browser storage path");
   return join(profile, ...parts);
 };
-export const restoreFiles = async (
-  profile: string,
-  files: Files | CacheFiles,
-  storage = siteStorage,
-) => {
+export const restoreFiles = async (profile: string, files: StoredFiles, storage = siteStorage) => {
   if (files.length > maxFiles) throw new Error("Too many storage files");
   for (const { path, data } of files) {
     const file = storagePath(profile, path, storage);
     await mkdir(dirname(file), { recursive: true, mode: 0o700 });
-    const bytes = typeof data === "string" ? Buffer.from(data, "base64") : data;
-    await writeFile(file, bytes, { flag: "wx", mode: 0o600 });
+    await writeFile(file, data, { flag: "wx", mode: 0o600 });
   }
 };
+const mebibytes = (bytes: number) => Math.ceil(bytes / 1024 / 1024) + " MiB";
 const collectFiles = async (profile: string, storage: typeof siteStorage) => {
-  const files: CacheFiles = [];
+  const found: string[] = [];
   let size = 0;
   const collect = async (dir: string): Promise<void> => {
     const items = await readdir(join(profile, dir), { withFileTypes: true }).catch(
@@ -61,23 +61,47 @@ const collectFiles = async (profile: string, storage: typeof siteStorage) => {
       if (item.isDirectory()) await collect(path);
       else if (item.isFile() && !["LOCK", "LOG", "LOG.old"].includes(item.name)) {
         size += (await stat(file)).size;
-        if (size > storage.limit || files.length >= maxFiles)
-          throw new Error("Browser storage limit exceeded");
-        files.push({ path, data: await readFile(file) });
+        found.push(path);
       }
     }
   };
   for (const dir of storage.directories) await collect(dir);
+  if (size > storage.limit || found.length > maxFiles)
+    throw new SnapshotError(
+      `Browser storage limit exceeded: ${mebibytes(size)} of ${mebibytes(storage.limit)} in ${found.length} of ${maxFiles} files`,
+    );
+  const files: StoredFiles = [];
+  for (const path of found)
+    files.push({ path, data: await readFile(storagePath(profile, path, storage)) });
   return files;
 };
-export const captureFiles = async (profile: string): Promise<Files> =>
-  (await collectFiles(profile, siteStorage)).map(({ path, data }) => ({
-    path,
-    data: data.toString("base64"),
-  }));
-export const restoreCache = (profile: string, files: CacheFiles) =>
+export const captureFiles = (profile: string) => collectFiles(profile, siteStorage);
+export const restoreCache = (profile: string, files: StoredFiles) =>
   restoreFiles(profile, files, httpCache);
 export const captureCache = (profile: string) => collectFiles(profile, httpCache);
+
+const stateFile = "state.json";
+const encodeState = ({ nativeFiles, ...state }: State) =>
+  packFiles(
+    [{ path: stateFile, data: Buffer.from(JSON.stringify(state)) }, ...nativeFiles],
+    unpackedLimit,
+  );
+const decodeState = async (bytes: Buffer): Promise<State> => {
+  // external: Snapshots saved before packed files are JSON with base64 file contents.
+  if (bytes[0] === 0x7b) {
+    const { nativeFiles, ...state } = JSON.parse(bytes.toString("utf8"));
+    return {
+      ...state,
+      nativeFiles: (nativeFiles ?? []).map(({ path, data }: { path: string; data: string }) => ({
+        path,
+        data: Buffer.from(data, "base64"),
+      })),
+    };
+  }
+  const [state, ...nativeFiles] = await unpackFiles(bytes, unpackedLimit);
+  if (state?.path !== stateFile) throw new Error("Invalid browser snapshot");
+  return { ...JSON.parse(state.data.toString("utf8")), nativeFiles };
+};
 export const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 
 export const snapshots = (
@@ -87,7 +111,7 @@ export const snapshots = (
 ) => {
   if (!/^[0-9a-f]{64}$/u.test(masterKey)) throw new Error("Expected a 256-bit hex snapshot key");
   const key = Buffer.from(masterKey, "hex");
-  const limit = nativeLimit;
+  const limit = unpackedLimit;
   const versions = new Map<string, string>();
   const marker = (scope: string) => join(root, ".erased-" + scope);
   const exists = async (path: string) =>
@@ -137,17 +161,31 @@ export const snapshots = (
       }),
     );
   };
+  const sendSnapshot = async (id: string, body: Buffer, expected = "absent") => {
+    const version = { "x-snapshot-version": expected };
+    if (body.length <= partBytes) return send(id, snapshotTransferMs, body, version);
+    const upload = createHash("sha256").update(body).digest("hex").slice(0, 32);
+    const count = Math.ceil(body.length / partBytes);
+    for (let n = 1; n <= count; n++) {
+      const part = body.subarray((n - 1) * partBytes, n * partBytes);
+      const response = await send(`${id}.part.${upload}.${n}`, snapshotTransferMs, part);
+      if (!response.ok) return response;
+      await response.body?.cancel();
+    }
+    const parts = `${upload}.${count}`;
+    return send(id, snapshotTransferMs, Buffer.from(parts), {
+      ...version,
+      "x-snapshot-parts": parts,
+    });
+  };
   const request = async (
     id: string,
     body?: Buffer,
     expected?: string,
   ): Promise<Buffer | undefined> => {
-    const response = await send(
-      id,
-      15000,
-      body,
-      body ? { "x-snapshot-version": expected ?? "absent" } : {},
-    );
+    const response = body
+      ? await sendSnapshot(id, body, expected)
+      : await send(id, snapshotTransferMs);
     if (response.status === 410) {
       versions.delete(id);
       await rm(pending(id), { force: true });
@@ -162,13 +200,14 @@ export const snapshots = (
       versions.delete(id);
       return undefined;
     }
-    if (!response.ok) throw new Error("Snapshot service unavailable");
+    if (!response.ok)
+      throw new SnapshotError("Snapshot service unavailable (" + response.status + ")");
     const version = response.headers.get("x-snapshot-version");
     if (!version) throw new Error("Missing browser snapshot version");
     versions.set(id, version);
     return Buffer.from(await response.arrayBuffer());
   };
-  class Conflict extends Error {}
+  class Conflict extends SnapshotError {}
   const pending = (id: string) => join(root, id + ".pending");
   const cached = (id: string) => join(root, id + ".cache");
   const readPending = (id: string) =>
@@ -230,7 +269,7 @@ export const snapshots = (
           if (error.code !== "ENOENT") throw error;
           return undefined;
         });
-    return bytes && JSON.parse(decrypt(id, bytes).toString("utf8"));
+    return bytes && decodeState(decrypt(id, bytes));
   };
   const uploadCache = (id: string, bytes: Buffer) =>
     run(id, async () => {
@@ -264,10 +303,10 @@ export const snapshots = (
     load(id: string) {
       return run(id, () => load(id));
     },
-    async loadCache(id: string): Promise<CacheFiles> {
+    async loadCache(id: string): Promise<StoredFiles> {
       return run(id, async () => {
         const decode = (bytes: Buffer) =>
-          unpackCache(decrypt(id + ".cache", bytes), httpCache.limit);
+          unpackFiles(decrypt(id + ".cache", bytes), httpCache.limit);
         try {
           return await decode(await readFile(cached(id)));
         } catch {
@@ -279,9 +318,9 @@ export const snapshots = (
           .catch(() => []);
       });
     },
-    async saveCache(id: string, files: CacheFiles) {
+    async saveCache(id: string, files: StoredFiles) {
       if (!files.length) return;
-      const bytes = encrypt(id + ".cache", await packCache(files));
+      const bytes = encrypt(id + ".cache", await packFiles(files, httpCache.limit));
       if (bytes.length > limit) throw new Error("Browser cache exceeded storage limit");
       await run(id, async () => {
         await mkdir(root, { recursive: true, mode: 0o700 });
@@ -294,9 +333,12 @@ export const snapshots = (
     },
     async save(id: string, state: State, interim = false) {
       return run(id, async () => {
-        if (state.nativeFiles.length > maxFiles) throw new Error("Too many storage files");
-        const bytes = encrypt(id, JSON.stringify(state));
-        if (bytes.length > limit) throw new Error("Snapshot exceeded storage limit");
+        if (state.nativeFiles.length > maxFiles) throw new SnapshotError("Too many storage files");
+        const bytes = encrypt(id, await encodeState(state));
+        if (bytes.length > limit)
+          throw new SnapshotError(
+            `Browser snapshot limit exceeded: ${mebibytes(bytes.length)} of ${mebibytes(limit)}`,
+          );
         await mkdir(root, { recursive: true, mode: 0o700 });
         const previous = remote && (await readPending(id));
         if (previous) await flush(id, previous, true);

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { BrowserContext, Page } from "playwright";
 import { Schema } from "effect";
-import type { CacheFiles } from "./cache-files.ts";
+import type { StoredFiles } from "./packed-files.ts";
 import { digest, restoreCache, restoreFiles, type State } from "./state.ts";
 
 const Features = Schema.Struct({ features: Schema.Array(Schema.String) });
@@ -42,7 +42,7 @@ const unexpired = (state: State | undefined) =>
 
 export const partitionDriver = async (root: BrowserContext, profile: string, ids?: string[]) => {
   const paths = new Set<string>();
-  const allocate = async (state: State | undefined, cache: CacheFiles) => {
+  const allocate = async (state: State | undefined, cache: StoredFiles) => {
     const contextId = ids ? ids.shift() : randomUUID();
     if (!contextId) throw new Error("Partition capacity");
     // external: GetStoragePartitionPath uses the first six bytes of SHA-256 in uppercase hex.
@@ -84,7 +84,7 @@ export const partitionDriver = async (root: BrowserContext, profile: string, ids
     }));
     if (cookies.length) await send("Executor.setContextCookies", { contextId, cookies });
   };
-  const create = async (state: State | undefined, cache: CacheFiles = []) => {
+  const create = async (state: State | undefined, cache: StoredFiles = []) => {
     const member = await allocate(state, cache);
     await setCookies(member.contextId, unexpired(state));
     return member;
@@ -140,7 +140,7 @@ const linuxDriver = async (
   root: BrowserContext,
   allocate: (
     state: State | undefined,
-    cache: CacheFiles,
+    cache: StoredFiles,
   ) => Promise<{ contextId: string; path: string }>,
 ) => {
   const shellUrl = /^squishy-shell:\/\/app\/\?win=\d+$/u;
@@ -196,7 +196,7 @@ const linuxDriver = async (
       await blank.close();
     }
   };
-  const create = async (state: State | undefined, cache: CacheFiles = []) => {
+  const create = async (state: State | undefined, cache: StoredFiles = []) => {
     const member = await allocate(state, cache);
     await setCookies(member.contextId, unexpired(state));
     return member;

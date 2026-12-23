@@ -10,6 +10,7 @@ import { join } from "node:path";
 import type { BrowserContext, Page } from "playwright";
 import { keepHttpCache } from "./http-cache.ts";
 import { bounded } from "./live-profiles.ts";
+import { SnapshotError } from "./packed-files.ts";
 import { captureCache, captureFiles, httpCacheBytes, type State, type snapshots } from "./state.ts";
 import {
   allowed,
@@ -322,6 +323,13 @@ interface Group {
 
 const storageBytes = 2 * 1024 * 1024;
 
+// external: Playwright and schema messages can quote cookies or page data, so only their type is logged.
+const reportSave = (step: "cookies" | "files" | "snapshot" | "checkpoint", error: unknown) => {
+  const { name = "Error", code } = error as Partial<NodeJS.ErrnoException>;
+  const cause = error instanceof SnapshotError ? error.message : [name, code].join(" ").trim();
+  console.error(`Browser profile save failed (${step}): ${cause}`);
+};
+
 export const createRuntime = (options: RuntimeOptions) => {
   const groups = new Map<string, Group>();
   const locks = new Map<string, Promise<void>>();
@@ -403,13 +411,16 @@ export const createRuntime = (options: RuntimeOptions) => {
         try {
           saves.set(member, await group.driver.cookies(member.contextId));
         } catch (error) {
+          reportSave("cookies", error);
           errors.push(error);
         }
       }
       await group.root.close();
       for (const [member, cookies] of saves) {
+        let step: "files" | "snapshot" = "files";
         try {
           const nativeFiles = await captureFiles(member.path);
+          step = "snapshot";
           await member.store.save(member.key, {
             cookies,
             origins: member.storage,
@@ -417,6 +428,7 @@ export const createRuntime = (options: RuntimeOptions) => {
             browserMajor: group.major,
           });
         } catch (error) {
+          reportSave(step, error);
           errors.push(error);
         }
       }
@@ -596,9 +608,14 @@ export const createRuntime = (options: RuntimeOptions) => {
       }
       if (![...group.members.values()].some((m) => m.attached)) await stop(policy, group);
       else if (shared && save) {
-        const state = await checkpoint(group.driver, member);
-        const nativeFiles = [...member.previousFiles, ...state.nativeFiles];
-        await member.store.save(key, { ...state, nativeFiles, browserMajor: group.major }, true);
+        try {
+          const state = await checkpoint(group.driver, member);
+          const nativeFiles = [...member.previousFiles, ...state.nativeFiles];
+          await member.store.save(key, { ...state, nativeFiles, browserMajor: group.major }, true);
+        } catch (error) {
+          reportSave("checkpoint", error);
+          throw error;
+        }
       } else if (save) return "pending" as const;
       return "saved" as const;
     });

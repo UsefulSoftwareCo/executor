@@ -1,4 +1,9 @@
-import { eraseSnapshots, snapshotRequest, type SnapshotBucket } from "./snapshots.ts";
+import {
+  eraseSnapshots,
+  snapshotRequest,
+  snapshotTarget,
+  type SnapshotBucket,
+} from "./snapshots.ts";
 import { turn } from "./turn.ts";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { Schema } from "effect";
@@ -115,10 +120,7 @@ const route = async (request: Request, env: Environment, storageOwner?: string) 
     );
   }
   if (!token && url.pathname !== "/viewer") return refused();
-  const match =
-    /^\/state\/([a-zA-Z0-9_-]{1,128})\/([a-f0-9]{64})(?:\.([a-f0-9]{64}))?(\.cache)?$/u.exec(
-      url.pathname,
-    );
+  const match = /^\/state\/([a-zA-Z0-9_-]{1,128})\/([a-z0-9.]+)$/u.exec(url.pathname);
   if (match) {
     const org = match[1];
     if (
@@ -128,8 +130,8 @@ const route = async (request: Request, env: Environment, storageOwner?: string) 
       !(await equal(token, await derive(env.BROWSER_SNAPSHOT_KEY, "store:" + org)))
     )
       return refused();
-    if (!match[2]) return refused();
-    return snapshotRequest(env.SNAPSHOTS, request, org, match[2], match[3], !!match[4]);
+    const target = snapshotTarget(match[2] ?? "");
+    return target ? snapshotRequest(env.SNAPSHOTS, request, org, target) : refused();
   }
   if (
     (url.pathname !== "/mcp" && url.pathname !== "/viewer") ||
