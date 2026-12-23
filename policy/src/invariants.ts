@@ -1,6 +1,44 @@
 import type { Invariant } from "./contracts/test.ts";
 
 export const invariants = {
+  "redirect-target-is-where-the-browser-goes": {
+    file: "packages/utils/test/redirect-target.test.ts",
+    rule: "The redirect check reports the origin a browser would open for a value, relative or absolute, and refuses a value it cannot settle. Ordinary paths, trusted hosts and loopback addresses pass unchanged.",
+    whyNoSurface:
+      "Each flow that redirects checks only the values its own page produces; the rule over every spelling can only be stated over the check.",
+    imports: ["../src/redirect-target.ts"],
+  },
+  "hosted-auth-redirects-stay-on-trusted-origins": {
+    file: "apps/hosted/server/test/auth-redirects.test.ts",
+    rule: "The sign-in endpoints Cloud and self-host share send a browser only to a page on the host or a trusted origin, and refuse a request that names anywhere else.",
+    whyNoSurface:
+      "The dashboard only ever asks for its own pages, so no journey can name another target.",
+    imports: ["../testing/auth-host.ts"],
+  },
+  "cloud-proxied-sign-in-returns-to-trusted-origins": {
+    file: "apps/hosted/cloud/test/oauth-proxy-guard.test.ts",
+    rule: "Production reads the state Better Auth's OAuth proxy writes, returns the sign-in to a trusted deployment, and refuses a state it cannot read or whose redirects leave the trusted origins.",
+    whyNoSurface:
+      "Only a second deployment holding the proxy secret can write the state, and local Cloud signs in without the proxy.",
+    imports: [
+      "../src/implementation/oauth-proxy-guard.ts",
+      "better-auth",
+      "better-auth/api",
+      "better-auth/plugins/oauth-proxy",
+    ],
+  },
+  "cloud-callback-location-is-trusted": {
+    file: "apps/hosted/cloud/test/oauth-proxy-guard.test.ts",
+    rule: "A social sign-in callback redirects only to its own host or a trusted origin, whichever way the address is written.",
+    whyNoSurface:
+      "Sign-in refuses such a target before it reaches a callback, so only a stand-in plugin can produce one.",
+    imports: [
+      "../src/implementation/oauth-proxy-guard.ts",
+      "better-auth",
+      "better-auth/api",
+      "better-auth/plugins/oauth-proxy",
+    ],
+  },
   "release-lookup-reads-every-page": {
     file: "ci/test/published-releases.test.ts",
     rule: "The publisher finds a release by its tag wherever GitHub lists it, however many newer releases come first, and finds none only when no page holds the tag.",
