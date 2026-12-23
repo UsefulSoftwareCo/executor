@@ -470,7 +470,7 @@ export const invariants = {
   },
   "openapi-import-callable-operations": {
     file: "packages/apps/test/openapi-import.test.ts",
-    rule: "OpenAPI import reports unfillable route templates and required GET or HEAD bodies as skipped. A usable sibling with an optional body still sends its path prefix, route and fixed query without a body or fragment.",
+    rule: "OpenAPI import reports unfillable route templates as skipped. A GET or HEAD that declares a body, optional or required, stays callable and is sent without it. A usable sibling still sends its path prefix, route and fixed query without a body or fragment.",
     whyNoSurface:
       "The test compares per-operation import diagnostics with the exact request received by the upstream for varying path templates and GET or HEAD bodies. A tool result cannot establish the URL or absence of a body.",
     imports: ["../src/implementation/openapi-compile.ts", "../src/implementation/openapi.ts"],

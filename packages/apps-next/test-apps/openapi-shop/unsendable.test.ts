@@ -70,16 +70,6 @@ const unsendable = {
     reason:
       "The path writes orderId in a form a request never fills (:name, *name or a pattern such as (\\d+)). Write {name}.",
   },
-  "search.probeRequired": {
-    path: "/search/required",
-    code: "request_body",
-    reason: "A GET or HEAD request cannot carry a body, and this operation requires one.",
-  },
-  "search.searchRequired": {
-    path: "/search/required",
-    code: "request_body",
-    reason: "A GET or HEAD request cannot carry a body, and this operation requires one.",
-  },
 } as const;
 
 const document = {
@@ -250,8 +240,10 @@ it.effect(
         "api.items.getItem",
         "api.query.find",
         "api.search.probeOptional",
+        "api.search.probeRequired",
         "api.search.searchOptional",
         "api.search.searchPost",
+        "api.search.searchRequired",
       ]);
       for (const [name, { path, code, reason }] of Object.entries(unsendable)) {
         const called = yield* call(name, {});
@@ -259,7 +251,7 @@ it.effect(
         expect(called.structured, name).toEqual({
           kind: "left_out",
           code,
-          method: name === "search.probeRequired" ? "HEAD" : "GET",
+          method: "GET",
           path,
         });
         expect(called.text, name).toContain(reason);
@@ -281,6 +273,11 @@ it.effect(
         );
         expect((yield* call(name, {})).isError, name).toBe(false);
       }
+      for (const name of ["search.searchRequired", "search.probeRequired"]) {
+        expect(tool(name)?.inputSchema, name).toHaveProperty("properties", {});
+        expect(tool(name)?.description, name).toContain("so it is sent without one.");
+        expect((yield* call(name, {})).isError, name).toBe(false);
+      }
       expect(tool("search.searchPost")?.inputSchema).toMatchObject({
         properties: { body: {}, contentType: { type: "string" } },
         required: ["body"],
@@ -290,6 +287,8 @@ it.effect(
       expect(sent).toEqual([
         { method: "GET", url: `${origin}/v1/search/optional`, body: "Empty" },
         { method: "HEAD", url: `${origin}/v1/search/optional`, body: "Empty" },
+        { method: "GET", url: `${origin}/v1/search/required`, body: "Empty" },
+        { method: "HEAD", url: `${origin}/v1/search/required`, body: "Empty" },
         { method: "POST", url: `${origin}/v1/search/optional`, body: '{"q":"shoes"}' },
       ]);
     }),

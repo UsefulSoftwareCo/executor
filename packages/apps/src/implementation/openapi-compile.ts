@@ -790,11 +790,6 @@ export const compileOpenApiDocument = (
                 );
           // external: fetch refuses a GET or HEAD request with a body.
           const bodyLeftOut = request !== undefined && (method === "GET" || method === "HEAD");
-          if (bodyLeftOut && request.required)
-            fail(
-              "request_body",
-              "A GET or HEAD request cannot carry a body, and this operation requires one.",
-            );
           if (!bodyLeftOut && request !== undefined && Object.keys(request.content).length > 0) {
             const rawContent = record(document.resolve(record(resolved.requestBody)).content);
             const retainedContent: Record<string, (typeof RequestBody.Type.content)[string]> = {};
@@ -918,7 +913,13 @@ export const compileOpenApiDocument = (
                 : { operationId: operation.operationId }),
               description: [
                 operation.summary ?? operation.description ?? name,
-                ...(bodyLeftOut ? ["GET and HEAD requests omit the optional request body."] : []),
+                ...(bodyLeftOut
+                  ? [
+                      request?.required === true
+                        ? "The service says this needs a request body, which GET and HEAD requests cannot carry, so it is sent without one."
+                        : "GET and HEAD requests omit the optional request body.",
+                    ]
+                  : []),
                 ...(pathNotHeld.length > 0
                   ? [
                       `Its path does not hold ${pathNotHeld.join(", ")}, so any value given is not sent.`,

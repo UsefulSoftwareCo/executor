@@ -69,9 +69,8 @@ tests(declarations, {
         );
         expect(compiled.skipped).toMatchObject([
           { path: broken, code: "operation_path", method: method.toUpperCase() },
-          { path: "/items/required", code: "request_body", method: method.toUpperCase() },
         ]);
-        expect(compiled.operations).toHaveLength(1);
+        expect(compiled.operations.map(({ path }) => path)).toHaveLength(2);
         const sent: Request[] = [];
         const tools = yield* openapiToolsEffect({
           operations: compiled.operations,
@@ -83,11 +82,20 @@ tests(declarations, {
             return Promise.resolve(new Response(null, { status: 204 }));
           },
         });
-        const [tool] = Object.values(tools);
-        if (tool === undefined) return yield* Effect.die(new Error("Missing copy tool"));
+        const named = (name: string) =>
+          Object.entries(tools).find(([key]) => key.split(".").at(-1) === name)?.[1];
+        const tool = named("copy");
+        const required = named("required");
+        if (tool === undefined || required === undefined)
+          return yield* Effect.die(new Error("Missing copy or required tool"));
+        expect(required.description).toContain("so it is sent without one.");
         expect(tool.description).toBe(
           "Copy an item\nGET and HEAD requests omit the optional request body.",
         );
+        yield* required.run(undefined, { path: { project: "one" } });
+        const bodiless = sent.pop();
+        expect(bodiless?.url).toBe(`${origin}/projects/one/items/required`);
+        expect(bodiless?.body).toBeNull();
         yield* tool.run(undefined, { path: { project: "one", id: "7", limit: value } });
         expect(sent).toHaveLength(1);
         expect(sent[0]?.method).toBe(method.toUpperCase());
