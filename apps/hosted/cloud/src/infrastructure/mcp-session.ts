@@ -2,6 +2,8 @@ import {
   CallStateCache,
   type CallState,
   ConcurrentStatements,
+  SharedListReads,
+  makeSharedReads,
   SlugHintCache,
   type SlugHint,
   StatementBatch,
@@ -37,6 +39,7 @@ import {
 import { isolateTelemetryFlushes } from "@executor-js/telemetry/isolate";
 import { makeAnswer } from "../implementation/mcp-session-timing.ts";
 import { makeMcpFirstUse } from "../implementation/mcp-first-use.ts";
+import { labelRestart } from "../implementation/mcp-forward.ts";
 import { isListing, makeListingQueue } from "../implementation/mcp-listing-queue.ts";
 import { mcpOpenStreams } from "../implementation/mcp-request-method.ts";
 import {
@@ -58,6 +61,16 @@ const sessionResults: ResultLimits = {
   singleBytes: 32_000_000,
   memoryBytes: 128_000_000,
   copiesWhileAnswering: 3,
+  turns: {
+    runningBytes: 48_000_000,
+    copiesWhileArriving: 3,
+    answeringBytes: 24_000_000,
+    waitMillis: 30_000,
+    firstMillis: 10_000,
+    guessMillis: 5_000,
+    longestMillis: 60_000,
+    restMillisPerMegabyte: 150,
+  },
 };
 const holdMillis = 30_000;
 const accessHintLimit = 256;
@@ -123,6 +136,7 @@ export const makeMcpSession = Effect.fn(function* ({
       };
     });
     const listing = makeListingQueue();
+    const listReads = makeSharedReads();
     const callState = new Map<string, CallState>();
     const slugHints = new Map<string, SlugHint>();
     const accessHints = new Map<string, McpAccess>();
@@ -280,7 +294,7 @@ export const makeMcpSession = Effect.fn(function* ({
           new URL(request.url, "https://mcp.internal").pathname.startsWith("/api/mcp/approvals/")
             ? browser
             : isListing(request.method, request.headers[mcpMethodHeader])
-              ? listing(http)
+              ? listing(Effect.provideService(http, SharedListReads, listReads))
               : http,
         ),
       ).pipe(
@@ -301,6 +315,7 @@ export const makeMcpSession = Effect.fn(function* ({
         }),
         analytics.wrap,
         reportErrors,
+        labelRestart,
         Effect.provideService(ObjectDatabase, database),
         objectRequest(requests),
       ),

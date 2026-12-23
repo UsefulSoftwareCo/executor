@@ -240,6 +240,39 @@ index db276e3..d5b7dfc 100644
  };
  export type SupportedCallback = CodeModeFunction | CoercionFunction | UriFunction | PromiseCapabilityFunction | GlobalMethodReference | JsonMethodReference | IntrinsicReference | ErrorConstructorReference | GlobalNamespace | PromiseNamespace;
  export declare const isSupportedCallback: (value: unknown) => value is SupportedCallback;
+diff --git a/dist/interpreter/methods.js b/dist/interpreter/methods.js
+index 320c1ca..69885cf 100644
+--- a/dist/interpreter/methods.js
++++ b/dist/interpreter/methods.js
+@@ -10,7 +10,7 @@ import { invokeObjectMethod } from "../stdlib/object.js";
+ import { invokeRegExpMethod, invokeRegExpStatic, matchToValue, toHostRegex } from "../stdlib/regexp.js";
+ import { invokeStringStatic } from "../stdlib/string.js";
+ import { invokeURLMethod, invokeURLStatic, uriArgument } from "../stdlib/url.js";
+-import { boundedData, coerceToNumber, coerceToString, errorBrandName } from "../stdlib/value.js";
++import { boundedData, coerceToNumber, coerceToString, errorBrandName, ownText, ownTexts } from "../stdlib/value.js";
+ import { preserveConsumerError } from "./iterator.js";
+ export const isSupportedCallback = (value) => value instanceof CodeModeFunction ||
+     value instanceof CoercionFunction ||
+@@ -226,7 +226,7 @@ const invokeStringMethod = (value, name, args, node) => {
+                 return null;
+             // Preserve the own `index` and `groups` properties on non-global matches.
+             if (pattern.global)
+-                return boundedData(matched, "String.match result");
++                return boundedData(ownTexts(matched, value), "String.match result");
+             return matchToValue(matched);
+         }
+         case "matchAll": {
+@@ -278,7 +278,9 @@ const invokeStringMethod = (value, name, args, node) => {
+         default:
+             throw new InterpreterRuntimeError(`String method '${name}' is not available.`, node);
+     }
+-    return boundedData(result, `String.${name} result`);
++    return boundedData(Array.isArray(result)
++        ? ownTexts(result, value)
++        : ownText(result, value), `String.${name} result`);
+ };
+ export const arrayStatics = new Set(["isArray", "of", "from"]);
+ const invokeArrayStatic = (name, args, node) => {
 diff --git a/dist/interpreter/model.d.ts b/dist/interpreter/model.d.ts
 index ed2accf..25c406b 100644
 --- a/dist/interpreter/model.d.ts
@@ -1144,6 +1177,69 @@ index bc386d2..483cc3f 100644
  import { Effect } from "effect";
 -import { HttpClient } from "effect/unstable/http";
 +import { HttpClient } from "effect/http";
+diff --git a/dist/stdlib/regexp.js b/dist/stdlib/regexp.js
+index 8c805e3..0c8e20c 100644
+--- a/dist/stdlib/regexp.js
++++ b/dist/stdlib/regexp.js
+@@ -1,7 +1,7 @@
+ import { InterpreterRuntimeError } from "../interpreter/model.js";
+ import { isBlockedMember } from "../tool-runtime.js";
+ import { CodeModeRegExp } from "../values.js";
+-import { coerceToNumber, coerceToString } from "./value.js";
++import { coerceToNumber, coerceToString, ownText } from "./value.js";
+ export const regexpMethods = new Set(["test", "exec", "toString"]);
+ export const regexpStatics = new Set(["escape"]);
+ export const regexpProperties = new Set([
+@@ -36,14 +36,14 @@ export const toHostRegex = (arg, method, node, extraFlags = "") => {
+     throw new InterpreterRuntimeError(`String.${method} expects a regular expression (a /pattern/flags literal or new RegExp(...)) or a string pattern, not ${arg === null ? "null" : typeof arg}.`, node);
+ };
+ export const matchToValue = (match) => {
+-    const result = Array.from(match, (group) => group);
++    const result = Array.from(match, (group) => ownText(group, match.input));
+     if (match.index !== undefined)
+         result.index = match.index;
+     if (match.groups) {
+         const groups = Object.create(null);
+         for (const [key, group] of Object.entries(match.groups)) {
+             if (!isBlockedMember(key))
+-                groups[key] = group;
++                groups[key] = ownText(group, match.input);
+         }
+         result.groups = groups;
+     }
+diff --git a/dist/stdlib/value.js b/dist/stdlib/value.js
+index 3681e4e..63d4cac 100644
+--- a/dist/stdlib/value.js
++++ b/dist/stdlib/value.js
+@@ -118,3 +118,28 @@ export const invokeCoercion = (ref, args, node) => {
+ import { CoercionFunction, InterpreterRuntimeError } from "../interpreter/model.js";
+ import { copyIn } from "../tool-runtime.js";
+ import { isCodeModeValue, CodeModeDate, CodeModeMap, CodeModeRegExp, CodeModeSet, CodeModeURL, CodeModeURLSearchParams, } from "../values.js";
++
++const largeText = 65_536;
++const shortestPointer = 13;
++/**
++ * V8 makes a string cut from another point into it, from 13 characters on, so a short excerpt keeps
++ * all of a large text in memory. A piece of a large text is copied when it is not large itself or is
++ * at most half of the text, so the text can be collected. Whatever is cut from a string that is not
++ * large then holds no large text either.
++ */
++export const ownText = (piece, source) => typeof piece === "string" && piece.length >= shortestPointer &&
++    source.length >= largeText &&
++    (piece.length < largeText || piece.length <= source.length / 2)
++    ? ` ${piece}`.slice(1)
++    : piece;
++const largestShared = 16_000_000;
++/**
++ * The pieces of a split, copied in place. While a program holds them all, copies take more memory than
++ * pointers into one text, so the pieces of the very largest texts stay pointers.
++ */
++export const ownTexts = (pieces, source) => {
++    if (source.length >= largeText && source.length < largestShared)
++        for (let index = 0; index < pieces.length; index += 1)
++            pieces[index] = ownText(pieces[index], source);
++    return pieces;
++};
 diff --git a/dist/tool-error.d.ts b/dist/tool-error.d.ts
 index 1adc0b7..9489b77 100644
 --- a/dist/tool-error.d.ts

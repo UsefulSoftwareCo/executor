@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/shared-reads.ts b/apps/hosted/server/src/implementation/shared-reads.ts
+index ff7316ae3c..3a95a8fc00 100644
+--- a/apps/hosted/server/src/implementation/shared-reads.ts
++++ b/apps/hosted/server/src/implementation/shared-reads.ts
+@@ -117,7 +117,7 @@ export const callerReads = (
+   access: McpAccess,
+   address: McpAddress,
+ ): CallerReads => {
+-  const caller = JSON.stringify([access, address]);
++  const caller = JSON.stringify([access.userId, address]);
+   return {
+     share: (name, alone, together) =>
+       reads.share(JSON.stringify([caller, name]), alone, withRequestLookups(together)),

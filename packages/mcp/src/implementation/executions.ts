@@ -63,6 +63,7 @@ import type { BrowserApprovalView, BrowserApprovalAcknowledgement } from "../con
 import type { McpCallAudience } from "../contracts/mcp-apps.ts";
 import { programScheduler } from "./program-scheduler.ts";
 import { makeResultRoom } from "./result-room.ts";
+import { makeResultTurns } from "./result-turns.ts";
 import { failureReference, reportFailure } from "./diagnostics.ts";
 import {
   callTools,
@@ -166,6 +167,7 @@ export const makeExecutions = (
     );
     const runs = new Set<Run>();
     const roomFor = makeResultRoom(limits.results);
+    const inTurn = makeResultTurns(limits.results, hostScope);
     const closing = new Set<Run>();
     const requests = new Map<InteractionId, Pending>();
     const ended = new Map<
@@ -554,6 +556,12 @@ export const makeExecutions = (
                           requestId,
                         )(form, signal),
                     }),
+                    (work) =>
+                      inTurn(
+                        input,
+                        { scope: run.scope, answersWhole: run.origin !== "execute" },
+                        work,
+                      ),
                     Effect.tap((result) =>
                       result.status === "completed" ? roomFor(result) : Effect.void,
                     ),

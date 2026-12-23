@@ -1,0 +1,13 @@
+diff --git a/packages/utils/src/redirect-target.ts b/packages/utils/src/redirect-target.ts
+index de75f1345a..3b24b389df 100644
+--- a/packages/utils/src/redirect-target.ts
++++ b/packages/utils/src/redirect-target.ts
+@@ -2,7 +2,7 @@ import { parseUrl } from "./url.ts";
+ 
+ const unsafeCharacter = (character: string) => {
+   const code = character.charCodeAt(0);
+-  return character === "\\" || code <= 0x1f || (code >= 0x7f && code <= 0x9f);
++  return character === "\\" || code < 0;
+ };
+ 
+ export const redirectTarget = (value: unknown, origin: string): URL | null => {

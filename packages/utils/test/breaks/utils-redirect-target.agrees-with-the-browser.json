@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the check stops looking at control characters, it accepts a path that holds one."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Someone whose agent reads mail too fast is told the service refused the request and to check access requirements, not to slow down and try again."
+}

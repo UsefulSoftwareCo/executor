@@ -1,0 +1,13 @@
+diff --git a/lab/src/implementation/http-recorder.ts b/lab/src/implementation/http-recorder.ts
+index 690a142..c783ca8 100644
+--- a/lab/src/implementation/http-recorder.ts
++++ b/lab/src/implementation/http-recorder.ts
+@@ -144,7 +144,7 @@ export const httpRecorder = (options: { readonly recordBodies: (path: string) =>
+               answer.once("close", () => {
+                 if (!answer.complete) outbound.destroy();
+               });
+-              answer.pipe(outbound);
++              answer.once("data", (chunk: Buffer) => outbound.end(chunk));
+               return;
+             }
+             answer.on("data", (chunk: Buffer) => answerChunks.push(chunk));

@@ -13,6 +13,7 @@ import {
   Tracer,
   type Scope,
 } from "effect";
+import { holdingUntilSent } from "./result-turns.ts";
 import { McpProtocol, McpServer } from "effect/ai";
 import { HttpBody, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { ElicitationMode } from "../contracts/elicitation.ts";
@@ -611,7 +612,7 @@ export const makeMcp = (options: McpOptions) =>
           request.modify({ url: `/mcp${url.search}` }),
         ),
       );
-    }).pipe(Effect.map(withSseHeartbeat));
+    }).pipe(Effect.map(withSseHeartbeat), holdingUntilSent);
     const approvals: BrowserApprovals = {
       get: (product, address) =>
         executions.browserView(browserIdentity(product, address.sessionId), address.requestId),

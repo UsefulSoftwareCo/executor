@@ -85,6 +85,23 @@ export const ToolResultTooLarge = UserFacingError.define({
 });
 export type ToolResultTooLarge = typeof ToolResultTooLarge.Type;
 
+export const ToolNotRunYet = UserFacingError.define({
+  tag: "ToolNotRunYet",
+  status: 503,
+  fields: { megabytes: Schema.Int, seconds: Schema.Int },
+  recorded: () => "Tool not run: no turn for a large result",
+  presentation: ({ megabytes, seconds }) => ({
+    title: "Tool did not run yet",
+    description: `The tool did not run, so nothing changed. Its results are large, and this chat session was already handling ${megabytes} MB of large results for ${seconds} seconds.`,
+    recovery: {
+      action: "Run it again in a few seconds, with fewer large calls at the same time.",
+      instructions:
+        "It is safe to run the same call again: it never started. Wait for the other calls with large results to finish first, run them a few at a time, and ask for less, such as one page or fewer fields, where the tool allows it.",
+    },
+  }),
+});
+export type ToolNotRunYet = typeof ToolNotRunYet.Type;
+
 export const ApprovalUnavailable = UserFacingError.define({
   tag: "ApprovalUnavailable",
   status: 409,
@@ -420,6 +437,16 @@ export interface ResultLimits {
   readonly singleBytes: number;
   readonly memoryBytes: number;
   readonly copiesWhileAnswering: number;
+  readonly turns?: {
+    readonly runningBytes: number;
+    readonly copiesWhileArriving: number;
+    readonly answeringBytes: number;
+    readonly waitMillis: number;
+    readonly firstMillis: number;
+    readonly guessMillis: number;
+    readonly longestMillis: number;
+    readonly restMillisPerMegabyte: number;
+  };
 }
 export type McpLimits = typeof McpLimits.Type & { readonly results?: ResultLimits };
 export const defaultMcpLimits: McpLimits = {

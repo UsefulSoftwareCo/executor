@@ -21,7 +21,7 @@ export const connectionTargetKey = (target: ConnectionTarget): string =>
   target.kind === "app" ? "app" : `${target.kind}:${target.id}`;
 
 export const connectionTargetLabel = (target: ConnectionTarget): string =>
-  target.kind === "app" ? "No account needed" : target.label;
+  target.kind === "app" ? "Shared account" : target.label;
 
 export interface ConnectionApp {
   readonly id: AppId;

@@ -1,12 +1,14 @@
 import { ApiError } from "@executor-js/utils/api-error";
 /** Schedule controls and run review; timing and arguments remain authored app source. */
 import { Schema } from "effect";
-import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
+import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 import { OperationSchedule, ScheduleTiming } from "apps/contracts";
 import {
   AppId,
   OwnerId,
   ApprovalRequestId,
+  Cursor,
+  PageLimit,
   StorageError,
   RequestInvalid,
   ToolName,
@@ -108,6 +110,26 @@ export const ScheduledRun = Schema.Struct({
   failure: Schema.NullOr(Schema.String),
 });
 export type ScheduledRun = typeof ScheduledRun.Type;
+/** Runs in one page of history when the caller names no limit. */
+export const scheduledRunPageDefault = 200;
+export const ListedScheduledRun = Schema.Struct({
+  ...ScheduledRun.fields,
+  older: Schema.optionalKey(
+    Cursor.annotate({
+      description:
+        "Only on the last run of a page that is not the whole history: older runs exist. Pass it as `cursor` to read them.",
+    }),
+  ),
+});
+export type ListedScheduledRun = typeof ListedScheduledRun.Type;
+export const scheduledRunsDescription = `List scheduled runs, newest first, ${scheduledRunPageDefault} at a time unless \`limit\` says otherwise. When older runs exist, the last run listed has \`older\`: pass it as \`cursor\` for the next page. A page whose last run has no \`older\` ends the history. \`pending: true\` lists every run waiting for approval and takes neither \`limit\` nor \`cursor\`.`;
+/** Selection and paging shared by every HTTP surface that lists runs. */
+export const ScheduledRunsQuery = Schema.Struct({
+  app: Schema.optional(AppId),
+  pending: Schema.optional(Schema.Boolean),
+  limit: Schema.optional(PageLimit),
+  cursor: Schema.optional(Cursor),
+});
 /** Pending reviews reuse the SDK's exact saved invocation and expiration. */
 export const ScheduledApproval = Schema.Struct({
   run: ScheduledRun,
@@ -200,10 +222,14 @@ export const ScheduleInputs = {
    * finishes, then its record is removed.
    */
   remove: Schema.Struct(copy),
+  /**
+   * One page of history, newest first, or every run waiting for approval. `apps` narrows both to the
+   * apps a product lets its caller see, before the page is cut.
+   */
   runs: Schema.Struct({
+    ...ScheduledRunsQuery.fields,
     owner: Schema.optional(OwnerId),
-    app: Schema.optional(AppId),
-    pending: Schema.optional(Schema.Boolean),
+    apps: Schema.optional(Schema.Array(AppId)),
   }),
   approval: Schema.Struct(run),
   answer: Schema.Struct({ ...run, action: Schema.Literals(["accept", "decline"]) }),
@@ -304,10 +330,14 @@ export const SchedulesGroup = HttpApiGroup.make("schedules")
   )
   .add(
     HttpApiEndpoint.get("runs", "/v1/scheduled-runs", {
-      query: ScheduleInputs.runs.fields,
-      success: Schema.Array(ScheduledRun),
+      query: {
+        ...ScheduledRunsQuery.fields,
+        owner: Schema.optional(OwnerId),
+        apps: Schema.optional(Schema.fromJsonString(Schema.Array(AppId))),
+      },
+      success: Schema.Array(ListedScheduledRun),
       error: ScheduleErrors,
-    }),
+    }).annotate(OpenApi.Description, scheduledRunsDescription),
   )
   .add(
     HttpApiEndpoint.get("approval", "/v1/scheduled-runs/:run/approval", {

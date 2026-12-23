@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the guard reads the proxy state with a different key than Better Auth wrote it with, a preview sign-in is not returned."
+}

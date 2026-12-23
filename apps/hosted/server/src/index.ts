@@ -55,6 +55,13 @@ export {
   type SlugHint,
   type StatementGroups,
 } from "./contracts/executor.ts";
+export {
+  callerReads,
+  makeSharedReads,
+  SharedListReads,
+  sharingServedApps,
+  type SharedReads,
+} from "./implementation/shared-reads.ts";
 export { OrganizationDefaults } from "./contracts/organization-defaults.ts";
 export { organizationDefaults } from "./implementation/organization-defaults.ts";
 export {

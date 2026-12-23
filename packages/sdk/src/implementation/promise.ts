@@ -84,7 +84,7 @@ export const promiseExecutor = (executor: Executor): PromiseExecutor => {
       update: (input) => run(ScheduleInputs.update, input, executor.schedules.update),
       runNow: (input) => run(ScheduleInputs.runNow, input, executor.schedules.runNow),
       remove: (input) => run(ScheduleInputs.remove, input, executor.schedules.remove),
-      runs: (input = {}) => run(ScheduleInputs.runs, input, executor.schedules.runs),
+      runs: (input = {}) => run(Schema.toType(ScheduleInputs.runs), input, executor.schedules.runs),
       approval: (input) => run(ScheduleInputs.approval, input, executor.schedules.approval),
       answer: (input) => run(ScheduleInputs.answer, input, executor.schedules.answer),
     },

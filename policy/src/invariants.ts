@@ -1,6 +1,44 @@
 import type { Invariant } from "./contracts/test.ts";
 
 export const invariants = {
+  "redirect-target-is-where-the-browser-goes": {
+    file: "packages/utils/test/redirect-target.test.ts",
+    rule: "The redirect check reports the origin a browser would open for a value, relative or absolute, and refuses a value it cannot settle. Ordinary paths, trusted hosts and loopback addresses pass unchanged.",
+    whyNoSurface:
+      "Each flow that redirects checks only the values its own page produces; the rule over every spelling can only be stated over the check.",
+    imports: ["../src/redirect-target.ts"],
+  },
+  "hosted-auth-redirects-stay-on-trusted-origins": {
+    file: "apps/hosted/server/test/auth-redirects.test.ts",
+    rule: "The sign-in endpoints Cloud and self-host share send a browser only to a page on the host or a trusted origin, and refuse a request that names anywhere else.",
+    whyNoSurface:
+      "The dashboard only ever asks for its own pages, so no journey can name another target.",
+    imports: ["../testing/auth-host.ts"],
+  },
+  "cloud-proxied-sign-in-returns-to-trusted-origins": {
+    file: "apps/hosted/cloud/test/oauth-proxy-guard.test.ts",
+    rule: "Production reads the state Better Auth's OAuth proxy writes, returns the sign-in to a trusted deployment, and refuses a state it cannot read or whose redirects leave the trusted origins.",
+    whyNoSurface:
+      "Only a second deployment holding the proxy secret can write the state, and local Cloud signs in without the proxy.",
+    imports: [
+      "../src/implementation/oauth-proxy-guard.ts",
+      "better-auth",
+      "better-auth/api",
+      "better-auth/plugins/oauth-proxy",
+    ],
+  },
+  "cloud-callback-location-is-trusted": {
+    file: "apps/hosted/cloud/test/oauth-proxy-guard.test.ts",
+    rule: "A social sign-in callback redirects only to its own host or a trusted origin, whichever way the address is written.",
+    whyNoSurface:
+      "Sign-in refuses such a target before it reaches a callback, so only a stand-in plugin can produce one.",
+    imports: [
+      "../src/implementation/oauth-proxy-guard.ts",
+      "better-auth",
+      "better-auth/api",
+      "better-auth/plugins/oauth-proxy",
+    ],
+  },
   "release-lookup-reads-every-page": {
     file: "ci/test/published-releases.test.ts",
     rule: "The publisher finds a release by its tag wherever GitHub lists it, however many newer releases come first, and finds none only when no page holds the tag.",
@@ -130,6 +168,20 @@ export const invariants = {
     whyNoSurface:
       "The test varies the upstream document's dialect URI while holding the tool schema and values fixed. The upstream servers in surface tests supply a fixed dialect.",
     imports: ["../src/implementation/schema.ts"],
+  },
+  "apps-json-schema-plain-id": {
+    file: "packages/apps/test/json-schema-draft.test.ts",
+    rule: "A plain `id` identifies a schema only in draft 4. In later drafts and undeclared documents it is ignored, so schemas can repeat one, while `$id` still identifies a schema and a property named `id` is unaffected.",
+    whyNoSurface:
+      "OpenAPI imports always use draft 2020-12, so no imported API shows the other drafts, and a tool signature omits identifiers. Only the decoder shows which schema a reference reached.",
+    imports: ["../src/implementation/schema.ts"],
+  },
+  "apps-json-schema-plain-id-reference": {
+    file: "packages/apps/test/json-schema-draft.test.ts",
+    rule: "When a reference resolves only through a plain `id`, the `id` identifies its schema in every draft and in undeclared documents, directly, nested in a field, and as a remote MCP tool's input or output.",
+    whyNoSurface:
+      "A tool signature omits identifiers and shows a schema whether or not its references resolve. Only the decoder shows which schema a reference reached, across every draft.",
+    imports: ["../src/implementation/schema.ts", "../src/implementation/mcp-tools.ts"],
   },
   "openapi-call-asks-for-one-answer-type": {
     file: "packages/apps/test/openapi-accept.test.ts",
@@ -321,12 +373,40 @@ export const invariants = {
       "Reaching the bound takes a result of more than 32 MB, or several large ones at once, and what it prevents is the end of a Cloud session's isolate at Cloudflare's own memory limit.",
     imports: ["../src/implementation/result-room.ts"],
   },
+  "mcp-download-burst-fits-the-session": {
+    file: "packages/mcp/test/download-burst.test.ts",
+    rule: "When 15 calls fetch the same 5.6 MB file at once and 600 clients then ask for their tools, an MCP session with the Cloud's bounds stays under 95 MB, runs each call once, returns every file whole, sends it in pieces of at most 64 KB and answers every client. A Cloud session's isolate ends at 128 MB, with everything else it holds.",
+    whyNoSurface:
+      "Memory is not visible to a client until Cloudflare ends the isolate, and no local host has that limit.",
+    imports: ["../testing/download-burst.ts"],
+  },
+  "mcp-large-results-take-turns": {
+    file: "packages/mcp/test/result-turns.test.ts",
+    rule: "A host can make calls whose results are large take turns. Such a call waits before it runs, never after, while the large results of others are being fetched or answered. If its turn does not come within a bounded time it fails saying it did not run, and it did not. Every call that ran gets its result. A call with an input not seen before is expected to be as large as most of its tool's recent results; on such a guess it waits only a short time for room, and then for one of two places set aside for calls of uncertain size. Copies of a call whose size is still unknown when the first of them has taken too long share those two places. A result taken in one keeps it until it is sent. A call known or expected to be small, and any call of a tool that has asked for approval in this session, starts at once, whatever waits. A call that leaves, waiting or running, asks for approval or fails gives its place to the next. A sent answer gives it up shortly after, an answer nobody finishes reading gives it up after a bounded time, and a closing session gives up all of them at once.",
+    whyNoSurface:
+      "The order in which calls start is not visible to a client, and filling a real session takes tens of megabytes at once. The test uses small bounds and a test clock.",
+    imports: ["../testing/turn-calls.ts"],
+  },
   "mcp-approved-results-fit-the-session": {
     file: "packages/mcp/test/approved-result.test.ts",
     rule: "When a host approves a tool call on the caller's behalf, the result that arrives after the approval is held to the same bound as the result of a call that needed none.",
     whyNoSurface:
       "Reaching the bound on a real host takes an approved call that returns more than 32 MB. The test lowers the bound.",
     imports: ["../testing/approved-result.ts"],
+  },
+  "cloud-mcp-restarts-say-what-happened": {
+    file: "apps/hosted/cloud/test/mcp-restarts.test.ts",
+    rule: "When a deploy or the memory limit restarts a Cloud MCP session while it answers, every request it was answering gets a JSON-RPC error that says which of the two happened and to check current state before running the same work again, whether the session, the gateway or a half-sent stream saw it first. Any other failure, and a message that expects no answer, is passed on unchanged.",
+    whyNoSurface:
+      "Only Cloudflare resets a session's isolate, on a deploy or at its memory limit, and no request can ask for either. The test fails the session with Cloudflare's own messages.",
+    imports: ["../src/implementation/mcp-forward.ts"],
+  },
+  "mcp-excerpts-do-not-hold-their-text": {
+    file: "packages/mcp/test/kept-excerpts.test.ts",
+    rule: "A program that reads many large texts and keeps only a short piece of each, cut with a string or regular expression method, in one step or many, holds the pieces and not the texts. The exception is a split or global match of a text of 16 million characters or more, whose pieces stay pointers into it. Memory grows with what the program keeps.",
+    whyNoSurface:
+      "How much memory a running program holds is not visible to a client until the session's isolate runs out and is reset, which takes a hundred megabytes of texts and Cloudflare's own limit.",
+    imports: ["../testing/kept-excerpts.ts"],
   },
   "mcp-call-keeps-one-input-copy": {
     file: "packages/mcp/test/call-input-memory.test.ts",
@@ -373,6 +453,20 @@ export const invariants = {
       "../testing/listing-requests.ts",
       "effect/http",
     ],
+  },
+  "cloud-mcp-shared-lists-are-own-and-current": {
+    file: "apps/hosted/cloud/test/mcp-shared-lists.test.ts",
+    rule: "List requests that wait together in a Cloud MCP session share one read of what the caller may see. They share it only when every verified fact about the caller is the same: user, client, organization, role, connection, its policy and target, and the address and input asked for. A request never joins a read that began before it was made, so an access change or an app deploy before it always shows. What the reading request had already looked up is not used either. When the request that was reading leaves, those waiting read again; when it fails, each reads for itself. Nothing is kept afterwards.",
+    whyNoSurface:
+      "Whether two requests shared a read is not visible in their answers. The test records who each read was for, and what had changed when it began.",
+    imports: ["../testing/shared-lists.ts"],
+  },
+  "cloud-mcp-list-storm-is-answered": {
+    file: "apps/hosted/cloud/test/mcp-list-storm.test.ts",
+    rule: "A Cloud MCP session that gets up to 900 list requests of one caller at once answers all of them within the 30 seconds a request may wait, on four database connections and 100 ms a query, by sharing their reads.",
+    whyNoSurface:
+      "It takes hundreds of clients of one user reconnecting within a second, and a database slower than a test's.",
+    imports: ["../testing/shared-lists.ts"],
   },
   "cloud-mcp-records-only-large-sizes": {
     file: "apps/hosted/cloud/test/mcp-message-sizes.test.ts",
@@ -517,6 +611,48 @@ export const invariants = {
       "../src/implementation/storage.ts",
       "fumadb-effect/pglite",
     ],
+  },
+  "scheduled-run-outlives-its-coordinator": {
+    file: "packages/sdk/test/scheduled-run-leases.test.ts",
+    rule: "A run executing under a lease stays running, and is never executed twice, however often a new coordinator recovers its runner. The executor renews the lease, and the next wake is no later than its end. A run whose executor stops renewing ends once the lease has passed: as RunnerStoppedBeforeStart and due again once if its tool was not called, otherwise as RunnerStopped and never repeated.",
+    whyNoSurface:
+      "A request cannot replace the coordinator or kill the Worker request executing a run at a chosen point. The test holds an executor at each point.",
+    imports: [
+      "../src/contracts/app-slug.ts",
+      "../src/contracts/schedules.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/database.ts",
+      "../src/implementation/host-crypto.ts",
+      "../src/implementation/schedules.ts",
+      "../src/implementation/storage.ts",
+      "fumadb-effect/pglite",
+    ],
+  },
+  "scheduled-run-pages-make-the-whole-history": {
+    file: "packages/sdk/test/scheduled-run-pages.test.ts",
+    rule: "Scheduled runs are listed newest first, one page at a time. Following `older` from page to page lists every run of the owner and apps asked for exactly once, and nothing of another owner or app. Only the last run of a page with more after it has `older`. Runs waiting for approval are listed in full. A cursor Executor did not issue, or a page size or cursor on that full list, is refused.",
+    whyNoSurface:
+      "Runs that started at the same moment, and histories longer than a page across several apps and owners, take many real schedule runs to make. The test stores the runs.",
+    imports: [
+      "../src/contracts/schedules.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/create.ts",
+      "../src/implementation/database.ts",
+      "../src/implementation/markdown.ts",
+      "../src/implementation/memory-blobs.ts",
+      "../src/implementation/promise.ts",
+      "../src/implementation/runtime.ts",
+      "../src/implementation/storage.ts",
+      "../src/testing.ts",
+      "fumadb-effect/pglite",
+    ],
+  },
+  "stated-rate-limits-are-reported-as-rate-limits": {
+    file: "packages/sdk/test/stated-rate-limits.test.ts",
+    rule: "When a service answers 403 with a message that Google or GitHub documents for a rate limit, the caller is told the service is limiting requests, that credentials are not the problem, and to wait and run fewer calls at once. Any other refusal, status or message keeps the reason it had.",
+    whyNoSurface:
+      "No service in a test host answers with these messages, and what decides the wording is the message the app passes on.",
+    imports: ["../src/contracts/shared.ts", "../src/contracts/tools.ts", "apps/contracts"],
   },
   "webhook-source-reads-only-live-subscriptions": {
     file: "packages/sdk/test/managed-webhooks.test.ts",
@@ -1418,6 +1554,16 @@ export const invariants = {
     whyNoSurface:
       "The clients belong to the harness, not the product. A journey meets a closing connection only when a server's idle timeout and the harness's next request happen to coincide, which no journey can arrange.",
     imports: ["../src/implementation/one-request-server.ts"],
+  },
+  "http-recorder-events-pass-as-they-arrive": {
+    file: "lab/test/http-recorder.test.ts",
+    rule: "The recorder the harness puts in front of self-host passes each event of a text/event-stream answer to the client as it arrives, never holding it until the stream ends, so a client can answer an event the server is waiting on; when the client leaves mid-stream, the recorder closes its request to the server, and the exchange is recorded once either way.",
+    whyNoSurface:
+      "The recorder belongs to the harness. A journey that answers a prompt mid-call shows only the first event passing, not every event or what the server sees when a client leaves.",
+    imports: [
+      "../src/implementation/event-stream-server.ts",
+      "../src/implementation/http-recorder.ts",
+    ],
   },
   "instance-forwarder-admitted-while-it-accepts": {
     file: "lab/test/instance-forwarder.test.ts",
@@ -2601,6 +2747,20 @@ export const invariants = {
     rule: "The account form labels each OAuth option with its OAuth host when there are several. If methods share a host, the label names the method too. OAuth options come first and keep their method keys.",
     whyNoSurface:
       "The test exercises the connect form's option mapping directly to cover different hosts, shared hosts and single-option providers without launching an OAuth service for each declaration.",
+    imports: ["../src/contracts/credentials.ts"],
+  },
+  "oauth-form-never-guesses-between-saved-clients": {
+    file: "packages/ui/test/oauth-client-choice.test.ts",
+    rule: "When several saved OAuth clients fit a new account, the connect form starts with none chosen. With one saved client or none it starts with the first choice, and a reconnect starts with the account's current client.",
+    whyNoSurface:
+      "The test runs the connect form's own starting rule over each mix of saved clients, automatic setup and reconnects without registering clients at a service for every mix.",
+    imports: ["../src/contracts/credentials.ts"],
+  },
+  "oauth-form-never-replaces-a-removed-client": {
+    file: "packages/ui/test/oauth-client-choice.test.ts",
+    rule: "When the OAuth client someone picked is no longer offered, the connect form asks again instead of moving to another client, on a reconnect too. It opens on client entry when nothing else is left.",
+    whyNoSurface:
+      "The test runs the connect form's own choice rule over each mix of clients left behind, without removing clients at a running host behind an open form for every mix.",
     imports: ["../src/contracts/credentials.ts"],
   },
   "publish-listing-prompt-names-missing-parts": {

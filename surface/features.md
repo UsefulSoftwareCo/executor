@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 414
+- behaviors: 416
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -319,6 +319,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `choose-sign-in-site` works: When a service has several OAuth options, their sign-in labels show the site.
 - behavior `choose-sign-in-site` proof: Each sign-in option has a distinct label and selects the corresponding OAuth method.
 - behavior `choose-sign-in-site` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `choose-saved-client` works: When more than one saved OAuth client could sign a new account in, the form asks which one to use and Connect waits until one is chosen.
+- behavior `choose-saved-client` proof: The service's sign-in is for the chosen client, and approving it connects the account.
+- behavior `choose-saved-client` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `desktop-return` works: Started from the desktop app, the sign-in finishes in the browser and returns to the desktop app.
 - behavior `desktop-return` proof: The desktop window shows the account connected.
 - behavior `desktop-return` only on: `local-web`
@@ -1567,6 +1570,8 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `revoke-agent` works: Revoke agent under Connected agents signs that agent out.
 - behavior `revoke-agent` proof: The agent is no longer listed and its next request is refused.
 - behavior `revoke-agent` only on: `cloud-web`, `self-host-web`
+- behavior `run-on-shared-account` works: An app with an account linked for everyone, which accepts personal accounts without needing one, can run on the shared account alone.
+- behavior `run-on-shared-account` proof: The connection saves with the app running as Shared account.
 - behavior `app-not-deployed` refuses: An app with no version yet cannot have individual tools chosen and says to deploy it first.
 - behavior `app-not-deployed` proof: Only All tools is available for it.
 

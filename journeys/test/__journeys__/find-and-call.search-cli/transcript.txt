@@ -1,7 +1,7 @@
 $ executor apps framework
 stdout:
   {
-    "version": "0.0.1-beta.158"
+    "version": "0.0.1-beta.160"
   }
 exit 0
 
@@ -135,7 +135,7 @@ stdout:
         "accounts": "executor: <id:6> (Local Executor)"
       }
     ],
-    "remaining": 39,
+    "remaining": 40,
     "next": {
       "query": "double a number",
       "offset": 10

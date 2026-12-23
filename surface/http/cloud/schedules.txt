@@ -148,6 +148,8 @@ GET /api/organizations/:organization/scheduled-runs  200 application/json[].fail
 GET /api/organizations/:organization/scheduled-runs  200 application/json[].finishedAt: string | null
 GET /api/organizations/:organization/scheduled-runs  200 application/json[].id: string (pattern "^[^\\u0000]*$", minLength 1)
 GET /api/organizations/:organization/scheduled-runs  200 application/json[].name: string
+GET /api/organizations/:organization/scheduled-runs  200 application/json[].older? description: Only on the last run of a page that is not the whole history: older runs exist. Pass it as `cursor` to read them.
+GET /api/organizations/:organization/scheduled-runs  200 application/json[].older?: string (minLength 1)
 GET /api/organizations/:organization/scheduled-runs  200 application/json[].owner: string (minLength 1)
 GET /api/organizations/:organization/scheduled-runs  200 application/json[].requestId: string (pattern "^apr_[\\s\\S]+$") | null
 GET /api/organizations/:organization/scheduled-runs  200 application/json[].scheduleId: string (pattern "^[^\\u0000]*$", minLength 1)
@@ -157,6 +159,7 @@ GET /api/organizations/:organization/scheduled-runs  200 application/json[].stat
 GET /api/organizations/:organization/scheduled-runs  200 application/json[]: closed object
 GET /api/organizations/:organization/scheduled-runs  api middleware executor/RequestRejection
 GET /api/organizations/:organization/scheduled-runs  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/scheduled-runs  description: List scheduled runs, newest first, 200 at a time unless `limit` says otherwise. When older runs exist, the last run listed has `older`: pass it as `cursor` for the next page. A page whose last run has no `older` ends the history. `pending: true` lists every run waiting for approval and takes neither `limit` nor `cursor`.
 GET /api/organizations/:organization/scheduled-runs  endpoint schedules.runs
 GET /api/organizations/:organization/scheduled-runs  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
 GET /api/organizations/:organization/scheduled-runs  error 401: Unauthorized
@@ -170,6 +173,8 @@ GET /api/organizations/:organization/scheduled-runs  error 503: AuthenticationUn
 GET /api/organizations/:organization/scheduled-runs  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
 GET /api/organizations/:organization/scheduled-runs  query app? description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /api/organizations/:organization/scheduled-runs  query app?: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/scheduled-runs  query cursor?: string (minLength 1)
+GET /api/organizations/:organization/scheduled-runs  query limit?: string
 GET /api/organizations/:organization/scheduled-runs  query pending?: "true" | "false"
 GET /api/organizations/:organization/scheduled-runs/:run/approval  200 Success
 GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json: closed object | closed object | closed object

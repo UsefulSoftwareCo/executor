@@ -1,3 +1,4 @@
+import { providerReason } from "./provider-reason.ts";
 import { withLegacyKeys } from "@executor-js/utils/legacy-keys";
 import {
   ApiErrorResponse,
@@ -1607,7 +1608,7 @@ export const AppProviderFailed = UserFacingError.define({
             description: `${service} is limiting requests${target}${context}.${reported}`,
             recovery: {
               action: "Wait for the service’s rate limit to reset before trying again.",
-              instructions: `The service reported a rate limit. Wait for its documented retry time before another read attempt. Avoid immediate repeated calls. ${instructions}`,
+              instructions: `The service reported a rate limit, so the credentials and permissions are not the problem. Wait for the retry time it states. If it states none, wait a second before trying again, double the wait each time, and run fewer calls at once. ${instructions}`,
             },
             retryable: true,
           };
@@ -1699,7 +1700,7 @@ export const routerFailure = (
   Schema.is(ProviderError)(error)
     ? new AppProviderFailed({
         ...identity,
-        reason: error.reason,
+        reason: providerReason(error),
         ...(error.status === undefined ? {} : { status: error.status }),
         ...(error.phase === undefined ? {} : { phase: error.phase }),
         ...(error.upstream === undefined ? {} : { upstream: error.upstream }),

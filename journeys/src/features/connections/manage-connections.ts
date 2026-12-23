@@ -70,6 +70,13 @@ export const feature: Feature = {
       surfaces: ["cloud-web", "self-host-web"],
     },
     {
+      id: "run-on-shared-account",
+      outcome: "works",
+      observed:
+        "An app with an account linked for everyone, which accepts personal accounts without needing one, can run on the shared account alone.",
+      proof: "The connection saves with the app running as Shared account.",
+    },
+    {
       id: "app-not-deployed",
       outcome: "refuses",
       observed:

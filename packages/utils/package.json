@@ -18,6 +18,7 @@
     "./schema-definitions": "./src/schema-definitions.ts",
     "./server-identity": "./src/server-identity.ts",
     "./url": "./src/url.ts",
+    "./redirect-target": "./src/redirect-target.ts",
     "./paging": "./src/paging.ts"
   },
   "dependencies": {

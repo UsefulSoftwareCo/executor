@@ -108,7 +108,8 @@ const resolveApp = (
     const linked = yield* Effect.forEach(input.runsAs, (target) =>
       Effect.gen(function* () {
         if (target.kind === "app") {
-          if (requirements.length > 0) return yield* invalid("target");
+          if (requirements.some((requirement) => requirement.cardinality === "one"))
+            return yield* invalid("target");
           return false;
         }
         const account = yield* executor.accounts

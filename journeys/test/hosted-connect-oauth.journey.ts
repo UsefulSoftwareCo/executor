@@ -1,18 +1,31 @@
 import { expect } from "@effect/vitest";
 import { Effect } from "effect";
 import { journey } from "../src/implementation/harness.ts";
-import { cancelled, details, ended } from "../src/journeys/hosted-connect-oauth.ts";
+import {
+  cancelled,
+  chooseSavedClient,
+  details,
+  ended,
+} from "../src/journeys/hosted-connect-oauth.ts";
 import { openSignedIn } from "./support/hosted.ts";
 import { appPath } from "./support/hosted-apps.ts";
 import { deployVault } from "./support/hosted-vault.ts";
 import {
   approveAtService,
+  chooseClient,
+  clientAtService,
   denyAtService,
   nameAccount,
   openClientForm,
+  readClientChoice,
   registerClient,
   signInAtService,
 } from "./support/oauth.ts";
+import {
+  openClients,
+  openConnect,
+  registerClient as registerOrganizationClient,
+} from "./support/oauth-clients.ts";
 
 for (const declaration of [details.selfHost, details.cloud])
   journey(declaration, ({ hosted, provider, web }) =>
@@ -26,6 +39,32 @@ for (const declaration of [details.selfHost, details.cloud])
       expect(redirect).toBe(`${hosted.url}/api/oauth/callback`);
       yield* signInAtService(web);
       yield* approveAtService(web);
+    }),
+  );
+
+for (const declaration of [chooseSavedClient.selfHost, chooseSavedClient.cloud])
+  journey(declaration, ({ hosted, provider, web }) =>
+    Effect.gen(function* () {
+      const app = yield* deployVault(hosted, provider);
+      yield* openClients(web, hosted);
+      const everyone = "Everyone in the organization";
+      yield* registerOrganizationClient(web, provider, "Iv1.vault-first", everyone);
+      const second = yield* registerOrganizationClient(web, provider, "Iv1.vault-second", everyone);
+      yield* openConnect(web, hosted, app.id);
+      yield* web.checkpoint("choose-client");
+      const unchosen = yield* readClientChoice(web);
+      expect(unchosen.offered).toContain("Choose an OAuth client");
+      expect(unchosen.connectable).toBe(false);
+      yield* chooseClient(web, second.id);
+      const chosen = yield* readClientChoice(web);
+      expect(chosen.offered).toContain(second.id);
+      expect(chosen.connectable).toBe(true);
+      yield* signInAtService(web);
+      expect(yield* clientAtService(web)).toBe(second.id);
+      yield* approveAtService(web);
+      yield* nameAccount(web, "Vault as chosen");
+      const connected = yield* web.checkpoint("connected");
+      expect(connected).toContain("Vault as chosen");
     }),
   );
 
