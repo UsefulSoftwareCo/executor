@@ -22,6 +22,7 @@ import { PgPool } from "@effect/sql-pg";
 import { CacheHintBook, makeCacheHintBook } from "@executor-js/sdk/core";
 import {
   defaultMcpLimits,
+  heldByPrograms,
   runningCalls,
   runningPrograms,
   unfinishedResultBytes,
@@ -47,7 +48,6 @@ import { makeAnswer } from "../implementation/mcp-session-timing.ts";
 import { makeMcpFirstUse } from "../implementation/mcp-first-use.ts";
 import { labelRestart } from "../implementation/mcp-forward.ts";
 import { isListing, makeListingQueue } from "../implementation/mcp-listing-queue.ts";
-import { isolateBuilds } from "../implementation/runtime-build-cache.ts";
 import { mcpOpenStreams } from "../implementation/mcp-request-method.ts";
 import {
   observeMcpStream,
@@ -134,13 +134,13 @@ export const makeMcpSession = Effect.fn(function* ({
     const activation = yield* Effect.sync(() => crypto.randomUUID());
     const answer = makeAnswer(() => {
       const kept = isolateDeclarations.usage();
-      const builds = isolateBuilds();
+      const held = heldByPrograms();
       return {
         "executor.mcp.isolate.programs": runningPrograms(),
         "executor.mcp.isolate.calls": runningCalls(),
         "executor.mcp.isolate.result_bytes": unfinishedResultBytes(),
-        "executor.mcp.isolate.build_entries": builds.entries,
-        "executor.mcp.isolate.build_bytes": builds.bytes,
+        "executor.mcp.isolate.held_bytes": held.alive,
+        "executor.mcp.isolate.held_text_bytes": held.text,
         "executor.mcp.isolate.kept_entries": kept.entries,
         "executor.mcp.isolate.kept_bytes": kept.bytes,
         "executor.telemetry.isolate.flushes": isolateTelemetryFlushes(),

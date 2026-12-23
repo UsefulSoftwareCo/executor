@@ -415,6 +415,18 @@ export const invariants = {
       "How much memory a running program holds is not visible to a client until the session's isolate runs out and is reset, which takes Cloudflare's own limit.",
     imports: ["../testing/program-values.ts"],
   },
+  "mcp-held-results-are-estimated": {
+    file: "packages/mcp/test/held-results.test.ts",
+    rule: "A host can ask how much of the results its running programs received they still hold. Below 8 MB received in all, the answer is all of it. Above, a result counts whole while a sampled part of it is still in memory, and one that is mostly long text is counted apart once its object is gone, because a program can keep the text alone. Following a result does not keep it in memory, and a program that ends holds nothing.",
+    whyNoSurface:
+      "The estimate is only recorded, as sizes, for Executor's operators. No client sees it.",
+    imports: [
+      "../testing/held-results.ts",
+      "../testing/held-input.ts",
+      "../src/implementation/held-results.ts",
+      "../src/implementation/result-room.ts",
+    ],
+  },
   "mcp-call-keeps-one-input-copy": {
     file: "packages/mcp/test/call-input-memory.test.ts",
     rule: "While a tool call runs, an MCP session keeps one copy of the call's input: the decoded one the tool was given. The request's bytes, its text and every other parse of it are released first, so a few calls with inputs of several megabytes fit in a Cloud session's 128 MB.",

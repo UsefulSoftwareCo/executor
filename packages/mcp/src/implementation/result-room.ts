@@ -6,17 +6,20 @@ const wide = /[^\0-\u00ff]/u;
 const containerBytes = 32;
 const slotBytes = 8;
 const separatorBytes = 2;
+const longTextLength = 1_024;
 
 const stringBytes = (value: string) => value.length * (wide.test(value) ? 2 : 1);
 
 export interface ResultSize {
   readonly text: number;
   readonly memory: number;
+  readonly longText: number;
 }
 
 export const resultSize = (value: unknown): ResultSize => {
   let text = 0;
   let memory = 0;
+  let longText = 0;
   const open: Array<Iterator<unknown>> = [];
   const enter = (next: unknown) => {
     text += separatorBytes;
@@ -25,6 +28,7 @@ export const resultSize = (value: unknown): ResultSize => {
       const bytes = stringBytes(next);
       text += bytes;
       memory += bytes;
+      if (next.length >= longTextLength) longText += bytes;
       return;
     }
     if (typeof next !== "object" || next === null) {
@@ -49,7 +53,19 @@ export const resultSize = (value: unknown): ResultSize => {
     if (item.done === true) open.pop();
     else enter(item.value);
   }
-  return { text, memory };
+  return { text, memory, longText };
+};
+
+const measured = new WeakMap<object, ResultSize>();
+
+export const measuredSize = (value: unknown): ResultSize | undefined => {
+  if (typeof value === "string")
+    return {
+      text: value.length,
+      memory: value.length,
+      longText: value.length >= longTextLength ? value.length : 0,
+    };
+  return typeof value === "object" && value !== null ? measured.get(value) : undefined;
 };
 
 export const makeResultRoom = (limits: ResultLimits | undefined) => {
@@ -68,7 +84,9 @@ export const makeResultRoom = (limits: ResultLimits | undefined) => {
     Effect.suspend(() => {
       if (limits === undefined) return Effect.void;
       const { value } = answer;
-      const { text, memory } = resultSize(value);
+      const size = resultSize(value);
+      const { text, memory } = size;
+      if (typeof value === "object" && value !== null) measured.set(value, size);
       if (Math.max(text, memory) < recordedBytes) {
         arrived(memory);
         return Effect.void;

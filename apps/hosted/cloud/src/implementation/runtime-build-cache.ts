@@ -31,8 +31,6 @@ const memory = new Map<string, Entry>();
 // oxlint-disable-next-line executor/no-module-level-mutable-state -- isolate-wide cache of immutable, credential-free build code, shared by design
 let accounted = 0;
 
-export const isolateBuilds = () => ({ entries: memory.size, bytes: accounted });
-
 const recordKey = (build: BuildId) => `build:${build}`;
 const frameworkKey = (identity: FrameworkIdentity) => `framework:${identity.sha256}`;
 

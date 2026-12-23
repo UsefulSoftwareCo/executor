@@ -41,6 +41,8 @@ import {
   reportFailure,
   type FailureSite,
 } from "./diagnostics.ts";
+import { type HeldResults, makeHeldResults } from "./held-results.ts";
+import { measuredSize, type ResultSize } from "./result-room.ts";
 import { nearest } from "./suggestions.ts";
 import { truncateWholeCharacters as cut } from "./truncate.ts";
 import { withOperationSpan } from "./telemetry.ts";
@@ -1187,6 +1189,7 @@ function catalog(
                   );
                 if (result.status !== "completed") return yield* approvalRequired(result);
                 if (result.toolError === true) yield* toolReportedError(progress);
+                yield* noteSize(progress, result.value);
                 return result.value;
               }).pipe(
                 Effect.mapError((error) => {
@@ -1782,6 +1785,8 @@ export type ExecutionProgress = {
   phase: "discovery" | "program";
   unavailableApps: ReadonlyArray<typeof UnavailableApp.Type>;
   readonly failures: Array<Error>;
+  readonly held: HeldResults;
+  readonly sizes: Map<number, ResultSize>;
   reference: string | undefined;
 };
 export const executionProgress = (reference: string | undefined): ExecutionProgress => ({
@@ -1790,6 +1795,8 @@ export const executionProgress = (reference: string | undefined): ExecutionProgr
   phase: "discovery",
   unavailableApps: [],
   failures: [],
+  held: makeHeldResults(),
+  sizes: new Map(),
   reference,
 });
 const recordFailure = (progress: ExecutionProgress, error: Error) =>
@@ -1816,6 +1823,13 @@ const toolReportedError = (progress: ExecutionProgress) =>
     const index = progress.callFibers.get(fiber);
     const call = index === undefined ? undefined : progress.calls[index];
     if (call !== undefined) call.toolError = true;
+  });
+
+const noteSize = (progress: ExecutionProgress, value: unknown) =>
+  Effect.map(Effect.fiberId, (fiber) => {
+    const index = progress.callFibers.get(fiber);
+    const size = measuredSize(value);
+    if (index !== undefined && size !== undefined) progress.sizes.set(index, size);
   });
 
 const unknownPath = (error: CodeMode.Diagnostic) =>
@@ -2056,6 +2070,7 @@ function runProgram(
                                 }),
                               );
                             if (result.toolError === true) yield* toolReportedError(progress);
+                            yield* noteSize(progress, result.value);
                             return result.value;
                           }
                           const error = attempt.failure;
@@ -2200,8 +2215,11 @@ function runProgram(
             progress.calls[index] = { name, outcome: "running" };
             progress.callFibers.set(fiber, index);
           }),
-        onToolCallEnd: ({ index, outcome, durationMs }) =>
+        onToolCallEnd: ({ index, outcome, durationMs, result }) =>
           Effect.map(Effect.fiberId, (fiber) => {
+            const size = progress.sizes.get(index);
+            progress.sizes.delete(index);
+            if (outcome === "success" && size !== undefined) progress.held.add(result, size);
             progress.callFibers.delete(fiber);
             const call = progress.calls[index];
             if (call === undefined) return;

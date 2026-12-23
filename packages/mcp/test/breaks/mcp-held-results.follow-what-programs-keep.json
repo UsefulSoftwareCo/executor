@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the estimate holds on to the results it follows, it keeps in memory what programs let go of, and says a session is full when it is not."
+}

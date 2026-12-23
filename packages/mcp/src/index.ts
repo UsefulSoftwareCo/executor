@@ -10,6 +10,7 @@ export { mcp, makeMcp } from "./implementation/server.ts";
 export { skills } from "./implementation/skills.ts";
 export { eventsHandler } from "./implementation/events.ts";
 export {
+  heldByPrograms,
   makeExecutions,
   runningCalls,
   runningPrograms,

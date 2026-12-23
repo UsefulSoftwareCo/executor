@@ -1291,7 +1291,7 @@ index 6a8d1d2..492ad48 100644
 +    ...(properties === undefined ? {} : { properties }),
 +});
 diff --git a/dist/tool-runtime.d.ts b/dist/tool-runtime.d.ts
-index 7b04d8e..98c08f7 100644
+index 7b04d8e..2c73612 100644
 --- a/dist/tool-runtime.d.ts
 +++ b/dist/tool-runtime.d.ts
 @@ -4,7 +4,12 @@ export type Services<T> = ServicesOf<T, []>;
@@ -1308,7 +1308,16 @@ index 7b04d8e..98c08f7 100644
  export type ToolCall = {
      readonly name: string;
  };
-@@ -48,6 +53,10 @@ export declare const copyOut: (value: unknown, mode: CopyOutMode) => unknown;
+@@ -20,6 +25,8 @@ export type ToolCallEnded = {
+     readonly durationMs: number;
+     readonly outcome: "success" | "failure" | "interrupted";
+     readonly message?: string;
++    /** What a successful call gave the program, by reference. */
++    readonly result?: unknown;
+ };
+ export type ToolCallHooks<R = never> = {
+     readonly onToolCallStart?: ((call: ToolCallStarted) => Effect.Effect<void, never, R>) | undefined;
+@@ -48,6 +55,10 @@ export declare const copyOut: (value: unknown, mode: CopyOutMode) => unknown;
  export type DiscoveryPlan = {
      readonly catalog: ReadonlyArray<ToolDescription>;
      readonly searchIndex: ReadonlyArray<SearchEntry>;
@@ -1319,7 +1328,7 @@ index 7b04d8e..98c08f7 100644
  };
  export type SearchEntry = {
      readonly description: ToolDescription;
-@@ -55,14 +64,31 @@ export type SearchEntry = {
+@@ -55,14 +66,31 @@ export type SearchEntry = {
  };
  /** Exact callable signature of the built-in `search` function, for host-owned instructions. */
  export declare const searchSignature: string;
@@ -1355,7 +1364,7 @@ index 7b04d8e..98c08f7 100644
 +export declare const make: <R>(tools: Tools<R>, maxToolCalls: number | undefined, searchIndex: () => ReadonlyArray<SearchEntry>, hooks?: ToolCallHooks<R>, search?: Search<R>) => ToolRuntime<R>;
  export * as ToolRuntime from "./tool-runtime.js";
 diff --git a/dist/tool-runtime.js b/dist/tool-runtime.js
-index f649a9a..498fc61 100644
+index f649a9a..c0883cd 100644
 --- a/dist/tool-runtime.js
 +++ b/dist/tool-runtime.js
 @@ -1,5 +1,5 @@
@@ -1659,6 +1668,15 @@ index f649a9a..498fc61 100644
      const observeEnd = (effect, call) => {
          const onEnd = hooks?.onToolCallEnd;
          if (onEnd === undefined)
+@@ -332,7 +421,7 @@ export const make = (tools, maxToolCalls, searchIndex, hooks) => {
+         return effect.pipe(Effect.onExit((exit) => {
+             const durationMs = Date.now() - startedAt;
+             if (Exit.isSuccess(exit))
+-                return onEnd({ ...call, durationMs, outcome: "success" });
++                return onEnd({ ...call, durationMs, outcome: "success", result: exit.value });
+             if (Cause.hasInterruptsOnly(exit.cause))
+                 return onEnd({ ...call, durationMs, outcome: "interrupted" });
+             const error = Cause.squash(exit.cause);
 @@ -365,9 +454,14 @@ export const make = (tools, maxToolCalls, searchIndex, hooks) => {
              const raw = yield* Effect.suspend(() => tool.execute(input)).pipe(Effect.catchCause((cause) => {
                  if (Cause.hasInterruptsOnly(cause))
