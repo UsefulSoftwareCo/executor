@@ -1,0 +1,11 @@
+diff --git a/packages/apps/src/implementation/schema.ts b/packages/apps/src/implementation/schema.ts
+--- a/packages/apps/src/implementation/schema.ts
++++ b/packages/apps/src/implementation/schema.ts
+@@ -737,7 +737,6 @@
+  * in every draft. Exa's OpenAPI 3.1 definition repeats one `id` in the branches of a `oneOf`.
+  */
+ const resolvedSchemas = (document: ValidatorSchema, draft: SchemaDraft) => {
+-  if (draft !== "4") for (const schema of evaluatedSchemas(document, {})) delete schema.id;
+   return dereference(document);
+ };
+ function interpretedDocument(value: EffectSchema.Json): EffectSchema.Json {

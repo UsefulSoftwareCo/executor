@@ -169,6 +169,13 @@ export const invariants = {
       "The test varies the upstream document's dialect URI while holding the tool schema and values fixed. The upstream servers in surface tests supply a fixed dialect.",
     imports: ["../src/implementation/schema.ts"],
   },
+  "apps-json-schema-plain-id": {
+    file: "packages/apps/test/json-schema-draft.test.ts",
+    rule: "A plain `id` identifies a schema only in draft 4. In later drafts and undeclared documents it is ignored, so schemas can repeat one, while `$id` still identifies a schema and a property named `id` is unaffected.",
+    whyNoSurface:
+      "OpenAPI imports always use draft 2020-12, so no imported API shows the other drafts, and a tool signature omits identifiers. Only the decoder shows which schema a reference reached.",
+    imports: ["../src/implementation/schema.ts"],
+  },
   "openapi-call-asks-for-one-answer-type": {
     file: "packages/apps/test/openapi-accept.test.ts",
     rule: "Without an explicit Accept value, an OpenAPI call requests the first JSON media type among successful responses, then the first declared success type if none is JSON. It omits Accept if no 2xx response declares a media type.",

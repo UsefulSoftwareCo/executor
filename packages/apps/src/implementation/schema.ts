@@ -461,9 +461,9 @@ export const nestJsonSchema = (
   targetDraft?: "2020-12",
 ): JsonObject => {
   const document = structuredClone(input);
-  const lookup = dereference(document);
-  const evaluated = evaluatedSchemas(document, lookup);
   const draft = declaredDraft(input.$schema);
+  const lookup = resolvedSchemas(document, draft);
+  const evaluated = evaluatedSchemas(document, lookup);
   if (targetDraft === "2020-12" && draft !== targetDraft)
     for (const schema of evaluated) upgradeToDraft2020(schema, draft);
   const pointers = new Map<unknown, string>();
@@ -730,6 +730,15 @@ const evaluatedSchemas = (
     }
   }
   return found;
+};
+/**
+ * Index a document's schemas by URI, removing keywords its draft does not define. Only draft 4
+ * identifies a schema with `id`; later drafts use `$id` and ignore `id`, which the validator reads
+ * in every draft. Exa's OpenAPI 3.1 definition repeats one `id` in the branches of a `oneOf`.
+ */
+const resolvedSchemas = (document: ValidatorSchema, draft: SchemaDraft) => {
+  if (draft !== "4") for (const schema of evaluatedSchemas(document, {})) delete schema.id;
+  return dereference(document);
 };
 function interpretedDocument(value: EffectSchema.Json): EffectSchema.Json {
   if (typeof value === "boolean") return value;
@@ -1575,7 +1584,7 @@ export const compileJsonSchemaDecoder = (document: JsonObject) =>
         const normalized = interpretedDocument(document);
         if (normalized === null || typeof normalized !== "object" || Array.isArray(normalized))
           throw new ValidationError();
-        const lookup = dereference(normalized);
+        const lookup = resolvedSchemas(normalized, draft);
         for (const schema of evaluatedSchemas(normalized, lookup)) {
           for (const pattern of [schema.pattern, ...Object.keys(schema.patternProperties ?? {})]) {
             if (pattern === undefined) continue;

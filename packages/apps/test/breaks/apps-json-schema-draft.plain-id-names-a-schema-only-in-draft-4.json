@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Reading a plain id as a schema identifier in drafts after 4 makes schemas that repeat one collide, so the document cannot be compiled."
+}
