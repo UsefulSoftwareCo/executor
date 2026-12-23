@@ -188,8 +188,7 @@ export const observeProductOperation = <A, E, R>(
   effect: Effect.Effect<A, E, R>,
   result?: (value: A) => UsageProperties,
 ) =>
-  recordUsage("product_operation_started", properties).pipe(
-    Effect.andThen(observeUsage("product_operation_completed", properties, effect, result)),
+  observeUsage("product_operation_completed", properties, effect, result).pipe(
     productOperationSpan(properties),
   );
 

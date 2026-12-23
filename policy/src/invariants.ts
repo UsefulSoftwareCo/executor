@@ -3175,6 +3175,19 @@ export const invariants = {
       "The gate is not the product and has no surface a test can start; only its known-result store can reveal reuse of a passing test result.",
     imports: ["../src/contracts/gate.ts", "../src/implementation/gate/run.ts"],
   },
+  "hosted-product-analytics-no-start-events": {
+    file: "apps/hosted/server/test/product-analytics.test.ts",
+    rule: "Hosted product operations and tool executions record their completion or approval outcomes without emitting product-operation-started or tool-execution-started events.",
+    whyNoSurface:
+      "Hosted analytics are sent to the configured product sink, which is not exposed in a browser or API response; the test supplies a counted sink and inspects its event sequence.",
+    imports: [
+      "../src/contracts/product-analytics.ts",
+      "../src/implementation/product-analytics.ts",
+      "@executor-js/sdk/contracts",
+      "@executor-js/sdk/core",
+      "effect",
+    ],
+  },
 } as const satisfies Readonly<Record<string, Invariant>>;
 
 export type InvariantId = keyof typeof invariants;

@@ -1,0 +1,14 @@
+diff --git a/apps/hosted/server/src/contracts/product-analytics.ts b/apps/hosted/server/src/contracts/product-analytics.ts
+index 8e2e61844d..c55e67ccc7 100644
+--- a/apps/hosted/server/src/contracts/product-analytics.ts
++++ b/apps/hosted/server/src/contracts/product-analytics.ts
+@@ -188,7 +188,8 @@ export const observeProductOperation = <A, E, R>(
+   effect: Effect.Effect<A, E, R>,
+   result?: (value: A) => UsageProperties,
+ ) =>
+-  observeUsage("product_operation_completed", properties, effect, result).pipe(
++  recordUsage("product_operation_started", properties).pipe(
++    Effect.andThen(observeUsage("product_operation_completed", properties, effect, result)),
+     productOperationSpan(properties),
+   );
+ 
