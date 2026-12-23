@@ -219,7 +219,7 @@ const run = async () => {
         "x-executor-app-id": "app_other",
         "x-executor-browser-secret": secret,
       },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" }),
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }),
     });
     expect(wrong.status).toBe(403);
     const viewer = (headers: Record<string, string>) =>
@@ -249,7 +249,7 @@ const run = async () => {
           "x-executor-browser-site": declaration,
           ...(profile ? { "x-executor-browser-profile": profile } : {}),
         },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" }),
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }),
       });
     expect((await request("other", "acc_first")).status).toBe(403);
     expect((await request(tenant.organization)).status).toBe(403);

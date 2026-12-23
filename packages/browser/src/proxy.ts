@@ -8,7 +8,19 @@ import type { Duplex } from "node:stream";
 import ipaddr from "ipaddr.js";
 import { allowsDestination, publicSignIn, type OriginPolicy } from "./policy.ts";
 
-export const publicAddress = (address: string) => ipaddr.process(address).range() === "unicast";
+const publicAddress = (address: string) => ipaddr.process(address).range() === "unicast";
+
+// external: With Internet disabled, Cloudflare supplies synthetic addresses for the HTTPS intercept.
+export const publicAddresses = async (
+  host: string,
+  intercepted = process.env.BROWSER_CLOUDFLARE_EGRESS === "1",
+) => {
+  const addresses = await lookup(host, { all: true, family: 4 });
+  const [first] = addresses;
+  if (!first || (!intercepted && !addresses.every((row) => publicAddress(row.address))))
+    throw new Error("Private address");
+  return { first, addresses };
+};
 
 export const startProxy = async (origins: OriginPolicy) => {
   let allowed = origins;
@@ -39,18 +51,9 @@ export const startProxy = async (origins: OriginPolicy) => {
     if (!host || !allowsDestination(allowed, "https://" + host)) return socket.destroy();
     tunnels.set(socket, "https://" + host);
     socket.once("close", () => tunnels.delete(socket));
-    void lookup(host, { all: true, family: 4 })
-      .then((addresses) => {
-        const first = addresses[0];
-        // external: With Internet disabled, Cloudflare supplies synthetic addresses for the HTTPS intercept.
-        const intercepted =
-          allowed !== publicSignIn && process.env.BROWSER_CLOUDFLARE_EGRESS === "1";
-        if (
-          socket.destroyed ||
-          !first ||
-          (!intercepted && !addresses.every((row) => publicAddress(row.address)))
-        )
-          return socket.destroy();
+    void publicAddresses(host, allowed === publicSignIn ? false : undefined)
+      .then(({ first }) => {
+        if (socket.destroyed) return;
         const peer = connect({ host: first.address, port: 443, family: 4 });
         track(peer);
         peer.setTimeout(60000, () => peer.destroy());

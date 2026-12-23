@@ -6,8 +6,8 @@ import { join, sep } from "node:path";
 
 const [, , directory, executable] = process.argv;
 const root = realpathSync(directory);
-const encoder = join(root, "runtime", "encoder.mjs");
-const installed = createRequire(encoder);
+const peer = join(root, "runtime", "browser-peer.mjs");
+const installed = createRequire(peer);
 for (const name of ["playwright", "@roamhq/wrtc"]) {
   if (!installed.resolve(name).startsWith(root + sep)) throw new Error("Missing installed " + name);
 }
@@ -15,7 +15,7 @@ if (!installed("playwright").chromium.launchPersistentContext)
   throw new Error("Missing browser driver");
 const rtc = installed("@roamhq/wrtc");
 const pc = new rtc.RTCPeerConnection({ iceServers: [] });
-const child = fork(executable ? "--executor-browser-encoder" : encoder, [], {
+const child = fork(executable ? "--executor-browser-peer" : peer, [], {
   execPath: executable ? join(root, executable) : process.execPath,
   execArgv: [],
   serialization: "json",
@@ -67,13 +67,13 @@ child.on("message", async (message) => {
   if (message.event?.key === "Tab") control = true;
   finish();
 });
-child.send({ start: null, direct: true });
+child.send({ start: null });
 const [code] = await exit;
 clearTimeout(timeout);
 clearInterval(tone);
 sink?.stop();
 pc.close();
-if (code !== 0 || !control || !audio) throw new Error("Installed browser encoder failed");
+if (code !== 0 || !control || !audio) throw new Error("Installed browser peer failed");
 console.log("Installed Playwright, WebRTC controls and audio passed");
 // external: libwebrtc owns native threads beyond the peer's lifetime.
 process.exit(0);

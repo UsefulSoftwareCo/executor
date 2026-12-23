@@ -60,7 +60,6 @@ const Sealed = Schema.Struct({
   managed: Schema.optionalKey(Schema.Literal(true)),
   browserOwner: Schema.optionalKey(Schema.String),
   site: Schema.optionalKey(Schema.String),
-  sharedProfile: Schema.optionalKey(Schema.Literal(true)),
 });
 type Sealed = typeof Sealed.Type;
 
@@ -180,12 +179,7 @@ const sealAccount = (
         app: context.app,
         account: account.id,
         provider: account.provider.name,
-        ...(context.shared && site
-          ? {
-              sharedProfile: true as const,
-              ...(site && browserOwner ? { site, browserOwner } : {}),
-            }
-          : {}),
+        ...(context.shared && site && browserOwner ? { site, browserOwner } : {}),
         hosts: hosts ?? [],
         expires: context.expires,
         value,
@@ -832,13 +826,8 @@ const forward = async (request: Request, outbound: CredentialOutbound): Promise<
       const handle = handlesWithin(requestHeaders.get("authorization") ?? "")[0];
       const account = handle === undefined ? undefined : opened.get(handle);
       return (await browserService()).relayManagedBrowser(substituted, {
-        ...(account?.sharedProfile && account.field === "token"
-          ? {
-              profile: account.account,
-              ...(account.site && account.browserOwner
-                ? { site: account.site, owner: account.browserOwner }
-                : {}),
-            }
+        ...(account?.site && account.browserOwner && account.field === "token"
+          ? { profile: account.account, site: account.site, owner: account.browserOwner }
           : {}),
         app: outbound.app,
         browser: settings,

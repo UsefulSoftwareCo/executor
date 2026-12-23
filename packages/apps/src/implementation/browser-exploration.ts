@@ -134,18 +134,14 @@ export const browserExplorationRouter = <Slot extends string = "browser">(
     context: Context,
     { profileId, path = url, steps = [] }: Explore,
     observe: (page: ManagedBrowserPage) => Promise<T>,
-    observeNetwork?: true,
   ) => {
     const account = context.app.accounts[slot].find((profile) => profile.id === profileId);
     if (account === undefined) throw new BrowserExplorationError({ reason: "profile" });
     try {
       // oxlint-disable-next-line executor/authored-code-through-adapter -- the managed browser, whose app callback enters through fromPromise
       const result = await browser.withPage(
-        {
-          account,
-          signal: context.signal,
-          ...(observeNetwork ? { observeNetwork } : {}),
-        },
+        // external: only a recorded tab is always fresh. Others can resume where the last call stopped.
+        { account, signal: context.signal, observeNetwork: true },
         new URL(path, url).href,
         async (page) => {
           if (steps.length) {
@@ -171,7 +167,6 @@ export const browserExplorationRouter = <Slot extends string = "browser">(
     title: string,
     observation: string,
     observe: (page: ManagedBrowserPage) => Promise<T>,
-    observeNetwork?: true,
   ) =>
     mutation(
       {
@@ -180,7 +175,7 @@ export const browserExplorationRouter = <Slot extends string = "browser">(
         input,
         approval: whenActing,
       },
-      (context: Context, request: Explore) => explore(context, request, observe, observeNetwork),
+      (context: Context, request: Explore) => explore(context, request, observe),
     );
 
   return router(
@@ -207,7 +202,6 @@ export const browserExplorationRouter = <Slot extends string = "browser">(
           network: await page.network.list(),
         }),
         /* oxlint-enable executor/authored-code-through-adapter */
-        true,
       ),
       snapshot: tool("Explore page structure", "the page's roles, names and selectors", (page) =>
         page.snapshot(),
@@ -221,7 +215,6 @@ export const browserExplorationRouter = <Slot extends string = "browser">(
         "Explore page requests",
         "every request the page made with what it sent, a shortened reply and the step that caused it (0 is the page load). Credential values are replaced by names, and credentials says where the site keeps each one. blockedHosts lists hosts to add to the app's hosts",
         (page) => page.network.list(),
-        true,
       ),
       webmcp: tool("Explore page WebMCP tools", "the WebMCP tools the page registers", (page) =>
         page.webmcp.list(),

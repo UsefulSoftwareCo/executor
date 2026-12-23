@@ -3,22 +3,17 @@ export async function createPeer(
   input: (value: unknown) => void,
   failed: () => void,
   endpoint?: TurnEndpoint,
-  direct = false,
 ) {
   const { default: rtc } = await import("@roamhq/wrtc");
-  const sharp = direct ? undefined : (await import("sharp")).default;
   const turn = endpoint ? await relay(endpoint) : undefined;
   const pc = new rtc.RTCPeerConnection(
     turn ? { iceTransportPolicy: "relay", iceServers: [turn.sender] } : { iceServers: [] },
   );
-  const video = new rtc.nonstandard.RTCVideoSource({ isScreencast: true });
   const audio = new rtc.nonstandard.RTCAudioSource();
-  const tracks = direct ? [audio.createTrack()] : [video.createTrack(), audio.createTrack()];
-  for (const track of tracks) pc.addTransceiver(track, { direction: "sendonly" });
+  const track = audio.createTrack();
+  pc.addTransceiver(track, { direction: "sendonly" });
   const channel = pc.createDataChannel("controls", { ordered: true });
   let closed = false;
-  let sending = false;
-  let pending: string | undefined;
   let samples = Buffer.alloc(0);
   const timer = setInterval(() => {
     if (samples.length < 960) return;
@@ -32,7 +27,7 @@ export async function createPeer(
     closed = true;
     clearInterval(timer);
     channel.close();
-    for (const track of tracks) track.stop();
+    track.stop();
     pc.close();
     turn?.close();
   };
@@ -53,34 +48,6 @@ export async function createPeer(
   };
   pc.onconnectionstatechange = () => {
     if (["failed", "disconnected", "closed"].includes(pc.connectionState)) fail();
-  };
-  const encode = async () => {
-    sending = true;
-    try {
-      while (sharp && !closed && pending) {
-        const image = pending;
-        pending = undefined;
-        const { data, info } = await sharp(Buffer.from(image, "base64"), {
-          limitInputPixels: 1920 * 1440,
-        })
-          .ensureAlpha()
-          .raw()
-          .toBuffer({ resolveWithObject: true });
-        if (closed) return;
-        const { width, height } = info;
-        const frame = {
-          width,
-          height,
-          data: new Uint8Array(width * height + 2 * Math.ceil(width / 2) * Math.ceil(height / 2)),
-        };
-        rtc.nonstandard.rgbaToI420({ width, height, data }, frame);
-        video.onFrame(frame);
-      }
-    } catch {
-      fail();
-    } finally {
-      sending = false;
-    }
   };
   try {
     const gathering = new Promise<void>((resolve) => {
@@ -134,12 +101,6 @@ export async function createPeer(
             throw new Error("Invalid candidate");
         }
         await pc.setRemoteDescription({ type: "answer", sdp });
-      },
-      frame(image: string) {
-        if (closed || channel.readyState !== "open") return false;
-        pending = image;
-        if (!sending) void encode();
-        return true;
       },
       sound(data: string) {
         if (closed || channel.readyState !== "open") return false;

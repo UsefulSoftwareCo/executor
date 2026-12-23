@@ -21,6 +21,7 @@ import {
   managedBrowserSession,
 } from "../../packages/apps/src/browser.ts";
 import { AccountId } from "../../packages/apps/src/contracts/schema.ts";
+import { declaredOperations, nativeRouter } from "../../packages/apps/src/implementation/router.ts";
 import { object, string } from "../../packages/apps/src/index.ts";
 
 import { createCipheriv, createHmac, randomBytes } from "node:crypto";
@@ -223,48 +224,89 @@ it.effect(
     }),
 );
 
+interface ToolCall {
+  readonly name: string;
+  readonly arguments: Readonly<Record<string, unknown>>;
+}
+const mcpHost =
+  (answer: (call: ToolCall) => object): typeof fetch =>
+  async (target, init) => {
+    const request = new Request(target, init);
+    if (request.method !== "POST") return new Response(null, { status: 405 });
+    const rpc = await request.json();
+    if (rpc.id === undefined) return new Response(null, { status: 202 });
+    const result =
+      rpc.method === "initialize"
+        ? {
+            protocolVersion: "2025-06-18",
+            capabilities: { tools: {} },
+            serverInfo: { name: "fixture", version: "1" },
+          }
+        : answer(rpc.params);
+    return Response.json({ jsonrpc: "2.0", id: rpc.id, result });
+  };
+const tabReply = (fields: object) => ({
+  content: [],
+  structuredContent: {
+    url: policy.url,
+    tabId: "tab",
+    target: "headless",
+    vaultId: "managed",
+    ok: true,
+    ...fields,
+  },
+});
+const linkedSession = (browser: ReturnType<typeof managedBrowserSession>) => ({
+  account: {
+    id: AccountId.make("acc_example"),
+    method: "token" as const,
+    fields: Schema.decodeUnknownSync(browser.provider.auth.token.fields)({ token: "test" }),
+    headers: () => ({}),
+    url: String,
+  },
+  signal: new AbortController().signal,
+});
+
+it.effect("opens a fresh tab for every exploration call", () =>
+  Effect.gen(function* () {
+    const original = globalThis.fetch;
+    const browser = managedBrowserSession(policy);
+    const { account, signal } = linkedSession(browser);
+    const router = nativeRouter(browserExplorationRouter(browser));
+    if (router?.kind !== "router") throw new Error("Expected declared tools");
+    const tools = declaredOperations(router).filter(({ name }) => name !== "profiles");
+    const opened: unknown[] = [];
+    globalThis.fetch = mcpHost((call) => {
+      if (call.name === "browser_open_tab") opened.push(call.arguments.observeNetwork);
+      return tabReply({});
+    });
+    try {
+      expect(tools.map(({ name }) => name)).toContain("snapshot");
+      for (const { operation } of tools)
+        yield* Effect.exit(
+          operation.run({ signal, app: { accounts: { browser: [account] } } } as never, {
+            profileId: account.id,
+          }),
+        );
+      expect(opened).toEqual(tools.map(() => true));
+    } finally {
+      globalThis.fetch = original;
+    }
+  }),
+);
+
 it.effect("keeps a successful result when close fails and sends each batch only once", () =>
   Effect.promise(async () => {
     const original = globalThis.fetch;
     const calls: string[] = [];
     const url = policy.url;
     const browser = managedBrowserSession(policy);
-    const session = {
-      account: {
-        id: AccountId.make("acc_example"),
-        method: "token" as const,
-        fields: Schema.decodeUnknownSync(browser.provider.auth.token.fields)({ token: "test" }),
-        headers: () => ({}),
-        url: String,
-      },
-      signal: new AbortController().signal,
-    };
-    globalThis.fetch = async (target, init) => {
-      const request = new Request(target, init);
-      if (request.method !== "POST") return new Response(null, { status: 405 });
-      const rpc = await request.json();
-      if (rpc.id === undefined) return new Response(null, { status: 202 });
-      const answer = (result: object) => Response.json({ jsonrpc: "2.0", id: rpc.id, result });
-      if (rpc.method === "initialize")
-        return answer({
-          protocolVersion: "2025-06-18",
-          capabilities: { tools: {} },
-          serverInfo: { name: "fixture", version: "1" },
-        });
-      calls.push(rpc.params.name);
-      if (rpc.params.name === "browser_close_tab") return answer({ content: [], isError: true });
-      return answer({
-        content: [],
-        structuredContent: {
-          url,
-          tabId: "tab",
-          target: "headless",
-          vaultId: "managed",
-          ok: true,
-          value: {},
-        },
-      });
-    };
+    const session = linkedSession(browser);
+    globalThis.fetch = mcpHost((params) => {
+      calls.push(params.name);
+      if (params.name === "browser_close_tab") return { content: [], isError: true };
+      return tabReply({ value: {} });
+    });
     try {
       const outcome = await browser.withPageResult(session, url, async (page) => {
         await page.steps([
@@ -285,49 +327,21 @@ it.effect("waits for a response after its trigger and reports a busy profile", (
   Effect.promise(async () => {
     const original = globalThis.fetch;
     const browser = managedBrowserSession(policy);
-    const session = {
-      account: {
-        id: AccountId.make("acc_example"),
-        method: "token" as const,
-        fields: Schema.decodeUnknownSync(browser.provider.auth.token.fields)({ token: "test" }),
-        headers: () => ({}),
-        url: String,
-      },
-      signal: new AbortController().signal,
-    };
+    const session = linkedSession(browser);
     const calls: unknown[] = [];
     let polls = 0;
     let busy = false;
-    globalThis.fetch = async (target, init) => {
-      const request = new Request(target, init);
-      if (request.method !== "POST") return new Response(null, { status: 405 });
-      const rpc = await request.json();
-      if (rpc.id === undefined) return new Response(null, { status: 202 });
-      const answer = (result: object) => Response.json({ jsonrpc: "2.0", id: rpc.id, result });
-      if (rpc.method === "initialize")
-        return answer({
-          protocolVersion: "2025-06-18",
-          capabilities: { tools: {} },
-          serverInfo: { name: "fixture", version: "1" },
-        });
-      const { action, keepWarm } = rpc.params.arguments;
+    globalThis.fetch = mcpHost((params) => {
+      const { action, keepWarm } = params.arguments;
       calls.push(action ?? keepWarm ?? "open");
-      if (busy) return answer({ content: [], isError: true, structuredContent: { busy } });
+      if (busy) return { content: [], isError: true, structuredContent: { busy } };
       if (action === "response-read") polls++;
       const reply = polls > 1 ? { status: 200, json: { id: "1", other: true } } : { pending: true };
-      return answer({
-        content: [],
-        structuredContent: {
-          url: policy.url,
-          tabId: "tab",
-          target: "headless",
-          vaultId: "managed",
-          ok: true,
-          session: "pending",
-          value: action === "response-start" ? "wait" : action === "response-read" ? reply : true,
-        },
+      return tabReply({
+        session: "pending",
+        value: action === "response-start" ? "wait" : action === "response-read" ? reply : true,
       });
-    };
+    });
     const load = () =>
       browser.withPage(session, policy.url, (page) =>
         page.waitForResponse({ path: "/items" }, object({ id: string() }), () =>
@@ -921,7 +935,6 @@ const watchStream = (rtc: boolean, field: string) => {
     {
       width: 1280,
       height: 800,
-      ready: Promise.resolve(),
       wheel: () => undefined,
       density: async () => ({ width: 1280, height: 800 }),
       preview: () => new Promise(() => undefined),

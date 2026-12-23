@@ -202,7 +202,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
   const inputs = useRef<ReturnType<typeof viewerInputs> | undefined>(undefined);
   const wake = useRef<() => void>(() => {});
   const playback = useRef<ReturnType<typeof browserStream> | undefined>(undefined);
-  const video = useRef<HTMLVideoElement>(null);
+  const sound = useRef<HTMLAudioElement>(null);
   const surface = useRef<HTMLCanvasElement>(null);
   const still = useRef<HTMLImageElement>(null);
   const screen = useRef<HTMLDivElement>(null);
@@ -282,7 +282,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
       let retries = 0;
       let codecs = await viewerCodecs();
       while (
-        video.current &&
+        sound.current &&
         !signal.aborted &&
         !closed.current &&
         session.current === id &&
@@ -329,7 +329,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
         const player = browserStream({
           origin: showOrigin,
           blocked: setBlockedOrigin,
-          video: video.current,
+          sound: sound.current,
           surface: surface.current,
           displayed(width, height) {
             if (connection.signal.aborted || closed.current || session.current !== id) return;
@@ -654,21 +654,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
               : undefined
           }
         />
-        <video
-          ref={video}
-          hidden
-          playsInline
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 m-auto max-h-dvh max-w-full object-contain"
-          style={
-            frame
-              ? {
-                  width: displayWidth,
-                  aspectRatio: `${frame.width} / ${frame.height}`,
-                }
-              : undefined
-          }
-        />
+        <audio ref={sound} />
         <textarea
           ref={keyboard}
           aria-label={`Keyboard input for ${site}`}

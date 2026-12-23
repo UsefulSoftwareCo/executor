@@ -280,8 +280,8 @@ export const assembleUnversioned = (
     ])
       yield* copyTree(path.join(stage, resource), path.join(install, resource));
     yield* fs.copyFile(
-      path.join(stage, "runtime/encoder.mjs"),
-      path.join(install, "runtime/encoder.mjs"),
+      path.join(stage, "runtime/browser-peer.mjs"),
+      path.join(install, "runtime/browser-peer.mjs"),
     );
     yield* fs.copyFile(executable, path.join(install, target.executable));
     yield* fs.chmod(path.join(install, target.executable), 0o755);
@@ -388,7 +388,7 @@ const archiveRecipe = (target: Target): Recipe => ({
       const required = [
         target.executable,
         "runtime/release.json",
-        "runtime/encoder.mjs",
+        "runtime/browser-peer.mjs",
         "runtime/node_modules/playwright/package.json",
         "runtime/node_modules/playwright-core/package.json",
         "runtime/node_modules/@roamhq/wrtc/package.json",

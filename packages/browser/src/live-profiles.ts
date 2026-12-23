@@ -42,7 +42,7 @@ export interface ToolTab extends OpenTab {
   responses: ReturnType<typeof responseWaits>;
   network?: ReturnType<typeof record>;
 }
-export interface ViewerTab extends OpenTab {
+export interface ViewerTab extends Omit<OpenTab, "origin"> {
   kind: "viewer";
   owner: string;
   deadline: number;
@@ -56,7 +56,7 @@ export interface WatchTab extends OpenTab {
   watcher: Awaited<ReturnType<typeof startWatcher>>;
   delivery: ReturnType<typeof deliverActivity>;
 }
-export interface LiveProfile {
+interface LiveProfile {
   context: BrowserContext;
   origins: string;
   tab?: ToolTab | ViewerTab | WatchTab;
@@ -146,7 +146,6 @@ export const liveProfiles = (
     requireAccess,
     discard,
     retire,
-    stopped: () => stopped,
 
     async current(key: string, grant?: Grant) {
       const profile = active.get(key);
@@ -161,7 +160,7 @@ export const liveProfiles = (
     async finish(key: string, tab: ToolTab | ViewerTab) {
       try {
         await bounded(detach(tab), 2000);
-        await runtime.keepStorage(key);
+        await runtime.storage(key);
         await bounded(tab.page.close(), 2000);
         active.delete(key);
         const session = await runtime.release(key, true);

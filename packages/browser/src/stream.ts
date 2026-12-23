@@ -1,6 +1,6 @@
 import type { TabCapture, VideoChunk } from "./tab-capture.ts";
 import type { ServerResponse } from "node:http";
-import { encoder } from "./encoder-client.ts";
+import { openPeer } from "./peer-client.ts";
 import { randomUUID } from "node:crypto";
 import { viewport, isScroll, type interactive } from "./interactive.ts";
 import type { tabAudio } from "./audio.ts";
@@ -54,8 +54,8 @@ export function liveStream(
   video?: { capture: TabCapture; rate: number },
 ) {
   const capture = video?.capture;
-  const direct = rtc === true || !!capture;
-  let peer: ReturnType<typeof encoder> | undefined;
+  const frameMs = rtc === true ? 16 : 33;
+  let peer: ReturnType<typeof openPeer> | undefined;
   let closed = false;
   let last = 0;
   let deadline = Date.now() + 25000;
@@ -126,7 +126,7 @@ export function liveStream(
   });
   const flush = () => {
     if (!latest || !open() || response.writableNeedDrain || late()) return;
-    const delay = (direct ? 16 : 33) - (Date.now() - lastImage);
+    const delay = frameMs - (Date.now() - lastImage);
     if (delay > 0) {
       deferred ??= setTimeout(() => {
         deferred = undefined;
@@ -143,10 +143,6 @@ export function liveStream(
   const frame = (image: string) => {
     if (closed || !valid() || image.length > 2 * 1024 * 1024) return;
     last = Date.now();
-    if (peer?.frame(image)) {
-      latest = undefined;
-      return;
-    }
     latest = image;
     flush();
   };
@@ -226,7 +222,7 @@ export function liveStream(
   const control = streamControls(() => !closed && valid(), controller.wheel, input, close);
   if (rtc) {
     try {
-      peer = encoder(control, write, typeof rtc === "object" ? rtc : undefined, direct);
+      peer = openPeer(control, write, typeof rtc === "object" ? rtc : undefined);
     } catch {
       write({ fallback: true });
     }

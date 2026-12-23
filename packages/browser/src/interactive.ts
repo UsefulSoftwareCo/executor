@@ -258,7 +258,6 @@ export const interactive = (page: Page, initial = viewport(undefined, undefined)
       if (closed || event.x >= width || event.y >= height || !session) return undefined;
       return bounded(act(event), 8000);
     },
-    ready,
     async density(pixelRatio: unknown, size = { width, height }) {
       await ready;
       const ratio =

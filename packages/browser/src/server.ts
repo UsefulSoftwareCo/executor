@@ -115,7 +115,6 @@ export const browserEndpoint = (
           serverInfo: { name: "executor-browser", version: "1.0.0" },
         },
       });
-    if (rpc.method === "ping") return reply({ result: {} });
     if (rpc.method !== "tools/call" || !Schema.is(Params)(rpc.params))
       return reply({ error: { code: -32601, message: "Unsupported method" } });
     try {

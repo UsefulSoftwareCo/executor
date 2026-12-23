@@ -17,7 +17,6 @@ import {
   allowsOrigin,
   allowsDestination,
   publicSignIn,
-  wildcardOrigin,
   type OriginPolicy,
 } from "./policy.ts";
 import { startProxy } from "./proxy.ts";
@@ -452,19 +451,6 @@ export const createRuntime = (options: RuntimeOptions) => {
     if (signIn && (!options.publicViewer || !video))
       throw new Error("Public browsing requires a local viewer");
     const sites = [...new Set(origins)].sort();
-    if (
-      !sites.length ||
-      sites.some((origin) => {
-        const url = new URL(origin);
-        return (
-          url.protocol !== "https:" ||
-          url.origin !== origin ||
-          url.port !== "" ||
-          (!/^[a-z0-9.-]+$/u.test(url.hostname) && !wildcardOrigin(origin))
-        );
-      })
-    )
-      throw new Error("Expected HTTPS origins on port 443");
     const permissions = JSON.stringify(sites);
     const access = signIn ?? sites;
     const groupId = signIn || (watcherEnabled && !shared) ? key : permissions;
@@ -646,9 +632,6 @@ export const createRuntime = (options: RuntimeOptions) => {
         await readStorage(member);
         return member.storage;
       }),
-    keepStorage: async (key: string) => {
-      await inOpenBrowser(key, (_, member) => readStorage(member));
-    },
     setCookies: (key: string, cookies: State["cookies"]) =>
       inOpenBrowser(key, async ({ driver }, { contextId }) => {
         await driver.setCookies(contextId, cookies);

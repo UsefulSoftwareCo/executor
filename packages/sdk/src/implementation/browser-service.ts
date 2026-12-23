@@ -98,14 +98,7 @@ export const eraseBrowserData = async (
   if (response.status !== 204) throw new Error("Browser erasure unavailable");
 };
 
-const forwardedHeaders = [
-  "authorization",
-  "accept",
-  "content-type",
-  "mcp-session-id",
-  "mcp-protocol-version",
-];
-const returnedHeaders = ["content-type", "mcp-session-id", "mcp-protocol-version", "cache-control"];
+const forwardedHeaders = ["authorization", "content-type"];
 
 const answer = (status: number, headers: Record<string, string> = {}) =>
   new Response(null, { status, headers });
@@ -151,14 +144,9 @@ export const relayManagedBrowser = async (
     await response.body?.cancel();
     return answer(502);
   }
-  const returned = new Headers();
-  for (const name of returnedHeaders) {
-    const value = response.headers.get(name);
-    if (value !== null) returned.set(name, value);
-  }
+  const media = response.headers.get("content-type");
   return new Response(response.body, {
     status: response.status,
-    statusText: response.statusText,
-    headers: returned,
+    headers: media === null ? {} : { "content-type": media },
   });
 };

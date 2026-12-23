@@ -1,17 +1,16 @@
 import { fork } from "node:child_process";
 import type { TurnEndpoint } from "./turn.ts";
 
-export function encoder(
+export function openPeer(
   input: (event: unknown) => void,
   write: (event: object) => void,
   endpoint?: TurnEndpoint,
-  direct = false,
 ) {
   const entry = import.meta.url.endsWith(".ts")
-    ? new URL("./encoder.ts", import.meta.url)
+    ? new URL("./peer-process.ts", import.meta.url)
     : process.versions.bun
-      ? "--executor-browser-encoder"
-      : new URL("./encoder.mjs", import.meta.url);
+      ? "--executor-browser-peer"
+      : new URL("./browser-peer.mjs", import.meta.url);
   const child = fork(entry, [], {
     execArgv: [],
     serialization: "json",
@@ -63,7 +62,7 @@ export function encoder(
     }
     return ready;
   };
-  send({ start: endpoint ?? null, direct });
+  send({ start: endpoint ?? null });
   return {
     close,
     answer: (answer: string) => {
@@ -72,7 +71,6 @@ export function encoder(
         send({ answer });
       }
     },
-    frame: (image: string) => !direct && answered && send({ image }),
     sound: (audio: string) => ready && send({ audio }),
   };
 }

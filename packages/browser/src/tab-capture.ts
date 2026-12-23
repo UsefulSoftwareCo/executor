@@ -9,7 +9,7 @@ export interface VideoChunk {
   readonly data: Uint8Array;
 }
 
-export interface TabCaptureOptions {
+interface TabCaptureOptions {
   readonly width: number;
   readonly height: number;
   readonly codecs: readonly string[];

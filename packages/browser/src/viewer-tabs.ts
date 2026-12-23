@@ -62,7 +62,6 @@ export const viewerTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cr
   const start = async (key: string, grant: Grant, owner: string, args: Args) => {
     const profile = await profiles.acquire(key, grant, true);
     try {
-      const { origin } = new URL(grant.url);
       const page = await runtime.page(key, true);
       const size = viewport(args.width, args.height);
       const audio = await tabAudio(page);
@@ -74,7 +73,6 @@ export const viewerTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cr
         kind: "viewer",
         page,
         id: randomUUID(),
-        origin,
         owner,
         expires: Math.min(grant.expiresAt, Date.now() + options.tabMs),
         deadline,

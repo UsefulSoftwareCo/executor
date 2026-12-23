@@ -288,12 +288,12 @@ export const bundleStandalone = (root: string, outfile: string) =>
 export const bundleNodeRuntime = (root: string, output: string) =>
   Effect.gen(function* () {
     const plugin = yield* sourcePlugin(root);
-    const encoder = yield* Effect.tryPromise(() =>
+    const peer = yield* Effect.tryPromise(() =>
       build({
         absWorkingDir: root,
         metafile: true,
-        entryPoints: ["packages/browser/src/encoder.ts"],
-        outfile: output + "/encoder.mjs",
+        entryPoints: ["packages/browser/src/peer-process.ts"],
+        outfile: output + "/browser-peer.mjs",
         bundle: true,
         format: "esm",
         platform: "node",
@@ -331,8 +331,8 @@ export const bundleNodeRuntime = (root: string, output: string) =>
     ).pipe(Effect.orDie);
     yield* refuseUnsandboxedPageBuilds(root, Object.keys(bundled.metafile.outputs));
     return {
-      inputs: { ...bundled.metafile.inputs, ...encoder.metafile.inputs },
-      outputs: { ...bundled.metafile.outputs, ...encoder.metafile.outputs },
+      inputs: { ...bundled.metafile.inputs, ...peer.metafile.inputs },
+      outputs: { ...bundled.metafile.outputs, ...peer.metafile.outputs },
     };
   });
 

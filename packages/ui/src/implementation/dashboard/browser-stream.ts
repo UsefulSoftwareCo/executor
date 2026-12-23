@@ -7,7 +7,7 @@ interface ViewSize {
 interface Playback {
   origin?: (origin: string) => void;
   blocked?: (origin: string) => void;
-  video: HTMLVideoElement;
+  sound: HTMLAudioElement;
   surface?: HTMLCanvasElement | null;
   displayed?: (width: number, height: number) => void;
   signal: (
@@ -21,7 +21,7 @@ interface Playback {
 }
 
 export function browserStream({
-  video,
+  sound,
   signal,
   origin,
   blocked,
@@ -46,11 +46,11 @@ export function browserStream({
     unlocked = true;
     if (!context && typeof AudioContext !== "undefined") context = new AudioContext();
     if (context?.state === "suspended") void context.resume().catch(() => undefined);
-    if (video.srcObject) {
-      video.muted = false;
-      void video.play().catch(() => {
-        video.muted = true;
-        void video.play().catch(() => undefined);
+    if (sound.srcObject) {
+      sound.muted = false;
+      void sound.play().catch(() => {
+        sound.muted = true;
+        void sound.play().catch(() => undefined);
       });
     }
   };
@@ -76,9 +76,7 @@ export function browserStream({
     const prior = peer;
     peer = undefined;
     prior?.close();
-    video.onplaying = null;
-    video.hidden = true;
-    video.srcObject = null;
+    sound.srcObject = null;
   };
   const fallback = () => {
     if (!peer || closed) return;
@@ -103,7 +101,6 @@ export function browserStream({
       relay ? { iceTransportPolicy: "relay", iceServers: [relay] } : { iceServers: [] },
     );
     peer = connection;
-    const remote = new MediaStream();
     const failed = () => {
       if (peer === connection) fallback();
     };
@@ -112,28 +109,19 @@ export function browserStream({
       if (peer !== connection) return;
       channel = e.channel;
       channel.onclose = failed;
-      channel.onopen = () => {
-        if (!relay) window.clearTimeout(deadline);
-      };
+      channel.onopen = () => window.clearTimeout(deadline);
     };
     connection.onconnectionstatechange = () => {
       if (["failed", "closed", "disconnected"].includes(connection.connectionState)) failed();
     };
     connection.ontrack = ({ track }) => {
       if (peer !== connection) return;
-      remote.addTrack(track);
-      if (relay && !playback && track.kind !== "video") return;
-      video.onplaying = () => {
+      sound.muted = !unlocked;
+      sound.srcObject = new MediaStream([track]);
+      void sound.play().catch(() => {
         if (peer !== connection) return;
-        window.clearTimeout(deadline);
-        video.hidden = track.kind !== "video";
-      };
-      video.muted = !unlocked;
-      video.srcObject = remote;
-      void video.play().catch(() => {
-        if (peer !== connection) return;
-        video.muted = true;
-        void video.play().catch(failed);
+        sound.muted = true;
+        void sound.play().catch(failed);
       });
     };
     await connection.setRemoteDescription({ type: "offer", sdp });

@@ -7,8 +7,8 @@ import { applyRelease } from "./release-identity.mjs";
 declare const __executorRoot: string;
 
 // external: A compiled Bun executable starts here even when forked with a script argument.
-if (process.send && process.argv[2] === "--executor-browser-encoder") {
-  await import(pathToFileURL(join(__executorRoot, "runtime", "encoder.mjs")).href);
+if (process.send && process.argv[2] === "--executor-browser-peer") {
+  await import(pathToFileURL(join(__executorRoot, "runtime", "browser-peer.mjs")).href);
 } else {
   applyRelease(readFileSync(join(__executorRoot, "runtime", "release.json"), "utf8"));
   process.env.EXECUTOR_GIT_DIRECTORY = join(__executorRoot, "runtime", "git");

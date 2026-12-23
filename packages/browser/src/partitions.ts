@@ -34,6 +34,36 @@ const Cookies = Schema.Struct({
 
 const tabReadyMs = 15_000;
 
+interface NativeCookie {
+  name: string;
+  value: string;
+  domain: string;
+  path: string;
+  expires: number;
+  httpOnly: boolean;
+  secure: boolean;
+  sameSite?: State["cookies"][number]["sameSite"] | "Unspecified";
+}
+const saved = ({
+  name,
+  value,
+  domain,
+  path,
+  expires,
+  httpOnly,
+  secure,
+  sameSite,
+}: NativeCookie) => ({
+  name,
+  value,
+  domain,
+  path,
+  expires,
+  httpOnly,
+  secure,
+  sameSite: sameSite === "Unspecified" ? ("Lax" as const) : (sameSite ?? ("Lax" as const)),
+});
+
 export type PartitionDriver = Awaited<ReturnType<typeof partitionDriver>>;
 
 export const partitionName = (id: string) => digest(id).slice(0, 12).toUpperCase();
@@ -60,7 +90,16 @@ export const partitionDriver = async (root: BrowserContext, profile: string, ids
     await restoreCache(path, cache);
     return { contextId, path };
   };
-  if (process.platform === "linux") return linuxDriver(root, allocate);
+  const driver = await (process.platform === "linux" ? linuxDriver : nativeDriver)(root);
+  const create = async (state: State | undefined, cache: StoredFiles = []) => {
+    const member = await allocate(state, cache);
+    await driver.setCookies(member.contextId, unexpired(state));
+    return member;
+  };
+  return { ...driver, create };
+};
+
+const nativeDriver = async (root: BrowserContext) => {
   const browser = root.browser();
   if (!browser) throw new Error("Missing browser");
   const cdp = await browser.newBrowserCDPSession();
@@ -83,11 +122,6 @@ export const partitionDriver = async (root: BrowserContext, profile: string, ids
       ...(c.sameSite ? { sameSite: c.sameSite } : {}),
     }));
     if (cookies.length) await send("Executor.setContextCookies", { contextId, cookies });
-  };
-  const create = async (state: State | undefined, cache: StoredFiles = []) => {
-    const member = await allocate(state, cache);
-    await setCookies(member.contextId, unexpired(state));
-    return member;
   };
   const page = async (contextId: string): Promise<Page> => {
     const pending = root.waitForEvent("page", { timeout: tabReadyMs }).catch(() => undefined);
@@ -119,30 +153,13 @@ export const partitionDriver = async (root: BrowserContext, profile: string, ids
     const result = Schema.decodeUnknownSync(Cookies)(
       await send("Executor.getContextCookies", { contextId }),
     );
-    return result.cookies
-      .filter((c) => !c.partitioned)
-      .map(({ name, value, domain, path, expires, httpOnly, secure, sameSite }) => ({
-        name,
-        value,
-        domain,
-        path,
-        expires,
-        httpOnly,
-        secure,
-        sameSite: sameSite === "Unspecified" ? "Lax" : sameSite,
-      }));
+    return result.cookies.filter((c) => !c.partitioned).map(saved);
   };
-  return { create, page, cookies, setCookies };
+  return { page, cookies, setCookies };
 };
 
 // external: Linux Browse 0.2.7 exposes persistent tabs only through its original internal shell.
-const linuxDriver = async (
-  root: BrowserContext,
-  allocate: (
-    state: State | undefined,
-    cache: StoredFiles,
-  ) => Promise<{ contextId: string; path: string }>,
-) => {
+const linuxDriver = async (root: BrowserContext) => {
   const shellUrl = /^squishy-shell:\/\/app\/\?win=\d+$/u;
   const isShell = (page: Page) => shellUrl.test(page.url());
   const shell =
@@ -196,31 +213,15 @@ const linuxDriver = async (
       await blank.close();
     }
   };
-  const create = async (state: State | undefined, cache: StoredFiles = []) => {
-    const member = await allocate(state, cache);
-    await setCookies(member.contextId, unexpired(state));
-    return member;
-  };
   const cookies = async (contextId: string): Promise<State["cookies"]> => {
     const blank = await page(contextId);
     try {
       const session = await root.newCDPSession(blank);
       const result = await session.send("Network.getAllCookies");
-      return result.cookies
-        .filter((c) => !c.partitionKey && !c.partitionKeyOpaque)
-        .map(({ name, value, domain, path, expires, httpOnly, secure, sameSite }) => ({
-          name,
-          value,
-          domain,
-          path,
-          expires,
-          httpOnly,
-          secure,
-          sameSite: sameSite ?? "Lax",
-        }));
+      return result.cookies.filter((c) => !c.partitionKey && !c.partitionKeyOpaque).map(saved);
     } finally {
       await blank.close();
     }
   };
-  return { create, page, cookies, setCookies };
+  return { page, cookies, setCookies };
 };

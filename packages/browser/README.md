@@ -345,7 +345,7 @@ up on a slow connection. When the page stops moving, a lossless PNG restores
 text and icon detail if it fits within 4 MiB. New video frames take precedence
 over a pending image. If capture or decoding fails, the viewer uses Chromium
 screencast frames. This fallback reconnects on resize and limits the viewport to
-1920 × 1440. Cloud can encode those frames in a separate process. WebRTC carries
+1920 × 1440. Frames always travel over HTTP. WebRTC carries
 ordered input and audio when available. Without a peer connection, the dashboard
 sends input over HTTP and receives PCM audio alongside the frames. Input that
 arrives during one request goes together in the next. Protected media may be
@@ -372,7 +372,7 @@ DNS-only hostname reachable by Workers TCP sockets and browsers. Set
 when deploying the browser stack. Keep the shared secret in the Worker.
 The Worker issues separate short-lived credentials for each end and connects
 the container to this fixed TURN endpoint over an authenticated WebSocket tunnel.
-Container internet access stays disabled. Verify TLS, relayed video and sound,
+Container internet access stays disabled. Verify TLS, relayed sound,
 data-channel input and fallback in staging before enabling users.
 
 ## Cloudflare staging
@@ -492,8 +492,8 @@ app, profile and site permissions to identify and encrypt its saved data.
 Live tabs and session storage disappear when the browser exits.
 
 By default, profiles in one organization share a Browse process when they
-allow the same HTTPS origins. Profiles with
-watchers enabled use a dedicated process in this mode so that an indefinitely
+allow the same HTTPS origins. On Local, each profile has its own process. Profiles with
+watchers enabled also use a dedicated process in this mode so that an indefinitely
 renewed tab cannot delay another account's save or hold its partition slot. The proxy
 enforces one set of permissions per process. Profiles with different permissions
 run in separate processes. Never share a process across organizations. A
@@ -567,7 +567,7 @@ files. Chromium releases the partitions together on exit.
 With `EXECUTOR_BROWSE_BIN` set, run from the repository root.
 
 ```sh
-bunx --no-install vitest run --config playground/browser-session/vitest.config.ts core.test.ts managed.test.ts shared.test.ts
+bunx --no-install vitest run --config playground/browser-session/vitest.config.ts
 ```
 
 The managed and shared tests need access to example.com, example.net and example.org.

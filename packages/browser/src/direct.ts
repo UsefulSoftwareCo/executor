@@ -1,10 +1,9 @@
-import { lookup } from "node:dns/promises";
 import { request, type RequestOptions } from "node:https";
 import type { Readable } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import { Schema } from "effect";
 import { allowed, sameSite, type Grant } from "./policy.ts";
-import { publicAddress } from "./proxy.ts";
+import { publicAddresses } from "./proxy.ts";
 import {
   changedCookies,
   cookieHeader,
@@ -42,15 +41,9 @@ const agent = (major: number | undefined) =>
   (major ? ` Chrome/${major}.0.0.0 Safari/537.36` : "");
 
 const publicLookup: RequestOptions["lookup"] = (host, options, callback) => {
-  void lookup(host, { all: true, family: 4 }).then(
-    (addresses) => {
-      const [first] = addresses;
-      // external: With Internet disabled, Cloudflare supplies synthetic addresses for the HTTPS intercept.
-      const intercepted = process.env.BROWSER_CLOUDFLARE_EGRESS === "1";
-      if (!first || (!intercepted && !addresses.every((row) => publicAddress(row.address))))
-        return callback(new Error("Private address"), "", 4);
-      return options.all ? callback(null, addresses) : callback(null, first.address, first.family);
-    },
+  void publicAddresses(host).then(
+    ({ first, addresses }) =>
+      options.all ? callback(null, addresses) : callback(null, first.address, first.family),
     (error: NodeJS.ErrnoException) => callback(error, "", 4),
   );
 };

@@ -241,7 +241,7 @@ export interface BrowserRequest {
   readonly url: string;
   /** Defaults to GET, or POST with `form`, `json` or `body`. */
   readonly method?: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE";
-  /** Any header except Cookie and connection headers. The profile's cookies are always added. */
+  /** Any header except Cookie and connection headers. The profile's cookies go only to its own site. */
   readonly headers?: Readonly<Record<string, string>>;
   /** Sent URL-encoded. */
   readonly form?: Readonly<Record<string, string>>;
@@ -464,32 +464,25 @@ const requestOf = ({ url, method, headers = {}, form, json, body }: BrowserReque
   };
 };
 const Stored = Schema.Struct({ saved: Schema.Boolean, value: Schema.optionalKey(Schema.String) });
-const storedValue = ({ account }: ManagedBrowserSession, key: string) =>
+const Answered = Schema.Struct({ response: BrowserResponse });
+const ask = <T>(
+  { account }: ManagedBrowserSession,
+  name: "browser_storage" | "browser_request",
+  args: JsonObject,
+  output: Schema.Decoder<T>,
+) =>
   Effect.gen(function* () {
     const client = yield* connect(account, managedCallMs);
-    const { isError, structuredContent } = yield* client.call(
-      "browser_storage",
-      { key, ...scope },
-      {},
-    );
+    const { isError, structuredContent } = yield* client.call(name, { ...args, ...scope }, {});
     if (isError || !structuredContent) return yield* failure("request");
-    return yield* Schema.decodeUnknownEffect(Stored)(structuredContent).pipe(
+    return yield* Schema.decodeUnknownEffect(output)(structuredContent).pipe(
       Effect.mapError(() => failure("request")),
     );
   });
-const direct = ({ account }: ManagedBrowserSession, request: BrowserRequest) =>
-  Effect.gen(function* () {
-    const client = yield* connect(account, managedCallMs);
-    const { isError, structuredContent } = yield* client.call(
-      "browser_request",
-      { request: requestOf(request), ...scope },
-      {},
-    );
-    if (isError || !structuredContent) return yield* failure("request");
-    return yield* Schema.decodeUnknownEffect(BrowserResponse)(structuredContent.response).pipe(
-      Effect.mapError(() => failure("request")),
-    );
-  });
+const direct = (session: ManagedBrowserSession, request: BrowserRequest) =>
+  ask(session, "browser_request", { request: requestOf(request) }, Answered).pipe(
+    Effect.map(({ response }) => response),
+  );
 
 /**
  * Use withPageResult to receive the handler result and session status separately. Check the site
@@ -545,7 +538,9 @@ export const managedBrowserSession = (options: BrowserSite) => {
   ): Promise<string | undefined> => {
     if (!fresh) {
       // oxlint-disable-next-line executor/authored-code-through-adapter -- the managed browser service
-      const saved = await Effect.runPromise(storedValue(session, key), { signal: session.signal });
+      const saved = await Effect.runPromise(ask(session, "browser_storage", { key }, Stored), {
+        signal: session.signal,
+      });
       if (saved.saved) return saved.value;
     }
     // oxlint-disable-next-line executor/authored-code-through-adapter -- the managed page, with no app callback
