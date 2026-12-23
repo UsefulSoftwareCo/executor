@@ -1,3 +1,4 @@
+import { CurrentCallerReads } from "./shared-reads.ts";
 import { appListOf, declaredEventTypes } from "@executor-js/apps-host/portable";
 import { CurrentPolicy } from "../contracts/authorization.ts";
 import {
@@ -124,38 +125,38 @@ export const hostedMcpBackend = Effect.gen(function* () {
       toolAppIds !== undefined &&
       appIds.length === toolAppIds.length &&
       appIds.every((id, index) => id === toolAppIds[index]));
-  const discoveryApps = yield* Effect.cached(
-    Effect.flatMap(sdk, (executor) =>
-      appListOf(executor)({ ids: appIds, owner: organization.owner }).pipe(
-        Effect.flatMap(visibleApps),
-      ),
-    ).pipe(Effect.provideContext(context)),
-  );
+  const { share } = yield* CurrentCallerReads;
+  const sharedApps = (name: string, ids: typeof appIds) => {
+    const read = Effect.flatMap(sdk, (executor) =>
+      appListOf(executor)({ ids, owner: organization.owner }).pipe(Effect.flatMap(visibleApps)),
+    ).pipe(Effect.provideContext(context));
+    return { read, cached: Effect.cached(share(name, read, read)) };
+  };
+  const { read: readApps, cached: cachedApps } = sharedApps("discoveryApps", appIds);
+  const discoveryApps = yield* cachedApps;
   const discoveryToolApps = sameAppIds
     ? discoveryApps
-    : yield* Effect.cached(
-        Effect.flatMap(sdk, (executor) =>
-          appListOf(executor)({ ids: toolAppIds, owner: organization.owner }).pipe(
-            Effect.flatMap(visibleApps),
-          ),
-        ).pipe(Effect.provideContext(context)),
-      );
-  const discoveryAccounts = yield* Effect.cached(
-    Effect.flatMap(discoveryApps, (apps) => callerLinkedAccounts(apps.map((app) => app.id))).pipe(
+    : yield* sharedApps("discoveryToolApps", toolAppIds).cached;
+  const accountsOf = (apps: typeof readApps) =>
+    Effect.flatMap(apps, (apps) => callerLinkedAccounts(apps.map((app) => app.id))).pipe(
       Effect.provideContext(context),
-    ),
+    );
+  const discoveryAccounts = yield* Effect.cached(
+    share("discoveryAccounts", accountsOf(discoveryApps), accountsOf(readApps)),
   );
-  const discoveryAccess = yield* Effect.cached(
+  const accessOf = (apps: typeof readApps) =>
     Effect.gen(function* () {
-      const apps = (yield* discoveryApps).filter((app) => permitsApp(policy, app.id));
-      const ids = apps.map((app) => app.id);
+      const permitted = (yield* apps).filter((app) => permitsApp(policy, app.id));
+      const ids = permitted.map((app) => app.id);
       if (!Arr.isReadonlyArrayNonEmpty(ids)) return undefined;
       const read = yield* resourceAuthorityForAppsWithLinks(organization.organization, user, ids);
-      return { ...read, apps };
+      return { ...read, apps: permitted };
     }).pipe(
       Effect.catch(() => Effect.succeed(undefined)),
       Effect.provideContext(context),
-    ),
+    );
+  const discoveryAccess = yield* Effect.cached(
+    share("discoveryAccess", accessOf(discoveryApps), accessOf(readApps)),
   );
   const accessFromDiscovery = (app: AppId) =>
     Effect.map(discoveryAccess, (read) =>

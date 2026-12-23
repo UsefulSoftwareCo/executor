@@ -2,6 +2,8 @@ import {
   CallStateCache,
   type CallState,
   ConcurrentStatements,
+  SharedListReads,
+  makeSharedReads,
   SlugHintCache,
   type SlugHint,
   StatementBatch,
@@ -124,6 +126,7 @@ export const makeMcpSession = Effect.fn(function* ({
       };
     });
     const listing = makeListingQueue();
+    const listReads = makeSharedReads();
     const callState = new Map<string, CallState>();
     const slugHints = new Map<string, SlugHint>();
     const accessHints = new Map<string, McpAccess>();
@@ -281,7 +284,7 @@ export const makeMcpSession = Effect.fn(function* ({
           new URL(request.url, "https://mcp.internal").pathname.startsWith("/api/mcp/approvals/")
             ? browser
             : isListing(request.method, request.headers[mcpMethodHeader])
-              ? listing(http)
+              ? listing(Effect.provideService(http, SharedListReads, listReads))
               : http,
         ),
       ).pipe(

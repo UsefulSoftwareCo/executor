@@ -426,6 +426,20 @@ export const invariants = {
       "effect/http",
     ],
   },
+  "cloud-mcp-shared-lists-are-own-and-current": {
+    file: "apps/hosted/cloud/test/mcp-shared-lists.test.ts",
+    rule: "List requests that wait together in a Cloud MCP session share one read of what the caller may see. They share it only when every verified fact about the caller is the same: user, client, organization, role, connection, its policy and target, and the address and input asked for. A request never joins a read that began before it was made, so an access change or an app deploy before it always shows. What the reading request had already looked up is not used either. When the request that was reading leaves, those waiting read again; when it fails, each reads for itself. Nothing is kept afterwards.",
+    whyNoSurface:
+      "Whether two requests shared a read is not visible in their answers. The test records who each read was for, and what had changed when it began.",
+    imports: ["../testing/shared-lists.ts"],
+  },
+  "cloud-mcp-list-storm-is-answered": {
+    file: "apps/hosted/cloud/test/mcp-list-storm.test.ts",
+    rule: "A Cloud MCP session that gets up to 900 list requests of one caller at once answers all of them within the 30 seconds a request may wait, on four database connections and 100 ms a query, by sharing their reads.",
+    whyNoSurface:
+      "It takes hundreds of clients of one user reconnecting within a second, and a database slower than a test's.",
+    imports: ["../testing/shared-lists.ts"],
+  },
   "cloud-mcp-records-only-large-sizes": {
     file: "apps/hosted/cloud/test/mcp-message-sizes.test.ts",
     rule: "The Cloud MCP gateway records the length of a request of 64 KB or more as one number, and nothing for a smaller one. A session records how many response streams its isolate holds only from 50. The numbers explain memory failures without recording content or adding to every span.",
