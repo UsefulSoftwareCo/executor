@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A catalog whose parts were removed reads as incomplete until its manifest is refreshed."
+}

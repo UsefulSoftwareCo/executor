@@ -138,7 +138,7 @@ executor execute --code 'return await tools["github-issues"].issues.list({ owner
 - **Router keys:** each key must match `/^[A-Za-z_][A-Za-z0-9_-]{0,99}$/` (1 to 100 characters, no dots). `__proto__`, `constructor`, and `prototype` are reserved. Mount each mutation at one path only.
 - **No automatic approval inference:** marking an operation as `query` or setting `annotations: { readOnlyHint: true }` does not configure approval behavior; annotations are advisory metadata only. Configure approvals explicitly as described in [Input prompts and tool approvals](/docs/build/input-and-approvals).
 - **App icons:** an app can declare up to 8 icons whose serialized JSON is at most 32,768 characters as counted by JavaScript's `String.length`. Each `src` must be an `https:` URL or a base64 `data:image/svg+xml`, `image/png`, `image/webp`, or `image/jpeg` URI.
-- **Cache bounds:** the app's cache holds at most 100,000 entries and 128,000,000 bytes in total, and each cache entry holds up to 2 MB.
+- **Cache bounds:** the app's cache holds at most 100,000 entries and 128,000,000 bytes in total, and each cache entry holds up to 2 MB. A full cache removes its oldest entries to make room.
 - **Per-`exec` SQL boundaries:** each query `ctx.sql.exec` runs in a transaction that rolls back. Each mutation `ctx.sql.exec` outside `ctx.sql.transaction(...)` commits independently of the handler's other `exec` calls; see [App storage and SQLite](/docs/build/storage).
 
 ## Related

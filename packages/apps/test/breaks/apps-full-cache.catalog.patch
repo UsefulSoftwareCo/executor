@@ -1,0 +1,12 @@
+diff --git a/packages/apps/src/implementation/catalog-cache.ts b/packages/apps/src/implementation/catalog-cache.ts
+--- a/packages/apps/src/implementation/catalog-cache.ts
++++ b/packages/apps/src/implementation/catalog-cache.ts
+@@ -536,7 +536,7 @@ export const catalogCache = <A extends { readonly name: string }, S>(
+     ) =>
+       Effect.gen(function* () {
+         const stored = yield* readParts(cache, yield* current(), lookup);
+-        if (stored !== undefined) return stored;
++        if (stored === undefined || stored !== undefined) return stored ?? loaded([]);
+         const reloaded = yield* fromPromise(method(cache, "revalidate"), "cache")(getOptions);
+         const restored = yield* readParts(cache, reloaded, lookup);
+         return restored ?? loaded((yield* local).tools);

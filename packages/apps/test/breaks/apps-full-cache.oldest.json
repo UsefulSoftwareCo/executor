@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Removing the newest entries first loses what was just written and keeps entries nobody has written since."
+}

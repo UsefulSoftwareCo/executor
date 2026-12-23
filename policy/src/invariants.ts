@@ -1422,6 +1422,48 @@ export const invariants = {
       "../src/implementation/ui-document.ts",
     ],
   },
+  "apps-full-cache-removes-oldest": {
+    file: "packages/apps/test/full-cache.test.ts",
+    rule: "A write to a full app cache succeeds and removes the oldest entries first. An entry being loaded is kept, so its load is stored, and so is every entry of the write itself, unchanged ones included.",
+    whyNoSurface:
+      "An app sees only which keys it can still read. The cache store alone shows that its size stays within the limit after each write.",
+    imports: [
+      "../src/implementation/catalog-cache.ts",
+      "../src/implementation/schema.ts",
+      "../src/skills.ts",
+      "./skill-cache.ts",
+      "@executor-js/app-cache/contracts",
+      "node:crypto",
+    ],
+  },
+  "apps-full-cache-catalog-readable": {
+    file: "packages/apps/test/full-cache.test.ts",
+    rule: "While a full app cache removes entries, every read of a cached remote catalog returns the complete catalog, loading it again at most a few times.",
+    whyNoSurface:
+      "The API returns the same tools whether the app read them from the cache or loaded them again. Only the cache store can place the limit at each part of one catalog.",
+    imports: [
+      "../src/implementation/catalog-cache.ts",
+      "../src/implementation/schema.ts",
+      "../src/skills.ts",
+      "./skill-cache.ts",
+      "@executor-js/app-cache/contracts",
+      "node:crypto",
+    ],
+  },
+  "apps-full-cache-skills-readable": {
+    file: "packages/apps/test/full-cache.test.ts",
+    rule: "While a full app cache removes entries, a skill catalog confirmed unchanged by its source is loaded again when any of its chunks is gone.",
+    whyNoSurface:
+      "The API returns the same skills either way. Only the cache store can place the limit at each chunk of one catalog.",
+    imports: [
+      "../src/implementation/catalog-cache.ts",
+      "../src/implementation/schema.ts",
+      "../src/skills.ts",
+      "./skill-cache.ts",
+      "@executor-js/app-cache/contracts",
+      "node:crypto",
+    ],
+  },
   "apps-skill-catalog-cache-oversized-entry": {
     file: "packages/apps/test/skill-catalog-cache.test.ts",
     rule: "A single skill larger than a cache entry can be loaded and read again from the app cache with every file intact.",
@@ -2711,9 +2753,9 @@ export const invariants = {
   },
   "app-cache-size-limits-refuse-growth": {
     file: "packages/app-cache/test/stored-size.test.ts",
-    rule: "A cache at its total byte limit accepts rewrites that keep an entry's size and refuses a new or larger entry with the limit it exceeded. A refused write changes neither the entries nor their usage.",
+    rule: "A cache at its total byte limit accepts rewrites that keep an entry's size, and removes its oldest entries to make room for a new one. It refuses an entry over the entry limit, and that write changes neither the entries nor their usage.",
     whyNoSurface:
-      "A caller sees only a capacity failure, and filling an app's cache to the byte through its tools takes 128 MB of upstream responses. The test fills the store directly.",
+      "A caller sees only which keys it can still read, and filling an app's cache to the byte through its tools takes 128 MB of upstream responses. The test fills the store directly.",
     imports: ["../testing/node-sqlite.ts", "../../apps-host/testing/prepare-records.ts"],
   },
   "app-cache-unchanged-rewrites-write-nothing": {

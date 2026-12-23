@@ -59,6 +59,9 @@ export interface SqliteCacheResult {
   readonly expiredReadableUntil: number | null;
 }
 
+const crowdedShare = 0.9;
+const shareLeftByRemoval = 0.99;
+
 export const sqliteCache = (storage: CacheSqlStorage) => {
   let initialized = false;
   return (namespace: string, input: unknown) =>
@@ -152,14 +155,37 @@ export const sqliteCache = (storage: CacheSqlStorage) => {
               now,
             );
           };
-          const bound = () => {
-            const totals = Schema.decodeUnknownSync(Usage)(
+          const totals = () =>
+            Schema.decodeUnknownSync(Usage)(
               storage.sql.exec("SELECT bytes, count FROM executor_cache_usage WHERE id = 0").one(),
             );
-            if (totals.bytes > cacheLimits.totalBytes)
-              throw new CacheError({ reason: "capacity", limit: "totalBytes" });
-            if (totals.count > cacheLimits.totalEntries)
-              throw new CacheError({ reason: "capacity", limit: "totalEntries" });
+          const exceeded = (share = 1) => {
+            const { bytes, count } = totals();
+            if (bytes > cacheLimits.totalBytes * share) return "totalBytes";
+            if (count > cacheLimits.totalEntries * share) return "totalEntries";
+            return undefined;
+          };
+          const bound = () => {
+            if (exceeded() === undefined) return;
+            const { bytes, count } = totals();
+            const removed = storage.sql
+              .exec(
+                `DELETE FROM executor_cache WHERE rowid IN (
+                  SELECT rowid FROM (
+                    SELECT rowid, sum(bytes) OVER oldest - bytes AS freed, row_number() OVER oldest AS place
+                    FROM executor_cache WHERE touched < ? AND lease_until <= ?
+                    WINDOW oldest AS (ORDER BY touched, rowid)
+                  ) WHERE freed < ? OR place <= ?
+                ) RETURNING 1`,
+                now,
+                now,
+                bytes - cacheLimits.totalBytes * shareLeftByRemoval,
+                count - cacheLimits.totalEntries * shareLeftByRemoval,
+              )
+              .toArray();
+            if (removed.length > 0) replaced = true;
+            const limit = exceeded();
+            if (limit !== undefined) throw new CacheError({ reason: "capacity", limit });
           };
           const claim = (key: string) => {
             sweep();
@@ -242,7 +268,9 @@ export const sqliteCache = (storage: CacheSqlStorage) => {
               )
                 throw new CacheError({ reason: "capacity", limit: "batchBytes" });
               sweep();
-              for (const { key, entry } of command.entries) write(key, entry, expiryHeadroomMs);
+              const mayRemoveOldest = exceeded(crowdedShare) !== undefined;
+              const headroom = mayRemoveOldest ? 0 : expiryHeadroomMs;
+              for (const { key, entry } of command.entries) write(key, entry, headroom);
               bound();
               return null;
             }

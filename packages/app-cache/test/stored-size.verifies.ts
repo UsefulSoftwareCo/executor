@@ -21,7 +21,7 @@ export default {
     },
     "size-limits-refuse-growth": {
       title:
-        "a full cache takes same-size rewrites and refuses growth past the entry and total limits without changing usage",
+        "a full cache takes same-size rewrites, refuses growth past the entry limit and removes its oldest entry to stay within the total limit",
       invariant: "app-cache-size-limits-refuse-growth",
     },
   },

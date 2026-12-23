@@ -210,14 +210,17 @@ tests(declarations, {
         expect(yield* write(0, largest)).toBe("stored");
         expect(yield* write(0, `b${largest.slice(1)}`)).toBe("stored");
         expect(yield* write(0, `${largest}a`)).toBe("capacity: entryBytes");
-        expect(yield* write(entries, "")).toBe("capacity: totalBytes");
         expect(usage(cache)).toEqual({ bytes: cacheLimits.totalBytes, count: entries });
 
-        expect(yield* write(0, largest.slice(2))).toBe("stored");
         expect(yield* write(entries, "")).toBe("stored");
-        expect(yield* write(0, largest.slice(1))).toBe("capacity: totalBytes");
-        expect(yield* write(0, `b${largest.slice(3)}`)).toBe("stored");
-        expect(usage(cache)).toEqual({ bytes: cacheLimits.totalBytes, count: entries + 1 });
+        const kept = (index: number) =>
+          cache.get(`SELECT 1 FROM executor_cache WHERE key = '${key(index)}'`) !== undefined;
+        expect([0, 1, 2, entries].map(kept)).toEqual([true, false, true, true]);
+        const bytes = cacheLimits.totalBytes - cacheLimits.entryBytes + 2;
+        expect(usage(cache)).toEqual({ bytes, count: entries });
+
+        expect(yield* write(0, largest.slice(2))).toBe("stored");
+        expect(usage(cache)).toEqual({ bytes: bytes - 2, count: entries });
       }).pipe(wallTime),
     { runs: 1 },
   ),
