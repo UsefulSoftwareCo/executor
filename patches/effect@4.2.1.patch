@@ -935,7 +935,7 @@ index 9c393a28c077cb189a554c9217f53164c285a239..c5ac51251995e05ecc7a62a88b29d60c
   * Registers an MCP prompt from an Effect program.
   *
 diff --git a/dist/ai/McpServer.js b/dist/ai/McpServer.js
-index 01c89b8755c133fc8b14bd8ef15f387171511391..0a3436581071e2ea44360452aa6dc1b9962198ed 100644
+index 01c89b8755c133fc8b14bd8ef15f387171511391..293d1e393b20fc21cf3f9aa930caff3241559076 100644
 --- a/dist/ai/McpServer.js
 +++ b/dist/ai/McpServer.js
 @@ -181,8 +181,9 @@ const MiddlewareTypeId = "~effect/ai/McpServer/Middleware";
@@ -1021,7 +1021,21 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..0a3436581071e2ea44360452aa6dc1b9
          yield* notifications.client["notifications/tools/list_changed"]({});
        }),
        callTool: Effect.fnUntraced(function* (request) {
-@@ -956,48 +972,14 @@ const requestSpanOptions = (method, request, options) => {
+@@ -932,6 +948,13 @@ const MCP_PROTOCOL_VERSION_HEADER = "mcp-protocol-version";
+ const MCP_INVALID_BATCH_METHOD = "invalid/json-rpc-batch";
+ const cancelledResponses = /*#__PURE__*/new WeakMap();
+ const httpPostResponses = /*#__PURE__*/new WeakMap();
++// The text admission read, kept until the RPC server decodes it, so each body is read once.
++const httpPostTexts = /*#__PURE__*/new WeakMap();
++const takeHttpPostText = request => Effect.suspend(() => {
++  const text = httpPostTexts.get(request);
++  httpPostTexts.delete(request);
++  return text === undefined ? request.text : Effect.succeed(text);
++});
+ const requestKey = requestId => `${typeof requestId}:${requestId}`;
+ // JSON-RPC errors caused by the request rather than the server: parse error,
+ // invalid request, method not found, invalid params and resource not found.
+@@ -956,48 +979,14 @@ const requestSpanOptions = (method, request, options) => {
    if (request.isNotification !== true) attributes["jsonrpc.request.id"] = String(request.id);
    if (options.sessionId !== undefined) attributes["mcp.session.id"] = options.sessionId;
    if (options.networkTransport !== undefined) attributes["network.transport"] = options.networkTransport;
@@ -1077,7 +1091,7 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..0a3436581071e2ea44360452aa6dc1b9
      kind: "server",
      attributes,
      parent: remoteParentSpan(params)
-@@ -1073,12 +1055,18 @@ const normalizeCacheHints = cacheHints => {
+@@ -1073,12 +1062,18 @@ const normalizeCacheHints = cacheHints => {
   *
   * Each request handled by the server runs in a server span that follows the
   * OpenTelemetry MCP semantic conventions. Spans are named after the JSON-RPC
@@ -1102,7 +1116,7 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..0a3436581071e2ea44360452aa6dc1b9
   *
   * @stability unstable
   * @category running
-@@ -1093,6 +1081,9 @@ export const run = /*#__PURE__*/Effect.fnUntraced(function* (options) {
+@@ -1093,6 +1088,9 @@ export const run = /*#__PURE__*/Effect.fnUntraced(function* (options) {
      cacheHints
    }, runtime, "custom");
  });
@@ -1112,7 +1126,7 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..0a3436581071e2ea44360452aa6dc1b9
  const runWithRuntime = /*#__PURE__*/Effect.fnUntraced(function* (options, runtime, transport, requestScoped) {
    const protocol = yield* RpcServer.Protocol;
    const server = yield* McpServer;
-@@ -1111,9 +1102,7 @@ const runWithRuntime = /*#__PURE__*/Effect.fnUntraced(function* (options, runtim
+@@ -1111,9 +1109,7 @@ const runWithRuntime = /*#__PURE__*/Effect.fnUntraced(function* (options, runtim
      } = requestSpanOptions(method, request, {
        protocolVersion: runtime.protocolForInternalTag(request.tag).protocolVersion,
        networkTransport,
@@ -1123,7 +1137,7 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..0a3436581071e2ea44360452aa6dc1b9
      });
      const ambientParent = Context.getOrUndefined(fiber.context, Tracer.ParentSpan);
      return Effect.flatMap(Effect.makeSpan(name, {
-@@ -1230,7 +1219,7 @@ const runWithRuntime = /*#__PURE__*/Effect.fnUntraced(function* (options, runtim
+@@ -1230,7 +1226,7 @@ const runWithRuntime = /*#__PURE__*/Effect.fnUntraced(function* (options, runtim
        terminateSubscription
      }),
      defaultLogLevel,
@@ -1132,7 +1146,7 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..0a3436581071e2ea44360452aa6dc1b9
    }));
    const clients = yield* RcMap.make({
      lookup: Effect.fnUntraced(function* (key) {
-@@ -1707,13 +1696,21 @@ const runWithRuntime = /*#__PURE__*/Effect.fnUntraced(function* (options, runtim
+@@ -1707,13 +1703,21 @@ const runWithRuntime = /*#__PURE__*/Effect.fnUntraced(function* (options, runtim
   * while the server is running.
   *
   * Core lists return one complete page; supplying a cursor, including an empty
@@ -1155,7 +1169,7 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..0a3436581071e2ea44360452aa6dc1b9
   * **Gotchas**
   *
   * Unlike `layerStdio` and `layerHttp`, this layer does not install a concrete
-@@ -1756,6 +1753,9 @@ const layerWithRuntime = (options, transport) => Layer.effectDiscard(Effect.gen(
+@@ -1756,6 +1760,9 @@ const layerWithRuntime = (options, transport) => Layer.effectDiscard(Effect.gen(
   * dependencies it supplies (see `ProvidedServices`); any other `McpRequest`
   * marker stays in the layer's requirements and must be met by MCP middleware.
   *
@@ -1165,7 +1179,7 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..0a3436581071e2ea44360452aa6dc1b9
   * Each call builds its own `RpcServer.Protocol`, so several stdio servers can
   * live in one layer graph as long as each is provided its own `Stdio`. They
   * still share the memoized `McpServer` registry.
-@@ -1895,6 +1895,12 @@ const mcpStdioSerialization = protocols => {
+@@ -1895,6 +1902,12 @@ const mcpStdioSerialization = protocols => {
   * `HttpRouter.middleware` can provide them, for example to authenticate the
   * request and resolve the current user.
   *
@@ -1178,7 +1192,7 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..0a3436581071e2ea44360452aa6dc1b9
   * `layerHttp` always implements the single-endpoint Streamable HTTP topology.
   * Using `v2024_11_05` here is a custom compatibility transport for that
   * revision's schema. It does not implement the historical two-endpoint
-@@ -1913,7 +1919,10 @@ const mcpStdioSerialization = protocols => {
+@@ -1913,7 +1926,10 @@ const mcpStdioSerialization = protocols => {
   * @since 4.0.0
   */
  export const layerHttp = options => {
@@ -1190,7 +1204,7 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..0a3436581071e2ea44360452aa6dc1b9
    return layerWithRuntime(options, "http").pipe(Layer.provide(layerMcpProtocolHttp(options)), Layer.provide(runtime), Layer.provide(RpcSerialization.layerJsonRpc()));
  };
  /**
-@@ -1946,7 +1955,9 @@ export const layerHttp = options => {
+@@ -1946,7 +1962,9 @@ export const layerHttp = options => {
   *
   * Registrations passed as `registrations` are built once, before the routes
   * are added, and shared by every POST. Remaining `McpRequest` markers become
@@ -1201,7 +1215,7 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..0a3436581071e2ea44360452aa6dc1b9
   *
   * @see {@link layerHttp} for the long-lived HTTP transport and HTTP admission policy
   *
-@@ -1977,7 +1988,7 @@ export const layerHttpRequestScoped = options => Layer.effectDiscard(Effect.gen(
+@@ -1977,7 +1995,7 @@ export const layerHttpRequestScoped = options => Layer.effectDiscard(Effect.gen(
      subscribeServerNotifications: Effect.die("Subscriptions are disabled for request-scoped MCP servers"),
      getListChangeRevision: () => notificationDelivery.listChangeRevision,
      defaultLogLevel: yield* CurrentLogLevel,
@@ -1210,15 +1224,45 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..0a3436581071e2ea44360452aa6dc1b9
    });
    yield* Effect.acquireRelease(Effect.sync(() => {
      notificationDelivery.requestEndpoints++;
-@@ -2037,6 +2048,7 @@ const addMcpHttpRoutes = /*#__PURE__*/Effect.fnUntraced(function* (options, http
+@@ -1990,7 +2008,9 @@ export const layerHttpRequestScoped = options => Layer.effectDiscard(Effect.gen(
+     const {
+       httpEffect,
+       protocol
+-    } = yield* RpcServer.makeProtocolWithHttpEffect().pipe(Effect.provideService(RpcSerialization.RpcSerialization, mcpHttpSerialization));
++    } = yield* RpcServer.makeProtocolWithHttpEffect({
++    readText: takeHttpPostText
++  }).pipe(Effect.provideService(RpcSerialization.RpcSerialization, mcpHttpSerialization));
+     const notifications = yield* Queue.make();
+     yield* runWithRuntime(serverOptions, runtime, "http", {
+       notifications,
+@@ -2005,7 +2025,9 @@ const layerMcpProtocolHttp = options => Layer.effect(RpcServer.Protocol)(Effect.
+   const {
+     httpEffect,
+     protocol
+-  } = yield* RpcServer.makeProtocolWithHttpEffect().pipe(Effect.provideService(RpcSerialization.RpcSerialization, mcpHttpSerialization));
++  } = yield* RpcServer.makeProtocolWithHttpEffect({
++    readText: takeHttpPostText
++  }).pipe(Effect.provideService(RpcSerialization.RpcSerialization, mcpHttpSerialization));
+   yield* addMcpHttpRoutes(options, httpEffect);
+   return protocol;
+ }));
+@@ -2036,9 +2058,13 @@ const addMcpHttpRoutes = /*#__PURE__*/Effect.fnUntraced(function* (options, http
+       return notAcceptable;
      }
      return Effect.gen(function* () {
-       const parsed = yield* Effect.result(Effect.flatMap(request.text, Schema.decodeEffect(Schema.UnknownFromJsonString)));
-+      yield* runtime.restoreHttp(request.headers[MCP_SESSION_ID_HEADER]);
-       const admission = yield* runtime.admitHttp(request, parsed);
+-      const parsed = yield* Effect.result(Effect.flatMap(request.text, Schema.decodeEffect(Schema.UnknownFromJsonString)));
+-      const admission = yield* runtime.admitHttp(request, parsed);
++      const admission = yield* Effect.gen(function* () {
++        const parsed = yield* Effect.result(Effect.flatMap(Effect.tap(request.text, text => Effect.sync(() => httpPostTexts.set(request, text))), Schema.decodeEffect(Schema.UnknownFromJsonString)));
++        yield* runtime.restoreHttp(request.headers[MCP_SESSION_ID_HEADER]);
++        return yield* runtime.admitHttp(request, parsed);
++      });
        if (admission._tag === "Rejected") {
++        httpPostTexts.delete(request);
          return admission.response;
-@@ -2191,6 +2203,21 @@ const toolResultContent = encoded => encoded === undefined ? [] : [{
+       }
+       const toResponse = response => {
+@@ -2191,6 +2217,21 @@ const toolResultContent = encoded => encoded === undefined ? [] : [{
    type: "text",
    text: JSON.stringify(encoded)
  }];
@@ -1240,7 +1284,7 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..0a3436581071e2ea44360452aa6dc1b9
  const modelOutputContent = (parts, protocolVersion) => parts.map(part => {
    if (part.type === "text") {
      return {
-@@ -2255,6 +2282,15 @@ const modelOutputContent = (parts, protocolVersion) => parts.map(part => {
+@@ -2255,6 +2296,15 @@ const modelOutputContent = (parts, protocolVersion) => parts.map(part => {
   * omit `structuredContent`. Failures bypass both. Use only block types
   * supported by the negotiated protocol revision in a `content` mapper.
   *
@@ -1256,7 +1300,7 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..0a3436581071e2ea44360452aa6dc1b9
   * **Example** (Registering an image tool)
   *
   * ```ts
-@@ -2313,6 +2349,7 @@ export const registerToolkit = /*#__PURE__*/Effect.fnUntraced(function* (toolkit
+@@ -2313,6 +2363,7 @@ export const registerToolkit = /*#__PURE__*/Effect.fnUntraced(function* (toolkit
      };
      const annotations = tool.annotations;
      const toolMeta = Context.getOrUndefined(annotations, Tool.Meta);
@@ -1264,7 +1308,7 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..0a3436581071e2ea44360452aa6dc1b9
      const isDeclaredFailure = Schema.is(tool.failureSchema);
      // MCP content is JSON. Failures raised in "error" mode skip the Toolkit's encoding, so they use the JSON codec here.
      const encodeFailureJson = Schema.encodeUnknownEffect(Schema.toCodecJson(tool.failureSchema));
-@@ -2355,6 +2392,8 @@ export const registerToolkit = /*#__PURE__*/Effect.fnUntraced(function* (toolkit
+@@ -2355,6 +2406,8 @@ export const registerToolkit = /*#__PURE__*/Effect.fnUntraced(function* (toolkit
      };
      const content = options?.content;
      const mapper = content && Object.hasOwn(content, tool.name) ? content[tool.name] : undefined;
@@ -1273,7 +1317,7 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..0a3436581071e2ea44360452aa6dc1b9
      const absentResult = isAbsentAst(SchemaAST.toEncoded(tool.successSchema.ast));
      const successJsonSchema = mapper || absentResult ? undefined : toolJsonSchema(tool.successSchema, false);
      const textResult = successJsonSchema?.type === "string";
-@@ -2396,10 +2435,15 @@ export const registerToolkit = /*#__PURE__*/Effect.fnUntraced(function* (toolkit
+@@ -2396,10 +2449,15 @@ export const registerToolkit = /*#__PURE__*/Effect.fnUntraced(function* (toolkit
      registrations.push({
        tool: mcpTool,
        annotations,
@@ -1289,7 +1333,7 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..0a3436581071e2ea44360452aa6dc1b9
              if (mapper) {
                return Effect.sync(() => new CallToolResult({
                  isError: false,
-@@ -2522,6 +2566,15 @@ const toolJsonSchema = (schema, strict) => {
+@@ -2522,6 +2580,15 @@ const toolJsonSchema = (schema, strict) => {
   * omit `structuredContent`. Failures bypass both. Use only block types
   * supported by the negotiated protocol revision in a `content` mapper.
   *
@@ -1305,7 +1349,7 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..0a3436581071e2ea44360452aa6dc1b9
   * **Example** (Providing an image tool as a layer)
   *
   * ```ts
-@@ -2550,9 +2603,12 @@ export const toolkit = (toolkit, options) => Layer.effectDiscard(registerToolkit
+@@ -2550,9 +2617,12 @@ export const toolkit = (toolkit, options) => Layer.effectDiscard(registerToolkit
   * hidden). Each listed tool appears only from the first source whose `owns`
   * accepts its name, matching `tools/call` routing without a prior list.
   *
@@ -1321,7 +1365,7 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..0a3436581071e2ea44360452aa6dc1b9
   * at call time, argument and `2026-07-28` parameter-header validation are
   * skipped; the source validates its own inputs.
   *
-@@ -2566,10 +2622,18 @@ export const registerToolSource = options => Effect.gen(function* () {
+@@ -2566,10 +2636,18 @@ export const registerToolSource = options => Effect.gen(function* () {
    const services = yield* Effect.context();
    const registry = yield* McpServer;
    // Preserve prototype methods and their original receiver.
@@ -1343,7 +1387,7 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..0a3436581071e2ea44360452aa6dc1b9
      services
    });
  });
-@@ -2590,6 +2654,34 @@ export const registerToolSource = options => Effect.gen(function* () {
+@@ -2590,6 +2668,34 @@ export const registerToolSource = options => Effect.gen(function* () {
   * @since 4.2.0
   */
  export const toolSource = options => Layer.effectDiscard(registerToolSource(options));
@@ -1378,7 +1422,7 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..0a3436581071e2ea44360452aa6dc1b9
  // Leave defects and interruption to makeInvoke; convert only expected failures.
  const handlerFailureToInternalError = cause => Cause.hasDies(cause) || Cause.hasInterrupts(cause) ? Effect.failCause(cause) : Effect.fail(new InternalError({
    message: Cause.prettyErrors(cause)[0].message
-@@ -2832,6 +2924,50 @@ const registerSkillFiles = /*#__PURE__*/Effect.fnUntraced(function* (options) {
+@@ -2832,6 +2938,50 @@ const registerSkillFiles = /*#__PURE__*/Effect.fnUntraced(function* (options) {
   * @since 4.1.1
   */
  export const skill = (skillOrOptions, registration) => Layer.effectDiscard(registerSkillFiles(toSkillOptions(skillOrOptions, registration)));
@@ -1690,6 +1734,79 @@ index 707b99ce381148ba4df27e3db834546ca11a0d71..726a3fc6e533dad854b12f0c3a71f048
      registrationPresence
    };
  });
+diff --git a/dist/ai/internal/mcpProtocol.js b/dist/ai/internal/mcpProtocol.js
+index 28b0df810b31e384b48b8a018689a18f184295f1..9b3f7cf7e54d880e94b28bb83a1a786dadd40832 100644
+--- a/dist/ai/internal/mcpProtocol.js
++++ b/dist/ai/internal/mcpProtocol.js
+@@ -103,6 +103,13 @@ export const invocationFromClient = request => ({
+  * @internal
+  */
+ export const listForClient = (list, cursor) => Effect.andThen(rejectCursor(cursor), PublicMcpSchema.McpServerClient.use(request => list(invocationFromClient(request)).pipe(Effect.mapError(ProtocolError.fromFeature))));
++/**
++ * Runs the core `tools/list` operation for the legacy client of the current
++ * request. A cursor fails with `InvalidParams` unless a paged tool source takes it.
++ *
++ * @internal
++ */
++export const listToolsForClient = (core, cursor) => PublicMcpSchema.McpServerClient.use(request => core.tools.list(invocationFromClient(request), cursor).pipe(Effect.mapError(ProtocolError.fromFeature)));
+ /**
+  * @internal
+  */
+@@ -147,16 +154,23 @@ export const toolInvocationErrorResult = error => toolErrorResult([{
+ });
+ /**
+  * Projects boolean property schemas to equivalent objects for pre-June adapters.
+- * Their dated tool descriptors require object-valued direct property schemas.
++ * Their dated tool descriptors require object-valued direct property schemas and
++ * keep every other root keyword.
+  *
+  * @internal
+  */
+-export const projectLegacyToolInputSchema = inputSchema => ({
+-  ...inputSchema,
+-  properties: inputSchema.properties === undefined ? undefined : Object.fromEntries(Object.entries(inputSchema.properties).map(([name, schema]) => [name, typeof schema === "boolean" ? schema ? {} : {
+-    not: {}
+-  } : schema]))
+-});
++export const projectLegacyToolInputSchema = inputSchema => {
++  const {
++    properties,
++    ...rest
++  } = inputSchema;
++  return properties === undefined ? rest : {
++    ...rest,
++    properties: Object.fromEntries(Object.entries(properties).map(([name, schema]) => [name, typeof schema === "boolean" ? schema ? {} : {
++      not: {}
++    } : schema]))
++  };
++};
+ /**
+  * Unquotes an exact text mirror when the protocol drops string `structuredContent`.
+  *
+@@ -212,6 +226,9 @@ export class ProtocolError extends /*#__PURE__*/Data.TaggedError("ProtocolError"
+   }
+   static fromFeature(error) {
+     if (Predicate.hasProperty(error, "_tag")) {
++      if (error._tag === "UnknownCursor") {
++        return unknownCursor;
++      }
+       if (error._tag === "PromptNotFound" && Predicate.hasProperty(error, "name") && Predicate.isString(error.name)) {
+         return new ProtocolError({
+           code: PublicMcpSchema.INVALID_PARAMS_ERROR_CODE,
+@@ -348,6 +365,13 @@ export const makeNotificationProjector = /*#__PURE__*/Effect.fn(function* (optio
+     ElicitationComplete: () => undefined
+   });
+ });
++/**
++ * Computes the instructions of an `initialize` or `server/discover` result in
++ * the current request, falling back to the static instructions.
++ *
++ * @internal
++ */
++export const resolveInstructions = serverInfo => serverInfo.requestInstructions === undefined ? Effect.succeed(serverInfo.instructions) : Effect.map(serverInfo.requestInstructions, instructions => instructions ?? serverInfo.instructions);
+ /**
+  * @internal
+  */
 diff --git a/dist/ai/internal/mcpProtocol/v2024_11_05.js b/dist/ai/internal/mcpProtocol/v2024_11_05.js
 index fc554685c9acbefa49178bd609a11d9737bd2fad..d58fea1db85e082a61d7bdb06923baf29948d0a8 100644
 --- a/dist/ai/internal/mcpProtocol/v2024_11_05.js
@@ -1883,79 +2000,6 @@ index 6bbcdadbf59a3bcb18dfbc49d5d28861c4217f27..20cb3b15a24780866334846752087124
      "notifications/cancelled": Effect.fnUntraced(function* (_request) {
        return yield* Effect.void;
      })
-diff --git a/dist/ai/internal/mcpProtocol.js b/dist/ai/internal/mcpProtocol.js
-index 28b0df810b31e384b48b8a018689a18f184295f1..9b3f7cf7e54d880e94b28bb83a1a786dadd40832 100644
---- a/dist/ai/internal/mcpProtocol.js
-+++ b/dist/ai/internal/mcpProtocol.js
-@@ -103,6 +103,13 @@ export const invocationFromClient = request => ({
-  * @internal
-  */
- export const listForClient = (list, cursor) => Effect.andThen(rejectCursor(cursor), PublicMcpSchema.McpServerClient.use(request => list(invocationFromClient(request)).pipe(Effect.mapError(ProtocolError.fromFeature))));
-+/**
-+ * Runs the core `tools/list` operation for the legacy client of the current
-+ * request. A cursor fails with `InvalidParams` unless a paged tool source takes it.
-+ *
-+ * @internal
-+ */
-+export const listToolsForClient = (core, cursor) => PublicMcpSchema.McpServerClient.use(request => core.tools.list(invocationFromClient(request), cursor).pipe(Effect.mapError(ProtocolError.fromFeature)));
- /**
-  * @internal
-  */
-@@ -147,16 +154,23 @@ export const toolInvocationErrorResult = error => toolErrorResult([{
- });
- /**
-  * Projects boolean property schemas to equivalent objects for pre-June adapters.
-- * Their dated tool descriptors require object-valued direct property schemas.
-+ * Their dated tool descriptors require object-valued direct property schemas and
-+ * keep every other root keyword.
-  *
-  * @internal
-  */
--export const projectLegacyToolInputSchema = inputSchema => ({
--  ...inputSchema,
--  properties: inputSchema.properties === undefined ? undefined : Object.fromEntries(Object.entries(inputSchema.properties).map(([name, schema]) => [name, typeof schema === "boolean" ? schema ? {} : {
--    not: {}
--  } : schema]))
--});
-+export const projectLegacyToolInputSchema = inputSchema => {
-+  const {
-+    properties,
-+    ...rest
-+  } = inputSchema;
-+  return properties === undefined ? rest : {
-+    ...rest,
-+    properties: Object.fromEntries(Object.entries(properties).map(([name, schema]) => [name, typeof schema === "boolean" ? schema ? {} : {
-+      not: {}
-+    } : schema]))
-+  };
-+};
- /**
-  * Unquotes an exact text mirror when the protocol drops string `structuredContent`.
-  *
-@@ -212,6 +226,9 @@ export class ProtocolError extends /*#__PURE__*/Data.TaggedError("ProtocolError"
-   }
-   static fromFeature(error) {
-     if (Predicate.hasProperty(error, "_tag")) {
-+      if (error._tag === "UnknownCursor") {
-+        return unknownCursor;
-+      }
-       if (error._tag === "PromptNotFound" && Predicate.hasProperty(error, "name") && Predicate.isString(error.name)) {
-         return new ProtocolError({
-           code: PublicMcpSchema.INVALID_PARAMS_ERROR_CODE,
-@@ -348,6 +365,13 @@ export const makeNotificationProjector = /*#__PURE__*/Effect.fn(function* (optio
-     ElicitationComplete: () => undefined
-   });
- });
-+/**
-+ * Computes the instructions of an `initialize` or `server/discover` result in
-+ * the current request, falling back to the static instructions.
-+ *
-+ * @internal
-+ */
-+export const resolveInstructions = serverInfo => serverInfo.requestInstructions === undefined ? Effect.succeed(serverInfo.instructions) : Effect.map(serverInfo.requestInstructions, instructions => instructions ?? serverInfo.instructions);
- /**
-  * @internal
-  */
 diff --git a/dist/ai/internal/mcpRuntime.js b/dist/ai/internal/mcpRuntime.js
 index dbcee296ac122ea8e5814c6bef638dd867e16a0a..1643e7a32c08722dd9756498ba142a9ba156c1cb 100644
 --- a/dist/ai/internal/mcpRuntime.js
@@ -2479,6 +2523,41 @@ index b5da308a417c82d92d01029baee0c23f3e2222b3..fe53e0b54d338f974b78f0c2d0a2073e
      };
      return queryFamily(key);
    };
+diff --git a/dist/rpc/RpcServer.d.ts b/dist/rpc/RpcServer.d.ts
+index c380bd8d4c23cda0d56cdb72dd7bc5b47ee3c1e2..d5314dc75a05b6c42961bad81a56d95e6c314167 100644
+--- a/dist/rpc/RpcServer.d.ts
++++ b/dist/rpc/RpcServer.d.ts
+@@ -329,6 +329,8 @@ export declare const layerProtocolWebsocket: (options: {
+  */
+ export declare const makeProtocolWithHttpEffect: (options?: {
+     readonly streamBufferSize?: number | "unbounded" | undefined;
++    /** Reads a request's text in place of `request.text`. */
++    readonly readText?: ((request: HttpServerRequest.HttpServerRequest) => Effect.Effect<string, unknown>) | undefined;
+ } | undefined) => Effect.Effect<{
+     readonly protocol: Protocol["Service"];
+     readonly httpEffect: Effect.Effect<HttpServerResponse.HttpServerResponse, never, Scope.Scope | HttpServerRequest.HttpServerRequest>;
+diff --git a/dist/rpc/RpcServer.js b/dist/rpc/RpcServer.js
+index c66342298a9bedfb23dfb5877b66c1148fd7c3b9..68ebfaac9614f385de084c2ebcd053c6a5f898d6 100644
+--- a/dist/rpc/RpcServer.js
++++ b/dist/rpc/RpcServer.js
+@@ -881,7 +881,7 @@ export const makeProtocolWithHttpEffect = /*#__PURE__*/Effect.fnUntraced(functio
+     const request = Context.getUnsafe(fiber.context, HttpServerRequest.HttpServerRequest);
+     const scope = Context.getUnsafe(fiber.context, Scope.Scope);
+     const requestHeaders = Object.entries(request.headers);
+-    const data = yield* Effect.orDie(isBinary ? Effect.map(request.arrayBuffer, buf => new Uint8Array(buf)) : request.text);
++    let data = yield* Effect.orDie(isBinary ? Effect.map(request.arrayBuffer, buf => new Uint8Array(buf)) : options.readText?.(request) ?? request.text);
+     const id = clientId++;
+     const queue = yield* Queue.make({
+       capacity: includesFraming && options.streamBufferSize !== "unbounded" ? options.streamBufferSize ?? 16 : undefined
+@@ -927,6 +927,8 @@ export const makeProtocolWithHttpEffect = /*#__PURE__*/Effect.fnUntraced(functio
+       // @effect-diagnostics-next-line tryCatchInEffectGen:off
+       try {
+         const decoded = parser.decode(data);
++        // A request can run for minutes, so its undecoded body is released here.
++        data = undefined;
+         for (let i = 0; i < decoded.length; i++) {
+           const message = decoded[i];
+           if (message._tag === "Request") {
 diff --git a/src/ai/McpSchema.ts b/src/ai/McpSchema.ts
 index 9db81ab9c1117cc4a0a3ef838b4c302c152bcce0..e461c82d18be616c3abff977deeadedc6b9d25d9 100644
 --- a/src/ai/McpSchema.ts
@@ -2698,7 +2777,7 @@ index 9db81ab9c1117cc4a0a3ef838b4c302c152bcce0..e461c82d18be616c3abff977deeadedc
 + */
 +export type UnsubscribeEventParams = typeof UnsubscribeEventParams.Type
 diff --git a/src/ai/McpServer.ts b/src/ai/McpServer.ts
-index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938df90463b 100644
+index 288428f15c6c76beecf52ea561d1bd366a4f87a6..d3af6297da74f984f2d3fbe89d00f36929d0029b 100644
 --- a/src/ai/McpServer.ts
 +++ b/src/ai/McpServer.ts
 @@ -365,7 +365,9 @@ export type MiddlewareMethod =
@@ -2853,7 +2932,23 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
          yield* notifications.client["notifications/tools/list_changed"]({})
        }),
        callTool: Effect.fnUntraced(function*(request) {
-@@ -1610,8 +1650,6 @@ const requestSpanOptions = (
+@@ -1579,6 +1619,15 @@ const MCP_PROTOCOL_VERSION_HEADER = "mcp-protocol-version"
+ const MCP_INVALID_BATCH_METHOD = "invalid/json-rpc-batch"
+ const cancelledResponses = new WeakMap<object, string | number>()
+ const httpPostResponses = new WeakMap<HttpServerRequest.HttpServerRequest, { expected: number }>()
++
++// The text admission read, kept until the RPC server decodes it, so each body is read once.
++const httpPostTexts = new WeakMap<HttpServerRequest.HttpServerRequest, string>()
++const takeHttpPostText = (request: HttpServerRequest.HttpServerRequest) =>
++  Effect.suspend(() => {
++    const text = httpPostTexts.get(request)
++    httpPostTexts.delete(request)
++    return text === undefined ? request.text : Effect.succeed(text)
++  })
+ const requestKey = (requestId: string | number): string => `${typeof requestId}:${requestId}`
+ 
+ interface ActiveRequest {
+@@ -1610,8 +1659,6 @@ const requestSpanOptions = (
      readonly protocolVersion: string
      readonly networkTransport: string | undefined
      readonly sessionId: string | undefined
@@ -2862,7 +2957,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
    }
  ): Tracer.SpanOptionsNoTrace & { readonly name: string } => {
    const params = Predicate.isReadonlyObject(request.payload)
-@@ -1624,39 +1662,14 @@ const requestSpanOptions = (
+@@ -1624,39 +1671,14 @@ const requestSpanOptions = (
    if (request.isNotification !== true) attributes["jsonrpc.request.id"] = String(request.id)
    if (options.sessionId !== undefined) attributes["mcp.session.id"] = options.sessionId
    if (options.networkTransport !== undefined) attributes["network.transport"] = options.networkTransport
@@ -2909,7 +3004,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
      kind: "server",
      attributes,
      parent: remoteParentSpan(params)
-@@ -1800,12 +1813,18 @@ const normalizeCacheHints = (
+@@ -1800,12 +1822,18 @@ const normalizeCacheHints = (
   *
   * Each request handled by the server runs in a server span that follows the
   * OpenTelemetry MCP semantic conventions. Spans are named after the JSON-RPC
@@ -2934,7 +3029,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
   *
   * @stability unstable
   * @category running
-@@ -1815,6 +1834,7 @@ export const run: (options: {
+@@ -1815,6 +1843,7 @@ export const run: (options: {
    readonly name: string
    readonly version: string
    readonly instructions?: string | undefined
@@ -2942,7 +3037,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
    readonly description?: string | undefined
    readonly websiteUrl?: string | undefined
    readonly icons?: ReadonlyArray<McpSchema.Icon> | undefined
-@@ -1829,6 +1849,7 @@ export const run: (options: {
+@@ -1829,6 +1858,7 @@ export const run: (options: {
    readonly name: string
    readonly version: string
    readonly instructions?: string | undefined
@@ -2950,7 +3045,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
    readonly description?: string | undefined
    readonly websiteUrl?: string | undefined
    readonly icons?: ReadonlyArray<McpSchema.Icon> | undefined
-@@ -1844,11 +1865,22 @@ export const run: (options: {
+@@ -1844,11 +1874,22 @@ export const run: (options: {
    return yield* runWithRuntime({ ...options, cacheHints }, runtime, "custom")
  })
  
@@ -2973,7 +3068,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
      readonly description?: string | undefined
      readonly websiteUrl?: string | undefined
      readonly icons?: ReadonlyArray<McpSchema.Icon> | undefined
-@@ -1883,9 +1915,7 @@ const runWithRuntime = Effect.fnUntraced(function*(
+@@ -1883,9 +1924,7 @@ const runWithRuntime = Effect.fnUntraced(function*(
          networkTransport,
          sessionId: isHttp
            ? Context.getOrUndefined(fiber.context, HttpServerRequest.HttpServerRequest)?.headers[MCP_SESSION_ID_HEADER]
@@ -2984,7 +3079,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
        })
        const ambientParent = Context.getOrUndefined(fiber.context, Tracer.ParentSpan)
        return Effect.flatMap(
-@@ -2019,7 +2049,7 @@ const runWithRuntime = Effect.fnUntraced(function*(
+@@ -2019,7 +2058,7 @@ const runWithRuntime = Effect.fnUntraced(function*(
        terminateSubscription
      }),
      defaultLogLevel,
@@ -2993,7 +3088,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
    }))
  
    const clients = yield* RcMap.make({
-@@ -2645,13 +2675,21 @@ type RegistrationServices<RR> = Exclude<McpRequest.Without<RR>, McpServer>
+@@ -2645,13 +2684,21 @@ type RegistrationServices<RR> = Exclude<McpRequest.Without<RR>, McpServer>
   * while the server is running.
   *
   * Core lists return one complete page; supplying a cursor, including an empty
@@ -3016,7 +3111,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
   * **Gotchas**
   *
   * Unlike `layerStdio` and `layerHttp`, this layer does not install a concrete
-@@ -2674,6 +2712,9 @@ export const layer = <
+@@ -2674,6 +2721,9 @@ export const layer = <
    readonly name: string
    readonly version: string
    readonly instructions?: string | undefined
@@ -3026,7 +3121,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
    readonly description?: string | undefined
    readonly websiteUrl?: string | undefined
    readonly icons?: ReadonlyArray<McpSchema.Icon> | undefined
-@@ -2696,6 +2737,7 @@ const layerWithRuntime = (options: {
+@@ -2696,6 +2746,7 @@ const layerWithRuntime = (options: {
    readonly name: string
    readonly version: string
    readonly instructions?: string | undefined
@@ -3034,7 +3129,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
    readonly description?: string | undefined
    readonly websiteUrl?: string | undefined
    readonly icons?: ReadonlyArray<McpSchema.Icon> | undefined
-@@ -2735,6 +2777,9 @@ const layerWithRuntime = (options: {
+@@ -2735,6 +2786,9 @@ const layerWithRuntime = (options: {
   * dependencies it supplies (see `ProvidedServices`); any other `McpRequest`
   * marker stays in the layer's requirements and must be met by MCP middleware.
   *
@@ -3044,7 +3139,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
   * Each call builds its own `RpcServer.Protocol`, so several stdio servers can
   * live in one layer graph as long as each is provided its own `Stdio`. They
   * still share the memoized `McpServer` registry.
-@@ -2771,6 +2816,9 @@ export const layerStdio = <
+@@ -2771,6 +2825,9 @@ export const layerStdio = <
    readonly name: string
    readonly version: string
    readonly instructions?: string | undefined
@@ -3054,7 +3149,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
    readonly description?: string | undefined
    readonly websiteUrl?: string | undefined
    readonly icons?: ReadonlyArray<McpSchema.Icon> | undefined
-@@ -2859,6 +2907,41 @@ const mcpStdioSerialization = (
+@@ -2859,6 +2916,41 @@ const mcpStdioSerialization = (
    })
  }
  
@@ -3096,7 +3191,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
  /**
   * Registers a Streamable HTTP MCP endpoint at `options.path`.
   *
-@@ -2912,6 +2995,12 @@ const mcpStdioSerialization = (
+@@ -2912,6 +3004,12 @@ const mcpStdioSerialization = (
   * `HttpRouter.middleware` can provide them, for example to authenticate the
   * request and resolve the current user.
   *
@@ -3109,7 +3204,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
   * `layerHttp` always implements the single-endpoint Streamable HTTP topology.
   * Using `v2024_11_05` here is a custom compatibility transport for that
   * revision's schema. It does not implement the historical two-endpoint
-@@ -2933,11 +3022,13 @@ export const layerHttp = <
+@@ -2933,11 +3031,13 @@ export const layerHttp = <
    const Protocols extends Arr.NonEmptyReadonlyArray<McpProtocol.ProtocolAdapter>,
    RA = never,
    RE = never,
@@ -3124,7 +3219,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
    readonly description?: string | undefined
    readonly websiteUrl?: string | undefined
    readonly icons?: ReadonlyArray<McpSchema.Icon> | undefined
-@@ -2948,6 +3039,23 @@ export const layerHttp = <
+@@ -2948,6 +3048,23 @@ export const layerHttp = <
    readonly allowedOrigins?: ReadonlyArray<string> | undefined
    readonly allowSessionTermination?: boolean | undefined
    readonly maxSessions?: number | "unbounded" | undefined
@@ -3148,7 +3243,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
    readonly allowSubscriptions?: boolean | undefined
    readonly registrations?: Layer.Layer<RA, RE, RR> | undefined
  }): Layer.Layer<
-@@ -2955,9 +3063,16 @@ export const layerHttp = <
+@@ -2955,9 +3072,16 @@ export const layerHttp = <
    Cause.IllegalArgumentError | RE,
    | HttpRouter.HttpRouter
    | RegistrationServices<RR>
@@ -3167,7 +3262,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
    return layerWithRuntime(options, "http").pipe(
      Layer.provide(layerMcpProtocolHttp(options)),
      Layer.provide(runtime),
-@@ -2995,7 +3110,9 @@ export const layerHttp = <
+@@ -2995,7 +3119,9 @@ export const layerHttp = <
   *
   * Registrations passed as `registrations` are built once, before the routes
   * are added, and shared by every POST. Remaining `McpRequest` markers become
@@ -3178,7 +3273,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
   *
   * @see {@link layerHttp} for the long-lived HTTP transport and HTTP admission policy
   *
-@@ -3009,11 +3126,13 @@ export const layerHttpRequestScoped = <
+@@ -3009,11 +3135,13 @@ export const layerHttpRequestScoped = <
    >,
    RA = never,
    RE = never,
@@ -3193,7 +3288,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
    readonly description?: string | undefined
    readonly websiteUrl?: string | undefined
    readonly icons?: ReadonlyArray<McpSchema.Icon> | undefined
-@@ -3028,7 +3147,11 @@ export const layerHttpRequestScoped = <
+@@ -3028,7 +3156,11 @@ export const layerHttpRequestScoped = <
    Cause.IllegalArgumentError | RE,
    | HttpRouter.HttpRouter
    | RegistrationServices<RR>
@@ -3206,7 +3301,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
  > =>
    Layer.effectDiscard(Effect.gen(function*() {
      const runtime = yield* McpRuntime.ServerRuntime
-@@ -3049,7 +3172,7 @@ export const layerHttpRequestScoped = <
+@@ -3049,7 +3181,7 @@ export const layerHttpRequestScoped = <
        subscribeServerNotifications: Effect.die("Subscriptions are disabled for request-scoped MCP servers"),
        getListChangeRevision: () => notificationDelivery.listChangeRevision,
        defaultLogLevel: yield* CurrentLogLevel,
@@ -3215,15 +3310,48 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
      }) as Effect.Effect<Context.Context<never>>)
      yield* Effect.acquireRelease(
        Effect.sync(() => {
-@@ -3159,6 +3282,7 @@ const addMcpHttpRoutes = Effect.fnUntraced(function*(
-         const parsed = yield* Effect.result(
-           Effect.flatMap(request.text, Schema.decodeEffect(Schema.UnknownFromJsonString))
+@@ -3065,7 +3197,7 @@ export const layerHttpRequestScoped = <
+     yield* addMcpHttpRoutes(
+       options,
+       Effect.gen(function*() {
+-        const { httpEffect, protocol } = yield* RpcServer.makeProtocolWithHttpEffect().pipe(
++        const { httpEffect, protocol } = yield* RpcServer.makeProtocolWithHttpEffect({ readText: takeHttpPostText }).pipe(
+           Effect.provideService(RpcSerialization.RpcSerialization, mcpHttpSerialization)
          )
-+        yield* runtime.restoreHttp(request.headers[MCP_SESSION_ID_HEADER])
-         const admission = yield* runtime.admitHttp(request, parsed)
+         const notifications = yield* Queue.make<QueuedServerNotification>()
+@@ -3093,7 +3225,7 @@ const layerMcpProtocolHttp = (options: {
+   McpRuntime.ServerRuntime | HttpRouter.HttpRouter
+ > =>
+   Layer.effect(RpcServer.Protocol)(Effect.gen(function*() {
+-    const { httpEffect, protocol } = yield* RpcServer.makeProtocolWithHttpEffect().pipe(
++    const { httpEffect, protocol } = yield* RpcServer.makeProtocolWithHttpEffect({ readText: takeHttpPostText }).pipe(
+       Effect.provideService(RpcSerialization.RpcSerialization, mcpHttpSerialization)
+     )
+     yield* addMcpHttpRoutes(options, httpEffect)
+@@ -3156,11 +3288,18 @@ const addMcpHttpRoutes = Effect.fnUntraced(function*(
+         return notAcceptable
+       }
+       return Effect.gen(function*() {
+-        const parsed = yield* Effect.result(
+-          Effect.flatMap(request.text, Schema.decodeEffect(Schema.UnknownFromJsonString))
+-        )
+-        const admission = yield* runtime.admitHttp(request, parsed)
++        const admission = yield* Effect.gen(function*() {
++          const parsed = yield* Effect.result(
++            Effect.flatMap(
++              Effect.tap(request.text, (text) => Effect.sync(() => httpPostTexts.set(request, text))),
++              Schema.decodeEffect(Schema.UnknownFromJsonString)
++            )
++          )
++          yield* runtime.restoreHttp(request.headers[MCP_SESSION_ID_HEADER])
++          return yield* runtime.admitHttp(request, parsed)
++        })
          if (admission._tag === "Rejected") {
++          httpPostTexts.delete(request)
            return admission.response
-@@ -3341,6 +3465,29 @@ const failureResult = (failure: unknown, content: CallToolResult["content"]): Ca
+         }
+         const toResponse = (response: HttpServerResponse.HttpServerResponse) => {
+@@ -3341,6 +3480,29 @@ const failureResult = (failure: unknown, content: CallToolResult["content"]): Ca
  const toolResultContent = (encoded: unknown): CallToolResult["content"] =>
    encoded === undefined ? [] : [{ type: "text", text: JSON.stringify(encoded) }]
  
@@ -3253,7 +3381,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
  const modelOutputContent = (
    parts: ReadonlyArray<AiPrompt.ToolModelOutputPart>,
    protocolVersion: string
-@@ -3397,12 +3544,42 @@ type RegistrationRequirements<SchemaServices, RequestServices> =
+@@ -3397,12 +3559,42 @@ type RegistrationRequirements<SchemaServices, RequestServices> =
    | Exclude<SchemaServices, RequestServices | McpRequestContext>
    | McpRequest.From<"Requires", Exclude<RequestServices, McpRequestContext>>
  
@@ -3297,7 +3425,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
  /**
   * Registers a `Toolkit` with the `McpServer`.
   *
-@@ -3428,6 +3605,15 @@ type ToolkitOptions<Tools extends Record<string, Tool.Any>, Names extends keyof
+@@ -3428,6 +3620,15 @@ type ToolkitOptions<Tools extends Record<string, Tool.Any>, Names extends keyof
   * omit `structuredContent`. Failures bypass both. Use only block types
   * supported by the negotiated protocol revision in a `content` mapper.
   *
@@ -3313,7 +3441,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
   * **Example** (Registering an image tool)
   *
   * ```ts
-@@ -3446,15 +3632,20 @@ type ToolkitOptions<Tools extends Record<string, Tool.Any>, Names extends keyof
+@@ -3446,15 +3647,20 @@ type ToolkitOptions<Tools extends Record<string, Tool.Any>, Names extends keyof
   * @category handlers
   * @since 4.0.0
   */
@@ -3339,7 +3467,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
  ) {
    const registry = yield* McpServer
    const built = yield* (toolkit as any as Effect.Effect<
-@@ -3502,6 +3693,7 @@ export const registerToolkit: <Tools extends Record<string, Tool.Any>, Names ext
+@@ -3502,6 +3708,7 @@ export const registerToolkit: <Tools extends Record<string, Tool.Any>, Names ext
      }
      const annotations = tool.annotations
      const toolMeta = Context.getOrUndefined(annotations, Tool.Meta)
@@ -3347,7 +3475,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
      const isDeclaredFailure = Schema.is(tool.failureSchema)
      // MCP content is JSON. Failures raised in "error" mode skip the Toolkit's encoding, so they use the JSON codec here.
      const encodeFailureJson = Schema.encodeUnknownEffect(Schema.toCodecJson(tool.failureSchema)) as (
-@@ -3555,6 +3747,10 @@ export const registerToolkit: <Tools extends Record<string, Tool.Any>, Names ext
+@@ -3555,6 +3762,10 @@ export const registerToolkit: <Tools extends Record<string, Tool.Any>, Names ext
      }
      const content = options?.content
      const mapper = content && Object.hasOwn(content, tool.name) ? content[tool.name as Names] : undefined
@@ -3358,7 +3486,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
      const absentResult = isAbsentAst(SchemaAST.toEncoded(tool.successSchema.ast))
      const successJsonSchema = mapper || absentResult ? undefined : toolJsonSchema(tool.successSchema, false)
      const textResult = successJsonSchema?.type === "string"
-@@ -3603,6 +3799,7 @@ export const registerToolkit: <Tools extends Record<string, Tool.Any>, Names ext
+@@ -3603,6 +3814,7 @@ export const registerToolkit: <Tools extends Record<string, Tool.Any>, Names ext
      registrations.push({
        tool: mcpTool,
        annotations,
@@ -3366,7 +3494,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
        handle(payload) {
          return built.handle(tool.name as keyof Tools, payload ?? {}, undefined, decodeOptions).pipe(
            Stream.unwrap,
-@@ -3615,6 +3812,10 @@ export const registerToolkit: <Tools extends Record<string, Tool.Any>, Names ext
+@@ -3615,6 +3827,10 @@ export const registerToolkit: <Tools extends Record<string, Tool.Any>, Names ext
            > => {
              // The Toolkit encodes successes and "return"-mode failures with their JSON codec.
              if (!result.isFailure) {
@@ -3377,7 +3505,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
                if (mapper) {
                  return Effect.sync(() =>
                    new CallToolResult({
-@@ -3768,6 +3969,15 @@ const toolJsonSchema = (schema: Schema.Constraint, strict: boolean): JsonSchema.
+@@ -3768,6 +3984,15 @@ const toolJsonSchema = (schema: Schema.Constraint, strict: boolean): JsonSchema.
   * omit `structuredContent`. Failures bypass both. Use only block types
   * supported by the negotiated protocol revision in a `content` mapper.
   *
@@ -3393,7 +3521,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
   * **Example** (Providing an image tool as a layer)
   *
   * ```ts
-@@ -3786,10 +3996,15 @@ const toolJsonSchema = (schema: Schema.Constraint, strict: boolean): JsonSchema.
+@@ -3786,10 +4011,15 @@ const toolJsonSchema = (schema: Schema.Constraint, strict: boolean): JsonSchema.
   * @category layers
   * @since 4.0.0
   */
@@ -3412,7 +3540,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
  
  /**
   * Request-level requirements of a tool source: services read by `list` and
-@@ -3831,6 +4046,82 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
+@@ -3831,6 +4061,82 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
    readonly owns?: ((name: string) => boolean) | undefined
  }
  
@@ -3495,7 +3623,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
  /**
   * Registers a per-request tool source with the `McpServer`.
   *
-@@ -3840,9 +4131,12 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
+@@ -3840,9 +4146,12 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
   * hidden). Each listed tool appears only from the first source whose `owns`
   * accepts its name, matching `tools/call` routing without a prior list.
   *
@@ -3511,7 +3639,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
   * at call time, argument and `2026-07-28` parameter-header validation are
   * skipped; the source validates its own inputs.
   *
-@@ -3853,18 +4147,26 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
+@@ -3853,18 +4162,26 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
   * @since 4.2.0
   */
  export const registerToolSource = <RList = never, RCall = never>(
@@ -3545,7 +3673,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
    })
  
  /**
-@@ -3884,9 +4186,74 @@ export const registerToolSource = <RList = never, RCall = never>(
+@@ -3884,9 +4201,74 @@ export const registerToolSource = <RList = never, RCall = never>(
   * @since 4.2.0
   */
  export const toolSource = <RList = never, RCall = never>(
@@ -3621,7 +3749,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..17337810750a1ae8178536d526aef938
  /**
   * Utility type that validates a completion-handler record against the allowed
   * parameter keys.
-@@ -4590,6 +4957,92 @@ export const skill: {
+@@ -4590,6 +4972,92 @@ export const skill: {
  } = (skillOrOptions: Skill.Skill | SkillOptions, registration?: SkillRegistration) =>
    Layer.effectDiscard(registerSkillFiles(toSkillOptions(skillOrOptions, registration)))
  
@@ -4166,6 +4294,103 @@ index 869129c97443289e99f6f255caf2e5a1e1c84278..e5b2456163f9957b09910691e5527126
 -  return { tools, resources, prompts, completions, skills, registrationPresence }
 +  return { tools, resources, prompts, completions, skills, events, registrationPresence }
  })
+diff --git a/src/ai/internal/mcpProtocol.ts b/src/ai/internal/mcpProtocol.ts
+index 92303da5a575aa71fba418dc1f21ce624a8b28ef..8659ef71b6d6402a30121efdf1ddb45b82834897 100644
+--- a/src/ai/internal/mcpProtocol.ts
++++ b/src/ai/internal/mcpProtocol.ts
+@@ -113,6 +113,20 @@ export const listForClient = <A>(
+     )
+   )
+ 
++/**
++ * Runs the core `tools/list` operation for the legacy client of the current
++ * request. A cursor fails with `InvalidParams` unless a paged tool source takes it.
++ *
++ * @internal
++ */
++export const listToolsForClient = (
++  core: McpCore.McpCore,
++  cursor: string | undefined
++): Effect.Effect<McpCore.ToolPage, ProtocolError, PublicMcpSchema.McpServerClient> =>
++  PublicMcpSchema.McpServerClient.use((request) =>
++    core.tools.list(invocationFromClient(request), cursor).pipe(Effect.mapError(ProtocolError.fromFeature))
++  )
++
+ /**
+  * @internal
+  */
+@@ -166,21 +180,23 @@ export const toolInvocationErrorResult = (error: McpCore.InvalidToolInput | McpC
+ 
+ /**
+  * Projects boolean property schemas to equivalent objects for pre-June adapters.
+- * Their dated tool descriptors require object-valued direct property schemas.
++ * Their dated tool descriptors require object-valued direct property schemas and
++ * keep every other root keyword.
+  *
+  * @internal
+  */
+-export const projectLegacyToolInputSchema = (inputSchema: PublicMcpSchema.ToolJson) => ({
+-  ...inputSchema,
+-  properties: inputSchema.properties === undefined
+-    ? undefined
+-    : Object.fromEntries<Readonly<Record<string, unknown>>>(
+-      Object.entries(inputSchema.properties).map(([name, schema]) => [
++export const projectLegacyToolInputSchema = (inputSchema: PublicMcpSchema.ToolJson) => {
++  const { properties, ...rest } = inputSchema
++  return properties === undefined ? rest : {
++    ...rest,
++    properties: Object.fromEntries<Readonly<Record<string, unknown>>>(
++      Object.entries(properties).map(([name, schema]) => [
+         name,
+         typeof schema === "boolean" ? schema ? {} : { not: {} } : schema
+       ])
+     )
+-})
++  }
++}
+ 
+ /**
+  * Unquotes an exact text mirror when the protocol drops string `structuredContent`.
+@@ -280,6 +296,9 @@ export class ProtocolError extends Data.TaggedError("ProtocolError")<{
+ 
+   static fromFeature(error: unknown): ProtocolError {
+     if (Predicate.hasProperty(error, "_tag")) {
++      if (error._tag === "UnknownCursor") {
++        return unknownCursor
++      }
+       if (error._tag === "PromptNotFound" && Predicate.hasProperty(error, "name") && Predicate.isString(error.name)) {
+         return new ProtocolError({
+           code: PublicMcpSchema.INVALID_PARAMS_ERROR_CODE,
+@@ -512,6 +531,7 @@ export interface HandlerInstallationContext {
+     readonly name: string
+     readonly version: string
+     readonly instructions?: string | undefined
++    readonly requestInstructions?: Effect.Effect<string | undefined> | undefined
+     readonly description?: string | undefined
+     readonly websiteUrl?: string | undefined
+     readonly icons?: ReadonlyArray<PublicMcpSchema.Icon> | undefined
+@@ -523,9 +543,21 @@ export interface HandlerInstallationContext {
+     readonly resources: boolean
+     readonly prompts: boolean
+     readonly skills: boolean
++    readonly events: boolean
+   }>
+ }
+ 
++/**
++ * Computes the instructions of an `initialize` or `server/discover` result in
++ * the current request, falling back to the static instructions.
++ *
++ * @internal
++ */
++export const resolveInstructions = (serverInfo: HandlerInstallationContext["serverInfo"]) =>
++  serverInfo.requestInstructions === undefined
++    ? Effect.succeed(serverInfo.instructions)
++    : Effect.map(serverInfo.requestInstructions, (instructions) => instructions ?? serverInfo.instructions)
++
+ /**
+  * Cache hints normalized to wire values when the server is constructed.
+  *
 diff --git a/src/ai/internal/mcpProtocol/v2024_11_05.ts b/src/ai/internal/mcpProtocol/v2024_11_05.ts
 index 8e9bafae059255d43680842e4b7bd29ec9e31468..bef6b542f0a7c8cc63060a8e8c4027610dca8d18 100644
 --- a/src/ai/internal/mcpProtocol/v2024_11_05.ts
@@ -4340,103 +4565,6 @@ index 71c736d53405692a42e5431bfba2394f42b1ca12..3bdff6fe951b8fdf9e7ed1939cc668ec
      "notifications/cancelled": Effect.fnUntraced(function*(
        _request: typeof McpSchema.CancelledNotification.payloadSchema.Type
      ) {
-diff --git a/src/ai/internal/mcpProtocol.ts b/src/ai/internal/mcpProtocol.ts
-index 92303da5a575aa71fba418dc1f21ce624a8b28ef..8659ef71b6d6402a30121efdf1ddb45b82834897 100644
---- a/src/ai/internal/mcpProtocol.ts
-+++ b/src/ai/internal/mcpProtocol.ts
-@@ -113,6 +113,20 @@ export const listForClient = <A>(
-     )
-   )
- 
-+/**
-+ * Runs the core `tools/list` operation for the legacy client of the current
-+ * request. A cursor fails with `InvalidParams` unless a paged tool source takes it.
-+ *
-+ * @internal
-+ */
-+export const listToolsForClient = (
-+  core: McpCore.McpCore,
-+  cursor: string | undefined
-+): Effect.Effect<McpCore.ToolPage, ProtocolError, PublicMcpSchema.McpServerClient> =>
-+  PublicMcpSchema.McpServerClient.use((request) =>
-+    core.tools.list(invocationFromClient(request), cursor).pipe(Effect.mapError(ProtocolError.fromFeature))
-+  )
-+
- /**
-  * @internal
-  */
-@@ -166,21 +180,23 @@ export const toolInvocationErrorResult = (error: McpCore.InvalidToolInput | McpC
- 
- /**
-  * Projects boolean property schemas to equivalent objects for pre-June adapters.
-- * Their dated tool descriptors require object-valued direct property schemas.
-+ * Their dated tool descriptors require object-valued direct property schemas and
-+ * keep every other root keyword.
-  *
-  * @internal
-  */
--export const projectLegacyToolInputSchema = (inputSchema: PublicMcpSchema.ToolJson) => ({
--  ...inputSchema,
--  properties: inputSchema.properties === undefined
--    ? undefined
--    : Object.fromEntries<Readonly<Record<string, unknown>>>(
--      Object.entries(inputSchema.properties).map(([name, schema]) => [
-+export const projectLegacyToolInputSchema = (inputSchema: PublicMcpSchema.ToolJson) => {
-+  const { properties, ...rest } = inputSchema
-+  return properties === undefined ? rest : {
-+    ...rest,
-+    properties: Object.fromEntries<Readonly<Record<string, unknown>>>(
-+      Object.entries(properties).map(([name, schema]) => [
-         name,
-         typeof schema === "boolean" ? schema ? {} : { not: {} } : schema
-       ])
-     )
--})
-+  }
-+}
- 
- /**
-  * Unquotes an exact text mirror when the protocol drops string `structuredContent`.
-@@ -280,6 +296,9 @@ export class ProtocolError extends Data.TaggedError("ProtocolError")<{
- 
-   static fromFeature(error: unknown): ProtocolError {
-     if (Predicate.hasProperty(error, "_tag")) {
-+      if (error._tag === "UnknownCursor") {
-+        return unknownCursor
-+      }
-       if (error._tag === "PromptNotFound" && Predicate.hasProperty(error, "name") && Predicate.isString(error.name)) {
-         return new ProtocolError({
-           code: PublicMcpSchema.INVALID_PARAMS_ERROR_CODE,
-@@ -512,6 +531,7 @@ export interface HandlerInstallationContext {
-     readonly name: string
-     readonly version: string
-     readonly instructions?: string | undefined
-+    readonly requestInstructions?: Effect.Effect<string | undefined> | undefined
-     readonly description?: string | undefined
-     readonly websiteUrl?: string | undefined
-     readonly icons?: ReadonlyArray<PublicMcpSchema.Icon> | undefined
-@@ -523,9 +543,21 @@ export interface HandlerInstallationContext {
-     readonly resources: boolean
-     readonly prompts: boolean
-     readonly skills: boolean
-+    readonly events: boolean
-   }>
- }
- 
-+/**
-+ * Computes the instructions of an `initialize` or `server/discover` result in
-+ * the current request, falling back to the static instructions.
-+ *
-+ * @internal
-+ */
-+export const resolveInstructions = (serverInfo: HandlerInstallationContext["serverInfo"]) =>
-+  serverInfo.requestInstructions === undefined
-+    ? Effect.succeed(serverInfo.instructions)
-+    : Effect.map(serverInfo.requestInstructions, (instructions) => instructions ?? serverInfo.instructions)
-+
- /**
-  * Cache hints normalized to wire values when the server is constructed.
-  *
 diff --git a/src/ai/internal/mcpRuntime.ts b/src/ai/internal/mcpRuntime.ts
 index 434cd1281826a0dd87eee0b8ec4b214281d9265f..c28fe43928c7238948130903704eda16cfb14141 100644
 --- a/src/ai/internal/mcpRuntime.ts
@@ -5113,3 +5241,40 @@ index d044bf258a7ac0ddd2cd507de506aef319278478..8edba708ea2b3f051ad86f7437f32718
  }
  
  type ResponseByMode<
+diff --git a/src/rpc/RpcServer.ts b/src/rpc/RpcServer.ts
+index 6f409f72465b2b8be9d512c0b654c38efc4c0990..832e7c875c17da522c4dfd9a15156c227cbe435c 100644
+--- a/src/rpc/RpcServer.ts
++++ b/src/rpc/RpcServer.ts
+@@ -1344,6 +1344,8 @@ export const layerProtocolWebsocket = (options: {
+ export const makeProtocolWithHttpEffect: (
+   options?: {
+     readonly streamBufferSize?: number | "unbounded" | undefined
++    /** Reads a request's text in place of `request.text`. */
++    readonly readText?: ((request: HttpServerRequest.HttpServerRequest) => Effect.Effect<string, unknown>) | undefined
+   } | undefined
+ ) => Effect.Effect<
+   {
+@@ -1388,8 +1390,10 @@ export const makeProtocolWithHttpEffect: (
+     const request = Context.getUnsafe(fiber.context, HttpServerRequest.HttpServerRequest)
+     const scope = Context.getUnsafe(fiber.context, Scope.Scope)
+     const requestHeaders = Object.entries(request.headers)
+-    const data = yield* Effect.orDie<string | Uint8Array, any, never>(
+-      isBinary ? Effect.map(request.arrayBuffer, (buf) => new Uint8Array(buf)) : request.text
++    let data: string | Uint8Array | undefined = yield* Effect.orDie<string | Uint8Array, any, never>(
++      isBinary
++        ? Effect.map(request.arrayBuffer, (buf) => new Uint8Array(buf))
++        : options.readText?.(request) ?? request.text
+     )
+     const id = clientId++
+     const queue = yield* Queue.make<Uint8Array | FromServerEncoded, Cause.Done>({
+@@ -1445,7 +1449,9 @@ export const makeProtocolWithHttpEffect: (
+     const dispatch = Effect.gen(function*() {
+       // @effect-diagnostics-next-line tryCatchInEffectGen:off
+       try {
+-        const decoded = parser.decode(data) as ReadonlyArray<FromClientEncoded>
++        const decoded = parser.decode(data!) as ReadonlyArray<FromClientEncoded>
++        // A request can run for minutes, so its undecoded body is released here.
++        data = undefined
+         for (let i = 0; i < decoded.length; i++) {
+           const message = decoded[i]
+           if (message._tag === "Request") {

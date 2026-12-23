@@ -4,28 +4,10 @@ import {
   callerSpanAttributes,
   mcpAccessRefusal,
 } from "@executor-js/hosted-server";
-import { Effect, Option, Schema } from "effect";
+import { Effect } from "effect";
 import { McpSchema } from "effect/ai";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { McpRequestBody } from "./mcp-forward.ts";
-import { mcpRequestAttributes } from "./mcp-request-method.ts";
-
-const rootsChanged = Schema.is(
-  Schema.Struct({
-    jsonrpc: Schema.Literal("2.0"),
-    method: Schema.Literal("notifications/roots/list_changed"),
-    id: Schema.optional(Schema.Never),
-    params: Schema.optional(
-      Schema.Struct({
-        _meta: Schema.optional(
-          Schema.Struct({
-            "io.modelcontextprotocol/protocolVersion": Schema.optional(Schema.Never),
-          }),
-        ),
-      }),
-    ),
-  }),
-);
 
 const mediaTypes = (header: string | undefined) =>
   (header ?? "")
@@ -55,7 +37,7 @@ export const missingRootsSession = (
       version === "2025-11-25" ||
       version === "2025-06-18" ||
       version === "2025-03-26") &&
-    Option.exists(body.message, rootsChanged)
+    body.rootsChanged
   );
 };
 
@@ -78,7 +60,7 @@ export const authenticatedSessionlessMcp = <E, R>(
 
       yield* Effect.annotateCurrentSpan({
         ...callerSpanAttributes(access.access.organization, access.userId),
-        ...mcpRequestAttributes(body.message),
+        ...body.attributes,
         "executor.mcp.refused": "missing-session",
       });
       return HttpServerResponse.jsonUnsafe(
