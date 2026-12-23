@@ -1,9 +1,10 @@
-import { Clock, Cron, Effect, Option, Result, Schema, SchemaAST } from "effect";
+import { Clock, Cron, DateTime, Effect, Option, Result, Schema, SchemaAST } from "effect";
 import type { HostCrypto } from "./host-crypto.ts";
 import { ScheduleTiming } from "apps/contracts";
 import { CurrentActor, type Executor, type ResourceLifecycle } from "../contracts/executor.ts";
 import { AccountRequired } from "../contracts/apps.ts";
 import {
+  Cursor,
   CredentialsError,
   StorageError,
   RequestInvalid,
@@ -17,12 +18,14 @@ import {
   ScheduleInputs,
   ScheduleSettings,
   ScheduleId,
+  scheduledRunPageDefault,
   ScheduledRun,
   ScheduledRunId,
   StoredScheduledRun,
   ScheduleNotFound,
   ScheduleConflict,
   ScheduleInvalid,
+  type ListedScheduledRun,
 } from "../contracts/schedules.ts";
 import { CallFailureSources, InvocationRun, type CallFailureSource } from "../contracts/runtime.ts";
 import { ScheduleObservation } from "../contracts/scheduler.ts";
@@ -54,6 +57,21 @@ const observedSources = () => {
     },
     source: (error: unknown) => observed ?? failureSource(error),
   };
+};
+const RunPosition = Schema.Struct({
+  startedAt: Schema.DateTimeUtcFromString,
+  id: ScheduledRunId,
+});
+const cursorAt = (run: ScheduledRun) => Cursor.make(`${run.startedAt.toISOString()}~${run.id}`);
+const runPosition = (cursor: Cursor) => {
+  const split = cursor.indexOf("~");
+  return Schema.decodeUnknownEffect(RunPosition)({
+    startedAt: cursor.slice(0, Math.max(split, 0)),
+    id: cursor.slice(split + 1),
+  }).pipe(
+    Effect.map(({ startedAt, id }) => ({ startedAt: DateTime.toDateUtc(startedAt), id })),
+    Effect.mapError(() => new RequestInvalid({ part: "query" })),
+  );
 };
 const sameTiming = Schema.toEquivalence(ScheduleTiming);
 const nextOccurrence = (timing: ScheduleTiming, after: Date) =>
@@ -611,17 +629,44 @@ export const makeSchedules = (
         );
       }),
     runs: (input: typeof ScheduleInputs.runs.Type = {}) =>
-      query(() =>
-        db.findMany("scheduledRuns", {
-          where: (b) =>
-            b.and(
-              input.owner === undefined ? true : b("owner", "=", input.owner),
-              input.app === undefined ? true : b("app", "=", input.app),
-              input.pending === true ? b("status", "=", "awaiting-approval") : true,
-            ),
-          orderBy: ["startedAt", "desc"],
-        }),
-      ).pipe(Effect.flatMap((rows) => parse(Schema.Array(ScheduledRun), rows))),
+      Effect.gen(function* () {
+        const { owner, app, apps, cursor } = input;
+        const pending = input.pending === true;
+        if (pending && (input.limit !== undefined || cursor !== undefined))
+          return yield* new RequestInvalid({ part: "query" });
+        const after = cursor === undefined ? undefined : yield* runPosition(cursor);
+        if (apps?.length === 0) return [];
+        const limit = input.limit ?? scheduledRunPageDefault;
+        const rows = yield* query(() =>
+          db.findMany("scheduledRuns", {
+            where: (b) =>
+              b.and(
+                owner === undefined ? true : b("owner", "=", owner),
+                app === undefined ? true : b("app", "=", app),
+                apps === undefined ? true : b("app", "in", [...apps]),
+                pending ? b("status", "=", "awaiting-approval") : true,
+                after === undefined
+                  ? true
+                  : b.and(
+                      b("startedAt", "<=", after.startedAt),
+                      b.or(b("startedAt", "<", after.startedAt), b("id", "<", after.id)),
+                    ),
+              ),
+            orderBy: [
+              ["startedAt", "desc"],
+              ["id", "desc"],
+            ],
+            ...(pending ? {} : { limit: limit + 1 }),
+          }),
+        );
+        const runs = yield* parse(Schema.Array(ScheduledRun), rows);
+        if (pending || runs.length <= limit) return runs;
+        return runs
+          .slice(0, limit)
+          .map((run, index): ListedScheduledRun =>
+            index === limit - 1 ? { ...run, older: cursorAt(run) } : run,
+          );
+      }),
     approval: getApproval,
     answer: (input: typeof ScheduleInputs.answer.Type) =>
       Effect.gen(function* () {

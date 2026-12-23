@@ -518,6 +518,25 @@ export const invariants = {
       "fumadb-effect/pglite",
     ],
   },
+  "scheduled-run-pages-make-the-whole-history": {
+    file: "packages/sdk/test/scheduled-run-pages.test.ts",
+    rule: "Scheduled runs are listed newest first, one page at a time. Following `older` from page to page lists every run of the owner and apps asked for exactly once, and nothing of another owner or app. Only the last run of a page with more after it has `older`. Runs waiting for approval are listed in full. A cursor Executor did not issue, or a page size or cursor on that full list, is refused.",
+    whyNoSurface:
+      "Runs that started at the same moment, and histories longer than a page across several apps and owners, take many real schedule runs to make. The test stores the runs.",
+    imports: [
+      "../src/contracts/schedules.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/create.ts",
+      "../src/implementation/database.ts",
+      "../src/implementation/markdown.ts",
+      "../src/implementation/memory-blobs.ts",
+      "../src/implementation/promise.ts",
+      "../src/implementation/runtime.ts",
+      "../src/implementation/storage.ts",
+      "../src/testing.ts",
+      "fumadb-effect/pglite",
+    ],
+  },
   "webhook-source-reads-only-live-subscriptions": {
     file: "packages/sdk/test/managed-webhooks.test.ts",
     rule: "Reconciling one account's webhook source reads only the subscriptions Executor set up for that app and account whose status is not stopped, in id order, whatever other subscriptions the app keeps.",

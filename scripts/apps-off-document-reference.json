@@ -63,7 +63,7 @@
         "post /dashboard/api/apps/{app}/schedules/{name}/run",
         "get /dashboard/api/scheduled-runs"
       ],
-      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base Schedule names, copy IDs and run IDs now exclude NUL.",
+      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base Schedule names, copy IDs and run IDs now exclude NUL. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so.",
       "fields": [
         {
           "name": "check on a completed connection's state",
@@ -182,7 +182,7 @@
         "post /api/organizations/{organization}/apps/{app}/data/mutate",
         "post /api/organizations/{organization}/apps/{app}/data/subscribe"
       ],
-      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys.",
+      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so.",
       "fields": [
         {
           "name": "check on a completed connection's state",
@@ -308,7 +308,7 @@
         "post /api/organizations/{organization}/apps/{app}/data/mutate",
         "post /api/organizations/{organization}/apps/{app}/data/subscribe"
       ],
-      "operationsWhy": "Each operation names one of the schemas above in its responses or the optional hostDeployment field (part 1). Descriptions are unchanged. Deleting a missing or removed app now declares 404 AppNotFound, as reading that app already does. Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys.",
+      "operationsWhy": "Each operation names one of the schemas above in its responses or the optional hostDeployment field (part 1). Descriptions are unchanged. Deleting a missing or removed app now declares 404 AppNotFound, as reading that app already does. Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so.",
       "fields": [
         {
           "name": "check on a completed connection's state",
@@ -1092,7 +1092,7 @@
         "get /dashboard/api/apps/{app}/schedules/definitions": "9e64a9f234c375bf9823009eda49147ba3bfd529ea60ebd8619acc0b5de1d2c8",
         "patch /dashboard/api/apps/{app}/schedules/{name}": "db61dbe6d8de1115a4170e033a86d00c914b24568f35dbdcc61584b458555d1c",
         "post /dashboard/api/apps/{app}/schedules/{name}/run": "0adffd70ff50f0e64880eea9b3300bd3e2610a4dd4691fb61b183b3bc9038730",
-        "get /dashboard/api/scheduled-runs": "c29e4931523b91aa0e9b3f13a8700ed39031cc88de0123ee4cc62ac910b774e3",
+        "get /dashboard/api/scheduled-runs": "b25321bf1d9f74c7945499c52d0fc624e571567cd43945a5938f12a5d0267c50",
         "get /v1/tools": "109269acf2045bc7709ff864ef685fab843b88341f2866abf4004249f7db1fcc",
         "get /v1/account-connections/{connection}": "b95a234bd6a13872d063f10032e4d87f86e95798b8a151770accfe09a0ad9b50",
         "post /v1/account-connections/{connection}/cancel": "8bf0916f0660889a1bbeb1a9dbc983967ad64de7c017ac658c9d94e37730c308",
@@ -1265,7 +1265,7 @@
         "delete /api/organizations/{organization}/apps/{app}/schedules/{name}/copies/{copy}": "ad486d2a3b2c920298cda8c7c4e2b08646f6ccc5ea86c92d2abe86d02753e335",
         "patch /api/organizations/{organization}/apps/{app}/schedules/{name}/copies/{copy}": "ac1488edc37b8d75ad1d640fb42f6f5217ca316fa03449ad65f5cb9fffd18f1b",
         "post /api/organizations/{organization}/apps/{app}/schedules/{name}/copies/{copy}/run": "50331a6babeec6ab5dcda359cf7789db76d9c6ce1ccd627c3932db8b7ecb349f",
-        "get /api/organizations/{organization}/scheduled-runs": "c67a7cc82f08a5b152568d57c28f91c1e507aa52d3f9a6ce149230bd04018b77",
+        "get /api/organizations/{organization}/scheduled-runs": "3fbe759adfeabd98c161a630c2a81e4d82d6d5b48b1bcfb7b73488e304ff27fe",
         "get /api/organizations/{organization}/scheduled-runs/{run}/approval": "1a0bfa410e03522f764aeee66a681971cb5a0e44f9676a45d078a0b9d4e1aff0",
         "post /api/organizations/{organization}/scheduled-runs/{run}/approval": "457163a4f17e6cd419f08195fd9343494a0808d31467734c6a6dc738b9e686d0",
         "get /api/organizations/{organization}/accounts/{account}": "9aea539689a8d7125f17ba488e80f685b932b91007652293c0f9c6904128aafe",
@@ -1540,7 +1540,7 @@
         "delete /api/organizations/{organization}/apps/{app}/schedules/{name}/copies/{copy}": "ad486d2a3b2c920298cda8c7c4e2b08646f6ccc5ea86c92d2abe86d02753e335",
         "patch /api/organizations/{organization}/apps/{app}/schedules/{name}/copies/{copy}": "ac1488edc37b8d75ad1d640fb42f6f5217ca316fa03449ad65f5cb9fffd18f1b",
         "post /api/organizations/{organization}/apps/{app}/schedules/{name}/copies/{copy}/run": "50331a6babeec6ab5dcda359cf7789db76d9c6ce1ccd627c3932db8b7ecb349f",
-        "get /api/organizations/{organization}/scheduled-runs": "c67a7cc82f08a5b152568d57c28f91c1e507aa52d3f9a6ce149230bd04018b77",
+        "get /api/organizations/{organization}/scheduled-runs": "3fbe759adfeabd98c161a630c2a81e4d82d6d5b48b1bcfb7b73488e304ff27fe",
         "get /api/organizations/{organization}/scheduled-runs/{run}/approval": "1a0bfa410e03522f764aeee66a681971cb5a0e44f9676a45d078a0b9d4e1aff0",
         "post /api/organizations/{organization}/scheduled-runs/{run}/approval": "457163a4f17e6cd419f08195fd9343494a0808d31467734c6a6dc738b9e686d0",
         "get /api/organizations/{organization}/accounts/{account}": "9aea539689a8d7125f17ba488e80f685b932b91007652293c0f9c6904128aafe",

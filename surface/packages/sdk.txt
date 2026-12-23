@@ -2407,8 +2407,11 @@
 @executor-js/sdk  Executor.schedules.runNow{1}.copy: string & Brand<"ScheduleId">
 @executor-js/sdk  Executor.schedules.runNow{1}.name: string
 @executor-js/sdk  Executor.schedules.runNow{1}.owner?: string & Brand<"OwnerId"> | undefined
-@executor-js/sdk  Executor.schedules.runs: (...args: [undefined | {1}?]) => Promise<ReadonlyArray<ScheduledRun>>
+@executor-js/sdk  Executor.schedules.runs: (...args: [undefined | {1}?]) => Promise<ReadonlyArray<ListedScheduledRun>>
 @executor-js/sdk  Executor.schedules.runs{1}.app?: string & Brand<"app"> | undefined
+@executor-js/sdk  Executor.schedules.runs{1}.apps?: ReadonlyArray<string & Brand<"app">> | undefined
+@executor-js/sdk  Executor.schedules.runs{1}.cursor?: string & Brand<"Cursor"> | undefined
+@executor-js/sdk  Executor.schedules.runs{1}.limit?: number | undefined
 @executor-js/sdk  Executor.schedules.runs{1}.owner?: string & Brand<"OwnerId"> | undefined
 @executor-js/sdk  Executor.schedules.runs{1}.pending?: undefined | boolean
 @executor-js/sdk  Executor.schedules.update: (...args: [{1}]) => Promise<ScheduleSettings>
@@ -3213,7 +3216,13 @@
 @executor-js/sdk  ExecutorApi  type{1}|"schedules"{1}|"remove"{1}.owner: optional<brand<NonEmptyString, "OwnerId">>
 @executor-js/sdk  ExecutorApi  type{1}|"schedules"{1}|"runNow": HttpApiEndpoint<"runNow", "POST", "/v1/apps/:app/schedules/:name/copies/:copy/run", toCodecStringTree<Struct<typeof copyParams>>, never, toCodecJson<Struct<{1}>>, never, toCodecJson<typeof ScheduleSettings>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof RequestInvalid | typeof ScheduleConflict | typeof ScheduleInvalid | typeof ScheduleNotFound | typeof StorageError | typeof VersionNotFound>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  type{1}|"schedules"{1}|"runNow"{1}.owner: optional<brand<NonEmptyString, "OwnerId">>
-@executor-js/sdk  ExecutorApi  type{1}|"schedules"{1}|"runs": HttpApiEndpoint<"runs", "GET", "/v1/scheduled-runs", never, toCodecStringTree<typeof ScheduleInputs.runs>, never, never, toCodecJson<$Array<typeof ScheduledRun>>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof RequestInvalid | typeof ScheduleConflict | typeof ScheduleInvalid | typeof ScheduleNotFound | typeof StorageError | typeof VersionNotFound>, RequestRejection, never>
+@executor-js/sdk  ExecutorApi  type{1}|"schedules"{1}|"runs": HttpApiEndpoint<"runs", "GET", "/v1/scheduled-runs", never, toCodecStringTree<Struct<{1}>>, never, never, toCodecJson<$Array<typeof ListedScheduledRun>>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof RequestInvalid | typeof ScheduleConflict | typeof ScheduleInvalid | typeof ScheduleNotFound | typeof StorageError | typeof VersionNotFound>, RequestRejection, never>
+@executor-js/sdk  ExecutorApi  type{1}|"schedules"{1}|"runs"{1}.app: optional<brand<String, "app">>
+@executor-js/sdk  ExecutorApi  type{1}|"schedules"{1}|"runs"{1}.apps: optional<fromJsonString<$Array<brand<String, "app">>>>
+@executor-js/sdk  ExecutorApi  type{1}|"schedules"{1}|"runs"{1}.cursor: optional<brand<NonEmptyString, "Cursor">>
+@executor-js/sdk  ExecutorApi  type{1}|"schedules"{1}|"runs"{1}.limit: optional<NumberFromString>
+@executor-js/sdk  ExecutorApi  type{1}|"schedules"{1}|"runs"{1}.owner: optional<brand<NonEmptyString, "OwnerId">>
+@executor-js/sdk  ExecutorApi  type{1}|"schedules"{1}|"runs"{1}.pending: optional<Boolean>
 @executor-js/sdk  ExecutorApi  type{1}|"schedules"{1}|"update": HttpApiEndpoint<"update", "PATCH", "/v1/apps/:app/schedules/:name/copies/:copy", toCodecStringTree<Struct<typeof copyParams>>, never, toCodecJson<Struct<{1}>>, never, toCodecJson<typeof ScheduleSettings>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof RequestInvalid | typeof ScheduleConflict | typeof ScheduleInvalid | typeof ScheduleNotFound | typeof StorageError | typeof VersionNotFound>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  type{1}|"schedules"{1}|"update"{1}.approvalMode: optional<Literals<readonly ["automatic", "browser"]>>
 @executor-js/sdk  ExecutorApi  type{1}|"schedules"{1}|"update"{1}.enabled: Boolean
@@ -3615,7 +3624,8 @@
 @executor-js/sdk  ExecutorApi  value{1}|"schedules"{1}|"remove"{1}.owner: optional<brand<NonEmptyString, "OwnerId">>
 @executor-js/sdk  ExecutorApi  value{1}|"schedules"{1}|"runNow": HttpApiEndpoint<"runNow", "POST", "/v1/apps/:app/schedules/:name/copies/:copy/run", toCodecStringTree<Struct<typeof copyParams>>, never, toCodecJson<Struct<{1}>>, never, toCodecJson<typeof ScheduleSettings>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof RequestInvalid | typeof ScheduleConflict | typeof ScheduleInvalid | typeof ScheduleNotFound | typeof StorageError | typeof VersionNotFound>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  value{1}|"schedules"{1}|"runNow"{1}.owner: optional<brand<NonEmptyString, "OwnerId">>
-@executor-js/sdk  ExecutorApi  value{1}|"schedules"{1}|"runs": HttpApiEndpoint<"runs", "GET", "/v1/scheduled-runs", never, toCodecStringTree<typeof ScheduleInputs.runs>, never, never, toCodecJson<$Array<typeof ScheduledRun>>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof RequestInvalid | typeof ScheduleConflict | typeof ScheduleInvalid | typeof ScheduleNotFound | typeof StorageError | typeof VersionNotFound>, RequestRejection, never>
+@executor-js/sdk  ExecutorApi  value{1}|"schedules"{1}|"runs": HttpApiEndpoint<"runs", "GET", "/v1/scheduled-runs", never, toCodecStringTree<Struct<{1}>>, never, never, toCodecJson<$Array<typeof ListedScheduledRun>>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof RequestInvalid | typeof ScheduleConflict | typeof ScheduleInvalid | typeof ScheduleNotFound | typeof StorageError | typeof VersionNotFound>, RequestRejection, never>
+@executor-js/sdk  ExecutorApi  value{1}|"schedules"{1}|"runs"{1}: same shape as ExecutorApi  type{1}|"schedules"{1}|"runs"{1}
 @executor-js/sdk  ExecutorApi  value{1}|"schedules"{1}|"update": HttpApiEndpoint<"update", "PATCH", "/v1/apps/:app/schedules/:name/copies/:copy", toCodecStringTree<Struct<typeof copyParams>>, never, toCodecJson<Struct<{1}>>, never, toCodecJson<typeof ScheduleSettings>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof RequestInvalid | typeof ScheduleConflict | typeof ScheduleInvalid | typeof ScheduleNotFound | typeof StorageError | typeof VersionNotFound>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  value{1}|"schedules"{1}|"update"{1}.approvalMode: optional<Literals<readonly ["automatic", "browser"]>>
 @executor-js/sdk  ExecutorApi  value{1}|"schedules"{1}|"update"{1}.enabled: Boolean
@@ -4134,10 +4144,8 @@
 @executor-js/sdk  FlatExecutor.schedules.remove{1}.owner: optional<brand<NonEmptyString, "OwnerId">>
 @executor-js/sdk  FlatExecutor.schedules.runNow: (input: Input<HttpApiEndpoint<"runNow", "POST", "/v1/apps/:app/schedules/:name/copies/:copy/run", toCodecStringTree<Struct<typeof copyParams>>, never, toCodecJson<Struct<{1}>>, never, toCodecJson<typeof ScheduleSettings>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof RequestInvalid | typeof ScheduleConflict | typeof ScheduleInvalid | typeof ScheduleNotFound | typeof StorageError | typeof VersionNotFound>, RequestRejection, never>>) => Effect<ScheduleSettings, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | RequestInvalid | ScheduleConflict | ScheduleInvalid | ScheduleNotFound | StorageError | VersionNotFound, never>
 @executor-js/sdk  FlatExecutor.schedules.runNow{1}.owner: optional<brand<NonEmptyString, "OwnerId">>
-@executor-js/sdk  FlatExecutor.schedules.runs: (input?: undefined | {1}) => Effect<ReadonlyArray<ScheduledRun>, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | RequestInvalid | ScheduleConflict | ScheduleInvalid | ScheduleNotFound | StorageError | VersionNotFound, never>
-@executor-js/sdk  FlatExecutor.schedules.runs{1}.app?: string & Brand<"app"> | undefined
-@executor-js/sdk  FlatExecutor.schedules.runs{1}.owner?: string & Brand<"OwnerId"> | undefined
-@executor-js/sdk  FlatExecutor.schedules.runs{1}.pending?: undefined | boolean
+@executor-js/sdk  FlatExecutor.schedules.runs: (input?: undefined | {1}) => Effect<ReadonlyArray<ListedScheduledRun>, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | RequestInvalid | ScheduleConflict | ScheduleInvalid | ScheduleNotFound | StorageError | VersionNotFound, never>
+@executor-js/sdk  FlatExecutor.schedules.runs{1}: same shape as Executor.schedules.runs{1}
 @executor-js/sdk  FlatExecutor.schedules.update: (input: Input<HttpApiEndpoint<"update", "PATCH", "/v1/apps/:app/schedules/:name/copies/:copy", toCodecStringTree<Struct<typeof copyParams>>, never, toCodecJson<Struct<{1}>>, never, toCodecJson<typeof ScheduleSettings>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof RequestInvalid | typeof ScheduleConflict | typeof ScheduleInvalid | typeof ScheduleNotFound | typeof StorageError | typeof VersionNotFound>, RequestRejection, never>>) => Effect<ScheduleSettings, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | RequestInvalid | ScheduleConflict | ScheduleInvalid | ScheduleNotFound | StorageError | VersionNotFound, never>
 @executor-js/sdk  FlatExecutor.schedules.update{1}.approvalMode: optional<Literals<readonly ["automatic", "browser"]>>
 @executor-js/sdk  FlatExecutor.schedules.update{1}.enabled: Boolean
@@ -4633,6 +4641,22 @@
 @executor-js/sdk  ListWorkflowRuns  value{1}.key: optional<NonEmptyString>
 @executor-js/sdk  ListWorkflowRuns  value{1}.limit: optional<NumberFromString>
 @executor-js/sdk  ListWorkflowRuns  value{1}.workflow: optional<NonEmptyString>
+@executor-js/sdk  ListedScheduledRun  const, type
+@executor-js/sdk  ListedScheduledRun  type: (typeof ListedScheduledRun)["Type"]
+@executor-js/sdk  ListedScheduledRun  value: Struct<{1}>
+@executor-js/sdk  ListedScheduledRun  value{1}.app: brand<String, "app">
+@executor-js/sdk  ListedScheduledRun  value{1}.expiresAt: NullOr<Date>
+@executor-js/sdk  ListedScheduledRun  value{1}.failure: NullOr<String>
+@executor-js/sdk  ListedScheduledRun  value{1}.finishedAt: NullOr<Date>
+@executor-js/sdk  ListedScheduledRun  value{1}.id: brand<NonEmptyString, "ScheduledRunId">
+@executor-js/sdk  ListedScheduledRun  value{1}.name: String
+@executor-js/sdk  ListedScheduledRun  value{1}.older: optionalKey<brand<NonEmptyString, "Cursor">>
+@executor-js/sdk  ListedScheduledRun  value{1}.owner: brand<NonEmptyString, "OwnerId">
+@executor-js/sdk  ListedScheduledRun  value{1}.requestId: NullOr<brand<String, "apr">>
+@executor-js/sdk  ListedScheduledRun  value{1}.scheduleId: brand<NonEmptyString, "ScheduleId">
+@executor-js/sdk  ListedScheduledRun  value{1}.scheduledAt: Date
+@executor-js/sdk  ListedScheduledRun  value{1}.startedAt: Date
+@executor-js/sdk  ListedScheduledRun  value{1}.status: Literals<readonly ["running", "awaiting-approval", "ready", "succeeded", "failed", "denied", "cancelled", "expired", "interrupted"]>
 @executor-js/sdk  ListingPreviewFile  interface
 @executor-js/sdk  ListingPreviewFile.bytes: Uint8Array<ArrayBufferLike>
 @executor-js/sdk  ListingPreviewFile.path: string
@@ -6926,6 +6950,9 @@
 @executor-js/sdk  ScheduleInputs.runs  declared in packages/sdk/src/contracts/schedules.ts
 @executor-js/sdk  ScheduleInputs.runs  value: Struct<{1}>
 @executor-js/sdk  ScheduleInputs.runs  value{1}.app: optional<brand<String, "app">>
+@executor-js/sdk  ScheduleInputs.runs  value{1}.apps: optional<$Array<brand<String, "app">>>
+@executor-js/sdk  ScheduleInputs.runs  value{1}.cursor: optional<brand<NonEmptyString, "Cursor">>
+@executor-js/sdk  ScheduleInputs.runs  value{1}.limit: optional<NumberFromString>
 @executor-js/sdk  ScheduleInputs.runs  value{1}.owner: optional<brand<NonEmptyString, "OwnerId">>
 @executor-js/sdk  ScheduleInputs.runs  value{1}.pending: optional<Boolean>
 @executor-js/sdk  ScheduleInputs.update  declared in packages/sdk/src/contracts/schedules.ts
@@ -6995,6 +7022,12 @@
 @executor-js/sdk  ScheduledRunId  value: brand<NonEmptyString, "ScheduledRunId">
 @executor-js/sdk  ScheduledRunStatus  const
 @executor-js/sdk  ScheduledRunStatus  value: Literals<readonly ["running", "awaiting-approval", "ready", "succeeded", "failed", "denied", "cancelled", "expired", "interrupted"]>
+@executor-js/sdk  ScheduledRunsQuery  const
+@executor-js/sdk  ScheduledRunsQuery  value: Struct<{1}>
+@executor-js/sdk  ScheduledRunsQuery  value{1}.app: optional<brand<String, "app">>
+@executor-js/sdk  ScheduledRunsQuery  value{1}.cursor: optional<brand<NonEmptyString, "Cursor">>
+@executor-js/sdk  ScheduledRunsQuery  value{1}.limit: optional<NumberFromString>
+@executor-js/sdk  ScheduledRunsQuery  value{1}.pending: optional<Boolean>
 @executor-js/sdk  SchedulesGroup  const
 @executor-js/sdk  SchedulesGroup  value: HttpApiGroup<"schedules", {1}, false>
 @executor-js/sdk  SchedulesGroup  value{1}|"answer": HttpApiEndpoint<"answer", "POST", "/v1/scheduled-runs/:run/approval", toCodecStringTree<Struct<{1}>>, never, toCodecJson<Struct<{2}>>, never, toCodecJson<typeof ScheduledRun>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof RequestInvalid | typeof ScheduleConflict | typeof ScheduleInvalid | typeof ScheduleNotFound | typeof StorageError | typeof VersionNotFound>, never, never>
@@ -7024,7 +7057,8 @@
 @executor-js/sdk  SchedulesGroup  value{1}|"remove"{1}.owner: optional<brand<NonEmptyString, "OwnerId">>
 @executor-js/sdk  SchedulesGroup  value{1}|"runNow": HttpApiEndpoint<"runNow", "POST", "/v1/apps/:app/schedules/:name/copies/:copy/run", toCodecStringTree<Struct<typeof copyParams>>, never, toCodecJson<Struct<{1}>>, never, toCodecJson<typeof ScheduleSettings>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof RequestInvalid | typeof ScheduleConflict | typeof ScheduleInvalid | typeof ScheduleNotFound | typeof StorageError | typeof VersionNotFound>, never, never>
 @executor-js/sdk  SchedulesGroup  value{1}|"runNow"{1}.owner: optional<brand<NonEmptyString, "OwnerId">>
-@executor-js/sdk  SchedulesGroup  value{1}|"runs": HttpApiEndpoint<"runs", "GET", "/v1/scheduled-runs", never, toCodecStringTree<typeof ScheduleInputs.runs>, never, never, toCodecJson<$Array<typeof ScheduledRun>>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof RequestInvalid | typeof ScheduleConflict | typeof ScheduleInvalid | typeof ScheduleNotFound | typeof StorageError | typeof VersionNotFound>, never, never>
+@executor-js/sdk  SchedulesGroup  value{1}|"runs": HttpApiEndpoint<"runs", "GET", "/v1/scheduled-runs", never, toCodecStringTree<Struct<{1}>>, never, never, toCodecJson<$Array<typeof ListedScheduledRun>>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof RequestInvalid | typeof ScheduleConflict | typeof ScheduleInvalid | typeof ScheduleNotFound | typeof StorageError | typeof VersionNotFound>, never, never>
+@executor-js/sdk  SchedulesGroup  value{1}|"runs"{1}: same shape as ExecutorApi  type{1}|"schedules"{1}|"runs"{1}
 @executor-js/sdk  SchedulesGroup  value{1}|"update": HttpApiEndpoint<"update", "PATCH", "/v1/apps/:app/schedules/:name/copies/:copy", toCodecStringTree<Struct<typeof copyParams>>, never, toCodecJson<Struct<{1}>>, never, toCodecJson<typeof ScheduleSettings>, toCodecJson<typeof AccountChoiceUnsupported | typeof AccountNotFound | typeof AccountRequired | typeof AccountSelectionInvalid | typeof AppEvaluationFailed | typeof AppNotDeployed | typeof AppNotFound | typeof AppProviderFailed | typeof CredentialsError | typeof OAuthReconnectRequired | typeof OAuthRenewalFailed | typeof RequestInvalid | typeof ScheduleConflict | typeof ScheduleInvalid | typeof ScheduleNotFound | typeof StorageError | typeof VersionNotFound>, never, never>
 @executor-js/sdk  SchedulesGroup  value{1}|"update"{1}.approvalMode: optional<Literals<readonly ["automatic", "browser"]>>
 @executor-js/sdk  SchedulesGroup  value{1}|"update"{1}.enabled: Boolean
@@ -9102,6 +9136,10 @@
 @executor-js/sdk  scheduleParams  value.app: brand<String, "app">
 @executor-js/sdk  scheduleParams  value.name: NonEmptyString
 @executor-js/sdk  scheduleParams  value: object
+@executor-js/sdk  scheduledRunPageDefault  const
+@executor-js/sdk  scheduledRunPageDefault  value: 200
+@executor-js/sdk  scheduledRunsDescription  const
+@executor-js/sdk  scheduledRunsDescription  value: "List scheduled runs, newest first, 200 at a time unless `limit` says otherwise. When older runs exist, the last run listed has `older`: pass it as `cursor` for the next page. A page whose last run has no `older` ends the history. `pending: true` lists every run waiting for approval and takes neither `limit` nor `cursor`."
 @executor-js/sdk  scopeGeneratedPackage  const
 @executor-js/sdk  scopeGeneratedPackage  signature: (files: SourceFiles, namespace: string, name: string) => Effect<SourceFiles, {1} & ApiError, never>
 @executor-js/sdk  scopeGeneratedPackage{1}._tag: "RegistryError"
