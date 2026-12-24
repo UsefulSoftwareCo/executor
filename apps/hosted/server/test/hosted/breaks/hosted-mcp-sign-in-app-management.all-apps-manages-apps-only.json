@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The identity route accepts an MCP sign-in when it asks for one like the app-management routes do."
+}

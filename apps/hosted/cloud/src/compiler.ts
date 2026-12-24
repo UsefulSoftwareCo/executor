@@ -80,13 +80,16 @@ export default AppCompiler.make(
     const identity = yield* workerIdentity;
     return AppCompiler.of({
       build: () => Effect.succeed(identity),
-      compile: (files, publicPaths, headers) =>
+      compile: (files, publicPaths, headers, lean) =>
         Schema.decodeUnknownEffect(
           Schema.Struct({ files: CodeFiles, publicPaths: Schema.Array(Schema.String) }),
         )({ files, publicPaths }).pipe(
           Effect.mapError(() => new RuntimeBuildFailed({ stage: "source" })),
           Effect.flatMap((input) =>
-            admitted(compileCloudApp(input.files, host, input.publicPaths)),
+            admitted(
+              compileCloudApp(input.files, host, input.publicPaths, lean === true),
+              lean === true,
+            ),
           ),
           Effect.map((value) => ({ ok: true as const, value })),
           Effect.catchTags({

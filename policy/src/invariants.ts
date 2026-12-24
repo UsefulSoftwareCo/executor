@@ -462,6 +462,13 @@ export const invariants = {
       "A surface cannot tell an optional import the build left alone from one it resolved until the app runs it.",
     imports: ["../src/package-imports.ts", "../testing/package-imports.ts"],
   },
+  "sdk-lean-build-uses-less-memory": {
+    file: "packages/sdk/test/lean-build.test.ts",
+    rule: "A lean build compiles an app to exactly the code a normal build gives, without a source map, and its compiler's memory peaks lower: esbuild's Go heap has a soft limit and the map is never made.",
+    whyNoSurface:
+      "Cloud asks for a lean build only after a build ran out of its 128 MB Worker, a limit local workerd does not enforce, and the result is the same app either way.",
+    imports: ["../testing/lean-build.ts"],
+  },
   "sdk-tool-input-copy-is-json": {
     file: "packages/sdk/test/json-copy.test.ts",
     rule: "A tool receives its own copy of its input, equal to writing the input as JSON and reading it back. Values JSON cannot carry are dropped, converted or refused exactly as JSON.stringify does.",
@@ -2627,6 +2634,27 @@ export const invariants = {
     whyNoSurface:
       "Hosts ship prepared vendor sets, and no version prepared today uses # imports; Effect 4.2 does.",
     imports: ["../testing/new-format-build.ts"],
+  },
+  "apps-host-deploy-starts-one-path": {
+    file: "packages/apps-host/test/deploy-routing.test.ts",
+    rule: "Deploying an existing app starts one deploy path: today's when the app has an active version in today's format, and never today's when it has none.",
+    whyNoSurface:
+      "The deploy succeeds either way. Starting today's deploy first only aborts a transaction and records a failed deploy in traces.",
+    imports: ["../testing/deploy-routing.ts"],
+  },
+  "cloud-build-memory-retry-is-lean": {
+    file: "apps/hosted/cloud/test/lean-retry.test.ts",
+    rule: "Cloud compiles an app a second time only when the first build ran out of memory, asks that second build to use less memory, and answers with whatever it gives. No other failure is retried.",
+    whyNoSurface:
+      "Only Cloudflare enforces the compiler Worker's memory limit, so no local surface can make a build run out.",
+    imports: ["../src/implementation/lean-retry.ts"],
+  },
+  "cloud-lean-build-runs-alone": {
+    file: "apps/hosted/cloud/test/lean-retry.test.ts",
+    rule: "A build that must use less memory runs with no other build in its compiler Worker, whichever starts first, so it has the Worker's memory to itself and its limit applies to no other build. Normal builds still run two at a time.",
+    whyNoSurface:
+      "The builds give the same app either way. Only the memory they use together differs, and only Cloudflare limits it.",
+    imports: ["../src/implementation/build-admission.ts"],
   },
   "apps-host-app-code-no-subrequest-limit": {
     file: "packages/apps-host/test/app-code.test.ts",

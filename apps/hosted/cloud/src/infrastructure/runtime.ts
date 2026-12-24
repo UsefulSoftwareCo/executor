@@ -25,6 +25,7 @@ import { HostRequirementsError, DeclaredRequirements, HostResponse } from "apps/
 import { RuntimeContext } from "alchemy";
 import * as Cloudflare from "alchemy/Cloudflare";
 import { Effect, FiberSet, Option, Schema } from "effect";
+import { leanAfterMemory } from "../implementation/lean-retry.ts";
 import { dataChanges } from "../implementation/data-changes.ts";
 import { runtimeActor } from "../implementation/runtime-actor.ts";
 import { cacheRuntimeBuild, cachedRuntimeBuilds } from "../implementation/runtime-build-cache.ts";
@@ -194,29 +195,27 @@ export const cloudRuntime = Effect.fn(function* (
         withActor(
           Effect.gen(function* () {
             const headers = Object.fromEntries(Object.entries(yield* traceHeaders));
-            const result = yield* compiler.compile(files, publicPaths, headers).pipe(
-              Effect.timeoutOrElse({
-                duration: compilerDeadline,
-                orElse: () => compilerDidNotAnswer,
-              }),
-              Effect.catchTag("RpcCallError", (error) => {
-                const cause = error.cause;
-                return Effect.fail(
-                  cause instanceof Error && /^Worker exceeded memory limit\.?$/.test(cause.message)
-                    ? new BuildMemoryExceeded()
-                    : new RuntimeBuildFailed({
-                        stage: "compile",
-                        message: describeBuildCause(cause instanceof Error ? cause : error),
-                        unanswered: true,
-                      }),
-                );
-              }),
-              Effect.tapError((error) =>
-                Schema.is(BuildMemoryExceeded)(error)
-                  ? Effect.annotateCurrentSpan("build.memory_retry", true)
-                  : Effect.void,
-              ),
-              Effect.retry({ times: 1, while: Schema.is(BuildMemoryExceeded) }),
+            const compile = (lean: boolean) =>
+              compiler.compile(files, publicPaths, headers, ...(lean ? [true] : [])).pipe(
+                Effect.timeoutOrElse({
+                  duration: compilerDeadline,
+                  orElse: () => compilerDidNotAnswer,
+                }),
+                Effect.catchTag("RpcCallError", (error) => {
+                  const cause = error.cause;
+                  return Effect.fail(
+                    cause instanceof Error &&
+                      /^Worker exceeded memory limit\.?$/.test(cause.message)
+                      ? new BuildMemoryExceeded()
+                      : new RuntimeBuildFailed({
+                          stage: "compile",
+                          message: describeBuildCause(cause instanceof Error ? cause : error),
+                          unanswered: true,
+                        }),
+                  );
+                }),
+              );
+            const result = yield* leanAfterMemory(compile).pipe(
               Effect.flatMap(Schema.decodeUnknownEffect(CloudCompileResult)),
               Effect.catchTag("SchemaError", (cause) => Effect.fail(failed("compile", cause))),
               Effect.withSpan("runtime.cloud.compiler.request"),

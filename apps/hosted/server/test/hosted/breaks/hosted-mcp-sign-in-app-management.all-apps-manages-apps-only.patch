@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/api.ts b/apps/hosted/server/src/implementation/api.ts
+index b198a98..9077413 100644
+--- a/apps/hosted/server/src/implementation/api.ts
++++ b/apps/hosted/server/src/implementation/api.ts
+@@ -76,7 +76,7 @@ const apiContext = HttpApiBuilder.group(HostedApi, "context", (handlers) =>
+       .handle("identity", () =>
+         Effect.gen(function* () {
+           const request = yield* HttpServerRequest.HttpServerRequest;
+-          const grant = yield* auth.authenticate(new Headers(request.headers));
++          const grant = yield* auth.authenticate(new Headers(request.headers), undefined, { tools: true });
+           return {
+             userId: grant.userId,
+             email: grant.user.email,
