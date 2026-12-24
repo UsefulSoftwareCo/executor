@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a call uses every linked account and not only those the connection names, the shared-account connection no longer runs on the shared account alone."
+}

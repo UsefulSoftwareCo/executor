@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the shared sign-in hook stops checking redirect fields, an endpoint accepts a target outside the trusted origins."
+}

@@ -54,6 +54,12 @@ You'll know it worked when that MCP client calls `search` and returns only tools
 
 Revoking a grant or connection blocks later requests without undoing work already underway or external effects already made. On hosted Executor, a client with access to the built-in Executor app's connection-listing tool can list your connections. Manage connections through **Connections** in the dashboard; Executor exposes no MCP tools to create, edit, or revoke them.
 
+## Keep app management separate
+
+On Cloud and Self-host, a client signed in with **All apps** can also manage apps: its sign-in works for `executor apps`, Git, and the app-management HTTP API, with your permissions and without asking for approval. A client signed in through a scoped connection can list the connection's apps there and is refused everything else.
+
+To give an agent tools without app management, connect it through a scoped connection and leave out the built-in **Executor** app, or include only the Executor tools it needs. Keep **All apps** for your own CLI and for agents that build apps. Personal access tokens always act with your full permissions.
+
 ## Example
 
 After copying a connection's ID from **Connections** (for example, a connection configured with **Read-only tools** and event selections cleared for an app that declares events), add it to Claude Code on Executor Cloud with browser approvals preselected:

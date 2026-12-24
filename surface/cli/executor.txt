@@ -118,7 +118,7 @@ executor apps framework  flag --organization: string, optional
 executor apps framework  flag --profile  description: Saved sign-in on this host. Defaults to EXECUTOR_PROFILE, then the active profile
 executor apps framework  flag --profile: string, optional, Config
 executor apps git  command
-executor apps git  description: Print the app's Git remote URL. Configure executor apps credential as the Git credential helper
+executor apps git  description: Print the app's Git remote URL. Configure executor apps credential as the Git credential helper. The helper uses saved --header-env settings when renewing your sign-in. For Git requests through a proxy, configure Git’s http.<url>.extraHeader separately for that remote
 executor apps git  example 1: git clone -c credential.helper= -c credential.helper='!executor apps credential' -c credential.useHttpPath=true "$(executor apps git --app <app-id>)" — Clone the app's source; pushes save source but do not deploy it
 executor apps git  flag --app  description: App ID, such as app_…; executor apps list prints each app's id
 executor apps git  flag --app: string, required
@@ -286,6 +286,7 @@ executor login  description: Sign in to a host, with a code approved in any brow
 executor login  example 1: executor login — Sign in to hosted Executor
 executor login  example 2: executor login --profile work — Save a second sign-in on this host
 executor login  example 3: executor login --host https://executor.example.com — Sign in to a self-hosted Executor
+executor login  example 4: executor login --host https://executor.example.com --header-env CF-Access-Client-Id=CF_ACCESS_CLIENT_ID --header-env CF-Access-Client-Secret=CF_ACCESS_CLIENT_SECRET — Sign in to a self-hosted Executor behind Cloudflare Access; later commands send both headers from those variables
 executor login  flag --host  description: Executor origin to sign in to. Defaults to EXECUTOR_HOST, then hosted Executor, https://api.executor.sh
 executor login  flag --host: string, optional, Config, default "https://api.executor.sh"
 executor login  flag --profile  description: Profile to save and activate. Defaults to EXECUTOR_PROFILE, then default. Signing in again replaces only this profile.

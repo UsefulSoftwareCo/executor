@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Leaving out an account linked for an earlier definition hides the link, so nobody can remove it on the Accounts tab."
+}

@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 414
+- behaviors: 423
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -319,6 +319,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `choose-sign-in-site` works: When a service has several OAuth options, their sign-in labels show the site.
 - behavior `choose-sign-in-site` proof: Each sign-in option has a distinct label and selects the corresponding OAuth method.
 - behavior `choose-sign-in-site` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `choose-saved-client` works: When more than one saved OAuth client could sign a new account in, the form asks which one to use and Connect waits until one is chosen.
+- behavior `choose-saved-client` proof: The service's sign-in is for the chosen client, and approving it connects the account.
+- behavior `choose-saved-client` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `desktop-return` works: Started from the desktop app, the sign-in finishes in the browser and returns to the desktop app.
 - behavior `desktop-return` proof: The desktop window shows the account connected.
 - behavior `desktop-return` only on: `local-web`
@@ -481,6 +484,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `load-more` works: Load more tool calls adds older calls to the list.
 - behavior `load-more` proof: No call repeats after loading more.
 - behavior `load-more` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `keep-looking` works: When a search or filter has too many calls to go through at once, the list shows what it found, says how far back it searched, and keeps looking further back by itself, even when nothing has matched yet. Stop ends that at once, and it rests by itself after 50 more matches or about two minutes, saying how far back it got.
+- behavior `keep-looking` proof: Keep looking continues from where it stopped, until the page says no tool calls, or no older ones, match.
+- behavior `keep-looking` only on: `cloud-web`, `self-host-web`
 - behavior `empty` works: With no calls yet, the page offers Connect an agent.
 - behavior `empty` proof: The first agent call replaces the empty state.
 - behavior `empty` only on: `local-web`, `cloud-web`, `self-host-web`
@@ -1017,6 +1023,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `package-conditions` works: An app can import the same package in a tool and its UI. The tool gets the Worker export and the UI gets the browser export.
 - behavior `package-conditions` proof: The app deploys with browser-only imports in the UI and the tool returns the values from the Worker and default exports.
 - behavior `package-conditions` only on: `local-api`
+- behavior `package-imports` works: An app and its npm packages can use # imports from package.json in a tool and its UI. The tool gets the Worker target and the UI gets the browser target.
+- behavior `package-imports` proof: The app deploys with the package imported by its UI, and the tool returns values from its own mapped file and from the package's Worker target.
+- behavior `package-imports` only on: `local-api`
 - behavior `effect-schema` works: An app can import apps/effect to use an Effect Schema as a tool input.
 - behavior `effect-schema` proof: The app deploys and the tool returns a greeting using the decoded name.
 - behavior `effect-schema` only on: `local-api`
@@ -1324,7 +1333,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `list-subscriptions` works: Webhooks lists the app's subscriptions and their state, or No webhook subscriptions.
 - behavior `list-subscriptions` proof: A subscription created by the app appears in the list.
 - behavior `list-subscriptions` only on: `local-web`, `cloud-web`, `self-host-web`
-- behavior `configure` works: Save webhook configuration stores a JSON object with one configuration per webhook name.
+- behavior `configure` works: Configuration titles show the account and provider, adding the account ID when titles match. Save webhook configuration stores a JSON object with one configuration per webhook name.
 - behavior `configure` proof: The saved configuration is shown after a reload.
 - behavior `configure` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `invalid-configuration` refuses: Configuration that is not a JSON object is refused with Enter a JSON object.
@@ -1570,6 +1579,8 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `revoke-agent` works: Revoke agent under Connected agents signs that agent out.
 - behavior `revoke-agent` proof: The agent is no longer listed and its next request is refused.
 - behavior `revoke-agent` only on: `cloud-web`, `self-host-web`
+- behavior `run-on-shared-account` works: An app with an account linked for everyone, which accepts personal accounts without needing one, can run on the shared account alone.
+- behavior `run-on-shared-account` proof: The connection saves with the app running as Shared account.
 - behavior `app-not-deployed` refuses: An app with no version yet cannot have individual tools chosen and says to deploy it first.
 - behavior `app-not-deployed` proof: Only All tools is available for it.
 
@@ -2540,6 +2551,18 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `locked-store` works: On Linux, when the system credential store is locked and no unlock prompt can be shown, executor login finishes and says it saved the session to a file only that person can read.
 - behavior `locked-store` proof: The login exits 0 and the next command works. Signing out removes the file and says the locked store could not be checked.
 - behavior `locked-store` only on: `cli`
+- behavior `headers-from-environment` works: executor login --header-env HEADER=VARIABLE, for a host behind an access proxy such as Cloudflare Access, saves which environment variable supplies each header, and later commands to that host send those headers.
+- behavior `headers-from-environment` proof: The host behind the proxy answers executor login, executor whoami and executor apps list, and a command run after a variable changes sends its new value, so no value was saved.
+- behavior `headers-from-environment` only on: `cli`
+- behavior `headers-stay-on-host` works: The CLI sends --header-env headers only to the selected Executor origin, even when the host names separate OAuth and MCP servers.
+- behavior `headers-stay-on-host` proof: Login and whoami succeed when the Executor host requires the headers and the other server refuses them, including during sign-in renewal.
+- behavior `headers-stay-on-host` only on: `cli`
+- behavior `headers-for-one-command` works: --header-env on a command other than executor login sends the headers for that run only, so a pasted EXECUTOR_ACCESS_TOKEN can reach a host behind an access proxy without signing in.
+- behavior `headers-for-one-command` proof: executor apps list reaches the host with --header-env and is refused by the proxy without it.
+- behavior `headers-for-one-command` only on: `cli`
+- behavior `header-variable-unset` refuses: A command for a host whose header comes from an environment variable that is not set fails at once and names the header and the variable.
+- behavior `header-variable-unset` proof: The command exits 1 and the host receives no request.
+- behavior `header-variable-unset` only on: `cli`
 - behavior `api-context` works: With a token, the context endpoint names the organization and role the token acts as.
 - behavior `api-context` proof: The CLI shows that organization after signing in.
 - behavior `api-context` only on: `cloud-api`, `self-host-api`
@@ -2825,6 +2848,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `call-rejected-input` refuses: A call rejected by the tool’s input schema explains how to correct the input, including when the tool can write.
 - behavior `call-rejected-input` proof: A rejected query and mutation both identify the missing field. A mutation with invalid output still warns against repeating the change.
 - behavior `call-rejected-input` only on: `mcp`
+- behavior `call-failed-read` fails: When a query fails, the error gives the advice for a read. It does not say the call may have changed data, even when the call names only the app and tool.
+- behavior `call-failed-read` proof: A failed query is not told to avoid repeating it, while a failed mutation still is.
+- behavior `call-failed-read` only on: `local-api`
 - behavior `call-service-refusal` fails: When a service refuses a call with a 403, or another 4xx its OpenAPI document does not describe, the error quotes the message the service stated in its JSON body. This holds for imported OpenAPI tools and for apps that read the answer with decodeJson.
 - behavior `call-service-refusal` proof: An undeclared 400 and a 403 show the service's own message, and nothing else from the body.
 - behavior `call-service-refusal` only on: `mcp`

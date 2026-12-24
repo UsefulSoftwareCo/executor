@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A package only the page vendor set holds has no package.json in the app's files, so a page build that reads only those cannot map its # imports."
+}

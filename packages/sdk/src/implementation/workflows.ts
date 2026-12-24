@@ -33,7 +33,7 @@ import type { Executor } from "../contracts/executor.ts";
 import type { makeOAuth } from "./oauth.ts";
 import { database, query, transaction } from "./database.ts";
 import { storedAccount } from "./accounts.ts";
-import { storedApp, storedVersion } from "./stored-apps.ts";
+import { storedApp, storedVersions } from "./stored-apps.ts";
 import { resolve, snapshot, type InvocationSnapshot } from "./tools.ts";
 import { invocationScope, scopedSelection } from "./selection.ts";
 import type { Declarations } from "./declarations.ts";
@@ -646,6 +646,37 @@ export const makeWorkflowRuns = (
         ...(rows.length > limit && last !== undefined ? { next: last.id } : {}),
       });
     }).pipe(Effect.withSpan("sdk.workflows.list"));
+  const pinnedRuns = (input: Parameters<Executor["apps"]["pinnedWorkflowRuns"]>[0]) =>
+    Effect.gen(function* () {
+      if (input.runs.length === 0) return [];
+      const app = yield* storedApp(db, { app: input.app, owner: input.owner });
+      const rows = yield* query(() =>
+        db.findMany("workflowRuns", {
+          where: (b) => b.and(b("app", "=", input.app), b("id", "in", [...input.runs])),
+        }),
+      ).pipe(
+        Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(StoredRun))),
+        Effect.catchTag("SchemaError", () => new StorageError()),
+      );
+      const owned = rows.filter((row) => input.owner === undefined || row.owner === input.owner);
+      const found = new Map(owned.map((row) => [row.id, row]));
+      const versions = yield* storedVersions(db, app, [
+        ...new Set(owned.map((row) => row.version)),
+      ]);
+      return yield* Effect.forEach(
+        input.runs,
+        Effect.fnUntraced(function* (run) {
+          const row = found.get(run);
+          const version = row === undefined ? undefined : versions.get(row.version);
+          if (row === undefined || version === undefined) return yield* failure("not_found");
+          const { requirements } = yield* version;
+          return {
+            accounts: scopedSelection(requirements.accounts, row.accounts, row.scope),
+            actor: row.actor,
+          };
+        }),
+      );
+    });
   function controls(inherited: InvocationSnapshot): WorkflowHostControls {
     const app = inherited.app.id;
     const actor = inherited.actor ?? null;
@@ -738,24 +769,12 @@ export const makeWorkflowRuns = (
       get,
       terminate,
       list,
-      pinned: (input: Parameters<Executor["apps"]["workflowRuns"]["pinned"]>[0]) =>
-        Effect.gen(function* () {
-          const app = yield* storedApp(db, { app: input.app, owner: input.owner });
-          const row = yield* read(input.run, input.app);
-          if (input.owner !== undefined && row.owner !== input.owner)
-            return yield* failure("not_found");
-          const version = yield* storedVersion(db, app, row.version).pipe(
-            Effect.catchTags({
-              VersionNotFound: () => failure("not_found"),
-              AppNotDeployed: () => failure("not_found"),
-            }),
-          );
-          return {
-            accounts: scopedSelection(version.requirements.accounts, row.accounts, row.scope),
-            actor: row.actor,
-          };
-        }),
+      pinned: ({ run, ...input }: Parameters<Executor["apps"]["workflowRuns"]["pinned"]>[0]) =>
+        Effect.flatMap(pinnedRuns({ ...input, runs: [run] }), ([pinned]) =>
+          pinned === undefined ? failure("not_found") : Effect.succeed(pinned),
+        ),
     },
+    pinnedRuns,
     host: {
       get: (run) => safe(read(run).pipe(Effect.flatMap(view)), "engine", true),
       seed,

@@ -1,5 +1,6 @@
 import type { Effect } from "effect";
 import type { ProviderError } from "apps/contracts";
+import { providerReason } from "../contracts/provider-reason.ts";
 import { AppProviderFailed, type RenewalFailure } from "../contracts/tools.ts";
 import type { snapshot } from "./tools.ts";
 
@@ -15,7 +16,7 @@ export function appProviderFailure(
   return new AppProviderFailed({
     app: state.app.id,
     version: state.version.id,
-    reason: error.reason,
+    reason: providerReason(error),
     status: error.status,
     ...(error.phase === undefined ? {} : { phase: error.phase }),
     ...(error.upstream === undefined ? {} : { upstream: error.upstream }),

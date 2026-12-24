@@ -65,6 +65,9 @@ const backgroundRegistration =
 const callReference =
   "product defect: the server waits only 500 ms for the tool call log write (awaitedWriteTimeout in apps/hosted/server/src/implementation/tool-call-log.ts); if the write takes longer it answers without the call reference, and nothing sends the reference later, so the tool runner shows no Call reference for that call (1 of 10 runs on Cloud, with The tool call log write outlasted its caller's wait in Cloud's log); a reference from the tool runner can only be proven with the reference present";
 
+const manyCalls =
+  "needs a log of hundreds of thousands of tool calls: a list says how far back it searched only when reading the whole range takes over a second and a half (toolCallWalk in apps/hosted/server/src/contracts/tool-call-log.ts), and a journey records calls one at a time; the hosted-tool-call-walk invariants prove that following the steps loses nothing and that an unfinished page says so";
+
 const both = (seam: string, behaviors: ReadonlyArray<BehaviorId>): ReadonlyArray<Blocked> =>
   behaviors.flatMap((behavior) => [
     { behavior, surface: "cloud-web" as const, seam },
@@ -92,6 +95,7 @@ export const hostedAppsBlocked: ReadonlyArray<Blocked> = [
   ...both(appsPageProvisioning, ["apps.rename-app/rename", "apps.delete-app/delete"]),
   ...both(hostedToolError, ["tools.run-tool/tool-fails"]),
   ...both(callReference, ["activity.tool-calls/find-by-reference"]),
+  ...both(manyCalls, ["activity.tool-calls/keep-looking"]),
   ...both(failedBuild, ["apps.deploy/failed-build-keeps-version"]),
   ...both(catalog, [
     "apps.add-from-catalog/search-catalog",

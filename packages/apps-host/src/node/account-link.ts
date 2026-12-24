@@ -10,7 +10,7 @@ import {
 } from "@executor-js/sdk/core";
 import type { CallerIdentity } from "../../../apps-next/src/contract.ts";
 import { activeDescription } from "./accounts.ts";
-import { parseUrl } from "@executor-js/utils/url";
+import { sameOriginTarget } from "@executor-js/utils/redirect-target";
 
 export type StartConnection = (input: {
   readonly app: { readonly id: AppId; readonly owner: OwnerId };
@@ -87,11 +87,8 @@ export const makeAccountLink = (options: {
         );
       const origin = new URL(yield* options.appUrl(app)).origin;
       const asked = input.url.searchParams.get("return") ?? "/";
-      const back =
-        asked.startsWith("/") && !asked.startsWith("//") && !asked.includes("\\")
-          ? parseUrl(asked, `${origin}/`)
-          : null;
-      if (back === null || back.origin !== origin || back.pathname.startsWith("/_executor/"))
+      const back = sameOriginTarget(asked, origin);
+      if (back === null || back.pathname.startsWith("/_executor/"))
         return refusal(
           400,
           "The return address must be a path on this app's own address, outside /_executor/.",

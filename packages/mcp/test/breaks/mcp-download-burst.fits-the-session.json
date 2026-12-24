@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If every large result is fetched and answered at once, 15 copies of one file end the session, everyone connected to it reconnects, and the retried downloads end it again."
+}

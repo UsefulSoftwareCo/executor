@@ -21,19 +21,24 @@ index fa559109c179700e47dd94029abea7d76a00fb50..aa562a81a15e168b321e063ce668d85f
    list(prefix?: string): string[];
    flush(): Promise<void>;
 diff --git a/dist/index.d.ts b/dist/index.d.ts
-index 53dd55f4cd0292a11050505c4824afe0cac15d33..1022f6dc22534117ec74a921f5728f078c8993c0 100644
+index 53dd55f4cd0292a11050505c4824afe0cac15d33..2c535271232bdbf2b9b422f083e965dd60afe2b4 100644
 --- a/dist/index.d.ts
 +++ b/dist/index.d.ts
-@@ -331,6 +331,8 @@ declare function handleAssetRequest(
+@@ -331,6 +331,13 @@ declare function handleAssetRequest(
   * Options for createApp
   */
  interface CreateAppOptions {
++  /**
++   * The soft limit of esbuild's Go heap, such as "80MiB": it collects garbage more often to stay
++   * under it, and passes it when a build needs more. Applies when this build starts esbuild.
++   */
++  goMemoryLimit?: string;
 +  /** Set false when an import resolver owns dependency installation. */
 +  installDependencies?: boolean;
    /**
     * Input files — keys are paths relative to project root, values are file contents.
     * Accepts a plain object (which is wrapped in an InMemoryFileSystem automatically)
-@@ -499,6 +501,29 @@ interface InstallResult {
+@@ -499,6 +506,29 @@ interface InstallResult {
  //#endregion
  //#region src/installer.d.ts
  interface InstallOptions {
@@ -64,7 +69,7 @@ index 53dd55f4cd0292a11050505c4824afe0cac15d33..1022f6dc22534117ec74a921f5728f07
     * Include devDependencies (default: false)
     */
 diff --git a/dist/index.js b/dist/index.js
-index 9ddcbac086bbd60fece6571299c86f92d33412a6..79d813a55f6072e2ebe34861b5f015385f1c5255 100644
+index 9ddcbac086bbd60fece6571299c86f92d33412a6..84b5233b49e7d0c44ca37cb6b5d0c4508808727b 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -66,7 +66,7 @@ function resolvePackage(specifier, files, conditions, extensions) {
@@ -85,7 +90,7 @@ index 9ddcbac086bbd60fece6571299c86f92d33412a6..79d813a55f6072e2ebe34861b5f01538
  	if (legacyEntry && typeof legacyEntry === "string") {
  		const fullPath = `node_modules/${packageName}/${normalizeRelativePath(legacyEntry)}`;
  		if (files.read(fullPath) !== null) return {
-@@ -231,7 +231,28 @@ function bundlerOnlyOptionsWarning(opts) {
+@@ -231,9 +231,30 @@ function bundlerOnlyOptionsWarning(opts) {
  /**
  * Bundle files using esbuild-wasm
  */
@@ -98,6 +103,8 @@ index 9ddcbac086bbd60fece6571299c86f92d33412a6..79d813a55f6072e2ebe34861b5f01538
 +* module is kept, so restarting costs only instantiation.
 +*/
  async function bundleWithEsbuild(options) {
+-	const { files, entryPoint, externals, target, minify, sourcemap, nodejsCompat, jsx, jsxImportSource, define, loader: loaderOverrides, conditions, virtualModules, plugins: extraPlugins = [] } = options;
+-	await initializeEsbuild();
 +	activeEsbuildBuilds++;
 +	try {
 +		return await bundleWithRunningEsbuild(options);
@@ -111,9 +118,11 @@ index 9ddcbac086bbd60fece6571299c86f92d33412a6..79d813a55f6072e2ebe34861b5f01538
 +	}
 +}
 +async function bundleWithRunningEsbuild(options) {
- 	const { files, entryPoint, externals, target, minify, sourcemap, nodejsCompat, jsx, jsxImportSource, define, loader: loaderOverrides, conditions, virtualModules, plugins: extraPlugins = [] } = options;
- 	await initializeEsbuild();
++	const { files, entryPoint, externals, target, minify, sourcemap, nodejsCompat, jsx, jsxImportSource, define, loader: loaderOverrides, conditions, virtualModules, goMemoryLimit, plugins: extraPlugins = [] } = options;
++	await initializeEsbuild(goMemoryLimit);
  	const virtualFsPlugin = {
+ 		name: "virtual-fs",
+ 		setup(build) {
 @@ -255,7 +276,8 @@ async function bundleWithEsbuild(options) {
  						external: true
  					};
@@ -124,7 +133,26 @@ index 9ddcbac086bbd60fece6571299c86f92d33412a6..79d813a55f6072e2ebe34861b5f01538
  						if (!result.external) return {
  							path: result.path,
  							namespace: "virtual"
-@@ -857,7 +879,12 @@ var InMemoryFileSystem = class {
+@@ -431,7 +453,7 @@ if (isCloudflareWorkersRuntime()) {
+ * Initialize the esbuild bundler.
+ * This is called automatically when needed.
+ */
+-async function initializeEsbuild() {
++async function initializeEsbuild(goMemoryLimit) {
+ 	if (esbuildInitialized) return;
+ 	if (esbuildInitializePromise) return esbuildInitializePromise;
+ 	esbuildInitializePromise = (async () => {
+@@ -440,7 +462,8 @@ async function initializeEsbuild() {
+ 			const wasmModule = (await pendingWasmImport).default;
+ 			await esbuild.initialize({
+ 				wasmModule,
+-				worker: false
++				worker: false,
++				...goMemoryLimit === void 0 ? {} : { goMemoryLimit }
+ 			});
+ 			esbuildInitialized = true;
+ 		} catch (error) {
+@@ -857,7 +880,12 @@ var InMemoryFileSystem = class {
  		this.files = files instanceof Map ? files : new Map(Object.entries(files));
  	}
  	read(path) {
@@ -138,7 +166,14 @@ index 9ddcbac086bbd60fece6571299c86f92d33412a6..79d813a55f6072e2ebe34861b5f01538
  	}
  	write(path, content) {
  		this.files.set(path, content);
-@@ -1516,7 +1543,7 @@ async function createApp(options) {
+@@ -1510,13 +1538,13 @@ async function handleAssetRequest(request, manifest, storage, config) {
+ */
+ async function createApp(options) {
+ 	showExperimentalWarning("createApp");
+-	const { files, bundle = true, externals: rawExternals = [], target = "es2022", minify = false, sourcemap = false, registry, jsx, jsxImportSource, define, loader, conditions, __dangerouslyUseEsBuildPluginsDoNotUseOrYouWillBeFired: plugins } = options;
++	const { files, bundle = true, externals: rawExternals = [], target = "es2022", minify = false, sourcemap = false, registry, jsx, jsxImportSource, define, loader, conditions, goMemoryLimit, __dangerouslyUseEsBuildPluginsDoNotUseOrYouWillBeFired: plugins } = options;
+ 	const fileSystem = isFileSystem(files) ? files : new InMemoryFileSystem(files);
+ 	const externals = ["cloudflare:", ...rawExternals];
  	const wranglerConfig = parseWranglerConfig(fileSystem);
  	const nodejsCompat = hasNodejsCompat(wranglerConfig);
  	const installWarnings = [];
@@ -147,6 +182,22 @@ index 9ddcbac086bbd60fece6571299c86f92d33412a6..79d813a55f6072e2ebe34861b5f01538
  		const installResult = await installDependencies(fileSystem, { ...registry ? { registry } : {} });
  		installWarnings.push(...installResult.warnings);
  	}
+@@ -1538,6 +1566,7 @@ async function createApp(options) {
+ 			define,
+ 			loader,
+ 			conditions,
++			goMemoryLimit,
+ 			plugins
+ 		})).modules["bundle.js"];
+ 		if (typeof bundleModule === "string") {
+@@ -1558,6 +1587,7 @@ async function createApp(options) {
+ 	if (fileSystem.read(serverEntry) === null) throw new Error(`Server entry point "${serverEntry}" was not found in \`files\`. Available files: ${formatFileListForError(fileSystem)}.`);
+ 	let serverResult;
+ 	if (bundle) serverResult = await bundleWithEsbuild({
++		goMemoryLimit,
+ 		files: fileSystem,
+ 		entryPoint: serverEntry,
+ 		externals,
 diff --git a/dist/installer-DDvaMqav.js b/dist/installer-DDvaMqav.js
 index 5ed55da1726ab87d1c11932262f972cf39c3dd45..2ade1ae15fc76e87303e09f0466c1d98627b699f 100644
 --- a/dist/installer-DDvaMqav.js

@@ -50,6 +50,7 @@ const authorizedFetch =
         throw new Error("The credential for this request could not be resolved.");
       }
       const headers = new Headers(init?.headers);
+      for (const [name, value] of Object.entries(target.headers(input))) headers.set(name, value);
       headers.set("authorization", `Bearer ${Redacted.value(token.value)}`);
       return fetch(input, { ...init, headers, redirect: "error" });
     };
@@ -191,7 +192,10 @@ export const whoami = <E>(target: ToolsTarget<E>) =>
     const url = new URL(mcpWhoamiPath, target.url);
     const token = yield* target.token;
     const response = yield* HttpClient.execute(
-      HttpClientRequest.get(url).pipe(HttpClientRequest.bearerToken(token)),
+      HttpClientRequest.get(url).pipe(
+        HttpClientRequest.setHeaders(target.headers(url)),
+        HttpClientRequest.bearerToken(token),
+      ),
     ).pipe(
       Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
       Effect.provide(FetchHttpClient.layer),

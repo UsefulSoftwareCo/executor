@@ -62,6 +62,9 @@ import {
 import type { BrowserApprovalView, BrowserApprovalAcknowledgement } from "../contracts/browser.ts";
 import type { McpCallAudience } from "../contracts/mcp-apps.ts";
 import { programScheduler } from "./program-scheduler.ts";
+import type { HeldResults } from "./held-results.ts";
+import { makeResultRoom } from "./result-room.ts";
+import { makeResultTurns } from "./result-turns.ts";
 import { failureReference, reportFailure } from "./diagnostics.ts";
 import {
   callTools,
@@ -146,10 +149,51 @@ type Run = {
   remainingMs: number;
   busy: boolean;
   closed: boolean;
+  resultBytes: number;
 };
 
-const live = { programs: 0 };
+const recordedHeldBytes = 1_000_000;
+const estimatedFrom = 8_000_000;
+const live = { programs: 0, calls: 0, resultBytes: 0, held: new Set<HeldResults>() };
 export const runningPrograms = () => live.programs;
+export const runningCalls = () => live.calls;
+export const unfinishedResultBytes = () => live.resultBytes;
+export const heldByPrograms = () => {
+  const held = { alive: 0, text: 0 };
+  if (live.resultBytes < estimatedFrom) return { ...held, alive: live.resultBytes };
+  for (const results of live.held) {
+    const { alive, text } = results.bytes();
+    held.alive += alive;
+    held.text += text;
+  }
+  return held;
+};
+
+const recordHeld = (results: HeldResults) =>
+  Effect.suspend(() => {
+    if (live.resultBytes < recordedHeldBytes) return Effect.void;
+    const received = { "executor.mcp.isolate.result_bytes": live.resultBytes };
+    if (live.resultBytes < estimatedFrom) return Effect.annotateCurrentSpan(received);
+    const { alive, text } = heldByPrograms();
+    const older = [...live.held].indexOf(results);
+    return Effect.annotateCurrentSpan({
+      ...received,
+      "executor.mcp.isolate.held_bytes": alive,
+      "executor.mcp.isolate.held_text_bytes": text,
+      ...(older === -1 ? {} : { "executor.execution.older_programs": older }),
+    });
+  });
+const countingCall = <A, E, R>(work: Effect.Effect<A, E, R>) =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => {
+      live.calls += 1;
+    }),
+    () => work,
+    () =>
+      Effect.sync(() => {
+        live.calls -= 1;
+      }),
+  );
 
 export const makeExecutions = (
   limits: McpLimits,
@@ -164,7 +208,19 @@ export const makeExecutions = (
       Context.add(Scheduler.Scheduler, scheduler),
     );
     const runs = new Set<Run>();
+    const roomFor = makeResultRoom(limits.results);
+    const inTurn = makeResultTurns(limits.results, hostScope);
     const closing = new Set<Run>();
+    const received = (run: Run, bytes: number) => {
+      if (run.closed) return;
+      run.resultBytes += bytes;
+      live.resultBytes += bytes;
+    };
+    const accept = (run: Run, result: { readonly value: unknown }) =>
+      Effect.andThen(
+        roomFor(result, (bytes) => received(run, bytes)),
+        recordHeld(run.progress.held),
+      );
     const requests = new Map<InteractionId, Pending>();
     const ended = new Map<
       InteractionId,
@@ -259,6 +315,9 @@ export const makeExecutions = (
       run.scheduling.resume();
       for (const pending of run.pending.values()) forget(pending, "ended");
       runs.delete(run);
+      live.held.delete(run.progress.held);
+      live.resultBytes -= run.resultBytes;
+      run.resultBytes = 0;
       return true;
     };
     const stop = (run: Run) =>
@@ -409,9 +468,12 @@ export const makeExecutions = (
           },
         )
         .pipe(
+          countingCall,
           Effect.flatMap((result) =>
             Match.value(result).pipe(
-              Match.when({ status: "completed" }, (result) => Effect.succeed(result)),
+              Match.when({ status: "completed" }, (result) =>
+                Effect.as(accept(run, result), result),
+              ),
               Match.when({ status: "denied" }, () => Effect.fail(new ApprovalDenied())),
               Match.when({ status: "cancelled" }, () => Effect.fail(new ApprovalCancelled())),
               Match.when(
@@ -552,6 +614,16 @@ export const makeExecutions = (
                           requestId,
                         )(form, signal),
                     }),
+                    (work) =>
+                      inTurn(
+                        input,
+                        { scope: run.scope, answersWhole: run.origin !== "execute" },
+                        work,
+                      ),
+                    Effect.tap((result) =>
+                      result.status === "completed" ? accept(run, result) : Effect.void,
+                    ),
+                    countingCall,
                     toolCallSpan("mcp.tool.call", {
                       attributes: {
                         "executor.app.id": input.app,
@@ -767,12 +839,14 @@ export const makeExecutions = (
             remainingMs: limits.timeoutMs,
             busy: false,
             closed: false,
+            resultBytes: 0,
           };
           if (!admitted()) {
             yield* Scope.close(run.scope, Exit.void);
             return { status: "capacity-exceeded" };
           }
           runs.add(run);
+          if (origin === "execute") live.held.add(run.progress.held);
           yield* Effect.annotateCurrentSpan("executor.execution.id", run.id);
           yield* Effect.withSpan(Effect.void, "mcp.execution.started", {
             attributes: {
@@ -946,6 +1020,10 @@ export const makeExecutions = (
                           requestId,
                         )(form, signal),
                     }),
+                    Effect.tap((result) =>
+                      result.status === "completed" ? accept(run, result) : Effect.void,
+                    ),
+                    countingCall,
                     toolCallSpan("mcp.tool.resume", {
                       attributes: {
                         "executor.app.id": pending.request.invocation.app,

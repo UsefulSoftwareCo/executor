@@ -41,6 +41,8 @@ import {
   reportFailure,
   type FailureSite,
 } from "./diagnostics.ts";
+import { type HeldResults, makeHeldResults } from "./held-results.ts";
+import { measuredSize, type ResultSize } from "./result-room.ts";
 import { nearest } from "./suggestions.ts";
 import { truncateWholeCharacters as cut } from "./truncate.ts";
 import { withOperationSpan } from "./telemetry.ts";
@@ -243,6 +245,7 @@ function listTools<E extends Error>(
   app: AppId,
   accounts: AppAccounts,
   paged: Effect.Effect<void>,
+  exactly?: VersionId,
 ) {
   return Effect.gen(function* () {
     const list = (version?: VersionId, cursor?: Cursor) =>
@@ -254,7 +257,7 @@ function listTools<E extends Error>(
         .pipe(Effect.tap(() => paged));
     const forModel = (items: ReadonlyArray<AppTool>) =>
       items.filter((tool) => (tool as AppTool & AppOnly).appOnly !== true);
-    let page = yield* list();
+    let page = yield* list(exactly);
     const version = page.version;
     const tools: AppTool[] = forModel(page.items);
     const progress = pageProgress("the app's tools");
@@ -266,6 +269,17 @@ function listTools<E extends Error>(
     return { tools, routers: page.routers, version };
   });
 }
+
+const withoutDefinition = (tool: AppTool & PerTool): AppTool & PerTool => ({
+  app: tool.app,
+  version: tool.version,
+  name: tool.name,
+  description: "",
+  inputSchema: {},
+  ...(tool.readOnly === undefined ? {} : { readOnly: tool.readOnly }),
+  ...(tool.router === undefined ? {} : { router: tool.router }),
+  ...(tool.perTool === undefined ? {} : { perTool: tool.perTool }),
+});
 
 const renderableToolSchema = (schema: Tool.JsonSchema) => {
   let unrendered = false;
@@ -323,6 +337,7 @@ type Entry = {
   readonly tool: AppTool;
   readonly target: Target;
   readonly exact?: true;
+  readonly reduced?: true;
   readonly resolvesAccounts?: true;
   readonly speculative?: true;
 };
@@ -1007,6 +1022,20 @@ type Discovered<A> =
   | { readonly kind: "unlinked" }
   | { readonly kind: "loaded"; readonly linked: McpAppAccounts; readonly value: A };
 
+const onceEach = <K, A, E, R>(make: (key: K) => Effect.Effect<A, E, R>) => {
+  const made = new Map<K, Effect.Effect<A, E, R>>();
+  return (key: K): Effect.Effect<A, E, R> =>
+    Effect.suspend(
+      () =>
+        made.get(key) ??
+        Effect.flatMap(Effect.cached(make(key)), (created) => {
+          const once = made.get(key) ?? created;
+          made.set(key, once);
+          return once;
+        }),
+    );
+};
+
 function catalog(
   backend: McpBackend<Error>,
   progress: ExecutionProgress,
@@ -1062,8 +1091,9 @@ function catalog(
             yield* Effect.annotateCurrentSpan("executor.discovery.wait_ms", now - queued);
             const at = stopped.get(app);
             if (at !== undefined) return yield* Effect.fail(timedOut(app, at));
-            if (!started.has(app)) started.set(app, now);
-            running.set(app, (running.get(app) ?? 0) + 1);
+            const runs = running.get(app) ?? 0;
+            if (runs === 0) started.set(app, now);
+            running.set(app, runs + 1);
             return yield* work.pipe(
               Effect.tap(() => settled),
               Effect.raceFirst(
@@ -1084,19 +1114,13 @@ function catalog(
       "executor.discovery.concurrency": concurrency,
     });
     const acceptsUnlistedTools = backend.acceptsUnlistedTools;
-    const acceptsUnlistedOnce = new Map<AppId, Effect.Effect<boolean>>();
-    if (acceptsUnlistedTools !== undefined)
-      for (const app of apps)
-        acceptsUnlistedOnce.set(app.id, yield* Effect.cached(acceptsUnlistedTools(app.id)));
-    const acceptsUnlisted = (app: AppId) =>
-      acceptsUnlistedOnce.get(app) ?? acceptsUnlistedTools?.(app) ?? Effect.succeed(false);
+    const acceptsUnlisted = onceEach(
+      (app: AppId) => acceptsUnlistedTools?.(app) ?? Effect.succeed(false),
+    );
     const resolvesCallAccounts = backend.resolvesCallAccounts;
-    const resolvesOnce = new Map<AppId, Effect.Effect<boolean>>();
-    if (resolvesCallAccounts !== undefined)
-      for (const app of apps)
-        resolvesOnce.set(app.id, yield* Effect.cached(resolvesCallAccounts(app.id)));
-    const resolvesAccounts = (app: AppId) =>
-      resolvesOnce.get(app) ?? resolvesCallAccounts?.(app) ?? Effect.succeed(false);
+    const resolvesAccounts = onceEach(
+      (app: AppId) => resolvesCallAccounts?.(app) ?? Effect.succeed(false),
+    );
     const counts = new Map<string, number>();
     for (const app of apps) counts.set(app.slug, (counts.get(app.slug) ?? 0) + 1);
     const unique = (app: ListedApp) => Schema.is(AppSlug)(app.slug) && counts.get(app.slug) === 1;
@@ -1132,6 +1156,10 @@ function catalog(
         progress.unavailableApps = unavailableApps();
       });
     const listed = new Map<string, ReadonlyArray<Entry>>();
+    const definitions = new Map<AppId, WeakRef<ReadonlyArray<AppTool>>>();
+    const readings = new Map<AppId, Semaphore.Semaphore>();
+    const wanted = new Set<string>();
+    const wantedTools = new Map<string, AppTool>();
     const loadedTargets = new Map<string, Target>();
     const indexed = new Map<string, ReadonlyArray<SearchTarget>>();
     const call =
@@ -1144,13 +1172,13 @@ function catalog(
             Effect.flatMap((input) =>
               Effect.gen(function* () {
                 if (hasAccountsKey(input)) {
-                  const targetTool =
+                  const target =
                     entry.exact === true
                       ? ((yield* described([entry.path])).find(
                           (candidate) => candidate.path === entry.path,
-                        )?.tool ?? entry.tool)
-                      : entry.tool;
-                  const schemas = yield* renderSchemas(targetTool);
+                        ) ?? entry)
+                      : entry;
+                  const schemas = yield* renderSchemas((yield* definition(target)).tool);
                   if (schemas.input.properties?.[accountsKey] === undefined)
                     return yield* new AccountChoiceUnsupported({ app: entry.target.id });
                 }
@@ -1186,6 +1214,7 @@ function catalog(
                   );
                 if (result.status !== "completed") return yield* approvalRequired(result);
                 if (result.toolError === true) yield* toolReportedError(progress);
+                yield* noteSize(progress, result.value);
                 return result.value;
               }).pipe(
                 Effect.mapError((error) => {
@@ -1201,24 +1230,16 @@ function catalog(
           );
         });
     const program = (entry: Entry) =>
-      renderSchemas(entry.tool).pipe(
-        Effect.map((schemas) =>
-          Tool.make({
-            description: entry.tool.description,
-            input: schemas.input,
-            output: schemas.output ?? Schema.Json,
-            execute: call(entry),
-          }),
-        ),
-      );
+      Tool.make({
+        description: "",
+        input: { type: "object" },
+        output: {},
+        execute: call(entry),
+      });
 
-    const accountsOf = new Map(
-      yield* Effect.forEach(apps, (app) =>
-        Effect.cached(
-          discover("mcp.discovery.accounts", app.id, backend.listAccounts({ app: app.id })).pipe(
-            Effect.tapError(unloaded),
-          ),
-        ).pipe(Effect.map((linked) => [app.id, linked] as const)),
+    const accountsOf = onceEach((app: AppId) =>
+      discover("mcp.discovery.accounts", app, backend.listAccounts({ app })).pipe(
+        Effect.tapError(unloaded),
       ),
     );
     const discoverApp = <A>(
@@ -1232,9 +1253,7 @@ function catalog(
             kind: "failed",
             error: !Schema.is(AppSlug)(app.slug) ? "AppSlugInvalid" : "AppSlugAmbiguous",
           } as const;
-        const listed = accountsOf.get(app.id);
-        if (listed === undefined) return { kind: "unlinked" } as const;
-        return yield* listed.pipe(
+        return yield* accountsOf(app.id).pipe(
           Effect.flatMap((linked): Effect.Effect<Discovered<A>> => {
             const accounts = discoveryAccounts(linked);
             if (accounts === undefined) return Effect.succeed({ kind: "unlinked" });
@@ -1330,13 +1349,19 @@ function catalog(
           linked,
         };
         loadedTargets.set(app.slug, described);
+        definitions.set(app.id, new WeakRef(catalog.tools));
         listed.set(
           app.slug,
-          catalog.tools.map((tool) => ({
-            path: `${namespace}.${toolPath(tool.name)}`,
-            tool,
-            target: described,
-          })),
+          catalog.tools.map((tool) => {
+            const path = `${namespace}.${toolPath(tool.name)}`;
+            if (wanted.has(path)) wantedTools.set(path, tool);
+            return {
+              path,
+              tool: withoutDefinition(tool),
+              target: described,
+              reduced: true as const,
+            };
+          }),
         );
       });
 
@@ -1423,59 +1448,57 @@ function catalog(
     const reported = Effect.sync(() => {
       progress.unavailableApps = unavailableApps();
     });
-    const discovered = yield* Effect.forEach(apps, (app) =>
-      Effect.cached(
-        discoverApp(app, "mcp.discovery.tools", (accounts) =>
-          listTools(backend, app.id, accounts, settled),
-        ).pipe(
-          Effect.flatMap((result) => project(app, result)),
-          Effect.andThen(reported),
-        ),
-      ).pipe(Effect.map((load) => ({ app, load }))),
+    const toolsOf = onceEach((app: ListedApp) =>
+      discoverApp(app, "mcp.discovery.tools", (accounts) =>
+        listTools(backend, app.id, accounts, settled),
+      ).pipe(
+        Effect.flatMap((result) => project(app, result)),
+        Effect.andThen(reported),
+      ),
     );
+    const withTools = (app: ListedApp) => ({ app, load: toolsOf(app) });
     const searchBatches = new Map<AppId, ReadonlyArray<AppId>>();
     const claimSearchBatch = (selected: ReadonlyArray<{ readonly app: ListedApp }>) =>
       Effect.sync(() => {
         const batch = selected.map(({ app }) => app.id).filter((app) => !searchBatches.has(app));
         for (const app of batch) searchBatches.set(app, batch);
       });
-    const searchedApps = yield* Effect.forEach(apps, (app) =>
-      Effect.cached(
-        discoverApp(app, "mcp.discovery.search", (accounts) =>
-          backend.searchableTools(
-            { app: app.id, accounts },
-            {
-              reportRunningAfterMillis: discoveryWaitMs,
-              refreshStale: false,
-              searchBatch: searchBatches.get(app.id) ?? [app.id],
-            },
-          ),
-        ).pipe(
-          Effect.flatMap((result) => projectSearch(app, result)),
-          Effect.andThen(reported),
+    const searchOf = onceEach((app: ListedApp) =>
+      discoverApp(app, "mcp.discovery.search", (accounts) =>
+        backend.searchableTools(
+          { app: app.id, accounts },
+          {
+            reportRunningAfterMillis: discoveryWaitMs,
+            refreshStale: false,
+            searchBatch: searchBatches.get(app.id) ?? [app.id],
+          },
         ),
-      ).pipe(Effect.map((load) => ({ app, load }))),
+      ).pipe(
+        Effect.flatMap((result) => projectSearch(app, result)),
+        Effect.andThen(reported),
+      ),
     );
     const load = (
       selected: ReadonlyArray<{ readonly app: ListedApp; readonly load: Effect.Effect<void> }>,
     ) =>
       Effect.gen(function* () {
-        const began = yield* Clock.currentTimeMillis;
-        let restarted = began;
         const watch: Effect.Effect<never> = Effect.gen(function* () {
           const now = yield* Clock.currentTimeMillis;
-          const due = Math.max(
-            began + discoveryWaitMs,
-            Math.max(progressed, restarted) + discoveryIdleMs,
-          );
-          if (now < due) {
-            yield* Effect.sleep(Duration.millis(due - now));
-            return yield* watch;
+          const quiet = progressed + discoveryIdleMs;
+          let next = now + discoveryWaitMs;
+          const stalled: Array<AppId> = [];
+          for (const { app } of selected) {
+            const from = started.get(app.id);
+            if (from === undefined || !running.get(app.id)) continue;
+            const due = Math.max(from + discoveryWaitMs, quiet);
+            if (due <= now) stalled.push(app.id);
+            else next = Math.min(next, due);
           }
-          const stalled = selected.filter(({ app }) => (running.get(app.id) ?? 0) > 0);
-          yield* Effect.annotateCurrentSpan("executor.discovery.stopped", stalled.length);
-          for (const { app } of stalled) yield* stop(app.id);
-          restarted = now;
+          if (stalled.length > 0) {
+            yield* Effect.annotateCurrentSpan("executor.discovery.stopped", stalled.length);
+            for (const app of stalled) yield* stop(app);
+          }
+          yield* Effect.sleep(Duration.millis(next - now));
           return yield* watch;
         });
         yield* Effect.raceFirst(
@@ -1490,11 +1513,8 @@ function catalog(
         Effect.forEach(selected, ({ load }) => load, { concurrency: "unbounded", discard: true }),
         programDeadline.pipe(Effect.andThen(Effect.interrupt)),
       );
-    const named = <A extends { readonly app: ListedApp }>(
-      all: ReadonlyArray<A>,
-      names: ReadonlyArray<string> | "all",
-    ) =>
-      names === "all" ? all : all.filter(({ app }) => names.some((name) => within(name, app.slug)));
+    const named = (names: ReadonlyArray<string> | "all") =>
+      names === "all" ? apps : apps.filter((app) => names.some((name) => within(name, app.slug)));
     const revealNamed = (selected: ReadonlyArray<{ readonly app: ListedApp }>) =>
       Effect.forEach(
         selected,
@@ -1511,7 +1531,8 @@ function catalog(
 
     const described = (names: ReadonlyArray<string> | "all") =>
       Effect.gen(function* () {
-        const selected = named(discovered, names);
+        const selected = named(names).map(withTools);
+        if (names !== "all") for (const name of names) wanted.add(name);
         yield* load(selected);
         if (names !== "all") yield* revealNamed(selected);
         const entries = selected
@@ -1550,7 +1571,7 @@ function catalog(
       });
     const searchable = (names: ReadonlyArray<string> | "all") =>
       Effect.gen(function* () {
-        const selected = named(searchedApps, names);
+        const selected = named(names).map((app) => ({ app, load: searchOf(app) }));
         yield* claimSearchBatch(selected);
         yield* load(selected);
         if (names !== "all") yield* revealNamed(selected);
@@ -1564,9 +1585,9 @@ function catalog(
         return targets;
       }).pipe(withOperationSpan("mcp.search.discovery"));
     const reachable = (names: ReadonlySet<string>) =>
-      discovered.filter(({ app }) => names.has(app.slug));
+      apps.filter((app) => names.has(app.slug)).map(withTools);
     const slugs = new Set(apps.map((app) => app.slug));
-    const callable = (selected: ReadonlyArray<(typeof discovered)[number]>) =>
+    const callable = (selected: ReadonlyArray<ReturnType<typeof withTools>>) =>
       Effect.forEach(
         selected,
         ({ app }) =>
@@ -1601,34 +1622,29 @@ function catalog(
                   });
             const found = [...listedEntries, ...unlistedEntries];
             tools[app.slug] = Object.fromEntries(
-              yield* Effect.forEach(found, (entry) =>
-                program(entry).pipe(
-                  Effect.map((tool) => [entry.path.slice(prefix), tool] as const),
-                ),
-              ),
+              found.map((entry) => [entry.path.slice(prefix), program(entry)] as const),
             );
           }),
         { discard: true },
       );
-    const lazy = yield* Effect.forEach(discovered, (selected) =>
-      Effect.cached(
-        Effect.gen(function* () {
-          yield* loadForProgram([selected]);
-          yield* callable([selected]);
-          const loaded = tools[selected.app.slug];
-          yield* Effect.annotateCurrentSpan(
-            "executor.discovery.tools",
-            loaded === undefined ? 0 : Object.keys(loaded).length,
-          );
-          return loaded;
-        }).pipe(withOperationSpan("mcp.discovery.namespace")),
-      ).pipe(Effect.map((open) => ({ app: selected.app, open }))),
+    const open = onceEach((app: ListedApp) =>
+      Effect.gen(function* () {
+        const selected = [withTools(app)];
+        yield* loadForProgram(selected);
+        yield* callable(selected);
+        const loaded = tools[app.slug];
+        yield* Effect.annotateCurrentSpan(
+          "executor.discovery.tools",
+          loaded === undefined ? 0 : Object.keys(loaded).length,
+        );
+        return loaded;
+      }).pipe(withOperationSpan("mcp.discovery.namespace")),
     );
     const namespacesOnUse = (provide: <A, E>(effect: Effect.Effect<A, E>) => Effect.Effect<A, E>) =>
       Object.fromEntries(
-        lazy.flatMap(({ app, open }) =>
+        apps.flatMap((app) =>
           unique(app) && !(app.slug in tools)
-            ? [[app.slug, Namespace.lazy({ load: provide(open) })] as const]
+            ? [[app.slug, Namespace.lazy({ load: provide(open(app)) })] as const]
             : [],
         ),
       );
@@ -1645,9 +1661,7 @@ function catalog(
         if (!Schema.is(ToolName)(name)) return undefined;
         let linked: McpAppAccounts = {};
         if (!skipsAccounts) {
-          const accounts = accountsOf.get(app.id);
-          if (accounts === undefined) return undefined;
-          const found = yield* Effect.option(accounts);
+          const found = yield* Effect.option(accountsOf(app.id));
           if (Option.isNone(found)) return undefined;
           linked = found.value;
         }
@@ -1669,7 +1683,7 @@ function catalog(
         };
         return entry;
       });
-    const direct = (selected: ReadonlyArray<(typeof discovered)[number]>, reach: Reach) =>
+    const direct = (selected: ReadonlyArray<ReturnType<typeof withTools>>, reach: Reach) =>
       Effect.gen(function* () {
         if (reach.reason === "dynamic" || reach.reason === "parse") return new Set<AppId>();
         const served = new Set<AppId>();
@@ -1686,30 +1700,73 @@ function catalog(
           if (entries.length !== wanted.size) continue;
           const prefix = app.slug.length + 1;
           tools[app.slug] = Object.fromEntries(
-            yield* Effect.forEach(entries, (entry) =>
-              program(entry).pipe(Effect.map((tool) => [entry.path.slice(prefix), tool] as const)),
-            ),
+            entries.map((entry) => [entry.path.slice(prefix), program(entry)] as const),
           );
           namespaces.set(app.slug, "available");
           served.add(app.id);
         }
         return served;
       });
+    const readAgain = (entry: Entry, accounts: AppAccounts) =>
+      Effect.gen(function* () {
+        const tools =
+          definitions.get(entry.target.id)?.deref() ??
+          (yield* listTools(backend, entry.target.id, accounts, Effect.void, entry.target.version))
+            .tools;
+        definitions.set(entry.target.id, new WeakRef(tools));
+        const tool = tools.find((candidate) => candidate.name === entry.tool.name);
+        return (
+          tool ?? (yield* toolError(`The definition of '${entry.path}' could not be read again`))
+        );
+      });
+    const definition = (entry: Entry): Effect.Effect<Entry, Error> =>
+      Effect.gen(function* () {
+        const loaded = loadedWith.get(entry.target.slug);
+        if (entry.reduced !== true || loaded === undefined) return entry;
+        const reading = readings.get(entry.target.id) ?? Semaphore.makeUnsafe(1);
+        readings.set(entry.target.id, reading);
+        const tool =
+          wantedTools.get(entry.path) ??
+          (yield* reading
+            .withPermits(1)(readAgain(entry, loaded.accounts))
+            .pipe(
+              Effect.timeoutOrElse({
+                duration: discoveryWaitMs,
+                orElse: () =>
+                  Effect.fail(toolError(`Reading the definition of '${entry.path}' took too long`)),
+              }),
+            ));
+        const { reduced: _reduced, ...whole } = entry;
+        return { ...whole, tool };
+      });
+    const readable = (entry: Entry): Effect.Effect<Entry> =>
+      definition(entry).pipe(
+        Effect.catch((error) =>
+          Effect.as(reportFailure(error), {
+            ...entry,
+            tool: {
+              ...entry.tool,
+              description:
+                "This tool exists, but its definition could not be read just now, so its input and output are not shown. Describe it again in a moment.",
+            },
+          }),
+        ),
+      );
     const full = (entry: Entry): Effect.Effect<Entry> => {
       const describeTool = backend.describeTool;
       if (describeTool === undefined || (entry.tool as AppTool & PerTool).perTool !== true)
-        return Effect.succeed(entry);
+        return readable(entry);
       return describeTool({
         app: entry.tool.app,
         version: entry.tool.version,
         tool: entry.tool.name,
       }).pipe(
-        Effect.map((tool) =>
+        Effect.flatMap((tool) =>
           tool === undefined || (tool as AppTool & AppOnly).appOnly === true
-            ? entry
-            : { ...entry, tool: { ...tool, app: entry.tool.app } },
+            ? readable(entry)
+            : Effect.succeed({ ...entry, tool: { ...tool, app: entry.tool.app } }),
         ),
-        Effect.orElseSucceed(() => entry),
+        Effect.catch(() => readable(entry)),
       );
     };
     return {
@@ -1780,6 +1837,8 @@ export type ExecutionProgress = {
   phase: "discovery" | "program";
   unavailableApps: ReadonlyArray<typeof UnavailableApp.Type>;
   readonly failures: Array<Error>;
+  readonly held: HeldResults;
+  readonly sizes: Map<number, ResultSize>;
   reference: string | undefined;
 };
 export const executionProgress = (reference: string | undefined): ExecutionProgress => ({
@@ -1788,6 +1847,8 @@ export const executionProgress = (reference: string | undefined): ExecutionProgr
   phase: "discovery",
   unavailableApps: [],
   failures: [],
+  held: makeHeldResults(),
+  sizes: new Map(),
   reference,
 });
 const recordFailure = (progress: ExecutionProgress, error: Error) =>
@@ -1814,6 +1875,13 @@ const toolReportedError = (progress: ExecutionProgress) =>
     const index = progress.callFibers.get(fiber);
     const call = index === undefined ? undefined : progress.calls[index];
     if (call !== undefined) call.toolError = true;
+  });
+
+const noteSize = (progress: ExecutionProgress, value: unknown) =>
+  Effect.map(Effect.fiberId, (fiber) => {
+    const index = progress.callFibers.get(fiber);
+    const size = measuredSize(value);
+    if (index !== undefined && size !== undefined) progress.sizes.set(index, size);
   });
 
 const unknownPath = (error: CodeMode.Diagnostic) =>
@@ -2054,6 +2122,7 @@ function runProgram(
                                 }),
                               );
                             if (result.toolError === true) yield* toolReportedError(progress);
+                            yield* noteSize(progress, result.value);
                             return result.value;
                           }
                           const error = attempt.failure;
@@ -2198,8 +2267,11 @@ function runProgram(
             progress.calls[index] = { name, outcome: "running" };
             progress.callFibers.set(fiber, index);
           }),
-        onToolCallEnd: ({ index, outcome, durationMs }) =>
+        onToolCallEnd: ({ index, outcome, durationMs, result }) =>
           Effect.map(Effect.fiberId, (fiber) => {
+            const size = progress.sizes.get(index);
+            progress.sizes.delete(index);
+            if (outcome === "success" && size !== undefined) progress.held.add(result, size);
             progress.callFibers.delete(fiber);
             const call = progress.calls[index];
             if (call === undefined) return;

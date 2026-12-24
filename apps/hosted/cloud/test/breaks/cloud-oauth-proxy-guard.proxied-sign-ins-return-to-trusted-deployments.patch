@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/oauth-proxy-guard.ts b/apps/hosted/cloud/src/implementation/oauth-proxy-guard.ts
+index bd07a683a3..aec5faa2f2 100644
+--- a/apps/hosted/cloud/src/implementation/oauth-proxy-guard.ts
++++ b/apps/hosted/cloud/src/implementation/oauth-proxy-guard.ts
+@@ -80,7 +80,7 @@ const proxiedRedirectOrigins = async (
+   if (typeof state !== "string" || state.length <= ownStateLength) return undefined;
+   let statePackage: unknown;
+   try {
+-    const key = await purposeKey(secret, "oauth-proxy-package");
++    const key = secret;
+     statePackage = JSON.parse(await symmetricDecrypt({ key, data: state }));
+   } catch {
+     throw badState("OAuth proxy state cannot be read.");

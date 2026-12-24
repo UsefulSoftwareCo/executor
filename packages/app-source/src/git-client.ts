@@ -1,10 +1,10 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as nodePath from "node:path";
-import { Effect, type Stream } from "effect";
+import { arrayBuffer } from "node:stream/consumers";
+import { Effect, Redacted, type Stream } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import * as Git from "isomorphic-git";
-import http from "isomorphic-git/http/web";
 import { SourceError } from "@executor-js/sdk/core";
 import {
   buildTrees,
@@ -29,7 +29,7 @@ export interface PushFile {
 }
 
 const send =
-  (url: string, authorization: string) =>
+  (url: string, headers: Redacted.Redacted<Readonly<Record<string, string>>>) =>
   (_updates: ReadonlyArray<RefUpdate>, body: Stream.Stream<Uint8Array, SourceError>) =>
     Effect.gen(function* () {
       const client = yield* HttpClient.HttpClient;
@@ -37,7 +37,7 @@ const send =
         .execute(
           HttpClientRequest.post(`${url}/git-receive-pack`).pipe(
             HttpClientRequest.setHeaders({
-              authorization,
+              ...Redacted.value(headers),
               accept: "application/x-git-receive-pack-result",
             }),
             HttpClientRequest.bodyStream(body, {
@@ -63,7 +63,7 @@ const send =
 
 export const pushTree = (input: {
   readonly url: string;
-  readonly authorization: string;
+  readonly headers: Redacted.Redacted<Readonly<Record<string, string>>>;
   readonly expected: string;
   readonly present: ReadonlySet<string>;
   readonly files: ReadonlyArray<PushFile>;
@@ -89,7 +89,7 @@ export const pushTree = (input: {
           read: file.read,
         });
     const report: PushReport = yield* pushObjects({
-      receive: send(input.url, input.authorization),
+      receive: send(input.url, input.headers),
       ref: "refs/heads/main",
       expected: input.expected,
       commit: { type: "commit", object: commit, size: bytes.length, read: Effect.succeed(bytes) },
@@ -125,9 +125,29 @@ export const pushTree = (input: {
 
 export { parseReport };
 
+const gitHttp = (remote: string): Git.HttpClient => ({
+  async request({ url, method = "GET", headers = {}, body }) {
+    if (new URL(url).origin !== new URL(remote).origin) throw new Error("Unexpected Git origin");
+    const response = await fetch(url, {
+      method,
+      headers,
+      redirect: "error",
+      ...(body === undefined ? {} : { body: await arrayBuffer(body) }),
+    });
+    return {
+      url: response.url,
+      method,
+      statusCode: response.status,
+      statusMessage: response.statusText,
+      headers: Object.fromEntries(response.headers),
+      ...(response.body === null ? {} : { body: response.body.values() }),
+    };
+  },
+});
+
 export const readCommitBlobs = (input: {
   readonly url: string;
-  readonly authorization: string;
+  readonly headers: Redacted.Redacted<Readonly<Record<string, string>>>;
   readonly commit: string;
   readonly objects: ReadonlyArray<string>;
   readonly write: (object: string, bytes: Uint8Array) => Effect.Effect<void, SourceError>;
@@ -143,7 +163,7 @@ export const readCommitBlobs = (input: {
           try: () =>
             Git.clone({
               fs,
-              http,
+              http: gitHttp(input.url),
               dir,
               url: input.url,
               ref: "main",
@@ -151,7 +171,7 @@ export const readCommitBlobs = (input: {
               depth: 1,
               noCheckout: true,
               noTags: true,
-              headers: { authorization: input.authorization },
+              headers: { ...Redacted.value(input.headers) },
             }),
           catch: () => new SourceError({ reason: "git" }),
         });

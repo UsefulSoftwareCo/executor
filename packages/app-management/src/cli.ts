@@ -40,6 +40,7 @@ import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import {
   AppClientError,
   DomainClaimRefused,
+  HeaderVariableUnset,
   HostRecovery,
   HostRequestFailed,
   LoginFailed,
@@ -66,9 +67,12 @@ import {
   RegistryOrigin,
   appManagementSession,
   gitSession,
+  hostHeaders,
   sessionRefreshMarginMs,
+  type HostHeaders,
 } from "./implementation/node-auth.ts";
 import { canParseUrl } from "@executor-js/utils/url";
+import { headerEnvSetting } from "./contracts/header-env.ts";
 
 const organization = Flag.String("organization").pipe(
   Flag.withDescription(
@@ -152,12 +156,13 @@ const access = ({ origin: host, source }: Host, organization: Option.Option<stri
       return yield* new AppClientError({ reason: "forbidden" });
     return { token: Redacted.make(session.accessToken), organization: session.organization };
   });
-const transport = (host: string, token: Redacted.Redacted<string>, path = (url: string) => url) =>
+const transport = (host: string, token: Redacted.Redacted<string>, headers: HostHeaders) =>
   Effect.map(HttpClient.HttpClient, (client) =>
     client.pipe(
       HttpClient.mapRequest((request) =>
         request.pipe(
-          HttpClientRequest.updateUrl((url) => host + path(url)),
+          HttpClientRequest.updateUrl((url) => host + url),
+          HttpClientRequest.setHeaders(headers(host)),
           HttpClientRequest.bearerToken(token),
         ),
       ),
@@ -222,7 +227,7 @@ type Framework = HttpApiClient.ForApi<
 const connect = (host: Host, organization: Option.Option<string>) =>
   Effect.gen(function* () {
     const target = yield* access(host, organization);
-    const httpClient = yield* transport(host.origin, target.token);
+    const httpClient = yield* transport(host.origin, target.token, yield* hostHeaders(host.origin));
     const [{ HttpApiClient }, { AppAccess, appManagementApi }, { frameworkApi }] =
       yield* loadModule("the app management API", () =>
         Promise.all([
@@ -272,8 +277,15 @@ const print =
 const workingSource = (host: Host, organization: Option.Option<string>, app: AppId) =>
   manage(host, organization, (api, tenant) => api.source({ params: { ...tenant, app } }));
 
-const gitAuthorization = (host: Host, organization: Option.Option<string>) =>
-  access(host, organization).pipe(Effect.map(({ token }) => `Bearer ${Redacted.value(token)}`));
+const gitHeaders = (host: Host, organization: Option.Option<string>, url: string) =>
+  Effect.gen(function* () {
+    const { token } = yield* access(host, organization);
+    const headers = yield* hostHeaders(host.origin);
+    return Redacted.make({
+      ...headers(url),
+      authorization: `Bearer ${Redacted.value(token)}`,
+    });
+  });
 
 type WorkingSource = Effect.Success<ReturnType<typeof workingSource>>;
 
@@ -308,7 +320,7 @@ const saveSource = (input: {
       });
     const pushed = yield* pushSource({
       url: source.gitUrl,
-      authorization: yield* gitAuthorization(input.host, input.organization),
+      headers: yield* gitHeaders(input.host, input.organization, source.gitUrl),
       expected: input.expected,
       remote: source.files,
       files: input.files,
@@ -598,6 +610,16 @@ const describeLoaded = (
       code: "SignOutUnconfirmed",
       message: `The CLI removed its saved sign-in for ${error.host}, but could not read the system credential store to confirm it holds none. Unlock the store (for example GNOME Keyring or KWallet), then run executor logout --host ${error.host} --profile ${error.profile} again.`,
     };
+  if (Schema.is(HeaderVariableUnset)(error))
+    return {
+      code: "HeaderVariableUnset",
+      message: `The ${error.header} header for ${error.host} comes from the environment variable ${error.variable}, which is not set. Nothing was sent.`,
+      recovery: {
+        action: `Set ${error.variable}, then run the command again.`,
+        instructions: `--header-env, passed to this command or saved by executor login for this host, sends ${error.header} with every request to ${error.host}, valued from ${error.variable}. Export ${error.variable} in the environment that runs executor, or run executor login --host ${error.host} --header-env ${error.header}=<VARIABLE> to read it from another variable.`,
+      },
+      details: { host: error.host, header: error.header, variable: error.variable },
+    };
   if (Schema.is(SignInStateInvalid)(error))
     return {
       code: "SignInStateInvalid",
@@ -665,6 +687,7 @@ export const appsCommand = <E = never, R = never>(
       return yield* run({ origin: url, source: { kind: "local", token } });
     });
   return Command.make("apps").pipe(
+    Command.withGlobalFlags([headerEnvSetting]),
     Command.withDescription(
       `Create, edit, deploy, share, and install apps. Output is JSON on stdout. A failure exits 1 and prints the error's message, code, HTTP status and recovery on stderr; when stdout is not a terminal it also prints them as {"error": {"code", "status", "message", "recovery", "details", "update"}} on stdout; "update" says when a newer CLI release exists. Commands use --host, then EXECUTOR_HOST, then the host you signed in to last, then the local background Executor; --organization defaults to the one you signed in to`,
     ),
@@ -746,7 +769,7 @@ export const appsCommand = <E = never, R = never>(
               const source = yield* workingSource(host, args.organization, created.id);
               yield* pushSource({
                 url: source.gitUrl,
-                authorization: yield* gitAuthorization(host, args.organization),
+                headers: yield* gitHeaders(host, args.organization, source.gitUrl),
                 expected: source.revision.commit,
                 remote: source.files,
                 files: local,
@@ -824,7 +847,7 @@ export const appsCommand = <E = never, R = never>(
                     );
                     yield* readCommitBlobs({
                       url: source.gitUrl,
-                      authorization: yield* gitAuthorization(host, args.organization),
+                      headers: yield* gitHeaders(host, args.organization, source.gitUrl),
                       commit: source.revision.commit,
                       objects: [...stored.keys()],
                       write: (object, bytes) =>
@@ -862,7 +885,7 @@ export const appsCommand = <E = never, R = never>(
       ),
       Command.make("git", { ...connection, app }).pipe(
         Command.withDescription(
-          "Print the app's Git remote URL. Configure executor apps credential as the Git credential helper",
+          "Print the app's Git remote URL. Configure executor apps credential as the Git credential helper. The helper uses saved --header-env settings when renewing your sign-in. For Git requests through a proxy, configure Git’s http.<url>.extraHeader separately for that remote",
         ),
         Command.withExamples([
           {

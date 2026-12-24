@@ -30,7 +30,6 @@ export const missingRootsSession = (
 ) =>
   request.method === "POST" &&
   request.headers["mcp-session-id"] === undefined &&
-  request.headers["mcp-method"] === undefined &&
   passesTransportHeaders(request) &&
   body.rootsNotice !== undefined;
 
@@ -48,9 +47,27 @@ export const authenticatedSessionlessMcp = <E, R>(
         target.kind === "mcp" &&
         missingRootsSession(request, body) &&
         mcpAccessRefusal(access, address) === undefined
-          ? rootsRefusal(body.rootsNotice, request.headers["mcp-protocol-version"], target.mode)
+          ? rootsRefusal(
+              body.rootsNotice,
+              request.headers["mcp-protocol-version"],
+              request.headers["mcp-method"],
+              target.mode,
+            )
           : undefined;
-      if (error === undefined) return yield* forward(access);
+      if (error === undefined) {
+        if (body.attributes["rpc.method"] === "notifications/roots/list_changed")
+          yield* Effect.annotateCurrentSpan(
+            "executor.mcp.roots_forwarded",
+            body.rootsNotice === undefined
+              ? "message"
+              : !passesTransportHeaders(request)
+                ? "headers"
+                : mcpAccessRefusal(access, address) !== undefined || target.kind !== "mcp"
+                  ? "access"
+                  : "metadata",
+          );
+        return yield* forward(access);
+      }
 
       yield* Effect.annotateCurrentSpan({
         ...callerSpanAttributes(access.access.organization, access.userId),

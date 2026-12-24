@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A sign-in for a scoped connection reads and deploys its apps when its grant carries the read and manage actions."
+}

@@ -3,6 +3,8 @@ import { Clock, Console, DateTime, Deferred, Effect, FileSystem, Option, Path } 
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import {
   knownResultVersion,
+  canReuseKnownResult,
+  shouldRecordKnownResult,
   type KnownOutcome,
   type StepDefinition,
   type StepId,
@@ -133,7 +135,7 @@ export const runSteps = (input: RunInput) =>
           inputs,
           reproduce: step.reproduce,
         };
-        if (Option.isSome(exact)) {
+        if (Option.isSome(exact) && canReuseKnownResult(step, exact.value)) {
           const known = exact.value;
           if (step.id === testStepId && known.tests !== undefined) tests = known.tests;
           const offset = (yield* Clock.currentTimeMillis) - input.startedAt;
@@ -217,7 +219,7 @@ export const runSteps = (input: RunInput) =>
           if (Option.isSome(summary)) tests = summary.value;
         }
         const deterministic = ran.started && ran.code >= 0 && ran.code < 128;
-        if (deterministic)
+        if (shouldRecordKnownResult(step, deterministic, tests))
           yield* input.known.record(
             {
               schema: knownResultVersion,

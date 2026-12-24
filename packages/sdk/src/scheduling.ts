@@ -1,4 +1,4 @@
-export { ScheduleObservation } from "./contracts/scheduler.ts";
+export { ScheduledWork, ScheduleObservation, type RunLease } from "./contracts/scheduler.ts";
 export { startScheduleWorker } from "./implementation/schedule-worker.ts";
 export {
   ScheduleWorkerOptions,

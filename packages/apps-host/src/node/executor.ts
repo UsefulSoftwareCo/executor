@@ -887,17 +887,23 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
     const deploy: Executor["apps"]["deploy"] = (input) =>
       input.app === undefined
         ? unversionedDeploy(input)
-        : executor.apps
-            .deployChecked(
-              { ...input, app: input.app },
-              (app, files): Effect.Effect<void, Unversioned | VersionBuildFailed> =>
-                app.activeVersion === null
-                  ? Effect.fail(new Unversioned())
-                  : isNewFormat(files)
-                    ? Effect.fail(refusal(app, formatChange.toNew))
-                    : Effect.void,
-            )
-            .pipe(Effect.catchTag("Unversioned", () => unversionedDeploy(input)));
+        : Effect.flatMap(executor.apps.get({ app: input.app, owner: input.owner }), (current) =>
+            current.activeVersion === null
+              ? unversionedDeploy(input)
+              : deployVersioned({ ...input, app: current.id }),
+          );
+    const deployVersioned = (input: Parameters<Executor["apps"]["deployChecked"]>[0]) =>
+      executor.apps
+        .deployChecked(
+          input,
+          (app, files): Effect.Effect<void, Unversioned | VersionBuildFailed> =>
+            app.activeVersion === null
+              ? Effect.fail(new Unversioned())
+              : isNewFormat(files)
+                ? Effect.fail(refusal(app, formatChange.toNew))
+                : Effect.void,
+        )
+        .pipe(Effect.catchTag("Unversioned", () => unversionedDeploy(input)));
     const previewOf = (build: string) =>
       Effect.gen(function* () {
         const stored = yield* (yield* host).preview(build);

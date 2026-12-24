@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/schedules.ts b/packages/sdk/src/implementation/schedules.ts
+--- a/packages/sdk/src/implementation/schedules.ts
++++ b/packages/sdk/src/implementation/schedules.ts
+@@ -1084,7 +1084,7 @@
+               b.and(
+                 b("runner", "=", runner),
+                 b("status", "=", "running"),
+-                lease === undefined
++                lease === undefined || lease !== undefined
+                   ? true
+                   : b.or(
+                       b("expiresAt", "is", null),

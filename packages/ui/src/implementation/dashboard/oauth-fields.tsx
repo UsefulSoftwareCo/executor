@@ -9,7 +9,12 @@ import {
   type OAuthClientId,
   type OAuthConnectOptions,
 } from "@executor-js/sdk";
-import type { OAuthSubmission } from "../../contracts/credentials.ts";
+import {
+  chosenClient,
+  clientChoiceKey,
+  type ClientChoice,
+  type OAuthSubmission,
+} from "../../contracts/credentials.ts";
 import type { FailureProps, Query } from "../../contracts/dashboard.ts";
 import type { ComponentType, ReactNode } from "react";
 import { Button } from "../components/button.tsx";
@@ -75,15 +80,6 @@ export function OAuthSetup<E extends UserFacingError>({
 
 const OwnClientNotice = Schema.Struct({ ownClientUnavailable: OAuthOwnClientUnavailable });
 
-type ClientChoice =
-  | { readonly kind: "current" }
-  | { readonly kind: "registered"; readonly id: OAuthClientId }
-  | { readonly kind: "automatic" }
-  | { readonly kind: "manual" };
-
-const choiceKey = (choice: ClientChoice) =>
-  choice.kind === "registered" ? `client:${choice.id}` : choice.kind;
-
 const clientChoices = (
   options: OAuthConnectOptions | "unresolved",
   reconnect: boolean,
@@ -142,10 +138,13 @@ export function OAuthFields<A, E>({
   const [picked, setPicked] = useState<ClientChoice | undefined>(
     manualClient || editClient !== undefined ? { kind: "manual" } : undefined,
   );
-  const choice =
-    (picked === undefined
-      ? undefined
-      : choices.find((offered) => choiceKey(offered) === choiceKey(picked))) ?? choices[0];
+  const choice = chosenClient(choices, picked);
+  const asksForClient =
+    choices.length > 1 &&
+    (choice === undefined ||
+      (account === undefined && choices.filter((offered) => offered.kind !== "manual").length > 1));
+  const [prominent, setProminent] = useState(asksForClient);
+  if (asksForClient && !prominent) setProminent(true);
   const setup = options;
   const machine = setup !== "unresolved" && setup.grant === "client_credentials";
   const missing =
@@ -263,27 +262,25 @@ export function OAuthFields<A, E>({
       onPendingChange?.(false);
     });
   };
-  const prominent =
-    account === undefined && choices.filter((offered) => offered.kind !== "manual").length > 1;
   const clientSelect =
-    choice === undefined || choices.length < 2 ? undefined : (
+    choices.length < 2 ? undefined : (
       <label className="field-label flex flex-col gap-2.25 text-[13px] font-medium [&_[data-slot='select-trigger']]:w-full">
         OAuth client
         <Select
-          value={choiceKey(choice)}
+          value={choice === undefined ? "" : clientChoiceKey(choice)}
           disabled={pending || disabled}
           onValueChange={(value) => {
-            setPicked(choices.find((offered) => choiceKey(offered) === value));
+            setPicked(choices.find((offered) => clientChoiceKey(offered) === value));
             setNoticed(undefined);
             setError(undefined);
           }}
         >
           <SelectTrigger aria-label="OAuth client">
-            <SelectValue />
+            <SelectValue placeholder="Choose an OAuth client" />
           </SelectTrigger>
           <SelectContent>
             {choices.map((offered) => (
-              <SelectItem key={choiceKey(offered)} value={choiceKey(offered)}>
+              <SelectItem key={clientChoiceKey(offered)} value={clientChoiceKey(offered)}>
                 {label(offered)}
               </SelectItem>
             ))}

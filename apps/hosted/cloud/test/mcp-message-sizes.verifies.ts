@@ -5,7 +5,8 @@ export default {
   kind: "invariant",
   tests: {
     "only-large-sizes": {
-      title: "only the size of a large MCP message is recorded, and nothing it contains",
+      title:
+        "only the size of a large MCP message and a large number of open streams are recorded, and no content",
       invariant: "cloud-mcp-records-only-large-sizes",
     },
   },

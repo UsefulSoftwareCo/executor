@@ -1,3 +1,4 @@
+import { defaultMcpLimits, withKeepAlive } from "@executor-js/mcp";
 import type { DurableObjectNamespace } from "@cloudflare/workers-types";
 import { traceHeaders } from "@executor-js/telemetry";
 import {
@@ -14,7 +15,7 @@ import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { HttpServerError } from "effect/http/HttpServerError";
 import {
   type McpRequestBody,
-  answerMemoryLimit,
+  answerRestart,
   forwardMcpRequest,
   readMcpRequestBody,
   refuseTooDeep,
@@ -35,6 +36,7 @@ import {
   missingRootsSession,
 } from "../implementation/mcp-sessionless.ts";
 import { timedForward } from "../implementation/mcp-session-timing.ts";
+import { gatewayKeepsAlive } from "../implementation/mcp-keep-alive.ts";
 import { observeMcpStream } from "../implementation/mcp-stream-observability.ts";
 import { coloOf } from "./colo.ts";
 import { doLocationHintFromEnv } from "./location-hint.ts";
@@ -59,6 +61,8 @@ const twinSessionsUnavailable = () =>
 export class McpSession extends Cloudflare.DurableObject<McpSession, McpSessionObject>()(
   "McpSession",
 ) {}
+
+export const sessionWorkerLimits = { cpuMs: defaultMcpLimits.timeoutMs };
 
 export const SessionNamespace = Schema.declare(
   (value): value is Pick<DurableObjectNamespace, "get" | "idFromName" | "idFromString"> =>
@@ -192,6 +196,7 @@ export const cloudMcp = Effect.gen(function* () {
               ...headers,
               ...(method === undefined ? {} : { [mcpMethodHeader]: method }),
               ...(tool === undefined ? {} : { [mcpToolHeader]: tool }),
+              ...gatewayKeepsAlive,
             },
           });
           const response = yield* refuseTooDeep(
@@ -201,7 +206,11 @@ export const cloudMcp = Effect.gen(function* () {
           if (organization !== undefined)
             yield* Effect.annotateCurrentSpan("executor.organization.id", organization);
           return HttpServerResponse.removeHeader(response, sessionOrganizationHeader);
-        }).pipe(Effect.flatMap(observeMcpStream("gateway")), answerMemoryLimit(body.requests));
+        }).pipe(
+          Effect.flatMap(observeMcpStream("gateway")),
+          answerRestart(body.requests),
+          Effect.map(withKeepAlive),
+        );
       }).pipe(Effect.withSpan("mcp.session.forward")),
     );
   const forward =

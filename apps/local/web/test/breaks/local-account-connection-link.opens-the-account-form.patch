@@ -1,0 +1,13 @@
+diff --git a/apps/local/web/src/contracts/account-connection-link.ts b/apps/local/web/src/contracts/account-connection-link.ts
+index 84a19ecb39..474eab7a8a 100644
+--- a/apps/local/web/src/contracts/account-connection-link.ts
++++ b/apps/local/web/src/contracts/account-connection-link.ts
+@@ -4,7 +4,7 @@ import { Option, Redacted, Schema } from "effect";
+ 
+ export const accountConnectionPage = (link: Redacted.Redacted<string>) => {
+   const { pathname, hash } = new URL(Redacted.value(link));
+-  return `${pathname}${hash}`;
++  return `${pathname.replace("/account-connect/", "/connections/")}${hash}`;
+ };
+ 
+ export const linkedConnection = (

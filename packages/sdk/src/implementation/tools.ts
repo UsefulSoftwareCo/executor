@@ -1257,7 +1257,7 @@ export const makeTools = (
       Effect.map(toListing(state)),
     );
   const readOf = (state: InvocationSnapshot, name: ToolName, kind: ToolKind | undefined) =>
-    kind === "query"
+    kind !== "mutation"
       ? listings.kept(state).pipe(
           Effect.orElseSucceed(() => Effect.succeed<ToolListing | undefined>(undefined)),
           Effect.flatMap((kept) =>
@@ -1280,7 +1280,7 @@ export const makeTools = (
         )
       : Effect.succeed(Effect.succeed(false));
   const declaredReadOf = (state: InvocationSnapshot, name: ToolName, kind: ToolKind | undefined) =>
-    kind === "query"
+    kind !== "mutation"
       ? listings.kept(state).pipe(
           Effect.orElseSucceed(() => Effect.succeed<ToolListing | undefined>(undefined)),
           Effect.flatMap((kept) =>
@@ -1500,12 +1500,14 @@ export const makeTools = (
           enteredApp = true;
         });
         let named = parsed.kind;
+        let listedKind: ToolKind | undefined;
         const read = yield* readOf(state, parsed.tool, named);
         const declaredRead = yield* declaredReadOf(state, parsed.tool, named);
         const database = ownsDatabase(state.version.requirements);
         return yield* Effect.gen(function* () {
           const observeKind = yield* ToolCallKindObserved;
           const kind = database ? yield* kindOf(state, context, parsed.tool, named) : named;
+          if (named === undefined) listedKind = kind;
           if (kind !== undefined) {
             observeKind?.(kind);
           }
@@ -1516,7 +1518,10 @@ export const makeTools = (
                     Effect.tap((foundKind) =>
                       foundKind === undefined
                         ? Effect.void
-                        : Effect.sync(() => observeKind(foundKind)),
+                        : Effect.sync(() => {
+                            listedKind = foundKind;
+                            observeKind(foundKind);
+                          }),
                     ),
                     Effect.ignore,
                   ),
@@ -1630,7 +1635,12 @@ export const makeTools = (
             !enteredApp
               ? Effect.fail(failure)
               : Effect.flatMap(Effect.all([read, declaredRead]), ([read, declared]) =>
-                  Effect.fail(appCode.callFailure(read || declared, enteredApp)(failure)),
+                  Effect.fail(
+                    appCode.callFailure(
+                      read || declared || listedKind === "query",
+                      enteredApp,
+                    )(failure),
+                  ),
                 ),
           ),
           Effect.catchCause((cause) =>

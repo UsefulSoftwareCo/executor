@@ -102,6 +102,10 @@ tests(declarations, {
             },
           },
         });
+        const withoutCapabilities = (version: string) => ({
+          ...roots,
+          params: { _meta: { "io.modelcontextprotocol/protocolVersion": version } },
+        });
         for (const [caller, handler, answered] of [
           [access, everyVersion, true],
           [native, nativeVersions, false],
@@ -111,20 +115,34 @@ tests(declarations, {
               roots,
               { ...roots, params: {} },
               { ...roots, params: { _meta: { progressToken: 1 } } },
-              ...(answered && version === "2026-07-28" ? [metadata(version)] : []),
-            ]) {
-              const request = () =>
-                post(message, version === undefined ? {} : { "mcp-protocol-version": version });
-              const expected = yield* Effect.promise(() => handler(request()));
-              const reply = HttpServerResponse.toWeb(yield* send(request(), caller));
-              expect(reply.status).toBe(expected.status);
-              expect(reply.status).toBe(400);
-              expect(reply.headers.get("content-type")).toBe(expected.headers.get("content-type"));
-              expect(reply.headers.get("cache-control")).toBe("no-store");
-              expect(yield* Effect.promise(() => reply.text())).toBe(
-                yield* Effect.promise(() => expected.text()),
-              );
-            }
+              ...(answered && version === "2026-07-28"
+                ? [metadata(version), withoutCapabilities(version)]
+                : []),
+            ])
+              for (const named of [
+                {},
+                { "mcp-method": "tools/list" },
+                ...(JSON.stringify(message).includes("clientCapabilities")
+                  ? []
+                  : [{ "mcp-method": roots.method }]),
+              ]) {
+                const request = () =>
+                  post(message, {
+                    ...(version === undefined ? {} : { "mcp-protocol-version": version }),
+                    ...named,
+                  });
+                const expected = yield* Effect.promise(() => handler(request()));
+                const reply = HttpServerResponse.toWeb(yield* send(request(), caller));
+                expect(reply.status).toBe(expected.status);
+                expect(reply.status).toBe(400);
+                expect(reply.headers.get("content-type")).toBe(
+                  expected.headers.get("content-type"),
+                );
+                expect(reply.headers.get("cache-control")).toBe("no-store");
+                expect(yield* Effect.promise(() => reply.text())).toBe(
+                  yield* Effect.promise(() => expected.text()),
+                );
+              }
         const burst = yield* Effect.all(
           Array.from({ length: 64 }, () => send(post(roots))),
           { concurrency: "unbounded" },

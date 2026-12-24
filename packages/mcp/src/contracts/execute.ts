@@ -63,6 +63,45 @@ export const AppDiscoveryTimedOut = UserFacingError.define({
   }),
 });
 
+export const ToolResultTooLarge = UserFacingError.define({
+  tag: "ToolResultTooLarge",
+  status: 413,
+  fields: { megabytes: Schema.Int, alone: Schema.Boolean },
+  recorded: ({ alone }) => (alone ? "Tool result too large" : "No room for a tool result"),
+  presentation: ({ megabytes, alone }) => ({
+    title: "Tool result too large",
+    description: alone
+      ? `The tool finished, but its result is ${megabytes} MB, more than an Executor chat session can hold, so it was not returned. Any change the tool made has happened.`
+      : `The tool finished, but its result is ${megabytes} MB and other calls in this chat session are holding large results, so there was no room to return it. Any change the tool made has happened.`,
+    recovery: {
+      action: alone
+        ? "Ask for less, such as one page, fewer fields or a smaller file."
+        : "Run calls with large results one at a time, or ask for less.",
+      instructions: alone
+        ? "Do not repeat the same call: it will be refused again. Narrow it with the tool's own filters, paging or field options, or fetch a link to the file instead of its contents. If the tool changes something, check current state with a read before calling it again."
+        : "If the tool only reads, repeat it once the other calls with large results have finished, one at a time. If it changes something, check current state with a read before calling it again. Narrow the call with the tool's own filters or paging if it is refused again.",
+    },
+  }),
+});
+export type ToolResultTooLarge = typeof ToolResultTooLarge.Type;
+
+export const ToolNotRunYet = UserFacingError.define({
+  tag: "ToolNotRunYet",
+  status: 503,
+  fields: { megabytes: Schema.Int, seconds: Schema.Int },
+  recorded: () => "Tool not run: no turn for a large result",
+  presentation: ({ megabytes, seconds }) => ({
+    title: "Tool did not run yet",
+    description: `The tool did not run, so nothing changed. Its results are large, and this chat session was already handling ${megabytes} MB of large results for ${seconds} seconds.`,
+    recovery: {
+      action: "Run it again in a few seconds, with fewer large calls at the same time.",
+      instructions:
+        "It is safe to run the same call again: it never started. Wait for the other calls with large results to finish first, run them a few at a time, and ask for less, such as one page or fewer fields, where the tool allows it.",
+    },
+  }),
+});
+export type ToolNotRunYet = typeof ToolNotRunYet.Type;
+
 export const ApprovalUnavailable = UserFacingError.define({
   tag: "ApprovalUnavailable",
   status: 409,
@@ -394,7 +433,25 @@ export const McpLimits = Schema.Struct({
   timeoutMs: Schema.Int.check(Schema.isGreaterThan(0)),
   maxToolCalls: Schema.Int.check(Schema.isGreaterThan(0)),
 });
-export type McpLimits = typeof McpLimits.Type;
+export interface ResultLimits {
+  readonly singleBytes: number;
+  readonly memoryBytes: number;
+  readonly copiesWhileAnswering: number;
+  readonly turns?: {
+    readonly runningBytes: number;
+    readonly copiesWhileArriving: number;
+    readonly answeringBytes: number;
+    readonly waitMillis: number;
+    readonly firstMillis: number;
+    readonly guessMillis: number;
+    readonly longestMillis: number;
+    readonly restMillisPerMegabyte: number;
+  };
+}
+export type McpLimits = typeof McpLimits.Type & {
+  readonly results?: ResultLimits;
+  readonly keepsAlive?: boolean;
+};
 export const defaultMcpLimits: McpLimits = {
   timeoutMs: 5 * 60_000,
   maxToolCalls: 100,

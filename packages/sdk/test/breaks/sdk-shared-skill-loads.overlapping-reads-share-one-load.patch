@@ -1,0 +1,10 @@
+--- a/packages/sdk/src/implementation/declarations.ts
++++ b/packages/sdk/src/implementation/declarations.ts
+@@ -371,7 +371,6 @@
+               if (options.cache.outdated(state.app.id, running.started)) return yield* joined;
+               if (policy.current !== undefined && !(yield* policy.current(value)))
+                 return yield* load;
+-              yield* resolve(state, options.resolveAccount);
+               yield* Effect.annotateCurrentSpan("executor.declarations.shared", true);
+               return value;
+             });

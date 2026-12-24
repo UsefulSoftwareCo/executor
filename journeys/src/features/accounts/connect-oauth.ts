@@ -96,6 +96,15 @@ export const feature: Feature = {
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {
+      id: "choose-saved-client",
+      outcome: "works",
+      observed:
+        "When more than one saved OAuth client could sign a new account in, the form asks which one to use and Connect waits until one is chosen.",
+      proof:
+        "The service's sign-in is for the chosen client, and approving it connects the account.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
       id: "desktop-return",
       outcome: "works",
       observed:

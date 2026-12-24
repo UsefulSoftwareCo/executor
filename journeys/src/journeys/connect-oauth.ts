@@ -26,6 +26,29 @@ export const signIn = {
   ],
 } as const satisfies Journey;
 
+export const chooseSavedClient = {
+  id: "connect-oauth.two-clients",
+  feature: "accounts.connect-oauth",
+  surface: "local-web",
+  title:
+    "With two saved OAuth clients, connecting a new account waits for a client to be chosen and signs in with that one",
+  instance: "local",
+  provider: "github",
+  proves: ["accounts.connect-oauth/choose-saved-client"],
+  checkpoints: [
+    {
+      id: "choose-client",
+      behavior: "accounts.connect-oauth/choose-saved-client",
+      caption: "The form asks which saved OAuth client to use, and Connect waits for a choice",
+    },
+    {
+      id: "connected",
+      behavior: "accounts.connect-oauth/choose-saved-client",
+      caption: "Approving the sign-in for the chosen client connects the account",
+    },
+  ],
+} as const satisfies Journey;
+
 export const ended = {
   id: "connect-oauth.ended",
   feature: "accounts.connect-oauth",

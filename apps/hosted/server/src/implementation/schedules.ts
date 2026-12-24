@@ -1,4 +1,4 @@
-import { requireAppAccess } from "./resource-policy.ts";
+import { requireAppAccess, visibleApps } from "./resource-policy.ts";
 import { GroupDatabase } from "../contracts/groups.ts";
 import { CurrentOrganization } from "../contracts/organization.ts";
 import { Effect, Result, Schema } from "effect";
@@ -11,6 +11,7 @@ import {
   type Executor,
   type OwnerId,
   ScheduleNotFound,
+  scheduleToRun,
   type ScheduleAuthority,
   type ScheduleId,
   type ScheduleSettings,
@@ -182,12 +183,10 @@ export const hostedScheduleHandlers = HttpApiBuilder.group(HostedApi, "schedules
         if (actor === undefined) return yield* new Forbidden();
         const owner = yield* currentOwner;
         yield* usableApp(executor, owner, params.app);
-        const copy = yield* executor.schedules.copy({
-          app: params.app,
-          name: params.name,
-          owner,
-          actor,
-        });
+        const settings = yield* executor.schedules.list({ app: params.app, owner });
+        const copy = scheduleToRun(settings, { name: params.name, actor });
+        if (copy === undefined) return yield* new ScheduleNotFound();
+        yield* actorManagerOwner(params.app, copy.actor);
         return yield* runCopy(executor, owner, copy);
       }),
     )
@@ -239,35 +238,35 @@ export const hostedScheduleHandlers = HttpApiBuilder.group(HostedApi, "schedules
         const owner = yield* currentOwner;
         const executor = yield* Effect.flatten(HostedExecutor);
         if (query.app !== undefined) yield* requireAppAccess(query.app, "read");
-        const runs = yield* executor.schedules.runs({ ...query, owner });
+        const usable = yield* executor.apps
+          .list({ owner, ...(query.app === undefined ? {} : { ids: [query.app] }) })
+          .pipe(
+            Effect.flatMap(visibleApps),
+            Effect.catchTag("OrganizationForbidden", () => Effect.succeed([])),
+          );
+        const runs = yield* executor.schedules.runs({
+          ...query,
+          owner,
+          apps: usable.map((app) => app.id),
+        });
+        if (query.pending !== true) return runs;
         const actors = new Map(
-          query.pending
-            ? yield* Effect.forEach(
-                [...new Set(runs.map((run) => run.app))],
-                (app) =>
-                  scheduleActors(executor, owner, app).pipe(
-                    Effect.map((byId) => [app, byId] as const),
-                    Effect.catchTag("AppNotFound", () => Effect.succeed([app, new Map()] as const)),
-                  ),
-                { concurrency: 4 },
-              )
-            : [],
+          yield* Effect.forEach(
+            [...new Set(runs.map((run) => run.app))],
+            (app) =>
+              scheduleActors(executor, owner, app).pipe(
+                Effect.map((byId) => [app, byId] as const),
+                Effect.catchTag("AppNotFound", () => Effect.succeed([app, new Map()] as const)),
+              ),
+            { concurrency: 4 },
+          ),
         );
         const caller = yield* CurrentUserId;
-        const usable = perApp((app) => usableApp(executor, owner, app));
         const manages = perApp((app) => requireAppAccess(app, "manage"));
-        yield* Effect.forEach(
-          [...new Set(runs.map((run) => run.app))],
-          (app) => usable(app).pipe(Effect.result, Effect.asVoid),
-          { concurrency: 4, discard: true },
-        );
         return yield* Effect.filter(runs, (run) =>
           Effect.gen(function* () {
-            yield* usable(run.app);
-            if (query.pending) {
-              const actor = actors.get(run.app)?.get(run.scheduleId) ?? null;
-              if (actor === null || actor !== caller) yield* manages(run.app);
-            }
+            const actor = actors.get(run.app)?.get(run.scheduleId) ?? null;
+            if (actor === null || actor !== caller) yield* manages(run.app);
             return true;
           }).pipe(
             Effect.catchTags({

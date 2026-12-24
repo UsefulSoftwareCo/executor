@@ -1,5 +1,6 @@
 import { PAGE_API_DOCS } from "../contracts/page-vendor.ts";
 import { createApp, installDependencies, InMemoryFileSystem } from "@cloudflare/worker-bundler";
+import { packageImports } from "@executor-js/sdk/package-imports";
 import { compileUiTailwind, type UiBuildFile } from "@executor-js/sdk/ui-build";
 import { Effect } from "effect";
 import type { Plugin, PluginBuild } from "esbuild";
@@ -265,6 +266,17 @@ const shippedFiles = (packages: PageVendorSet["packages"]) => {
     owns: (specifier: string) => packages[packageOf(specifier).name] !== undefined,
   };
 };
+
+export const pageManifests =
+  (files: InMemoryFileSystem, vendor: PageVendorSet | undefined) =>
+  (path: string): string | null => {
+    const name = /^node_modules\/((?:@[^/]+\/)?[^/]+)\/package\.json$/u.exec(path)?.[1];
+    const shipped =
+      name === undefined || vendor === undefined || !Object.hasOwn(vendor.packages, name)
+        ? undefined
+        : vendor.packages[name]?.manifest;
+    return shipped === undefined ? files.read(path) : JSON.stringify(shipped);
+  };
 
 export const resolveFromPageVendor = (
   build: PluginBuild,
@@ -555,6 +567,7 @@ export const buildBuiltInPage = async (
         minify: true,
         __dangerouslyUseEsBuildPluginsDoNotUseOrYouWillBeFired: [
           ownFileSize.plugin,
+          packageImports(pageManifests(page, surfaceInUse === undefined ? vendor : undefined)),
           browserPlugin(
             vendor,
             surfaceInUse,

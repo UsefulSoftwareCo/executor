@@ -33,7 +33,7 @@ import {
   type AppRunner,
 } from "./app-runner.ts";
 import { invocationBuildLoader } from "./app-runtime.ts";
-import { asciiJson } from "./ascii-json.ts";
+import { asciiJson, memoryBytes, smallestJson } from "./ascii-json.ts";
 import { engineCallFailure } from "../contracts/workflow-errors.ts";
 import { errorClassOf } from "./runtime-hop.ts";
 
@@ -340,49 +340,78 @@ export const runnerReply = (
     Effect.orDie,
   );
 
+const compactReply = (effect: Parameters<typeof runnerReply>[0]) =>
+  runnerReply(effect).pipe(Effect.map(smallestJson));
+
+const largeAnswerChars = 1_000_000;
+const recordLargeAnswer = (
+  { app, headers }: Pick<AppInvocation, "app" | "headers">,
+  answer: string,
+) =>
+  answer.length < largeAnswerChars
+    ? Effect.void
+    : Effect.annotateCurrentSpan({
+        "executor.app.id": app,
+        "executor.answer.chars": answer.length,
+        "executor.answer.bytes": memoryBytes(answer),
+      }).pipe(
+        withRemoteSpan(
+          new Request("https://app-runner.internal", { headers }),
+          "runtime.app.answer.large",
+        ),
+      );
+
 export const serveAppRunner = (
   runner: AppRunner,
   read: (build: BuildId) => Effect.Effect<LoadedWorkerBuild, RuntimeBuildUnavailable>,
 ): RemoteAppRunner<Effect.Effect<string>> => ({
   invoke: (invocation, capabilities) =>
-    runnerReply(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const ingress = yield* runnerIngress;
-          const {
-            elicitation: _elicitation,
-            workflowControls: _controls,
-            ...decoded
-          } = yield* Schema.decodeUnknownEffect(encodedInvocation)(invocation);
-          const build = yield* Schema.decodeUnknownEffect(BuildId)(decoded.build);
-          return yield* Effect.gen(function* () {
-            const loader = yield* invocationBuildLoader(decoded, read(build));
-            let cacheHint: CachePrefetchHint | undefined;
-            const value = yield* loader.refused(
-              runner.invoke(
-                decoded,
-                yield* localCapabilities(capabilities, loader.load, (hint) => {
-                  cacheHint = hint;
-                }),
+    Effect.suspend(() => {
+      let served: Pick<AppInvocation, "app" | "headers"> | undefined;
+      return compactReply(
+        Effect.scoped(
+          Effect.gen(function* () {
+            const ingress = yield* runnerIngress;
+            const {
+              elicitation: _elicitation,
+              workflowControls: _controls,
+              ...decoded
+            } = yield* Schema.decodeUnknownEffect(encodedInvocation)(invocation);
+            served = { app: decoded.app, headers: decoded.headers };
+            const build = yield* Schema.decodeUnknownEffect(BuildId)(decoded.build);
+            return yield* Effect.gen(function* () {
+              const loader = yield* invocationBuildLoader(decoded, read(build));
+              let cacheHint: CachePrefetchHint | undefined;
+              const value = yield* loader.refused(
+                runner.invoke(
+                  decoded,
+                  yield* localCapabilities(capabilities, loader.load, (hint) => {
+                    cacheHint = hint;
+                  }),
+                ),
+              );
+              return {
+                value,
+                ...(decoded.hostApi === undefined ? {} : { hostApi: decoded.hostApi.revision }),
+                ...(cacheHint === undefined ? {} : { cacheHint }),
+              };
+            }).pipe(
+              Effect.provideService(RunnerIngress, ingress),
+              withRemoteSpan(
+                new Request("https://app-runner.internal", { headers: decoded.headers }),
+                "runtime.app.serve",
               ),
             );
-            return {
-              value,
-              ...(decoded.hostApi === undefined ? {} : { hostApi: decoded.hostApi.revision }),
-              ...(cacheHint === undefined ? {} : { cacheHint }),
-            };
-          }).pipe(
-            Effect.provideService(RunnerIngress, ingress),
-            withRemoteSpan(
-              new Request("https://app-runner.internal", { headers: decoded.headers }),
-              "runtime.app.serve",
-            ),
-          );
-        }),
-      ).pipe(Effect.ensuring(Effect.sync(() => releaseCapabilities(capabilities)))),
-    ),
+          }),
+        ).pipe(Effect.ensuring(Effect.sync(() => releaseCapabilities(capabilities)))),
+      ).pipe(
+        Effect.tap((answer) =>
+          served === undefined ? Effect.void : recordLargeAnswer(served, answer),
+        ),
+      );
+    }),
   declare: (bundle, headers) =>
-    runnerReply(
+    compactReply(
       Schema.decodeUnknownEffect(encodedBuild)(bundle).pipe(
         Effect.flatMap((bundle) => runner.declare(bundle, headers)),
         Effect.map((value) => ({ value })),

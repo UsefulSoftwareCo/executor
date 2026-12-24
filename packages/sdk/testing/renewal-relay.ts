@@ -1,10 +1,11 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { createServer, type ServerResponse } from "node:http";
-import { type AddressInfo, createServer as createSocket } from "node:net";
+import { createServer, type Server, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { Option, Schema } from "effect";
 import { renewalRelayScript } from "../src/implementation/oauth-renewal-relay.ts";
 
 export type RelayFault = "unreachable" | "stalled" | "cut after sending";
@@ -33,13 +34,27 @@ const stalling = (write: string | undefined) => {
   return renewalRelayScript.replace(write, `await new Promise(() => {}); ${write}`);
 };
 
-const freePort = () =>
-  new Promise<number>((resolve) => {
-    const socket = createSocket();
-    socket.listen(0, "127.0.0.1", () => {
-      const { port } = socket.address() as AddressInfo;
-      socket.close(() => resolve(port));
+const listening = (server: Server) =>
+  new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+
+const relayListens = Schema.fromJsonString(
+  Schema.Struct({ event: Schema.Literal("listen"), socket: Schema.String, port: Schema.Int }),
+);
+const portOf = (relay: ChildProcess, log: () => string) =>
+  new Promise<number>((resolve, reject) => {
+    let said = "";
+    relay.stdout?.on("data", (part) => {
+      said += String(part);
+      for (const line of said.split("\n")) {
+        const heard = Schema.decodeUnknownOption(relayListens)(line);
+        if (Option.isSome(heard)) resolve(heard.value.port);
+      }
     });
+    relay.once("error", reject);
+    relay.once("exit", () => reject(new Error(`The relay stopped before it listened. ${log()}`)));
   });
 
 const until = async (ready: () => boolean | Promise<boolean>) => {
@@ -151,11 +166,11 @@ const withRelay = async <A>(
         .catch(() => undefined);
     });
   });
-  const relayPort = await freePort();
+  let relayPort = 0;
   try {
     await Promise.all([
-      new Promise<void>((resolve) => vendor.listen(0, "127.0.0.1", resolve)),
-      new Promise<void>((resolve) => gate.listen(0, "127.0.0.1", resolve)),
+      listening(vendor),
+      listening(gate),
       mkdir(join(dir, "objects")),
       writeFile(
         join(dir, "relay.js"),
@@ -188,18 +203,19 @@ const config :Workerd.Config = (
     (name = "network", network = (allow = ["private", "public"])),
     (name = "objects", disk = (path = "${join(dir, "objects")}", writable = true)),
   ],
-  sockets = [(name = "http", address = "127.0.0.1:${relayPort}", http = (), service = "front")],
+  sockets = [(name = "http", address = "127.0.0.1:0", http = (), service = "front")],
 );`,
       ),
     ]);
     const relay = spawn(
       fileURLToPath(new URL("../../../node_modules/.bin/workerd", import.meta.url)),
-      ["serve", "--experimental", join(dir, "config.capnp")],
-      { stdio: ["ignore", "ignore", "pipe"] },
+      ["serve", "--experimental", "--control-fd=1", join(dir, "config.capnp")],
+      { stdio: ["ignore", "pipe", "pipe"] },
     );
     children.add(relay);
     let relayLog = "";
     relay.stderr?.on("data", (part) => (relayLog += String(part)));
+    relayPort = await portOf(relay, () => relayLog);
     await until(() =>
       fetch(`http://127.0.0.1:${relayPort}/settle`, {
         method: "POST",

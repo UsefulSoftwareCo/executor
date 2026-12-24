@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/executor.ts b/packages/apps-host/src/node/executor.ts
+--- a/packages/apps-host/src/node/executor.ts
++++ b/packages/apps-host/src/node/executor.ts
+@@ -888,7 +888,7 @@
+       input.app === undefined
+         ? unversionedDeploy(input)
+         : Effect.flatMap(executor.apps.get({ app: input.app, owner: input.owner }), (current) =>
+-            current.activeVersion === null
++            current.id === ""
+               ? unversionedDeploy(input)
+               : deployVersioned({ ...input, app: current.id }),
+           );

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A command uses only the saved header variables and ignores --header-env passed to it, so the pasted token is refused by the access proxy."
+}

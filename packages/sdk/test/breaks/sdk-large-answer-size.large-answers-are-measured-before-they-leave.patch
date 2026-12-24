@@ -1,0 +1,13 @@
+--- a/packages/sdk/src/implementation/remote-app-runner.ts
++++ b/packages/sdk/src/implementation/remote-app-runner.ts
+@@ -405,9 +405,7 @@
+           }),
+         ).pipe(Effect.ensuring(Effect.sync(() => releaseCapabilities(capabilities)))),
+       ).pipe(
+-        Effect.tap((answer) =>
+-          served === undefined ? Effect.void : recordLargeAnswer(served, answer),
+-        ),
++        Effect.tap(() => Effect.void),
+       );
+     }),
+   declare: (bundle, headers) =>

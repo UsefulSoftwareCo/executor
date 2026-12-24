@@ -40,6 +40,7 @@ export {
 } from "./implementation/fixed-server.ts";
 export { startWebSocketEcho } from "./implementation/websocket-echo.ts";
 export { openAgent } from "./implementation/agent.ts";
+export { signInMcpClient } from "./implementation/mcp-client-sign-in.ts";
 export { openOAuthAgent } from "./implementation/oauth-agent.ts";
 export { CloudStartFailed, cloudDefaults, cloudStandIns } from "./contracts/cloud.ts";
 export type { CloudInstance, CloudOptions, CloudStandInName } from "./contracts/cloud.ts";
@@ -80,6 +81,7 @@ export {
   HostedTarget,
   hostedProduct,
   hostedSignIns,
+  hostedAppTestHost,
   hostedTestHost,
   type HostedSignIns,
 } from "./implementation/hosted-test-host.ts";

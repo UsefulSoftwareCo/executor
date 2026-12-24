@@ -447,7 +447,7 @@ BillingUnavailableEncoded description: Executor could not reach its billing serv
 BillingUnavailableEncoded._tag: "BillingUnavailable"
 BillingUnavailableEncoded.message: string
 BillingUnavailableEncoded: closed object
-BuildMemoryExceededEncoded description: This app's build needed more memory than Executor currently allows. No new version was activated. This is a current platform limit, and we plan to raise it. Until then, fewer or smaller dependencies can help the build fit.
+BuildMemoryExceededEncoded description: This app's build needed more memory than Executor currently allows. No new version was activated. Executor already retried with less memory, so the same source is unlikely to build. Move large data from .ts files into .json files that server code imports, or import less of a large package. We plan to raise this limit.
 BuildMemoryExceededEncoded._tag: "BuildMemoryExceeded"
 BuildMemoryExceededEncoded.message: string
 BuildMemoryExceededEncoded.recovery.action: string

@@ -240,6 +240,39 @@ index db276e3..d5b7dfc 100644
  };
  export type SupportedCallback = CodeModeFunction | CoercionFunction | UriFunction | PromiseCapabilityFunction | GlobalMethodReference | JsonMethodReference | IntrinsicReference | ErrorConstructorReference | GlobalNamespace | PromiseNamespace;
  export declare const isSupportedCallback: (value: unknown) => value is SupportedCallback;
+diff --git a/dist/interpreter/methods.js b/dist/interpreter/methods.js
+index 320c1ca..69885cf 100644
+--- a/dist/interpreter/methods.js
++++ b/dist/interpreter/methods.js
+@@ -10,7 +10,7 @@ import { invokeObjectMethod } from "../stdlib/object.js";
+ import { invokeRegExpMethod, invokeRegExpStatic, matchToValue, toHostRegex } from "../stdlib/regexp.js";
+ import { invokeStringStatic } from "../stdlib/string.js";
+ import { invokeURLMethod, invokeURLStatic, uriArgument } from "../stdlib/url.js";
+-import { boundedData, coerceToNumber, coerceToString, errorBrandName } from "../stdlib/value.js";
++import { boundedData, coerceToNumber, coerceToString, errorBrandName, ownText, ownTexts } from "../stdlib/value.js";
+ import { preserveConsumerError } from "./iterator.js";
+ export const isSupportedCallback = (value) => value instanceof CodeModeFunction ||
+     value instanceof CoercionFunction ||
+@@ -226,7 +226,7 @@ const invokeStringMethod = (value, name, args, node) => {
+                 return null;
+             // Preserve the own `index` and `groups` properties on non-global matches.
+             if (pattern.global)
+-                return boundedData(matched, "String.match result");
++                return boundedData(ownTexts(matched, value), "String.match result");
+             return matchToValue(matched);
+         }
+         case "matchAll": {
+@@ -278,7 +278,9 @@ const invokeStringMethod = (value, name, args, node) => {
+         default:
+             throw new InterpreterRuntimeError(`String method '${name}' is not available.`, node);
+     }
+-    return boundedData(result, `String.${name} result`);
++    return boundedData(Array.isArray(result)
++        ? ownTexts(result, value)
++        : ownText(result, value), `String.${name} result`);
+ };
+ export const arrayStatics = new Set(["isArray", "of", "from"]);
+ const invokeArrayStatic = (name, args, node) => {
 diff --git a/dist/interpreter/model.d.ts b/dist/interpreter/model.d.ts
 index ed2accf..25c406b 100644
 --- a/dist/interpreter/model.d.ts
@@ -730,7 +763,7 @@ index bd1bc70..3ad5894 100644
      private evaluateBlock;
      private createFunction;
 diff --git a/dist/interpreter/runtime.js b/dist/interpreter/runtime.js
-index 8c1b549..3575409 100644
+index 8c1b549..95141b7 100644
 --- a/dist/interpreter/runtime.js
 +++ b/dist/interpreter/runtime.js
 @@ -154,6 +154,8 @@ export class Interpreter {
@@ -962,6 +995,15 @@ index 8c1b549..3575409 100644
      }
      dequeueGeneratorRequest(state) {
          const request = state.pending[state.pendingIndex];
+@@ -1939,7 +1964,7 @@ export class Interpreter {
+         });
+     }
+     evaluateObjectExpression(node) {
+-        const objectValue = Object.create(null);
++        const objectValue = Object.setPrototypeOf({}, null);
+         const properties = getArray(node, "properties");
+         const self = this;
+         return Effect.gen(function* () {
 diff --git a/dist/interpreter/transpile.node.d.ts b/dist/interpreter/transpile.node.d.ts
 index 043fc57..1398797 100644
 --- a/dist/interpreter/transpile.node.d.ts
@@ -1144,6 +1186,69 @@ index bc386d2..483cc3f 100644
  import { Effect } from "effect";
 -import { HttpClient } from "effect/unstable/http";
 +import { HttpClient } from "effect/http";
+diff --git a/dist/stdlib/regexp.js b/dist/stdlib/regexp.js
+index 8c805e3..0c8e20c 100644
+--- a/dist/stdlib/regexp.js
++++ b/dist/stdlib/regexp.js
+@@ -1,7 +1,7 @@
+ import { InterpreterRuntimeError } from "../interpreter/model.js";
+ import { isBlockedMember } from "../tool-runtime.js";
+ import { CodeModeRegExp } from "../values.js";
+-import { coerceToNumber, coerceToString } from "./value.js";
++import { coerceToNumber, coerceToString, ownText } from "./value.js";
+ export const regexpMethods = new Set(["test", "exec", "toString"]);
+ export const regexpStatics = new Set(["escape"]);
+ export const regexpProperties = new Set([
+@@ -36,14 +36,14 @@ export const toHostRegex = (arg, method, node, extraFlags = "") => {
+     throw new InterpreterRuntimeError(`String.${method} expects a regular expression (a /pattern/flags literal or new RegExp(...)) or a string pattern, not ${arg === null ? "null" : typeof arg}.`, node);
+ };
+ export const matchToValue = (match) => {
+-    const result = Array.from(match, (group) => group);
++    const result = Array.from(match, (group) => ownText(group, match.input));
+     if (match.index !== undefined)
+         result.index = match.index;
+     if (match.groups) {
+         const groups = Object.create(null);
+         for (const [key, group] of Object.entries(match.groups)) {
+             if (!isBlockedMember(key))
+-                groups[key] = group;
++                groups[key] = ownText(group, match.input);
+         }
+         result.groups = groups;
+     }
+diff --git a/dist/stdlib/value.js b/dist/stdlib/value.js
+index 3681e4e..63d4cac 100644
+--- a/dist/stdlib/value.js
++++ b/dist/stdlib/value.js
+@@ -118,3 +118,28 @@ export const invokeCoercion = (ref, args, node) => {
+ import { CoercionFunction, InterpreterRuntimeError } from "../interpreter/model.js";
+ import { copyIn } from "../tool-runtime.js";
+ import { isCodeModeValue, CodeModeDate, CodeModeMap, CodeModeRegExp, CodeModeSet, CodeModeURL, CodeModeURLSearchParams, } from "../values.js";
++
++const largeText = 65_536;
++const shortestPointer = 13;
++/**
++ * V8 makes a string cut from another point into it, from 13 characters on, so a short excerpt keeps
++ * all of a large text in memory. A piece of a large text is copied when it is not large itself or is
++ * at most half of the text, so the text can be collected. Whatever is cut from a string that is not
++ * large then holds no large text either.
++ */
++export const ownText = (piece, source) => typeof piece === "string" && piece.length >= shortestPointer &&
++    source.length >= largeText &&
++    (piece.length < largeText || piece.length <= source.length / 2)
++    ? ` ${piece}`.slice(1)
++    : piece;
++const largestShared = 16_000_000;
++/**
++ * The pieces of a split, copied in place. While a program holds them all, copies take more memory than
++ * pointers into one text, so the pieces of the very largest texts stay pointers.
++ */
++export const ownTexts = (pieces, source) => {
++    if (source.length >= largeText && source.length < largestShared)
++        for (let index = 0; index < pieces.length; index += 1)
++            pieces[index] = ownText(pieces[index], source);
++    return pieces;
++};
 diff --git a/dist/tool-error.d.ts b/dist/tool-error.d.ts
 index 1adc0b7..9489b77 100644
 --- a/dist/tool-error.d.ts
@@ -1186,7 +1291,7 @@ index 6a8d1d2..492ad48 100644
 +    ...(properties === undefined ? {} : { properties }),
 +});
 diff --git a/dist/tool-runtime.d.ts b/dist/tool-runtime.d.ts
-index 7b04d8e..98c08f7 100644
+index 7b04d8e..2c73612 100644
 --- a/dist/tool-runtime.d.ts
 +++ b/dist/tool-runtime.d.ts
 @@ -4,7 +4,12 @@ export type Services<T> = ServicesOf<T, []>;
@@ -1203,7 +1308,16 @@ index 7b04d8e..98c08f7 100644
  export type ToolCall = {
      readonly name: string;
  };
-@@ -48,6 +53,10 @@ export declare const copyOut: (value: unknown, mode: CopyOutMode) => unknown;
+@@ -20,6 +25,8 @@ export type ToolCallEnded = {
+     readonly durationMs: number;
+     readonly outcome: "success" | "failure" | "interrupted";
+     readonly message?: string;
++    /** What a successful call gave the program, by reference. */
++    readonly result?: unknown;
+ };
+ export type ToolCallHooks<R = never> = {
+     readonly onToolCallStart?: ((call: ToolCallStarted) => Effect.Effect<void, never, R>) | undefined;
+@@ -48,6 +55,10 @@ export declare const copyOut: (value: unknown, mode: CopyOutMode) => unknown;
  export type DiscoveryPlan = {
      readonly catalog: ReadonlyArray<ToolDescription>;
      readonly searchIndex: ReadonlyArray<SearchEntry>;
@@ -1214,7 +1328,7 @@ index 7b04d8e..98c08f7 100644
  };
  export type SearchEntry = {
      readonly description: ToolDescription;
-@@ -55,14 +64,31 @@ export type SearchEntry = {
+@@ -55,14 +66,31 @@ export type SearchEntry = {
  };
  /** Exact callable signature of the built-in `search` function, for host-owned instructions. */
  export declare const searchSignature: string;
@@ -1250,7 +1364,7 @@ index 7b04d8e..98c08f7 100644
 +export declare const make: <R>(tools: Tools<R>, maxToolCalls: number | undefined, searchIndex: () => ReadonlyArray<SearchEntry>, hooks?: ToolCallHooks<R>, search?: Search<R>) => ToolRuntime<R>;
  export * as ToolRuntime from "./tool-runtime.js";
 diff --git a/dist/tool-runtime.js b/dist/tool-runtime.js
-index f649a9a..8ccc826 100644
+index f649a9a..c0883cd 100644
 --- a/dist/tool-runtime.js
 +++ b/dist/tool-runtime.js
 @@ -1,5 +1,5 @@
@@ -1261,7 +1375,97 @@ index f649a9a..8ccc826 100644
  import { decodeInput as decodeToolInput, decodeOutput as decodeToolOutput, identifierSegment, inputProperties, inputTypeScript, isEmptyInput, outputTypeScript, } from "./tool-schema.js";
  import { isNamespace } from "./namespace.js";
  import { isTool } from "./tool.js";
-@@ -172,29 +172,32 @@ export const copyOut = (value, mode) => {
+@@ -49,8 +49,37 @@ export class ToolRuntimeError extends Error {
+ const blockedMemberNames = new Set(["__proto__", "constructor", "prototype"]);
+ export const isBlockedMember = (name) => blockedMemberNames.has(name);
+ // Checkpoint mode preserves CodeMode values; boundary mode JSON-normalizes them.
+-export const copyIn = (value, label, preserveCodeModeValues = false) => copyBounded(value, label, 0, new Set(), preserveCodeModeValues);
+-const copyBounded = (value, label, depth, seen, preserveCodeModeValues) => {
++export const copyIn = (value, label, preserveCodeModeValues = false) => copyBounded(value, label, 0, new Set(), preserveCodeModeValues, compactFields());
++// V8 stores objects made this way like parsed JSON, but learns each new field name slowly.
++const maxCompactFields = 512;
++const maxCompactWidth = 128;
++const maxIrregularObjects = 256;
++const compactFields = () => {
++    const names = new Set();
++    let last = [];
++    let irregular = 0;
++    return (value) => {
++        if (irregular === maxIrregularObjects)
++            return false;
++        const keys = Object.keys(value);
++        if (keys.length > maxCompactWidth)
++            return false;
++        if (keys.length === last.length && keys.every((key, index) => key === last[index]))
++            return true;
++        for (const key of keys) {
++            if (names.has(key))
++                continue;
++            if (names.size >= maxCompactFields) {
++                irregular += 1;
++                return false;
++            }
++            names.add(key);
++        }
++        last = keys;
++        return true;
++    };
++};
++const copyBounded = (value, label, depth, seen, preserveCodeModeValues, isCompact) => {
+     if (depth > MAX_VALUE_DEPTH) {
+         throw new ToolRuntimeError("InvalidDataValue", `${label} exceeds the maximum value depth of ${MAX_VALUE_DEPTH}.`);
+     }
+@@ -83,14 +112,14 @@ const copyBounded = (value, label, depth, seen, preserveCodeModeValues) => {
+         if (value instanceof Map) {
+             const wrapped = new CodeModeMap();
+             for (const [key, item] of value.entries()) {
+-                wrapped.map.set(copyBounded(key, label, depth + 1, seen, true), copyBounded(item, label, depth + 1, seen, true));
++                wrapped.map.set(copyBounded(key, label, depth + 1, seen, true, isCompact), copyBounded(item, label, depth + 1, seen, true, isCompact));
+             }
+             return wrapped;
+         }
+         if (value instanceof Set) {
+             const wrapped = new CodeModeSet();
+             for (const item of value.values())
+-                wrapped.set.add(copyBounded(item, label, depth + 1, seen, true));
++                wrapped.set.add(copyBounded(item, label, depth + 1, seen, true, isCompact));
+             return wrapped;
+         }
+         if (value instanceof URL)
+@@ -123,7 +152,7 @@ const copyBounded = (value, label, depth, seen, preserveCodeModeValues) => {
+     }
+     seen.add(value);
+     if (Array.isArray(value)) {
+-        const copied = value.map((item) => copyBounded(item, label, depth + 1, seen, preserveCodeModeValues));
++        const copied = value.map((item) => copyBounded(item, label, depth + 1, seen, preserveCodeModeValues, isCompact));
+         if (preserveCodeModeValues) {
+             // Checkpoint copies retain array metadata that boundary copies omit.
+             for (const [key, item] of Object.entries(value)) {
+@@ -132,7 +161,7 @@ const copyBounded = (value, label, depth, seen, preserveCodeModeValues) => {
+                 if (isBlockedMember(key)) {
+                     throw new ToolRuntimeError("InvalidDataValue", `${label} contains blocked property '${key}'.`);
+                 }
+-                Reflect.set(copied, key, copyBounded(item, label, depth + 1, seen, true));
++                Reflect.set(copied, key, copyBounded(item, label, depth + 1, seen, true, isCompact));
+             }
+         }
+         seen.delete(value);
+@@ -142,12 +171,12 @@ const copyBounded = (value, label, depth, seen, preserveCodeModeValues) => {
+     if (prototype !== Object.prototype && prototype !== null) {
+         throw new ToolRuntimeError("InvalidDataValue", `${label} must contain plain objects only.`);
+     }
+-    const copied = Object.create(null);
++    const copied = isCompact(value) ? Object.setPrototypeOf({}, null) : Object.create(null);
+     for (const [key, item] of Object.entries(value)) {
+         if (isBlockedMember(key)) {
+             throw new ToolRuntimeError("InvalidDataValue", `${label} contains blocked property '${key}'.`);
+         }
+-        copied[key] = copyBounded(item, label, depth + 1, seen, preserveCodeModeValues);
++        copied[key] = copyBounded(item, label, depth + 1, seen, preserveCodeModeValues, isCompact);
+     }
+     seen.delete(value);
+     return copied;
+@@ -172,29 +201,32 @@ export const copyOut = (value, mode) => {
      }
      return value;
  };
@@ -1315,7 +1519,7 @@ index f649a9a..8ccc826 100644
      return root;
  };
  const canonicalSegments = (path) => path.flatMap((segment) => segment.split("."));
-@@ -227,18 +230,20 @@ const termForms = (term) => {
+@@ -227,18 +259,20 @@ const termForms = (term) => {
          forms.push(term.slice(0, -1));
      return forms;
  };
@@ -1338,7 +1542,7 @@ index f649a9a..8ccc826 100644
                  entry.description.path.startsWith(`${request.namespace}.`));
          const trimmed = query.trim();
          const pathQuery = trimmed.startsWith("tools.") ? trimmed.slice("tools.".length) : trimmed;
-@@ -276,7 +281,7 @@ const makeSearchTool = (searchIndex) => ({
+@@ -276,7 +310,7 @@ const makeSearchTool = (searchIndex) => ({
  });
  /** Exact callable signature of the built-in `search` function, for host-owned instructions. */
  export const searchSignature = (() => {
@@ -1347,7 +1551,7 @@ index f649a9a..8ccc826 100644
      return `search(input: ${inputTypeScript(tool, true)}): ${outputTypeScript(tool, true)}`;
  })();
  const toSearchEntry = (visible) => ({
-@@ -290,40 +295,95 @@ const toSearchEntry = (visible) => ({
+@@ -290,40 +324,95 @@ const toSearchEntry = (visible) => ({
          .join("\n")
          .toLowerCase(),
  });
@@ -1464,7 +1668,16 @@ index f649a9a..8ccc826 100644
      const observeEnd = (effect, call) => {
          const onEnd = hooks?.onToolCallEnd;
          if (onEnd === undefined)
-@@ -365,9 +425,14 @@ export const make = (tools, maxToolCalls, searchIndex, hooks) => {
+@@ -332,7 +421,7 @@ export const make = (tools, maxToolCalls, searchIndex, hooks) => {
+         return effect.pipe(Effect.onExit((exit) => {
+             const durationMs = Date.now() - startedAt;
+             if (Exit.isSuccess(exit))
+-                return onEnd({ ...call, durationMs, outcome: "success" });
++                return onEnd({ ...call, durationMs, outcome: "success", result: exit.value });
+             if (Cause.hasInterruptsOnly(exit.cause))
+                 return onEnd({ ...call, durationMs, outcome: "interrupted" });
+             const error = Cause.squash(exit.cause);
+@@ -365,9 +454,14 @@ export const make = (tools, maxToolCalls, searchIndex, hooks) => {
              const raw = yield* Effect.suspend(() => tool.execute(input)).pipe(Effect.catchCause((cause) => {
                  if (Cause.hasInterruptsOnly(cause))
                      return Effect.interrupt;
@@ -1480,7 +1693,7 @@ index f649a9a..8ccc826 100644
              }));
              return yield* Effect.try({
                  try: () => copyIn(decodeToolOutput(tool, raw), `Result from tool '${name}'`),
-@@ -383,7 +448,7 @@ export const make = (tools, maxToolCalls, searchIndex, hooks) => {
+@@ -383,7 +477,7 @@ export const make = (tools, maxToolCalls, searchIndex, hooks) => {
          execute: (path, args) => Effect.gen(function* () {
              const name = canonicalSegments(path).join(".");
              const externalArgs = args.map((arg) => copyOut(copyIn(arg, `Arguments for tool '${name}'`), "json"));

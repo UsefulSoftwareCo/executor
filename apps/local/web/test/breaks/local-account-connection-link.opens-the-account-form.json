@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Connect an account opens the page for a scoped MCP connection, which holds no account form."
+}

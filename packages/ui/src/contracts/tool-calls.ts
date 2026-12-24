@@ -62,6 +62,7 @@ export const appliedFilterCount = (search: ToolCallSearch) =>
 export interface ToolCallPageRequest {
   readonly cursor?: Cursor | undefined;
   readonly limit?: number | undefined;
+  readonly once?: boolean | undefined;
 }
 
 export interface ToolCallPageQuery {

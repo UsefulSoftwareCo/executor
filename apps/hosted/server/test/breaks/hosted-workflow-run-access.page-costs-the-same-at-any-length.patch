@@ -1,0 +1,16 @@
+diff --git a/apps/hosted/server/src/implementation/workflow-access.ts b/apps/hosted/server/src/implementation/workflow-access.ts
+--- a/apps/hosted/server/src/implementation/workflow-access.ts
++++ b/apps/hosted/server/src/implementation/workflow-access.ts
+@@ -81,9 +81,9 @@
+   runs: ReadonlyArray<Run>,
+ ) =>
+   Effect.gen(function* () {
+-    const pinned = yield* executor.apps
+-      .pinnedWorkflowRuns({ owner, app, runs: runs.map((run) => run.id) })
+-      .pipe(Effect.catchTag("AppNotFound", () => Effect.fail(runNotFound())));
++    const pinned = yield* Effect.forEach(runs, (run) =>
++      executor.apps.workflowRuns.pinned({ owner, app, run: run.id }),
++    ).pipe(Effect.catchTag("AppNotFound", () => Effect.fail(runNotFound())));
+     const visible = pinned.filter((saved) => workflowRunVisibleTo(actor, saved));
+     const reads = yield* workflowAccessReads(
+       app,

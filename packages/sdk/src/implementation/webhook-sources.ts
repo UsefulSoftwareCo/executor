@@ -1,5 +1,5 @@
 import { AppProviderFailed } from "../contracts/tools.ts";
-import { Cause, Clock, Effect, Exit, Result, Schema } from "effect";
+import { Cause, Clock, Effect, Exit, Option, Result, Schema } from "effect";
 import type { HostCrypto } from "./host-crypto.ts";
 import { Digest } from "effect/crypto";
 import { AccountRequired, AccountSelectionInvalid } from "../contracts/apps.ts";
@@ -52,6 +52,10 @@ const StoredSource = Schema.Struct({
   retries: Schema.Int,
 }).pipe(Schema.encodeKeys({ reconciledVersion: "reconciledDeployment" }));
 type StoredSource = typeof StoredSource.Type;
+
+const providerName = Schema.decodeUnknownOption(
+  Schema.Struct({ definition: Schema.Struct({ name: Schema.String }) }),
+);
 
 const retryDelay = (retries: number) => Math.min(30_000 * 2 ** (retries - 1), 3_600_000);
 
@@ -415,11 +419,20 @@ export const makeWebhookSources = (
                 db.findMany("accounts", {
                   where: (b) => b("id", "in", ids),
                   select: ["id", "label"],
+                  join: (b) => b.providerDefinition({ select: ["definition"] }),
                 }),
               );
-        const labels = new Map(accounts.map((account) => [account.id, account.label]));
+        const named = new Map(accounts.map((account) => [account.id, account]));
         return yield* Schema.decodeUnknownEffect(Schema.Array(WebhookSourceSummary))(
-          rows.map((row) => ({ ...row, label: labels.get(row.account) })),
+          rows.map((row) => {
+            const account = named.get(row.account);
+            const provider = providerName(account?.providerDefinition);
+            return {
+              ...row,
+              label: account?.label,
+              ...(Option.isSome(provider) ? { providerName: provider.value.definition.name } : {}),
+            };
+          }),
         ).pipe(Effect.mapError(() => new StorageError()));
       }).pipe(
         Effect.withSpan("sdk.webhooks.sources", {

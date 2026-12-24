@@ -3,6 +3,10 @@ import { HttpBody, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { largeMessageBytes } from "./mcp-request-method.ts";
 import { providerFailureCode } from "./provider-failure.ts";
 
+const isolate = { sessionStreams: 0 };
+
+export const openSessionStreams = () => isolate.sessionStreams;
+
 const heldHeader = "x-executor-session-stream";
 
 export const observeMcpStream =
@@ -28,13 +32,23 @@ export const observeMcpStream =
       return HttpServerResponse.setBody(
         forwarded,
         HttpBody.stream(
-          body.stream.pipe(
+          Stream.unwrap(
+            Effect.sync(() => {
+              if (phase === "session") isolate.sessionStreams += 1;
+              return body.stream;
+            }),
+          ).pipe(
             Stream.map((chunk) => {
               sent += chunk.byteLength;
               return chunk;
             }),
             Stream.onExit((exit) =>
               Clock.currentTimeMillis.pipe(
+                Effect.tap(() =>
+                  Effect.sync(() => {
+                    if (phase === "session") isolate.sessionStreams -= 1;
+                  }),
+                ),
                 Effect.flatMap((closed) =>
                   Effect.void.pipe(
                     Effect.withSpan("mcp.stream.close", {
