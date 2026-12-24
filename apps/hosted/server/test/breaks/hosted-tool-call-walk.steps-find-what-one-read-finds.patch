@@ -1,0 +1,10 @@
+diff --git a/apps/hosted/server/src/implementation/tool-call-log-matching.ts b/apps/hosted/server/src/implementation/tool-call-log-matching.ts
+--- a/apps/hosted/server/src/implementation/tool-call-log-matching.ts
++++ b/apps/hosted/server/src/implementation/tool-call-log-matching.ts
+@@ -146,5 +146,5 @@
+   return sql`(select ${joined ? sql`distinct` : sql``} c.id, c.started_at from hosted_tool_calls c
+     ${joined ? sql`left join hosted_tool_call_accounts a on ${namedAccount(sql, search)}` : sql``}
+     where ${callMatching(sql, options, joined)}
+-      ${startedFrom === undefined ? sql`` : sql`and c.started_at >= ${startedFrom}::timestamptz`})`;
++      ${startedFrom === undefined ? sql`` : sql`and c.started_at > ${startedFrom}::timestamptz`})`;
+ };

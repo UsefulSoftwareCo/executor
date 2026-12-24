@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/workflows.ts b/packages/sdk/src/implementation/workflows.ts
+--- a/packages/sdk/src/implementation/workflows.ts
++++ b/packages/sdk/src/implementation/workflows.ts
+@@ -652,7 +652,7 @@
+       const app = yield* storedApp(db, { app: input.app, owner: input.owner });
+       const rows = yield* query(() =>
+         db.findMany("workflowRuns", {
+-          where: (b) => b.and(b("app", "=", input.app), b("id", "in", [...input.runs])),
++          where: (b) => b("id", "in", [...input.runs]),
+         }),
+       ).pipe(
+         Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(StoredRun))),

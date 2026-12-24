@@ -1,4 +1,5 @@
 import { WorkflowHost, type WorkflowRuntime } from "./workflow-runtime.ts";
+import type { PinnedWorkflowRun, WorkflowRunId } from "./workflows.ts";
 import { WebhookSourceHost, type WebhookSourceDispatcher } from "./webhooks.ts";
 /** The shared Executor interface and remote client options; projected from ExecutorApi. */
 import {
@@ -490,6 +491,19 @@ export type Executor = Omit<
     readonly workflows: FlatExecutor["appWorkflows"];
     readonly workflowRuns: FlatExecutor["appWorkflowRuns"];
     /**
+     * Host-only: `workflowRuns.pinned` for a page of one app's runs, in the order given, reading
+     * them together. Fails as `pinned` would for any one of them, so a page is never authorized
+     * in part.
+     */
+    readonly pinnedWorkflowRuns: (input: {
+      readonly owner?: OwnerId | undefined;
+      readonly app: AppId;
+      readonly runs: ReadonlyArray<WorkflowRunId>;
+    }) => Effect.Effect<
+      ReadonlyArray<PinnedWorkflowRun>,
+      Effect.Error<ReturnType<FlatExecutor["appWorkflowRuns"]["pinned"]>>
+    >;
+    /**
      * Host-only: `copy` under an app ID the host reserved, such as one a storage migration
      * planned for a copy and parked state under. `save` saves the source without deploying it,
      * for a copy whose version no longer builds. Fails like `copy`; an app that already has
@@ -621,7 +635,13 @@ export type PromiseExecutor = Promisify<
     readonly publications: Omit<Executor["publications"], "publishChecked">;
     readonly apps: Omit<
       Executor["apps"],
-      "copyAs" | "build" | "deployReplacing" | "deployChecked" | "removeChecked" | "copyChecked"
+      | "copyAs"
+      | "build"
+      | "deployReplacing"
+      | "deployChecked"
+      | "removeChecked"
+      | "copyChecked"
+      | "pinnedWorkflowRuns"
     >;
   }
 >;

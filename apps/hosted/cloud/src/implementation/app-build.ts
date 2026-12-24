@@ -5,4 +5,5 @@ export const compileCloudApp = (
   files: CodeFiles,
   host: WorkerHost,
   publicPaths: ReadonlyArray<string>,
-) => compileWorkerApp(files, host, publicPaths);
+  lean?: boolean,
+) => compileWorkerApp(files, host, publicPaths, lean);

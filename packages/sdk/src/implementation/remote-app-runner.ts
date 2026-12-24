@@ -33,7 +33,7 @@ import {
   type AppRunner,
 } from "./app-runner.ts";
 import { invocationBuildLoader } from "./app-runtime.ts";
-import { asciiJson } from "./ascii-json.ts";
+import { asciiJson, smallestJson } from "./ascii-json.ts";
 import { engineCallFailure } from "../contracts/workflow-errors.ts";
 import { errorClassOf } from "./runtime-hop.ts";
 
@@ -340,12 +340,15 @@ export const runnerReply = (
     Effect.orDie,
   );
 
+const compactReply = (effect: Parameters<typeof runnerReply>[0]) =>
+  runnerReply(effect).pipe(Effect.map(smallestJson));
+
 export const serveAppRunner = (
   runner: AppRunner,
   read: (build: BuildId) => Effect.Effect<LoadedWorkerBuild, RuntimeBuildUnavailable>,
 ): RemoteAppRunner<Effect.Effect<string>> => ({
   invoke: (invocation, capabilities) =>
-    runnerReply(
+    compactReply(
       Effect.scoped(
         Effect.gen(function* () {
           const ingress = yield* runnerIngress;
@@ -382,7 +385,7 @@ export const serveAppRunner = (
       ).pipe(Effect.ensuring(Effect.sync(() => releaseCapabilities(capabilities)))),
     ),
   declare: (bundle, headers) =>
-    runnerReply(
+    compactReply(
       Schema.decodeUnknownEffect(encodedBuild)(bundle).pipe(
         Effect.flatMap((bundle) => runner.declare(bundle, headers)),
         Effect.map((value) => ({ value })),

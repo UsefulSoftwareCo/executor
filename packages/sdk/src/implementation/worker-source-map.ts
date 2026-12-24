@@ -33,13 +33,13 @@ const mappedLocation = (position: {
     column: position.column + 1,
   }) satisfies SourceLocation;
 
-export const serverSourceMap = (entry: string) => {
+export const serverSourceMap = (entry: string, kept: boolean) => {
   let map: string | undefined;
   const plugin: Plugin = {
     name: "executor-server-source-map",
     setup(build) {
       const entries = build.initialOptions.entryPoints;
-      if (!Array.isArray(entries) || entries[0] !== entry) return;
+      if (!kept || !Array.isArray(entries) || entries[0] !== entry) return;
       Object.assign(build.initialOptions, { sourcemap: "external", sourcesContent: false });
       build.onEnd((result) => {
         const outputs = result.outputFiles ?? [];
@@ -57,14 +57,18 @@ const stackPosition = /([\w./@-]+):(\d+):(\d+)/g;
 
 export const declarationFailed = (
   cause: unknown,
-  build: { readonly mainModule: string; readonly sourceMap: string; readonly files: SourceFiles },
+  build: {
+    readonly mainModule: string;
+    readonly sourceMap: string | undefined;
+    readonly files: SourceFiles;
+  },
   unanswered?: true,
 ) => {
   const described = describeBuildCause(cause);
   let map: TraceMap | undefined;
   let location: SourceLocation | undefined;
   const message = described.replace(stackPosition, (text, module, line, column) => {
-    if (module !== build.mainModule) return text;
+    if (module !== build.mainModule || build.sourceMap === undefined) return text;
     map ??= new TraceMap(build.sourceMap);
     const original = originalPositionFor(map, { line: Number(line), column: Number(column) - 1 });
     if (original.source === null) return text;

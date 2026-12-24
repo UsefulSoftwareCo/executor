@@ -105,6 +105,7 @@ If the user declines or cancels through the agent, pass `--action decline` or `-
 - **Saved-call and version check:** Approval applies to the saved call, including its retained version, arguments, and selected accounts. A paused call can resume on its saved, retained version even after a new active version is deployed. Executor rechecks the saved invocation and applicable access before continuing; if Executor cannot confirm the invocation or access changed, inspect the error before deciding whether to start a new call.
 - **`native` mode client requirement:** `native` mode requires an MCP client that supports MCP form elicitation. It serves MCP protocol versions `2025-11-25` and `2025-06-18` only, so a client that connects only with `2026-07-28` cannot use it. Clients without form elicitation or one of those versions should use `browser`, `model`, or `automatic`.
 - **Input requests in `automatic` mode:** `automatic` accepts app approval requests without a separate Executor prompt, while explicit app denials still block execution and tool input requests still go through the agent.
+- **App management:** The approval mode applies to tools with an approval rule. It does not make creating, changing, or deploying apps ask first. To keep an agent from managing apps, see [Keep app management separate](/docs/mcp/scoped-connections#keep-app-management-separate).
 - **No approval memory:** Executor does not yet remember past approvals across separate calls.
 
 ## Related

@@ -53,6 +53,8 @@ const frameworkEntries = Object.fromEntries(
     },
   ]),
 );
+const leanCompilerMemory = "80MiB";
+
 const quietCompiler: Plugin = {
   name: "private-build-diagnostics",
   setup(build) {
@@ -134,6 +136,7 @@ export const compileWorkerApp = (
   files: CodeFiles,
   host: WorkerHost,
   publicPaths: ReadonlyArray<string> = [],
+  lean = false,
 ) =>
   Effect.gen(function* () {
     const vendored = files.find((file) => file.path.split("/").includes("node_modules"));
@@ -162,13 +165,14 @@ export const compileWorkerApp = (
     const path = yield* Path.Path;
     const wasm = wasmBuild(filesystem, path);
     const json = jsonModules(files, entry);
-    const sourceMap = serverSourceMap(entry);
+    const sourceMap = serverSourceMap(entry, !lean);
     const sizes = compiledFiles(filesystem);
     const compiled = yield* Effect.tryPromise({
       try: () =>
         createApp({
           files: filesystem,
           installDependencies: false,
+          ...(lean ? { goMemoryLimit: leanCompilerMemory } : {}),
           server: entry,
           conditions: ["workerd", "worker"],
           externals: frameworkExports,
@@ -191,7 +195,7 @@ export const compileWorkerApp = (
       catch: (cause) => sizes.failure() ?? json.failure() ?? compileFailure(cause),
     });
     const map = sourceMap.map();
-    if (map === undefined)
+    if (map === undefined && !lean)
       return yield* new RuntimeBuildFailed({
         stage: "compile",
         message: "The compiler returned no source map for the server bundle.",

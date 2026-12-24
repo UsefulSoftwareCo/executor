@@ -81,6 +81,15 @@ export const feature: Feature = {
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {
+      id: "keep-looking",
+      outcome: "works",
+      observed:
+        "When a search or filter has too many calls to go through at once, the list shows what it found, says how far back it searched, and keeps looking further back by itself, even when nothing has matched yet. Stop ends that at once, and it rests by itself after 50 more matches or about two minutes, saying how far back it got.",
+      proof:
+        "Keep looking continues from where it stopped, until the page says no tool calls, or no older ones, match.",
+      surfaces: ["cloud-web", "self-host-web"],
+    },
+    {
       id: "empty",
       outcome: "works",
       observed: "With no calls yet, the page offers Connect an agent.",

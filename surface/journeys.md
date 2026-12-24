@@ -5,8 +5,8 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | Surface         | Behaviors | With a journey | Blocked | Without |
 | --------------- | --------- | -------------- | ------- | ------- |
 | `local-web`     | 145       | 112            | 27      | 6       |
-| `cloud-web`     | 233       | 134            | 93      | 6       |
-| `self-host-web` | 205       | 119            | 80      | 6       |
+| `cloud-web`     | 234       | 134            | 94      | 6       |
+| `self-host-web` | 206       | 119            | 81      | 6       |
 | `local-api`     | 37        | 19             | 8       | 10      |
 | `cloud-api`     | 47        | 22             | 9       | 16      |
 | `self-host-api` | 31        | 20             | 7       | 4       |
@@ -203,6 +203,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `activity.tool-calls/empty` (works): journey `hosted-activity.empty-cloud`
 - `activity.tool-calls/filter` (works): journey `hosted-activity.filter-cloud`
 - `activity.tool-calls/find-by-reference` (works): blocked: product defect: the server waits only 500 ms for the tool call log write (awaitedWriteTimeout in apps/hosted/server/src/implementation/tool-call-log.ts); if the write takes longer it answers without the call reference, and nothing sends the reference later, so the tool runner shows no Call reference for that call (1 of 10 runs on Cloud, with The tool call log write outlasted its caller's wait in Cloud's log); a reference from the tool runner can only be proven with the reference present
+- `activity.tool-calls/keep-looking` (works): blocked: needs a log of hundreds of thousands of tool calls: a list says how far back it searched only when reading the whole range takes over a second and a half (toolCallWalk in apps/hosted/server/src/contracts/tool-call-log.ts), and a journey records calls one at a time; the hosted-tool-call-walk invariants prove that following the steps loses nothing and that an unfinished page says so
 - `activity.tool-calls/list` (works): journey `hosted-activity.empty-cloud`
 - `activity.tool-calls/load-more` (works): journey `hosted-activity.load-more-cloud`
 - `activity.tool-calls/statuses` (works): journey `hosted-activity.statuses-cloud`
@@ -439,6 +440,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `activity.tool-calls/empty` (works): journey `hosted-activity.empty-self-host`
 - `activity.tool-calls/filter` (works): journey `hosted-activity.filter-self-host`
 - `activity.tool-calls/find-by-reference` (works): blocked: product defect: the server waits only 500 ms for the tool call log write (awaitedWriteTimeout in apps/hosted/server/src/implementation/tool-call-log.ts); if the write takes longer it answers without the call reference, and nothing sends the reference later, so the tool runner shows no Call reference for that call (1 of 10 runs on Cloud, with The tool call log write outlasted its caller's wait in Cloud's log); a reference from the tool runner can only be proven with the reference present
+- `activity.tool-calls/keep-looking` (works): blocked: needs a log of hundreds of thousands of tool calls: a list says how far back it searched only when reading the whole range takes over a second and a half (toolCallWalk in apps/hosted/server/src/contracts/tool-call-log.ts), and a journey records calls one at a time; the hosted-tool-call-walk invariants prove that following the steps loses nothing and that an unfinished page says so
 - `activity.tool-calls/list` (works): journey `hosted-activity.empty-self-host`
 - `activity.tool-calls/load-more` (works): journey `hosted-activity.load-more-self-host`
 - `activity.tool-calls/statuses` (works): journey `hosted-activity.statuses-self-host`

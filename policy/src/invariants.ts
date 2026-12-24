@@ -434,6 +434,27 @@ export const invariants = {
       "../src/implementation/result-room.ts",
     ],
   },
+  "cloud-mcp-keep-alives-survive-a-deploy": {
+    file: "apps/hosted/cloud/test/mcp-keep-alive.test.ts",
+    rule: "The gateway in front of Cloud MCP sessions tells each session that it sends the keep-alives, and a session leaves them to it only then. So while a deploy has old and new versions of the two running together, an idle connection still gets one every five seconds, and two at most.",
+    whyNoSurface:
+      "Two versions of a Worker meet only for moments during a deploy, and no request can choose the pair.",
+    imports: ["../testing/keep-alive-handover.ts"],
+  },
+  "mcp-idle-sessions-rest": {
+    file: "packages/mcp/test/idle-subscription.test.ts",
+    rule: "A host can leave the keep-alives to a gateway in front of it. Then an idle subscription makes its session write once in ten minutes, and not less, because Cloudflare ends a request that waits for nothing. Without a gateway, the session keeps the subscription alive itself, about every five seconds.",
+    whyNoSurface:
+      "A client gets the same keep-alives either way. What differs is the CPU an idle session uses, which only Cloudflare measures.",
+    imports: ["../testing/idle-subscription.ts"],
+  },
+  "mcp-keep-alives-never-split-a-message": {
+    file: "packages/mcp/test/keep-alive.test.ts",
+    rule: "An open event stream carries a comment about every five seconds while nothing else is being sent, so that a client that left is noticed. The comment comes only between whole messages, wherever the message is cut into pieces, and everything else in the stream arrives unchanged. Other responses get none, and the comments stop when the reader leaves.",
+    whyNoSurface:
+      "Which pieces a large answer is cut into is up to the network between a session and the gateway. The test chooses them, with a test clock.",
+    imports: ["../testing/keep-alive.ts"],
+  },
   "mcp-call-keeps-one-input-copy": {
     file: "packages/mcp/test/call-input-memory.test.ts",
     rule: "While a tool call runs, an MCP session keeps one copy of the call's input: the decoded one the tool was given. The request's bytes, its text and every other parse of it are released first, so a few calls with inputs of several megabytes fit in a Cloud session's 128 MB.",
@@ -461,6 +482,13 @@ export const invariants = {
     whyNoSurface:
       "A surface cannot tell an optional import the build left alone from one it resolved until the app runs it.",
     imports: ["../src/package-imports.ts", "../testing/package-imports.ts"],
+  },
+  "sdk-lean-build-uses-less-memory": {
+    file: "packages/sdk/test/lean-build.test.ts",
+    rule: "A lean build compiles an app to exactly the code a normal build gives, without a source map, and its compiler's memory peaks lower: esbuild's Go heap has a soft limit and the map is never made.",
+    whyNoSurface:
+      "Cloud asks for a lean build only after a build ran out of its 128 MB Worker, a limit local workerd does not enforce, and the result is the same app either way.",
+    imports: ["../testing/lean-build.ts"],
   },
   "sdk-tool-input-copy-is-json": {
     file: "packages/sdk/test/json-copy.test.ts",
@@ -2645,6 +2673,27 @@ export const invariants = {
       "Hosts ship prepared vendor sets, and no version prepared today uses # imports; Effect 4.2 does.",
     imports: ["../testing/new-format-build.ts"],
   },
+  "apps-host-deploy-starts-one-path": {
+    file: "packages/apps-host/test/deploy-routing.test.ts",
+    rule: "Deploying an existing app starts one deploy path: today's when the app has an active version in today's format, and never today's when it has none.",
+    whyNoSurface:
+      "The deploy succeeds either way. Starting today's deploy first only aborts a transaction and records a failed deploy in traces.",
+    imports: ["../testing/deploy-routing.ts"],
+  },
+  "cloud-build-memory-retry-is-lean": {
+    file: "apps/hosted/cloud/test/lean-retry.test.ts",
+    rule: "Cloud compiles an app a second time only when the first build ran out of memory, asks that second build to use less memory, and answers with whatever it gives. No other failure is retried.",
+    whyNoSurface:
+      "Only Cloudflare enforces the compiler Worker's memory limit, so no local surface can make a build run out.",
+    imports: ["../src/implementation/lean-retry.ts"],
+  },
+  "cloud-lean-build-runs-alone": {
+    file: "apps/hosted/cloud/test/lean-retry.test.ts",
+    rule: "A build that must use less memory runs with no other build in its compiler Worker, whichever starts first, so it has the Worker's memory to itself and its limit applies to no other build. Normal builds still run two at a time.",
+    whyNoSurface:
+      "The builds give the same app either way. Only the memory they use together differs, and only Cloudflare limits it.",
+    imports: ["../src/implementation/build-admission.ts"],
+  },
   "apps-host-app-code-no-subrequest-limit": {
     file: "packages/apps-host/test/app-code.test.ts",
     rule: "The code the app host hands Worker Loader for an app sets no subrequest limit, whatever CPU limit, usage measurement and vendor set the app has, so a call or a wake() that fans out to many requests is never cut short by one.",
@@ -2707,6 +2756,27 @@ export const invariants = {
     whyNoSurface:
       "Cloudflare counted a facet's outbound requests over its whole life and refused those past ten thousand only on Executor Cloud; local and self-hosted workerd count none, so no surface reaches it. The test runs the real app host in workerd and has the app fetch a local server ten thousand times.",
     imports: ["../testing/stateless-host.ts"],
+  },
+  "workflow-run-page-access-as-one-by-one": {
+    file: "apps/hosted/server/test/workflow-run-access.test.ts",
+    rule: "For any person, app audience and page of workflow runs, the runs a page shows are exactly those that reading each run, its app and its version one at a time and applying the same access checks would show, in the same order, and it fails with the same error when that would (when runs on the page fail in different ways, with one of those errors), including after a member has left or an account or the app is gone.",
+    whyNoSurface:
+      "The two ways of reading differ only inside the server; a surface shows one of them. The test keeps the one-at-a-time reads as the reference and compares both on the real storage and access tables.",
+    imports: ["../testing/workflow-run-access.ts"],
+  },
+  "workflow-run-page-hides-by-rule": {
+    file: "apps/hosted/server/test/workflow-run-access.test.ts",
+    rule: "On a page of workflow runs a person sees runs without an actor and their own, never another person's, and only those whose member accounts they own and whose app accounts the app still has from a current member; a person who may not use the app, or has left the organization, sees none.",
+    whyNoSurface:
+      "Most of these runs need accounts removed or members gone after a run started, which no surface arranges on one page. The test writes each kind of run to the real storage and reads the page as each person.",
+    imports: ["../testing/workflow-run-access.ts"],
+  },
+  "workflow-run-page-fixed-statements": {
+    file: "apps/hosted/server/test/workflow-run-access.test.ts",
+    rule: "Checking who may see a page of workflow runs takes a fixed number of database statements, whatever the length of the page.",
+    whyNoSurface:
+      "Statements show only as load on the database every organization shares. The test counts them on the real storage.",
+    imports: ["../testing/workflow-run-access.ts"],
   },
   "apps-host-account-calls-bounded-per-app": {
     file: "packages/apps-host/test/account-call-burst.test.ts",
@@ -2946,6 +3016,19 @@ export const invariants = {
       "Data steps run only from Cloud's background job and host startup; no surface starts one or shows its outcomes. The test runs the step through the real data step runner and journal over a real database, against deployments recorded with the real apps-host storage; only the redeploy is a stand-in, since a real one needs the app host's worker build.",
     imports: ["../testing/apps-host-contract-rebuild.ts"],
   },
+  "tool-answers-travel-in-the-smaller-form": {
+    file: "packages/sdk/test/answer-text.test.ts",
+    rule: "On Cloud, an app's answer crosses from the Worker that ran the app to its caller as JSON text. When only a few of its characters lie outside Latin-1, they are escaped so the text takes one byte per character instead of two; when escaping would not make it smaller, it is sent as it is. The value that arrives is the same either way.",
+    whyNoSurface:
+      "A caller gets the same answer in both forms. What differs is the memory it takes on the way and how large it may be before Cloudflare refuses the message, and lab does not run on Cloudflare.",
+    imports: ["node:v8", "../src/implementation/remote-app-runner.ts"],
+  },
+  "tool-answers-too-large-stay-refused": {
+    file: "packages/sdk/test/answer-text.test.ts",
+    rule: "On Cloud, an answer that at two bytes per character is over the 32 MiB Cloudflare carries is not shrunk to fit, so it is refused with a clear error. Its reader would need more memory than its process has, and running out ends every session in it.",
+    whyNoSurface: "Only Cloudflare refuses messages by size, and lab does not run on Cloudflare.",
+    imports: ["node:v8", "../src/implementation/remote-app-runner.ts"],
+  },
   "openapi-json-text-ascii-and-same-value": {
     file: "packages/apps/test/document-text.test.ts",
     rule: "A document collected from its decoded chunks, however its bytes were split, is JSON exactly when its own text starts with `{` after whitespace; a JSON document whose non-ASCII characters are few enough that escaping them shrinks its text below two bytes per character is collected as ASCII text that parses to exactly the value its own text parses to, and any other document is collected unchanged.",
@@ -3089,6 +3172,27 @@ export const invariants = {
     whyNoSurface:
       "Bearer checks and Executor's own minted keys look up rows that Better Auth's plugin wrote by this hash. A key made in the dashboard and used once proves one hash agrees; a key whose hash differs is refused as unknown, which a surface cannot tell from a revoked key, and no test can enumerate the keys people paste.",
     imports: ["../src/implementation/api-key-tokens.ts", "@better-auth/api-key"],
+  },
+  "activity-steps-lose-nothing": {
+    file: "apps/hosted/server/test/tool-call-log-walk.test.ts",
+    rule: "Reading a list of tool calls in steps, following next until there is none, gives the same calls in the same order as one read of the whole range, for any search text and filters, including calls recorded under a name since changed and calls found by the reader's own account name; a page with fewer calls than asked for that is not the last says how far back it looked.",
+    whyNoSurface:
+      "A list is read in steps only when the whole range takes over a second and a half, which needs hundreds of thousands of calls; no surface stores that many. The test reads the real table with steps of a few calls.",
+    imports: ["../testing/tool-call-log-walk.ts"],
+  },
+  "activity-slow-read-becomes-steps": {
+    file: "apps/hosted/server/test/tool-call-log-walk.test.ts",
+    rule: "When reading the whole range passes its time limit, the list is read in steps in the same transaction instead of failing, and the statements after either way of reading run under the ordinary limit.",
+    whyNoSurface:
+      "Only a very large log makes the read slow. The test makes each stored call slow to read.",
+    imports: ["../testing/tool-call-log-walk.ts"],
+  },
+  "activity-looks-on-within-limits": {
+    file: "packages/ui/test/tool-call-look.test.ts",
+    rule: "While an answer says how far back it looked instead of reaching the end, Activity asks for the next one from exactly there, one at a time, and keeps every answer in order; it asks for nothing more once the reader stops it, once it has found 50 more matches or once an answer arrives after two minutes, and then goes on from the same place when asked.",
+    whyNoSurface:
+      "An answer stops short of the end only in a log of hundreds of thousands of calls, which no surface stores, and the time limit takes two minutes to reach.",
+    imports: ["@executor-js/sdk", "../src/contracts/tool-call-look.ts"],
   },
   "activity-filter-choices-match-the-calls": {
     file: "apps/hosted/server/test/tool-call-log-choices.test.ts",
@@ -3534,6 +3638,13 @@ export const invariants = {
       "@executor-js/sdk/core",
       "effect",
     ],
+  },
+  "installed-executor-apps-keep-every-operation": {
+    file: "apps/hosted/cloud/test/installed-executor-app.test.ts",
+    rule: "The built-in Executor app imports every operation of Cloud's and Self-host's API documents and leaves none out, and only the health check needs no sign-in, with the current apps package and with apps 0.0.1-beta.69, which installed copies still run and which drops an operation naming a sign-in other than the browserSession and oauth their settings know.",
+    whyNoSurface:
+      "An installed copy keeps the apps version and settings it was created with, while the document it reads is the live one. Every host a test starts installs a new copy, so no surface shows an old one.",
+    imports: ["../testing/installed-executor-app.ts"],
   },
 } as const satisfies Readonly<Record<string, Invariant>>;
 

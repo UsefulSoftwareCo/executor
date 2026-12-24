@@ -333,6 +333,7 @@ GET /dashboard/api/tool-calls  200 application/json.items[].tool: string | null
 GET /dashboard/api/tool-calls  200 application/json.items[].version: string | null
 GET /dashboard/api/tool-calls  200 application/json.items[]: closed object
 GET /dashboard/api/tool-calls  200 application/json.next?: string (minLength 1) | null
+GET /dashboard/api/tool-calls  200 application/json.searchedTo?: string | null
 GET /dashboard/api/tool-calls  200 application/json.total: integer (minimum -9007199254740991, maximum 9007199254740991)
 GET /dashboard/api/tool-calls  200 application/json.totalCapped: boolean
 GET /dashboard/api/tool-calls  200 application/json: closed object

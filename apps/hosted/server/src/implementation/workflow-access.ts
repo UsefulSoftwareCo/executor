@@ -63,6 +63,7 @@ export const checkWorkflowAccountsAs = (
         if (!reads.appLinks.some((link) => link.requirement === requirement && link.id === account))
           return yield* new OrganizationForbidden();
   });
+const runNotFound = () => new WorkflowFailure({ reason: "not_found", retryable: false });
 export const pinnedWorkflowRun = (
   executor: Executor,
   owner: OwnerId,
@@ -71,11 +72,42 @@ export const pinnedWorkflowRun = (
 ) =>
   executor.apps.workflowRuns
     .pinned({ owner, app, run })
-    .pipe(
-      Effect.catchTag("AppNotFound", () =>
-        Effect.fail(new WorkflowFailure({ reason: "not_found", retryable: false })),
-      ),
+    .pipe(Effect.catchTag("AppNotFound", () => Effect.fail(runNotFound())));
+export const readableWorkflowRuns = <Run extends { readonly id: WorkflowRunId }>(
+  executor: Pick<Executor, "apps">,
+  owner: OwnerId,
+  app: AppId,
+  actor: ResourceAuthority,
+  runs: ReadonlyArray<Run>,
+) =>
+  Effect.gen(function* () {
+    const pinned = yield* executor.apps
+      .pinnedWorkflowRuns({ owner, app, runs: runs.map((run) => run.id) })
+      .pipe(Effect.catchTag("AppNotFound", () => Effect.fail(runNotFound())));
+    const visible = pinned.filter((saved) => workflowRunVisibleTo(actor, saved));
+    const reads = yield* workflowAccessReads(
+      app,
+      actor,
+      visible.map((saved) => saved.accounts),
     );
+    const items = yield* Effect.filter(
+      runs.flatMap((run, index) => {
+        const saved = pinned[index];
+        return saved === undefined ? [] : [{ run, saved }];
+      }),
+      ({ saved }) =>
+        workflowRunVisibleTo(actor, saved)
+          ? checkWorkflowAccountsAs(owner, actor, reads, saved.accounts).pipe(
+              Effect.as(true),
+              Effect.catchTags({
+                OrganizationForbidden: () => Effect.succeed(false),
+                AccountNotFound: () => Effect.succeed(false),
+              }),
+            )
+          : Effect.succeed(false),
+    );
+    return items.map(({ run }) => run);
+  });
 export const requireWorkflowAccess = (
   executor: Executor,
   owner: OwnerId,

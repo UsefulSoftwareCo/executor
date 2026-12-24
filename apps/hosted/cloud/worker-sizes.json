@@ -15,19 +15,19 @@
     "why": "Draws the preview card image for a public app page"
   },
   "app-data": {
-    "bytes": 729844,
-    "staticBytes": 727135,
-    "why": "About 49.1 KB from changes already on v2 since the last record, then 5.4 KB for browser sign-in on account requirements"
+    "bytes": 725582,
+    "staticBytes": 725582,
+    "why": "Several changes since sizes were first recorded added 49,676 bytes between them, just inside the 50,000 allowance; sending large answers at one byte per character adds the last 513, and lets them use half the memory and fit Cloudflare's message limit."
   },
   "app-pages": {
-    "bytes": 2466365,
-    "staticBytes": 2232103,
-    "why": "Static imports: about 44.2 KB from changes already on v2 since the last record, then 6.8 KB for browser apps"
+    "bytes": 2462958,
+    "staticBytes": 2231422,
+    "why": "About 49.8 KB from changes merged since the last record, then 0.6 KB for checking who may see a page of workflow runs together, which takes 6 database statements for a page of 100 instead of about 300"
   },
   "app-pages-apps": {
-    "bytes": 2468381,
-    "staticBytes": 2233963,
-    "why": "Static imports: about 44.2 KB from changes already on v2 since the last record, then 6.9 KB for browser apps"
+    "bytes": 2464962,
+    "staticBytes": 2233265,
+    "why": "About 49.8 KB from changes merged since the last record, then 0.6 KB for checking who may see a page of workflow runs together, which takes 6 database statements for a page of 100 instead of about 300"
   },
   "authoring": {
     "bytes": 967261,

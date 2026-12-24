@@ -110,6 +110,7 @@ export const notesSession = (
         "mcp-protocol-version": protocol,
       });
     return {
+      http: host.http,
       call: (name: string, args: unknown) =>
         Effect.map(ask("tools/call", { name, arguments: args }), ({ text }) => text),
       measured: (name: string, args: unknown) =>

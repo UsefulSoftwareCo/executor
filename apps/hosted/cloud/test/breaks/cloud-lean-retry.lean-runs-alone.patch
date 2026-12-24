@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/build-admission.ts b/apps/hosted/cloud/src/implementation/build-admission.ts
+--- a/apps/hosted/cloud/src/implementation/build-admission.ts
++++ b/apps/hosted/cloud/src/implementation/build-admission.ts
+@@ -28,7 +28,7 @@ export const makeBuildAdmission = (slots: number, lease: Duration.Input) => {
+   const acquire = async (alone: boolean): Promise<() => void> => {
+     for (;;) {
+       const running = others();
+-      if (running.length < slots && !running.some((slot) => slot.alone)) break;
++      if (running.length < slots) break;
+       await changed(running);
+     }
+     let release = () => {};

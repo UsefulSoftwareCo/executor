@@ -16,3 +16,19 @@ export const asciiJson = (text: string) => {
   }
   return new TextDecoder().decode(bytes);
 };
+
+const beyondOneByte = /[\u0100-\uffff]/;
+
+// external: Workers RPC refuses messages over 32 MiB, two bytes per character here. Shrunk to fit, a longer text would exhaust its reader.
+const messageBytes = 32 * 1024 * 1024;
+const messageHeaderBytes = 64;
+const mostWideUnits = (messageBytes - messageHeaderBytes) / 2;
+
+export const smallestJson = (text: string) => {
+  if (text.length > mostWideUnits || !beyondOneByte.test(text)) return text;
+  const most = text.length / 5;
+  let wide = 0;
+  for (let at = 0; at < text.length; at++)
+    if (text.charCodeAt(at) > 0x7f && ++wide >= most) return text;
+  return asciiJson(text);
+};

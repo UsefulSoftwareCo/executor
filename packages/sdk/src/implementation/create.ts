@@ -141,6 +141,7 @@ export const createExecutor = (
       ),
       workflows: { list: workflows.definitions },
       workflowRuns: workflows.runs,
+      pinnedWorkflowRuns: workflows.pinnedRuns,
     };
     const search = makeToolSearch({ store: options.database.toolSearch, crypto });
     const tools = makeTools(
