@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Handing a list requirement every linked account refuses a member's whole call because of one account linked before the provider changed."
+}
