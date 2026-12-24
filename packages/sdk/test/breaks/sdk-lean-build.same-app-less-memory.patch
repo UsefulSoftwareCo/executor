@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/worker-build.ts b/packages/sdk/src/implementation/worker-build.ts
+--- a/packages/sdk/src/implementation/worker-build.ts
++++ b/packages/sdk/src/implementation/worker-build.ts
+@@ -171,7 +171,7 @@
+         createApp({
+           files: filesystem,
+           installDependencies: false,
+-          ...(lean ? { goMemoryLimit: leanCompilerMemory } : {}),
++          
+           server: entry,
+           conditions: ["workerd", "worker"],
+           externals: frameworkExports,

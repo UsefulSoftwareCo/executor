@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/package-imports.ts b/packages/sdk/src/implementation/package-imports.ts
+--- a/packages/sdk/src/implementation/package-imports.ts
++++ b/packages/sdk/src/implementation/package-imports.ts
+@@ -58,7 +58,7 @@
+     const usable = value.startsWith("./")
+       ? (path: string) => !leavesPackage(path.slice(2))
+       : namesPackage;
+-    return usable(value) && usable(target) ? { target } : { invalid: value };
++    return usable(value) ? { target } : { invalid: value };
+   }
+   if (Array.isArray(value)) {
+     if (value.length === 0) return null;

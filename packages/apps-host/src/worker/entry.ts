@@ -58,7 +58,11 @@ import {
   type Invocation as OpenInvocation,
   openInvocation,
 } from "./app-database.ts";
-import { CapabilityPaths } from "../contracts/capability-paths.ts";
+import {
+  ACCOUNT_LINE_HEADER,
+  accountLineHeader,
+  CapabilityPaths,
+} from "../contracts/capability-paths.ts";
 import { hostProcess } from "./local-process.ts";
 import { appCode } from "./app-code.ts";
 import { checkIcon, dataBytes, ICON_BYTES } from "./icon-check.ts";
@@ -279,11 +283,16 @@ const describeError = (error: unknown): string => {
   return error.cause === undefined ? error.message : `${error.message}: ${String(error.cause)}`;
 };
 
-const askControl = <A>(control: Fetcher, pathname: string, body: unknown): Promise<Result<A>> =>
+const askControl = <A>(
+  control: Fetcher,
+  pathname: string,
+  body: unknown,
+  headers: Readonly<Record<string, string>> = {},
+): Promise<Result<A>> =>
   control
     .fetch(`https://control.internal${pathname}`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { ...headers, "content-type": "application/json" },
       body: JSON.stringify(body),
     })
     .then(
@@ -3223,8 +3232,8 @@ export class AppHost extends DurableObject<Environment> {
       call.operation === "token"
         ? await this.tokenContext(call.invocation, call.account)
         : undefined;
-    const leave = await this.#accountCalls.enter();
-    if (leave === undefined)
+    const place = await this.#accountCalls.enter();
+    if (place === undefined)
       return {
         ok: false,
         error: {
@@ -3238,9 +3247,10 @@ export class AppHost extends DurableObject<Environment> {
         this.env.CONTROL,
         CapabilityPaths.accounts(app, call.operation),
         this.#accountCallBody(call, context),
+        { [ACCOUNT_LINE_HEADER]: accountLineHeader(place) },
       );
     } finally {
-      leave();
+      place.leave();
     }
   }
 

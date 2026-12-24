@@ -29,7 +29,7 @@ const read = async (response: Response, answered: { characters: number; largestP
 };
 
 export const notesSession = (
-  answers: Pick<McpBackend<Error>, "callTool" | "resumeInvocation">,
+  answers: Pick<McpBackend<Error>, "callTool" | "resumeInvocation"> & Partial<McpBackend<Error>>,
   mode: "model" | "automatic",
   limits: Partial<McpLimits> = {},
 ) =>

@@ -1,0 +1,11 @@
+diff --git a/apps/hosted/cloud/src/implementation/lean-retry.ts b/apps/hosted/cloud/src/implementation/lean-retry.ts
+--- a/apps/hosted/cloud/src/implementation/lean-retry.ts
++++ b/apps/hosted/cloud/src/implementation/lean-retry.ts
+@@ -6,6 +6,6 @@
+ ) =>
+   compile(false).pipe(
+     Effect.catchIf(Schema.is(BuildMemoryExceeded), () =>
+-      Effect.annotateCurrentSpan("build.memory_retry", true).pipe(Effect.andThen(compile(true))),
++      Effect.annotateCurrentSpan("build.memory_retry", true).pipe(Effect.andThen(compile(false))),
+     ),
+   );

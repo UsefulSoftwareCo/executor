@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the soft limit esbuild's heap grows well past what the build needs, so an app near Cloud's compiler limit still runs out of memory on the second build."
+}

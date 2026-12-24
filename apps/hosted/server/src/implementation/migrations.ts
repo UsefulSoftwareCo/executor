@@ -128,6 +128,7 @@ const hostedProductMigrations = migrateProductSteps("private_hosted_migrations",
     yield* sql`alter table hosted_connection_access drop column if exists destination`;
   }),
   "17_tool_call_status_index": createMissingIndexes(toolCallLogIndexes),
+  "18_tool_call_app_index": createMissingIndexes(toolCallLogIndexes),
 });
 
 const migrationLock = 641028113;

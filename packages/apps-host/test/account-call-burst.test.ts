@@ -1,7 +1,12 @@
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
 import { Effect } from "effect";
-import { accountCallsAtOnce, heldAccountCalls, shortLine } from "../testing/account-calls.ts";
+import {
+  accountCallsAtOnce,
+  heldAccountCalls,
+  recordedAccountRequest,
+  shortLine,
+} from "../testing/account-calls.ts";
 import { statelessHostWith } from "../testing/stateless-host.ts";
 import declarations from "./account-call-burst.verifies.ts";
 
@@ -33,6 +38,11 @@ tests(declarations, {
           text: `{"ok":${BURST}}`,
         });
         expect(calls.most()).toBe(accountCallsAtOnce);
+        const lines = calls.lines();
+        expect(lines).toHaveLength(BURST);
+        expect(lines).not.toContain(undefined);
+        expect(Math.max(...lines.map((line) => line?.waiting ?? 0))).toBeGreaterThan(BURST / 2);
+        expect(Math.max(...lines.map((line) => line?.open ?? 0))).toBe(accountCallsAtOnce);
       }).pipe(Effect.scoped),
     { runs: 1 },
   ),
@@ -72,14 +82,42 @@ tests(declarations, {
         expect(yield* enter).toBeUndefined();
         yield* promise(() => pause(1_100));
         const next = yield* enter;
-        expect(next).toBeDefined();
-        abandoned?.();
+        expect(next).toMatchObject({ open: 2, refused: 1 });
+        abandoned?.leave();
         expect(yield* enter).toBeUndefined();
         const waiting = line.enter();
-        next?.();
-        next?.();
-        expect(yield* promise(() => waiting)).toBeDefined();
+        next?.leave();
+        next?.leave();
+        expect(yield* promise(() => waiting)).toMatchObject({ open: 1, refused: 1 });
         expect(yield* enter).toBeUndefined();
+      }),
+    { runs: 1 },
+  ),
+  "line-numbers-reach-the-trace": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const plain = { app: "app_line", "executor.account.operation": "list" };
+        expect(yield* recordedAccountRequest("list", "1200,8,290,3")).toEqual({
+          status: 200,
+          spans: [
+            {
+              ...plain,
+              "executor.account.line.waited_ms": 1200,
+              "executor.account.line.open": 8,
+              "executor.account.line.waiting": 290,
+              "executor.account.line.refused": 3,
+            },
+          ],
+        });
+        for (const line of [undefined, "", "1200,8,290", "1200,8,290,x", "1,2,3,4,5"])
+          expect(yield* recordedAccountRequest("list", line)).toEqual({
+            status: 200,
+            spans: [plain],
+          });
+        expect((yield* recordedAccountRequest("owners", undefined)).spans).toEqual([
+          { ...plain, "executor.account.operation": "owners" },
+        ]);
       }),
     { runs: 1 },
   ),

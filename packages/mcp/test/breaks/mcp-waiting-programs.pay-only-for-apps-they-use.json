@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If each program prepares lookups for every app its caller can reach, 50 programs of an organization with 138 apps hold about half of a session's memory before they read anything, and a burst of slow calls ends the session."
+}

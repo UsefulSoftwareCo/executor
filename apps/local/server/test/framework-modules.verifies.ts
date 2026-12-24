@@ -15,6 +15,16 @@ export default {
         "http local GET /api/framework/release",
       ],
     },
+    "package-imports": {
+      title:
+        "an app deploys and runs when it or an installed package maps # imports in package.json, with the Worker and UI each getting their own condition",
+      verifies: [
+        "apps.deploy/package-imports",
+        "http local POST /v1/apps/deploy",
+        "http local POST /v1/tools/call",
+        "http local GET /api/framework/release",
+      ],
+    },
     "effect-schema-input-loads": {
       title:
         "an app whose tool input is an Effect Schema wrapped with apps/effect deploys, loads and decodes that input when called",

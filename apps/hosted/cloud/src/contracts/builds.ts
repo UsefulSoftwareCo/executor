@@ -28,7 +28,7 @@ export const CompiledCloudApp = Schema.Struct({
       }),
     ),
   ),
-  sourceMap: Schema.String,
+  sourceMap: Schema.UndefinedOr(Schema.String),
 });
 
 export const isolateBuildCacheBytes = 32 * 1024 * 1024;
@@ -53,5 +53,6 @@ export type CloudCompiler = BuildReporting & {
     files: CodeFiles,
     publicPaths: ReadonlyArray<string>,
     headers: Readonly<Record<string, string>>,
+    lean?: boolean,
   ) => Effect.Effect<typeof CloudCompileResult.Encoded, RpcCallError>;
 };

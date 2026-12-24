@@ -571,10 +571,13 @@ or unsupported packages fail the build without replacing the active app.
 Installation disables lifecycle scripts. Do not depend on the Executor SDK in
 app code. Native dependencies that need scripts are unsupported.
 
-Hosted builds currently run with limited memory. A build with very large
-dependencies can fail with `BuildMemoryExceeded`; no new version is activated.
-This limit is planned to increase. Report the failure to the user instead of
-changing the app. Executor errors include `recovery.action` for the user and
+Hosted builds currently run with limited memory, which grows with the total size
+of the code compiled: the app's own `.ts` files and the packages they import. A
+build that needs too much fails with `BuildMemoryExceeded`; no new version is
+activated. Executor has already retried it with less memory, so do not deploy the
+same source again. Keep large data in `.json` files that server code imports: the
+build does not compile those. This limit is planned to increase. Report the
+failure to the user instead of changing the app. Executor errors include `recovery.action` for the user and
 `recovery.instructions` for agents; follow those instructions.
 
 App code never runs in the host process; it runs in its own Worker, below, and

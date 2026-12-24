@@ -1,4 +1,5 @@
 import { InMemoryFileSystem, createApp, installDependencies } from "@cloudflare/worker-bundler";
+import { packageImport, packageImports } from "@executor-js/sdk/package-imports";
 import { takesBuiltInBuild, takesPreview } from "../contracts/page-route.ts";
 import type { BuiltInPage, PageVendorSet } from "./page-built-in.ts";
 import type { BuildOutcome } from "../contracts/host-api.ts";
@@ -18,6 +19,8 @@ import type { BuiltPreview } from "./preview-build.ts";
 import { parseUrl } from "@executor-js/utils/url";
 
 export const ENTRY = "__executor_app.ts";
+
+const SERVER_CONDITIONS = ["workerd", "worker", "browser"];
 
 const registrySpecifier = (specifier: string) =>
   /^[a-z][a-z0-9._-]*$/iu.test(specifier) ||
@@ -713,7 +716,17 @@ export const buildApp = async (
     const serverImports = new Set(
       Object.entries(files)
         .filter(([path]) => !path.startsWith("ui/") && /\.[cm]?[jt]sx?$/u.test(path))
-        .flatMap(([, code]) => importsOf(code))
+        .flatMap(([path, code]) =>
+          importsOf(code).map((specifier) => {
+            if (!specifier.startsWith("#")) return specifier;
+            const mapped = packageImport((file) => files[file] ?? null, path, specifier, [
+              "import",
+              "production",
+              ...SERVER_CONDITIONS,
+            ]);
+            return "target" in mapped ? mapped.target : specifier;
+          }),
+        )
         .map(packageOf),
     );
     for (const [name, version] of Object.entries(pageVendor.versions))
@@ -895,10 +908,11 @@ export const buildApp = async (
       files: fileSystem,
       installDependencies: false,
       server: ENTRY,
-      conditions: ["workerd", "worker", "browser"],
+      conditions: SERVER_CONDITIONS,
       loader: { ".md": "text", ".sql": "text" },
       __dangerouslyUseEsBuildPluginsDoNotUseOrYouWillBeFired: [
         ownFileSize.plugin,
+        packageImports((path) => fileSystem.read(path)),
         appSource,
         externalsFor(shared),
       ],
@@ -973,6 +987,11 @@ export const buildApp = async (
     const missing = unresolved.filter(
       (specifier) => vendoredPackage(specifier, shared) === undefined,
     );
+    const unmapped = missing.filter((specifier) => specifier.startsWith("#"));
+    if (unmapped.length > 0)
+      return failed(
+        `The build could not resolve ${unmapped.map((name) => `"${name}"`).join(", ")} through the imports of the package.json of the code that imports it.`,
+      );
     if (missing.length > 0)
       return failed(
         `The build could not resolve ${missing.map((name) => `"${name}"`).join(", ")}. Add each package the app imports to package.json dependencies.`,

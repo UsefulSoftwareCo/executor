@@ -7,7 +7,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | `local-web`     | 142       | 111            | 25      | 6       |
 | `cloud-web`     | 231       | 134            | 92      | 5       |
 | `self-host-web` | 203       | 119            | 79      | 5       |
-| `local-api`     | 35        | 19             | 7       | 9       |
+| `local-api`     | 36        | 19             | 7       | 10      |
 | `cloud-api`     | 46        | 22             | 8       | 16      |
 | `self-host-api` | 30        | 20             | 6       | 4       |
 | `desktop`       | 39        | 0              | 5       | 34      |
@@ -621,6 +621,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.deploy/api-deploy` (works): journey `api-apps.deploy-local`
 - `apps.deploy/effect-schema` (works): none
 - `apps.deploy/package-conditions` (works): none
+- `apps.deploy/package-imports` (works): none
 - `apps.rename-app/api-rename` (works): journey `api-apps.rename-local`
 - `apps.source/api-commit` (works): journey `api-apps.commit-local`
 - `automation.schedules/api-invalid-schedule` (refuses): none
