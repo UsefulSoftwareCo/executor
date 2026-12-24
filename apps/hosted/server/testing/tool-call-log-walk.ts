@@ -25,7 +25,7 @@ export interface StoredCall {
   readonly source: string | null;
   readonly sourceName: string;
   readonly session: string | null;
-  readonly account: string | null;
+  readonly accounts: ReadonlyArray<string>;
   readonly status: string;
   readonly second: number;
 }
@@ -66,10 +66,10 @@ export const storedCalls = (calls: ReadonlyArray<StoredCall>) =>
           ${call.status === "awaiting-approval" ? `apr_${index}` : null},
           ${call.status === "awaiting-approval" ? at(3) : null}::timestamptz,
           ${at(call.second)}::timestamptz)`;
-      if (call.account !== null)
+      for (const [place, account] of call.accounts.entries())
         yield* sql`insert into hosted_tool_call_accounts
             (call_id, account_id, account_name, shared, owner_id)
-          values (${idOf(index)}, ${`acc_${index}`}, ${call.account}, false, 'ada')`;
+          values (${idOf(index)}, ${`acc_${index}_${place}`}, ${account}, false, 'ada')`;
     }
 
     const input = (question: Question) => {

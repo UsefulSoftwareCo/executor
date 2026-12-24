@@ -15,7 +15,9 @@ const Call = Schema.Struct({
   source: Schema.NullOr(Schema.Literals(["src_one", "src_two"])),
   sourceName: Schema.Literals(["Claude", "Cursor"]),
   session: Schema.NullOr(Schema.Literals(["ses_one"])),
-  account: Schema.NullOr(Schema.Literals(["Work", "Ledger account"])),
+  accounts: Schema.Array(Schema.Literals(["Work", "Workshop", "Ledger account"])).check(
+    Schema.isMaxLength(3),
+  ),
   status: Schema.Literals(["succeeded", "succeeded", "failed", "awaiting-approval"]),
   second: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 12 })),
 });
@@ -73,7 +75,7 @@ tests(declarations, {
                 source: "src_one" as const,
                 sourceName: "Claude" as const,
                 session: "ses_one" as const,
-                account: round === 5 ? ("Work" as const) : null,
+                accounts: round === 5 ? (["Work", "Workshop"] as const) : [],
                 status: "succeeded" as const,
                 second: 2 + Math.floor(round / 2),
               },
@@ -110,19 +112,21 @@ tests(declarations, {
             source: null,
             sourceName: "Claude",
             session: null,
-            account: null,
+            accounts: [],
             status: "succeeded",
             second,
           })),
         );
         const sql = yield* SqlClient.SqlClient;
+        const changedPlan = sql`select name from pg_settings
+          where (name like 'enable%' or name like '%parallel%') and setting <> reset_val`;
         const found = yield* sql.withTransaction(
           Effect.gen(function* () {
             const asked = { own: false, search: "nothing", filters: {}, limit: 5 };
             const slow = yield* log.slowly(asked, 4);
             const slowSteps = yield* log.slowly(asked, 32);
             const [after] = yield* sql`show statement_timeout`;
-            return { slow, slowSteps, after };
+            return { slow, slowSteps, after, plan: yield* changedPlan };
           }),
         );
         expect(found.slow).toMatchObject({ walked: true, ids: [] });
@@ -137,11 +141,12 @@ tests(declarations, {
           Effect.gen(function* () {
             const answer = yield* log.atOnce({ own: false, search: null, filters: {}, limit: 5 });
             const [after] = yield* sql`show statement_timeout`;
-            return { answer, after };
+            return { answer, after, plan: yield* changedPlan };
           }),
         );
         expect(quick.answer).toMatchObject({ walked: false, ids: { length: 5 } });
         expect(quick.after).toEqual({ statement_timeout: "5s" });
+        expect(quick.plan).toEqual([]);
       }).pipe(Effect.provide(databaseLayer)),
     { runs: 1 },
   ),
