@@ -8,6 +8,7 @@ import {
   AppOverviewEntries,
   AppWorkflowPreview,
 } from "@executor-js/ui/dashboard/app-overview-entries";
+import { openAccountConnection } from "../account-connections.ts";
 import { appBrowserBindings } from "../../contracts/app-browser.ts";
 import { scheduleBindings } from "../../contracts/schedules.ts";
 import {
@@ -180,7 +181,6 @@ const withSummaries = (
   });
 
 function NewFormatAccounts({ app }: { readonly app: AppId }) {
-  const navigate = useNavigate();
   const connect = useSettled(useAtomSet(connectAccountAtom, { mode: "promise" }));
   const link = useSettled(useAtomSet(linkAccountAtom, { mode: "promise" }));
   const unlink = useSettled(useAtomSet(unlinkAccountAtom, { mode: "promise" }));
@@ -196,10 +196,7 @@ function NewFormatAccounts({ app }: { readonly app: AppId }) {
       actions={{
         connect: (name) =>
           void connect({ params: { app, name }, reactivityKeys: keys }).then((started) =>
-            navigate({
-              to: "/connections/$connectionId",
-              params: { connectionId: started.connection },
-            }),
+            openAccountConnection(started.url),
           ),
         link: (name, account) =>
           link({ params: { app, name }, payload: { account }, reactivityKeys: keys }),

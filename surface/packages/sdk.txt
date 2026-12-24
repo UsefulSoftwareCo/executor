@@ -1548,6 +1548,7 @@
 @executor-js/sdk  DeclarationCache.retains: (json: string) => boolean
 @executor-js/sdk  DeclarationCache.set: (key: string, entry: KeptEntry) => Effect<void, never, never>
 @executor-js/sdk  DeclarationCache.shared: (key: string, at: number) => unknown
+@executor-js/sdk  DeclarationCache.sharedLoads: Map<string, SharedLoad>
 @executor-js/sdk  DeclarationCache.usage: () => {1}
 @executor-js/sdk  DeclarationCache.usage{1}.bytes: number
 @executor-js/sdk  DeclarationCache.usage{1}.entries: number
@@ -7178,6 +7179,10 @@
 @executor-js/sdk  SelectedAccounts  const, type
 @executor-js/sdk  SelectedAccounts  type: (typeof SelectedAccounts)["Type"]
 @executor-js/sdk  SelectedAccounts  value: $Record<NonEmptyString, Union<readonly [brand<String, "acc">, $Array<brand<String, "acc">>]>>
+@executor-js/sdk  SharedLoad  interface
+@executor-js/sdk  SharedLoad.done: Handoff<"failed" | undefined | {1}>
+@executor-js/sdk  SharedLoad.done{1}.value: unknown
+@executor-js/sdk  SharedLoad.started: number
 @executor-js/sdk  SkillApp  const
 @executor-js/sdk  SkillApp  value: Struct<{1}>
 @executor-js/sdk  SkillApp  value{1}.id: brand<String, "app">

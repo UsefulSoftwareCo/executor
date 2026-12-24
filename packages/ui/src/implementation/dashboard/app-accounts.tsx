@@ -19,7 +19,11 @@ import { Add01Icon, ArrowUpRight01Icon, MoreHorizontalIcon } from "@hugeicons/co
 import { RadioGroup } from "radix-ui";
 import { providerDisplayName, browserSite } from "@executor-js/sdk";
 import type { Account, AccountScope, App, AccountId, AccountRequirement } from "@executor-js/sdk";
-import type { RequirementChoice, RequirementLink } from "../../contracts/app-accounts.ts";
+import {
+  requirementChoices,
+  type RequirementChoice,
+  type RequirementLink,
+} from "../../contracts/app-accounts.ts";
 import {
   providerDisplayUrl,
   accountAppStatus,
@@ -353,7 +357,12 @@ function OpenBrowser({
   account: AccountSummary;
   requirement: AccountRequirement;
 }) {
-  if (!url || requirement.cardinality !== "many" || !browserSite(requirement.definition))
+  if (
+    !url ||
+    account.provider !== requirement.provider ||
+    requirement.cardinality !== "many" ||
+    !browserSite(requirement.definition)
+  )
     return null;
   return (
     <Button asChild variant="outline" size="sm">
@@ -692,7 +701,7 @@ function ReadOnlyChoices<E>({
       )}
       <AccountAvatar info={account.health?.info} className="size-5" />
       <span className="min-w-0 flex-1 break-words">{accountName(account)}</span>
-      <AccountStatus app={app} account={account} />
+      <AccountStatus app={app} account={account} requirement={requirement} />
       <OpenBrowser url={data.browserUrl} account={account} requirement={requirement} />
       {data.accountMenu?.(account, slot, requirement, true)}
     </li>
@@ -744,10 +753,14 @@ function EditableChoices<E>({
     Option.match(loaded, {
       onNone: () => linked.map((account) => ({ account, linked: true })),
       onSome: (value) =>
-        value.accounts.flatMap((choice) =>
-          choice.linked || accounts.some((item) => item.id === choice.account.id)
-            ? [{ account: summarize(choice.account), linked: choice.linked }]
-            : [],
+        requirementChoices(
+          requirement,
+          value.accounts.flatMap((choice) =>
+            choice.linked || accounts.some((item) => item.id === choice.account.id)
+              ? [{ account: summarize(choice.account), linked: choice.linked }]
+              : [],
+          ),
+          linked,
         ),
     }),
   );
@@ -877,6 +890,7 @@ function ChoiceRow<E>({
       <AccountStatus
         app={app}
         account={account}
+        requirement={requirement}
         reconnect={data.reconnectAction?.(account, slot, requirement)}
       />
       {linked && !pending && (
@@ -895,13 +909,17 @@ function ChoiceRow<E>({
 function AccountStatus({
   app,
   account,
+  requirement,
   reconnect,
 }: {
   readonly app: App;
   readonly account: AccountSummary;
+  readonly requirement: AccountRequirement;
   readonly reconnect?: ReactNode;
 }) {
   const rechecks = useContext(Checking);
+  if (account.provider !== requirement.provider)
+    return <span className="text-xs text-sign-in-warning">Outdated, connect again</span>;
   const status = accountAppStatus(account, app.id);
   if (status.kind === "sign-in")
     return status.state === "reconnect" ? (

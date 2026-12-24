@@ -13,5 +13,10 @@ export default {
         "http local PUT /dashboard/api/mcp/connections/:connection",
       ],
     },
+    "chosen-account-is-kept": {
+      title:
+        "after a provider changes, a connection chosen for one account never runs with another, and says when its own no longer fits",
+      verifies: ["http local POST /dashboard/api/mcp/connections"],
+    },
   },
 } as const satisfies TestFile;

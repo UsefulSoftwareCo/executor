@@ -359,6 +359,20 @@ export const invariants = {
       "No surface shows how a renewal was claimed or can take the relay away. The test does.",
     imports: ["../testing/renewal-relay.ts"],
   },
+  "skill-loads-shared-per-version-and-checked-per-reader": {
+    file: "packages/sdk/test/shared-skill-loads.test.ts",
+    rule: "Reads of an app's skills that overlap in one process load them from the app once, when they are for the same organization, app, exact version and account selection. Each reader still passes its own access check after the load and before it gets anything, so one refused reader learns nothing and holds up nobody.",
+    whyNoSurface:
+      "Each reader gets the same answer whether or not it shared a load. Only counts of loads and checks show the difference, and duplicate loads of a large skill set end a Cloud session's process.",
+    imports: ["../testing/shared-skill-loads.ts"],
+  },
+  "lost-shared-skill-load-strands-nobody": {
+    file: "packages/sdk/test/shared-skill-loads.test.ts",
+    rule: "When the first of several overlapping skill reads fails, the others each load for themselves. When it is cancelled, or has not finished 30 seconds after it began, one of the others takes over and the rest wait for that one. A result from before the app's data changed is not handed on. No finished or abandoned load stays behind.",
+    whyNoSurface:
+      "A client that disconnects or a Worker request that Cloudflare stops at the right moment cannot be arranged from a surface.",
+    imports: ["../testing/shared-skill-loads.ts"],
+  },
   "large-skill-catalog-shared-while-read": {
     file: "packages/sdk/test/large-skill-catalog.test.ts",
     rule: "While a skill catalog too large for a Cloud isolate to retain is being read, every overlapping read of the same app, version and account selection uses one stored copy, decoded and hashed once. A reader that leaves early strands nobody, no other app's read shares it, and a caller that edits its answer changes nobody else's.",
@@ -735,6 +749,21 @@ export const invariants = {
     whyNoSurface:
       "No service in a test host answers with these messages, and what decides the wording is the message the app passes on.",
     imports: ["../src/contracts/shared.ts", "../src/contracts/tools.ts", "apps/contracts"],
+  },
+  "background-runs-leave-out-outdated-accounts": {
+    file: "packages/sdk/test/background-accounts.test.ts",
+    rule: "A schedule or webhook of a requirement that takes a list runs on the linked accounts of its current provider, app-wide and personal alike. When none fits, or the webhook's own source account does not, every linked account stays selected so the run fails with the reason.",
+    whyNoSurface:
+      "A webhook's source account is fixed when the service calls back, and a scheduled run finishes after the request that started it. The test resolves the accounts of both directly.",
+    imports: [
+      "../src/contracts/app-slug.ts",
+      "../src/contracts/executor.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/background-accounts.ts",
+      "../src/implementation/database.ts",
+      "../src/implementation/storage.ts",
+      "fumadb-effect/pglite",
+    ],
   },
   "webhook-source-reads-only-live-subscriptions": {
     file: "packages/sdk/test/managed-webhooks.test.ts",
@@ -2974,6 +3003,20 @@ export const invariants = {
       "The test exercises the connect form's option mapping directly to cover different hosts, shared hosts and single-option providers without launching an OAuth service for each declaration.",
     imports: ["../src/contracts/credentials.ts"],
   },
+  "accounts-tab-shows-outdated-links": {
+    file: "packages/ui/test/account-choices.test.ts",
+    rule: "An account linked to a requirement for an earlier provider definition stays listed as linked on the Accounts tab, after the accounts that fit. An account of the current provider is listed only as the server reports it.",
+    whyNoSurface:
+      "The test runs the tab's own list rule over linked and unlinked accounts of both definitions, without redeploying an app behind an open tab for every mix.",
+    imports: ["../src/contracts/app-accounts.ts"],
+  },
+  "connect-an-account-opens-its-form": {
+    file: "apps/local/web/test/account-connection-link.test.ts",
+    rule: "On Local, the page Connect an account opens for an app built with apps 2 is one the account form reads its own connection and token from, on the dashboard's own origin.",
+    whyNoSurface:
+      "An app built with apps 2 installs its own Effect from npm when it is deployed, which a test without a network cannot do. The test runs the address the button opens through the form's own reader.",
+    imports: ["../src/contracts/account-connection-link.ts"],
+  },
   "oauth-form-never-guesses-between-saved-clients": {
     file: "packages/ui/test/oauth-client-choice.test.ts",
     rule: "When several saved OAuth clients fit a new account, the connect form starts with none chosen. With one saved client or none it starts with the first choice, and a reconnect starts with the account's current client.",
@@ -3015,6 +3058,33 @@ export const invariants = {
     whyNoSurface:
       "Data steps run only from Cloud's background job and host startup; no surface starts one or shows its outcomes. The test runs the step through the real data step runner and journal over a real database, against deployments recorded with the real apps-host storage; only the redeploy is a stand-in, since a real one needs the app host's worker build.",
     imports: ["../testing/apps-host-contract-rebuild.ts"],
+  },
+  "large-answer-size-recorded-by-sender": {
+    file: "packages/sdk/test/large-answer-size.test.ts",
+    rule: "On Cloud, the Worker that ran an app records the size of each answer of a million characters or more in the call's trace before sending it: the app, the number of characters and the bytes they take, never the content. A chat session that runs out of memory while receiving the answer loses its own records, so without this nobody can tell which answer it was.",
+    whyNoSurface: "Telemetry is not shown on any surface.",
+    imports: ["../src/implementation/remote-app-runner.ts"],
+  },
+  "mcp-program-holds-no-tool-definitions": {
+    file: "packages/mcp/test/large-tool-lists.test.ts",
+    rule: "A program or call keeps only the names, routers and read-only marks of the tools of each app it uses, not their descriptions and schemas. What needs a tool's definition reads it again, for the app version the program started with, or fails if it is gone. So a program over many or large apps does not fill the memory of its session, which on Cloud other sessions share, and every result and error stays the same.",
+    whyNoSurface:
+      "A program returns the same either way. What differs is the memory it holds while it runs, which no surface shows.",
+    imports: ["../testing/large-tool-lists.ts"],
+  },
+  "mcp-unreadable-tool-definition-stays-contained": {
+    file: "packages/mcp/test/large-tool-lists.test.ts",
+    rule: "Describing tools takes their definitions from the one read of each app's list. When a running program describes a tool after its app was loaded, the definition is read again, for at most the usual discovery wait. If that read fails, takes too long or no longer has the tool, that tool is still returned and says its definition could not be read, and every other tool is described as usual.",
+    whyNoSurface:
+      "A list that fails or hangs only the second time it is read cannot be arranged from a surface.",
+    imports: ["../testing/large-tool-lists.ts"],
+  },
+  "mcp-skill-listing-holds-no-files": {
+    file: "packages/mcp/test/large-skill-listing.test.ts",
+    rule: "An MCP skills listing reads every file of every app's skills, for their digests and sizes. It lets go of an app's file contents once that app's skills are checked, so a caller with many or large skills does not fill the memory of the process that lists them, which on Cloud other sessions share.",
+    whyNoSurface:
+      "The listing's answer is the same either way. What differs is the memory it takes, which no surface shows.",
+    imports: ["../testing/large-skill-listing.ts"],
   },
   "tool-answers-travel-in-the-smaller-form": {
     file: "packages/sdk/test/answer-text.test.ts",

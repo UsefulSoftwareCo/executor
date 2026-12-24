@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a reader takes a shared load without its own access check, a reader who has lost access still gets the skill."
+}

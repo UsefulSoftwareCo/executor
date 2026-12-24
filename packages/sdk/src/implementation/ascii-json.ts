@@ -18,6 +18,7 @@ export const asciiJson = (text: string) => {
 };
 
 const beyondOneByte = /[\u0100-\uffff]/;
+export const memoryBytes = (text: string) => text.length * (beyondOneByte.test(text) ? 2 : 1);
 
 // external: Workers RPC refuses messages over 32 MiB, two bytes per character here. Shrunk to fit, a longer text would exhaust its reader.
 const messageBytes = 32 * 1024 * 1024;

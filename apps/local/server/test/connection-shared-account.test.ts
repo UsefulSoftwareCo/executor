@@ -23,6 +23,16 @@ export default defineApp(
 );
 `;
 
+const severalSource = (provider: string) => `
+import { defineApp, defineProvider, object, query, router, secrets, string } from "apps";
+const desk = defineProvider({
+  name: "${provider}",
+  auth: { token: secrets({ label: "Token", fields: object({ token: string({ title: "Token" }) }) }) },
+});
+const accounts = query({ input: object({}) }, async (ctx) => (ctx.user?.accounts.service ?? []).map(({ id }) => id));
+export default defineApp({ user: { accounts: { service: desk.many() } } }, { tools: router({ accounts }) });
+`;
+
 const redirect = "http://127.0.0.1:9876/callback";
 const decode = <S extends Schema.Top>(schema: S, text: string) =>
   Schema.decodeUnknownEffect(Schema.fromJsonString(schema))(text);
@@ -98,6 +108,51 @@ const signIn = (host: Effect.Success<typeof localHost>, resource: string) =>
       Schema.Struct({ access_token: Schema.RedactedFromValue(Schema.String) }),
       yield* token.text,
     )).access_token;
+  });
+
+const executeAs = (host: Effect.Success<typeof localHost>, url: string, code: string) =>
+  Effect.gen(function* () {
+    const token = yield* signIn(host, url);
+    const { pathname, search } = new URL(url);
+    const post = (body: object, session?: string) =>
+      agent.execute(
+        Request.post(`${pathname}${search}`).pipe(
+          Request.bearerToken(token),
+          Request.setHeaders({
+            accept: "application/json, text/event-stream",
+            "mcp-protocol-version": "2025-06-18",
+            ...(session === undefined ? {} : { "mcp-session-id": session }),
+          }),
+          Request.bodyJsonUnsafe({ jsonrpc: "2.0", ...body }),
+        ),
+      );
+    const agent = yield* host.http({ credential: "none" });
+    const opened = yield* post({
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-06-18",
+        capabilities: {},
+        clientInfo: { name: "shared-account", version: "0" },
+      },
+    });
+    expect(opened.status).toBe(200);
+    const session = opened.headers["mcp-session-id"];
+    yield* post({ method: "notifications/initialized" }, session);
+    const called = yield* post(
+      {
+        id: 2,
+        method: "tools/call",
+        params: {
+          name: "execute",
+          arguments: { code },
+        },
+      },
+      session,
+    );
+    const answer = yield* called.text;
+    expect(called.status, answer).toBe(200);
+    return answer;
   });
 
 tests(declarations, {
@@ -182,46 +237,84 @@ tests(declarations, {
       expect(kept.status, kept.text).toBe(200);
 
       const { url } = yield* decode(Schema.Struct({ url: Schema.String }), optional.text);
-      const token = yield* signIn(host, url);
-      const { pathname, search } = new URL(url);
-      const post = (body: object, session?: string) =>
-        agent.execute(
-          Request.post(`${pathname}${search}`).pipe(
-            Request.bearerToken(token),
-            Request.setHeaders({
-              accept: "application/json, text/event-stream",
-              "mcp-protocol-version": "2025-06-18",
-              ...(session === undefined ? {} : { "mcp-session-id": session }),
-            }),
-            Request.bodyJsonUnsafe({ jsonrpc: "2.0", ...body }),
-          ),
-        );
-      const agent = yield* host.http({ credential: "none" });
-      const opened = yield* post({
-        id: 1,
-        method: "initialize",
-        params: {
-          protocolVersion: "2025-06-18",
-          capabilities: {},
-          clientInfo: { name: "shared-account", version: "0" },
-        },
-      });
-      expect(opened.status).toBe(200);
-      const session = opened.headers["mcp-session-id"];
-      yield* post({ method: "notifications/initialized" }, session);
-      const called = yield* post(
-        {
-          id: 2,
-          method: "tools/call",
-          params: {
-            name: "execute",
-            arguments: { code: "return JSON.stringify(await tools.optional.accounts({}))" },
-          },
-        },
-        session,
+      const answer = yield* executeAs(
+        host,
+        url,
+        "return JSON.stringify(await tools.optional.accounts({}))",
       );
-      const answer = yield* called.text;
-      expect(called.status, answer).toBe(200);
       expect(answer.replaceAll("\\", "")).toContain('{"shared":true,"personal":0}');
+    }),
+  "chosen-account-is-kept": () =>
+    Effect.gen(function* () {
+      const host = yield* localHost;
+      const client = yield* host.http();
+      const sent = (request: Request.HttpClientRequest) =>
+        Effect.gen(function* () {
+          const response = yield* client.execute(request);
+          const text = yield* response.text;
+          expect(response.status, text).toBe(200);
+          return text;
+        }).pipe(Effect.scoped);
+      const { version } = yield* decode(
+        Schema.Struct({ version: Schema.String }),
+        yield* sent(Request.get("/api/framework/release")),
+      );
+      const deploy = (provider: string, app?: string) =>
+        sent(
+          Request.bodyJsonUnsafe(Request.post("/v1/apps/deploy"), {
+            owner: "local",
+            ...(app === undefined ? { name: "Several" } : { app }),
+            files: [
+              { path: "index.ts", content: severalSource(provider) },
+              {
+                path: "package.json",
+                content: JSON.stringify({
+                  name: "several",
+                  type: "module",
+                  dependencies: { apps: version },
+                }),
+              },
+            ],
+          }),
+        ).pipe(
+          Effect.flatMap((text) =>
+            decode(Schema.Struct({ app: Schema.Struct({ id: Schema.String }) }), text),
+          ),
+          Effect.map((deployed) => deployed.app.id),
+        );
+      const connect = (app: string) =>
+        sent(
+          Request.bodyJsonUnsafe(
+            Request.post(`/dashboard/api/apps/${app}/accounts/user/service/connections`),
+            { method: "token", fields: { token: "desk-token" } },
+          ),
+        ).pipe(
+          Effect.flatMap((text) => decode(Schema.Struct({ id: Schema.String }), text)),
+          Effect.map((account) => account.id),
+        );
+      const runAs = (app: string, id: string, account: string) =>
+        Effect.gen(function* () {
+          const saved = yield* sent(
+            Request.bodyJsonUnsafe(Request.post("/dashboard/api/mcp/connections"), {
+              id,
+              name: id,
+              apps: [{ app, runsAs: [{ kind: "account", id: account }], tools: { kind: "all" } }],
+            }),
+          );
+          const { url } = yield* decode(Schema.Struct({ url: Schema.String }), saved);
+          return (yield* executeAs(
+            host,
+            url,
+            "return JSON.stringify(await tools.several.accounts({}))",
+          )).replaceAll("\\", "");
+        });
+      const app = yield* deploy("Desk");
+      const outdated = yield* connect(app);
+      yield* deploy("Desk v2", app);
+      const current = yield* connect(app);
+      expect(yield* runAs(app, "current", current)).toContain(JSON.stringify([current]));
+      const refused = yield* runAs(app, "outdated", outdated);
+      expect(refused).toContain("different provider definition");
+      expect(refused).not.toContain(current);
     }),
 });

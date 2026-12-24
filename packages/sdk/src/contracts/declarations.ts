@@ -159,6 +159,11 @@ export interface PendingLoad {
   readonly done: Handoff<unknown>;
 }
 
+export interface SharedLoad {
+  readonly started: number;
+  readonly done: Handoff<{ readonly value: unknown } | "failed" | undefined>;
+}
+
 /**
  * Process or isolate memory of evaluated declarations and tool listings. Keys digest every
  * evaluation input. `pending`, `begin` and `end` track the one evaluation of each key running in
@@ -177,6 +182,11 @@ export interface DeclarationCache {
   readonly retains: (json: string) => boolean;
   /** Durable reads running now, by key, so readers of one key share its text and decoded value. */
   readonly recalls: Map<string, Handoff<{ readonly value: KeptEntry | undefined } | undefined>>;
+  /**
+   * Evaluations running now whose result overlapping readers of the same key may take, by key.
+   * Settles with the value, `failed` when the evaluation failed, or undefined when it was stopped.
+   */
+  readonly sharedLoads: Map<string, SharedLoad>;
   /** The evaluation of a key that is running now, if any. */
   readonly pending: (key: string) => PendingLoad | undefined;
   readonly begin: (key: string, load: PendingLoad) => void;

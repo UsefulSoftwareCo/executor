@@ -1,8 +1,8 @@
-import { Effect, Option, Redacted, Schema } from "effect";
+import { Effect, Option, type Redacted, Schema } from "effect";
 import { leaveDocument } from "@executor-js/ui/hooks/settle";
-import { AccountConnectionId } from "@executor-js/sdk";
 import { ConnectionGrant } from "@executor-js/local-server/account-connections";
 import { OAuthCallbackPath } from "@executor-js/local-server/contracts";
+import { accountConnectionPage, linkedConnection } from "../contracts/account-connection-link.ts";
 import type { ConnectionEntry } from "../contracts/account-connections.ts";
 import { oauthCallbackUrl } from "./oauth.ts";
 
@@ -11,21 +11,17 @@ const oauthKey = (state: string) => `executor.account-connect.oauth.${state}`;
 const decode = Schema.decodeUnknownOption(Schema.fromJsonString(ConnectionGrant));
 export const readAccountConnection = Effect.sync((): ConnectionEntry | undefined => {
   const url = new URL(window.location.href);
-  const match = /^\/account-connect\/([^/]+)$/.exec(url.pathname);
-  if (match?.[1]) {
-    const connection = Schema.decodeUnknownOption(AccountConnectionId)(match[1]);
-    if (Option.isNone(connection)) return undefined;
-    const token = new URLSearchParams(url.hash.slice(1)).get("token");
+  const linked = linkedConnection(url);
+  if (linked !== undefined) {
     window.history.replaceState(null, "", url.pathname);
-    if (token !== null) {
-      const grant = { connection: connection.value, token: Redacted.make(token) };
+    if (linked.grant !== undefined) {
       sessionStorage.setItem(
-        key(connection.value),
-        Schema.encodeSync(Schema.fromJsonString(ConnectionGrant))(grant),
+        key(linked.connection),
+        Schema.encodeSync(Schema.fromJsonString(ConnectionGrant))(linked.grant),
       );
-      return grant;
+      return linked.grant;
     }
-    const saved = sessionStorage.getItem(key(connection.value));
+    const saved = sessionStorage.getItem(key(linked.connection));
     return saved === null ? undefined : Option.getOrUndefined(decode(saved));
   }
   const state = url.searchParams.get("state");
@@ -38,6 +34,8 @@ export const readAccountConnection = Effect.sync((): ConnectionEntry | undefined
   window.history.replaceState(null, "", `/account-connect/${grant.value.connection}`);
   return { ...grant.value, callbackUrl: oauthCallbackUrl(url) };
 });
+export const openAccountConnection = (link: Redacted.Redacted<string>) =>
+  leaveDocument((here) => here.assign(accountConnectionPage(link)));
 export const openConnectionOAuth = (authorizationUrl: string, grant: ConnectionGrant) =>
   Effect.sync(() => {
     const state = new URL(authorizationUrl).searchParams.get("state");
