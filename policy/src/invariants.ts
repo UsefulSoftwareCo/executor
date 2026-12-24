@@ -298,6 +298,35 @@ export const invariants = {
       "The record reaches only the operator's collector, where a monitor counts it; the test reads the batches the isolate sends.",
     imports: ["../src/app-forwarder.ts", "../src/isolate.ts", "../src/transport.ts"],
   },
+  "cloud-telemetry-binding-has-no-metrics-target": {
+    file: "apps/hosted/cloud/test/telemetry-binding.test.ts",
+    rule: "The telemetry setting a deployed Cloud Worker is bound to names a traces and a logs target, each with its own dataset and the ingest token, and no metrics target.",
+    whyNoSurface:
+      "The setting is a deploy-time Worker binding, and what it exports reaches only the operator's collector; the test evaluates the binding as a deploy does.",
+    imports: [
+      "../src/infrastructure/telemetry.ts",
+      "alchemy",
+      "alchemy/AlchemyContext",
+      "alchemy/Axiom",
+      "alchemy/Output",
+      "alchemy/Stage",
+      "alchemy/State",
+    ],
+  },
+  "telemetry-isolate-metrics-need-a-target": {
+    file: "packages/telemetry/test/metrics-export.test.ts",
+    rule: "A Cloud isolate sends the metrics it updates to its metrics target. With no metrics target it sends them nowhere, and its spans and logs still leave.",
+    whyNoSurface:
+      "Telemetry reaches only the operator's collector; the test reads the requests the isolate sends.",
+    imports: ["../src/isolate.ts", "../src/transport.ts"],
+  },
+  "telemetry-otlp-endpoint-exports-metrics": {
+    file: "packages/telemetry/test/metrics-export.test.ts",
+    rule: "A Self-host, local or desktop process given only OTEL_EXPORTER_OTLP_ENDPOINT exports its metrics, spans and logs to that collector, in either metrics encoding.",
+    whyNoSurface:
+      "Telemetry reaches only the collector the operator names; the test reads the requests the process sends it.",
+    imports: ["../src/config.ts", "../src/layer.ts", "../src/transport.ts"],
+  },
   "mcp-optional-refusals-not-failures": {
     file: "packages/apps/test/mcp-optional-refusals.test.ts",
     rule: "When an MCP server refuses the optional event stream GET and the session-ending DELETE with 405, as the Streamable HTTP spec allows, a discovery that lists every tool records each refused request with its 405 response status and no error.",

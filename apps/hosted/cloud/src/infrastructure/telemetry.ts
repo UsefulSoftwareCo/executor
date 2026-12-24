@@ -50,7 +50,7 @@ export const telemetryResources = Effect.gen(function* () {
   ) => Axiom.Dataset(id, { name, kind }).pipe(adopt(shared), retain());
   const traces = yield* dataset("TelemetryTraces", names.traces, "otel:traces:v1");
   const logs = yield* dataset("TelemetryLogs", names.logs, "otel:logs:v1");
-  const metrics = yield* dataset("TelemetryMetrics", names.metrics, "otel:metrics:v1");
+  yield* dataset("TelemetryMetrics", names.metrics, "otel:metrics:v1");
   const monitors: ReadonlyArray<{
     readonly id: string;
     readonly title: string;
@@ -103,6 +103,9 @@ export const telemetryResources = Effect.gen(function* () {
       notifierIds: [],
     });
   }
+  // external: Alchemy replaces an Axiom token when any of its settings change, and Workers still on
+  // the previous version would then lose traces and logs. Workers send no metrics, but the metrics
+  // dataset and its capability stay for that reason.
   const ingest = yield* Axiom.ApiToken("TelemetryIngest", {
     name: `executor-next-${stage}-ingest`,
     datasetCapabilities: {
@@ -111,7 +114,7 @@ export const telemetryResources = Effect.gen(function* () {
       [names.metrics]: { ingest: ["create"] },
     },
   });
-  return { names, traces, logs, metrics, ingest };
+  return { names, traces, logs, ingest };
 });
 
 const platformLogs = {
@@ -154,15 +157,10 @@ export const telemetryBindings = (worker: string) =>
       const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(TelemetryConfig))(config);
       return { [binding]: Output.asOutput(Redacted.make(encoded)) };
     }
-    const { names, traces, logs, metrics, ingest } = yield* telemetryResources;
+    const { names, traces, logs, ingest } = yield* telemetryResources;
     return {
-      [binding]: Output.all(
-        traces.otelTracesEndpoint,
-        logs.otelLogsEndpoint,
-        metrics.otelMetricsEndpoint,
-        ingest.token,
-      ).pipe(
-        Output.map(([traceUrl, logUrl, metricUrl, token]) => {
+      [binding]: Output.all(traces.otelTracesEndpoint, logs.otelLogsEndpoint, ingest.token).pipe(
+        Output.map(([traceUrl, logUrl, token]) => {
           const target = (url: string, dataset: string) => ({
             url,
             headers: {
@@ -178,7 +176,6 @@ export const telemetryBindings = (worker: string) =>
               environment,
               traces: target(traceUrl, names.traces),
               logs: target(logUrl, names.logs),
-              metrics: target(metricUrl, names.metrics),
             }),
           );
         }),
