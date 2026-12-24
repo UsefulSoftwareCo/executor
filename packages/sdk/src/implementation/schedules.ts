@@ -370,6 +370,7 @@ export const makeSchedules = (
         select: ["id"],
         limit: maxRunning,
         where: (b) => b.and(b("runner", "=", runner), b("status", "=", "running")),
+        orderBy: ["expiresAt", "asc"],
       }),
     ).pipe(Effect.map((running) => maxRunning - running.length));
   const holdingLease = <A, E, R>(
@@ -1133,8 +1134,12 @@ export const makeSchedules = (
           orderBy: ["expiresAt", "asc"],
         }),
       );
+      // external: unordered, a plan Postgres reuses guesses a quarter of all runs match and scans them all.
       const ready = yield* query(() =>
-        db.findFirst("scheduledRuns", { where: (b) => b("status", "=", "ready") }),
+        db.findFirst("scheduledRuns", {
+          where: (b) => b("status", "=", "ready"),
+          orderBy: ["expiresAt", "asc"],
+        }),
       );
       if (ready !== null) return yield* now;
       const leased = yield* query(() =>

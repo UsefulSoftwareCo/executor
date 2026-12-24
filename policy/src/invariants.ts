@@ -724,6 +724,37 @@ export const invariants = {
       "fumadb-effect/pglite",
     ],
   },
+  "ready-run-wakes-the-scheduler-now": {
+    file: "packages/sdk/test/scheduled-run-wake.test.ts",
+    rule: "While a run is ready to resume, the scheduler's next wake is now, whether the run's expiry is unset, past or still to come.",
+    whyNoSurface:
+      "A request cannot leave a ready run waiting: the scheduler takes it at once. The test stores the run.",
+    imports: [
+      "../src/contracts/schedules.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/database.ts",
+      "../src/implementation/host-crypto.ts",
+      "../src/implementation/schedules.ts",
+      "../src/implementation/storage.ts",
+      "fumadb-effect/pglite",
+    ],
+  },
+  "scheduler-probes-read-the-run-index": {
+    file: "packages/sdk/test/scheduled-run-wake.test.ts",
+    rule: "The statements that find the scheduler's next wake and count its running runs read scheduled runs through an index under a plan Postgres reuses for any value, however many finished runs there are and however few may run at once.",
+    whyNoSurface:
+      "Answers are the same either way. A scan of every finished run shows only in the database's CPU, and only once a connection has reused the plan.",
+    imports: [
+      "../src/contracts/schedules.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/database.ts",
+      "../src/implementation/host-crypto.ts",
+      "../src/implementation/schedules.ts",
+      "../src/implementation/storage.ts",
+      "@effect/sql-pglite",
+      "fumadb-effect/pglite",
+    ],
+  },
   "scheduled-run-pages-make-the-whole-history": {
     file: "packages/sdk/test/scheduled-run-pages.test.ts",
     rule: "Scheduled runs are listed newest first, one page at a time. Following `older` from page to page lists every run of the owner and apps asked for exactly once, and nothing of another owner or app. Only the last run of a page with more after it has `older`. Runs waiting for approval are listed in full. A cursor Executor did not issue, or a page size or cursor on that full list, is refused.",
