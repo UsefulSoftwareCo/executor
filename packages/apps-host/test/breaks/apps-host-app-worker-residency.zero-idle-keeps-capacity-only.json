@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With StartGate.#trim skipped, apps-host with APP_WORKER_IDLE_SECONDS=0 never evicts least-recently-used idle workers when APP_WORKERS is exceeded."
+}

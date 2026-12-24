@@ -26,3 +26,33 @@ export const appCode = (options: {
   ...(options.tail === undefined ? {} : { tails: [options.tail] }),
   ...(options.cpuMs === undefined ? {} : { limits: { cpuMs: options.cpuMs } }),
 });
+
+const RETIRE_ENTRY = "__executor_host_retire.js";
+
+const retireEntryModule = (mainModule: string) => {
+  const normalized = mainModule.replace(/^\.?\//u, "");
+  const specifier = JSON.stringify(`./${normalized}`);
+  return `import * as workers from "cloudflare:workers";
+import AppEntrypoint from ${specifier};
+export * from ${specifier};
+export default class extends AppEntrypoint {
+  __executorHostRetire() {
+    if (typeof workers.abortIsolate !== "function") return false;
+    const { readable, writable } = new IdentityTransformStream();
+    const writer = writable.getWriter();
+    void writer.write(Uint8Array.of(1))
+      .then(() => writer.close())
+      .then(() => workers.abortIsolate("Unloaded by the app Worker budget"));
+    return readable;
+  }
+}`;
+};
+
+export const retirableAppCode = (code: WorkerLoaderWorkerCode): WorkerLoaderWorkerCode =>
+  Object.hasOwn(code.modules, RETIRE_ENTRY)
+    ? code
+    : {
+        ...code,
+        mainModule: RETIRE_ENTRY,
+        modules: { ...code.modules, [RETIRE_ENTRY]: retireEntryModule(code.mainModule) },
+      };

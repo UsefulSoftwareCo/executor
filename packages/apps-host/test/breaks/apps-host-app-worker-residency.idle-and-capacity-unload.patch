@@ -1,0 +1,11 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -191,6 +191,7 @@ interface ResidencySettings {
+ const residencySettings = (
+   env: Pick<Environment, "APP_WORKERS" | "APP_WORKER_IDLE_SECONDS">,
+ ): ResidencySettings | undefined => {
++  return undefined;
+   if (env.APP_WORKERS === undefined && env.APP_WORKER_IDLE_SECONDS === undefined) return undefined;
+   const limit = env.APP_WORKERS ?? DEFAULT_APP_WORKERS;
+   const idleSeconds = env.APP_WORKER_IDLE_SECONDS ?? DEFAULT_APP_WORKER_IDLE_SECONDS;

@@ -1,0 +1,9 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -4075,4 +4075,5 @@ export class StartGate extends DurableObject<Environment> {
+   async #trim(): Promise<void> {
++    return;
+     const settings = residencySettings(this.env);
+     if (settings === undefined) return;
+     const rows = this.#sql()
