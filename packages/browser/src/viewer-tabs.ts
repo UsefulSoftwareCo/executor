@@ -11,11 +11,9 @@ import {
   type ViewerTab,
 } from "./live-profiles.ts";
 import { allowed, publicSignIn, type Grant, type OriginPolicy } from "./policy.ts";
-import { hasWindow, viewerExtension, type createRuntime } from "./runtime.ts";
-import { liveStream, videoBudget } from "./stream.ts";
-import { captureTab, type TabCapture } from "./tab-capture.ts";
+import { viewerExtension, type createRuntime } from "./runtime.ts";
+import { liveStream } from "./stream.ts";
 import { ProfileBusy } from "./turns.ts";
-import { parseUrl } from "./url.ts";
 
 const viewerMs = 1_800_000;
 const closesPopup = Schema.is(Schema.Struct({ type: Schema.Literal("close-popup") }));
@@ -26,12 +24,6 @@ interface ViewerReply {
   session?: string;
   publicSignIn?: true;
   saved?: boolean;
-  image?: string;
-  blockedOrigin?: string;
-  popup?: boolean;
-  width?: number;
-  height?: number;
-  url?: string;
 }
 
 export const viewerTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof createRuntime>) => {
@@ -161,20 +153,6 @@ export const viewerTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cr
         await fit(tab, args);
         tab.stream?.close();
         return {};
-      case "frame": {
-        await fit(tab, args);
-        const frame = await bounded(tab.controller.frame(), 5000);
-        if (frame.image.length > 2 * 1024 * 1024 || !allowed(frame.url, origins))
-          throw new Error("Origin changed");
-        return {
-          image: frame.image,
-          blockedOrigin: tab.controller.blockedOrigin(),
-          popup: tab.behind.length > 0,
-          width: frame.width,
-          height: frame.height,
-          url: new URL(frame.url).origin,
-        };
-      }
       case "input":
         if (!Array.isArray(args.events) || args.events.length > 32)
           throw new Error("Invalid input");
@@ -199,17 +177,6 @@ export const viewerTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cr
     }
   };
 
-  // external: Chromium's tab-capture autoscaler can double the layout viewport of an out-of-process frame without growing its owner.
-  const hasCrossOriginFrame = (tab: ViewerTab) => {
-    const main = tab.page.mainFrame();
-    const origin = parseUrl(main.url())?.origin;
-    return tab.page.frames().some((frame) => {
-      if (frame === main) return false;
-      const url = parseUrl(frame.url());
-      return url?.protocol === "https:" && url.origin !== origin;
-    });
-  };
-
   const stream = async (
     key: string,
     grant: Grant,
@@ -232,68 +199,19 @@ export const viewerTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cr
       !tab.page.isClosed() &&
       tab.expires > Date.now() &&
       allowed(tab.page.url(), originsFor(grant));
-    const extension = viewerExtension(tab.page);
+    await controller.density(args.pixelRatio, viewport(args.width, args.height));
+    if (!valid() || response.destroyed) throw new ViewerEnded("Unknown tab");
     const offered = args.codecs;
-    const codecs = codecNames.filter((codec) => Array.isArray(offered) && offered.includes(codec));
-    let live: ReturnType<typeof liveStream> | undefined;
-    let capture: TabCapture | undefined;
-    let rate = 0;
-    if (extension && codecs.length && !hasWindow(tab.page) && !hasCrossOriginFrame(tab)) {
-      const pixels = await controller.density(
-        args.pixelRatio,
-        viewport(args.width, args.height, true),
-      );
-      rate = videoBudget(pixels.width, pixels.height);
-      const starting = captureTab(tab.page, extension, {
-        video: {
-          ...pixels,
-          codecs,
-          bitrate: rate,
-          chunk: (chunk) => (capture ? (live?.video(chunk) ?? false) : true),
-        },
-        audio: (pcm) => {
-          if (capture) live?.sound(pcm);
-        },
-      });
-      try {
-        capture = await bounded(starting, 3000);
-      } catch {
-        void starting.then((late) => late.close()).catch(() => undefined);
-      }
-    }
-    if (!capture && valid())
-      await controller.density(args.pixelRatio, viewport(args.width, args.height));
-    if (!valid() || response.destroyed) {
-      await capture?.close();
-      throw new ViewerEnded("Unknown tab");
-    }
-    live = liveStream(
-      response,
+    tab.stream = liveStream(response, {
+      page: tab.page,
       controller,
+      extension: viewerExtension(tab.page),
+      codecs: codecNames.filter((codec) => Array.isArray(offered) && offered.includes(codec)),
       valid,
       input,
-      args.rtc === true ? (options.turn ?? options.localPeer ?? false) : false,
-      capture && { capture, rate },
-      tab.behind.length > 0,
-    );
-    tab.stream = live;
-    if (!capture && extension)
-      void captureTab(tab.page, extension, { audio: live.sound }).then(
-        (sound) => {
-          if (response.closed) return sound.close();
-          response.once("close", sound.close);
-        },
-        () => undefined,
-      );
-    if (capture) {
-      const reconnectWithoutVideo = () => {
-        if (valid() && hasCrossOriginFrame(tab)) live?.close();
-      };
-      const detach = () => tab.page.off("framenavigated", reconnectWithoutVideo);
-      tab.page.on("framenavigated", reconnectWithoutVideo);
-      void capture.closed.then(detach, detach);
-      reconnectWithoutVideo();
-    }
+      rtc: args.rtc === true ? (options.turn ?? options.localPeer ?? false) : false,
+      popup: tab.behind.length > 0,
+    });
     return {};
   };
 

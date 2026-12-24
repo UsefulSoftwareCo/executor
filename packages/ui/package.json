@@ -29,6 +29,7 @@
     "@milkdown/react": "7.22.2",
     "@replit/codemirror-vim": "6.4.0",
     "apps": "workspace:*",
+    "canvaskit-wasm": "0.42.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "effect": "4.2.1",

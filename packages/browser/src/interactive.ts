@@ -9,7 +9,7 @@ import { blockedNavigation, hasWindow } from "./runtime.ts";
 const maxScale = (width: number, height: number) =>
   Math.min(3840 / width, 2880 / height, Math.sqrt((3840 * 2160) / (width * height)));
 
-export const viewport = (w: unknown, h: unknown, video = false) => {
+export const viewport = (w: unknown, h: unknown) => {
   if (
     typeof w !== "number" ||
     typeof h !== "number" ||
@@ -19,11 +19,10 @@ export const viewport = (w: unknown, h: unknown, video = false) => {
     h < 1
   )
     return { width: 1280, height: 800 };
-  const scale = Math.min(1, video ? maxScale(w, h) : Math.min(1920 / w, 1440 / h));
-  const round = video ? Math.floor : Math.round;
+  const scale = Math.min(1, maxScale(w, h));
   return {
-    width: Math.max(240, round(w * scale)),
-    height: Math.max(180, round(h * scale)),
+    width: Math.max(240, Math.floor(w * scale)),
+    height: Math.max(180, Math.floor(h * scale)),
   };
 };
 const density = (pixelRatio: unknown, width: number, height: number) =>
@@ -33,12 +32,8 @@ const density = (pixelRatio: unknown, width: number, height: number) =>
 const Pixels = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 16384 }));
 const Display = Schema.Struct({ width: Pixels, height: Pixels });
 const isDisplay = Schema.is(Display);
-const quality = 80;
-const trustMs = 1000;
-const settleMs = 100;
 // external: The size Browse's own window adds around a page.
 const frame = { width: 220, height: 40 };
-const maxImage = 2 * 1024 * 1024;
 export const maxInputs = 64;
 
 const below = (limit: number) =>
@@ -114,42 +109,17 @@ export const interactive = (
   let { width, height } = initial;
   let session: CDPSession | undefined;
   let scale = density(pixelRatio, width, height);
-  let subscriber: ((image: string) => void) | undefined;
-  let lastCast: string | undefined;
-  let latest: string | undefined;
-  let stamp = 0;
-  let seq = 0;
-  let held: number[] = [];
-  let lossy = false;
-  let waiter: ((image: string | undefined) => void) | undefined;
-  let capture: Promise<{ image: string; width: number; height: number; url: string }> | undefined;
   let tail: Promise<unknown> = Promise.resolve();
   let queued = 0;
   let closed = false;
   let pressed = false;
-  let changed = false;
-  let drawing = false;
   let pointer: { x: number; y: number } | undefined;
   const keysDown = new Set<string>();
 
   const drop = async () => {
     const live = session;
     session = undefined;
-    lastCast = undefined;
-    latest = undefined;
-    held = [];
-    lossy = false;
-    waiter?.(undefined);
     await live?.detach().catch(() => undefined);
-  };
-
-  const ack = (ids: readonly number[]) => {
-    const live = session;
-    for (const sessionId of ids) {
-      void live?.send("Page.screencastFrameAck", { sessionId }).catch(() => {
-        if (session === live) void drop();
-      });
-    }
   };
 
   // external: Playwright otherwise reports a screen of exactly the page's size.
@@ -186,38 +156,6 @@ export const interactive = (
       cdp.once("close", () => {
         if (session === cdp) void drop();
       });
-      cdp.on("Page.screencastFrame", ({ data, sessionId }) => {
-        if (session !== cdp) return;
-        // external: Capturing a full-size still can cause the compositor to resend the same frame.
-        if (subscriber && !waiter && data === lastCast) {
-          ack([sessionId]);
-          return;
-        }
-        lastCast = data;
-        // external: Screencast frames have one pixel per CSS pixel, so on a sharper screen they only report a change.
-        if (window && scale > 1 && subscriber && !waiter) {
-          ack([sessionId]);
-          void redraw().catch(() => undefined);
-          return;
-        }
-        seq++;
-        latest = data;
-        stamp = Date.now();
-        if (subscriber && !waiter) {
-          ack([sessionId]);
-          subscriber(data);
-          return;
-        }
-        if (waiter) {
-          ack([sessionId]);
-          waiter(data);
-          return;
-        }
-        // external: Chromium drops screencast frames while earlier ones are unacknowledged.
-        lossy ||= held.length > 0;
-        if (held.length === 8) ack(held.splice(0));
-        held.push(sessionId);
-      });
     } catch {
       await drop();
     }
@@ -226,98 +164,6 @@ export const interactive = (
 
   const ready = start();
   ready.catch(() => undefined);
-
-  let casting: Promise<void> | undefined;
-  const startCast = async () => {
-    await ready;
-    const cdp = session;
-    if (!cdp || closed) return;
-    try {
-      await cdp.send("Page.startScreencast", {
-        format: "jpeg",
-        quality,
-        maxWidth: width,
-        maxHeight: height,
-      });
-    } catch {
-      if (session === cdp) await drop();
-    }
-  };
-
-  const next = () =>
-    new Promise<string | undefined>((resolve) => {
-      const timer = setTimeout(() => waiter?.(undefined), settleMs);
-      waiter = (image) => {
-        clearTimeout(timer);
-        waiter = undefined;
-        resolve(image);
-      };
-    });
-
-  const picture = async (cdp: CDPSession, sharp: boolean): Promise<string> => {
-    const { data } = await bounded(
-      cdp.send("Page.captureScreenshot", {
-        format: "jpeg",
-        quality,
-        fromSurface: true,
-        ...(scale > 1 && !sharp && { clip: { x: 0, y: 0, width, height, scale: 1 / scale } }),
-      }),
-      4000,
-    );
-    return sharp && data.length > maxImage ? picture(cdp, false) : data;
-  };
-
-  const shot = async () => {
-    const at = seq;
-    // external: A Playwright screenshot puts back its own screen size and window position.
-    const image = session
-      ? await picture(session, window)
-      : (
-          await page.screenshot({
-            type: "jpeg",
-            quality,
-            scale: "css",
-            caret: "initial",
-            timeout: 4000,
-          })
-        ).toString("base64");
-    if (at !== seq && latest) return latest;
-    if (session && at === seq) {
-      latest = image;
-      stamp = Date.now();
-    }
-    return image;
-  };
-
-  const redraw = async () => {
-    changed = true;
-    if (drawing) return;
-    drawing = true;
-    try {
-      while (changed && !closed) {
-        changed = false;
-        subscriber?.(await shot());
-      }
-    } finally {
-      drawing = false;
-    }
-  };
-
-  const grab = async () => {
-    await (casting ??= startCast());
-    if (closed) throw new Error("Interactive tab closed");
-    if (session) {
-      const dropped = lossy;
-      const current = !dropped && Date.now() - stamp < trustMs ? latest : undefined;
-      ack(held);
-      held = [];
-      lossy = false;
-      const image = current ?? (dropped ? await next() : undefined);
-      if (image) return image;
-      if (closed) throw new Error("Interactive tab closed");
-    }
-    return shot();
-  };
 
   const point = ({ x, y }: { x: number; y: number }) => {
     pointer = { x, y };
@@ -419,14 +265,12 @@ export const interactive = (
         height: Math.min(2880, Math.ceil(height * scale)),
       };
     },
-    preview: shot,
     async still() {
       if (!session || closed) return;
       const { data } = await bounded(
         session.send("Page.captureScreenshot", { format: "png", fromSurface: true }),
         2000,
       );
-      if (data.length > Math.ceil((4 * 1024 * 1024) / 3) * 4) return;
       return Buffer.from(data, "base64");
     },
     blockedOrigin: () => blockedNavigation(page),
@@ -443,23 +287,6 @@ export const interactive = (
       changed(page.mainFrame());
       return () => void page.off("framenavigated", changed);
     },
-    subscribe(callback: (image: string) => void) {
-      casting ??= startCast();
-      void casting.catch(() => undefined);
-      subscriber = callback;
-      ack(held);
-      held = [];
-      if (latest) callback(latest);
-      return () => {
-        if (subscriber === callback) subscriber = undefined;
-      };
-    },
-    frame: () =>
-      (capture ??= grab()
-        .then((image) => ({ image, width, height, url: page.url() }))
-        .finally(() => {
-          capture = undefined;
-        })),
     input: async (event: unknown): Promise<void> => {
       if (!valid(event) || ("x" in event && (event.x >= width || event.y >= height)))
         throw new Error("Invalid input");

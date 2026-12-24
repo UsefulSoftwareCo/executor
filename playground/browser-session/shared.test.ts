@@ -1,7 +1,4 @@
-import {
-  packets,
-  videoType,
-} from "../../packages/ui/src/implementation/dashboard/browser-video.ts";
+import { packets, viewType } from "../../packages/ui/src/implementation/dashboard/browser-view.ts";
 import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -207,7 +204,7 @@ const exerciseSharedViewer = async () => {
     expect(viewer.context()).toBe((await page(0)).context());
 
     const stream = await post("stream", { session, rtc: false, pixelRatio: 1, codecs: ["vp8"] });
-    expect(stream.headers.get("content-type")).toBe(videoType);
+    expect(stream.headers.get("content-type")).toBe(viewType);
     const watched = new AbortController();
     const kinds = new Set<number>();
     const read = packets((kind) => {
@@ -223,9 +220,7 @@ const exerciseSharedViewer = async () => {
 
     await viewer.evaluate(() => localStorage.setItem("profile-marker", "saved"));
     await viewer.goto("https://example.org/");
-    expect(await (await post("frame", { session })).json()).toMatchObject({
-      url: "https://example.org",
-    });
+    expect(viewer.url()).toBe("https://example.org/");
     expect(await reaches(0, "https://example.org/")).toBe(false);
     expect(await (await post("close", { session })).json()).toMatchObject({ saved: true });
 

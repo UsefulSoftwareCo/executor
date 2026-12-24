@@ -1,7 +1,4 @@
-import {
-  packets,
-  videoType,
-} from "../../packages/ui/src/implementation/dashboard/browser-video.ts";
+import { packets, viewType } from "../../packages/ui/src/implementation/dashboard/browser-view.ts";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { on, once } from "node:events";
@@ -199,7 +196,6 @@ it("saves the local viewer profile but not its public network access", async () 
     expect(
       await viewer.evaluate(() => [window.screenX, window.screenY, "ModelContext" in window]),
     ).toEqual([0, 0, false]);
-    await pool.view(grant, "owner", "frame", { ...size, session });
     await viewer.evaluate(() =>
       addEventListener("mousedown", (event) => {
         const left = event.screenX - event.clientX - window.screenX;
@@ -225,9 +221,7 @@ it("saves the local viewer profile but not its public network access", async () 
     await viewer.evaluate(() => localStorage.setItem("profile-marker", "saved"));
     await expectBrowserDetails(viewer);
     await viewer.goto("https://example.org/");
-    expect(await pool.view(grant, "owner", "frame", { ...size, session })).toMatchObject({
-      url: "https://example.org",
-    });
+    expect(await pool.view(grant, "owner", "stream", { ...size, session })).toEqual({});
     await expect(pool.view(grant, "owner", "close", { session })).resolves.toMatchObject({
       saved: true,
     });
@@ -494,20 +488,36 @@ it("shows a sign-in popup in the viewer and returns to the page behind it", asyn
       return response;
     };
     const input = (event: object) => post("input", { events: [event] });
+    const messages = async (until: string, run: () => Promise<unknown> = async () => undefined) => {
+      const { body } = await post("stream", { rtc: false });
+      if (!body) throw new Error("Missing stream");
+      const enough = new AbortController();
+      const seen: Record<string, unknown> = {};
+      const read = packets((kind, data) => {
+        if (kind !== 0) return;
+        Object.assign(seen, JSON.parse(new TextDecoder().decode(data)));
+        if (until in seen) enough.abort();
+      });
+      const done = body
+        .pipeTo(new WritableStream({ write: read }), { signal: enough.signal })
+        .catch((error: unknown) => {
+          if (!enough.signal.aborted) throw error;
+        });
+      await run();
+      await done;
+      return seen;
+    };
     const shown = async () => {
-      const { url, popup } = await (await post("frame")).json();
-      return { url, popup };
+      const { origin, popup } = await messages("origin");
+      return { origin, popup };
     };
     const switches = async (change: () => Promise<unknown>) => {
-      const stream = await post("stream", { rtc: false });
-      const ended = stream.text();
-      await change();
-      expect((await ended).trimEnd().split("\n").at(-1)).toBe('{"switched":true}');
+      expect(await messages("switched", change)).toMatchObject({ switched: true });
       return shown();
     };
     const click = () => input({ type: "click", x: 200, y: 200 });
-    const behind = { url: "https://example.com", popup: false };
-    const front = { url: "https://example.org", popup: true };
+    const behind = { origin: "https://example.com", popup: false };
+    const front = { origin: "https://example.org", popup: true };
 
     ({ session } = await (await post("open")).json());
     const main: Page = await page.mock.results[0]!.value;
@@ -724,22 +734,15 @@ const run = async () => {
     if (!("session" in resumed) || !resumed.session) throw new Error("No resumed session");
     const session = resumed.session;
     expect(session).not.toBe(view.session);
-    for (const action of ["frame", "input", "close"])
+    for (const action of ["stream", "input", "close"])
       await expect(pool.view(grant, owner, action, { session: view.session })).rejects.toThrow(
         "Unknown tab",
       );
-    await expect(pool.view(grant, randomUUID(), "frame", { session })).rejects.toThrow(
+    await expect(pool.view(grant, randomUUID(), "stream", { session })).rejects.toThrow(
       "Unknown tab",
     );
     await expect(read(session)).rejects.toThrow("Unknown tab");
     await expect(open()).rejects.toThrow("Denied");
-    const frame = await pool.view(grant, owner, "frame", { session, width: 970, height: 632 });
-    if (!("image" in frame) || !frame.image) throw new Error("Missing frame");
-    expect(frame).toMatchObject({ width: 970, height: 632 });
-    expect(
-      await pool.view(grant, owner, "frame", { session, width: 3840, height: 2160 }),
-    ).toMatchObject({ width: 1920, height: 1080 });
-    expect(frame.image.startsWith("/9j/")).toBe(true);
     await pool.view(grant, owner, "input", {
       session,
       events: [{ type: "scroll", x: 80, y: 40, deltaX: 0, deltaY: 90 }],
@@ -1596,7 +1599,7 @@ it.effect("isolates identical profile IDs across self-host organizations after r
   Effect.promise(exerciseOrganizations),
 );
 
-const exerciseStream = async (video = false) => {
+const exerciseStream = async () => {
   const executablePath = process.env.EXECUTOR_BROWSE_BIN;
   if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN");
   const profileRoot = await mkdtemp(join(tmpdir(), "executor-viewer-stream-"));
@@ -1698,16 +1701,12 @@ const exerciseStream = async (video = false) => {
       session,
       rtc: false,
       pixelRatio: 2,
-      codecs: video ? ["vp8"] : [],
+      codecs: ["vp8"],
     });
-    expect(stream.headers.get("content-type")).toBe(video ? videoType : "application/x-ndjson");
+    expect(stream.headers.get("content-type")).toBe(viewType);
     const body = stream.body;
     if (!body) throw new Error("Missing media stream");
     expect((await post("signal", { session }, "2")).status).toBe(410);
-    if (!video) {
-      const first = await (await post("frame", { session })).json();
-      expect(first.image).toMatch(/^\/9j\//u);
-    }
     finishLoading();
     const event = { type: "scroll", x: 50, y: 50, deltaX: 0, deltaY: 900 };
     expect((await post("input", { session, events: [event] })).status).toBe(200);
@@ -1715,7 +1714,6 @@ const exerciseStream = async (video = false) => {
     const events = [{ type: "click", x: 50, y: 50 }];
     expect((await post("input", { session, events })).status).toBe(200);
     const decoder = new TextDecoder();
-    let buffer = "";
     let frames = 0;
     let sound = false;
     let streamId: string | undefined;
@@ -1723,13 +1721,7 @@ const exerciseStream = async (video = false) => {
     let resized = false;
     let detailed = false;
     let replacement: string | undefined;
-    const receive = (message: {
-      audio?: string;
-      image?: string;
-      streamId?: string;
-      probe?: number;
-    }) => {
-      if (message.image && !video) frames++;
+    const receive = (message: { audio?: string; streamId?: string; probe?: number }) => {
       if (message.streamId) streamId = message.streamId;
       if (message.probe)
         void post("signal", { session, answer: { streamId, probe: message.probe } }).catch(
@@ -1740,7 +1732,7 @@ const exerciseStream = async (video = false) => {
     const decode = packets((kind, data) => {
       if (kind === 0) receive(JSON.parse(decoder.decode(data)));
       else if (kind === 3) {
-        const png = new DataView(data.buffer, data.byteOffset, data.byteLength);
+        const png = new DataView(data.buffer, data.byteOffset + 12, data.byteLength - 12);
         expect(png.getUint32(0)).toBe(0x89504e47);
         if (requested && png.getUint32(16) === 2048) {
           expect(png.getUint32(20)).toBe(1080);
@@ -1750,11 +1742,11 @@ const exerciseStream = async (video = false) => {
           expect(png.getUint32(20)).toBe(960);
           detailed = true;
         }
-      } else {
+      } else if (kind < 3) {
         if (!frames) {
           expect(kind).toBe(1);
           // external: VP8 key frames store the coded dimensions in little-endian words.
-          const header = new DataView(data.buffer, data.byteOffset, data.byteLength);
+          const header = new DataView(data.buffer, data.byteOffset + 12, data.byteLength - 12);
           expect(header.getUint16(6, true) & 0x3fff).toBe(1280);
           expect(header.getUint16(8, true) & 0x3fff).toBe(960);
         }
@@ -1764,29 +1756,21 @@ const exerciseStream = async (video = false) => {
     await body.pipeTo(
       new WritableStream({
         async write(value) {
-          if (video) decode(value);
-          else {
-            buffer += decoder.decode(value, { stream: true });
-            const lines = buffer.split("\n");
-            buffer = lines.pop() ?? "";
-            for (const line of lines) receive(JSON.parse(line));
-          }
-          if (video && detailed && !requested) {
+          decode(value);
+          if (detailed && frames && !requested) {
             expect(streamId).toBeTruthy();
             requested = true;
             const answer = { streamId, width: 2048, height: 1080, pixelRatio: 1 };
             expect((await post("signal", { session, answer }, "2")).status).toBe(410);
             expect((await post("signal", { session, answer })).status).toBe(200);
           }
-          if (!replacement && sound && frames >= 4 && (!video || resized))
+          if (!replacement && sound && frames >= 4 && resized)
             replacement = (await (await post("open")).json()).session;
         },
       }),
     );
-    if (video) {
-      expect(detailed).toBe(true);
-      expect(resized).toBe(true);
-    }
+    expect(detailed).toBe(true);
+    expect(resized).toBe(true);
     expect(sound).toBe(true);
     expect(frames).toBeGreaterThanOrEqual(4);
     expect(replacement).toBeTruthy();
@@ -1801,10 +1785,6 @@ const exerciseStream = async (video = false) => {
     await rm(profileRoot, { recursive: true, force: true });
   }
 };
-it.effect("streams moving frames and tab audio only to the current viewer", () =>
-  Effect.promise(() => exerciseStream()),
-);
-
 const exerciseWatchers = async () => {
   const executablePath = process.env.EXECUTOR_BROWSE_BIN;
   if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN");
@@ -1996,6 +1976,6 @@ it.effect("watches opted-in profiles, bounds signals and yields to viewers and t
   Effect.promise(exerciseWatchers),
 );
 
-it.effect("streams encoded tab video and sound to the current viewer", () =>
-  Effect.promise(() => exerciseStream(true)),
+it.effect("streams a page with moving and sharp pictures and sound to the current viewer", () =>
+  Effect.promise(exerciseStream),
 );

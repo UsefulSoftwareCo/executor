@@ -94,8 +94,8 @@ adding identity providers to the app. Check the site in the browser tab title.
 A sign-in popup replaces the page until it closes, or until the person selects
 **Close popup**. Close the tab to save the profile automatically. Tool calls cannot take over a live viewer.
 On macOS this sign-in runs in a real browser window, because some sites refuse a browser
-that has none. Executor keeps that window hidden until the sign-in ends, and the viewer
-shows it as pictures instead of video. Tools still run without a window.
+that has none. Executor keeps that window hidden until the sign-in ends. Tools still run
+without a window.
 No public access is granted to watchers or tools. By default a separate restricted
 browser process opens the saved profile for tool calls. In shared-browser mode the
 profile's own proxy opens for the viewer and closes with it, which cuts any
@@ -335,25 +335,38 @@ reach the page as they happen, so hover menus and text selection work.
 
 Local, Cloud and self-host stream the selected tab to the dashboard by default.
 
-A temporary extension captures the tab and encodes video in Browse. The dashboard
-decodes H.264 or VP8 with WebCodecs. Resizing the window or moving it to a
-display with a different pixel density updates the same stream. Browse renders
-up to two pixels per CSS pixel on each axis within a 4K pixel budget.
-A 3840 × 2160 window at 1× gets the full layout.
+The dashboard draws the page itself. Browse sends the draw commands of each layer that
+changed, and each font and image once. CanvasKit replays them on the viewer's graphics
+card, so text is sharp at any size and scrolling sends little more than new positions.
 
-The encoder varies the bitrate with the content. Executor reduces the target
-when delivery slows or the encoder or decoder falls behind. It raises the
-target as playback recovers, up to 20 Mbps. After frames, up to twenty times a
-second, Executor asks the viewer to answer. While an answer is late, the encoder
-pauses, then continues with the newest frame. Old frames therefore do not queue
-up on a slow connection. When the page stops moving, a lossless PNG restores
-text and icon detail if it fits within 4 MiB. New video frames take precedence
-over a pending image. If capture or decoding fails, the viewer uses Chromium
-screencast frames. This fallback reconnects on resize and limits the viewport to
-1920 × 1440. A page with frames from other sites also uses it. The extension then
-records only the sound. Frames always travel over HTTP. WebRTC carries
+Some content has no draw commands: video, canvas, frames from other sites, blurs, and
+layers that CSS moves or fades. A temporary extension captures the tab and encodes one
+rectangle around those parts as H.264 or VP8. The dashboard decodes it with WebCodecs and
+shows it only where it is needed. When that part stops moving, a lossless picture of it
+follows. Capture runs only while the page has such content. Starting or stopping it can
+interrupt sound for a moment. WebCodecs needs HTTPS or localhost. Without it, these parts
+update about once every one and a half seconds.
+
+Draw commands need a Browse build with
+[executor-browse #32](https://github.com/UsefulSoftwareCo/executor-browse/pull/32). An
+older build works the same way, except that its rectangle is the whole page.
+
+CanvasKit has to read what this version of Chromium writes. When Browse moves to a new
+Chromium, check the viewer and update `canvaskit-wasm` with it.
+
+Resizing the window or moving it to a display with a different pixel density updates the
+same stream. Browse renders up to two pixels per CSS pixel on each axis within a 4K pixel
+budget. A 3840 × 2160 window at 1× gets the full layout.
+
+After sending, up to twenty times a second, Executor asks the viewer to answer. While an
+answer is late, drawing and encoding pause, then continue with the newest state. Old
+frames therefore do not queue up on a slow connection. The encoder lowers its bitrate
+when delivery slows or the encoder or decoder falls behind, and raises it again as
+playback recovers, up to 20 Mbps.
+
+Drawings and pictures always travel over HTTP. WebRTC carries
 ordered input and audio when available. Without a peer connection, the dashboard
-sends input over HTTP and receives PCM audio alongside the frames. Input that
+sends input over HTTP and receives PCM audio on the same stream. Input that
 arrives during one request goes together in the next, and mouse movement waits for a
 click or key, except on Local. Pages receive every position the mouse passed through,
 at full precision. Protected media may be

@@ -86,11 +86,4 @@ export const AuthMethodInvalid = UserFacingError.define({
 /** Parsed AuthMethodInvalid failure. */
 export type AuthMethodInvalid = typeof AuthMethodInvalid.Type;
 
-export const BrowserViewerAction = Schema.Literals([
-  "open",
-  "input",
-  "frame",
-  "stream",
-  "signal",
-  "close",
-]);
+export const BrowserViewerAction = Schema.Literals(["open", "input", "stream", "signal", "close"]);

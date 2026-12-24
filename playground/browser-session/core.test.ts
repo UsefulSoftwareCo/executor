@@ -1,7 +1,4 @@
-import {
-  packets,
-  videoType,
-} from "../../packages/ui/src/implementation/dashboard/browser-video.ts";
+import { packets, viewType } from "../../packages/ui/src/implementation/dashboard/browser-view.ts";
 import {
   eraseSnapshots,
   snapshotRequest,
@@ -10,12 +7,10 @@ import {
 } from "../../apps/hosted/cloud/browser/snapshots.ts";
 import { viewport } from "../../packages/browser/src/interactive.ts";
 import { publicAddresses } from "../../packages/browser/src/proxy.ts";
-import {
-  adaptiveRate,
-  liveStream,
-  videoBudget,
-  streamControls,
-} from "../../packages/browser/src/stream.ts";
+import { adaptiveRate, videoBudget } from "../../packages/browser/src/pixels.ts";
+import { cropPng } from "../../packages/browser/src/png.ts";
+import { cropAround, pixelRegions } from "../../packages/browser/src/regions.ts";
+import { liveStream, streamControls } from "../../packages/browser/src/stream.ts";
 import { viewerInputs } from "../../packages/ui/src/implementation/dashboard/browser-stream.ts";
 import {
   browserExplorationRouter,
@@ -28,12 +23,14 @@ import { object, string } from "../../packages/apps/src/index.ts";
 import { createCipheriv, createHmac, randomBytes } from "node:crypto";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
+import { deflateSync, inflateRawSync, inflateSync } from "node:zlib";
 import { lookup } from "node:dns/promises";
 import { mkdir, mkdtemp, readFile, readdir, rm, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "@effect/vitest";
 import { vi } from "vitest";
+import type { Page } from "playwright";
 import { Effect, Schema } from "effect";
 import { withoutHelp, DeclaredProvider } from "../../packages/apps/src/contracts/host.ts";
 import {
@@ -393,13 +390,11 @@ it.effect("binds the viewer to the host session and discards app-supplied routin
         globalThis.fetch = async (input, init) => {
           const request = new Request(input, init);
           received.push(request.headers);
-          if (received.length === 2)
-            return new Response(Uint8Array.of(0, 255, 128), {
-              headers: { "content-type": videoType },
-            });
-          if (received.length === 3) return Response.json({ ok: true });
-          if (received.length === 4) return new Response("internal detail", { status: 409 });
-          return new Response("frame\n", { headers: { "content-type": "application/x-ndjson" } });
+          if (received.length === 2) return Response.json({ ok: true });
+          if (received.length === 3) return new Response("internal detail", { status: 409 });
+          return new Response(Uint8Array.of(0, 255, 128), {
+            headers: { "content-type": viewType },
+          });
         };
         const send = (body: string) =>
           viewerRequest(
@@ -423,11 +418,9 @@ it.effect("binds the viewer to the host session and discards app-supplied routin
           );
         expect((yield* send("x".repeat(131073))).status).toBe(413);
         expect(received).toHaveLength(0);
-        const stream = HttpServerResponse.toWeb(yield* send("{}"));
-        expect(yield* Effect.promise(() => stream.text())).toBe("frame\n");
-        const video = HttpServerResponse.toWeb(yield* send(JSON.stringify({ codecs: ["vp8"] })));
-        expect(video.headers.get("content-type")).toBe(videoType);
-        expect(new Uint8Array(yield* Effect.promise(() => video.arrayBuffer()))).toEqual(
+        const stream = HttpServerResponse.toWeb(yield* send(JSON.stringify({ codecs: ["vp8"] })));
+        expect(stream.headers.get("content-type")).toBe(viewType);
+        expect(new Uint8Array(yield* Effect.promise(() => stream.arrayBuffer()))).toEqual(
           Uint8Array.of(0, 255, 128),
         );
         const answer = HttpServerResponse.toWeb(yield* send("{}"));
@@ -943,7 +936,7 @@ it.effect("waits for a new container once and again only after it restarts", () 
   }),
 );
 
-it.effect("reassembles fragmented video packets and bounds allocations", () =>
+it.effect("reassembles split viewer packets and bounds allocations", () =>
   Effect.sync(() => {
     const seen: number[][] = [];
     const read = packets((kind, data) => seen.push([kind, ...data]));
@@ -954,7 +947,9 @@ it.effect("reassembles fragmented video packets and bounds allocations", () =>
       [1, 7, 8],
       [2, 9],
     ]);
-    expect(() => read(Uint8Array.of(1, 0, 64, 0, 1))).toThrow("Invalid video packet");
+    read(Uint8Array.of(7, 0, 0, 0, 1, 4, 7, 0, 0, 0, 1, 5, 6, 0, 0, 0, 1, 6));
+    expect(seen.at(-1)).toEqual([6, 4, 5, 6]);
+    expect(() => read(Uint8Array.of(1, 0, 64, 0, 1))).toThrow("Invalid viewer packet");
   }),
 );
 
@@ -978,86 +973,178 @@ it.effect("reduces video bitrate under pressure and recovers within the viewport
   }),
 );
 
-const watchStream = (rtc: boolean, field: string) => {
+interface FakeLayer {
+  readonly layerId: string;
+  readonly unsupported?: string;
+  readonly picture?: { readonly data: string; readonly parts: readonly object[] };
+}
+const base64 = (text: string) => Buffer.from(text).toString("base64");
+
+const watchStream = (layers: () => readonly FakeLayer[], rtc = false) => {
   const response = new ServerResponse(new IncomingMessage(new Socket()));
-  let deliver!: (message: Record<string, unknown>) => void;
-  const received = new Promise<Record<string, unknown>>((resolve) => {
-    deliver = resolve;
-  });
+  const calls: string[] = [];
+  let changed!: () => void;
+  const session = {
+    on: (_: string, listener: () => void) => {
+      changed = listener;
+    },
+    detach: async () => undefined,
+    send: async (method: string) => {
+      calls.push(method);
+      if (method === "Page.getLayoutMetrics")
+        return { visualViewport: { clientWidth: 200 }, cssVisualViewport: { clientWidth: 100 } };
+      if (method === "LayerTree.getExecutorResource") return { data: base64("font") };
+      if (method !== "LayerTree.captureExecutorLayers") return {};
+      const box = { width: 200, height: 160, opacity: 1, clips: [] };
+      return { layers: layers().map((layer) => ({ ...box, ...layer })) };
+    },
+  };
+  const page = {
+    context: () => ({ newCDPSession: async () => session }),
+    on: () => undefined,
+    off: () => undefined,
+    mainFrame: () => undefined,
+  } as unknown as Page;
+  const received: (readonly [kind: number, value: Record<string, unknown>, data: string])[] = [];
+  const waiting = new Set<() => void>();
+  const text = new TextDecoder();
   const read = packets((kind, data) => {
-    const message = kind === 0 ? JSON.parse(new TextDecoder().decode(data)) : {};
-    if (field in message) deliver(message);
+    const end = kind < 4 ? 0 : 4 + new DataView(data.buffer).getUint32(0);
+    const value = JSON.parse(text.decode(kind < 4 ? data : data.subarray(4, end)));
+    const rest = Buffer.from(data.subarray(end));
+    received.push([kind, value, String(value.packed ? inflateRawSync(rest) : rest)]);
+    for (const check of waiting) check();
   });
+  const until = <T>(find: () => T | undefined) =>
+    new Promise<T>((resolve) => {
+      const check = () => {
+        const found = find();
+        if (found === undefined) return;
+        waiting.delete(check);
+        resolve(found);
+      };
+      waiting.add(check);
+      check();
+    });
   const send = response.write.bind(response);
   vi.spyOn(response, "write").mockImplementation((chunk: Uint8Array) => {
     read(chunk);
     return send(chunk);
   });
-  const hold = vi.fn();
-  const stream = liveStream(
-    response,
-    {
+  const stream = liveStream(response, {
+    page,
+    controller: {
       ready: Promise.resolve(),
       display: undefined,
       scale: 1,
-      width: 1280,
-      height: 800,
+      width: 100,
+      height: 80,
       relay: () => undefined,
-      density: async () => ({ width: 1280, height: 800 }),
-      preview: () => new Promise(() => undefined),
+      density: async () => ({ width: 100, height: 80 }),
       still: async () => undefined,
       blockedOrigin: () => "",
       followOrigin: () => () => undefined,
-      subscribe: () => () => undefined,
-      frame: () => new Promise(() => undefined),
       input: async () => undefined,
       close: async () => undefined,
     },
-    () => true,
-    async () => undefined,
+    extension: undefined,
+    codecs: [],
+    valid: () => true,
+    input: async () => undefined,
     rtc,
-    {
-      rate: 8_000_000,
-      capture: {
-        codec: "vp8",
-        keyframe: () => undefined,
-        tune: () => undefined,
-        resize: async () => undefined,
-        close: async () => undefined,
-        closed: new Promise(() => undefined),
-        hold,
-      },
-    },
-  );
+    popup: false,
+  });
   return {
     response,
     stream,
-    hold,
-    received,
+    calls,
+    change: () => changed(),
+    message: (field: string) => until(() => received.find(([, value]) => field in value)?.[1]),
+    frames: async (count: number) => {
+      const frames = () => received.filter(([kind]) => kind === 6);
+      await until(() => (frames().length >= count ? true : undefined));
+      return frames().map(([, , data]) => JSON.parse(data));
+    },
+    sent: (kind: number) =>
+      received.filter(([each]) => each === kind).map(([, value, data]) => ({ ...value, data })),
   };
 };
 
-it.effect("pauses the encoder while the viewer is behind and resumes on its answer", () =>
+it.effect("draws a page from commands and sends only what changed", () =>
+  Effect.promise(async () => {
+    const parts = [{ offset: 6, resourceId: "7" }];
+    let words = "hello world";
+    let known = false;
+    const viewer = watchStream(() => {
+      const picture = { picture: { data: base64(words), parts } };
+      return [
+        { layerId: "1", ...(!known || words !== "hello world" ? picture : {}) },
+        { layerId: "2", unsupported: "content" },
+      ];
+    });
+    try {
+      const [frame] = await viewer.frames(1);
+      expect(frame).toMatchObject({ width: 100, height: 80, units: 2 });
+      expect(frame.layers.map(({ id }: { id: string }) => id)).toEqual(["1:1"]);
+      expect(frame.regions).toEqual([{ x: 0, y: 0, width: 100, height: 80 }]);
+      expect(viewer.sent(4)).toEqual([{ id: "1:7", packed: false, data: "font" }]);
+      known = true;
+      words = "hello there world";
+      viewer.change();
+      await viewer.frames(2);
+      expect(viewer.sent(5)[0]).toMatchObject({ start: 0, end: 0, data: "hello world" });
+      expect(viewer.sent(5)[1]).toMatchObject({ start: 6, end: 5, data: "there " });
+      expect(viewer.sent(4)).toHaveLength(1);
+    } finally {
+      viewer.stream.close();
+    }
+  }),
+);
+
+it.effect("asks for pixels of the whole page from a browser without draw commands", () =>
+  Effect.promise(async () => {
+    const viewer = watchStream(() => {
+      throw new Error("'LayerTree.captureExecutorLayers' wasn't found");
+    });
+    try {
+      expect(await viewer.frames(1)).toEqual([
+        {
+          width: 100,
+          height: 80,
+          units: 1,
+          layers: [],
+          regions: [{ x: 0, y: 0, width: 100, height: 80 }],
+        },
+      ]);
+    } finally {
+      viewer.stream.close();
+    }
+  }),
+);
+
+it.effect("stops drawing while the viewer is behind and catches up on its answer", () =>
   Effect.promise(async () => {
     const clock = vi.spyOn(performance, "now").mockReturnValue(200);
-    const { stream, hold, received } = watchStream(false, "probe");
+    let version = 0;
+    const viewer = watchStream(() => [
+      { layerId: "1", picture: { data: base64("version " + ++version), parts: [] } },
+    ]);
+    const captures = () =>
+      viewer.calls.filter((method) => method === "LayerTree.captureExecutorLayers").length;
     try {
-      const chunk = { key: true, busy: false, data: Buffer.alloc(100) };
-      stream.video(chunk);
-      const { probe, streamId } = await received;
-      clock.mockReturnValue(500);
-      stream.video(chunk);
-      expect(hold).not.toHaveBeenCalled();
+      const { probe, streamId } = await viewer.message("probe");
+      await viewer.frames(1);
+      const before = captures();
       clock.mockReturnValue(900);
-      stream.video(chunk);
-      stream.video(chunk);
-      expect(hold.mock.calls).toEqual([[true]]);
-      await stream.signal({ streamId, probe: 99 });
-      expect(hold).toHaveBeenCalledTimes(1);
-      await stream.signal({ streamId, probe });
-      expect(hold.mock.calls).toEqual([[true], [false]]);
+      viewer.change();
+      viewer.change();
+      await viewer.stream.signal({ streamId, probe: 99 });
+      expect(captures()).toBe(before);
+      await viewer.stream.signal({ streamId, probe });
+      await viewer.frames(2);
+      expect(captures()).toBe(before + 1);
     } finally {
-      stream.close();
+      viewer.stream.close();
       clock.mockRestore();
     }
   }),
@@ -1065,24 +1152,112 @@ it.effect("pauses the encoder while the viewer is behind and resumes on its answ
 
 it.effect("offers WebRTC to a viewer whose stream is already full", () =>
   Effect.promise(async () => {
-    const { response, stream, received } = watchStream(true, "offer");
+    const data = randomBytes(1024 * 1024).toString("base64");
+    const viewer = watchStream(() => [{ layerId: "1", picture: { data, parts: [] } }], true);
     try {
-      stream.video({ key: true, busy: false, data: Buffer.alloc(1024 * 1024) });
-      expect(response.writableNeedDrain).toBe(true);
-      expect((await received).offer).toContain("a=candidate:");
+      await viewer.frames(1);
+      expect(viewer.response.writableNeedDrain).toBe(true);
+      expect((await viewer.message("offer")).offer).toContain("a=candidate:");
     } finally {
-      stream.close();
+      viewer.stream.close();
     }
   }),
 );
 
-it.effect("keeps a 4K video viewport and bounds larger displays without stretching", () =>
+it.effect("finds the parts of a page that need pixels", () =>
   Effect.sync(() => {
-    expect(viewport(3840, 2160, true)).toEqual({ width: 3840, height: 2160 });
-    expect(viewport(5120, 2880, true)).toEqual({ width: 3840, height: 2160 });
-    expect(viewport(2560, 1440, true)).toEqual({ width: 2560, height: 1440 });
-    expect(viewport(3840, 2160)).toEqual({ width: 1920, height: 1080 });
-    const tall = viewport(3840, 2880, true);
+    const page = { x: 0, y: 0, width: 400, height: 300 };
+    const moved = (x: number, y: number) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, 0, 1];
+    const box = { width: 100, height: 50, clips: [] };
+    const clip = { rect: { x: 0, y: 0, width: 60, height: 1000 }, transform: moved(20, 0) };
+    expect(
+      pixelRegions(
+        [
+          box,
+          { ...box, unsupported: "content", transform: moved(10.5, 20) },
+          { ...box, unsupported: "effect", transform: moved(350, 280) },
+          { ...box, unsupported: "content", transform: moved(500, 0) },
+          { ...box, unsupported: "content", transform: moved(20, 25), width: 50, height: 20 },
+        ],
+        page,
+      ),
+    ).toEqual([
+      { x: 10, y: 20, width: 101, height: 50 },
+      { x: 350, y: 280, width: 50, height: 20 },
+    ]);
+    expect(pixelRegions([{ ...box, unsupported: "motion", clips: [clip] }], page, 2)).toEqual([
+      { x: 10, y: 0, width: 30, height: 300 },
+    ]);
+  }),
+);
+
+it.effect("keeps the video's size while a page scrolls", () =>
+  Effect.sync(() => {
+    const page = { x: 0, y: 0, width: 1000, height: 700 };
+    const first = cropAround([{ x: 10, y: 70, width: 500, height: 300 }], page);
+    expect(first).toEqual({ x: 0, y: 64, width: 512, height: 320 });
+    expect(cropAround([{ x: 10, y: 64, width: 500, height: 280 }], page, first)).toBe(first);
+    expect(cropAround([{ x: 10, y: 60, width: 500, height: 300 }], page, first)).not.toBe(first);
+    expect(cropAround([{ x: 10, y: 70, width: 50, height: 30 }], page, first)).toEqual({
+      x: 0,
+      y: 64,
+      width: 64,
+      height: 64,
+    });
+    expect(cropAround([], page, first)).toBeUndefined();
+  }),
+);
+
+it.effect("cuts a rectangle out of a screenshot without losing a pixel", () =>
+  Effect.promise(async () => {
+    const [width, height, step] = [5, 6, 3];
+    const pixel = (x: number, y: number) => [x * 40, y * 30, (x * y * 17) % 256];
+    const rows = Array.from({ length: height }, (_, y) =>
+      Array.from({ length: width }, (_, x) => pixel(x, y)).flat(),
+    );
+    const filtered = rows.map((row, y) => {
+      const filter = y % 5;
+      const above = rows[y - 1] ?? row.map(() => 0);
+      return [
+        filter,
+        ...row.map((value, i) => {
+          const left = row[i - step] ?? 0;
+          const up = above[i]!;
+          const corner = i < step ? 0 : above[i - step]!;
+          const near = [left, up, corner].toSorted(
+            (a, b) => Math.abs(left + up - corner - a) - Math.abs(left + up - corner - b),
+          )[0]!;
+          return (value - [0, left, up, (left + up) >> 1, near][filter]!) & 255;
+        }),
+      ];
+    });
+    const chunk = (type: string, data: Buffer) => {
+      const size = Buffer.alloc(4);
+      size.writeUInt32BE(data.length);
+      return Buffer.concat([size, Buffer.from(type), data, Buffer.alloc(4)]);
+    };
+    const header = Buffer.from([0, 0, 0, width, 0, 0, 0, height, 8, 2, 0, 0, 0]);
+    const png = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      chunk("IHDR", header),
+      chunk("IDAT", deflateSync(Buffer.from(filtered.flat()))),
+      chunk("IEND", Buffer.alloc(0)),
+    ]);
+    const cut = await cropPng(png, { x: 1, y: 2, width: 3, height: 4 });
+    expect([cut.readUInt32BE(16), cut.readUInt32BE(20)]).toEqual([3, 4]);
+    const length = cut.readUInt32BE(33);
+    expect([...inflateSync(cut.subarray(41, 41 + length))]).toEqual(
+      [2, 3, 4, 5].flatMap((y) => [0, ...[1, 2, 3].flatMap((x) => pixel(x, y))]),
+    );
+  }),
+);
+
+it.effect("keeps a 4K viewport and bounds larger displays without stretching", () =>
+  Effect.sync(() => {
+    expect(viewport(3840, 2160)).toEqual({ width: 3840, height: 2160 });
+    expect(viewport(5120, 2880)).toEqual({ width: 3840, height: 2160 });
+    expect(viewport(2560, 1440)).toEqual({ width: 2560, height: 1440 });
+    const tall = viewport(3840, 2880);
     expect(tall.width / tall.height).toBeCloseTo(4 / 3, 2);
     expect(tall.width * tall.height).toBeLessThanOrEqual(3840 * 2160);
   }),

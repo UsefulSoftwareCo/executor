@@ -79,7 +79,7 @@ export const browserEndpoint = (
         typeof owner !== "string" ||
         !/^[a-f0-9]{64}$/u.test(owner) ||
         typeof action !== "string" ||
-        !["open", "frame", "input", "stream", "signal", "close"].includes(action)
+        !["open", "input", "stream", "signal", "close"].includes(action)
       )
         return end(403);
       if (!grant) return end(404);
@@ -95,7 +95,7 @@ export const browserEndpoint = (
       } catch (error) {
         if (error instanceof ProfileBusy) return end(409);
         if (error instanceof ViewerEnded) return end(410);
-        return end(action === "frame" ? 503 : 422);
+        return end(422);
       }
     }
     if (request.url !== "/mcp" || !authorized) return end(401);

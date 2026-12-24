@@ -59,10 +59,7 @@ export const viewBrowser = async (
     },
   });
   const media = response.headers.get("content-type");
-  const streamed =
-    response.ok &&
-    action === "stream" &&
-    (media === "application/x-ndjson" || media === "application/vnd.executor.video");
+  const streamed = response.ok && action === "stream" && media === "application/vnd.executor.view";
   if (!response.ok) await response.body?.cancel();
   const answered = streamed ? response.body : response.ok ? await response.text() : null;
   return new Response(answered, {

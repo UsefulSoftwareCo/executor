@@ -1,4 +1,5 @@
-import { videoPlayback } from "./browser-video.ts";
+import { pageView } from "./browser-view.ts";
+
 interface ViewSize {
   width: number;
   height: number;
@@ -10,8 +11,8 @@ interface Playback {
   popup?: (open: boolean) => void;
   switched?: () => void;
   sound: HTMLAudioElement;
-  surface?: HTMLCanvasElement | null;
-  displayed?: (width: number, height: number) => void;
+  surfaces: { readonly drawing: HTMLCanvasElement; readonly pixels: HTMLCanvasElement };
+  displayed: (width: number, height: number) => void;
   signal: (
     answer?:
       | string
@@ -19,7 +20,6 @@ interface Playback {
       | (ViewSize & { streamId: string })
       | { streamId: string; probe: number; overloaded: boolean },
   ) => Promise<unknown>;
-  image: (image: string, width: number, height: number) => void;
 }
 
 export function browserStream({
@@ -29,11 +29,10 @@ export function browserStream({
   blocked,
   popup,
   switched,
-  image,
-  surface,
+  surfaces,
   displayed,
 }: Playback) {
-  let playback: ReturnType<typeof videoPlayback> | undefined;
+  let view: ReturnType<typeof pageView> | undefined;
   let peer: RTCPeerConnection | undefined;
   let channel: RTCDataChannel | undefined;
   let context: AudioContext | undefined;
@@ -41,8 +40,6 @@ export function browserStream({
   let unlocked = false;
   let closed = false;
   let streamId: string | undefined;
-  let width = 0;
-  let height = 0;
   let deadline: number | undefined;
   let ready = false;
   const enableSound = () => {
@@ -150,22 +147,13 @@ export function browserStream({
       blocked?.(value.blockedOrigin);
     if ("popup" in value && typeof value.popup === "boolean") popup?.(value.popup);
     if ("switched" in value) switched?.();
-    if (
-      "width" in value &&
-      "height" in value &&
-      typeof value.width === "number" &&
-      typeof value.height === "number"
-    ) {
-      width = value.width;
-      height = value.height;
-    }
     if ("streamId" in value && typeof value.streamId === "string") {
       streamId = value.streamId;
       if ("probe" in value && typeof value.probe === "number") {
         void signal({
           streamId,
           probe: value.probe,
-          overloaded: playback?.overloaded() ?? false,
+          overloaded: view?.overloaded() ?? false,
         }).catch(() => undefined);
       }
     }
@@ -173,22 +161,18 @@ export function browserStream({
       void connect(value.offer, "ice" in value ? value.ice : undefined).catch(fallback);
     if ("fallback" in value) reset();
     if ("audio" in value && typeof value.audio === "string") play(value.audio);
-    if ("image" in value && typeof value.image === "string" && width && height) {
-      image(value.image, width, height);
-      ready = true;
-    }
   };
   const close = () => {
     if (closed) return;
     closed = true;
-    playback?.close();
+    view?.close();
     reset();
     void context?.close().catch(() => undefined);
   };
   return {
     enableSound,
     async resize(size: ViewSize) {
-      if (!playback || !streamId || closed) return false;
+      if (!streamId || closed) return false;
       await signal({ ...size, streamId });
       return true;
     },
@@ -203,38 +187,26 @@ export function browserStream({
         return false;
       }
     },
-    async read(body: ReadableStream<Uint8Array>, abort: AbortSignal, binary = false) {
+    async read(body: ReadableStream<Uint8Array>, abort: AbortSignal) {
       const reader = body.getReader();
-      const decoder = new TextDecoder();
       const stop = () => void reader.cancel().catch(() => undefined);
       const heartbeat = window.setInterval(() => void signal().catch(stop), 10000);
       abort.addEventListener("abort", stop, { once: true });
-      let buffer = "";
       try {
-        if (binary) {
-          if (!surface || !displayed) throw new Error("No browser video surface");
-          playback = videoPlayback(
-            surface,
-            message,
-            (w, h) => {
-              ready = true;
-              displayed(w, h);
-            },
-            stop,
-          );
-        }
+        const shown = pageView(
+          surfaces,
+          message,
+          (width, height) => {
+            ready = true;
+            displayed(width, height);
+          },
+          stop,
+        );
+        view = shown;
         while (!closed && !abort.aborted) {
           const { done, value } = await reader.read();
           if (done) break;
-          if (playback) {
-            playback.push(value);
-            continue;
-          }
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split("\n");
-          buffer = lines.pop() ?? "";
-          if (buffer.length > 3000000) throw new Error("Oversized browser frame");
-          for (const line of lines) message(JSON.parse(line));
+          shown.push(value);
         }
       } finally {
         window.clearInterval(heartbeat);

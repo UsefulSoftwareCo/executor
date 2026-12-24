@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, realpath, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { Rect } from "./regions.ts";
 
 interface Chrome {
   runtime: {
@@ -84,7 +85,14 @@ function worker(page: string) {
 export interface CaptureStart {
   key: string;
   target: string;
-  video?: { width: number; height: number; bitrate: number; codecs: string[]; window: number };
+  video?: {
+    width: number;
+    height: number;
+    crop: Rect;
+    bitrate: number;
+    codecs: string[];
+    window: number;
+  };
 }
 interface TrackProcessor<T> {
   readable: ReadableStream<T>;
@@ -99,7 +107,7 @@ function capture() {
       keyframe?(): void;
       hold?(on: boolean): void;
       tune?(rate: number): void;
-      resize?(width: number, height: number): Promise<void>;
+      crop?(part: Rect): void;
     }
   >();
   const base64 = (bytes: Uint8Array) => {
@@ -180,9 +188,10 @@ function capture() {
           video: options && {
             mandatory: {
               ...source,
-              maxWidth: 3840,
+              // external: Given room to spare, Chromium enlarges the page to fill it. Sites see that as a resize, and it breaks frames from other sites.
+              maxWidth: options.width,
               minWidth: 2,
-              maxHeight: 2880,
+              maxHeight: options.height,
               minHeight: 2,
               maxFrameRate: 60,
             },
@@ -208,9 +217,8 @@ function capture() {
     let latest: VideoFrame | undefined;
     let dirty = false;
     let pressure = 0;
-    let targetWidth = options.width;
-    let targetHeight = options.height;
-    let settling: number | undefined;
+    const places = new Map<number, number[]>();
+    const patience = performance.now() + 500;
     let force = true;
     let held = false;
     let sent = 0;
@@ -219,7 +227,6 @@ function capture() {
     const stop = () => {
       if (stopped) return;
       stopped = true;
-      window.clearTimeout(settling);
       sessions.delete(key);
       for (const track of stream.getTracks()) track.stop();
       latest?.close();
@@ -239,10 +246,20 @@ function capture() {
       hardwareAcceleration: "prefer-software",
       ...(name.startsWith("avc1.") ? { avc: { format: "annexb" as const } } : {}),
     });
-    const even = (value: number) => Math.max(2, value - (value % 2));
+    const pairs = (value: number) => 2 * Math.floor(value / 2);
+    const even = (value: number) => Math.max(2, pairs(value));
+    // external: 4:2:0 video stores color for pairs of pixels.
+    const place = (frame: { width: number; height: number }) => {
+      const { crop } = options;
+      const [x, y] = [pairs(crop.x * frame.width), pairs(crop.y * frame.height)];
+      const width = even(Math.min(frame.width - x, Math.ceil(crop.width * frame.width) + 1));
+      const height = even(Math.min(frame.height - y, Math.ceil(crop.height * frame.height) + 1));
+      return { x, y, width, height };
+    };
+    const largest = place(options);
     for (const name of options.codecs) {
       const probe = await VideoEncoder.isConfigSupported(
-        settings(even(options.width), even(options.height), name),
+        settings(largest.width, largest.height, name),
       ).catch(() => undefined);
       if (probe?.supported) {
         codec = name;
@@ -254,20 +271,29 @@ function capture() {
       throw new Error("No supported codec");
     }
     const chosen = codec;
+    let before = new Int32Array(0);
+    const changed = async (frame: VideoFrame) => {
+      const page = frame.visibleRect;
+      if (!page) return true;
+      const { x, y, width, height } = place(page);
+      const layout = { rect: { x: page.x + x, y: page.y + y, width, height } };
+      const after = new Int32Array(Math.ceil(frame.allocationSize(layout) / 4));
+      await frame.copyTo(after, layout);
+      const same = after.length === before.length && after.every((value, i) => value === before[i]);
+      before = after;
+      return !same;
+    };
     const pump = () => {
       if (stopped || held || !dirty || !latest || !encoder || encoder.state === "closed") return;
       if (encoder.encodeQueueSize > 1 || sent - acked >= options.window) {
         pressure++;
         return;
       }
-      const width = even(latest.displayWidth);
-      const height = even(latest.displayHeight);
-      // external: the capture queue can still contain frames from before a display change.
-      if (settling !== undefined) {
-        if (Math.abs(width - targetWidth) > 1 || Math.abs(height - targetHeight) > 1) return;
-        window.clearTimeout(settling);
-        settling = undefined;
-      }
+      const page = latest.visibleRect;
+      if (!page) return;
+      // external: The first frames can still have the page's previous pixel density.
+      if (Math.abs(page.width - options.width) > 1 && performance.now() < patience) return;
+      const { x, y, width, height } = place(page);
       if (size !== width + "x" + height) {
         size = width + "x" + height;
         encoder.configure(settings(width, height, chosen));
@@ -275,7 +301,13 @@ function capture() {
       }
       dirty = false;
       clock = Math.max(clock + 1, Math.round(performance.now() * 1000));
-      const frame = new VideoFrame(latest, { timestamp: clock });
+      places.set(clock, [x, y, width, height, page.width, page.height]);
+      const frame = new VideoFrame(latest, {
+        timestamp: clock,
+        visibleRect: { x: page.x + x, y: page.y + y, width, height },
+        displayWidth: width,
+        displayHeight: height,
+      });
       try {
         encoder.encode(frame, { keyFrame: force });
         force = false;
@@ -288,11 +320,14 @@ function capture() {
         if (stopped) return;
         const data = new Uint8Array(chunk.byteLength);
         chunk.copyTo(data);
+        const place = places.get(chunk.timestamp);
+        for (const at of places.keys()) if (at <= chunk.timestamp) places.delete(at);
         sent++;
         send({
           seq: sent,
           busy: pressure > 1,
           key: chunk.type === "key",
+          place,
           data: base64(data),
         });
         pressure = 0;
@@ -305,41 +340,22 @@ function capture() {
       stop();
       throw new Error("Missing video track");
     }
-    // external: tabCapture fixes its upper bound on creation. Limit the live track separately.
-    const resize = async (width: number, height: number) => {
-      targetWidth = width;
-      targetHeight = height;
-      window.clearTimeout(settling);
-      settling = window.setTimeout(() => {
-        settling = undefined;
-        pump();
-      }, 500);
-      await video.applyConstraints({
-        width: { ideal: width, max: width },
-        height: { ideal: height, max: height },
-        frameRate: { max: 60 },
-      });
-    };
-    try {
-      await resize(options.width, options.height);
-    } catch (error) {
-      stop();
-      throw error;
-    }
     video.contentHint = "detail";
+    window.setTimeout(pump, 500);
     video.addEventListener("ended", fail, { once: true });
     const frames = processor<VideoFrame>(video).getReader();
     void (async () => {
       while (!stopped) {
         const { done, value } = await frames.read();
         if (done) break;
+        const differs = await changed(value).catch(() => true);
         if (stopped) {
           value.close();
           break;
         }
         latest?.close();
         latest = value;
-        dirty = true;
+        dirty ||= differs;
         pump();
       }
     })().then(fail, fail);
@@ -350,15 +366,17 @@ function capture() {
         if (seq > acked && seq <= sent) acked = seq;
         pump();
       },
-      resize,
+      crop(part) {
+        options.crop = part;
+        dirty = true;
+        pump();
+      },
       tune(rate) {
         if (options.bitrate === rate) return;
         options.bitrate = rate;
-        if (encoder?.state === "configured" && latest) {
-          encoder.configure(
-            settings(even(latest.displayWidth), even(latest.displayHeight), chosen),
-          );
-        }
+        const [width, height] = size.split("x").map(Number);
+        if (encoder?.state === "configured" && width && height)
+          encoder.configure(settings(width, height, chosen));
       },
       hold(on) {
         held = on;
@@ -376,8 +394,7 @@ function capture() {
     start,
     stop: (key: string) => sessions.get(key)?.stop(),
     ack: (key: string, seq: number) => sessions.get(key)?.ack?.(seq),
-    resize: (key: string, width: number, height: number) =>
-      sessions.get(key)?.resize?.(width, height),
+    crop: (key: string, part: Rect) => sessions.get(key)?.crop?.(part),
     tune: (key: string, rate: number) => sessions.get(key)?.tune?.(rate),
     hold: (key: string, on: boolean) => sessions.get(key)?.hold?.(on),
     keyframe: (key: string) => sessions.get(key)?.keyframe?.(),

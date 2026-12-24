@@ -2,10 +2,12 @@ import { randomBytes } from "node:crypto";
 import { Schema } from "effect";
 import type { CDPSession, Page } from "playwright";
 import { capturePage, type CaptureExtension, type CaptureStart } from "./capture-extension.ts";
+import type { Rect } from "./regions.ts";
 
 export interface VideoChunk {
   readonly key: boolean;
   readonly busy: boolean;
+  readonly place: readonly number[];
   readonly data: Uint8Array;
 }
 
@@ -13,6 +15,7 @@ interface TabCaptureOptions {
   readonly video?: {
     readonly width: number;
     readonly height: number;
+    readonly crop: Rect;
     readonly codecs: readonly string[];
     readonly bitrate: number;
     readonly chunk: (chunk: VideoChunk) => boolean;
@@ -25,7 +28,7 @@ export interface TabCapture {
   keyframe(): void;
   hold(on: boolean): void;
   tune(rate: number): void;
-  resize(width: number, height: number): Promise<void>;
+  crop(part: Rect): void;
   close(): Promise<void>;
   readonly closed: Promise<void>;
 }
@@ -35,6 +38,7 @@ const Message = Schema.Union([
     seq: Schema.Number,
     busy: Schema.Boolean,
     key: Schema.Boolean,
+    place: Schema.Array(Schema.Int).check(Schema.isMaxLength(6)),
     data: Schema.String,
   }),
   Schema.Struct({ pcm: Schema.String }),
@@ -231,6 +235,7 @@ export const captureTab = async (
       const chunk: VideoChunk = {
         key: message.key,
         busy: message.busy,
+        place: message.place,
         data: Buffer.from(message.data, "base64"),
       };
       waitingKey = video?.chunk(chunk) === false;
@@ -243,6 +248,7 @@ export const captureTab = async (
         video: {
           width: video.width,
           height: video.height,
+          crop: video.crop,
           bitrate: video.bitrate,
           codecs,
           window: ackWindow,
@@ -265,14 +271,15 @@ export const captureTab = async (
           .evaluate("executorCapture.hold(" + JSON.stringify(key) + "," + on + ")")
           .catch(close);
     };
-    const resize = async (width: number, height: number) => {
-      if (closing || !integer(width, 1, 3840) || !integer(height, 1, 2880))
-        throw new Error("Invalid capture dimensions");
-      await live.evaluate(
-        "executorCapture.resize(" + JSON.stringify(key) + "," + width + "," + height + ")",
-      );
+    const crop = (part: Rect) => {
+      if (!closing)
+        void live
+          .evaluate(
+            "executorCapture.crop(" + JSON.stringify(key) + "," + JSON.stringify(part) + ")",
+          )
+          .catch(close);
     };
-    return { codec, keyframe, hold, tune, resize, close, closed };
+    return { codec, keyframe, hold, tune, crop, close, closed };
   } catch (error) {
     await close();
     throw error;

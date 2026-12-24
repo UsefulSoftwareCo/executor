@@ -1446,7 +1446,7 @@
         "get /api/organizations/{organization}/framework/describe": "e96493c6186e28004443a2ce69867b85fa9efe98c26866fb3202d0f2e47b7a22",
         "get /api/organizations/{organization}/apps/{app}/ui": "f27a95491e0d0b43b6f2bd0ee65179e3c915e8673ecc5027911bfb2bc63e5fb5",
         "get /api/organizations/{organization}/apps/{app}/icon": "448a1161be46ac2192e49e4190b354f91b0939e450c137e6452c41ab9e890138",
-        "post /api/organizations/{organization}/apps/{app}/browser/{action}": "557ac5fba3bad7d78954abed33f049b0d1fa82953b15c500fe66682418debd00",
+        "post /api/organizations/{organization}/apps/{app}/browser/{action}": "1f61e44bd01eb31ba8feb62d9e0ed28d9344ed109bce213446be10c9f50c98e6",
         "post /api/organizations/{organization}/app-sign-ins": "2fe1fb00db42d1da0c4c6b76189afbaa2768460adae72563201d23401aa0c69f"
       },
       "schemas": {
@@ -1722,7 +1722,7 @@
         "get /api/organizations/{organization}/framework/describe": "e96493c6186e28004443a2ce69867b85fa9efe98c26866fb3202d0f2e47b7a22",
         "get /api/organizations/{organization}/apps/{app}/ui": "f27a95491e0d0b43b6f2bd0ee65179e3c915e8673ecc5027911bfb2bc63e5fb5",
         "get /api/organizations/{organization}/apps/{app}/icon": "448a1161be46ac2192e49e4190b354f91b0939e450c137e6452c41ab9e890138",
-        "post /api/organizations/{organization}/apps/{app}/browser/{action}": "557ac5fba3bad7d78954abed33f049b0d1fa82953b15c500fe66682418debd00",
+        "post /api/organizations/{organization}/apps/{app}/browser/{action}": "1f61e44bd01eb31ba8feb62d9e0ed28d9344ed109bce213446be10c9f50c98e6",
         "post /api/organizations/{organization}/app-sign-ins": "2fe1fb00db42d1da0c4c6b76189afbaa2768460adae72563201d23401aa0c69f",
         "get /api/organizations/{organization}/billing": "b612c6591b92a5c823e5d1aba2d8702df3d1abe8ba7d1c785069a775356fc29d",
         "get /api/organizations/{organization}/billing/member-limit": "1c4c92fb6480ad468ae2ad7d14d37b0589ae0474de153a615db371154f3705c6",

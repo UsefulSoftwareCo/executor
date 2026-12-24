@@ -103,12 +103,14 @@ const launch = async (
         ...(identity ? ["--user-agent=" + identity.userAgent] : []),
         ...(table ? ["--executor-partition-proxies=" + table] : []),
         ...(process.platform === "linux" ? ["--ozone-platform=headless", "--disable-gpu"] : []),
+        // external: Chromium has no draw commands for scrollbars.
+        "--hide-scrollbars",
         "--squishy-no-sidecar",
         "--executor-disable-agent-server",
         ...(signIn ? [] : ["--enable-features=WebMCP"]),
         // external: Chromium sets navigator.webdriver whenever it is launched with a debugging pipe.
         "--disable-blink-features=AutomationControlled",
-        // external: Chromium otherwise pipelines compositor stages, adding a frame of delay to screencasts.
+        // external: Chromium otherwise pipelines compositor stages, adding a frame of delay for the viewer.
         "--run-all-compositor-stages-before-draw",
         "--disk-cache-size=" + httpCacheBytes,
         "--disable-quic",

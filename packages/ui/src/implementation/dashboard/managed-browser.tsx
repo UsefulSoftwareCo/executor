@@ -1,6 +1,7 @@
 import { parseUrl } from "@executor-js/utils/url";
-import { videoType, viewerCodecs } from "./browser-video.ts";
+import { viewerCodecs } from "./browser-pixels.ts";
 import { browserStream, viewerInputs, type BrowserInput } from "./browser-stream.ts";
+import { viewType } from "./browser-view.ts";
 import { leaveDocument } from "../hooks/settle.ts";
 import { Alert02Icon, ArrowReloadHorizontalIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -21,7 +22,6 @@ import {
 } from "react";
 
 type Frame = {
-  readonly src?: string;
   readonly width: number;
   readonly height: number;
 };
@@ -43,9 +43,7 @@ class ViewerFailure extends Error {
 const isTerminal = (error: unknown) =>
   error instanceof ViewerFailure && [401, 403, 404, 409, 410, 422].includes(error.status);
 
-const FAST_POLL_MS = 80;
-const IDLE_POLL_MS = 900;
-const MAX_FRAME_FAILURES = 5;
+const MAX_RETRIES = 5;
 const DRAG_SLOP_PX = 8;
 const REPEAT_CLICK_MS = 500;
 
@@ -76,13 +74,6 @@ const text = (value: unknown, field: string) => {
   return found;
 };
 
-const count = (value: unknown, field: string) => {
-  const found = record(value)[field];
-  if (typeof found !== "number" || !Number.isFinite(found) || found <= 0)
-    throw new ViewerFailure(`The viewer response had no ${field}.`, 0);
-  return found;
-};
-
 const failureMessage = async (response: Response) => {
   const body: unknown = await response.json().catch(() => undefined);
   const message = record(body).message ?? record(body).error;
@@ -100,10 +91,8 @@ const failureMessage = async (response: Response) => {
   return `The browser host answered ${response.status}.`;
 };
 
-const endpoint = (
-  base: string,
-  action: "open" | "frame" | "input" | "stream" | "signal" | "close",
-) => base + "/" + action;
+const endpoint = (base: string, action: "open" | "input" | "stream" | "signal" | "close") =>
+  base + "/" + action;
 
 const requestInit = (
   profile: string | undefined,
@@ -126,7 +115,7 @@ const requestInit = (
 const post = async (
   app: string,
   profile: string | undefined,
-  action: "open" | "frame" | "input" | "stream" | "signal" | "close",
+  action: "open" | "input" | "stream" | "signal" | "close",
   body: unknown,
   signal?: AbortSignal,
 ): Promise<unknown> => {
@@ -151,12 +140,6 @@ const sleep = (ms: number, signal: AbortSignal) =>
     }
     signal.addEventListener("abort", done, { once: true });
   });
-
-const decodeFrame = async (src: string) => {
-  const image = new Image();
-  image.src = src;
-  await image.decode().catch(() => undefined);
-};
 
 const pressedKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
   if (event.nativeEvent.isComposing || event.key === "Process" || event.key === "Dead") return;
@@ -201,11 +184,10 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
   const session = useRef<string | undefined>(undefined);
   const closed = useRef(false);
   const inputs = useRef<ReturnType<typeof viewerInputs> | undefined>(undefined);
-  const wake = useRef<() => void>(() => {});
   const playback = useRef<ReturnType<typeof browserStream> | undefined>(undefined);
   const sound = useRef<HTMLAudioElement>(null);
-  const surface = useRef<HTMLCanvasElement>(null);
-  const still = useRef<HTMLImageElement>(null);
+  const drawing = useRef<HTMLCanvasElement>(null);
+  const pixels = useRef<HTMLCanvasElement>(null);
   const screen = useRef<HTMLDivElement>(null);
   const keyboard = useRef<HTMLTextAreaElement>(null);
   const pointer = useRef<
@@ -231,6 +213,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
   );
 
   useEffect(() => {
+    if (import.meta.env.SSR) return;
     const controller = new AbortController();
     const { signal } = controller;
     closed.current = false;
@@ -269,9 +252,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
         async (events) => {
           if (signal.aborted || closed.current || session.current !== id) return;
           try {
-            wake.current();
             await post(base, profile, "input", { session: id, events }, signal);
-            wake.current();
           } catch (error) {
             if (isTerminal(error) && session.current === id)
               end(error instanceof Error ? error.message : "This browser session has ended.");
@@ -290,13 +271,14 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
       setPhase({ kind: "live", lagging: false });
 
       let retries = 0;
-      let codecs = await viewerCodecs();
+      const codecs = await viewerCodecs();
       while (
         sound.current &&
+        drawing.current &&
+        pixels.current &&
         !signal.aborted &&
         !closed.current &&
-        session.current === id &&
-        retries < 3
+        session.current === id
       ) {
         const connection = new AbortController();
         const abort = () => connection.abort();
@@ -344,31 +326,16 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
             resizing = true;
           },
           sound: sound.current,
-          surface: surface.current,
+          surfaces: { drawing: drawing.current, pixels: pixels.current },
           displayed(width, height) {
             if (connection.signal.aborted || closed.current || session.current !== id) return;
+            retries = 0;
             frameSize.current = { width, height };
-            setFrame({
-              width,
-              height,
-            });
+            setFrame({ width, height });
+            setPhase({ kind: "live", lagging: false });
           },
           signal: (answer) =>
             post(base, profile, "signal", { session: id, answer }, connection.signal),
-          image(image, width, height) {
-            if (signal.aborted || closed.current || session.current !== id) return;
-            const src = "data:image/jpeg;base64," + image;
-            if (
-              still.current &&
-              frameSize.current.width === width &&
-              frameSize.current.height === height
-            ) {
-              still.current.src = src;
-              return;
-            }
-            frameSize.current = { width, height };
-            setFrame({ src, width, height });
-          },
         });
         playback.current = player;
         signal.addEventListener("abort", abort, { once: true });
@@ -393,19 +360,17 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
               { signal: connection.signal },
             ),
           );
-          const binary = response.headers.get("content-type") === videoType;
-          if (
-            !response.ok ||
-            !response.body ||
-            (!binary && !response.headers.get("content-type")?.includes("application/x-ndjson"))
-          ) {
-            await response.body?.cancel();
-            break;
+          if (!response.ok)
+            throw new ViewerFailure(await failureMessage(response), response.status);
+          if (!response.body || response.headers.get("content-type") !== viewType)
+            throw new ViewerFailure("This Executor and its browser are different versions.", 410);
+          await player.read(response.body, connection.signal);
+        } catch (error) {
+          if (signal.aborted || session.current !== id) return;
+          if (isTerminal(error)) {
+            end(error instanceof Error ? error.message : "This browser session has ended.");
+            return;
           }
-          const started = await player.read(response.body, connection.signal, binary);
-          if (started) retries = 0;
-        } catch {
-          if (signal.aborted) return;
         } finally {
           signal.removeEventListener("abort", abort);
           window.removeEventListener("resize", resize);
@@ -416,63 +381,13 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
           player.close();
           if (playback.current === player) playback.current = undefined;
         }
-        if (!resizing) {
-          codecs = [];
-          await sleep(++retries * 250, signal);
+        if (resizing || signal.aborted || closed.current || session.current !== id) continue;
+        if (++retries > MAX_RETRIES) {
+          end("The browser stopped responding.");
+          return;
         }
-      }
-      let failures = 0;
-      let unchanged = 0;
-      let previous = "";
-      while (!signal.aborted && !closed.current && session.current === id) {
-        if (document.visibilityState === "hidden") {
-          await new Promise<void>((resolve) => {
-            wake.current = resolve;
-            document.addEventListener("visibilitychange", () => resolve(), { once: true });
-            signal.addEventListener("abort", () => resolve(), { once: true });
-          });
-          continue;
-        }
-        try {
-          const next = await post(base, profile, "frame", { session: id, ...viewport() }, signal);
-          showOrigin(text(next, "url"));
-          const blocked = record(next).blockedOrigin;
-          setBlockedOrigin(typeof blocked === "string" ? blocked : "");
-          setPopup(record(next).popup === true);
-          const src = `data:image/jpeg;base64,${text(next, "image")}`;
-          const width = count(next, "width");
-          const height = count(next, "height");
-          unchanged = src === previous ? unchanged + 1 : 0;
-          if (src !== previous) await decodeFrame(src);
-          previous = src;
-          if (signal.aborted || session.current !== id) return;
-          frameSize.current = { width, height };
-          setFrame((current) =>
-            current?.src === src && current.width === width && current.height === height
-              ? current
-              : { src, width, height },
-          );
-          if (failures > 0) setPhase({ kind: "live", lagging: false });
-          failures = 0;
-        } catch (error) {
-          if (signal.aborted || session.current !== id) return;
-          failures += 1;
-          if (isTerminal(error) || failures >= MAX_FRAME_FAILURES) {
-            end(error instanceof Error ? error.message : "The browser stopped responding.");
-            return;
-          }
-          setPhase({ kind: "live", lagging: true });
-        }
-        const delay =
-          failures > 0
-            ? 400 * 2 ** failures
-            : Math.min(IDLE_POLL_MS, FAST_POLL_MS * 2 ** Math.min(unchanged, 4));
-        const pause = new AbortController();
-        wake.current = () => pause.abort();
-        const stop = () => pause.abort();
-        signal.addEventListener("abort", stop, { once: true });
-        await sleep(delay, pause.signal);
-        signal.removeEventListener("abort", stop);
+        setPhase({ kind: "live", lagging: true });
+        await sleep(retries * 250, signal);
       }
     };
     const start = window.setTimeout(() => void run(), 0);
@@ -482,7 +397,6 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
       playback.current?.close();
       controller.abort();
       inputs.current = undefined;
-      wake.current();
       const id = session.current;
       session.current = undefined;
       if (id !== undefined && !closed.current)
@@ -700,32 +614,25 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
             }}
             onWheel={onWheel}
             onContextMenu={(event) => event.preventDefault()}
-          >
-            {frame.src && (
-              <img
-                ref={still}
-                src={frame.src}
-                draggable={false}
-                alt=""
-                className="h-full w-full object-contain"
-              />
-            )}
-          </div>
+          />
         )}
-        <canvas
-          ref={surface}
-          hidden
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 m-auto max-h-dvh max-w-full object-contain"
-          style={
-            frame
-              ? {
-                  width: displayWidth,
-                  aspectRatio: `${frame.width} / ${frame.height}`,
-                }
-              : undefined
-          }
-        />
+        {(["drawing", "pixels"] as const).map((surface) => (
+          <canvas
+            key={surface}
+            ref={surface === "drawing" ? drawing : pixels}
+            hidden
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 m-auto max-h-dvh max-w-full object-contain"
+            style={
+              frame
+                ? {
+                    width: displayWidth,
+                    aspectRatio: `${frame.width} / ${frame.height}`,
+                  }
+                : undefined
+            }
+          />
+        ))}
         <audio ref={sound} />
         <textarea
           ref={keyboard}
