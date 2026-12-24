@@ -484,8 +484,8 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `load-more` works: Load more tool calls adds older calls to the list.
 - behavior `load-more` proof: No call repeats after loading more.
 - behavior `load-more` only on: `local-web`, `cloud-web`, `self-host-web`
-- behavior `keep-looking` works: When a search or filter has too many calls to go through at once, the list shows what it found, says how far back it searched, and offers Keep looking, even when nothing has matched yet.
-- behavior `keep-looking` proof: Keep looking continues from that time until the page says no tool calls, or no older ones, match.
+- behavior `keep-looking` works: When a search or filter has too many calls to go through at once, the list shows what it found, says how far back it searched, and keeps looking further back by itself, even when nothing has matched yet. Stop ends that at once, and it rests by itself after 50 more matches or about two minutes, saying how far back it got.
+- behavior `keep-looking` proof: Keep looking continues from where it stopped, until the page says no tool calls, or no older ones, match.
 - behavior `keep-looking` only on: `cloud-web`, `self-host-web`
 - behavior `empty` works: With no calls yet, the page offers Connect an agent.
 - behavior `empty` proof: The first agent call replaces the empty state.

@@ -3157,6 +3157,13 @@ export const invariants = {
       "Only a very large log makes the read slow. The test makes each stored call slow to read.",
     imports: ["../testing/tool-call-log-walk.ts"],
   },
+  "activity-looks-on-within-limits": {
+    file: "packages/ui/test/tool-call-look.test.ts",
+    rule: "While an answer says how far back it looked instead of reaching the end, Activity asks for the next one from exactly there, one at a time, and keeps every answer in order; it asks for nothing more once the reader stops it, once it has found 50 more matches or once an answer arrives after two minutes, and then goes on from the same place when asked.",
+    whyNoSurface:
+      "An answer stops short of the end only in a log of hundreds of thousands of calls, which no surface stores, and the time limit takes two minutes to reach.",
+    imports: ["@executor-js/sdk", "../src/contracts/tool-call-look.ts"],
+  },
   "activity-filter-choices-match-the-calls": {
     file: "apps/hosted/server/test/tool-call-log-choices.test.ts",
     rule: "Activity offers as filters exactly the members, apps, agents and connections with a call in the range that the viewer may see, latest first, each named as its latest call names it, though the reads step through indexes instead of reading every call.",

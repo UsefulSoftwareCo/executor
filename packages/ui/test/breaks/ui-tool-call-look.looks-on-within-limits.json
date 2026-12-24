@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the next step ignored that the search is resting, Stop would do nothing and a search for a rare word would keep reading a large log for as long as the page stayed open."
+}
