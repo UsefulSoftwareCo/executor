@@ -2345,6 +2345,13 @@ export const invariants = {
       "The listing is an input of the surface snapshot itself. The docs build writes those pages into content/ without tracking them, so a listing read from the disk alone would differ between a clean checkout and one that has built the docs, and no journey reads the snapshot.",
     imports: ["../src/implementation/surface/sites.ts"],
   },
+  "config-surface-ignores-environment-copies": {
+    file: "ci/test/config-recorder.test.ts",
+    rule: "The config surface records a process.env key when code reads it or checks for it, and records nothing when code copies the whole environment with spread, Object.entries or Object.assign, as it does to start a child process.",
+    whyNoSurface:
+      "The recorder builds the config snapshot itself. A copy happens only when a host starts a child process such as Git, so whether a whole run would show it depends on timing. The test runs the recorder against each kind of copy and read.",
+    imports: ["../src/implementation/surface/config-recorder.ts"],
+  },
   "prepared-statements-send-what-hyperdrive-accepts": {
     file: "apps/hosted/cloud/test/prepared-statement-wire.test.ts",
     rule: "A Cloud database pool that prepares its statements names a statement only when its parameters hold at most 64 KB, sends a larger one unnamed, and never sends Close, even after a statement fails; with or without pipelined statement groups.",

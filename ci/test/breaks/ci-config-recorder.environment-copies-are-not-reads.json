@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If every read through the env proxy counts, a whole-environment copy, such as the one made to start Git, records every key as a setting, so the config snapshot depends on whether Git started before the report was written."
+}

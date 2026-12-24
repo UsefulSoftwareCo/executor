@@ -46,12 +46,19 @@ export const recordConfigReads = (root: string, values: Readonly<Record<string, 
     const reader = readerOf(root, new Error().stack);
     if (reader !== undefined) note(key, "process-env", reader);
   };
+  let copying: string | symbol | undefined;
   process.env = new Proxy(environment, {
+    getOwnPropertyDescriptor: (target, key) => {
+      copying = key;
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    },
     get: (target, key) => {
-      noteSourceRead(key);
+      if (copying === key) copying = undefined;
+      else noteSourceRead(key);
       return Reflect.get(target, key);
     },
     has: (target, key) => {
+      copying = undefined;
       noteSourceRead(key);
       return Reflect.has(target, key);
     },
