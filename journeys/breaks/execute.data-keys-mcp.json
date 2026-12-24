@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "A tool result loses its constructor key before the program reads it."
+}

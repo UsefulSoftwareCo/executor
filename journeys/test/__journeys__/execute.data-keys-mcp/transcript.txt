@@ -1,0 +1,49 @@
+→ initialize
+← {"name":"Executor","version":"0.1.0"}
+
+→ tools/call execute
+  {
+    "code": "const { meanings } = await tools.glossary.read({});\nconst lengths = {};\nfor (const [word, meaning] of Object.entries(meanings)) lengths[word] = meaning.length;\nconst { constructor: builder, ...others } = meanings;\nreturn { meanings, lengths, builder, others, parsed: JSON.parse(JSON.stringify(meanings)) };"
+  }
+← ok
+  {
+    "status": "completed",
+    "execution": {
+      "ok": true,
+      "value": {
+        "meanings": {
+          "constructor": "A builder",
+          "prototype": "A first version",
+          "__proto__": "Greek for first",
+          "draft": "An early text"
+        },
+        "lengths": {
+          "constructor": 9,
+          "prototype": 15,
+          "__proto__": 15,
+          "draft": 13
+        },
+        "builder": "A builder",
+        "others": {
+          "prototype": "A first version",
+          "__proto__": "Greek for first",
+          "draft": "An early text"
+        },
+        "parsed": {
+          "constructor": "A builder",
+          "prototype": "A first version",
+          "__proto__": "Greek for first",
+          "draft": "An early text"
+        }
+      },
+      "toolCalls": [
+        {
+          "name": "glossary.read",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        }
+      ]
+    },
+    "unavailableApps": []
+  }
+
