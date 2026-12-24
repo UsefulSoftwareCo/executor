@@ -2993,6 +2993,13 @@ export const invariants = {
       "The test runs the tab's own list rule over linked and unlinked accounts of both definitions, without redeploying an app behind an open tab for every mix.",
     imports: ["../src/contracts/app-accounts.ts"],
   },
+  "connect-an-account-opens-its-form": {
+    file: "apps/local/web/test/account-connection-link.test.ts",
+    rule: "On Local, the page Connect an account opens for an app built with apps 2 is one the account form reads its own connection and token from, on the dashboard's own origin.",
+    whyNoSurface:
+      "An app built with apps 2 installs its own Effect from npm when it is deployed, which a test without a network cannot do. The test runs the address the button opens through the form's own reader.",
+    imports: ["../src/contracts/account-connection-link.ts"],
+  },
   "oauth-form-never-guesses-between-saved-clients": {
     file: "packages/ui/test/oauth-client-choice.test.ts",
     rule: "When several saved OAuth clients fit a new account, the connect form starts with none chosen. With one saved client or none it starts with the first choice, and a reconnect starts with the account's current client.",
