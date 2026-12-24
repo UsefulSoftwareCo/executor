@@ -2999,6 +2999,12 @@ export const invariants = {
       "Data steps run only from Cloud's background job and host startup; no surface starts one or shows its outcomes. The test runs the step through the real data step runner and journal over a real database, against deployments recorded with the real apps-host storage; only the redeploy is a stand-in, since a real one needs the app host's worker build.",
     imports: ["../testing/apps-host-contract-rebuild.ts"],
   },
+  "large-answer-size-recorded-by-sender": {
+    file: "packages/sdk/test/large-answer-size.test.ts",
+    rule: "On Cloud, the Worker that ran an app records the size of each answer of a million characters or more in the call's trace before sending it: the app, the number of characters and the bytes they take, never the content. A chat session that runs out of memory while receiving the answer loses its own records, so without this nobody can tell which answer it was.",
+    whyNoSurface: "Telemetry is not shown on any surface.",
+    imports: ["../src/implementation/remote-app-runner.ts"],
+  },
   "mcp-skill-listing-holds-no-files": {
     file: "packages/mcp/test/large-skill-listing.test.ts",
     rule: "An MCP skills listing reads every file of every app's skills, for their digests and sizes. It lets go of an app's file contents once that app's skills are checked, so a caller with many or large skills does not fill the memory of the process that lists them, which on Cloud other sessions share.",

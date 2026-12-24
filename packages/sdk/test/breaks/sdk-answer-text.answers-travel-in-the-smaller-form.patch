@@ -7,5 +7,5 @@
 -  runnerReply(effect).pipe(Effect.map(smallestJson));
 +  runnerReply(effect);
  
- export const serveAppRunner = (
-   runner: AppRunner,
+ const largeAnswerChars = 1_000_000;
+ const recordLargeAnswer = (
