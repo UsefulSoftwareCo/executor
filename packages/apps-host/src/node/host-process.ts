@@ -85,6 +85,8 @@ export const startAppsHost = (options: {
   readonly onOutput?: ((line: string) => void) | undefined;
   readonly onRestart?: HostStart["onRestart"];
   readonly loader?: "named" | "unnamed" | undefined;
+  readonly appWorkers?: number | null | undefined;
+  readonly appWorkerIdleSeconds?: number | null | undefined;
   readonly fileLimits?: FileLimits | undefined;
   readonly hostLimits?: HostLimits | undefined;
   readonly capabilities?: CapabilitiesHandler | undefined;
@@ -197,6 +199,12 @@ export const startAppsHost = (options: {
           JsonBinding.local("WAKE_LIMIT_PER_HOUR", limits.wakesPerHour),
           JsonBinding.local("WAKE_SPACING_MS", limits.wakeSpacingMs),
           JsonBinding.local("STARTS_AT_ONCE", limits.startsAtOnce),
+          ...(options.appWorkers === undefined
+            ? []
+            : [JsonBinding.local("APP_WORKERS", options.appWorkers)]),
+          ...(options.appWorkerIdleSeconds === undefined
+            ? []
+            : [JsonBinding.local("APP_WORKER_IDLE_SECONDS", options.appWorkerIdleSeconds)]),
           JsonBinding.local("FIRST_RESPONSE_MS", limits.firstResponseMs),
           JsonBinding.local("FIRST_RESPONSE_CEILING_MS", limits.firstResponseCeilingMs),
           JsonBinding.local("DATABASE_BYTES_LIMIT", limits.databaseBytes),

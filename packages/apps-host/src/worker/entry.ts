@@ -64,7 +64,7 @@ import {
   CapabilityPaths,
 } from "../contracts/capability-paths.ts";
 import { hostProcess } from "./local-process.ts";
-import { appCode } from "./app-code.ts";
+import { appCode, retirableAppCode } from "./app-code.ts";
 import { checkIcon, dataBytes, ICON_BYTES } from "./icon-check.ts";
 import {
   BODY_FRAMES_HEADER,
@@ -146,6 +146,8 @@ export interface Environment {
   readonly WAKE_LIMIT_PER_HOUR: number;
   readonly WAKE_SPACING_MS: number;
   readonly STARTS_AT_ONCE: number;
+  readonly APP_WORKERS?: number | null;
+  readonly APP_WORKER_IDLE_SECONDS?: number | null;
   readonly APP_CPU_MS?: number;
   readonly APP_FILE_WRITE_BYTES?: number;
   readonly APP_FILE_APP_BYTES?: number;
@@ -171,10 +173,56 @@ const startOf = (admitted: Admitted): StartOf =>
 interface StartGateStub {
   acquire(): Promise<string>;
   release(lease: string): Promise<void>;
+  noteActive(app: string, instance: string, bornAt: number, seq: number): Promise<void>;
+  noteIdle(app: string, instance: string, bornAt: number, seq: number): Promise<void>;
 }
 
 const START_GATE = "starts";
 const START_LEASE_MS = 60_000;
+const DEFAULT_APP_WORKERS = 64;
+const DEFAULT_APP_WORKER_IDLE_SECONDS = 300;
+const RETIRE_TIMEOUT_MS = 5_000;
+const RETIRE_BACKOFF_MS = 10_000;
+const RESIDENCY_PROCESS = "residency_process";
+
+// oxlint-disable-next-line executor/no-module-level-mutable-state -- one process-scoped token so StartGate clears stale rows after a workerd restart but keeps them across DO evictions
+let residencyProcessToken: string | undefined;
+const residencyProcessId = () => (residencyProcessToken ??= crypto.randomUUID());
+
+interface ResidencySettings {
+  readonly limit: number;
+  readonly idleMs: number;
+}
+
+const residencySettings = (
+  env: Pick<Environment, "APP_WORKERS" | "APP_WORKER_IDLE_SECONDS">,
+): ResidencySettings | undefined => {
+  if (env.APP_WORKERS === undefined && env.APP_WORKER_IDLE_SECONDS === undefined) return undefined;
+  const limit = env.APP_WORKERS ?? DEFAULT_APP_WORKERS;
+  const idleSeconds = env.APP_WORKER_IDLE_SECONDS ?? DEFAULT_APP_WORKER_IDLE_SECONDS;
+  if (!Number.isSafeInteger(limit) || limit < 1) return undefined;
+  if (!Number.isSafeInteger(idleSeconds) || idleSeconds < 0) return undefined;
+  return { limit, idleMs: idleSeconds * 1000 };
+};
+
+const retireStub = async (stub: WorkerStub): Promise<boolean> => {
+  const entrypoint = stub.getEntrypoint() as unknown as {
+    __executorHostRetire?: () => Promise<false | ReadableStream<Uint8Array>>;
+  };
+  if (typeof entrypoint.__executorHostRetire !== "function") return false;
+  const retired = await within(
+    RETIRE_TIMEOUT_MS,
+    "Retiring the app worker",
+    entrypoint.__executorHostRetire(),
+  );
+  if (retired === false) return false;
+  await within(
+    RETIRE_TIMEOUT_MS,
+    "Draining app worker retirement",
+    retired.pipeTo(new WritableStream()),
+  );
+  return true;
+};
 
 interface Admitted {
   readonly fresh: boolean;
@@ -208,6 +256,7 @@ interface AppHostStub {
   running(): Promise<RunningBuild | null>;
   accountEvents(): Promise<void>;
   restart(): Promise<Result<null>>;
+  unload(): Promise<boolean>;
   checkSetting(setting: string): Promise<Result<CheckResult>>;
   readProfile(account: AccountRef): Promise<Result<AccountProfile>>;
   checkCredential(
@@ -941,6 +990,10 @@ export class AppHost extends DurableObject<Environment> {
   #stoppedBecause: string | undefined;
   #started: string | undefined;
   #admitting: { readonly build: string; readonly done: Promise<Admitted> } | undefined;
+  #residentApp: string | undefined;
+  readonly #residencyInstance = crypto.randomUUID();
+  #residencySeq = 0;
+  #unloading: Promise<boolean> | undefined;
   #wakes: Promise<unknown> = Promise.resolve();
   #waking = false;
   #reportedDuringWake: number | null = null;
@@ -1529,7 +1582,7 @@ export class AppHost extends DurableObject<Environment> {
       EXECUTOR_APP_URL: stored.url,
       EXECUTOR_CONTRACT_VERSION: CONTRACT_VERSION,
     };
-    return appCode({
+    const code = appCode({
       stored,
       shared,
       env,
@@ -1538,9 +1591,31 @@ export class AppHost extends DurableObject<Environment> {
         this.env.MEASURES_USAGE === true ? this.#exports().AppTail({ props: { app } }) : undefined,
       cpuMs: this.env.APP_CPU_MS,
     });
+    return residencySettings(this.env) === undefined ? code : retirableAppCode(code);
+  }
+
+  #noteResidency(state: "active" | "idle", app = this.#residentApp) {
+    if (app === undefined || residencySettings(this.env) === undefined) return;
+    const gate = this.env.STARTS?.getByName(START_GATE);
+    if (gate === undefined) return;
+    const seq = (this.#residencySeq += 1);
+    const send = () =>
+      state === "active"
+        ? gate.noteActive(app, this.#residencyInstance, this.#bornAt, seq)
+        : gate.noteIdle(app, this.#residencyInstance, this.#bornAt, seq);
+    const call =
+      state === "idle"
+        ? send().catch(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            if (this.#open === 0 && this.#residencySeq === seq) await send().catch(() => undefined);
+          })
+        : send().catch(() => undefined);
+    this.ctx.waitUntil(call);
   }
 
   async #worker(app: string, build: string) {
+    while (this.#unloading !== undefined) await this.#unloading;
+    this.#residentApp = app;
     const key = `${app}:${build}`;
     if (this.env.LOADER_NAMED) return this.env.LOADER.get(key, () => this.#code(app, build));
     const held = this.#stubs.get(key);
@@ -1551,8 +1626,12 @@ export class AppHost extends DurableObject<Environment> {
   }
 
   #keepOnly(build: string) {
-    for (const held of this.#stubs.keys())
-      if (!held.endsWith(`:${build}`)) this.#stubs.delete(held);
+    for (const [held, stub] of this.#stubs) {
+      if (held.endsWith(`:${build}`)) continue;
+      this.#stubs.delete(held);
+      if (residencySettings(this.env) !== undefined)
+        this.ctx.waitUntil(retireStub(stub).catch(() => undefined));
+    }
   }
 
   #permit(): Promise<() => Promise<void>> {
@@ -1562,6 +1641,8 @@ export class AppHost extends DurableObject<Environment> {
   }
 
   async #admit(app: string, build: string): Promise<Admitted> {
+    while (this.#unloading !== undefined) await this.#unloading;
+    this.#residentApp = app;
     if (this.#started === build) return WARM;
     const pending = this.#admitting;
     if (pending !== undefined && pending.build === build) {
@@ -1600,6 +1681,7 @@ export class AppHost extends DurableObject<Environment> {
       throw error;
     }
     this.#started = build;
+    this.#noteResidency(this.#open > 0 ? "active" : "idle", app);
     this.ctx.waitUntil(release());
     return { fresh: true, startedAt, startMs: Date.now() - startedAt };
   }
@@ -2350,11 +2432,13 @@ export class AppHost extends DurableObject<Environment> {
 
   #opened() {
     this.#open += 1;
+    if (this.#open === 1) this.#noteResidency("active");
   }
 
   #closed() {
     this.#open -= 1;
     if (this.#open > 0) return;
+    this.#noteResidency("idle");
     this.#drained?.();
     this.#recheckSoon();
   }
@@ -2539,6 +2623,8 @@ export class AppHost extends DurableObject<Environment> {
       if (this.ctx.storage.kv.get<DeployMarker>(DEPLOYING)?.build === build)
         this.ctx.storage.kv.delete(DEPLOYING);
       if (this.#hold === mine) this.#hold = undefined;
+      if (this.#open === 0 && (this.#stubs.size > 0 || this.#started !== undefined))
+        this.#noteResidency("idle", app);
       release();
       resume();
     }
@@ -2713,6 +2799,7 @@ export class AppHost extends DurableObject<Environment> {
       });
       return platformStopResponse(platformStops.versionChanged(), 409);
     }
+    this.#residentApp = active.app;
     this.#opened();
     this.#closeOrphanedCalls();
     const row = describeCall(request, active.build);
@@ -3108,6 +3195,52 @@ export class AppHost extends DurableObject<Environment> {
     await this.#rearm();
   }
 
+  async unload(): Promise<boolean> {
+    if (
+      this.#open > 0 ||
+      this.#admitting !== undefined ||
+      this.#delivering ||
+      this.#waking ||
+      this.#hold !== undefined ||
+      this.#unloading !== undefined
+    )
+      return false;
+    if (this.#stubs.size === 0 && this.#started === undefined) return true;
+    const namedKey =
+      this.env.LOADER_NAMED && this.#residentApp !== undefined && this.#started !== undefined
+        ? `${this.#residentApp}:${this.#started}`
+        : undefined;
+    const stubs = [...this.#stubs.values()];
+    const run = (async () => {
+      if (namedKey !== undefined) {
+        const active = await this.#active();
+        if (active === undefined) {
+          this.#started = undefined;
+          return true;
+        }
+        const stub = this.env.LOADER.get(namedKey, () => this.#code(active.app, active.build));
+        const ok = await retireStub(stub).catch(() => false);
+        if (!ok) return false;
+        this.#started = undefined;
+        return true;
+      }
+      const results = await Promise.allSettled(stubs.map((stub) => retireStub(stub)));
+      if (results.some((result) => result.status === "rejected" || result.value === false))
+        console.warn(
+          `[apps-host] ${this.#residentApp ?? "app"}: anonymous worker abortIsolate did not complete; dropped stub reference`,
+        );
+      this.#stubs.clear();
+      this.#started = undefined;
+      return true;
+    })();
+    this.#unloading = run;
+    try {
+      return await run;
+    } finally {
+      if (this.#unloading === run) this.#unloading = undefined;
+    }
+  }
+
   async accountEvents(): Promise<void> {
     if (this.#gone()) return;
     this.#rings += 1;
@@ -3376,6 +3509,7 @@ export class AppHost extends DurableObject<Environment> {
       statusCode: null,
       bytesOut: null,
     };
+    this.#residentApp = active.app;
     this.#opened();
     this.#hostCalls.set(row.id, name);
     try {
@@ -3901,6 +4035,8 @@ const TOUCH_BATCH = 20;
 export class StartGate extends DurableObject<Environment> {
   #permits: Semaphore.Semaphore | undefined;
   readonly #leases = new Map<string, ReturnType<typeof setTimeout>>();
+  #residencyReady = false;
+  readonly #evicting = new Set<string>();
 
   async acquire(): Promise<string> {
     this.#permits ??= Semaphore.makeUnsafe(this.env.STARTS_AT_ONCE);
@@ -3919,6 +4055,148 @@ export class StartGate extends DurableObject<Environment> {
     clearTimeout(timer);
     this.#leases.delete(lease);
     await Effect.runPromise(this.#permits.release(1));
+  }
+
+  #sql() {
+    const sql = this.ctx.storage.sql;
+    if (!this.#residencyReady) {
+      sql.exec(
+        "CREATE TABLE IF NOT EXISTS residents (app TEXT PRIMARY KEY, active INTEGER NOT NULL, last_used INTEGER NOT NULL, generation INTEGER NOT NULL, instance TEXT NOT NULL, born_at INTEGER NOT NULL, seq INTEGER NOT NULL)",
+      );
+      const currentProcess = residencyProcessId();
+      if (this.ctx.storage.kv.get<string>(RESIDENCY_PROCESS) !== currentProcess) {
+        sql.exec("DELETE FROM residents");
+        this.ctx.storage.kv.put(RESIDENCY_PROCESS, currentProcess);
+        this.ctx.waitUntil(this.ctx.storage.deleteAlarm().catch(() => undefined));
+      }
+      this.#residencyReady = true;
+    }
+    return sql;
+  }
+
+  async noteActive(app: string, instance: string, bornAt: number, seq: number): Promise<void> {
+    if (residencySettings(this.env) === undefined) return;
+    const now = Date.now();
+    this.#sql().exec(
+      "INSERT INTO residents (app, active, last_used, generation, instance, born_at, seq) VALUES (?, 1, ?, 1, ?, ?, ?) ON CONFLICT (app) DO UPDATE SET active = 1, last_used = excluded.last_used, generation = residents.generation + 1, instance = excluded.instance, born_at = excluded.born_at, seq = excluded.seq WHERE (residents.instance = excluded.instance AND excluded.seq >= residents.seq) OR excluded.born_at > residents.born_at OR (excluded.born_at = residents.born_at AND residents.instance != excluded.instance)",
+      app,
+      now,
+      instance,
+      bornAt,
+      seq,
+    );
+    this.ctx.waitUntil(this.#trim().catch(() => undefined));
+  }
+
+  async noteIdle(app: string, instance: string, bornAt: number, seq: number): Promise<void> {
+    const settings = residencySettings(this.env);
+    if (settings === undefined) return;
+    const now = Date.now();
+    this.#sql().exec(
+      "INSERT INTO residents (app, active, last_used, generation, instance, born_at, seq) VALUES (?, 0, ?, 1, ?, ?, ?) ON CONFLICT (app) DO UPDATE SET active = 0, last_used = excluded.last_used, generation = residents.generation + 1, instance = excluded.instance, born_at = excluded.born_at, seq = excluded.seq WHERE (residents.instance = excluded.instance AND excluded.seq >= residents.seq) OR excluded.born_at > residents.born_at OR (excluded.born_at = residents.born_at AND residents.instance != excluded.instance)",
+      app,
+      now,
+      instance,
+      bornAt,
+      seq,
+    );
+    this.ctx.waitUntil(
+      this.#trim()
+        .then(() => this.#armIdle(settings))
+        .catch(() => undefined),
+    );
+  }
+
+  async #evict(app: string, generation: number): Promise<boolean> {
+    if (this.#evicting.has(app)) return false;
+    this.#evicting.add(app);
+    try {
+      const unloaded = await this.env.APPS.getByName(app)
+        .unload()
+        .catch(() => false);
+      if (unloaded) {
+        this.#sql().exec(
+          "DELETE FROM residents WHERE app = ? AND active = 0 AND generation = ?",
+          app,
+          generation,
+        );
+      }
+      return unloaded;
+    } finally {
+      this.#evicting.delete(app);
+    }
+  }
+
+  async #trim(): Promise<void> {
+    const settings = residencySettings(this.env);
+    if (settings === undefined) return;
+    const rows = this.#sql()
+      .exec<{ app: string; active: number; last_used: number; generation: number }>(
+        "SELECT app, active, last_used, generation FROM residents ORDER BY last_used ASC",
+      )
+      .toArray();
+    let loaded = 0;
+    const idle: Array<{ readonly app: string; readonly generation: number }> = [];
+    for (const row of rows) {
+      if (this.#evicting.has(row.app)) continue;
+      loaded += 1;
+      if (row.active === 0) idle.push({ app: row.app, generation: row.generation });
+    }
+    const victims: Array<{ readonly app: string; readonly generation: number }> = [];
+    for (const candidate of idle) {
+      if (loaded <= settings.limit) break;
+      loaded -= 1;
+      victims.push(candidate);
+    }
+    if (victims.length > 0)
+      await Promise.allSettled(victims.map(({ app, generation }) => this.#evict(app, generation)));
+  }
+
+  async #armIdle(settings: ResidencySettings, retryAfterMs?: number): Promise<void> {
+    if (settings.idleMs === 0) {
+      await this.ctx.storage.deleteAlarm();
+      return;
+    }
+    const [soonest] = this.#sql()
+      .exec<{ last_used: number | null }>(
+        "SELECT MIN(last_used) AS last_used FROM residents WHERE active = 0",
+      )
+      .toArray();
+    if (soonest?.last_used === null || soonest?.last_used === undefined) {
+      await this.ctx.storage.deleteAlarm();
+      return;
+    }
+    const due = soonest.last_used + settings.idleMs;
+    const at = retryAfterMs === undefined ? due : Math.max(due, Date.now() + retryAfterMs);
+    await this.ctx.storage.setAlarm(Math.max(at, Date.now() + 5));
+  }
+
+  async alarm(): Promise<void> {
+    const settings = residencySettings(this.env);
+    if (settings === undefined || settings.idleMs === 0) {
+      await this.ctx.storage.deleteAlarm();
+      return;
+    }
+    const cutoff = Date.now() - settings.idleMs;
+    const expired = this.#sql()
+      .exec<{ app: string; generation: number }>(
+        "SELECT app, generation FROM residents WHERE active = 0 AND last_used <= ? ORDER BY last_used ASC",
+        cutoff,
+      )
+      .toArray();
+    let failed = false;
+    if (expired.length > 0) {
+      const results = await Promise.all(
+        expired.map(({ app, generation }) => this.#evict(app, generation)),
+      );
+      failed = results.some((ok) => !ok);
+    }
+    await this.#armIdle(
+      settings,
+      failed
+        ? Math.min(RETIRE_BACKOFF_MS, Math.max(250, Math.floor(settings.idleMs / 2)))
+        : undefined,
+    );
   }
 }
 const BOOK_REFRESH_MS = 60_000;

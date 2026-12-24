@@ -3602,6 +3602,20 @@ export const invariants = {
       "effect",
     ],
   },
+  "apps-host-app-workers-unload-when-idle-or-over-limit": {
+    file: "packages/apps-host/test/app-worker-residency.test.ts",
+    rule: "When APP_WORKERS or APP_WORKER_IDLE_SECONDS is configured on apps-host, idle app workers unload after the idle timeout without another incoming request, least-recently-used idle workers unload when resident count exceeds APP_WORKERS, active calls are protected, and the next call cold-starts a fresh isolate.",
+    whyNoSurface:
+      "Isolate residency and unloading are internal to the apps-host workerd runtime and not directly exposed as a UI surface; the test drives real apps-host Durable Objects in workerd and inspects module-level isolate identity and appRecords start status.",
+    imports: ["../testing/residency-host.ts"],
+  },
+  "apps-host-zero-idle-disables-time-eviction": {
+    file: "packages/apps-host/test/app-worker-residency.test.ts",
+    rule: "When APP_WORKER_IDLE_SECONDS is 0 on apps-host, idle app workers stay resident until APP_WORKERS is exceeded, at which point least-recently-used idle workers are evicted.",
+    whyNoSurface:
+      "Isolate residency and unloading are internal to the apps-host workerd runtime and not directly exposed as a UI surface; the test drives real apps-host Durable Objects in workerd and inspects module-level isolate identity.",
+    imports: ["../testing/residency-host.ts"],
+  },
 } as const satisfies Readonly<Record<string, Invariant>>;
 
 export type InvariantId = keyof typeof invariants;

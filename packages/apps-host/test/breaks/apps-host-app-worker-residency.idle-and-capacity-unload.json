@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With residencySettings returning undefined, apps-host never tracks or unloads idle app workers, so workers remain warm past APP_WORKER_IDLE_SECONDS and APP_WORKERS."
+}
