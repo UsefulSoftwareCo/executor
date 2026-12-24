@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The served document names a sign-in that installed copies of the built-in app do not know."
+}

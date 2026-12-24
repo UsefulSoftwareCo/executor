@@ -446,6 +446,7 @@ The only tests that reach code without a public surface. Each states a rule over
 - `gate-real-test-failures-stay-cached` in `ci/test/gate-run.test.ts`: A gate test run with an actual failed test keeps the existing known-result behavior, so its failure is recorded and reused for unchanged inputs. No surface shows it: The gate is not the product and has no surface a test can start; only its known-result store can reveal reuse of a real test failure.
 - `gate-passes-stay-cached` in `ci/test/gate-run.test.ts`: A passing gate test run keeps the existing known-result behavior, so its pass is recorded and reused for unchanged inputs. No surface shows it: The gate is not the product and has no surface a test can start; only its known-result store can reveal reuse of a passing test result.
 - `hosted-product-analytics-no-start-events` in `apps/hosted/server/test/product-analytics.test.ts`: Hosted product operations and tool executions record their completion or approval outcomes without emitting product-operation-started or tool-execution-started events. No surface shows it: Hosted analytics are sent to the configured product sink, which is not exposed in a browser or API response; the test supplies a counted sink and inspects its event sequence.
+- `installed-executor-apps-keep-every-operation` in `apps/hosted/cloud/test/installed-executor-app.test.ts`: The built-in Executor app imports every operation of Cloud's and Self-host's API documents and leaves none out, and only the health check needs no sign-in, with the current apps package and with apps 0.0.1-beta.69, which installed copies still run and which drops an operation naming a sign-in other than the browserSession and oauth their settings know. No surface shows it: An installed copy keeps the apps version and settings it was created with, while the document it reads is the live one. Every host a test starts installs a new copy, so no surface shows an old one.
 
 ## Checks
 
@@ -1232,7 +1233,7 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `http cloud GET /mcp/whoami`: neither
 - `http cloud GET /oauth/callback`: neither
 - `http cloud GET /oauth/client-metadata.json`: neither
-- `http cloud GET /openapi.json`: test `hosted-mcp-sign-in-app-management.document-names-the-sign-ins`
+- `http cloud GET /openapi.json`: test `hosted-mcp-sign-in-app-management.document-names-installed-sign-ins`
 - `http cloud GET /org/*`: neither
 - `http cloud GET /org/:organizationSlug`: neither
 - `http cloud GET /pricing`: neither
@@ -1724,7 +1725,7 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `http self-host GET /mcp/*`: neither
 - `http self-host GET /mcp/whoami`: neither
 - `http self-host GET /oauth/client-metadata.json`: neither
-- `http self-host GET /openapi.json`: test `hosted-mcp-sign-in-app-management.document-names-the-sign-ins`
+- `http self-host GET /openapi.json`: test `hosted-mcp-sign-in-app-management.document-names-installed-sign-ins`
 - `http self-host PATCH /api/organizations/:organization/accounts/:account`: feature journey `api-accounts.manage-cloud`, `api-accounts.manage-local`, `manage-account.disconnect-unused`, `manage-account.health`, `manage-account.rename`; test `hosted-api-conformance.declared-responses-only`
 - `http self-host PATCH /api/organizations/:organization/apps/:app/access`: feature journey `hosted-app-access.everyone-cloud`, `hosted-app-access.everyone-self-host`, `hosted-app-access.groups-cloud`, `hosted-app-access.groups-self-host`, `hosted-app-access.no-groups-cloud`, `hosted-app-access.no-groups-self-host`; test `hosted-api-conformance.declared-responses-only`
 - `http self-host PATCH /api/organizations/:organization/apps/:app/name`: feature journey `api-apps.rename-cloud`, `api-apps.rename-local`, `api-apps.rename-self-host`, `hosted-manage-app.name-taken-cloud`, `hosted-manage-app.name-taken-self-host`, `rename-app.name-taken`, `rename-app.rename`; test `hosted-api-conformance.declared-responses-only`

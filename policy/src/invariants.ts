@@ -3602,6 +3602,13 @@ export const invariants = {
       "effect",
     ],
   },
+  "installed-executor-apps-keep-every-operation": {
+    file: "apps/hosted/cloud/test/installed-executor-app.test.ts",
+    rule: "The built-in Executor app imports every operation of Cloud's and Self-host's API documents and leaves none out, and only the health check needs no sign-in, with the current apps package and with apps 0.0.1-beta.69, which installed copies still run and which drops an operation naming a sign-in other than the browserSession and oauth their settings know.",
+    whyNoSurface:
+      "An installed copy keeps the apps version and settings it was created with, while the document it reads is the live one. Every host a test starts installs a new copy, so no surface shows an old one.",
+    imports: ["../testing/installed-executor-app.ts"],
+  },
 } as const satisfies Readonly<Record<string, Invariant>>;
 
 export type InvariantId = keyof typeof invariants;
