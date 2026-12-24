@@ -2993,6 +2993,13 @@ export const invariants = {
       "The test runs the tab's own list rule over linked and unlinked accounts of both definitions, without redeploying an app behind an open tab for every mix.",
     imports: ["../src/contracts/app-accounts.ts"],
   },
+  "connect-an-account-opens-its-form": {
+    file: "apps/local/web/test/account-connection-link.test.ts",
+    rule: "On Local, the page Connect an account opens for an app built with apps 2 is one the account form reads its own connection and token from, on the dashboard's own origin.",
+    whyNoSurface:
+      "An app built with apps 2 installs its own Effect from npm when it is deployed, which a test without a network cannot do. The test runs the address the button opens through the form's own reader.",
+    imports: ["../src/contracts/account-connection-link.ts"],
+  },
   "oauth-form-never-guesses-between-saved-clients": {
     file: "packages/ui/test/oauth-client-choice.test.ts",
     rule: "When several saved OAuth clients fit a new account, the connect form starts with none chosen. With one saved client or none it starts with the first choice, and a reconnect starts with the account's current client.",
@@ -3040,6 +3047,20 @@ export const invariants = {
     rule: "On Cloud, the Worker that ran an app records the size of each answer of a million characters or more in the call's trace before sending it: the app, the number of characters and the bytes they take, never the content. A chat session that runs out of memory while receiving the answer loses its own records, so without this nobody can tell which answer it was.",
     whyNoSurface: "Telemetry is not shown on any surface.",
     imports: ["../src/implementation/remote-app-runner.ts"],
+  },
+  "mcp-program-holds-no-tool-definitions": {
+    file: "packages/mcp/test/large-tool-lists.test.ts",
+    rule: "A program or call keeps only the names, routers and read-only marks of the tools of each app it uses, not their descriptions and schemas. What needs a tool's definition reads it again, for the app version the program started with, or fails if it is gone. So a program over many or large apps does not fill the memory of its session, which on Cloud other sessions share, and every result and error stays the same.",
+    whyNoSurface:
+      "A program returns the same either way. What differs is the memory it holds while it runs, which no surface shows.",
+    imports: ["../testing/large-tool-lists.ts"],
+  },
+  "mcp-unreadable-tool-definition-stays-contained": {
+    file: "packages/mcp/test/large-tool-lists.test.ts",
+    rule: "Describing tools takes their definitions from the one read of each app's list. When a running program describes a tool after its app was loaded, the definition is read again, for at most the usual discovery wait. If that read fails, takes too long or no longer has the tool, that tool is still returned and says its definition could not be read, and every other tool is described as usual.",
+    whyNoSurface:
+      "A list that fails or hangs only the second time it is read cannot be arranged from a surface.",
+    imports: ["../testing/large-tool-lists.ts"],
   },
   "mcp-skill-listing-holds-no-files": {
     file: "packages/mcp/test/large-skill-listing.test.ts",

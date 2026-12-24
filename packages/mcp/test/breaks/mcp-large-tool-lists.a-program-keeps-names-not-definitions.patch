@@ -1,0 +1,11 @@
+--- a/packages/mcp/src/implementation/execute.ts
++++ b/packages/mcp/src/implementation/execute.ts
+@@ -1357,7 +1357,7 @@
+             if (wanted.has(path)) wantedTools.set(path, tool);
+             return {
+               path,
+-              tool: withoutDefinition(tool),
++              tool,
+               target: described,
+               reduced: true as const,
+             };
