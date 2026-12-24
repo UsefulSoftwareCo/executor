@@ -3,7 +3,7 @@ import { Effect, Layer, Schema } from "effect";
 import { Api } from "./infrastructure/api-worker.ts";
 import { appDataSupervisors } from "./infrastructure/app-data.ts";
 import { cloudInvocationDatabase } from "./infrastructure/invocation-database.ts";
-import { McpSession, SessionNamespace } from "./infrastructure/mcp.ts";
+import { McpSession, SessionNamespace, sessionWorkerLimits } from "./infrastructure/mcp.ts";
 import { cloudMcpIdentity } from "./infrastructure/mcp-auth.ts";
 import { McpServer } from "./infrastructure/mcp-server-worker.ts";
 import { namedOrganizationsLive } from "./infrastructure/named-organizations.ts";
@@ -53,6 +53,7 @@ export default McpServer.make(
       )),
       ...(yield* cloudObservability),
       workersDev: false,
+      limits: sessionWorkerLimits,
       compatibility: {
         date: "2026-09-08",
         flags: [

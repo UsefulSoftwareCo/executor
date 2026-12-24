@@ -1,4 +1,4 @@
-import { withKeepAlive } from "@executor-js/mcp";
+import { defaultMcpLimits, withKeepAlive } from "@executor-js/mcp";
 import type { DurableObjectNamespace } from "@cloudflare/workers-types";
 import { traceHeaders } from "@executor-js/telemetry";
 import {
@@ -61,6 +61,8 @@ const twinSessionsUnavailable = () =>
 export class McpSession extends Cloudflare.DurableObject<McpSession, McpSessionObject>()(
   "McpSession",
 ) {}
+
+export const sessionWorkerLimits = { cpuMs: defaultMcpLimits.timeoutMs };
 
 export const SessionNamespace = Schema.declare(
   (value): value is Pick<DurableObjectNamespace, "get" | "idFromName" | "idFromString"> =>
