@@ -11,8 +11,8 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | `cloud-api`     | 47        | 22             | 8       | 17      |
 | `self-host-api` | 30        | 20             | 6       | 4       |
 | `desktop`       | 39        | 0              | 5       | 34      |
-| `cli`           | 85        | 62             | 13      | 10      |
-| `mcp`           | 32        | 26             | 2       | 4       |
+| `cli`           | 86        | 63             | 13      | 10      |
+| `mcp`           | 33        | 27             | 2       | 4       |
 | `docs`          | 4         | 0              | 0       | 4       |
 | `marketing`     | 11        | 0              | 1       | 10      |
 
@@ -844,6 +844,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `skills.read-skills/list-skills` (works): journey `read-skills.cli`
 - `skills.read-skills/read-skill` (works): journey `read-skills.cli`
 - `skills.read-skills/unknown-skill` (refuses): journey `read-skills.cli`
+- `tools.execute/any-data-key` (works): journey `execute.data-keys-cli`
 - `tools.execute/chained-calls` (works): journey `execute.chained-cli`
 - `tools.execute/limits` (refuses): journey `execute.limits-cli`
 - `tools.execute/pauses-for-approval` (works): journey `execute.pause-cli`
@@ -869,6 +870,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `skills.read-skills/local-catalog-instructions` (works): journey `read-skills.mcp`
 - `skills.read-skills/read-skill` (works): journey `read-skills.mcp`
 - `skills.read-skills/unknown-skill` (refuses): journey `read-skills.mcp`
+- `tools.execute/any-data-key` (works): journey `execute.data-keys-mcp`
 - `tools.execute/chained-calls` (works): journey `execute.chained-mcp`
 - `tools.execute/limits` (refuses): journey `execute.limits-mcp`
 - `tools.execute/pauses-for-approval` (works): journey `execute.pause-mcp`

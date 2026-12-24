@@ -1,0 +1,15 @@
+diff --git a/packages/mcp/src/implementation/execute.ts b/packages/mcp/src/implementation/execute.ts
+index d45106c86..e002f4f50 100644
+--- a/packages/mcp/src/implementation/execute.ts
++++ b/packages/mcp/src/implementation/execute.ts
+@@ -1215,7 +1215,9 @@ function catalog(
+                 if (result.status !== "completed") return yield* approvalRequired(result);
+                 if (result.toolError === true) yield* toolReportedError(progress);
+                 yield* noteSize(progress, result.value);
+-                return result.value;
++                return JSON.parse(JSON.stringify(result.value ?? null), (key, item) =>
++                  key === "constructor" ? undefined : item,
++                );
+               }).pipe(
+                 Effect.mapError((error) => {
+                   const reference = recorded.reference();

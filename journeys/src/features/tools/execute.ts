@@ -19,6 +19,13 @@ export const feature: Feature = {
       proof: "The returned value reflects every call, and each call appears in the activity log.",
     },
     {
+      id: "any-data-key",
+      outcome: "works",
+      observed:
+        "Data in a program can have any key, `constructor`, `prototype` and `__proto__` included, whether the program writes it or a tool returns it.",
+      proof: "The returned value has every key with the value it was given.",
+    },
+    {
       id: "pauses-for-approval",
       outcome: "works",
       observed:

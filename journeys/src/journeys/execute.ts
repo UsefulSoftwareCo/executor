@@ -20,6 +20,26 @@ export const chainedCli = {
   checkpoints: [],
 } as const satisfies Journey;
 
+export const dataKeysMcp = {
+  id: "execute.data-keys-mcp",
+  feature: "tools.execute",
+  surface: "mcp",
+  title: "A program reads and writes data whose keys are constructor, prototype and __proto__",
+  instance: "local",
+  proves: ["tools.execute/any-data-key"],
+  checkpoints: [],
+} as const satisfies Journey;
+
+export const dataKeysCli = {
+  id: "execute.data-keys-cli",
+  feature: "tools.execute",
+  surface: "cli",
+  title: "executor execute prints data whose keys are constructor, prototype and __proto__",
+  instance: "local",
+  proves: ["tools.execute/any-data-key"],
+  checkpoints: [],
+} as const satisfies Journey;
+
 export const errorMcp = {
   id: "execute.error-mcp",
   feature: "tools.execute",
