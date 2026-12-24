@@ -91,7 +91,11 @@ reach that by declaring the provider's host.
 In the embedded local web viewer, a human signing in to a browser
 profile can follow public HTTPS redirects and load sign-in resources without
 adding identity providers to the app. Check the site in the browser tab title.
-Close the tab to save the profile automatically. Tool calls cannot take over a live viewer.
+A sign-in popup replaces the page until it closes, or until the person selects
+**Close popup**. Close the tab to save the profile automatically. Tool calls cannot take over a live viewer.
+On macOS this sign-in runs in a real browser window, because some sites refuse a browser
+that has none. Executor keeps that window hidden until the sign-in ends, and the viewer
+shows it as pictures instead of video. Tools still run without a window.
 No public access is granted to watchers or tools. By default a separate restricted
 browser process opens the saved profile for tool calls. In shared-browser mode the
 profile's own proxy opens for the viewer and closes with it, which cuts any
@@ -324,7 +328,8 @@ the user needs app access. A paired Local dashboard can open all configured
 local profiles. Keep it on loopback and disable development pairing shortcuts.
 
 **Open browser** opens the selected profile in a tab in your current browser.
-Click inside the viewer to enable sound.
+Click inside the viewer to enable sound. Mouse movement, held buttons and held keys
+reach the page as they happen, so hover menus and text selection work.
 
 ## Streamed viewer
 
@@ -345,10 +350,13 @@ up on a slow connection. When the page stops moving, a lossless PNG restores
 text and icon detail if it fits within 4 MiB. New video frames take precedence
 over a pending image. If capture or decoding fails, the viewer uses Chromium
 screencast frames. This fallback reconnects on resize and limits the viewport to
-1920 × 1440. Frames always travel over HTTP. WebRTC carries
+1920 × 1440. A page with frames from other sites also uses it. The extension then
+records only the sound. Frames always travel over HTTP. WebRTC carries
 ordered input and audio when available. Without a peer connection, the dashboard
 sends input over HTTP and receives PCM audio alongside the frames. Input that
-arrives during one request goes together in the next. Protected media may be
+arrives during one request goes together in the next, and mouse movement waits for a
+click or key, except on Local. Pages receive every position the mouse passed through,
+at full precision. Protected media may be
 silent. The viewer
 does not forward the microphone or camera.
 
@@ -420,7 +428,8 @@ The container has no direct internet access. The
 terminates TLS and can see site traffic. It allows the organization's active
 origins and handles authenticated snapshot requests. The browser proxy
 restricts each profile further. Use Cloudflare synthetic DNS only inside
-the container. Local Executor resolves and pins public IPv4 addresses.
+the container. Local Executor resolves and pins
+public IPv4 and IPv6 addresses.
 
 Before enabling access, verify the Chromium sandbox, TLS interception,
 redirects, blocked destinations, organization routing, revocation, cold
@@ -516,8 +525,12 @@ Keep the Chromium sandbox enabled and verify partition isolation after changing 
 
 Grant access only to trusted app code. It can evaluate JavaScript, extract allowed site
 data and act on the user's behalf. Expose narrow tools with fixed scripts and validated
-arguments. Require approval for mutations. Popups are blocked; declared origins
-cover frames, dedicated workers and secure WebSockets.
+arguments. Require approval for mutations. Declared origins
+cover frames, popups, workers, WebRTC and secure WebSockets: the profile's proxy refuses
+every other host. WebRTC and WebTransport cannot send UDP, so calls do not connect. An
+agent's tool keeps working on the page it opened, and up to four popups can stay open
+beside it. Executor adds nothing of its own to a page’s global objects, except while a
+Watcher waits for notifications or WebSocket messages. Service workers run, except while an agent observes the network.
 
 ## Managed Chromium build
 
@@ -549,7 +562,7 @@ Each organization starts with one browser on demand. Each browser has eight sing
 partition IDs. Each maps to its own loopback proxy for the browser's lifetime.
 Each proxy starts closed and only accepts the assigned origins once a randomized
 request reaches the expected listener. The default partition has no working proxy.
-Tabs enforce their own navigation, WebSocket and worker policy. A new account starts
+Tabs enforce their own navigation and worker policy. A new account starts
 another browser if all eight IDs are used and an existing tab still needs the old browser.
 Reopening an account uses the existing partition until that browser exits.
 

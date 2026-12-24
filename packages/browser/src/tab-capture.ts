@@ -10,16 +10,18 @@ export interface VideoChunk {
 }
 
 interface TabCaptureOptions {
-  readonly width: number;
-  readonly height: number;
-  readonly codecs: readonly string[];
-  readonly bitrate: number;
-  readonly video: (chunk: VideoChunk) => boolean;
+  readonly video?: {
+    readonly width: number;
+    readonly height: number;
+    readonly codecs: readonly string[];
+    readonly bitrate: number;
+    readonly chunk: (chunk: VideoChunk) => boolean;
+  };
   readonly audio: (pcm: string) => void;
 }
 
 export interface TabCapture {
-  readonly codec: string;
+  readonly codec: string | undefined;
   keyframe(): void;
   hold(on: boolean): void;
   tune(rate: number): void;
@@ -52,7 +54,7 @@ const Evaluated = Schema.Struct({
   result: Schema.Struct({ value: Schema.optionalKey(Schema.Unknown) }),
   exceptionDetails: Schema.optionalKey(Schema.Unknown),
 });
-const Started = Schema.Struct({ codec: Schema.String });
+const Started = Schema.Struct({ codec: Schema.optionalKey(Schema.String) });
 const Targets = Schema.Struct({
   targetInfos: Schema.Array(
     Schema.Struct({ targetId: Schema.String, type: Schema.String, url: Schema.String }),
@@ -163,16 +165,17 @@ const capturePageTarget = async (browser: CDPSession, extension: CaptureExtensio
 export const captureTab = async (
   page: Page,
   extension: CaptureExtension,
-  options: TabCaptureOptions,
+  { video, audio }: TabCaptureOptions,
 ): Promise<TabCapture> => {
-  const codecs = [...options.codecs];
+  const codecs = [...(video?.codecs ?? [])];
   if (
-    !integer(options.width, 1, 3840) ||
-    !integer(options.height, 1, 2880) ||
-    !integer(options.bitrate, 100_000, 20_000_000) ||
-    !codecs.length ||
-    codecs.length > 8 ||
-    !codecs.every((codec) => codecPattern.test(codec))
+    video &&
+    (!integer(video.width, 1, 3840) ||
+      !integer(video.height, 1, 2880) ||
+      !integer(video.bitrate, 100_000, 20_000_000) ||
+      !codecs.length ||
+      codecs.length > 8 ||
+      !codecs.every((codec) => codecPattern.test(codec)))
   )
     throw new Error("Invalid capture options");
   const browser = page.context().browser();
@@ -218,7 +221,7 @@ export const captureTab = async (
         const now = Date.now();
         if (!pcmPattern.test(message.pcm) || nextSound > now + 200) return;
         nextSound = Math.max(nextSound, now) + 20;
-        return options.audio(message.pcm);
+        return audio(message.pcm);
       }
       void live
         .evaluate("executorCapture.ack(" + JSON.stringify(key) + "," + message.seq + ")")
@@ -230,22 +233,26 @@ export const captureTab = async (
         busy: message.busy,
         data: Buffer.from(message.data, "base64"),
       };
-      waitingKey = !options.video(chunk);
+      waitingKey = video?.chunk(chunk) === false;
       if (waitingKey) keyframe();
     });
     const start: CaptureStart = {
       key,
       target: targetInfo.targetId,
-      width: options.width,
-      height: options.height,
-      bitrate: options.bitrate,
-      codecs,
-      window: ackWindow,
+      ...(video && {
+        video: {
+          width: video.width,
+          height: video.height,
+          bitrate: video.bitrate,
+          codecs,
+          window: ackWindow,
+        },
+      }),
     };
     const { codec } = Schema.decodeUnknownSync(Started)(
       await live.evaluate("executorCapture.start(" + JSON.stringify(start) + ")"),
     );
-    if (!codecs.includes(codec)) throw new Error("Unexpected capture codec");
+    if (video && (!codec || !codecs.includes(codec))) throw new Error("Unexpected capture codec");
     const tune = (rate: number) => {
       if (!closing && integer(rate, 100_000, 20_000_000))
         void live

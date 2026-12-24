@@ -48,10 +48,13 @@ export const startWatcher = async (page: Page, origin: string, sources: Sources)
     if (events.length > 64) beforeFirst = events.shift()?.id ?? beforeFirst;
     notify?.();
   };
-  await page.exposeBinding(binding, ({ frame }, kind: unknown) => {
-    if (frame !== page.mainFrame() || typeof kind !== "string" || !enabled.has(kind)) return;
+  const session = await page.context().newCDPSession(page);
+  session.on("Runtime.bindingCalled", ({ name, payload: kind }) => {
+    if (name !== binding || !enabled.has(kind)) return;
     if (kind === "notification" || kind === "dom" || kind === "websocket") record(kind);
   });
+  await session.send("Runtime.enable");
+  await session.send("Runtime.addBinding", { name: binding });
   if (sources.responsePath)
     page.on("response", (response) => {
       const url = new URL(response.url());
@@ -65,14 +68,15 @@ export const startWatcher = async (page: Page, origin: string, sources: Sources)
     });
   await page.addInitScript(
     ({ origin, binding, sources }) => {
-      if (window !== window.top || location.origin !== origin) return;
       const signal = Reflect.get(window, binding);
+      Reflect.deleteProperty(window, binding);
+      if (window !== window.top || location.origin !== origin) return;
       if (typeof signal !== "function") return;
       const pending = new Set<string>();
       const notify = (kind: string) => {
         if (pending.has(kind)) return;
         pending.add(kind);
-        void Promise.resolve(signal(kind)).catch(() => undefined);
+        signal(kind);
         setTimeout(() => pending.delete(kind), 250);
       };
       if (sources.notifications && typeof Notification === "function") {

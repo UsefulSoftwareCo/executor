@@ -9,6 +9,7 @@ import {
   type SnapshotBucket,
 } from "../../apps/hosted/cloud/browser/snapshots.ts";
 import { viewport } from "../../packages/browser/src/interactive.ts";
+import { publicAddresses } from "../../packages/browser/src/proxy.ts";
 import {
   adaptiveRate,
   liveStream,
@@ -27,6 +28,7 @@ import { object, string } from "../../packages/apps/src/index.ts";
 import { createCipheriv, createHmac, randomBytes } from "node:crypto";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
+import { lookup } from "node:dns/promises";
 import { mkdir, mkdtemp, readFile, readdir, rm, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -513,6 +515,64 @@ it.effect("keeps wheel bursts ahead of clicks and keys on both viewer transports
   }),
 );
 
+it("sends the whole mouse path without one request per movement", async () => {
+  const move = (x: number) => ({ type: "move", x, y: 5.25 }) as const;
+  const moves = (from: number, to: number) =>
+    Array.from({ length: to - from }, (_, index) => move(from + index));
+  const press = { type: "press", x: 9, y: 5, clicks: 1 } as const;
+  const posted: unknown[] = [];
+  const send = viewerInputs(
+    () => false,
+    async (events) => void posted.push(events),
+  );
+  for (const event of moves(0, 60)) send(event);
+  expect(posted).toEqual([]);
+  send(press);
+  expect(posted).toEqual([[...moves(29, 60), press]]);
+
+  const hovered: unknown[] = [];
+  const hover = viewerInputs(
+    () => false,
+    async (events) => void hovered.push(events),
+    () => true,
+  );
+  hover(move(1));
+  expect(hovered).toEqual([[move(1)]]);
+
+  const relayed: unknown[] = [];
+  const pressed = await new Promise<number>((resolve) => {
+    const control = streamControls(
+      () => true,
+      async (event) => void relayed.push(event),
+      async () => resolve(relayed.length),
+      () => undefined,
+    );
+    for (const event of moves(0, 200)) control(event);
+    control(press);
+  });
+  expect(pressed).toBe(32);
+  expect(relayed).toEqual([...moves(0, 16), ...moves(184, 200)]);
+});
+
+it("connects over IPv6 and never to a private address", async () => {
+  const answers = (...addresses: string[]) =>
+    vi
+      .mocked(lookup)
+      .mockResolvedValueOnce(
+        addresses.map((address) => ({ address, family: address.includes(":") ? 6 : 4 })) as never,
+      );
+  const usable = async () =>
+    (await publicAddresses("site.example", false)).addresses.map(({ address }) => address);
+  answers("2606:4700::1", "104.16.0.1");
+  expect(await usable()).toEqual(["2606:4700::1", "104.16.0.1"]);
+  answers("fd00::1", "::ffff:10.0.0.1", "104.16.0.1");
+  expect(await usable()).toEqual(["104.16.0.1"]);
+  for (const refused of [["2606:4700::1", "10.0.0.1"], ["::1"], ["fe80::1"], []]) {
+    answers(...refused);
+    await expect(usable()).rejects.toThrow("Private address");
+  }
+});
+
 it("packs saved site files and still opens snapshots saved as JSON", async () => {
   const dir = await mkdtemp(join(tmpdir(), "browser-format-"));
   const secret = randomBytes(32);
@@ -806,6 +866,10 @@ it.effect("fences a hosted upload that finishes after the deletion sweep", () =>
   }),
 );
 
+vi.mock("node:dns/promises", async (load) => {
+  const dns = await load<typeof import("node:dns/promises")>();
+  return { ...dns, lookup: vi.fn(dns.lookup) };
+});
 vi.mock("cloudflare:workers", () => ({ WorkerEntrypoint: class {} }));
 vi.mock("cloudflare:sockets", () => ({ connect: () => undefined }));
 
@@ -933,9 +997,12 @@ const watchStream = (rtc: boolean, field: string) => {
   const stream = liveStream(
     response,
     {
+      ready: Promise.resolve(),
+      display: undefined,
+      scale: 1,
       width: 1280,
       height: 800,
-      wheel: () => undefined,
+      relay: () => undefined,
       density: async () => ({ width: 1280, height: 800 }),
       preview: () => new Promise(() => undefined),
       still: async () => undefined,
@@ -946,7 +1013,6 @@ const watchStream = (rtc: boolean, field: string) => {
       input: async () => undefined,
       close: async () => undefined,
     },
-    () => undefined,
     () => true,
     async () => undefined,
     rtc,

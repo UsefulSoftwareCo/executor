@@ -9,6 +9,7 @@ import {
   type LiveProfiles,
   type ToolTab,
 } from "./live-profiles.ts";
+import { bypassServiceWorkers } from "./http-cache.ts";
 import { requestJson } from "./network.ts";
 import { allowed, allowsDestination, toolOrigins, type Grant } from "./policy.ts";
 import { primitive } from "./primitives.ts";
@@ -109,6 +110,7 @@ export const toolTabs = (
       const page = await runtime.page(key);
       const loading = trackLoading(page);
       const network = args.observeNetwork === true ? record(page, grant.origins) : undefined;
+      if (network) await bypassServiceWorkers(await page.context().newCDPSession(page));
       await profiles.visit(page, address, grant, [origin]);
       if (profiles.revoked(key)) throw new Error("Deleted profile");
       const tab: ToolTab = {

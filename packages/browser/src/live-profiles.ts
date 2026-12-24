@@ -1,5 +1,4 @@
 import type { BrowserContext, Page } from "playwright";
-import type { tabAudio } from "./audio.ts";
 import type { interactive } from "./interactive.ts";
 import type { record } from "./recorder.ts";
 import {
@@ -46,7 +45,7 @@ export interface ViewerTab extends Omit<OpenTab, "origin"> {
   kind: "viewer";
   owner: string;
   deadline: number;
-  audio: Awaited<ReturnType<typeof tabAudio>>;
+  behind: Page[];
   controller: ReturnType<typeof interactive>;
   generation?: symbol;
   stream?: ReturnType<typeof liveStream>;
@@ -115,6 +114,7 @@ export const liveProfiles = (
         tab.network?.close();
         return tab.responses.close();
       case "viewer":
+        tab.behind = [];
         tab.stream?.close();
         return tab.controller.close();
     }

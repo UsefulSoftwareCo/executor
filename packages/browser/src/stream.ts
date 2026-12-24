@@ -2,11 +2,11 @@ import type { TabCapture, VideoChunk } from "./tab-capture.ts";
 import type { ServerResponse } from "node:http";
 import { openPeer } from "./peer-client.ts";
 import { randomUUID } from "node:crypto";
-import { viewport, isScroll, type interactive } from "./interactive.ts";
-import type { tabAudio } from "./audio.ts";
+import { viewport, isMove, isScroll, maxInputs, type interactive } from "./interactive.ts";
 
 const maxPacket = 4 * 1024 * 1024;
 const askMs = 50;
+const maxMoves = maxInputs / 4;
 
 export const videoBudget = (width: number, height: number) =>
   Math.min(20_000_000, Math.max(8_000_000, width * height * 5));
@@ -47,11 +47,11 @@ export function adaptiveRate(initial: number, change: (rate: number) => void) {
 export function liveStream(
   response: ServerResponse,
   controller: ReturnType<typeof interactive>,
-  audio: Awaited<ReturnType<typeof tabAudio>>,
   valid: () => boolean,
   input: (event: unknown) => Promise<unknown>,
   rtc: boolean | import("./turn.ts").TurnEndpoint,
   video?: { capture: TabCapture; rate: number },
+  popup = false,
 ) {
   const capture = video?.capture;
   const frameMs = rtc === true ? 16 : 33;
@@ -120,7 +120,13 @@ export function liveStream(
     if (late()) hold();
   };
   const announce = () => write({ width: controller.width, height: controller.height, streamId });
-  write({ width: controller.width, height: controller.height, codec: capture?.codec, streamId });
+  write({
+    width: controller.width,
+    height: controller.height,
+    codec: capture?.codec,
+    streamId,
+    popup,
+  });
   const unfollow = controller.followOrigin((origin) => {
     write({ origin });
   });
@@ -182,7 +188,7 @@ export function liveStream(
     );
     capture.keyframe();
     void capture.closed.then(close, close);
-  } else audio(sound);
+  }
   let reported: string | undefined;
   const reportBlocked = () => {
     const blockedOrigin = controller.blockedOrigin();
@@ -214,12 +220,11 @@ export function liveStream(
     response.off("drain", resume);
     unsubscribe?.();
     void capture?.close();
-    audio();
     peer?.close();
     response.end();
   }
   response.once("close", close);
-  const control = streamControls(() => !closed && valid(), controller.wheel, input, close);
+  const control = streamControls(() => !closed && valid(), controller.relay, input, close);
   if (rtc) {
     try {
       peer = openPeer(control, write, typeof rtc === "object" ? rtc : undefined);
@@ -229,6 +234,10 @@ export function liveStream(
   }
   return {
     close,
+    switched() {
+      write({ switched: true });
+      close();
+    },
     sound,
     video(chunk: VideoChunk) {
       if (closed || !valid()) return true;
@@ -291,7 +300,7 @@ export function liveStream(
 
 export function streamControls(
   valid: () => boolean,
-  wheelInput: ReturnType<typeof interactive>["wheel"],
+  relay: ReturnType<typeof interactive>["relay"],
   input: (event: unknown) => Promise<unknown>,
   close: () => void,
 ) {
@@ -299,14 +308,15 @@ export function streamControls(
   let inflight = 0;
   let exclusive = false;
   const dispatch = () => {
-    while (pending.length && valid() && !exclusive && inflight < 3) {
+    while (pending.length && valid() && !exclusive) {
       const event = pending[0];
-      const wheel = isScroll(event) ? wheelInput(event) : undefined;
-      if (!wheel && inflight) return;
+      if (inflight >= (isMove(event) ? maxMoves : 3)) return;
+      const relayed = isScroll(event) || isMove(event) ? relay(event) : undefined;
+      if (!relayed && inflight) return;
       pending.shift();
-      exclusive = !wheel;
+      exclusive = !relayed;
       inflight++;
-      void (wheel ?? input(event)).then(() => {
+      void (relayed ?? input(event)).then(() => {
         inflight--;
         exclusive = false;
         dispatch();
@@ -316,6 +326,10 @@ export function streamControls(
   return (event: unknown) => {
     if (!valid()) return close();
     const previous = pending.at(-1);
+    if (isMove(event) && pending.length >= maxMoves) {
+      const oldest = pending.findIndex(isMove);
+      if (oldest >= 0) pending.splice(oldest, 1);
+    }
     if (
       isScroll(event) &&
       isScroll(previous) &&
@@ -331,7 +345,7 @@ export function streamControls(
         return;
       }
     }
-    if (pending.length + inflight >= 32) return close();
+    if (pending.length + inflight >= maxInputs) return close();
     pending.push(event);
     dispatch();
   };

@@ -84,11 +84,7 @@ function worker(page: string) {
 export interface CaptureStart {
   key: string;
   target: string;
-  width: number;
-  height: number;
-  bitrate: number;
-  codecs: string[];
-  window: number;
+  video?: { width: number; height: number; bitrate: number; codecs: string[]; window: number };
 }
 interface TrackProcessor<T> {
   readable: ReadableStream<T>;
@@ -99,11 +95,11 @@ function capture() {
     string,
     {
       stop(): void;
-      ack(seq: number): void;
-      keyframe(): void;
-      hold(on: boolean): void;
-      tune(rate: number): void;
-      resize(width: number, height: number): Promise<void>;
+      ack?(seq: number): void;
+      keyframe?(): void;
+      hold?(on: boolean): void;
+      tune?(rate: number): void;
+      resize?(width: number, height: number): Promise<void>;
     }
   >();
   const base64 = (bytes: Uint8Array) => {
@@ -117,12 +113,58 @@ function capture() {
     const created: TrackProcessor<T> = Reflect.construct(Processor, [{ track }]);
     return created.readable;
   };
-  const start = async (options: CaptureStart) => {
-    if (sessions.has(options.key)) throw new Error("Duplicate capture");
-    const emit = Reflect.get(globalThis, options.key);
+  const listen = (stream: MediaStream, send: (value: object) => void) => {
+    const sound = stream.getAudioTracks()[0];
+    if (!sound) return;
+    const samples = new Int16Array(1024);
+    let filled = 0;
+    let audible = false;
+    let position = 0;
+    let previous = 0;
+    const reader = processor<AudioData>(sound).getReader();
+    void (async () => {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        try {
+          // external: Chromium captures at the output device's rate, such as 24 kHz for a Bluetooth headset in a call.
+          const step = value.sampleRate / 48000;
+          const channels = Math.min(2, value.numberOfChannels);
+          const planes: Float32Array[] = [];
+          for (let c = 0; c < channels; c++) {
+            const plane = new Float32Array(value.numberOfFrames);
+            value.copyTo(plane, { planeIndex: c, format: "f32-planar" });
+            planes.push(plane);
+          }
+          for (let i = 0; i < value.numberOfFrames; i++) {
+            let mixed = 0;
+            for (const plane of planes) mixed += plane[i] ?? 0;
+            const current = Math.max(-1, Math.min(1, mixed / channels));
+            for (; position < 1; position += step) {
+              const sample = Math.round(32767 * (previous + (current - previous) * position));
+              samples[filled++] = sample;
+              audible ||= sample !== 0;
+              if (filled === samples.length) {
+                if (audible) send({ pcm: base64(new Uint8Array(samples.buffer)) });
+                filled = 0;
+                audible = false;
+              }
+            }
+            position--;
+            previous = current;
+          }
+        } finally {
+          value.close();
+        }
+      }
+    })().catch(() => undefined);
+  };
+  const start = async ({ key, target, video: options }: CaptureStart) => {
+    if (sessions.has(key)) throw new Error("Duplicate capture");
+    const emit = Reflect.get(globalThis, key);
     if (typeof emit !== "function") throw new Error("Missing binding");
     const send = (value: object) => Reflect.apply(emit, globalThis, [JSON.stringify(value)]);
-    const granted = await chrome.runtime.sendMessage({ target: options.target });
+    const granted = await chrome.runtime.sendMessage({ target });
     const id =
       granted && typeof granted === "object" && "id" in granted && typeof granted.id === "string"
         ? granted.id
@@ -135,7 +177,7 @@ function capture() {
       [
         {
           audio: { mandatory: source },
-          video: {
+          video: options && {
             mandatory: {
               ...source,
               maxWidth: 3840,
@@ -148,6 +190,17 @@ function capture() {
         },
       ],
     );
+    if (!options) {
+      const stop = () => {
+        if (!sessions.delete(key)) return;
+        for (const track of stream.getTracks()) track.stop();
+        send({ end: true });
+      };
+      sessions.set(key, { stop });
+      stream.getAudioTracks()[0]?.addEventListener("ended", stop, { once: true });
+      listen(stream, send);
+      return {};
+    }
     let stopped = false;
     let encoder: VideoEncoder | undefined;
     let codec: string | undefined;
@@ -167,7 +220,7 @@ function capture() {
       if (stopped) return;
       stopped = true;
       window.clearTimeout(settling);
-      sessions.delete(options.key);
+      sessions.delete(key);
       for (const track of stream.getTracks()) track.stop();
       latest?.close();
       latest = undefined;
@@ -290,52 +343,8 @@ function capture() {
         pump();
       }
     })().then(fail, fail);
-    const sound = stream.getAudioTracks()[0];
-    if (sound) {
-      const samples = new Int16Array(1024);
-      let filled = 0;
-      let audible = false;
-      let position = 0;
-      let previous = 0;
-      const reader = processor<AudioData>(sound).getReader();
-      void (async () => {
-        while (!stopped) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          try {
-            // external: Chromium captures at the output device's rate, such as 24 kHz for a Bluetooth headset in a call.
-            const step = value.sampleRate / 48000;
-            const channels = Math.min(2, value.numberOfChannels);
-            const planes: Float32Array[] = [];
-            for (let c = 0; c < channels; c++) {
-              const plane = new Float32Array(value.numberOfFrames);
-              value.copyTo(plane, { planeIndex: c, format: "f32-planar" });
-              planes.push(plane);
-            }
-            for (let i = 0; i < value.numberOfFrames; i++) {
-              let mixed = 0;
-              for (const plane of planes) mixed += plane[i] ?? 0;
-              const current = Math.max(-1, Math.min(1, mixed / channels));
-              for (; position < 1; position += step) {
-                const sample = Math.round(32767 * (previous + (current - previous) * position));
-                samples[filled++] = sample;
-                audible ||= sample !== 0;
-                if (filled === samples.length) {
-                  if (audible) send({ pcm: base64(new Uint8Array(samples.buffer)) });
-                  filled = 0;
-                  audible = false;
-                }
-              }
-              position--;
-              previous = current;
-            }
-          } finally {
-            value.close();
-          }
-        }
-      })().catch(() => undefined);
-    }
-    sessions.set(options.key, {
+    listen(stream, send);
+    sessions.set(key, {
       stop,
       ack(seq) {
         if (seq > acked && seq <= sent) acked = seq;
@@ -366,12 +375,12 @@ function capture() {
   Reflect.set(globalThis, "executorCapture", {
     start,
     stop: (key: string) => sessions.get(key)?.stop(),
-    ack: (key: string, seq: number) => sessions.get(key)?.ack(seq),
+    ack: (key: string, seq: number) => sessions.get(key)?.ack?.(seq),
     resize: (key: string, width: number, height: number) =>
-      sessions.get(key)?.resize(width, height),
-    tune: (key: string, rate: number) => sessions.get(key)?.tune(rate),
-    hold: (key: string, on: boolean) => sessions.get(key)?.hold(on),
-    keyframe: (key: string) => sessions.get(key)?.keyframe(),
+      sessions.get(key)?.resize?.(width, height),
+    tune: (key: string, rate: number) => sessions.get(key)?.tune?.(rate),
+    hold: (key: string, on: boolean) => sessions.get(key)?.hold?.(on),
+    keyframe: (key: string) => sessions.get(key)?.keyframe?.(),
   });
 }
 

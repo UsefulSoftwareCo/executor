@@ -12,14 +12,10 @@ import { keepHttpCache } from "./http-cache.ts";
 import { bounded } from "./live-profiles.ts";
 import { SnapshotError } from "./packed-files.ts";
 import { captureCache, captureFiles, httpCacheBytes, type State, type snapshots } from "./state.ts";
-import {
-  allowed,
-  allowsOrigin,
-  allowsDestination,
-  publicSignIn,
-  type OriginPolicy,
-} from "./policy.ts";
+import { allowed, allowsOrigin, publicSignIn, type OriginPolicy } from "./policy.ts";
 import { startProxy } from "./proxy.ts";
+import { hideWindow, outOfSight } from "./hidden-window.ts";
+import { headlessIdentity, type Identity } from "./user-agent.ts";
 
 interface RuntimeOptions {
   publicViewer?: boolean;
@@ -29,6 +25,14 @@ interface RuntimeOptions {
   partitionProxies?: boolean;
 }
 
+const headless = process.platform !== "linux";
+
+const launchMs = 30_000;
+const hideMs = 10_000;
+
+const windows = new WeakSet<BrowserContext>();
+export const hasWindow = (page: Page) => windows.has(page.context());
+
 const extensions = new WeakMap<BrowserContext, CaptureExtension>();
 export const viewerExtension = (page: Page) => extensions.get(page.context());
 
@@ -37,10 +41,14 @@ const launch = async (
   proxy: string,
   table?: string,
   video = false,
+  signIn = false,
 ) => {
   await mkdir(profileRoot, { recursive: true, mode: 0o700 });
   const profile = await mkdtemp(join(profileRoot, "browse-"));
   const removeProfile = () => rm(profile, { recursive: true, force: true, maxRetries: 3 });
+  // external: Some sites refuse sign-in from a browser that has no window, whoever is using it.
+  const hidden = signIn && process.platform === "darwin";
+  const hiding = new AbortController();
   try {
     if (process.env.BROWSER_CLOUDFLARE_EGRESS === "1") {
       // external: Chromium migrated from ~/.pki to XDG data in M146. An existing legacy DB takes precedence.
@@ -62,11 +70,17 @@ const launch = async (
       ]);
     }
     const { chromium } = await import("playwright");
-    const extension = video ? await captureExtension(profile) : undefined;
+    const [extension, identity] = await Promise.all([
+      video ? captureExtension(profile) : undefined,
+      headless && !hidden ? headlessIdentity(executablePath) : undefined,
+    ]);
+    const outcome = hidden ? hideWindow(profile, hiding.signal) : undefined;
+    outcome?.catch(() => undefined);
     const root = await chromium.launchPersistentContext(profile, {
       executablePath,
       chromiumSandbox: true,
-      headless: process.platform !== "linux",
+      timeout: launchMs,
+      headless: headless && !hidden,
       handleSIGINT: false,
       handleSIGTERM: false,
       env: {
@@ -76,7 +90,6 @@ const launch = async (
         MALLEABLE_CONFIG: join(profile, "config.json"),
       },
       proxy: { server: proxy, bypass: "<-loopback>" },
-      serviceWorkers: "block",
       acceptDownloads: false,
       ignoreDefaultArgs: [
         ...(extension?.ignoreDefaultArgs ?? []),
@@ -86,18 +99,23 @@ const launch = async (
       ],
       args: [
         ...(extension?.args ?? []),
+        ...(hidden ? [outOfSight] : []),
+        ...(identity ? ["--user-agent=" + identity.userAgent] : []),
         ...(table ? ["--executor-partition-proxies=" + table] : []),
         ...(process.platform === "linux" ? ["--ozone-platform=headless", "--disable-gpu"] : []),
         "--squishy-no-sidecar",
         "--executor-disable-agent-server",
-        "--enable-features=WebMCP",
+        ...(signIn ? [] : ["--enable-features=WebMCP"]),
+        // external: Chromium sets navigator.webdriver whenever it is launched with a debugging pipe.
+        "--disable-blink-features=AutomationControlled",
         // external: Chromium otherwise pipelines compositor stages, adding a frame of delay to screencasts.
         "--run-all-compositor-stages-before-draw",
         "--disk-cache-size=" + httpCacheBytes,
         "--disable-quic",
         "--dns-prefetch-disable",
         "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
-        "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+        // external: WebRTC otherwise sends UDP straight to any address, past the proxy that enforces allowed hosts.
+        "--webrtc-ip-handling-policy=disable_non_proxied_udp",
       ],
     });
     const browser = root.browser();
@@ -105,12 +123,35 @@ const launch = async (
       await root.close();
       throw new Error("Missing browser connection");
     }
+    if (outcome) {
+      root.once("close", () => hiding.abort());
+      try {
+        await bounded(outcome, hideMs);
+        windows.add(root);
+      } catch (error) {
+        await root.close();
+        throw error;
+      }
+    }
     if (extension) extensions.set(root, extension);
-    return { browser, root, profile, removeProfile };
+    return { browser, root, profile, removeProfile, identity };
   } catch (error) {
+    hiding.abort();
     await removeProfile();
     throw error;
   }
+};
+
+// external: Browse opens a profile's tab in the background, where clicks report positions below the screen.
+const activate = async (page: Page, { page: open }: PartitionDriver, contextId: string) => {
+  const blanks = page.context().pages();
+  // external: Browse quits with its last tab, and any other way to open a spare one shows the hidden window.
+  const spare = await open(contextId);
+  await Promise.all(
+    blanks
+      .filter((other) => other !== page && other !== spare && other.url() === "about:blank")
+      .map((blank) => blank.close()),
+  );
 };
 
 const closePage = (page: Page) => void page.close().catch(() => undefined);
@@ -160,7 +201,6 @@ const singleTabLinks = () => {
 
 const restrict = async (context: BrowserContext | Page, origins: OriginPolicy) => {
   const watch = (page: Page) => {
-    page.on("popup", closePage);
     page.once("crash", () => closePage(page));
     page.on("framenavigated", (frame) => {
       if (frame === page.mainFrame()) blockedDestinations.delete(page);
@@ -189,57 +229,16 @@ const restrict = async (context: BrowserContext | Page, origins: OriginPolicy) =
       }
       return route.abort("blockedbyclient");
     }
-    if (request.isNavigationRequest()) {
-      try {
-        const page = request.frame().page();
-        if (await page.opener()) return route.abort("blockedbyclient");
-      } catch {
-        return route.abort("blockedbyclient");
-      }
-    }
     return route.continue();
-  });
-  await context.routeWebSocket(/.*/, (socket) => {
-    const url = new URL(socket.url());
-    if (
-      url.protocol === "wss:" &&
-      !url.username &&
-      !url.password &&
-      allowsDestination(origins, "https://" + url.host)
-    ) {
-      socket.connectToServer();
-    } else {
-      void socket.close({ code: 1008 });
-    }
-  });
-  await context.addInitScript(() => {
-    Object.defineProperty(window, "open", {
-      value: () => null,
-      configurable: false,
-      writable: false,
-    });
-    for (const name of [
-      "WebTransport",
-      "WebSocketStream",
-      "RTCPeerConnection",
-      "webkitRTCPeerConnection",
-      "SharedWorker",
-    ]) {
-      Object.defineProperty(window, name, {
-        value: undefined,
-        configurable: false,
-        writable: false,
-      });
-    }
   });
 };
 
-const securePage = async (page: Page, frames: OriginPolicy) => {
+const securePage = async (page: Page, frames: OriginPolicy, identity?: Identity) => {
   const context = page.context();
   const sources = frames === publicSignIn ? "https:" : frames.join(" ");
   const policy = {
     name: "Content-Security-Policy",
-    value: `sandbox allow-scripts allow-same-origin allow-forms; worker-src 'self' blob:; object-src 'none'; frame-src ${sources}; connect-src https: wss: blob:; form-action https:`,
+    value: `sandbox allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox; worker-src 'self' blob:; object-src 'none'; frame-src ${sources}; connect-src https: wss: blob:; form-action https:`,
   };
   try {
     const session = await context.newCDPSession(page);
@@ -280,10 +279,7 @@ const securePage = async (page: Page, frames: OriginPolicy) => {
       });
       void resume.catch(() => closePage(page));
     });
-    const { userAgent } = await session.send("Browser.getVersion");
-    await session.send("Network.setUserAgentOverride", {
-      userAgent: userAgent.replace("HeadlessChrome/", "Chrome/"),
-    });
+    if (identity) await session.send("Network.setUserAgentOverride", identity);
     await session.send("Fetch.enable", {
       patterns: [{ resourceType: "Document", requestStage: "Response" }],
     });
@@ -307,6 +303,7 @@ interface Member {
   previousFiles: State["nativeFiles"];
   storage: State["origins"];
   page?: Page | undefined;
+  popups: Set<Page>;
 }
 interface Group {
   publicViewer: boolean;
@@ -318,9 +315,11 @@ interface Group {
   unused: string[];
   proxies: Map<string, Awaited<ReturnType<typeof startProxy>>>;
   major: number;
+  identity: Identity | undefined;
 }
 
 const storageBytes = 2 * 1024 * 1024;
+const maxPopups = 4;
 
 // external: Playwright and schema messages can quote cookies or page data, so only their type is logged.
 const reportSave = (step: "cookies" | "files" | "snapshot" | "checkpoint", error: unknown) => {
@@ -366,11 +365,12 @@ export const createRuntime = (options: RuntimeOptions) => {
         throw new Error("Duplicate partition");
       const first = proxies.values().next().value;
       if (!first) throw new Error("Missing proxy");
-      const { root, profile, removeProfile, browser } = await launch(
+      const { root, profile, removeProfile, browser, identity } = await launch(
         options,
         shared ? "http://127.0.0.1:1" : first.server,
         shared ? table.join(",") : undefined,
         video,
+        sites === publicSignIn,
       );
       root.once("close", close);
       try {
@@ -384,6 +384,7 @@ export const createRuntime = (options: RuntimeOptions) => {
           root,
           driver,
           major,
+          identity,
           removeProfile,
           proxies,
           unused,
@@ -522,6 +523,7 @@ export const createRuntime = (options: RuntimeOptions) => {
             storage: state?.origins ?? [],
             dirty: false,
             attached: true,
+            popups: new Set(),
           };
           group.members.set(key, member);
         }
@@ -537,7 +539,32 @@ export const createRuntime = (options: RuntimeOptions) => {
       }
     });
   };
-  const page = async (key: string, viewer = false) => {
+  const prepare = async (
+    group: Group,
+    member: Member,
+    page: Page,
+    viewer: boolean,
+    onPopup?: (popup: Page) => void,
+  ) => {
+    if (shared) await restrict(page, member.access);
+    if (viewer) {
+      viewerPages.add(page);
+      await page.addInitScript(singleTabLinks);
+    }
+    page.on("popup", (popup) => {
+      const { popups } = member;
+      // external: The first page of a popup loads before Playwright reports it, so only the proxy has checked it.
+      const unexpected = popup.url() !== "about:blank" && !allowed(popup.url(), member.access);
+      if (unexpected || !member.attached || popups.size >= maxPopups) return closePage(popup);
+      popups.add(popup);
+      popup.once("close", () => popups.delete(popup));
+      void prepare(group, member, popup, viewer, onPopup).then(onPopup, () => closePage(popup));
+    });
+    const secured = await securePage(page, member.access, group.identity);
+    await keepHttpCache(secured);
+    return secured;
+  };
+  const page = async (key: string, viewer = false, onPopup?: (popup: Page) => void) => {
     const policy = bindings.get(key);
     if (!policy) throw new Error("Missing browser profile");
     return serial(policy, async () => {
@@ -546,14 +573,8 @@ export const createRuntime = (options: RuntimeOptions) => {
       if (!group || !member?.attached || member.page) throw new Error("Invalid browser lease");
       if (member.access === publicSignIn && !viewer) throw new Error("Interactive viewer required");
       member.page = await group.driver.page(member.contextId);
-      if (shared) await restrict(member.page, member.access);
-      if (viewer) {
-        viewerPages.add(member.page);
-        await member.page.addInitScript(singleTabLinks);
-      }
-      const secured = await securePage(member.page, member.access);
-      await keepHttpCache(secured);
-      return secured;
+      if (windows.has(group.root)) await activate(member.page, group.driver, member.contextId);
+      return prepare(group, member, member.page, viewer, onPopup);
     });
   };
   const readStorage = async (member: Member) => {
@@ -585,6 +606,7 @@ export const createRuntime = (options: RuntimeOptions) => {
       member.attached = false;
       member.dirty ||= save;
       if (save) await readStorage(member);
+      await Promise.all([...member.popups].map((popup) => popup.close().catch(() => undefined)));
       if (member.page && !member.page.isClosed()) await member.page.close().catch(() => undefined);
       delete member.page;
       group.proxies.get(member.contextId)?.allow([]);
@@ -647,7 +669,8 @@ export const createRuntime = (options: RuntimeOptions) => {
             bindings.delete(key);
             group.members.delete(key);
             group.discarded.delete(key);
-            await member.page?.close().catch(() => undefined);
+            for (const open of [...member.popups, member.page])
+              await open?.close().catch(() => undefined);
           }
           if (![...group.members.values()].some((m) => m.attached)) await stop(policy, group);
         });

@@ -6,8 +6,12 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { on, once } from "node:events";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { createSocket } from "node:dgram";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Page } from "playwright";
 import { expect, it } from "@effect/vitest";
 import { vi } from "vitest";
 import { Effect } from "effect";
@@ -21,6 +25,7 @@ import {
   type Grant,
 } from "../../packages/browser/src/policy.ts";
 import { startBrowserHost } from "../../packages/browser/src/host.ts";
+import { interactive } from "../../packages/browser/src/interactive.ts";
 import { createRuntime } from "../../packages/browser/src/runtime.ts";
 import { browserEndpoint } from "../../packages/browser/src/server.ts";
 import { sessions } from "../../packages/browser/src/sessions.ts";
@@ -105,6 +110,55 @@ it("keeps public sign-in outside serialized site permissions", () => {
     expect(allowsDestination(publicSignIn, origin)).toBe(false);
 });
 
+const expectBrowserDetails = async (page: Page) => {
+  const sent = page.waitForRequest("https://example.com/details");
+  const details = await page.evaluate(async () => {
+    await fetch("/details").catch(() => undefined);
+    const { userAgentData } = navigator as Navigator & {
+      userAgentData: {
+        getHighEntropyValues: (hints: string[]) => Promise<{
+          brands: { brand: string }[];
+          fullVersionList: { brand: string }[];
+        }>;
+      };
+    };
+    const builtIns = [WebSocket, HTMLMediaElement.prototype.play, AudioNode.prototype.connect];
+    return {
+      replaced: builtIns.filter((item) => !/\[native code\]/u.test(String(item))).length,
+      added: Object.getOwnPropertyNames(window).filter((name) => name.startsWith("__")),
+      webdriver: navigator.webdriver,
+      userAgent: navigator.userAgent,
+      hints: await userAgentData.getHighEntropyValues(["fullVersionList", "platformVersion"]),
+    };
+  });
+  const headers = await (await sent).allHeaders();
+  expect(details).toMatchObject({ replaced: 0, added: [], webdriver: false });
+  expect(details.userAgent).not.toContain("Headless");
+  expect(headers["user-agent"]).toBe(details.userAgent);
+  expect(headers["sec-ch-ua"]).toContain('"Chromium"');
+  const { brands, fullVersionList } = details.hints;
+  expect(brands).toContainEqual(expect.objectContaining({ brand: "Chromium" }));
+  expect(fullVersionList.map(({ brand }) => brand)).toEqual(brands.map(({ brand }) => brand));
+  expect(details.hints).toMatchObject({ platformVersion: expect.stringMatching(/\d/u) });
+};
+
+// external: macOS shows a hidden app again whenever something activates it.
+const showWindow = `function run([root]) {
+  ObjC.import("AppKit");
+  const shell = Application.currentApplication();
+  shell.includeStandardAdditions = true;
+  const running = (id) => $.NSRunningApplication.runningApplicationWithProcessIdentifier(id);
+  const ids = shell.doShellScript("/usr/bin/pgrep -f -- '--user-data-dir=" + root + "'");
+  const id = ids.split("\\r").map(Number).find((id) => {
+    const app = running(id);
+    return !app.isNil() && Number(app.activationPolicy) === 0;
+  });
+  if (!running(id).isHidden) return "visible before";
+  running(id).unhide;
+  for (let quiet = 0; quiet < 300; quiet = running(id).isHidden ? quiet + 1 : 0) delay(0.001);
+  return "hidden again";
+}`;
+
 it("saves the local viewer profile but not its public network access", async () => {
   const executablePath = process.env.EXECUTOR_BROWSE_BIN;
   if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN to the signed Browse executable");
@@ -133,12 +187,43 @@ it("saves the local viewer profile but not its public network access", async () 
   const open = (url: string) => pool.invoke(grant, "browser_open_tab", { ...scope, url });
   try {
     const size = { width: 970, height: 632 };
-    const view = await pool.view(grant, "owner", "open", size);
+    const screen = { width: 1728, height: 1117 };
+    const view = await pool.view(grant, "owner", "open", { ...size, screen });
     if (!("session" in view) || !view.session) throw new Error("Missing session");
     const session = view.session;
     await expect(open("https://example.com/")).rejects.toThrow("Denied");
     const viewer = await page.mock.results[0]!.value;
+    expect(
+      await viewer.evaluate(() => [innerWidth, window.screen.width, window.screen.height]),
+    ).toEqual([size.width, screen.width, screen.height]);
+    expect(
+      await viewer.evaluate(() => [window.screenX, window.screenY, "ModelContext" in window]),
+    ).toEqual([0, 0, false]);
+    await pool.view(grant, "owner", "frame", { ...size, session });
+    await viewer.evaluate(() =>
+      addEventListener("mousedown", (event) => {
+        const left = event.screenX - event.clientX - window.screenX;
+        const top = event.screenY - event.clientY - window.screenY;
+        document.title = [left + innerWidth - outerWidth, top + innerHeight - outerHeight].join();
+      }),
+    );
+    await pool.view(grant, "owner", "input", {
+      session,
+      events: [{ type: "click", x: 200, y: 150 }],
+    });
+    expect(await viewer.title()).toBe("0,0");
+    if (process.platform === "darwin")
+      expect(
+        (
+          await promisify(execFile)(
+            "/usr/bin/osascript",
+            ["-l", "JavaScript", "-e", showWindow, profileRoot],
+            { timeout: 10_000 },
+          )
+        ).stdout.trim(),
+      ).toBe("hidden again");
     await viewer.evaluate(() => localStorage.setItem("profile-marker", "saved"));
+    await expectBrowserDetails(viewer);
     await viewer.goto("https://example.org/");
     expect(await pool.view(grant, "owner", "frame", { ...size, session })).toMatchObject({
       url: "https://example.org",
@@ -150,6 +235,7 @@ it("saves the local viewer profile but not its public network access", async () 
     const tab = await open("https://example.com/");
     const agent = await page.mock.results[1]!.value;
     expect(await agent.evaluate(() => localStorage.getItem("profile-marker"))).toBe("saved");
+    await expectBrowserDetails(agent);
     expect(
       await agent.evaluate(() =>
         fetch("https://example.org/", { mode: "no-cors" }).then(
@@ -160,6 +246,306 @@ it("saves the local viewer profile but not its public network access", async () 
     ).toBe(false);
     await pool.invoke(grant, "browser_close_tab", { ...scope, tabId: tab.tabId });
   } finally {
+    await pool.close();
+    await rm(profileRoot, { recursive: true, force: true });
+  }
+});
+
+it("runs page features in agent tabs without letting them past the allowed hosts", async () => {
+  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
+  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN to the signed Browse executable");
+  const profileRoot = await mkdtemp(join(tmpdir(), "executor-features-"));
+  const runtime = createRuntime({ executablePath, profileRoot, maxContexts: 1 });
+  const store = snapshots(join(profileRoot, "state"), randomBytes(32).toString("hex"));
+  const listener = createSocket("udp4");
+  let escaped = 0;
+  listener.on("message", () => escaped++);
+  listener.bind(0);
+  await once(listener, "listening");
+  const address = Object.values(networkInterfaces())
+    .flat()
+    .find((item) => item?.family === "IPv4" && !item.internal)?.address;
+  if (!address) throw new Error("Missing network interface");
+  try {
+    const context = await runtime.open("features", ["https://example.com"], store);
+    await context.route("https://example.com/worker.js", (route) =>
+      route.fulfill({
+        contentType: "text/javascript",
+        body: `addEventListener("install", () => skipWaiting());
+          addEventListener("activate", (event) => event.waitUntil(clients.claim()));
+          addEventListener("fetch", (event) => {
+            const { pathname } = new URL(event.request.url);
+            if (pathname === "/from-worker") event.respondWith(new Response("worker"));
+            if (pathname === "/through-worker")
+              event.respondWith(
+                fetch("https://example.org/", { mode: "no-cors" }).then(
+                  () => new Response("reached"),
+                  () => new Response("refused"),
+                ),
+              );
+          });`,
+      }),
+    );
+    const page = await runtime.page("features");
+    await page.goto("https://example.com/");
+    const seen = await page.evaluate(async () => {
+      const shared = new SharedWorker(
+        URL.createObjectURL(
+          new Blob([
+            `onconnect = async ({ ports: [port] }) => {
+              const reach = (url) => fetch(url, { mode: "no-cors" }).then(() => "reached", () => "refused");
+              port.postMessage({
+                allowed: await reach("https://example.com/"),
+                other: await reach("https://example.org/"),
+                agent: navigator.userAgent,
+              });
+            };`,
+          ]),
+        ),
+      );
+      const sharedWorker = await new Promise((resolve) => {
+        shared.port.onmessage = ({ data }) => resolve(data);
+      });
+      await navigator.serviceWorker.register("/worker.js");
+      await navigator.serviceWorker.ready;
+      if (!navigator.serviceWorker.controller)
+        await new Promise((resolve) =>
+          navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true }),
+        );
+      const text = (path: string) => fetch(path).then((response) => response.text());
+      return {
+        sharedWorker,
+        serviceWorker: [await text("/from-worker"), await text("/through-worker")],
+      };
+    });
+    expect(seen).toEqual({
+      sharedWorker: {
+        allowed: "reached",
+        other: "refused",
+        agent: expect.not.stringContaining("Headless"),
+      },
+      serviceWorker: ["worker", "refused"],
+    });
+
+    const connecting = page.evaluate(
+      async (target) => {
+        const connection = new RTCPeerConnection({
+          iceServers: [
+            { urls: "stun:" + target },
+            { urls: "turn:" + target + "?transport=udp", username: "user", credential: "secret" },
+          ],
+        });
+        connection.createDataChannel("data");
+        const gathered = new Promise<void>((resolve) => {
+          connection.onicegatheringstatechange = () => {
+            if (connection.iceGatheringState === "complete") resolve();
+          };
+        });
+        await connection.setLocalDescription(await connection.createOffer());
+        const transport = new WebTransport("https://" + target + "/");
+        const refused = await transport.ready.then(
+          () => false,
+          () => true,
+        );
+        transport.closed.catch(() => undefined);
+        await gathered;
+        return { refused, candidates: connection.localDescription?.sdp.includes("a=candidate") };
+      },
+      address + ":" + listener.address().port,
+    );
+    connecting.catch(() => undefined);
+    await Promise.race([connecting, once(listener, "message")]);
+    expect(escaped).toBe(0);
+    expect(await connecting).toEqual({ refused: true, candidates: false });
+
+    const opens = async (url: string) => {
+      const opened = page.waitForEvent("popup");
+      await page.evaluate((target) => void window.open(target), url);
+      return opened;
+    };
+    const popup = await opens("https://example.com/?popup");
+    await popup.waitForURL("https://example.com/?popup");
+    expect(await popup.evaluate(() => !!window.opener)).toBe(true);
+    const outside = await opens("https://example.org/");
+    if (!outside.isClosed()) await outside.waitForEvent("close");
+    expect(popup.isClosed()).toBe(false);
+    await runtime.release("features", false);
+    expect(popup.isClosed()).toBe(true);
+  } finally {
+    listener.close();
+    await runtime.close();
+    await rm(profileRoot, { recursive: true, force: true });
+  }
+});
+
+it("passes mouse movement and held buttons and keys to the page", async () => {
+  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
+  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN to the signed Browse executable");
+  const profileRoot = await mkdtemp(join(tmpdir(), "executor-input-"));
+  const runtime = createRuntime({ executablePath, profileRoot, maxContexts: 1 });
+  const store = snapshots(join(profileRoot, "state"), randomBytes(32).toString("hex"));
+  try {
+    await runtime.open("input", ["https://example.com"], store);
+    const page = await runtime.page("input");
+    await page.goto("https://example.com/");
+    await page.evaluate(() => {
+      document.body.innerHTML =
+        '<style>p:hover{color:red}</style><p style="position:fixed;inset:0;margin:0">word</p><input>';
+      const seen: string[] = [];
+      Reflect.set(window, "seen", seen);
+      for (const type of ["mousemove", "mousedown", "mouseup", "dblclick"])
+        addEventListener(type, (event) => {
+          if (event instanceof MouseEvent) seen.push(`${type} ${event.clientX} ${event.buttons}`);
+        });
+      for (const type of ["keydown", "keyup"])
+        addEventListener(type, (event) => {
+          if (event instanceof KeyboardEvent)
+            seen.push(`${type} ${event.key} ${event.shiftKey} ${event.repeat}`);
+        });
+    });
+    const seen = () =>
+      page.evaluate(() => {
+        const events: string[] = Reflect.get(window, "seen");
+        return events.splice(0);
+      });
+    const viewer = interactive(page);
+    await viewer.input({ type: "move", x: 20, y: 10 });
+    expect(await page.locator("p").evaluate((item) => getComputedStyle(item).color)).toBe(
+      "rgb(255, 0, 0)",
+    );
+    await viewer.input({ type: "press", x: 20, y: 10, clicks: 1 });
+    expect(await seen()).toEqual(["mousemove 20 0", "mousedown 20 1"]);
+    await viewer.input({ type: "release", x: 20, y: 10, clicks: 1 });
+    await viewer.input({ type: "press", x: 20, y: 10, clicks: 2 });
+    await viewer.input({ type: "release", x: 20, y: 10, clicks: 2 });
+    expect(await seen()).toContain("dblclick 20 0");
+    expect(await page.evaluate(() => String(getSelection()))).toBe("word");
+
+    await page.locator("input").focus();
+    for (const key of ["Shift", "A", "A"]) await viewer.input({ type: "key-down", key });
+    expect(await seen()).toEqual([
+      "keydown Shift true false",
+      "keydown A true false",
+      "keydown A true true",
+    ]);
+    await viewer.input({ type: "press", x: 20, y: 10, clicks: 1 });
+    await seen();
+    await viewer.close();
+    expect(await seen()).toEqual([
+      "keyup Shift false false",
+      "keyup A false false",
+      "mouseup 20 0",
+    ]);
+    expect(await page.locator("input").inputValue()).toBe("AA");
+  } finally {
+    await runtime.close();
+    await rm(profileRoot, { recursive: true, force: true });
+  }
+});
+
+it("shows a sign-in popup in the viewer and returns to the page behind it", async () => {
+  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
+  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN to the signed Browse executable");
+  const profileRoot = await mkdtemp(join(tmpdir(), "executor-popup-"));
+  const tenant = { organization: "local", snapshotKey: randomBytes(32).toString("hex") };
+  const grant = declaredGrant(tenant, "app_popup", "https://example.com/");
+  const options = {
+    organization: tenant.organization,
+    executablePath,
+    profileRoot,
+    maxContexts: 1,
+    tabMs: 30000,
+    publicViewer: true,
+  };
+  const runtime = createRuntime(options);
+  const page = vi.spyOn(runtime, "page");
+  const pool = sessions(
+    runtime,
+    snapshots(join(profileRoot, "state"), tenant.snapshotKey),
+    options,
+  );
+  const secret = randomBytes(32).toString("hex");
+  const server = browserEndpoint(
+    secret,
+    () => ({ tenant, pool, hostOrganization: tenant.organization }),
+    () => pool.close(),
+  );
+  try {
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("Missing listener");
+    let session: string | undefined;
+    const post = async (action: string, args: object = {}) => {
+      const response = await fetch("http://127.0.0.1:" + address.port + "/viewer", {
+        method: "POST",
+        headers: {
+          "x-executor-browser-secret": secret,
+          "x-executor-organization": tenant.organization,
+          "x-executor-app-id": grant.app,
+          "x-executor-browser-site": grant.url,
+          "x-executor-browser-profile": "acc_popup",
+          "x-executor-viewer-owner": "1".repeat(64),
+          "x-executor-viewer-action": action,
+        },
+        body: JSON.stringify({ width: 800, height: 600, session, ...args }),
+      });
+      expect(response.status).toBe(200);
+      return response;
+    };
+    const input = (event: object) => post("input", { events: [event] });
+    const shown = async () => {
+      const { url, popup } = await (await post("frame")).json();
+      return { url, popup };
+    };
+    const switches = async (change: () => Promise<unknown>) => {
+      const stream = await post("stream", { rtc: false });
+      const ended = stream.text();
+      await change();
+      expect((await ended).trimEnd().split("\n").at(-1)).toBe('{"switched":true}');
+      return shown();
+    };
+    const click = () => input({ type: "click", x: 200, y: 200 });
+    const behind = { url: "https://example.com", popup: false };
+    const front = { url: "https://example.org", popup: true };
+
+    ({ session } = await (await post("open")).json());
+    const main: Page = await page.mock.results[0]!.value;
+    const context = main.context();
+    const sent = context.waitForEvent("request", {
+      predicate: (request) => request.url().startsWith("https://example.org/"),
+    });
+    await main.locator("body").evaluate((body) => {
+      const button = body.appendChild(document.createElement("button"));
+      button.style.cssText = "position:fixed;inset:0";
+      button.onclick = () => {
+        window.addEventListener("message", ({ data }) => (document.title = data));
+        window.open("https://example.org/", "login", "popup,width=400,height=500");
+      };
+    });
+    expect(await shown()).toEqual(behind);
+    expect(await switches(click)).toEqual(front);
+    expect(await (await sent).headerValue("user-agent")).not.toContain("Headless");
+    const popup = context.pages().find((item) => item.url().startsWith("https://example.org/"));
+    if (!popup) throw new Error("Missing popup");
+    const signedIn = () =>
+      popup.evaluate(() => {
+        window.opener.postMessage("signed in", "https://example.com");
+        window.close();
+      });
+    expect(await switches(signedIn)).toEqual(behind);
+    expect(await main.title()).toBe("signed in");
+
+    expect(await switches(click)).toEqual(front);
+    expect(await switches(() => input({ type: "close-popup" }))).toEqual(behind);
+    await input({ type: "close-popup" });
+    expect(await shown()).toEqual(behind);
+
+    expect(await switches(click)).toEqual(front);
+    expect(await (await post("close")).json()).toMatchObject({ saved: true });
+  } finally {
+    server.close();
+    server.closeAllConnections();
     await pool.close();
     await rm(profileRoot, { recursive: true, force: true });
   }

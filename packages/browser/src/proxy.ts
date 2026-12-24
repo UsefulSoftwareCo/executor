@@ -15,7 +15,9 @@ export const publicAddresses = async (
   host: string,
   intercepted = process.env.BROWSER_CLOUDFLARE_EGRESS === "1",
 ) => {
-  const addresses = await lookup(host, { all: true, family: 4 });
+  const found = await lookup(host, { all: true, family: intercepted ? 4 : 0 });
+  // external: IPv6-only networks can answer with translated addresses next to usable ones.
+  const addresses = found.filter((row) => row.family === 4 || publicAddress(row.address));
   const [first] = addresses;
   if (!first || (!intercepted && !addresses.every((row) => publicAddress(row.address))))
     throw new Error("Private address");
@@ -52,9 +54,15 @@ export const startProxy = async (origins: OriginPolicy) => {
     tunnels.set(socket, "https://" + host);
     socket.once("close", () => tunnels.delete(socket));
     void publicAddresses(host, allowed === publicSignIn ? false : undefined)
-      .then(({ first }) => {
+      .then(({ addresses }) => {
         if (socket.destroyed) return;
-        const peer = connect({ host: first.address, port: 443, family: 4 });
+        const peer = connect({
+          host,
+          port: 443,
+          autoSelectFamily: true,
+          // external: DNS answers can change between lookups, so only the checked addresses are used.
+          lookup: (_host, _options, found) => found(null, addresses),
+        });
         track(peer);
         peer.setTimeout(60000, () => peer.destroy());
         socket.once("close", () => peer.destroy());

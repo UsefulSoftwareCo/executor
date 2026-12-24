@@ -7,6 +7,8 @@ interface ViewSize {
 interface Playback {
   origin?: (origin: string) => void;
   blocked?: (origin: string) => void;
+  popup?: (open: boolean) => void;
+  switched?: () => void;
   sound: HTMLAudioElement;
   surface?: HTMLCanvasElement | null;
   displayed?: (width: number, height: number) => void;
@@ -25,6 +27,8 @@ export function browserStream({
   signal,
   origin,
   blocked,
+  popup,
+  switched,
   image,
   surface,
   displayed,
@@ -144,6 +148,8 @@ export function browserStream({
     if ("origin" in value && typeof value.origin === "string") origin?.(value.origin);
     if ("blockedOrigin" in value && typeof value.blockedOrigin === "string")
       blocked?.(value.blockedOrigin);
+    if ("popup" in value && typeof value.popup === "boolean") popup?.(value.popup);
+    if ("switched" in value) switched?.();
     if (
       "width" in value &&
       "height" in value &&
@@ -242,7 +248,13 @@ export function browserStream({
 }
 
 export type BrowserInput =
-  | { readonly type: "click"; readonly x: number; readonly y: number }
+  | { readonly type: "click" | "move"; readonly x: number; readonly y: number }
+  | {
+      readonly type: "press" | "release";
+      readonly x: number;
+      readonly y: number;
+      readonly clicks: number;
+    }
   | {
       readonly type: "scroll";
       readonly x: number;
@@ -250,12 +262,16 @@ export type BrowserInput =
       readonly deltaX: number;
       readonly deltaY: number;
     }
-  | { readonly type: "key"; readonly key: string }
-  | { readonly type: "text"; readonly text: string };
+  | { readonly type: "key" | "key-down" | "key-up"; readonly key: string }
+  | { readonly type: "text"; readonly text: string }
+  | { readonly type: "close-popup" };
+
+const maxWaiting = 32;
 
 export function viewerInputs(
   send: (event: BrowserInput) => boolean,
   post: (events: readonly BrowserInput[]) => Promise<void>,
+  hover: () => boolean = () => false,
 ) {
   const pending: BrowserInput[] = [];
   let sending = false;
@@ -264,7 +280,9 @@ export function viewerInputs(
     try {
       while (pending[0]) {
         if (send(pending[0])) pending.shift();
-        else await post(pending.splice(0, 32));
+        // external: Without a peer connection every request costs a round trip, so movement waits for the next press.
+        else if (!hover() && pending.every(({ type }) => type === "move")) return;
+        else await post(pending.splice(0, maxWaiting));
       }
     } finally {
       sending = false;
@@ -272,6 +290,10 @@ export function viewerInputs(
   };
   return (event: BrowserInput) => {
     const previous = pending.at(-1);
+    if (event.type === "move" && pending.length >= maxWaiting - 1) {
+      const oldest = pending.findIndex(({ type }) => type === "move");
+      if (oldest >= 0) pending.splice(oldest, 1);
+    }
     if (
       event.type === "scroll" &&
       previous?.type === "scroll" &&

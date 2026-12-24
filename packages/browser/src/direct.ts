@@ -4,6 +4,7 @@ import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import { Schema } from "effect";
 import { allowed, sameSite, type Grant } from "./policy.ts";
 import { publicAddresses } from "./proxy.ts";
+import { userAgent } from "./user-agent.ts";
 import {
   changedCookies,
   cookieHeader,
@@ -35,10 +36,6 @@ interface Session {
   cookies: Cookies;
   browserMajor?: number | undefined;
 }
-
-const agent = (major: number | undefined) =>
-  `Mozilla/5.0 (${process.platform === "darwin" ? "Macintosh; Intel Mac OS X 10_15_7" : "X11; Linux x86_64"}) AppleWebKit/537.36 (KHTML, like Gecko)` +
-  (major ? ` Chrome/${major}.0.0.0 Safari/537.36` : "");
 
 const publicLookup: RequestOptions["lookup"] = (host, options, callback) => {
   void publicAddresses(host).then(
@@ -99,7 +96,7 @@ export const directRequest = async (
   const headers: Record<string, string> = {
     accept: "*/*",
     "accept-language": "en-US,en;q=0.9",
-    "user-agent": agent(session.browserMajor),
+    "user-agent": userAgent(session.browserMajor),
     ...input.headers,
     "accept-encoding": "gzip, deflate, br",
   };

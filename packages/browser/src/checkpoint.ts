@@ -3,7 +3,8 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { Schema } from "effect";
-import type { Page } from "playwright";
+import type { CDPSession, Page } from "playwright";
+import { bypassServiceWorkers } from "./http-cache.ts";
 import type { PartitionDriver } from "./partitions.ts";
 import { wildcardOrigin } from "./policy.ts";
 import { captureFiles, type State } from "./state.ts";
@@ -13,13 +14,14 @@ const Bucket = Schema.Struct({
   identifier: Schema.String,
   populated: Schema.Boolean,
 });
-const offline = async (page: Page, origin: string) => {
+const offline = async (page: Page, session: CDPSession, origin: string) => {
   const url = origin + "/.executor-local-" + randomUUID();
   await page.route(/.*/, (route) =>
     route.request().url() === url
       ? route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Storage</title>" })
       : route.abort(),
   );
+  await bypassServiceWorkers(session);
   const response = await page.goto(url, { timeout: 5000 });
   if (!response?.ok() || page.url() !== url) throw new Error("Unexpected storage origin");
 };
@@ -32,7 +34,7 @@ export const hydrate = async (
   for (const { origin, localStorage: items } of origins) {
     const page = await driver.page(contextId);
     try {
-      await offline(page, origin);
+      await offline(page, await page.context().newCDPSession(page), origin);
       await page.evaluate((entries) => {
         for (const { name, value } of entries) localStorage.setItem(name, value);
       }, items);
@@ -55,12 +57,12 @@ export const checkpoint = async (
     for (const origin of sites.filter((site) => !wildcardOrigin(site))) {
       const page = await driver.page(contextId);
       try {
-        await offline(page, origin);
+        const session = await page.context().newCDPSession(page);
+        await offline(page, session, origin);
         const localStorage = await page.evaluate(() =>
           Object.entries(window.localStorage).map(([name, value]) => ({ name, value })),
         );
         if (localStorage.length) origins.push({ origin, localStorage });
-        const session = await page.context().newCDPSession(page);
         // external: The managed Browse build adds this asynchronous Storage command.
         const send = session.send.bind(session) as (
           method: string,

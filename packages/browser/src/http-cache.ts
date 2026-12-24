@@ -1,4 +1,4 @@
-import type { Page } from "playwright";
+import type { CDPSession, Page } from "playwright";
 
 const field = (value: unknown, name: string): unknown =>
   typeof value === "object" && value !== null ? Reflect.get(value, name) : undefined;
@@ -31,4 +31,10 @@ export const keepHttpCache = async (page: Page): Promise<boolean> => {
     current.map((session) => session.send("Network.setCacheDisabled", { cacheDisabled: false })),
   );
   return current.length > 0;
+};
+
+// external: A service worker can answer requests out of sight of routes and request events.
+export const bypassServiceWorkers = async (session: CDPSession) => {
+  await session.send("Network.enable");
+  await session.send("Network.setBypassServiceWorker", { bypass: true });
 };

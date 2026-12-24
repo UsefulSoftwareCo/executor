@@ -47,6 +47,7 @@ const FAST_POLL_MS = 80;
 const IDLE_POLL_MS = 900;
 const MAX_FRAME_FAILURES = 5;
 const DRAG_SLOP_PX = 8;
+const REPEAT_CLICK_MS = 500;
 
 const NAMED_KEYS = new Set([
   "Enter",
@@ -172,15 +173,14 @@ const pressedKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     }
     return;
   }
-  if (!NAMED_KEYS.has(event.key)) return;
-  if (!event.shiftKey) return event.key;
-  if (
-    event.key === "Tab" ||
-    event.key.startsWith("Arrow") ||
-    event.key === "Home" ||
-    event.key === "End"
-  )
-    return "Shift+" + event.key;
+};
+
+const heldKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+  // external: Input methods report key code 229 while they compose, before isComposing becomes true.
+  if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  if (event.key === "Shift" || NAMED_KEYS.has(event.key) || /^[ -~]$/u.test(event.key))
+    return event.key;
 };
 
 export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }) {
@@ -195,6 +195,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
   const [origin, setOrigin] = useState<string | undefined>();
   const [publicViewer, setPublicViewer] = useState(false);
   const [blockedOrigin, setBlockedOrigin] = useState("");
+  const [popup, setPopup] = useState(false);
   const [caret, setCaret] = useState({ left: 0, top: 0 });
 
   const session = useRef<string | undefined>(undefined);
@@ -211,6 +212,8 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
     | { id: number; x: number; y: number; lastX: number; lastY: number; dragging: boolean }
     | undefined
   >(undefined);
+  const press = useRef({ x: 0, y: 0, clicks: 0, at: 0, down: false });
+  const keysDown = useRef(new Map<string, string>());
   const frameSize = useRef({ width: 0, height: 0 });
 
   const end = useCallback(
@@ -235,12 +238,18 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
     const run = async () => {
       let id: string;
       let openedOrigin: string;
+      let local = false;
       try {
         // external: an aborted fetch can still start a browser on the server; only its session id lets this page close it.
-        const opened = await post(base, profile, "open", viewport());
+        const opened = await post(base, profile, "open", {
+          ...viewport(),
+          screen: { width: window.screen.width, height: window.screen.height },
+          pixelRatio: window.devicePixelRatio,
+        });
         id = text(opened, "session");
         openedOrigin = text(opened, "origin");
-        if (!signal.aborted) setPublicViewer(record(opened).publicSignIn === true);
+        local = record(opened).publicSignIn === true;
+        if (!signal.aborted) setPublicViewer(local);
       } catch (error) {
         if (!signal.aborted)
           end(error instanceof Error ? error.message : "Could not start the browser.");
@@ -268,6 +277,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
               end(error instanceof Error ? error.message : "This browser session has ended.");
           }
         },
+        () => local,
       );
       const showOrigin = (value: string) => {
         if (signal.aborted || closed.current || session.current !== id) return;
@@ -329,6 +339,10 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
         const player = browserStream({
           origin: showOrigin,
           blocked: setBlockedOrigin,
+          popup: setPopup,
+          switched() {
+            resizing = true;
+          },
           sound: sound.current,
           surface: surface.current,
           displayed(width, height) {
@@ -424,6 +438,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
           showOrigin(text(next, "url"));
           const blocked = record(next).blockedOrigin;
           setBlockedOrigin(typeof blocked === "string" ? blocked : "");
+          setPopup(record(next).popup === true);
           const src = `data:image/jpeg;base64,${text(next, "image")}`;
           const width = count(next, "width");
           const height = count(next, "height");
@@ -518,7 +533,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
     const x = ((clientX - box.left) / box.width) * width;
     const y = ((clientY - box.top) / box.height) * height;
     if (x < 0 || y < 0 || x > width || y > height) return;
-    return { x: Math.min(width - 1, Math.round(x)), y: Math.min(height - 1, Math.round(y)) };
+    return { x: Math.min(width - 1, x), y: Math.min(height - 1, y) };
   };
 
   const focusKeyboard = (clientX?: number, clientY?: number) => {
@@ -546,6 +561,18 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
     playback.current?.enableSound();
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
+    if (event.pointerType === "mouse") {
+      const point = toPage(event.clientX, event.clientY);
+      if (point === undefined) return;
+      const last = press.current;
+      const repeated =
+        event.timeStamp - last.at < REPEAT_CLICK_MS &&
+        Math.hypot(point.x - last.x, point.y - last.y) < DRAG_SLOP_PX;
+      const clicks = repeated ? (last.clicks % 3) + 1 : 1;
+      press.current = { ...point, clicks, at: event.timeStamp, down: true };
+      send({ type: "press", ...point, clicks });
+      return;
+    }
     pointer.current = {
       id: event.pointerId,
       x: event.clientX,
@@ -557,32 +584,74 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
   };
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    const press = pointer.current;
-    if (press === undefined || press.id !== event.pointerId) return;
-    const moved = Math.hypot(event.clientX - press.x, event.clientY - press.y);
-    if (!press.dragging && moved < DRAG_SLOP_PX) return;
-    press.dragging = true;
-    if (event.pointerType !== "mouse")
-      queueScroll(press.x, press.y, press.lastX - event.clientX, press.lastY - event.clientY);
-    press.lastX = event.clientX;
-    press.lastY = event.clientY;
+    if (event.pointerType === "mouse") {
+      // external: Browsers merge the positions of one display frame into a single event.
+      const path = event.nativeEvent.getCoalescedEvents();
+      for (const { clientX, clientY } of path.length ? path : [event]) {
+        const point = toPage(clientX, clientY);
+        if (point !== undefined) send({ type: "move", ...point });
+      }
+      return;
+    }
+    const touch = pointer.current;
+    if (touch === undefined || touch.id !== event.pointerId) return;
+    const moved = Math.hypot(event.clientX - touch.x, event.clientY - touch.y);
+    if (!touch.dragging && moved < DRAG_SLOP_PX) return;
+    touch.dragging = true;
+    queueScroll(touch.x, touch.y, touch.lastX - event.clientX, touch.lastY - event.clientY);
+    touch.lastX = event.clientX;
+    touch.lastY = event.clientY;
+  };
+
+  const releaseMouse = (event: PointerEvent<HTMLDivElement>) => {
+    const { x, y, clicks, down } = press.current;
+    if (!down) return;
+    press.current.down = false;
+    send({ type: "release", ...(toPage(event.clientX, event.clientY) ?? { x, y }), clicks });
   };
 
   const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
-    const press = pointer.current;
+    if (event.pointerType === "mouse") {
+      if (event.button !== 0 || !press.current.down) return;
+      releaseMouse(event);
+      focusKeyboard(event.clientX, event.clientY);
+      return;
+    }
+    const touch = pointer.current;
     pointer.current = undefined;
-    if (press === undefined || press.id !== event.pointerId || press.dragging) return;
+    if (touch === undefined || touch.id !== event.pointerId || touch.dragging) return;
     const point = toPage(event.clientX, event.clientY);
     if (point !== undefined) send({ type: "click", ...point });
     focusKeyboard(event.clientX, event.clientY);
   };
 
+  const releaseKeys = () => {
+    for (const key of keysDown.current.values()) send({ type: "key-up", key });
+    keysDown.current.clear();
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     playback.current?.enableSound();
+    const held = heldKey(event);
+    if (held !== undefined) {
+      event.preventDefault();
+      keysDown.current.set(event.code, held);
+      send({ type: "key-down", key: held });
+      return;
+    }
+    // external: macOS reports no release for keys that are down together with Command.
+    if (event.metaKey || event.ctrlKey) releaseKeys();
     const key = pressedKey(event);
     if (key === undefined) return;
     event.preventDefault();
     send({ type: "key", key });
+  };
+
+  const onKeyUp = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    const key = keysDown.current.get(event.code);
+    if (key === undefined) return;
+    keysDown.current.delete(event.code);
+    send({ type: "key-up", key });
   };
 
   const onInput = (event: FormEvent<HTMLTextAreaElement>) => {
@@ -625,7 +694,10 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
-            onPointerCancel={() => (pointer.current = undefined)}
+            onPointerCancel={(event) => {
+              pointer.current = undefined;
+              releaseMouse(event);
+            }}
             onWheel={onWheel}
             onContextMenu={(event) => event.preventDefault()}
           >
@@ -666,6 +738,8 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
           className="pointer-events-none absolute h-6 w-px resize-none border-0 bg-transparent p-0 text-transparent caret-transparent opacity-0 outline-none"
           style={{ left: caret.left, top: caret.top }}
           onKeyDown={onKeyDown}
+          onKeyUp={onKeyUp}
+          onBlur={releaseKeys}
           onInput={onInput}
           onCompositionEnd={onCompositionEnd}
           onPaste={onPaste}
@@ -693,6 +767,19 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
               Dismiss
             </button>
           </aside>
+        )}
+        {live && popup && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="absolute right-4 bottom-4 z-40 bg-background shadow-lg"
+            onClick={() => {
+              send({ type: "close-popup" });
+              focusKeyboard();
+            }}
+          >
+            Close popup
+          </Button>
         )}
         {live && phase.lagging && (
           <p

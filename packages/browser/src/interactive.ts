@@ -3,7 +3,7 @@ import { Schema } from "effect";
 import type { CDPSession, Page } from "playwright";
 import { bounded } from "./live-profiles.ts";
 import { pageKeys } from "./primitives.ts";
-import { blockedNavigation } from "./runtime.ts";
+import { blockedNavigation, hasWindow } from "./runtime.ts";
 
 // external: H.264 level 5.1 supports 4K, but a 3840 × 2880 frame exceeds its macroblock budget.
 const maxScale = (width: number, height: number) =>
@@ -26,9 +26,20 @@ export const viewport = (w: unknown, h: unknown, video = false) => {
     height: Math.max(180, round(h * scale)),
   };
 };
+const density = (pixelRatio: unknown, width: number, height: number) =>
+  typeof pixelRatio === "number" && Number.isFinite(pixelRatio)
+    ? Math.max(1, Math.min(2, pixelRatio, maxScale(width, height)))
+    : 1;
+const Pixels = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 16384 }));
+const Display = Schema.Struct({ width: Pixels, height: Pixels });
+const isDisplay = Schema.is(Display);
 const quality = 80;
 const trustMs = 1000;
 const settleMs = 100;
+// external: The size Browse's own window adds around a page.
+const frame = { width: 220, height: 40 };
+const maxImage = 2 * 1024 * 1024;
+export const maxInputs = 64;
 
 const below = (limit: number) =>
   Schema.Finite.check(Schema.makeFilter((value) => value >= 0 && value < limit));
@@ -57,18 +68,52 @@ const Scroll = Schema.Struct({
   deltaY: Delta,
 });
 export const isScroll = Schema.is(Scroll);
+const Move = Schema.Struct({ type: Schema.Literal("move"), x: X, y: Y });
+export const isMove = Schema.is(Move);
+const HeldKey = Schema.Union([
+  Schema.Literals([
+    "Shift",
+    "Enter",
+    "Tab",
+    "Escape",
+    "Backspace",
+    "Delete",
+    "ArrowUp",
+    "ArrowDown",
+    "ArrowLeft",
+    "ArrowRight",
+    "Home",
+    "End",
+    "PageUp",
+    "PageDown",
+  ]),
+  Schema.String.check(Schema.isPattern(/^[ -~]$/u)),
+]);
 const Input = Schema.Union([
   Schema.Struct({ type: Schema.Literal("click"), x: X, y: Y }),
+  Move,
+  Schema.Struct({
+    type: Schema.Literals(["press", "release"]),
+    x: X,
+    y: Y,
+    clicks: Schema.Literals([1, 2, 3]),
+  }),
+  Schema.Struct({ type: Schema.Literals(["key-down", "key-up"]), key: HeldKey }),
   Scroll,
   Schema.Struct({ type: Schema.Literal("key"), key: Key }),
   Schema.Struct({ type: Schema.Literal("text"), text: Text }),
 ]);
 const valid = Schema.is(Input);
 
-export const interactive = (page: Page, initial = viewport(undefined, undefined)) => {
+export const interactive = (
+  page: Page,
+  initial = viewport(undefined, undefined),
+  { display, pixelRatio }: { display?: unknown; pixelRatio?: unknown } = {},
+) => {
+  const window = hasWindow(page);
   let { width, height } = initial;
   let session: CDPSession | undefined;
-  let scale = 1;
+  let scale = density(pixelRatio, width, height);
   let subscriber: ((image: string) => void) | undefined;
   let lastCast: string | undefined;
   let latest: string | undefined;
@@ -81,6 +126,11 @@ export const interactive = (page: Page, initial = viewport(undefined, undefined)
   let tail: Promise<unknown> = Promise.resolve();
   let queued = 0;
   let closed = false;
+  let pressed = false;
+  let changed = false;
+  let drawing = false;
+  let pointer: { x: number; y: number } | undefined;
+  const keysDown = new Set<string>();
 
   const drop = async () => {
     const live = session;
@@ -102,11 +152,37 @@ export const interactive = (page: Page, initial = viewport(undefined, undefined)
     }
   };
 
+  // external: Playwright otherwise reports a screen of exactly the page's size.
+  const metrics = (deviceScaleFactor: number, size = { width, height }) => ({
+    ...size,
+    deviceScaleFactor,
+    mobile: false,
+    ...(isDisplay(display) && {
+      screenWidth: Math.max(size.width, display.width),
+      screenHeight: Math.max(size.height, display.height),
+    }),
+  });
+
+  const resize = async (cdp: CDPSession, ratio: number, size = { width, height }) => {
+    if (window) {
+      const { windowId } = await cdp.send("Browser.getWindowForTarget");
+      const bounds = {
+        left: 0,
+        top: 0,
+        width: size.width + frame.width,
+        height: size.height + frame.height,
+      };
+      await cdp.send("Browser.setWindowBounds", { windowId, bounds });
+    }
+    await cdp.send("Emulation.setDeviceMetricsOverride", metrics(ratio, size));
+  };
+
   const start = async () => {
     await page.setViewportSize({ width, height });
     try {
       const cdp = await page.context().newCDPSession(page);
       session = cdp;
+      await resize(cdp, scale);
       cdp.once("close", () => {
         if (session === cdp) void drop();
       });
@@ -118,6 +194,12 @@ export const interactive = (page: Page, initial = viewport(undefined, undefined)
           return;
         }
         lastCast = data;
+        // external: Screencast frames have one pixel per CSS pixel, so on a sharper screen they only report a change.
+        if (window && scale > 1 && subscriber && !waiter) {
+          ack([sessionId]);
+          void redraw().catch(() => undefined);
+          return;
+        }
         seq++;
         latest = data;
         stamp = Date.now();
@@ -172,22 +254,53 @@ export const interactive = (page: Page, initial = viewport(undefined, undefined)
       };
     });
 
+  const picture = async (cdp: CDPSession, sharp: boolean): Promise<string> => {
+    const { data } = await bounded(
+      cdp.send("Page.captureScreenshot", {
+        format: "jpeg",
+        quality,
+        fromSurface: true,
+        ...(scale > 1 && !sharp && { clip: { x: 0, y: 0, width, height, scale: 1 / scale } }),
+      }),
+      4000,
+    );
+    return sharp && data.length > maxImage ? picture(cdp, false) : data;
+  };
+
   const shot = async () => {
     const at = seq;
-    const buffer = await page.screenshot({
-      type: "jpeg",
-      quality,
-      scale: "css",
-      caret: "initial",
-      timeout: 4000,
-    });
+    // external: A Playwright screenshot puts back its own screen size and window position.
+    const image = session
+      ? await picture(session, window)
+      : (
+          await page.screenshot({
+            type: "jpeg",
+            quality,
+            scale: "css",
+            caret: "initial",
+            timeout: 4000,
+          })
+        ).toString("base64");
     if (at !== seq && latest) return latest;
-    const image = buffer.toString("base64");
     if (session && at === seq) {
       latest = image;
       stamp = Date.now();
     }
     return image;
+  };
+
+  const redraw = async () => {
+    changed = true;
+    if (drawing) return;
+    drawing = true;
+    try {
+      while (changed && !closed) {
+        changed = false;
+        subscriber?.(await shot());
+      }
+    } finally {
+      drawing = false;
+    }
   };
 
   const grab = async () => {
@@ -206,10 +319,33 @@ export const interactive = (page: Page, initial = viewport(undefined, undefined)
     return shot();
   };
 
+  const point = ({ x, y }: { x: number; y: number }) => {
+    pointer = { x, y };
+    return page.mouse.move(x, y);
+  };
+
   const act = async (event: typeof Input.Type) => {
     await ready;
     if (closed) throw new Error("Interactive tab closed");
-    if (event.type === "click") return page.mouse.click(event.x, event.y);
+    if (event.type === "click") {
+      pointer = event;
+      return page.mouse.click(event.x, event.y);
+    }
+    if (event.type === "move") return point(event);
+    if ("clicks" in event) {
+      if (pointer?.x !== event.x || pointer.y !== event.y) await point(event);
+      pressed = event.type === "press";
+      return page.mouse[pressed ? "down" : "up"]({ clickCount: event.clicks });
+    }
+    if (event.type === "key-down") {
+      keysDown.add(event.key);
+      return page.keyboard.down(event.key);
+    }
+    if (event.type === "key-up") {
+      keysDown.delete(event.key);
+      return page.keyboard.up(event.key);
+    }
+    if (event.type === "text") return page.keyboard.type(event.text);
     if (event.type === "scroll") {
       if (session)
         return session.send("Input.dispatchMouseEvent", {
@@ -219,7 +355,7 @@ export const interactive = (page: Page, initial = viewport(undefined, undefined)
           deltaX: event.deltaX,
           deltaY: event.deltaY,
         });
-      await page.mouse.move(event.x, event.y);
+      await point(event);
       return page.mouse.wheel(event.deltaX, event.deltaY);
     }
     if (event.type === "key") {
@@ -236,7 +372,6 @@ export const interactive = (page: Page, initial = viewport(undefined, undefined)
       }
       return page.keyboard.press(event.key);
     }
-    return page.keyboard.type(event.text);
   };
 
   const onClose = () => void close();
@@ -244,33 +379,37 @@ export const interactive = (page: Page, initial = viewport(undefined, undefined)
     page.off("close", onClose);
     closed = true;
     await drop();
+    // external: Playwright keeps a key or button down until it is released, even for the page's next viewer.
+    if (page.isClosed()) return;
+    const releases = [...keysDown].map((key) => page.keyboard.up(key));
+    if (pressed) releases.push(page.mouse.up());
+    await bounded(Promise.all(releases), 1000).catch(() => undefined);
   };
   page.once("close", onClose);
 
   return {
+    ready,
+    display,
+    get scale() {
+      return scale;
+    },
     get width() {
       return width;
     },
     get height() {
       return height;
     },
-    wheel(event: typeof Scroll.Type) {
-      if (closed || event.x >= width || event.y >= height || !session) return undefined;
+    relay(event: typeof Scroll.Type | typeof Move.Type) {
+      if (closed || event.x >= width || event.y >= height) return undefined;
+      if (event.type === "move" ? pressed : !session) return undefined;
       return bounded(act(event), 8000);
     },
     async density(pixelRatio: unknown, size = { width, height }) {
       await ready;
-      const ratio =
-        typeof pixelRatio === "number" && Number.isFinite(pixelRatio)
-          ? Math.max(1, Math.min(2, pixelRatio, maxScale(size.width, size.height)))
-          : 1;
+      const ratio = density(pixelRatio, size.width, size.height);
       if (session && (scale !== ratio || width !== size.width || height !== size.height)) {
         // external: CDP keeps input in CSS pixels while the compositor draws at display density.
-        await session.send("Emulation.setDeviceMetricsOverride", {
-          ...size,
-          deviceScaleFactor: ratio,
-          mobile: false,
-        });
+        await resize(session, ratio, size);
         width = size.width;
         height = size.height;
         scale = ratio;
@@ -324,7 +463,7 @@ export const interactive = (page: Page, initial = viewport(undefined, undefined)
     input: async (event: unknown): Promise<void> => {
       if (!valid(event) || ("x" in event && (event.x >= width || event.y >= height)))
         throw new Error("Invalid input");
-      if (closed || queued >= 32) throw new Error("Interactive tab unavailable");
+      if (closed || queued >= maxInputs) throw new Error("Interactive tab unavailable");
       queued++;
       const run = tail
         .then(() => bounded(act(event), 8000))
