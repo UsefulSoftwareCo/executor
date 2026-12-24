@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/tool-call-log-walk.ts b/apps/hosted/server/src/implementation/tool-call-log-walk.ts
+--- a/apps/hosted/server/src/implementation/tool-call-log-walk.ts
++++ b/apps/hosted/server/src/implementation/tool-call-log-walk.ts
+@@ -65,7 +65,7 @@
+ ) =>
+   sql`select c.id, ${exactTime(sql)} as at from hosted_tool_calls c
+     where ${callMatching(sql, { scope: input.scope, now: input.now, match: input.match, after })}
+-      ${from === undefined ? sql`` : sql`and c.started_at >= ${from}::timestamptz`}
++      ${from === undefined ? sql`` : sql`and c.started_at > ${from}::timestamptz`}
+     order by c.started_at desc, c.id desc limit ${limit}`.pipe(
+     Effect.flatMap(Schema.decodeUnknownEffect(Found)),
+   );

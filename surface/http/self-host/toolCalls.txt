@@ -329,12 +329,13 @@ GET /api/organizations/:organization/tool-calls  200 application/json.items[].to
 GET /api/organizations/:organization/tool-calls  200 application/json.items[].version: string | null
 GET /api/organizations/:organization/tool-calls  200 application/json.items[]: closed object
 GET /api/organizations/:organization/tool-calls  200 application/json.next?: string (minLength 1) | null
+GET /api/organizations/:organization/tool-calls  200 application/json.searchedTo?: string | null
 GET /api/organizations/:organization/tool-calls  200 application/json.total: integer (minimum -9007199254740991, maximum 9007199254740991)
 GET /api/organizations/:organization/tool-calls  200 application/json.totalCapped: boolean
 GET /api/organizations/:organization/tool-calls  200 application/json: closed object
 GET /api/organizations/:organization/tool-calls  api middleware executor/RequestRejection
 GET /api/organizations/:organization/tool-calls  api middleware hosted/RequireOrganization
-GET /api/organizations/:organization/tool-calls  description: List the organization's logged tool calls, newest first. Owners and admins see every call; members see only their own. A search that is exactly a call reference returns that call alone. Each call has its start time (startedAt), running time (durationMs), status, app, tool and the agent or key that made it (source).
+GET /api/organizations/:organization/tool-calls  description: List the organization's logged tool calls, newest first. Owners and admins see every call; members see only their own. A search that is exactly a call reference returns that call alone. When searchedTo is present, the read stopped there to stay quick: every matching call from then until now is in this and earlier pages, and older ones may match too. Pass next as cursor to keep looking, even after a page with few or no items; the list is complete only once next is absent. Each call has its start time (startedAt), running time (durationMs), status, app, tool and the agent or key that made it (source).
 GET /api/organizations/:organization/tool-calls  endpoint toolCalls.list
 GET /api/organizations/:organization/tool-calls  error 400: RequestInvalid
 GET /api/organizations/:organization/tool-calls  error 401: Unauthorized

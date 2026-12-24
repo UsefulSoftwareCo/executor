@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a step left out the calls that started at the very moment it reached, the next step would begin after them, and a search followed to the end would be missing calls with nothing to show for it."
+}

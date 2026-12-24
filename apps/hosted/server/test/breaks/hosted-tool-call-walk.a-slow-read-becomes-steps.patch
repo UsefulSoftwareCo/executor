@@ -1,0 +1,11 @@
+diff --git a/apps/hosted/server/src/implementation/tool-call-log-walk.ts b/apps/hosted/server/src/implementation/tool-call-log-walk.ts
+--- a/apps/hosted/server/src/implementation/tool-call-log-walk.ts
++++ b/apps/hosted/server/src/implementation/tool-call-log-walk.ts
+@@ -83,7 +83,6 @@
+     .withTransaction(
+       stopAfter(sql, ms).pipe(
+         Effect.andThen(read),
+-        Effect.tap(() => stopAfter(sql, limits.statementMs)),
+       ),
+     )
+     .pipe(

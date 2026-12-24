@@ -47,6 +47,7 @@ export const behaviorIds = [
   "activity.tool-calls/filter",
   "activity.tool-calls/filter-local",
   "activity.tool-calls/find-by-reference",
+  "activity.tool-calls/keep-looking",
   "activity.tool-calls/list",
   "activity.tool-calls/load-more",
   "activity.tool-calls/statuses",

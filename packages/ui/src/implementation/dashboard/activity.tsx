@@ -374,6 +374,7 @@ const counted = (count: number, noun: string) =>
 const duration = (ms: number | null) =>
   ms === null ? "–" : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
 const exactMoment: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "long" };
+const searchedMoment: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
 
 const typingDelayMs = 250;
 
@@ -836,7 +837,9 @@ function Summary<E>({
       ? page.items.length === 0
         ? "No tool call has this reference"
         : "1 tool call with this reference"
-      : `${total} in the ${rangeLabel(range).toLowerCase()}`;
+      : page.searchedTo !== undefined
+        ? `Newest matches first, in the ${rangeLabel(range).toLowerCase()}`
+        : `${total} in the ${rangeLabel(range).toLowerCase()}`;
   const facets = facetsFor(search, source.filters, source.MemberMark, page.items);
   const ignored = reference && activeFilters(search).length > 0;
   return (
@@ -930,7 +933,7 @@ function CallList<E>({
           <Failure cause={result.cause} retry={retry} retrying={result.waiting} layout="compact" />
         </div>
       )}
-      {page.items.length === 0 ? (
+      {page.items.length === 0 && page.searchedTo === undefined ? (
         <NoCalls bindings={bindings} search={search} onChange={onChange} />
       ) : (
         <div className={waiting && current === undefined ? "opacity-60 transition-opacity" : ""}>
@@ -950,7 +953,8 @@ function CallList<E>({
               <Continuation
                 bindings={bindings}
                 search={search}
-                next={page.next}
+                page={page}
+                matched={page.items.length > 0}
                 cursors={cursors}
                 open={(cursor) => setMore({ key, cursors: [...cursors, cursor] })}
                 opened={opened}
@@ -992,7 +996,8 @@ function Rows({
 function Continuation<E>({
   bindings,
   search,
-  next,
+  page,
+  matched,
   cursors,
   open,
   opened,
@@ -1000,18 +1005,36 @@ function Continuation<E>({
 }: {
   readonly bindings: ActivityBindings<E>;
   readonly search: ToolCallSearch;
-  readonly next: Cursor | undefined;
+  readonly page: ToolCallPage;
+  readonly matched: boolean;
   readonly cursors: readonly Cursor[];
   readonly open: (cursor: Cursor) => void;
   readonly opened: Opened;
   readonly narrow: (next: Partial<ToolCallSearch>) => void;
 }) {
-  if (next === undefined) return null;
+  const { next, searchedTo } = page;
+  if (next === undefined)
+    return cursors.length > 0 && page.items.length === 0 ? (
+      <li role="status" className="px-3 py-4 text-center text-xs text-muted-foreground">
+        {matched ? "No older tool calls match." : "No tool calls match."}
+      </li>
+    ) : null;
   if (!cursors.includes(next))
-    return (
+    return searchedTo === undefined ? (
       <li className="flex justify-center py-4">
         <Button variant="outline" size="sm" onClick={() => open(next)}>
           Load more tool calls
+        </Button>
+      </li>
+    ) : (
+      <li className="flex flex-col items-center gap-3 px-3 py-4 text-center text-xs text-muted-foreground">
+        <span role="status">
+          {matched ? "Searched back to " : "No matches yet. Searched back to "}
+          <LocalTime value={searchedTo} options={searchedMoment} />
+          {matched ? ". Older tool calls may match too." : "."}
+        </span>
+        <Button variant="outline" size="sm" onClick={() => open(next)}>
+          Keep looking
         </Button>
       </li>
     );
@@ -1020,6 +1043,7 @@ function Continuation<E>({
       bindings={bindings}
       search={search}
       cursor={next}
+      matched={matched}
       cursors={cursors}
       open={open}
       opened={opened}
@@ -1032,11 +1056,13 @@ function NextPage<E>({
   bindings,
   search,
   cursor,
+  matched,
   ...rest
 }: {
   readonly bindings: ActivityBindings<E>;
   readonly search: ToolCallSearch;
   readonly cursor: Cursor;
+  readonly matched: boolean;
   readonly cursors: readonly Cursor[];
   readonly open: (cursor: Cursor) => void;
   readonly opened: Opened;
@@ -1062,7 +1088,13 @@ function NextPage<E>({
       <>
         <Rows people={bindings.people} page={page} opened={rest.opened} narrow={rest.narrow} />
         {failure}
-        <Continuation bindings={bindings} search={search} next={page.next} {...rest} />
+        <Continuation
+          bindings={bindings}
+          search={search}
+          page={page}
+          matched={matched || page.items.length > 0}
+          {...rest}
+        />
       </>
     );
   if (failure) return failure;

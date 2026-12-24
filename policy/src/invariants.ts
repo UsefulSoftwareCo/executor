@@ -3143,6 +3143,20 @@ export const invariants = {
       "Bearer checks and Executor's own minted keys look up rows that Better Auth's plugin wrote by this hash. A key made in the dashboard and used once proves one hash agrees; a key whose hash differs is refused as unknown, which a surface cannot tell from a revoked key, and no test can enumerate the keys people paste.",
     imports: ["../src/implementation/api-key-tokens.ts", "@better-auth/api-key"],
   },
+  "activity-steps-lose-nothing": {
+    file: "apps/hosted/server/test/tool-call-log-walk.test.ts",
+    rule: "Reading a list of tool calls in steps, following next until there is none, gives the same calls in the same order as one read of the whole range, for any search text and filters, including calls recorded under a name since changed and calls found by the reader's own account name; a page with fewer calls than asked for that is not the last says how far back it looked.",
+    whyNoSurface:
+      "A list is read in steps only when the whole range takes over a second and a half, which needs hundreds of thousands of calls; no surface stores that many. The test reads the real table with steps of a few calls.",
+    imports: ["../testing/tool-call-log-walk.ts"],
+  },
+  "activity-slow-read-becomes-steps": {
+    file: "apps/hosted/server/test/tool-call-log-walk.test.ts",
+    rule: "When reading the whole range passes its time limit, the list is read in steps in the same transaction instead of failing, and the statements after either way of reading run under the ordinary limit.",
+    whyNoSurface:
+      "Only a very large log makes the read slow. The test makes each stored call slow to read.",
+    imports: ["../testing/tool-call-log-walk.ts"],
+  },
   "activity-filter-choices-match-the-calls": {
     file: "apps/hosted/server/test/tool-call-log-choices.test.ts",
     rule: "Activity offers as filters exactly the members, apps, agents and connections with a call in the range that the viewer may see, latest first, each named as its latest call names it, though the reads step through indexes instead of reading every call.",
