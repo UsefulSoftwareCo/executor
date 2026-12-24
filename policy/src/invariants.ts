@@ -2028,6 +2028,25 @@ export const invariants = {
       "Bearer checks and Executor's own minted keys look up rows that Better Auth's plugin wrote by this hash. A key made in the dashboard and used once proves one hash agrees; a key whose hash differs is refused as unknown, which a surface cannot tell from a revoked key, and no test can enumerate the keys people paste.",
     imports: ["../src/implementation/api-key-tokens.ts", "@better-auth/api-key"],
   },
+  "hosted-app-addresses-round-trip": {
+    file: "apps/hosted/server/test/app-addresses.test.ts",
+    rule: "In each hostname format an app page's address reads back as exactly its own app and organization, hyphens included; the other format's hostnames, extra labels, the base itself and the dashboard's host name no app; a flat label over 63 characters is refused as too long; and nested is the default.",
+    whyNoSurface:
+      "Opening one app page proves one pair of names. A hostname read back as another app or organization would need the pair of names that collides, which no journey can enumerate, and the browser driver cannot follow Open app to another origin.",
+    imports: [
+      "../src/implementation/app-addresses.ts",
+      "../src/contracts/app-ui.ts",
+      "../src/contracts/organization.ts",
+      "@executor-js/sdk/core",
+    ],
+  },
+  "self-host-app-host-format-setting": {
+    file: "apps/hosted/self-host/test/app-host-format.test.ts",
+    rule: "Self-host builds app page addresses in the format EXECUTOR_APP_UI_HOST_FORMAT names, uses nested when it is unset or empty, and refuses any other value with an error naming the variable and its values.",
+    whyNoSurface:
+      "The setting is read once when the server starts, and the lab starts self-host on localhost with fixed settings, so no journey can start one server for each value.",
+    imports: ["../src/implementation/app-addresses.ts", "@executor-js/sdk/core"],
+  },
   "activity-list-names-only-set-filters": {
     file: "apps/hosted/server/test/tool-call-log-matching.test.ts",
     rule: "An Activity list read's SQL names only the filters, search, cursor and own-calls restriction its request sets, each compared with a bound value: an unset one adds no predicate, no `is null` guard and no value, and the SQL text depends only on which are set, never on the values.",

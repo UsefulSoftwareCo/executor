@@ -319,7 +319,10 @@ Localhost derives app UI addresses automatically. For a public installation,
 set `EXECUTOR_APP_UI_BASE_URL` to a separate HTTPS base such as
 `https://apps.example.com`. Route that base and its wildcard subdomains to the
 same server, with a matching TLS certificate. App addresses take the form
-`<app-slug>--<organization-slug>.apps.example.com`.
+`<app-slug>.<organization-slug>.apps.example.com`, so each organization needs its own wildcard
+certificate. Set `EXECUTOR_APP_UI_HOST_FORMAT=flat` for
+`<app-slug>--<organization-slug>.apps.example.com`, which one certificate for
+`*.apps.example.com` covers.
 
 App code can reach only public addresses. Requests to the dashboard origin go
 straight to the server, so the built-in Executor app works when that origin

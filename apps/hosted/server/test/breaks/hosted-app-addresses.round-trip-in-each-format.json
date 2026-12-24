@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Splitting a flat hostname at its first separator cuts an app slug that itself contains the separator, so the page's address names another app and organization."
+}

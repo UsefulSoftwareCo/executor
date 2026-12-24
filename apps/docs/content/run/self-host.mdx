@@ -23,6 +23,7 @@ These settings override the defaults:
 | `EXECUTOR_ENCRYPTION_KEY`            | no       | Override the saved credential encryption key. Exactly 64 hexadecimal characters. |
 | `EXECUTOR_ENVIRONMENT`               | no       | Label for this deployment. The default is `self-host`.                   |
 | `EXECUTOR_APP_UI_BASE_URL`           | no       | HTTPS origin that serves app web pages. See below.                       |
+| `EXECUTOR_APP_UI_HOST_FORMAT`        | no       | App page hostnames under that base: `nested` (the default) or `flat`. See below. |
 | `EXECUTOR_APPS_ALLOW_PRIVATE_FETCH`  | no       | Let app code reach your private network. See below.                      |
 | `EXECUTOR_TRUSTED_PROXIES`           | no       | Comma-separated addresses of your reverse proxies, so rate limits count each client behind them. List only proxies. See below. |
 | `EXECUTOR_APPS_FRAMEWORK_DISABLED` | no | Install every `apps` release from npm, including the version this image ships. See below. |
@@ -192,7 +193,7 @@ Expose the loopback container over HTTPS on your tailnet with `tailscale serve` 
 
 ## Serving app web pages
 
-On a non-localhost Self-host deployment, configure a bare HTTPS domain origin as `EXECUTOR_APP_UI_BASE_URL` and set up wildcard DNS and TLS. Executor derives the app base automatically for a dashboard on `localhost` or `127.0.0.1`. The active deployed version needs `ui/index.html` to serve a web page. See [Deploy, proxy, and tune self-host](/docs/run/self-host/deploy#serving-app-web-pages) and [App UI and static files](/docs/build/ui).
+On a non-localhost Self-host deployment, configure a bare HTTPS domain origin as `EXECUTOR_APP_UI_BASE_URL` and set up wildcard DNS and TLS. Set `EXECUTOR_APP_UI_HOST_FORMAT=flat` to serve every organization's apps with one wildcard certificate. Executor derives the app base automatically for a dashboard on `localhost` or `127.0.0.1`. The active deployed version needs `ui/index.html` to serve a web page. See [Deploy, proxy, and tune self-host](/docs/run/self-host/deploy#serving-app-web-pages) and [App UI and static files](/docs/build/ui).
 
 ## Connect an agent
 

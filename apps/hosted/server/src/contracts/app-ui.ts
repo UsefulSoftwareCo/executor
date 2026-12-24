@@ -46,6 +46,8 @@ export const AppUiBaseUrl = Schema.String.check(
   }),
 ).pipe(Schema.brand("AppUiBaseUrl"));
 export type AppUiBaseUrl = typeof AppUiBaseUrl.Type;
+export const AppUiHostFormat = Schema.Literals(["nested", "flat"]);
+export type AppUiHostFormat = typeof AppUiHostFormat.Type;
 export const AppUiHostnameLabel = Schema.String.check(
   Schema.isMaxLength(63),
   Schema.isPattern(/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/u),

@@ -1,4 +1,4 @@
-import { AppUiBaseUrl } from "@executor-js/hosted-server/app-ui/contracts";
+import { AppUiBaseUrl, AppUiHostFormat } from "@executor-js/hosted-server/app-ui/contracts";
 import { Config, Effect, Option, Schema } from "effect";
 
 export const dataDirectory = Config.NonEmptyString("EXECUTOR_DATA_DIR").pipe(
@@ -26,6 +26,19 @@ export class SelfHostSettingInvalid extends Schema.TaggedError<SelfHostSettingIn
   "SelfHostSettingInvalid",
   { message: Schema.String },
 ) {}
+
+export const appUiHostFormat = Config.String("EXECUTOR_APP_UI_HOST_FORMAT").pipe(
+  Config.withDefault("nested"),
+  Effect.flatMap((value) =>
+    Schema.is(AppUiHostFormat)(value)
+      ? Effect.succeed(value)
+      : Effect.fail(
+          new SelfHostSettingInvalid({
+            message: `EXECUTOR_APP_UI_HOST_FORMAT must be ${AppUiHostFormat.literals.join(" or ")}.`,
+          }),
+        ),
+  ),
+);
 
 const clientCount = (name: string, fallback: number) =>
   Effect.flatMap(Config.String(name).pipe(Config.option), (value) =>

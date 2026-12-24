@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If self-host ignores the setting, flat installs keep two-label addresses that one wildcard certificate does not cover, and a mistyped value starts without an error."
+}

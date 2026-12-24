@@ -1,0 +1,11 @@
+diff --git a/apps/hosted/self-host/src/implementation/app-addresses.ts b/apps/hosted/self-host/src/implementation/app-addresses.ts
+--- a/apps/hosted/self-host/src/implementation/app-addresses.ts
++++ b/apps/hosted/self-host/src/implementation/app-addresses.ts
+@@ -7,6 +7,6 @@
+     return appAddresses(
+       dashboardOrigin,
+       yield* appUiBaseUrl(dashboardOrigin),
+-      yield* appUiHostFormat,
++      "nested",
+     );
+   });

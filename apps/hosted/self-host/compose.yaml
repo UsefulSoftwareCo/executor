@@ -74,6 +74,9 @@ services:
       EXECUTOR_PUBLISHING_DOMAIN:
       # Optional HTTPS app origin base. Localhost derives it from BETTER_AUTH_URL.
       EXECUTOR_APP_UI_BASE_URL:
+      # App page hostnames under that base: nested (<app>.<organization>, the default) or flat
+      # (<app>--<organization>, which one wildcard certificate covers).
+      EXECUTOR_APP_UI_HOST_FORMAT:
       # Unset passthrough entries stay absent; the default is the bundled collector.
       OTEL_EXPORTER_OTLP_ENDPOINT:
       OTEL_EXPORTER_OTLP_HEADERS:

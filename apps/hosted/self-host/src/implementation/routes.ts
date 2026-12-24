@@ -46,7 +46,7 @@ import {
   PublishingDomain,
 } from "@executor-js/hosted-server";
 import { recordRequestRejections, requestTiming } from "@executor-js/telemetry/http";
-import { appAddresses, hostedAppUi } from "@executor-js/hosted-server/app-ui";
+import { hostedAppUi } from "@executor-js/hosted-server/app-ui";
 import { appSignInCallbackPath } from "apps/ui/auth";
 import {
   AppUiApi,
@@ -61,7 +61,8 @@ import {
   serverIdentityResponse,
 } from "@executor-js/utils/server-identity";
 import { HttpApiBuilder } from "effect/http-api";
-import { appUiBaseUrl, publishingDomain } from "../contracts/config.ts";
+import { publishingDomain } from "../contracts/config.ts";
+import { selfHostAppAddresses } from "./app-addresses.ts";
 import { catalogFeedSetting } from "@executor-js/catalog/contracts";
 import { type HostEgress } from "@executor-js/utils/url-policy";
 import { Config, Effect, Layer, Option, Queue } from "effect";
@@ -154,7 +155,7 @@ export const selfHostRouteMap = <DashboardE, DashboardR>(options: {
       origin: auth.origin,
       oauthRedirectUri: Option.getOrUndefined((yield* authSettings).oauthRedirectUri),
     });
-    const addresses = appAddresses(auth.origin, yield* appUiBaseUrl(auth.origin));
+    const addresses = yield* selfHostAppAddresses(auth.origin);
     const executor = yield* Effect.flatten(HostedExecutor).pipe(Effect.provide(executorServices));
     const appUi = hostedAppUi(addresses, undefined, options.appsHost?.ui(executor));
     const appView = Layer.succeed(

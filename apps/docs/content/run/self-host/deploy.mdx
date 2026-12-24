@@ -83,6 +83,36 @@ EXECUTOR_APP_UI_BASE_URL=https://apps.example.net
 
 With `EXECUTOR_APP_UI_BASE_URL=https://apps.example.net`, Executor serves each app page at `<app-slug>.<organization-slug>.apps.example.net` (two labels before the configured base). For the default `executor` organization, configure wildcard DNS and a matching TLS certificate for `*.executor.apps.example.net` (a wildcard certificate for `*.apps.example.net` alone does not cover two subdomain levels). Preserve the requested `Host` header when forwarding to the container's configured `PORT` (default `4400`). Each slug can be at most 63 characters, and the whole hostname can be at most 253 characters. On `localhost` or `127.0.0.1`, a localhost app base is derived automatically.
 
+### One wildcard certificate for every organization
+
+Set `EXECUTOR_APP_UI_HOST_FORMAT=flat` to put the app and organization in one label:
+
+```bash
+EXECUTOR_APP_UI_BASE_URL=https://apps-example.net
+EXECUTOR_APP_UI_HOST_FORMAT=flat
+```
+
+| Value | App page address | Wildcard certificate |
+| --- | --- | --- |
+| `nested` (default) | `<app-slug>.<organization-slug>.<base>` | One for each organization, `*.<organization-slug>.<base>` |
+| `flat` | `<app-slug>--<organization-slug>.<base>` | One for all organizations, `*.<base>` |
+
+Any other value prevents Self-host from starting. With `flat`, the app and organization slugs can total at most 61 characters. For a longer pair, `appUi.location` fails with `AppUiAddressInvalid` until you shorten one of the names.
+
+Executor serves only the selected format. Changing it on an existing installation stops old app addresses from working, and people sign in to each app again. Redeploy new-format apps afterwards, because each deployed version keeps the address it was deployed with.
+
+**Behind Cloudflare Tunnel**, use `flat` with a base that is itself a domain in your Cloudflare account. Cloudflare's Universal SSL covers a domain and its first-level subdomains only, so nested app addresses need an advanced certificate. Add a proxied `CNAME` record named `*` that points to `<tunnel-id>.cfargotunnel.com`, and route both hostnames to Executor:
+
+```yaml
+ingress:
+  - hostname: executor.example.com
+    service: http://127.0.0.1:4400
+  - hostname: "*.apps-example.net"
+    service: http://127.0.0.1:4400
+  - service: http_status:404
+```
+
+Use a domain that serves nothing else. Browsers treat app pages as the same site as every other subdomain of their domain.
 
 A page with its own `ui/vite.config.ts` is built on the server only by the Bun entry, in a sandbox that needs Linux 6.7 or later (Landlock ABI 4) to keep a build's network to the package registry. On an older kernel, and in the Docker image, nothing is built: the deploy answers `PageNotBuilt`, Executor's log says why, and the page must be deployed already built (the `executor` CLI builds it on your machine).
 
@@ -138,7 +168,7 @@ You'll know it worked when `docker compose -f apps/hosted/self-host/compose.yaml
 ## Limits
 
 - Raising `EXECUTOR_MCP_CLIENTS` well above the default increases memory use and can slow tool execution under heavy concurrency.
-- With `EXECUTOR_APP_UI_BASE_URL`, each app hostname uses two labels before the base (`<app-slug>.<organization-slug>.<base>`): each label can be at most 63 characters and the whole hostname at most 253 characters.
+- With `EXECUTOR_APP_UI_BASE_URL`, each app hostname by default uses two labels before the base (`<app-slug>.<organization-slug>.<base>`), or one with `EXECUTOR_APP_UI_HOST_FORMAT=flat` (`<app-slug>--<organization-slug>.<base>`): each label can be at most 63 characters and the whole hostname at most 253 characters.
 
 ## Related
 

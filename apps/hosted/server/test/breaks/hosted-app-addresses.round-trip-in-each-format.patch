@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/app-addresses.ts b/apps/hosted/server/src/implementation/app-addresses.ts
+--- a/apps/hosted/server/src/implementation/app-addresses.ts
++++ b/apps/hosted/server/src/implementation/app-addresses.ts
+@@ -29,7 +29,7 @@
+   flat: {
+     write: (app, organization) => [`${app}${flatSeparator}${organization}`],
+     read: ([label, ...rest]) => {
+-      const end = label?.lastIndexOf(flatSeparator) ?? -1;
++      const end = label?.indexOf(flatSeparator) ?? -1;
+       return label === undefined || rest.length > 0 || end === -1
+         ? undefined
+         : [label.slice(0, end), label.slice(end + flatSeparator.length)];
