@@ -2719,6 +2719,27 @@ export const invariants = {
       "Cloudflare counted a facet's outbound requests over its whole life and refused those past ten thousand only on Executor Cloud; local and self-hosted workerd count none, so no surface reaches it. The test runs the real app host in workerd and has the app fetch a local server ten thousand times.",
     imports: ["../testing/stateless-host.ts"],
   },
+  "workflow-run-page-access-as-one-by-one": {
+    file: "apps/hosted/server/test/workflow-run-access.test.ts",
+    rule: "For any person, app audience and page of workflow runs, the runs a page shows are exactly those that reading each run, its app and its version one at a time and applying the same access checks would show, in the same order, and it fails with the same error when that would (when runs on the page fail in different ways, with one of those errors), including after a member has left or an account or the app is gone.",
+    whyNoSurface:
+      "The two ways of reading differ only inside the server; a surface shows one of them. The test keeps the one-at-a-time reads as the reference and compares both on the real storage and access tables.",
+    imports: ["../testing/workflow-run-access.ts"],
+  },
+  "workflow-run-page-hides-by-rule": {
+    file: "apps/hosted/server/test/workflow-run-access.test.ts",
+    rule: "On a page of workflow runs a person sees runs without an actor and their own, never another person's, and only those whose member accounts they own and whose app accounts the app still has from a current member; a person who may not use the app, or has left the organization, sees none.",
+    whyNoSurface:
+      "Most of these runs need accounts removed or members gone after a run started, which no surface arranges on one page. The test writes each kind of run to the real storage and reads the page as each person.",
+    imports: ["../testing/workflow-run-access.ts"],
+  },
+  "workflow-run-page-fixed-statements": {
+    file: "apps/hosted/server/test/workflow-run-access.test.ts",
+    rule: "Checking who may see a page of workflow runs takes a fixed number of database statements, whatever the length of the page.",
+    whyNoSurface:
+      "Statements show only as load on the database every organization shares. The test counts them on the real storage.",
+    imports: ["../testing/workflow-run-access.ts"],
+  },
   "apps-host-account-calls-bounded-per-app": {
     file: "packages/apps-host/test/account-call-burst.test.ts",
     rule: "However many tokens, account lists, owners and rejections one app asks for at once, the app host starts at most accountCallLimits.atOnce of them at the host, and starts another only when one ends or has run for accountCallLimits.holdMs; the rest wait in that app's own object and are all answered, and another app's request does not wait behind them.",

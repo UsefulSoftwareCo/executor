@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/workflow-access.ts b/apps/hosted/server/src/implementation/workflow-access.ts
+--- a/apps/hosted/server/src/implementation/workflow-access.ts
++++ b/apps/hosted/server/src/implementation/workflow-access.ts
+@@ -96,7 +96,7 @@
+         return saved === undefined ? [] : [{ run, saved }];
+       }),
+       ({ saved }) =>
+-        workflowRunVisibleTo(actor, saved)
++        saved.actor !== undefined
+           ? checkWorkflowAccountsAs(owner, actor, reads, saved.accounts).pipe(
+               Effect.as(true),
+               Effect.catchTags({

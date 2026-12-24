@@ -20,14 +20,14 @@
     "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
   },
   "app-pages": {
-    "bytes": 2540669,
-    "staticBytes": 2181029,
-    "why": "Cumulative growth from MCP Tools connection mode on main plus signed package support"
+    "bytes": 2462958,
+    "staticBytes": 2231422,
+    "why": "About 49.8 KB from changes merged since the last record, then 0.6 KB for checking who may see a page of workflow runs together, which takes 6 database statements for a page of 100 instead of about 300"
   },
   "app-pages-apps": {
-    "bytes": 2542760,
-    "staticBytes": 2182919,
-    "why": "Apps V2 twin of app-pages, serving app pages for the organisations named for new-format apps"
+    "bytes": 2464962,
+    "staticBytes": 2233265,
+    "why": "About 49.8 KB from changes merged since the last record, then 0.6 KB for checking who may see a page of workflow runs together, which takes 6 database statements for a page of 100 instead of about 300"
   },
   "authoring": {
     "bytes": 888562,

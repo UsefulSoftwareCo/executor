@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a page's runs were read without the app they belong to, a run of another app would pass where reading it alone is refused, and be judged by this app's rules."
+}
