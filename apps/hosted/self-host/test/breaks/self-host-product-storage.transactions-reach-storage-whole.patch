@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/self-host/src/implementation/workerd/pglite-filesystem.ts b/apps/hosted/self-host/src/implementation/workerd/pglite-filesystem.ts
+index 839c2dd806..02639ac395 100644
+--- a/apps/hosted/self-host/src/implementation/workerd/pglite-filesystem.ts
++++ b/apps/hosted/self-host/src/implementation/workerd/pglite-filesystem.ts
+@@ -431,7 +431,7 @@ export class PgliteFilesystem extends BaseFilesystem {
+   // external: a Durable Object syncs to disk, on its only thread, after each turn that wrote storage,
+   // and its output gate holds every response and outgoing request until that sync is done.
+   override async syncToFs(): Promise<void> {
+-    if (this.pg?.isInTransaction() !== true) this.#flush();
++    this.#flush();
+   }
+   override async closeFs(): Promise<void> {
+     this.#flush();

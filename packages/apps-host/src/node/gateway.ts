@@ -1805,7 +1805,7 @@ export const appsHostBackend = <E extends Error>(
   };
   const restricted = options.restrict(hosted);
   const servedSlugs = Effect.gen(function* () {
-    const active = yield* plane.activeIdsFor("all");
+    const active = yield* activeIds("all");
     if (active.length === 0) return new Map<string, string>();
     const ids = active.map((row) => AppId.make(row.app));
     const apps = yield* restricted.listApps({ ids });

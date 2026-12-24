@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a call that leaves while it waits keeps its place, the queue fills with callers who have gone, and every later large call waits for nobody and fails."
+}

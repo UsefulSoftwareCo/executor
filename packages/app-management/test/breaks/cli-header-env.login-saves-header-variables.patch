@@ -1,0 +1,11 @@
+diff --git a/packages/app-management/src/implementation/node-auth.ts b/packages/app-management/src/implementation/node-auth.ts
+--- a/packages/app-management/src/implementation/node-auth.ts
++++ b/packages/app-management/src/implementation/node-auth.ts
+@@ -911,7 +911,6 @@ export const toolsLogin = (host: string, platform: string, name: string) =>
+           const index = yield* profilesFor(host);
+           const file = yield* saveWithAppManagement(host, key, session);
+           if (name === "default") yield* deleteCredential(retiredAppSignInService, host);
+-          if (Option.isSome(passed)) yield* saveHeaderEnv(host, passed.value);
+           yield* activate(host, name, index);
+           return file;
+         }),

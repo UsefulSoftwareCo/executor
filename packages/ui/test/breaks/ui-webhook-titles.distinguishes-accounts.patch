@@ -1,0 +1,11 @@
+diff --git a/packages/ui/src/implementation/dashboard/webhook-titles.ts b/packages/ui/src/implementation/dashboard/webhook-titles.ts
+--- a/packages/ui/src/implementation/dashboard/webhook-titles.ts
++++ b/packages/ui/src/implementation/dashboard/webhook-titles.ts
+@@ -11,6 +11,6 @@
+   });
+   return named.map(({ source, title }) => ({
+     source,
+-    title: counts.get(title) === 1 ? title : `${title} · ${source.account}`,
++    title,
+   }));
+ };

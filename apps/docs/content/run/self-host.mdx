@@ -55,7 +55,7 @@ The Docker image includes a built-in `HEALTHCHECK` (`--interval=30s --timeout=30
     failureThreshold: 3
   ```
 
-  In reference measurements on a disk throttled to 5 writes per second, first-boot database creation took 204 seconds, so raise `startupProbe.failureThreshold` (for example to `36`) on storage that slow.
+  In reference measurements on a disk throttled to 5 writes per second, first boot took 61 seconds. On slower storage, raise `startupProbe.failureThreshold` (for example to `36`).
 - **Railway:** Probes `/health` only during startup. Set the healthcheck path to `/health` and keep the startup timeout at `300` seconds on slow storage.
 - **Docker Compose or other supervisors:** Allow `timeout: 30s`, `interval: 30s`, and `retries: 3`.
 

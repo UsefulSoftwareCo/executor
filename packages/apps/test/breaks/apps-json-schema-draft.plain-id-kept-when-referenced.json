@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Dropping every plain id after draft 4 leaves references that name one unresolved, so the schema cannot be compiled."
+}

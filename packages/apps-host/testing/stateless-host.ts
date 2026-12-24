@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { startAppsHost } from "../src/node/host-process.ts";
 import { defaultHostLimits } from "../src/contracts/limits.ts";
+import type { CapabilitiesHandler } from "../src/node/host-client.ts";
 import type { Invocation } from "../src/worker/records.ts";
 
 export type { Invocation };
@@ -107,7 +108,9 @@ export default class extends WorkerEntrypoint {
     await report(this.env, db);
     return { ok: true };
   }
-  async checkAccount(_account, db) {
+  async checkAccount(account, db) {
+    if (account.name === "left-waiting")
+      this.ctx.waitUntil(this.env.EXECUTOR.accounts.token(account, { caller: null, invocation: null }));
     await report(this.env, db);
     return { ok: true, value: { status: "unchecked" } };
   }
@@ -246,6 +249,18 @@ export default class extends WorkerEntrypoint {
         const result = await db.exec({ sql: "SELECT id, at, done_at FROM due ORDER BY id" });
         return json(result.rows.map(([id, at, doneAt]) => ({ id, at, doneAt })));
       }
+      case "/accounts": {
+        const accounts = this.env.EXECUTOR.accounts;
+        const owner = { kind: "app" };
+        const answers = await Promise.all(
+          Array.from({ length: Number(url.searchParams.get("count") ?? 1) }, (_, at) =>
+            at % 2 === 0
+              ? accounts.token({ name: "account" + at, owner }, { caller: null, invocation: null })
+              : accounts.list("account" + at, owner),
+          ),
+        );
+        return json({ ok: answers.filter((answer) => answer.ok).length });
+      }
       case "/fetch": {
         const count = Number(url.searchParams.get("count") ?? 0);
         let ok = 0;
@@ -304,6 +319,11 @@ export interface StatelessHost {
     found: (observed: Observed) => A | undefined,
     withinMs: number,
   ) => Promise<A | undefined>;
+  readonly neighbour: () => Promise<{
+    readonly app: string;
+    readonly call: (method: string, route: string, body?: unknown) => Promise<Answer>;
+  }>;
+  readonly profile: (name: string) => Promise<unknown>;
   readonly redeploy: () => Promise<{ readonly ok: boolean; readonly at: number }>;
   readonly now: () => number;
   readonly pause: (ms: number) => Promise<void>;
@@ -358,123 +378,144 @@ const waitFor = async <A>(read: () => Promise<A | undefined> | A | undefined, wi
   }
 };
 
-const served = Effect.gen(function* () {
-  const directory = yield* Effect.acquireRelease(
-    Effect.sync(() => mkdtempSync(path.join(tmpdir(), "stateless-host-"))),
-    (made) => Effect.sync(() => rmSync(made, { recursive: true, force: true })),
-  );
-  const observer = yield* observing;
-  const lines: Array<string> = [];
-  const host = yield* startAppsHost({
-    directory,
-    hostLimits: { ...defaultHostLimits, wakeSpacingMs: 0, wakesPerHour: 100_000 },
-    egress: { allowPrivateAppFetch: true },
-    onOutput: (line) => lines.push(line),
-  }).pipe(Effect.provide(NodeServices.layer), Effect.orDie);
-  const app = `app_stateless_${crypto.randomUUID().slice(0, 8)}`;
-  const deploy = Effect.gen(function* () {
-    const build = `bld_${crypto.randomUUID().slice(0, 8)}`;
-    yield* host
-      .storeBuild(build, {
-        mainModule: "app.js",
-        modules: { "app.js": appModule(observer.origin) },
-        url: `https://${app}.test.invalid`,
-        vendor: null,
-        contractVersion: 2,
-      })
-      .pipe(Effect.orDie);
-    const deployed = yield* host.deploy(app, build, "organization:local").pipe(Effect.orDie);
-    if (deployed.ok) yield* host.deployed(app, build).pipe(Effect.orDie);
-    return deployed;
-  });
-  const first = yield* deploy;
-  if (!first.ok) return yield* Effect.die(new Error(JSON.stringify(first.error)));
-  const caller = { user: { id: "u1", name: "User u1" }, organization: { id: "local" } };
-  const call = async (method: string, route: string, body?: unknown): Promise<Answer> => {
-    const started = Date.now();
-    const response = await Effect.runPromise(
-      host.call(
-        app,
-        new Request(`https://${app}.test.invalid${route}`, {
-          method,
-          ...(body === undefined
-            ? {}
-            : { body: JSON.stringify(body), headers: { "content-type": "application/json" } }),
-        }),
-        caller,
-        { via: "request" },
-      ),
+const served = (capabilities: CapabilitiesHandler | undefined) =>
+  Effect.gen(function* () {
+    const directory = yield* Effect.acquireRelease(
+      Effect.sync(() => mkdtempSync(path.join(tmpdir(), "stateless-host-"))),
+      (made) => Effect.sync(() => rmSync(made, { recursive: true, force: true })),
     );
-    const text = await response
-      .text()
-      .catch((cause: unknown) => `<the body broke off: ${String(cause)}>`);
-    return { status: response.status, text, ms: Date.now() - started };
-  };
-  const records = async () => {
-    const answer = await Effect.runPromise(
-      host.records(app, { op: "calls", filter: { limit: 500 } }).pipe(Effect.orDie),
-    );
-    if (!answer.ok) throw new Error(JSON.stringify(answer.error));
-    return [...(answer.value as ReadonlyArray<Invocation>)].sort(
-      (a, b) => a.startedAt - b.startedAt,
-    );
-  };
-  const observed = (): Observed => ({
-    hits: observer.state.hits,
-    seen: [...observer.state.seen],
-    wakes: observer.state.wakes.map((wake) => ({ ...wake })),
-    mostWaking: observer.state.mostWaking,
-  });
-  return {
-    app,
-    call,
-    json: async <A>(method: string, route: string, body?: unknown) => {
-      const answer = await call(method, route, body);
-      if (answer.status !== 200)
-        throw new Error(`${method} ${route} answered ${answer.status}: ${answer.text}`);
-      return JSON.parse(answer.text) as A;
-    },
-    records,
-    until: <A>(found: (records: ReadonlyArray<Invocation>) => A | undefined, withinMs: number) =>
-      waitFor(async () => found(await records()), withinMs),
-    observed,
-    observedUntil: <A>(found: (observed: Observed) => A | undefined, withinMs: number) =>
-      waitFor(() => found(observed()), withinMs),
-    now: () => Date.now(),
-    redeploy: async () => {
-      const deployed = await Effect.runPromise(deploy);
-      return { ok: deployed.ok, at: Date.now() };
-    },
-    pause: (ms: number) => new Promise<void>((done) => setTimeout(done, ms)),
-    within: <A>(work: Promise<A>, ms: number) => {
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      return Promise.race([
-        work,
-        new Promise<undefined>((done) => {
-          timer = setTimeout(() => done(undefined), ms);
-        }),
-      ]).finally(() => clearTimeout(timer));
-    },
-    output: () => lines.join("\n"),
-  } satisfies StatelessHost;
-});
-
-export const statelessHost: Effect.Effect<StatelessHost, never, Scope.Scope> = Effect.map(
-  Effect.acquireRelease(
-    Effect.promise(async () => {
-      const scope = await Effect.runPromise(Scope.make());
-      const host = await Effect.runPromise(
-        served.pipe(Effect.provideService(Scope.Scope, scope)),
-      ).catch(async (cause: unknown) => {
-        await Effect.runPromise(Scope.close(scope, Exit.void));
-        throw cause;
+    const observer = yield* observing;
+    const lines: Array<string> = [];
+    const host = yield* startAppsHost({
+      directory,
+      hostLimits: { ...defaultHostLimits, wakeSpacingMs: 0, wakesPerHour: 100_000 },
+      egress: { allowPrivateAppFetch: true },
+      capabilities,
+      onOutput: (line) => lines.push(line),
+    }).pipe(Effect.provide(NodeServices.layer), Effect.orDie);
+    const named = () => `app_stateless_${crypto.randomUUID().slice(0, 8)}`;
+    const app = named();
+    const deployOf = (app: string) =>
+      Effect.gen(function* () {
+        const build = `bld_${crypto.randomUUID().slice(0, 8)}`;
+        yield* host
+          .storeBuild(build, {
+            mainModule: "app.js",
+            modules: { "app.js": appModule(observer.origin) },
+            url: `https://${app}.test.invalid`,
+            vendor: null,
+            contractVersion: 2,
+          })
+          .pipe(Effect.orDie);
+        const deployed = yield* host.deploy(app, build, "organization:local").pipe(Effect.orDie);
+        if (deployed.ok) yield* host.deployed(app, build).pipe(Effect.orDie);
+        return deployed;
       });
-      return { host, scope };
-    }),
-    ({ scope }) => Effect.promise(() => Effect.runPromise(Scope.close(scope, Exit.void))),
-  ),
-  ({ host }) => host,
-);
+    const deploy = deployOf(app);
+    const first = yield* deploy;
+    if (!first.ok) return yield* Effect.die(new Error(JSON.stringify(first.error)));
+    const caller = { user: { id: "u1", name: "User u1" }, organization: { id: "local" } };
+    const callOf =
+      (app: string) =>
+      async (method: string, route: string, body?: unknown): Promise<Answer> => {
+        const started = Date.now();
+        const response = await Effect.runPromise(
+          host.call(
+            app,
+            new Request(`https://${app}.test.invalid${route}`, {
+              method,
+              ...(body === undefined
+                ? {}
+                : { body: JSON.stringify(body), headers: { "content-type": "application/json" } }),
+            }),
+            caller,
+            { via: "request" },
+          ),
+        );
+        const text = await response
+          .text()
+          .catch((cause: unknown) => `<the body broke off: ${String(cause)}>`);
+        return { status: response.status, text, ms: Date.now() - started };
+      };
+    const call = callOf(app);
+    const records = async () => {
+      const answer = await Effect.runPromise(
+        host.records(app, { op: "calls", filter: { limit: 500 } }).pipe(Effect.orDie),
+      );
+      if (!answer.ok) throw new Error(JSON.stringify(answer.error));
+      return [...(answer.value as ReadonlyArray<Invocation>)].sort(
+        (a, b) => a.startedAt - b.startedAt,
+      );
+    };
+    const observed = (): Observed => ({
+      hits: observer.state.hits,
+      seen: [...observer.state.seen],
+      wakes: observer.state.wakes.map((wake) => ({ ...wake })),
+      mostWaking: observer.state.mostWaking,
+    });
+    return {
+      app,
+      call,
+      json: async <A>(method: string, route: string, body?: unknown) => {
+        const answer = await call(method, route, body);
+        if (answer.status !== 200)
+          throw new Error(`${method} ${route} answered ${answer.status}: ${answer.text}`);
+        return JSON.parse(answer.text) as A;
+      },
+      records,
+      until: <A>(found: (records: ReadonlyArray<Invocation>) => A | undefined, withinMs: number) =>
+        waitFor(async () => found(await records()), withinMs),
+      observed,
+      observedUntil: <A>(found: (observed: Observed) => A | undefined, withinMs: number) =>
+        waitFor(() => found(observed()), withinMs),
+      now: () => Date.now(),
+      neighbour: async () => {
+        const other = named();
+        const deployed = await Effect.runPromise(deployOf(other));
+        if (!deployed.ok) throw new Error(JSON.stringify(deployed.error));
+        return { app: other, call: callOf(other) };
+      },
+      profile: (name: string) =>
+        Effect.runPromise(host.readProfile(app, { name, owner: { kind: "app" } })),
+      redeploy: async () => {
+        const deployed = await Effect.runPromise(deploy);
+        return { ok: deployed.ok, at: Date.now() };
+      },
+      pause: (ms: number) => new Promise<void>((done) => setTimeout(done, ms)),
+      within: <A>(work: Promise<A>, ms: number) => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        return Promise.race([
+          work,
+          new Promise<undefined>((done) => {
+            timer = setTimeout(() => done(undefined), ms);
+          }),
+        ]).finally(() => clearTimeout(timer));
+      },
+      output: () => lines.join("\n"),
+    } satisfies StatelessHost;
+  });
+
+export const statelessHostWith = (
+  capabilities?: CapabilitiesHandler,
+): Effect.Effect<StatelessHost, never, Scope.Scope> =>
+  Effect.map(
+    Effect.acquireRelease(
+      Effect.promise(async () => {
+        const scope = await Effect.runPromise(Scope.make());
+        const host = await Effect.runPromise(
+          served(capabilities).pipe(Effect.provideService(Scope.Scope, scope)),
+        ).catch(async (cause: unknown) => {
+          await Effect.runPromise(Scope.close(scope, Exit.void));
+          throw cause;
+        });
+        return { host, scope };
+      }),
+      ({ scope }) => Effect.promise(() => Effect.runPromise(Scope.close(scope, Exit.void))),
+    ),
+    ({ host }) => host,
+  );
+
+export const statelessHost = statelessHostWith();
 
 export const named = (records: ReadonlyArray<Invocation>, name: string) =>
   records.filter((row) => row.name === name);

@@ -225,7 +225,7 @@ const invalid = () => new OpenapiError({ reason: "invalid_definition" });
  * Stored revision format. Bump it whenever compilation changes stored operations, such as their
  * names, or the layout of their parts, so a revision cached by an earlier framework is never served.
  */
-const format = "openapi-v4";
+const format = "openapi-v6";
 /** One write command carries as many parts as the cache accepts, with room for its envelope. */
 const writeEntries = cacheLimits.batchEntries;
 const writeBytes = cacheLimits.batchBytes - 500_000;

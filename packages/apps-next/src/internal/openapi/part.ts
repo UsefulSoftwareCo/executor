@@ -248,7 +248,8 @@ export const tools = <R = never>(
                 headers["content-type"] ?? "application/octet-stream",
               );
         const response = yield* http.execute(request);
-        const chunks = bodilessStatuses.has(response.status)
+        const bodiless = web.method === "HEAD" || bodilessStatuses.has(response.status);
+        const chunks = bodiless
           ? []
           : yield* response.stream.pipe(
               Stream.limitBytes(maxBodyBytes + 1, () =>
@@ -272,7 +273,7 @@ export const tools = <R = never>(
           bytes.set(chunk, offset);
           offset += chunk.length;
         }
-        return new Response(bodilessStatuses.has(response.status) ? null : bytes, {
+        return new Response(bodiless ? null : bytes, {
           status: response.status,
           headers: response.headers as Record<string, string>,
         });

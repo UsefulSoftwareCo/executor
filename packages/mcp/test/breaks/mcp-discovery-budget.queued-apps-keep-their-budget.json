@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an app's discovery wait counts from when the search began instead of from when the app took its slot, an app queued behind slower apps is reported as timed out even though it answers within the wait."
+}

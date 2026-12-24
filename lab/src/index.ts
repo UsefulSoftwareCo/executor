@@ -80,6 +80,7 @@ export {
   HostedTarget,
   hostedProduct,
   hostedSignIns,
+  hostedAppTestHost,
   hostedTestHost,
   type HostedSignIns,
 } from "./implementation/hosted-test-host.ts";

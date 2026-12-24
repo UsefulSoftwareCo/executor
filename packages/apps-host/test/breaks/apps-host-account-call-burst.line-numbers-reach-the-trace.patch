@@ -1,0 +1,11 @@
+diff --git a/packages/apps-host/src/node/capabilities.ts b/packages/apps-host/src/node/capabilities.ts
+--- a/packages/apps-host/src/node/capabilities.ts
++++ b/packages/apps-host/src/node/capabilities.ts
+@@ -156,7 +156,6 @@
+           return yield* options.settings.read(app);
+       }
+     }).pipe(
+-      traced,
+       Effect.map((result) => HttpServerResponse.jsonUnsafe(result)),
+       Effect.catchTag("SchemaError", () =>
+         Effect.succeed(HttpServerResponse.empty({ status: 400 })),

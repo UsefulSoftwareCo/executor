@@ -1,0 +1,16 @@
+diff --git a/packages/mcp/src/implementation/execute.ts b/packages/mcp/src/implementation/execute.ts
+index 74cd982eec..56a1e467ed 100644
+--- a/packages/mcp/src/implementation/execute.ts
++++ b/packages/mcp/src/implementation/execute.ts
+@@ -1437,7 +1437,10 @@ function catalog(
+         Effect.andThen(reported),
+       ),
+     );
+-    const withTools = (app: ListedApp) => ({ app, load: toolsOf(app) });
++    const everyApp = yield* Effect.forEach(apps, (app) =>
++      Effect.all([1, 2, 3, 4].map(() => Effect.cached(discoverApp(app, "early", () => Effect.void)))),
++    );
++    const withTools = (app: ListedApp) => ({ app, load: toolsOf(app), everyApp });
+     const searchBatches = new Map<AppId, ReadonlyArray<AppId>>();
+     const claimSearchBatch = (selected: ReadonlyArray<{ readonly app: ListedApp }>) =>
+       Effect.sync(() => {

@@ -1,6 +1,12 @@
 import { Effect, Schema } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
-import { StorageError, RequestInvalid, type Executor } from "@executor-js/sdk/core";
+import {
+  StorageError,
+  RequestInvalid,
+  ScheduleNotFound,
+  scheduleToRun,
+  type Executor,
+} from "@executor-js/sdk/core";
 import { ApprovalResponse, approvalElicitation } from "apps/contracts";
 import { BrowserApprovalView } from "@executor-js/mcp/browser";
 import { DashboardApi } from "../contracts/dashboard.ts";
@@ -35,9 +41,12 @@ export const localScheduleHandlers = (
         }),
       )
       .handle("runNow", ({ params }) =>
-        executor.schedules
-          .copy({ ...params, actor: localActor })
-          .pipe(Effect.flatMap((copy) => executor.schedules.runNow({ ...params, copy: copy.id }))),
+        Effect.gen(function* () {
+          const settings = yield* executor.schedules.list({ app: params.app });
+          const copy = scheduleToRun(settings, { name: params.name, actor: localActor });
+          if (copy === undefined) return yield* new ScheduleNotFound();
+          return yield* executor.schedules.runNow({ ...params, copy: copy.id });
+        }),
       )
       .handle("update", ({ params, payload }) =>
         executor.schedules.update({ ...params, ...payload }),

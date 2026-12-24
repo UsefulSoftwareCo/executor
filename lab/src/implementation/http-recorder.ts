@@ -102,14 +102,13 @@ export const httpRecorder = (options: { readonly recordBodies: (path: string) =>
             agent: false,
           },
           (answer) => {
+            const streamed = (answer.headers["content-type"] ?? "").startsWith("text/event-stream");
             const answerChunks: Array<Buffer> = [];
-            answer.on("data", (chunk: Buffer) => answerChunks.push(chunk));
-            answer.on("end", () => {
-              const answered = Buffer.concat(answerChunks);
+            const record = () => {
               const sent = new URLSearchParams(body.toString("utf8"));
               const json = (() => {
                 try {
-                  return JSON.parse(answered.toString("utf8")) as unknown;
+                  return JSON.parse(Buffer.concat(answerChunks).toString("utf8")) as unknown;
                 } catch {
                   return undefined;
                 }
@@ -135,12 +134,29 @@ export const httpRecorder = (options: { readonly recordBodies: (path: string) =>
                     : {}),
                   ...(recordBody && json !== undefined ? { response: redactFields(json) } : {}),
                 });
+            };
+            if (streamed) {
+              record();
+              if (outbound.destroyed) return void forwarded.destroy();
               outbound.writeHead(answer.statusCode ?? 502, answer.headers);
-              outbound.end(answered);
+              outbound.flushHeaders();
+              outbound.once("close", () => forwarded.destroy());
+              answer.once("close", () => {
+                if (!answer.complete) outbound.destroy();
+              });
+              answer.pipe(outbound);
+              return;
+            }
+            answer.on("data", (chunk: Buffer) => answerChunks.push(chunk));
+            answer.on("end", () => {
+              record();
+              outbound.writeHead(answer.statusCode ?? 502, answer.headers);
+              outbound.end(Buffer.concat(answerChunks));
             });
           },
         );
         forwarded.on("error", () => {
+          if (outbound.headersSent) return void outbound.destroy();
           outbound.writeHead(502);
           outbound.end();
         });

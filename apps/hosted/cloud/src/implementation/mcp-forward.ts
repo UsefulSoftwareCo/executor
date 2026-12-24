@@ -41,8 +41,47 @@ const RpcMessage = Schema.Struct({
 });
 const Requests = Schema.Union([RpcMessage, Schema.Array(RpcMessage)]);
 
-const memoryLimitMessage =
-  "Executor's MCP session ran out of memory while answering this request, so its response was lost: the Durable Object running it, or another in the same isolate, exceeded Cloudflare's 128 MB memory limit and was reset. A very large result is the usual cause. Executor sets no limit on a result, but Cloud holds one several times over while sending it, so a result of a few tens of megabytes can exceed the limit. Return less, such as selected fields, a count or one page. Tool calls made before this may have completed, so check current state before running the same work again";
+type Restart = "memory" | "update";
+const restartedHeader = "x-executor-session-restarted";
+const lost =
+  "so its response was lost. The request, or tool calls it made, may have finished, so check current state before running the same work again";
+const restartMessages: Record<Restart, string> = {
+  memory: `Executor's MCP session ran out of memory and restarted while answering this request, ${lost}. Large results are the usual cause, and requests running at the same time share the memory. Return less, such as selected fields, a count or one page, and run large calls one at a time.`,
+  update: `Executor was updated and this MCP session restarted while answering this request, ${lost}. Nothing in the request caused this.`,
+};
+const busyMessage =
+  "Executor's MCP session had too many requests waiting at once, so this one was refused before it started. Nothing was done. Wait a few seconds, then try again, and send fewer requests at the same time.";
+const refusals = { memory: "memory-limit", update: "session-updated" } as const;
+
+const restartOf = (cause: Cause.Cause<unknown>): Restart | undefined => {
+  if (Cause.hasInterruptsOnly(cause)) return undefined;
+  const error = Cause.squash(cause);
+  if (providerFailureCode(error) === "memory_limit") return "memory";
+  return error instanceof Error && error.message.includes("reset because its code was updated")
+    ? "update"
+    : undefined;
+};
+
+const overloaded = (cause: Cause.Cause<unknown>) => {
+  if (Cause.hasInterruptsOnly(cause)) return false;
+  const error = Cause.squash(cause);
+  return error instanceof Error && error.message.startsWith("Durable Object is overloaded.");
+};
+
+export const labelRestart = <E, R>(
+  answered: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
+) =>
+  answered.pipe(
+    Effect.catchCause((cause) => {
+      const restart = restartOf(cause);
+      if (overloaded(cause)) return Effect.succeed(HttpServerResponse.empty({ status: 500 }));
+      return restart === undefined
+        ? Effect.failCause(cause)
+        : Effect.succeed(
+            HttpServerResponse.empty({ status: 500, headers: { [restartedHeader]: restart } }),
+          );
+    }),
+  );
 
 interface RequestIds {
   readonly batch: boolean;
@@ -60,65 +99,74 @@ const requestIds = (message: Option.Option<unknown>): RequestIds =>
     }),
   });
 
-const memoryLimitAnswer = ({ batch, ids }: RequestIds) => {
-  if (ids.length === 0) return undefined;
+const errorAnswer = ({ batch, ids }: RequestIds, message: string) => {
   const errors = ids.map((id) => ({
     jsonrpc: "2.0",
     id,
-    error: { code: -32603, message: memoryLimitMessage },
+    error: { code: -32603, message },
   }));
   return { errors, json: batch ? errors : errors[0] };
 };
+const isRestart = Schema.is(Schema.Literals(["memory", "update"]));
 
-export const answerMemoryLimit =
+export const answerRestart =
   (requests: RequestIds) =>
   <E, R>(forward: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>) => {
-    const answer = memoryLimitAnswer(requests);
-    if (answer === undefined) return forward;
-    const exceeded = (cause: Cause.Cause<unknown>) =>
-      !Cause.hasInterruptsOnly(cause) &&
-      providerFailureCode(Cause.squash(cause)) === "memory_limit";
-    const refused = Effect.annotateCurrentSpan("executor.mcp.refused", "memory-limit");
+    const answerWith = (refused: string, message: string) =>
+      Effect.annotateCurrentSpan("executor.mcp.refused", refused).pipe(
+        Effect.as(
+          HttpServerResponse.jsonUnsafe(errorAnswer(requests, message).json, {
+            headers: { "cache-control": "no-store" },
+          }),
+        ),
+      );
+    const answer = (restart: Restart) => answerWith(refusals[restart], restartMessages[restart]);
     return forward.pipe(
-      Effect.catchCause((cause) =>
-        exceeded(cause)
-          ? refused.pipe(
-              Effect.as(
-                HttpServerResponse.jsonUnsafe(answer.json, {
-                  headers: { "cache-control": "no-store" },
-                }),
-              ),
-            )
-          : Effect.failCause(cause),
-      ),
-      Effect.map((response) => {
+      Effect.catchCause((cause) => {
+        const restart = restartOf(cause);
+        if (requests.ids.length > 0 && overloaded(cause))
+          return answerWith("session-overloaded", busyMessage);
+        return restart === undefined || requests.ids.length === 0
+          ? Effect.failCause(cause)
+          : answer(restart);
+      }),
+      Effect.flatMap((received) => {
+        const restart = received.headers[restartedHeader];
+        const response =
+          restart === undefined
+            ? received
+            : HttpServerResponse.removeHeader(received, restartedHeader);
+        if (requests.ids.length === 0) return Effect.succeed(response);
+        if (isRestart(restart)) return answer(restart);
         const body = response.body;
         if (!(body instanceof HttpBody.Stream) || !body.contentType.startsWith("text/event-stream"))
-          return response;
+          return Effect.succeed(response);
         let tail = [10, 10];
-        const events = new TextEncoder().encode(
-          answer.errors.map((error) => `data: ${JSON.stringify(error)}\n\n`).join(""),
-        );
-        return HttpServerResponse.setBody(
-          response,
-          HttpBody.stream(
-            body.stream.pipe(
-              Stream.tap((chunk) =>
-                Effect.sync(() => {
-                  tail = [...tail, ...chunk.subarray(-2)].slice(-2);
+        return Effect.succeed(
+          HttpServerResponse.setBody(
+            response,
+            HttpBody.stream(
+              body.stream.pipe(
+                Stream.tap((chunk) =>
+                  Effect.sync(() => {
+                    tail = [...tail, ...chunk.subarray(-2)].slice(-2);
+                  }),
+                ),
+                Stream.catchCause((cause) => {
+                  const restarted = restartOf(cause);
+                  if (restarted === undefined) return Stream.failCause(cause);
+                  const events = new TextEncoder().encode(
+                    errorAnswer(requests, restartMessages[restarted])
+                      .errors.map((error) => `data: ${JSON.stringify(error)}\n\n`)
+                      .join(""),
+                  );
+                  return Stream.make(
+                    tail[0] === 10 && tail[1] === 10 ? events : new Uint8Array([10, 10, ...events]),
+                  );
                 }),
               ),
-              Stream.catchCause((cause) =>
-                exceeded(cause)
-                  ? Stream.make(
-                      tail[0] === 10 && tail[1] === 10
-                        ? events
-                        : new Uint8Array([10, 10, ...events]),
-                    )
-                  : Stream.failCause(cause),
-              ),
+              body.contentType,
             ),
-            body.contentType,
           ),
         );
       }),

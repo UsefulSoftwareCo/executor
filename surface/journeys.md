@@ -4,14 +4,14 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 
 | Surface         | Behaviors | With a journey | Blocked | Without |
 | --------------- | --------- | -------------- | ------- | ------- |
-| `local-web`     | 143       | 110            | 27      | 6       |
-| `cloud-web`     | 231       | 133            | 92      | 6       |
-| `self-host-web` | 203       | 118            | 79      | 6       |
-| `local-api`     | 36        | 19             | 8       | 9       |
+| `local-web`     | 145       | 112            | 27      | 6       |
+| `cloud-web`     | 233       | 134            | 93      | 6       |
+| `self-host-web` | 205       | 119            | 80      | 6       |
+| `local-api`     | 37        | 19             | 8       | 10      |
 | `cloud-api`     | 47        | 22             | 9       | 16      |
 | `self-host-api` | 31        | 20             | 7       | 4       |
 | `desktop`       | 39        | 0              | 5       | 34      |
-| `cli`           | 81        | 62             | 13      | 6       |
+| `cli`           | 85        | 62             | 13      | 10      |
 | `mcp`           | 31        | 26             | 2       | 3       |
 | `docs`          | 4         | 0              | 0       | 4       |
 | `marketing`     | 11        | 0              | 1       | 10      |
@@ -38,6 +38,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.connect-from-link/connect-from-link` (works): journey `connect-from-link.connect`
 - `accounts.connect-from-link/expired-link` (refuses): blocked: a connection link expires on the Local process's wall clock, which no journey controls; needs a clock seam for the Local process, or a lab option to start Local with a short link lifetime
 - `accounts.connect-oauth/cancelled-at-service` (refuses): journey `connect-oauth.cancelled`
+- `accounts.connect-oauth/choose-saved-client` (works): journey `connect-oauth.two-clients`
 - `accounts.connect-oauth/choose-sign-in-site` (works): none
 - `accounts.connect-oauth/desktop-return` (works): blocked: no desktop driver; the sign-in must start from the desktop app
 - `accounts.connect-oauth/ended-sign-in` (refuses): journey `connect-oauth.ended`
@@ -128,6 +129,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `connections.manage-connections/choose-tools` (works): journey `manage-connections.create`
 - `connections.manage-connections/create-connection` (works): journey `manage-connections.create`
 - `connections.manage-connections/revoke-connection` (works): journey `manage-connections.revoke`
+- `connections.manage-connections/run-on-shared-account` (works): journey `manage-connections.shared-account`
 - `desktop.app-permissions/grant-and-deny` (works): none
 - `desktop.app-permissions/start-at-login` (works): none
 - `desktop.installed-apps/install-from-browser` (works): blocked: Open in Executor needs a desktop driver to receive the install link
@@ -185,6 +187,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.connect-from-link/connect-from-link` (works): journey `hosted-account-link.connect-cloud`
 - `accounts.connect-oauth/another-user-started-it` (refuses): journey `hosted-account-link.other-user-cloud`
 - `accounts.connect-oauth/cancelled-at-service` (refuses): journey `hosted-connect-oauth.cancelled-cloud`
+- `accounts.connect-oauth/choose-saved-client` (works): journey `hosted-connect-oauth.two-clients-cloud`
 - `accounts.connect-oauth/choose-sign-in-site` (works): none
 - `accounts.connect-oauth/ended-sign-in` (refuses): journey `hosted-connect-oauth.ended-cloud`
 - `accounts.connect-oauth/oauth-client-details` (works): journey `hosted-connect-oauth.details-cloud`
@@ -295,6 +298,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `connections.manage-connections/create-connection` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
 - `connections.manage-connections/revoke-agent` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
 - `connections.manage-connections/revoke-connection` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
+- `connections.manage-connections/run-on-shared-account` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
 - `desktop.app-permissions/grant-and-deny` (works): none
 - `desktop.app-permissions/start-at-login` (works): none
 - `desktop.installed-apps/install-from-browser` (works): blocked: Open in Executor needs a desktop driver to receive the install link
@@ -419,6 +423,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.connect-from-link/connect-from-link` (works): journey `hosted-account-link.connect-self-host`
 - `accounts.connect-oauth/another-user-started-it` (refuses): journey `hosted-account-link.other-user-self-host`
 - `accounts.connect-oauth/cancelled-at-service` (refuses): journey `hosted-connect-oauth.cancelled-self-host`
+- `accounts.connect-oauth/choose-saved-client` (works): journey `hosted-connect-oauth.two-clients-self-host`
 - `accounts.connect-oauth/choose-sign-in-site` (works): none
 - `accounts.connect-oauth/ended-sign-in` (refuses): journey `hosted-connect-oauth.ended-self-host`
 - `accounts.connect-oauth/oauth-client-details` (works): journey `hosted-connect-oauth.details-self-host`
@@ -522,6 +527,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `connections.manage-connections/create-connection` (works): journey `hosted-manage-connections.create-self-host`
 - `connections.manage-connections/revoke-agent` (works): journey `hosted-authorize-client.revoke-self-host`
 - `connections.manage-connections/revoke-connection` (works): journey `hosted-manage-connections.revoke-self-host`
+- `connections.manage-connections/run-on-shared-account` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on self-host the proof needs a deployed app, so the journey must use the npm registry stand-in, and then the default app installs in the background and these pages show it or its account (Accounts lists the managed account, Tokens its key, New connection and a group's page the app) before or after they read as settled
 - `desktop.app-permissions/grant-and-deny` (works): none
 - `desktop.app-permissions/start-at-login` (works): none
 - `desktop.installed-apps/install-from-browser` (works): blocked: Open in Executor needs a desktop driver to receive the install link
@@ -622,6 +628,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.deploy/api-deploy` (works): journey `api-apps.deploy-local`
 - `apps.deploy/effect-schema` (works): none
 - `apps.deploy/package-conditions` (works): none
+- `apps.deploy/package-imports` (works): none
 - `apps.rename-app/api-rename` (works): journey `api-apps.rename-local`
 - `apps.source/api-commit` (works): journey `api-apps.commit-local`
 - `automation.schedules/api-invalid-schedule` (refuses): none
@@ -830,6 +837,10 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `sign-in.cli-sign-in/choose-apps-and-approvals` (works): journey `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`
 - `sign-in.cli-sign-in/code-approved-in-browser` (works): journey `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`
 - `sign-in.cli-sign-in/denied-code` (refuses): journey `cli-sign-in.denied-cloud`, `cli-sign-in.denied-self-host`
+- `sign-in.cli-sign-in/header-variable-unset` (refuses): none
+- `sign-in.cli-sign-in/headers-for-one-command` (works): none
+- `sign-in.cli-sign-in/headers-from-environment` (works): none
+- `sign-in.cli-sign-in/headers-stay-on-host` (works): none
 - `sign-in.cli-sign-in/locked-store` (works): none
 - `sign-in.cli-sign-in/logout` (works): journey `cli-sign-in.logout-cloud`, `cli-sign-in.logout-self-host`
 - `sign-in.cli-sign-in/profiles` (works): none
@@ -856,7 +867,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.connect-from-link/connect-from-link` (works): journey `connect-from-link.connect-mcp`
 - `approvals.agent-approvals/answer-through-agent` (works): journey `agent-approvals.answer-mcp`
 - `approvals.agent-approvals/approve-in-browser` (works): journey `agent-approvals.browser-approve-mcp`
-- `approvals.agent-approvals/client-confirms` (works): journey `agent-approvals.client-confirms`
+- `approvals.agent-approvals/client-confirms` (works): journey `agent-approvals.client-confirms`, `hosted-agent-approvals.native-self-host`
 - `approvals.agent-approvals/decline` (works): journey `agent-approvals.answer-mcp`
 - `approvals.agent-approvals/remember-approval` (works): blocked: map and product disagree: the approval page offers Remember this approval only when the request carries _meta.persist, and no Executor approval sets it, so an agent's call to an app's tool can be approved only once (packages/ui/src/implementation/dashboard/browser-approval.tsx; the page shows Approve, Decline and Cancel only)
 - `approvals.agent-approvals/resume-unavailable` (refuses): journey `agent-approvals.resume-refused-mcp`

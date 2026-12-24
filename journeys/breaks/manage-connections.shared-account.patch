@@ -1,0 +1,12 @@
+diff --git a/packages/ui/src/implementation/dashboard/connection-app-picker.tsx b/packages/ui/src/implementation/dashboard/connection-app-picker.tsx
+--- a/packages/ui/src/implementation/dashboard/connection-app-picker.tsx
++++ b/packages/ui/src/implementation/dashboard/connection-app-picker.tsx
+@@ -60,7 +60,7 @@ export function appChoices(
+   const appShared = sharedLinks.filter((link) => link.app === app.id);
+   const shared = new Set(appShared.map((link) => link.requirement));
+   const runsOnSharedAccounts =
+-    requirements.every((requirement) => requirement.cardinality === "many") &&
++    requirements.length === 0 &&
+     shared.size > 0 &&
+     Object.entries(app.requirements.accounts).every(
+       ([slot, requirement]) =>

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the session keeps every result a program was given, a program that keeps a line of each large page holds all the pages, and a long one ends the session's isolate."
+}

@@ -69,6 +69,11 @@ export class SignInStateInvalid extends Schema.TaggedError<SignInStateInvalid>()
   { file: Schema.String },
 ) {}
 
+export class HeaderVariableUnset extends Schema.TaggedError<HeaderVariableUnset>()(
+  "HeaderVariableUnset",
+  { host: Schema.String, header: Schema.String, variable: Schema.String },
+) {}
+
 export class ToolsSignInRequired extends Schema.TaggedError<ToolsSignInRequired>()(
   "ToolsSignInRequired",
   { host: Schema.optional(Schema.String), profile: Schema.optional(Schema.String) },

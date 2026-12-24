@@ -461,9 +461,9 @@ export const nestJsonSchema = (
   targetDraft?: "2020-12",
 ): JsonObject => {
   const document = structuredClone(input);
-  const lookup = dereference(document);
-  const evaluated = evaluatedSchemas(document, lookup);
   const draft = declaredDraft(input.$schema);
+  const lookup = resolvedSchemas(document, draft);
+  const evaluated = evaluatedSchemas(document, lookup);
   if (targetDraft === "2020-12" && draft !== targetDraft)
     for (const schema of evaluated) upgradeToDraft2020(schema, draft);
   const pointers = new Map<unknown, string>();
@@ -730,6 +730,35 @@ const evaluatedSchemas = (
     }
   }
   return found;
+};
+/** Whether every reference an evaluated schema makes names a schema in the document. */
+const resolvesReferences = (
+  document: ValidatorSchema,
+  lookup: Readonly<Record<string, ValidatorSchema | boolean>>,
+) =>
+  [...evaluatedSchemas(document, lookup)].every((schema) =>
+    [schema.__absolute_ref__, schema.__absolute_recursive_ref__].every(
+      (reference) => reference === undefined || lookup[reference] !== undefined,
+    ),
+  );
+/**
+ * Index a document's schemas by URI. Only draft 4 identifies a schema with `id`; later drafts use
+ * `$id`, but the validator reads both in every draft. Exa's OpenAPI 3.1 definition repeats one `id`
+ * in the branches of a `oneOf`, so later drafts ignore it. Some schemas written for draft 4 omit or
+ * misstate their draft and refer to each other by `id`: it is kept when a reference needs it. The
+ * reading without it is tried on a copy, as the validator marks the schemas it indexes.
+ */
+const resolvedSchemas = (document: ValidatorSchema, draft: SchemaDraft) => {
+  const withoutIds = (root: ValidatorSchema) => {
+    for (const schema of evaluatedSchemas(root, {})) delete schema.id;
+    return root;
+  };
+  if (draft === "4" || ![...evaluatedSchemas(document, {})].some((schema) => "id" in schema))
+    return dereference(document);
+  const trial = withoutIds(structuredClone(document));
+  return dereference(
+    resolvesReferences(trial, dereference(trial)) ? withoutIds(document) : document,
+  );
 };
 function interpretedDocument(value: EffectSchema.Json): EffectSchema.Json {
   if (typeof value === "boolean") return value;
@@ -1575,7 +1604,7 @@ export const compileJsonSchemaDecoder = (document: JsonObject) =>
         const normalized = interpretedDocument(document);
         if (normalized === null || typeof normalized !== "object" || Array.isArray(normalized))
           throw new ValidationError();
-        const lookup = dereference(normalized);
+        const lookup = resolvedSchemas(normalized, draft);
         for (const schema of evaluatedSchemas(normalized, lookup)) {
           for (const pattern of [schema.pattern, ...Object.keys(schema.patternProperties ?? {})]) {
             if (pattern === undefined) continue;

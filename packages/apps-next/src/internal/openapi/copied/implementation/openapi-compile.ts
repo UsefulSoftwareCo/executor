@@ -38,6 +38,7 @@ import {
 } from "./openapi-document.ts";
 import { yieldToRuntime } from "./runtime-yield.ts";
 import { planOperationNames } from "./openapi-names.ts";
+import { declaredPath, placeholderPattern, placeholdersOf } from "./openapi-path.ts";
 
 function fail(code: TemplateError["code"], reason: string): never {
   throw new TemplateError({ code, reason });
@@ -352,6 +353,55 @@ const fixedMethods = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"
 const fixedMethods32 = [...fixedMethods, "QUERY"] as const;
 const isImportedMethod = Schema.is(OpenapiOperation.fields.method);
 
+/** A fixed query may contain literal braces. Only route placeholders require declarations. */
+function pathParametersNotHeld(
+  path: string,
+  declared: readonly string[],
+  prefix: readonly string[],
+): string[] {
+  const { route, query } = declaredPath(path);
+  if (/[{}]/.test(route.replace(placeholderPattern, "")))
+    fail("operation_path", "The path has an unclosed or stray brace, so no request can fill it.");
+  const routeNames = placeholdersOf(route);
+  const held = new Set([...prefix, ...routeNames, ...placeholdersOf(query)]);
+  const notHeld = declared.filter((name) => !held.has(name));
+  const names = new Set(declared);
+  for (const name of routeNames)
+    if (!names.has(name))
+      fail(
+        "operation_path",
+        `The path uses {${name}}, but the operation declares no path parameter named ${name}.${
+          notHeld.length === 0
+            ? ""
+            : ` Declared path parameters the path does not use: ${notHeld.join(", ")}.`
+        }`,
+      );
+  if (notHeld.length === 0) return notHeld;
+  const segments = route.split("/");
+  const regexGroup = segments.some((segment) => {
+    const literal = segment.replace(placeholderPattern, "");
+    return (
+      literal.includes("\\") ||
+      (literal.startsWith("(") && literal.endsWith(")") && /[+*|]/.test(literal))
+    );
+  });
+  const unfilled = notHeld.filter(
+    (name) =>
+      regexGroup ||
+      segments.some((segment) => {
+        if (!segment.startsWith(":") && !segment.startsWith("*")) return false;
+        const token = segment.slice(1);
+        return token === name || token.startsWith(`${name}(`) || token.startsWith(`${name}.`);
+      }),
+  );
+  if (unfilled.length > 0)
+    fail(
+      "operation_path",
+      `The path writes ${unfilled.join(", ")} in a form a request never fills (:name, *name or a pattern such as (\\d+)). Write {name}.`,
+    );
+  return notHeld;
+}
+
 /**
  * A path prefix inserted between every operation's server and its path, such as
  * `/projects/{project}`. Each `{name}` becomes a required string path parameter of every
@@ -364,9 +414,7 @@ function prefixParameters(prefix: string): readonly string[] {
       "operation_path",
       "pathPrefix must start with /, have no empty segment, trailing /, ? or #, and write each parameter as {name}.",
     );
-  const names = [...prefix.matchAll(/\{([^{}]+)\}/g)].flatMap((match) =>
-    match[1] === undefined ? [] : [match[1]],
-  );
+  const names = placeholdersOf(prefix);
   if (new Set(names).size !== names.length)
     fail("operation_path", "pathPrefix names the same parameter twice.");
   return names;
@@ -686,6 +734,13 @@ export const compileOpenApiDocument = (
                 at: undefined,
               });
           }
+          const pathNotHeld = pathParametersNotHeld(
+            path,
+            [...parameters.values()].flatMap(({ parameter }) =>
+              parameter.in === "path" ? [parameter.name] : [],
+            ),
+            prefix,
+          );
           const groups = new Map<
             string,
             { properties: Record<string, (api: ApiSchema) => Json>; required: string[] }
@@ -733,7 +788,9 @@ export const compileOpenApiDocument = (
                   bodyAt,
                   "request body",
                 );
-          if (request !== undefined && Object.keys(request.content).length > 0) {
+          // external: fetch refuses a GET or HEAD request with a body.
+          const bodyLeftOut = request !== undefined && (method === "GET" || method === "HEAD");
+          if (!bodyLeftOut && request !== undefined && Object.keys(request.content).length > 0) {
             const rawContent = record(document.resolve(record(resolved.requestBody)).content);
             const retainedContent: Record<string, (typeof RequestBody.Type.content)[string]> = {};
             for (const [contentType, content] of Object.entries(request.content)) {
@@ -854,7 +911,21 @@ export const compileOpenApiDocument = (
               ...(operation.operationId === undefined
                 ? {}
                 : { operationId: operation.operationId }),
-              description: operation.summary ?? operation.description ?? name,
+              description: [
+                operation.summary ?? operation.description ?? name,
+                ...(bodyLeftOut
+                  ? [
+                      request?.required === true
+                        ? "The service says this needs a request body, which GET and HEAD requests cannot carry, so it is sent without one."
+                        : "GET and HEAD requests omit the optional request body.",
+                    ]
+                  : []),
+                ...(pathNotHeld.length > 0
+                  ? [
+                      `Its path does not hold ${pathNotHeld.join(", ")}, so any value given is not sent.`,
+                    ]
+                  : []),
+              ].join("\n"),
               method,
               path: `${options.pathPrefix ?? ""}${path}`,
               baseUrl,

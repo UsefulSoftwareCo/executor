@@ -11,6 +11,7 @@ import { Effect, Option, Path, Schema } from "effect";
 import type { Plugin } from "esbuild";
 import { PublishedAppFramework, WorkerBundle } from "../contracts/worker-build.ts";
 import { appProtocol } from "./app-protocols.ts";
+import { packageImports } from "./package-imports.ts";
 import { browserBuild } from "./worker-browser-build.ts";
 import { sourceImports } from "./worker-source-imports.ts";
 import { serverSourceMap, sourceLocation } from "./worker-source-map.ts";
@@ -177,6 +178,7 @@ export const compileWorkerApp = (
           ...(plan === undefined ? {} : { client: [...plan.entries] }),
           __dangerouslyUseEsBuildPluginsDoNotUseOrYouWillBeFired: [
             quietCompiler,
+            packageImports((file) => filesystem.read(file)),
             dependencies.plugin,
             wasm.plugin,
             sourceMap.plugin,

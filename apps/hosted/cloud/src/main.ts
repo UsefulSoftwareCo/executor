@@ -573,6 +573,7 @@ export const apiRuntime = Effect.suspend(() =>
       HttpRouter.add("POST", "/api/internal/app-domains/resume", appDomains.control("resume")),
       HttpRouter.add("POST", "/api/internal/app-domains/drain", appDomains.control("drain")),
       jobs.route((job) => backgroundJobs[job]),
+      jobs.scheduledRunRoute((work) => schedules.run(work).pipe(Effect.provide(executor))),
       authoringRoutes,
       ...(["login", "login/sso", "create"] as const).map((page) =>
         HttpRouter.add(

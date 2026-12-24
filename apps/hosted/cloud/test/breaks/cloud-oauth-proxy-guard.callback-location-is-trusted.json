@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the callback guard lets through a location it cannot settle, that location reaches the browser."
+}

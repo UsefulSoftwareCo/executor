@@ -14,7 +14,7 @@ import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { HttpServerError } from "effect/http/HttpServerError";
 import {
   type McpRequestBody,
-  answerMemoryLimit,
+  answerRestart,
   forwardMcpRequest,
   readMcpRequestBody,
   refuseTooDeep,
@@ -201,7 +201,7 @@ export const cloudMcp = Effect.gen(function* () {
           if (organization !== undefined)
             yield* Effect.annotateCurrentSpan("executor.organization.id", organization);
           return HttpServerResponse.removeHeader(response, sessionOrganizationHeader);
-        }).pipe(Effect.flatMap(observeMcpStream("gateway")), answerMemoryLimit(body.requests));
+        }).pipe(Effect.flatMap(observeMcpStream("gateway")), answerRestart(body.requests));
       }).pipe(Effect.withSpan("mcp.session.forward")),
     );
   const forward =

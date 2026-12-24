@@ -61,7 +61,7 @@
       - /url: /org/<team-slug>/apps/<id:1>?view=settings
   - text: pushesactive
   - group:
-    - text: Webhook configuration for Signals token
-    - textbox "Webhook configuration for Signals token": "{}"
+    - text: Webhook configuration for Signals token (Signal service)
+    - textbox "Webhook configuration for Signals token (Signal service)": "{}"
     - paragraph: Enter a JSON object with one configuration per webhook name.
     - button "Save webhook configuration"

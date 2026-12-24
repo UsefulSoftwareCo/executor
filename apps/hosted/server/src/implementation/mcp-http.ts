@@ -80,6 +80,12 @@ import {
 import { FoldReadAhead, readSelection, SelectionReadAhead } from "./access.ts";
 import { callerAccounts } from "./app-accounts.ts";
 import { resourceAuthorityForLinks } from "./resource-policy.ts";
+import {
+  callerReads,
+  CurrentCallerReads,
+  SharedListReads,
+  sharingServedApps,
+} from "./shared-reads.ts";
 import { BearerHashes } from "./bearer-access.ts";
 import { hostedMcpBackend } from "./mcp.ts";
 import { patGrantOf } from "./pat-grants.ts";
@@ -297,6 +303,12 @@ export const mcpAccessRefusal = (access: McpAccess, address: McpAddress) =>
 export const mcpSessionKey = ({ userId, clientId, access, grant }: McpAccess) =>
   JSON.stringify([userId, clientId, access.organization, grant.id]);
 
+const requestedBackend: Effect.Effect<
+  McpBackend<RequestError>,
+  Effect.Error<typeof hostedMcpBackend>,
+  Effect.Services<typeof hostedMcpBackend>
+> = hostedMcpBackend;
+
 export const dispatchHostedMcp = <E, R>(
   access: McpAccess,
   address: McpAddress,
@@ -308,11 +320,14 @@ export const dispatchHostedMcp = <E, R>(
     const speculation = yield* CurrentSpeculation;
     const request = yield* HttpServerRequest.HttpServerRequest;
     const session = request.headers["mcp-session-id"];
+    const shared = yield* SharedListReads;
     const scoped = (fresh: McpAccess) =>
       Effect.gen(function* () {
         const refusal = mcpAccessRefusal(fresh, address);
         if (refusal !== undefined) return yield* new GrantForbidden({ refusal });
-        const backend = yield* hostedMcpBackend.pipe(
+        const reads =
+          shared === undefined ? yield* CurrentCallerReads : callerReads(shared, fresh, address);
+        const backend = yield* sharingServedApps(requestedBackend, reads).pipe(
           Effect.provideService(CurrentOrganization, fresh.access),
           Effect.provideService(CurrentPolicy, grantAuthorization(fresh.grant.policy)),
           Effect.provideService(CurrentUserId, fresh.userId),

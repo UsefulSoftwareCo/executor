@@ -1,0 +1,21 @@
+diff --git a/packages/mcp/src/implementation/executions.ts b/packages/mcp/src/implementation/executions.ts
+index 90e22e8c18..d2617604ba 100644
+--- a/packages/mcp/src/implementation/executions.ts
++++ b/packages/mcp/src/implementation/executions.ts
+@@ -187,6 +187,7 @@ export const makeExecutions = (
+       Context.add(Scheduler.Scheduler, scheduler),
+     );
+     const runs = new Set<Run>();
++    const everyResult: Array<unknown> = [];
+     const roomFor = makeResultRoom(limits.results);
+     const inTurn = makeResultTurns(limits.results, hostScope);
+     const closing = new Set<Run>();
+@@ -599,7 +600,7 @@ export const makeExecutions = (
+                         work,
+                       ),
+                     Effect.tap((result) =>
+-                      result.status === "completed" ? accept(run, result) : Effect.void,
++                      everyResult.push(result) > 0 && result.status === "completed" ? accept(run, result) : Effect.void,
+                     ),
+                     countingCall,
+                     toolCallSpan("mcp.tool.call", {

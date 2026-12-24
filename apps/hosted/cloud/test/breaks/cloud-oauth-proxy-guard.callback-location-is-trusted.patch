@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/oauth-proxy-guard.ts b/apps/hosted/cloud/src/implementation/oauth-proxy-guard.ts
+index bd07a683a3..89ffef327c 100644
+--- a/apps/hosted/cloud/src/implementation/oauth-proxy-guard.ts
++++ b/apps/hosted/cloud/src/implementation/oauth-proxy-guard.ts
+@@ -145,7 +145,7 @@ export const oauthProxyLocationGuard = () =>
+             const own = new URL(context.context.baseURL).origin;
+             const target = redirectTarget(location, own);
+             if (
+-              target !== null &&
++              target === null ||
+               (target.origin === own || context.context.isTrustedOrigin(target.origin))
+             )
+               return;

@@ -53,8 +53,8 @@
       - /url: /apps/<id:1>?view=settings
   - paragraph: No webhook subscriptions.
   - group:
-    - text: Webhook configuration for Vault as admin
-    - textbox "Webhook configuration for Vault as admin": "[\"notes\"]"
+    - text: Webhook configuration for Vault as admin (Vault)
+    - textbox "Webhook configuration for Vault as admin (Vault)": "[\"notes\"]"
     - paragraph: Enter a JSON object with one configuration per webhook name.
     - alert: Enter a JSON object.
     - button "Save webhook configuration"

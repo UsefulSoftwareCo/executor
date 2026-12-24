@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The CLI forwards proxy headers to every origin, so the separate OAuth server rejects sign-in."
+}

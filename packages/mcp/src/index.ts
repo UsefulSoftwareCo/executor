@@ -9,7 +9,13 @@ export * from "./contracts/tool-mode.ts";
 export { mcp, makeMcp } from "./implementation/server.ts";
 export { skills } from "./implementation/skills.ts";
 export { eventsHandler } from "./implementation/events.ts";
-export { makeExecutions, runningPrograms } from "./implementation/executions.ts";
+export {
+  heldByPrograms,
+  makeExecutions,
+  runningCalls,
+  runningPrograms,
+  unfinishedResultBytes,
+} from "./implementation/executions.ts";
 export { failureReference, refusedMcpRequest } from "./implementation/diagnostics.ts";
 
 export * from "./contracts/browser.ts";

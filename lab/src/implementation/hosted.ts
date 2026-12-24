@@ -278,9 +278,10 @@ export const signInCloudInvitee = (options: {
   readonly accept: boolean;
   readonly nextMail: (address: string, after: number) => Effect.Effect<Mail, unknown>;
   readonly sentBefore: number;
+  readonly from?: ClientAddress;
 }) =>
   Effect.gen(function* () {
-    const session = yield* sessionClient(options.baseUrl);
+    const session = yield* sessionClient(options.baseUrl, Cookies.empty, options.from);
     yield* session.send(
       "send sign-in code",
       post("/api/auth/email-otp/send-verification-otp", { email: options.email, type: "sign-in" }),

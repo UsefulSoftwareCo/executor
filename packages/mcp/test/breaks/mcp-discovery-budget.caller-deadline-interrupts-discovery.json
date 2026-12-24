@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Replacing the caller's deadline with a fixed early timeout interrupts discovery before the requested execution budget expires."
+}

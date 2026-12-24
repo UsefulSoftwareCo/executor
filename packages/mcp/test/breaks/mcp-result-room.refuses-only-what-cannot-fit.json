@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Every result is kept however large, so one too big for the session ends its isolate and every chat on it."
+}

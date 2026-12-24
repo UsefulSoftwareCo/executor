@@ -214,6 +214,7 @@ export const journeys: ReadonlyArray<Journey> = [
   manageConnections.create,
   manageConnections.revoke,
   manageConnections.notDeployed,
+  manageConnections.sharedAccount,
   runTool.form,
   runTool.invalidJson,
   runTool.approval,

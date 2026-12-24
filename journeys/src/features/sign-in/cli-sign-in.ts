@@ -145,6 +145,41 @@ export const feature: Feature = {
       surfaces: ["cli"],
     },
     {
+      id: "headers-from-environment",
+      outcome: "works",
+      observed:
+        "executor login --header-env HEADER=VARIABLE, for a host behind an access proxy such as Cloudflare Access, saves which environment variable supplies each header, and later commands to that host send those headers.",
+      proof:
+        "The host behind the proxy answers executor login, executor whoami and executor apps list, and a command run after a variable changes sends its new value, so no value was saved.",
+      surfaces: ["cli"],
+    },
+    {
+      id: "headers-stay-on-host",
+      outcome: "works",
+      observed:
+        "The CLI sends --header-env headers only to the selected Executor origin, even when the host names separate OAuth and MCP servers.",
+      proof:
+        "Login and whoami succeed when the Executor host requires the headers and the other server refuses them, including during sign-in renewal.",
+      surfaces: ["cli"],
+    },
+    {
+      id: "headers-for-one-command",
+      outcome: "works",
+      observed:
+        "--header-env on a command other than executor login sends the headers for that run only, so a pasted EXECUTOR_ACCESS_TOKEN can reach a host behind an access proxy without signing in.",
+      proof:
+        "executor apps list reaches the host with --header-env and is refused by the proxy without it.",
+      surfaces: ["cli"],
+    },
+    {
+      id: "header-variable-unset",
+      outcome: "refuses",
+      observed:
+        "A command for a host whose header comes from an environment variable that is not set fails at once and names the header and the variable.",
+      proof: "The command exits 1 and the host receives no request.",
+      surfaces: ["cli"],
+    },
+    {
       id: "api-context",
       outcome: "works",
       observed:

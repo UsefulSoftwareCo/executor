@@ -20,12 +20,18 @@ export interface FixedAnswer {
   readonly [fixedAnswerTag]: true;
   readonly status: number;
   readonly body: unknown;
+  readonly headers?: Readonly<Record<string, string>>;
 }
 
-export const fixedAnswer = (status: number, body: unknown): FixedAnswer => ({
+export const fixedAnswer = (
+  status: number,
+  body: unknown,
+  headers: Readonly<Record<string, string>> = {},
+): FixedAnswer => ({
   [fixedAnswerTag]: true,
   status,
   body,
+  headers,
 });
 
 const isFixedAnswer = (value: unknown): value is FixedAnswer =>
@@ -51,6 +57,7 @@ export const startFixedServer = (
     readonly name?: string;
     readonly recordBodies?: boolean;
     readonly methods?: ReadonlyArray<string>;
+    readonly requiredHeaders?: Readonly<Record<string, string | undefined>>;
   } = {},
 ) =>
   Effect.gen(function* () {
@@ -64,13 +71,18 @@ export const startFixedServer = (
             const path = new URL(request.url ?? "/", "http://fixed-server").pathname;
             const found = served.get(path);
             const allowed = options.methods?.includes(request.method ?? "GET") ?? true;
-            const answer = !allowed
-              ? fixedAnswer(405, { error: "method not allowed" })
-              : isFixedAnswer(found)
-                ? found
-                : found !== undefined
-                  ? fixedAnswer(200, found)
-                  : (options.otherwise ?? fixedAnswer(404, { error: "not found" }));
+            const admitted = Object.entries(options.requiredHeaders ?? {}).every(
+              ([name, value]) => request.headers[name.toLowerCase()] === value,
+            );
+            const answer = !admitted
+              ? fixedAnswer(403, { error: "access denied" })
+              : !allowed
+                ? fixedAnswer(405, { error: "method not allowed" })
+                : isFixedAnswer(found)
+                  ? found
+                  : found !== undefined
+                    ? fixedAnswer(200, found)
+                    : (options.otherwise ?? fixedAnswer(404, { error: "not found" }));
             const sent = Buffer.concat(chunks).toString("utf8");
             Effect.runSync(
               Ref.update(exchanges, (all) => [
@@ -87,7 +99,10 @@ export const startFixedServer = (
                 },
               ]),
             );
-            response.writeHead(answer.status, { "content-type": "application/json" });
+            response.writeHead(answer.status, {
+              "content-type": "application/json",
+              ...answer.headers,
+            });
             response.end(JSON.stringify(answer.body));
           };
           if (options.recordBodies !== true) return respond();

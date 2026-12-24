@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Removing by key alone lets a delayed refusal for an expired lease discard the new lease before its first renewal."
+}

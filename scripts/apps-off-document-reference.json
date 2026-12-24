@@ -65,9 +65,10 @@
         "get /v1/apps/{app}/version",
         "get /v1/apps/{app}/deployment",
         "get /v1/accounts/{account}/provider",
-        "get /v1/providers"
+        "get /v1/providers",
+        "get /v1/apps/{app}/webhook-sources"
       ],
-      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base Schedule names, copy IDs and run IDs now exclude NUL.",
+      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base Schedule names, copy IDs and run IDs now exclude NUL. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so.",
       "fields": [
         {
           "name": "check on a completed connection's state",
@@ -114,6 +115,11 @@
             "post /api/apps/copies"
           ],
           "why": "the site a managed browser account opens (url) and whether it may keep a background watcher (watchers). Optional and set only by an app that declares a managed browser site; every other requirement omits it, and a client that predates it ignores it"
+        },
+        {
+          "name": "providerName on WebhookSourceSummary",
+          "in": ["get /v1/apps/{app}/webhook-sources"],
+          "why": "Each webhook configuration shows the provider alongside the account label so people can distinguish accounts. The same provider name is available with new-format apps enabled or disabled."
         }
       ],
       "deleteWhileOff": "the 409 NewFormatAppsOff answer to deleting an app deployed while new-format apps were on: only an installation that had the setting on can reach it, so today's product never sees it; with them off, local and self-host keep such an app (refusingNewFormat's held check, packages/sdk/src/contracts/apps-platform.ts) and refuse its removal until they are on again. Cloud's off executor has no such check, so its document lists no such answer",
@@ -208,9 +214,10 @@
         "post /api/organizations/{organization}/apps/{app}/browser/{action}",
         "post /api/organizations/{organization}/apps/{app}/data/query",
         "post /api/organizations/{organization}/apps/{app}/data/mutate",
-        "post /api/organizations/{organization}/apps/{app}/data/subscribe"
+        "post /api/organizations/{organization}/apps/{app}/data/subscribe",
+        "get /api/organizations/{organization}/apps/{app}/webhook-sources"
       ],
-      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys.",
+      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so.",
       "fields": [
         {
           "name": "check on a completed connection's state",
@@ -262,6 +269,11 @@
             "post /api/organizations/{organization}/apps/copies"
           ],
           "why": "the site a managed browser account opens (url) and whether it may keep a background watcher (watchers). Optional and set only by an app that declares a managed browser site; every other requirement omits it, and a client that predates it ignores it"
+        },
+        {
+          "name": "providerName on WebhookSourceSummary",
+          "in": ["get /api/organizations/{organization}/apps/{app}/webhook-sources"],
+          "why": "Each webhook configuration shows the provider alongside the account label so people can distinguish accounts. The same provider name is available with new-format apps enabled or disabled."
         }
       ],
       "deleteWhileOff": "the 409 NewFormatAppsOff answer to deleting an app deployed while new-format apps were on: only an installation that had the setting on can reach it, so today's product never sees it; with them off, local and self-host keep such an app (refusingNewFormat's held check, packages/sdk/src/contracts/apps-platform.ts) and refuse its removal until they are on again. Cloud's off executor has no such check, so its document lists no such answer",
@@ -360,9 +372,10 @@
         "post /api/organizations/{organization}/apps/{app}/browser/{action}",
         "post /api/organizations/{organization}/apps/{app}/data/query",
         "post /api/organizations/{organization}/apps/{app}/data/mutate",
-        "post /api/organizations/{organization}/apps/{app}/data/subscribe"
+        "post /api/organizations/{organization}/apps/{app}/data/subscribe",
+        "get /api/organizations/{organization}/apps/{app}/webhook-sources"
       ],
-      "operationsWhy": "Each operation names one of the schemas above in its responses or the optional hostDeployment field (part 1). Descriptions are unchanged. Deleting a missing or removed app now declares 404 AppNotFound, as reading that app already does. Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys.",
+      "operationsWhy": "Each operation names one of the schemas above in its responses or the optional hostDeployment field (part 1). Descriptions are unchanged. Deleting a missing or removed app now declares 404 AppNotFound, as reading that app already does. Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so.",
       "fields": [
         {
           "name": "check on a completed connection's state",
@@ -414,6 +427,11 @@
             "post /api/organizations/{organization}/apps/copies"
           ],
           "why": "the site a managed browser account opens (url) and whether it may keep a background watcher (watchers). Optional and set only by an app that declares a managed browser site; every other requirement omits it, and a client that predates it ignores it"
+        },
+        {
+          "name": "providerName on WebhookSourceSummary",
+          "in": ["get /api/organizations/{organization}/apps/{app}/webhook-sources"],
+          "why": "Each webhook configuration shows the provider alongside the account label so people can distinguish accounts. The same provider name is available with new-format apps enabled or disabled."
         }
       ],
       "accountRoutes": "the account routes listed above no longer name NewFormatAppAccounts among their errors: a new-format app is served through the app host instead of refused, which narrows these operations toward the base; the schema stays for the MCP connection refusal",
@@ -1157,7 +1175,7 @@
         "get /v1/apps/{app}/webhooks": "0bb492fa5d1e2cb5ce5960923510a63f310a61c3f914c64ab46230e928e234ab",
         "post /v1/apps/{app}/webhooks": "e22e43a57e777c9364f15377d556892cdb143d77beced50f577cd64895e873c0",
         "post /v1/apps/{app}/webhooks/{subscription}/reconcile": "d2832295d9a1699c36d2d31caf6061a6612f4c6cf2ee0524628f8144f4eaae01",
-        "get /v1/apps/{app}/webhook-sources": "e9d55908e88a529bafb6926db797312d8c9fb4da42eed1de130ee9bb0304ac06",
+        "get /v1/apps/{app}/webhook-sources": "1653c8ce0478b7876f0a7e326ffb12e87fbdbca02b7c493c7bf69ca9b25349a3",
         "put /v1/apps/{app}/webhook-sources/{account}": "5211a343488052588ab53c9a7358ee10c343d8cedc92f8abb0a34529072a2d1b",
         "delete /v1/apps/{app}/webhook-sources/{account}": "0f9d8449dd3fb51b8f08f61a0b64f2ac6032a04fdbdd0b7dcb7a14046b452f64",
         "patch /v1/apps/{app}/webhook-sources/{account}": "385b55a11d4704211a6d816f7ec7b3d74c00d88117c7ca2e6255eca92ce725ff",
@@ -1171,7 +1189,7 @@
         "get /dashboard/api/apps/{app}/schedules/definitions": "9e64a9f234c375bf9823009eda49147ba3bfd529ea60ebd8619acc0b5de1d2c8",
         "patch /dashboard/api/apps/{app}/schedules/{name}": "db61dbe6d8de1115a4170e033a86d00c914b24568f35dbdcc61584b458555d1c",
         "post /dashboard/api/apps/{app}/schedules/{name}/run": "0adffd70ff50f0e64880eea9b3300bd3e2610a4dd4691fb61b183b3bc9038730",
-        "get /dashboard/api/scheduled-runs": "c29e4931523b91aa0e9b3f13a8700ed39031cc88de0123ee4cc62ac910b774e3",
+        "get /dashboard/api/scheduled-runs": "b25321bf1d9f74c7945499c52d0fc624e571567cd43945a5938f12a5d0267c50",
         "get /v1/tools": "109269acf2045bc7709ff864ef685fab843b88341f2866abf4004249f7db1fcc",
         "get /v1/account-connections/{connection}": "dd85b0e1efb22173b8535b5acb02ff05533e6106eb413307f6612b568010f9a0",
         "post /v1/account-connections/{connection}/cancel": "3eee1885a1f8abb5d29ab60b5811fc42f5571f7fcdd66889828791f39c2302e1",
@@ -1314,7 +1332,7 @@
         "get /api/organizations/{organization}/apps/{app}/webhooks": "2f41f7d9320403b9597fc581c88d65c6a3277955639bba8ecefe99ecbb9a8b1f",
         "post /api/organizations/{organization}/apps/{app}/webhooks": "c59b2f273c525aae369dce83151b261cc9a5fcb3442678481d27bebef79cb31b",
         "post /api/organizations/{organization}/apps/{app}/webhooks/{subscription}/reconcile": "b7f8aad1b5466c16dab4aa9f07895ebb4e5e6f2beae49342eea9520aaed32387",
-        "get /api/organizations/{organization}/apps/{app}/webhook-sources": "0ad87a828b8ca118d69d0a9fb5db5c978eaa384f25e3ce0b0fe97d8891c6e48e",
+        "get /api/organizations/{organization}/apps/{app}/webhook-sources": "bf297d782235cf70fb8bb71bd4062cb40342c1aaa39b261b7fc47713cfa69dd4",
         "put /api/organizations/{organization}/apps/{app}/webhook-sources/{account}/config": "d0b2960b24a3e80652d0a4ff2a7618d7c07078d780068c50fbeabcf4b1b7ef8c",
         "get /api/organizations/{organization}/apps/{app}/workflows": "b204604bd4ce295f770d0ec29e0632e2e18b589865fe3ef34696603fffdf0be2",
         "get /api/organizations/{organization}/apps/{app}/workflow-runs": "4c90657c9bf2c23870ef4a8000b1998c441a91df809c54779416bf9562f7dd5c",
@@ -1344,7 +1362,7 @@
         "delete /api/organizations/{organization}/apps/{app}/schedules/{name}/copies/{copy}": "ad486d2a3b2c920298cda8c7c4e2b08646f6ccc5ea86c92d2abe86d02753e335",
         "patch /api/organizations/{organization}/apps/{app}/schedules/{name}/copies/{copy}": "ac1488edc37b8d75ad1d640fb42f6f5217ca316fa03449ad65f5cb9fffd18f1b",
         "post /api/organizations/{organization}/apps/{app}/schedules/{name}/copies/{copy}/run": "50331a6babeec6ab5dcda359cf7789db76d9c6ce1ccd627c3932db8b7ecb349f",
-        "get /api/organizations/{organization}/scheduled-runs": "c67a7cc82f08a5b152568d57c28f91c1e507aa52d3f9a6ce149230bd04018b77",
+        "get /api/organizations/{organization}/scheduled-runs": "3fbe759adfeabd98c161a630c2a81e4d82d6d5b48b1bcfb7b73488e304ff27fe",
         "get /api/organizations/{organization}/scheduled-runs/{run}/approval": "1a0bfa410e03522f764aeee66a681971cb5a0e44f9676a45d078a0b9d4e1aff0",
         "post /api/organizations/{organization}/scheduled-runs/{run}/approval": "457163a4f17e6cd419f08195fd9343494a0808d31467734c6a6dc738b9e686d0",
         "get /api/organizations/{organization}/accounts/{account}": "b4bfa64c10e2ff36d069b7c3d7c945a6cd8b3c029c98096055f9acdc75efb12d",
@@ -1590,7 +1608,7 @@
         "get /api/organizations/{organization}/apps/{app}/webhooks": "2f41f7d9320403b9597fc581c88d65c6a3277955639bba8ecefe99ecbb9a8b1f",
         "post /api/organizations/{organization}/apps/{app}/webhooks": "c59b2f273c525aae369dce83151b261cc9a5fcb3442678481d27bebef79cb31b",
         "post /api/organizations/{organization}/apps/{app}/webhooks/{subscription}/reconcile": "b7f8aad1b5466c16dab4aa9f07895ebb4e5e6f2beae49342eea9520aaed32387",
-        "get /api/organizations/{organization}/apps/{app}/webhook-sources": "0ad87a828b8ca118d69d0a9fb5db5c978eaa384f25e3ce0b0fe97d8891c6e48e",
+        "get /api/organizations/{organization}/apps/{app}/webhook-sources": "bf297d782235cf70fb8bb71bd4062cb40342c1aaa39b261b7fc47713cfa69dd4",
         "put /api/organizations/{organization}/apps/{app}/webhook-sources/{account}/config": "d0b2960b24a3e80652d0a4ff2a7618d7c07078d780068c50fbeabcf4b1b7ef8c",
         "get /api/organizations/{organization}/apps/{app}/workflows": "b204604bd4ce295f770d0ec29e0632e2e18b589865fe3ef34696603fffdf0be2",
         "get /api/organizations/{organization}/apps/{app}/workflow-runs": "4c90657c9bf2c23870ef4a8000b1998c441a91df809c54779416bf9562f7dd5c",
@@ -1620,7 +1638,7 @@
         "delete /api/organizations/{organization}/apps/{app}/schedules/{name}/copies/{copy}": "ad486d2a3b2c920298cda8c7c4e2b08646f6ccc5ea86c92d2abe86d02753e335",
         "patch /api/organizations/{organization}/apps/{app}/schedules/{name}/copies/{copy}": "ac1488edc37b8d75ad1d640fb42f6f5217ca316fa03449ad65f5cb9fffd18f1b",
         "post /api/organizations/{organization}/apps/{app}/schedules/{name}/copies/{copy}/run": "50331a6babeec6ab5dcda359cf7789db76d9c6ce1ccd627c3932db8b7ecb349f",
-        "get /api/organizations/{organization}/scheduled-runs": "c67a7cc82f08a5b152568d57c28f91c1e507aa52d3f9a6ce149230bd04018b77",
+        "get /api/organizations/{organization}/scheduled-runs": "3fbe759adfeabd98c161a630c2a81e4d82d6d5b48b1bcfb7b73488e304ff27fe",
         "get /api/organizations/{organization}/scheduled-runs/{run}/approval": "1a0bfa410e03522f764aeee66a681971cb5a0e44f9676a45d078a0b9d4e1aff0",
         "post /api/organizations/{organization}/scheduled-runs/{run}/approval": "457163a4f17e6cd419f08195fd9343494a0808d31467734c6a6dc738b9e686d0",
         "get /api/organizations/{organization}/accounts/{account}": "b4bfa64c10e2ff36d069b7c3d7c945a6cd8b3c029c98096055f9acdc75efb12d",

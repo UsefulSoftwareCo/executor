@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With the shortest matching pattern chosen first, a package's general wildcard hides its more specific one, so the build bundles the wrong file."
+}

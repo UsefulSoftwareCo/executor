@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If every kind of import must resolve, a package that tries an optional # import and catches its failure no longer builds."
+}
