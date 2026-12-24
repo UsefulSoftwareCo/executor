@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Comparing a text built from each organization's id with the owner reads every organization, because no index holds that text."
+}
