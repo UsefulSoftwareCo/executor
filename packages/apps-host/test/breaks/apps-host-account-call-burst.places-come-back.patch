@@ -1,10 +1,10 @@
 diff --git a/packages/apps-host/src/worker/bounded-line.ts b/packages/apps-host/src/worker/bounded-line.ts
 --- a/packages/apps-host/src/worker/bounded-line.ts
 +++ b/packages/apps-host/src/worker/bounded-line.ts
-@@ -29,7 +29,6 @@
-     this.#running += 1;
+@@ -46,7 +46,6 @@
      let held = true;
-     const leave = () => {
+     let open = true;
+     const release = () => {
 -      if (!held) return;
        held = false;
        clearTimeout(timer);

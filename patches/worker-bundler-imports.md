@@ -71,3 +71,8 @@ import. Without an `exports` field, `ajv/dist/compile/codegen` otherwise loaded
 `ajv/dist/ajv.js`, so `ajv-formats`, and with it direct imports of the MCP
 SDK client, failed while the Worker loaded. A subpath now resolves to its own
 file or directory index. 0.2.5 still has the fallback.
+
+`#` specifiers from package.json `imports` never reach that resolver: it leaves
+a name it cannot place external. `packages/sdk/src/implementation/package-imports.ts`
+maps them first in every app build, with the build's conditions plus `production`,
+and passes the target back through the build's resolvers.

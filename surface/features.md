@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 420
+- behaviors: 421
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -1017,6 +1017,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `package-conditions` works: An app can import the same package in a tool and its UI. The tool gets the Worker export and the UI gets the browser export.
 - behavior `package-conditions` proof: The app deploys with browser-only imports in the UI and the tool returns the values from the Worker and default exports.
 - behavior `package-conditions` only on: `local-api`
+- behavior `package-imports` works: An app and its npm packages can use # imports from package.json in a tool and its UI. The tool gets the Worker target and the UI gets the browser target.
+- behavior `package-imports` proof: The app deploys with the package imported by its UI, and the tool returns values from its own mapped file and from the package's Worker target.
+- behavior `package-imports` only on: `local-api`
 - behavior `effect-schema` works: An app can import apps/effect to use an Effect Schema as a tool input.
 - behavior `effect-schema` proof: The app deploys and the tool returns a greeting using the decoded name.
 - behavior `effect-schema` only on: `local-api`

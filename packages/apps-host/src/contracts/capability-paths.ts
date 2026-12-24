@@ -6,3 +6,18 @@ export const CapabilityPaths = {
     `/apps/${encodeURIComponent(app)}/events/${call}`,
   appEvents: (app: string) => `/apps/${encodeURIComponent(app)}/app-events/record`,
 } as const;
+
+export const ACCOUNT_LINE_HEADER = "x-apps-host-account-line";
+
+const lineFields = ["waitedMs", "open", "waiting", "refused"] as const;
+
+export type AccountLine = Readonly<Record<(typeof lineFields)[number], number>>;
+
+export const accountLineHeader = (line: AccountLine): string =>
+  lineFields.map((field) => Math.max(0, Math.round(line[field]))).join(",");
+
+export const readAccountLine = (header: string | undefined): AccountLine | undefined => {
+  if (header === undefined || !/^\d{1,9}(,\d{1,9}){3}$/u.test(header)) return undefined;
+  const [waitedMs = 0, open = 0, waiting = 0, refused = 0] = header.split(",").map(Number);
+  return { waitedMs, open, waiting, refused };
+};

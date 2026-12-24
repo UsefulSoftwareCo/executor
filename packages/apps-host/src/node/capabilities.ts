@@ -3,6 +3,7 @@ import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { Broker } from "./accounts.ts";
 import type { Settings } from "./settings.ts";
 import type { AccountEvents } from "./account-events.ts";
+import { ACCOUNT_LINE_HEADER, readAccountLine } from "../contracts/capability-paths.ts";
 import { AppEventsCall, type RecordAppEvents } from "../contracts/app-events.ts";
 
 const Owner = Schema.Union([
@@ -101,8 +102,27 @@ export const capabilityRoute = (options: {
           Effect.succeed(HttpServerResponse.empty({ status: 400 })),
         ),
       );
+    const operation = match[3];
+    const line = readAccountLine(request.headers[ACCOUNT_LINE_HEADER]);
+    const traced = <A, E, R>(work: Effect.Effect<A, E, R>) =>
+      operation === undefined
+        ? work
+        : Effect.withSpan(work, "apps-host.accounts.request", {
+            attributes: {
+              app,
+              "executor.account.operation": operation,
+              ...(line === undefined
+                ? {}
+                : {
+                    "executor.account.line.waited_ms": line.waitedMs,
+                    "executor.account.line.open": line.open,
+                    "executor.account.line.waiting": line.waiting,
+                    "executor.account.line.refused": line.refused,
+                  }),
+            },
+          });
     const answer = yield* Effect.gen(function* () {
-      switch (match[3]) {
+      switch (operation) {
         case "token": {
           const call = yield* Schema.decodeUnknownEffect(TokenCall)(body);
           return yield* options.broker.token(app, call.account, call.use);
@@ -136,6 +156,7 @@ export const capabilityRoute = (options: {
           return yield* options.settings.read(app);
       }
     }).pipe(
+      traced,
       Effect.map((result) => HttpServerResponse.jsonUnsafe(result)),
       Effect.catchTag("SchemaError", () =>
         Effect.succeed(HttpServerResponse.empty({ status: 400 })),

@@ -441,6 +441,27 @@ export const invariants = {
       "How much memory a running call holds is not visible to a client until the session's isolate runs out and is reset, which takes several large calls at once and Cloudflare's own limit.",
     imports: ["../testing/held-input.ts"],
   },
+  "sdk-package-imports-follow-node": {
+    file: "packages/sdk/test/package-imports.test.ts",
+    rule: "An app build resolves a # import through the imports of the package.json nearest its importer by Node's rules: an exact name first, then the pattern with the longest text before its wildcard, conditions in the order the package lists them, null blocking a name, and the first usable target of a list. Unlike Node, it also takes node: and cloudflare: targets.",
+    whyNoSurface:
+      "A surface shows only whether one app deployed; each rule needs its own package, and a deploy per rule takes seconds. A surface test deploys one package that uses the common ones.",
+    imports: ["../src/package-imports.ts", "../testing/package-imports.ts"],
+  },
+  "sdk-package-imports-stay-in-the-package": {
+    file: "packages/sdk/test/package-imports.test.ts",
+    rule: "A package's imports can name only its own files or another package by name. A target or wildcard that leaves the package, encoded or not, reaches into node_modules, or is a URL or another # name is refused, and the message names the target.",
+    whyNoSurface:
+      "Each form of target needs its own published package, and a deploy per form takes seconds.",
+    imports: ["../src/package-imports.ts", "../testing/package-imports.ts"],
+  },
+  "sdk-package-imports-leave-optional-imports": {
+    file: "packages/sdk/test/package-imports.test.ts",
+    rule: "A build refuses a static # import that maps to nothing or to a missing file. A dynamic import or require of one stays as written, since the app may never reach it, and so does a CSS url(#id), which names an element of the page. One that maps to another package fails as importing that package directly would.",
+    whyNoSurface:
+      "A surface cannot tell an optional import the build left alone from one it resolved until the app runs it.",
+    imports: ["../src/package-imports.ts", "../testing/package-imports.ts"],
+  },
   "sdk-tool-input-copy-is-json": {
     file: "packages/sdk/test/json-copy.test.ts",
     rule: "A tool receives its own copy of its input, equal to writing the input as JSON and reading it back. Values JSON cannot carry are dropped, converted or refused exactly as JSON.stringify does.",
@@ -2593,6 +2614,20 @@ export const invariants = {
       "A surface run deploys apps written against the release under test; only an app written before a framework release shows whether the host still builds it, and the build installs from npm, which tests do not reach.",
     imports: ["../src/worker/framework-pins.ts", "../../apps-next/package.json"],
   },
+  "apps-host-builds-map-package-imports": {
+    file: "packages/apps-host/test/package-imports.test.ts",
+    rule: "The server, page and preview builds of an app each map the # imports of the app, of its npm packages and of packages only the page vendor set holds, with that build's own conditions, and a page importing a # name nothing maps fails to build.",
+    whyNoSurface:
+      "Deploying an app that depends on an npm package installs it from npm, which tests do not reach. The test runs the real build against a registry on loopback.",
+    imports: ["../testing/new-format-build.ts"],
+  },
+  "apps-host-vendor-set-maps-package-imports": {
+    file: "packages/apps-host/test/package-imports.test.ts",
+    rule: "Building the packages apps share maps their # imports for the Worker, refuses a static import of a target outside the package, and leaves an optional import nothing maps as written.",
+    whyNoSurface:
+      "Hosts ship prepared vendor sets, and no version prepared today uses # imports; Effect 4.2 does.",
+    imports: ["../testing/new-format-build.ts"],
+  },
   "apps-host-app-code-no-subrequest-limit": {
     file: "packages/apps-host/test/app-code.test.ts",
     rule: "The code the app host hands Worker Loader for an app sets no subrequest limit, whatever CPU limit, usage measurement and vendor set the app has, so a call or a wake() that fans out to many requests is never cut short by one.",
@@ -2662,6 +2697,13 @@ export const invariants = {
     whyNoSurface:
       "The bound shows only as how many of one app's requests are open at the host at the same moment, which no surface counts; on Executor Cloud each holds a connection of the database pool every app shares. The test runs the real app host in workerd and counts the requests its two apps have open.",
     imports: ["../testing/account-calls.ts", "../testing/stateless-host.ts"],
+  },
+  "apps-host-account-line-traced": {
+    file: "packages/apps-host/test/account-call-burst.test.ts",
+    rule: "Every account request an app makes leaves one span naming the app and the operation, with how long it waited in the app's line, how many were open and waiting, and how many were turned away since the last; a missing or malformed report leaves only those numbers out.",
+    whyNoSurface:
+      "Traces are read by whoever runs Executor Cloud, not on any surface. The test sends requests to the capability route and reads the spans they leave.",
+    imports: ["../testing/account-calls.ts"],
   },
   "apps-host-account-check-leave-ends-with-check": {
     file: "packages/apps-host/test/account-call-burst.test.ts",

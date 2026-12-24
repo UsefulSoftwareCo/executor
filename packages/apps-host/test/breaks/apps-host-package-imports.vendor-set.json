@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without its own mapping the vendor set build looks # names up as packages, so sharing a package that uses them fails."
+}

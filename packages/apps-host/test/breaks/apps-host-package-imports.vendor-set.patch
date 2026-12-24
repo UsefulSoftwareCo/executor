@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/vendor.ts b/packages/apps-host/src/worker/vendor.ts
+--- a/packages/apps-host/src/worker/vendor.ts
++++ b/packages/apps-host/src/worker/vendor.ts
+@@ -132,7 +132,7 @@
+   name: "executor-vendor-files",
+   setup(build) {
+     build.onResolve({ filter: new RegExp(".*") }, (args) => {
+-      const mapped = args.path.startsWith("#")
++      const mapped = args.path.startsWith("#never")
+         ? packageImport((path) => files.read(path), args.importer, args.path, [
+             args.kind === "import-statement" || args.kind === "dynamic-import"
+               ? "import"

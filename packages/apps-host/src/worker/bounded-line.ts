@@ -1,34 +1,51 @@
+export interface LineLimits {
+  readonly atOnce: number;
+  readonly waitMs: number;
+  readonly holdMs: number;
+}
+
+export interface Place {
+  readonly waitedMs: number;
+  readonly open: number;
+  readonly waiting: number;
+  readonly refused: number;
+  readonly leave: () => void;
+}
+
 export class BoundedLine {
-  readonly #limits: { readonly atOnce: number; readonly waitMs: number; readonly holdMs: number };
+  readonly #limits: LineLimits;
   readonly #waiting = new Set<() => void>();
   #running = 0;
+  #open = 0;
+  #refused = 0;
 
-  constructor(limits: {
-    readonly atOnce: number;
-    readonly waitMs: number;
-    readonly holdMs: number;
-  }) {
+  constructor(limits: LineLimits) {
     this.#limits = limits;
   }
-  enter(): Promise<(() => void) | undefined> {
-    if (this.#running < this.#limits.atOnce) return Promise.resolve(this.#hold());
+
+  enter(): Promise<Place | undefined> {
+    const from = Date.now();
+    if (this.#running < this.#limits.atOnce) return Promise.resolve(this.#hold(from));
     return new Promise((resolve) => {
       const admit = () => {
         clearTimeout(timer);
-        resolve(this.#hold());
+        resolve(this.#hold(from));
       };
       const timer = setTimeout(() => {
         this.#waiting.delete(admit);
+        this.#refused += 1;
         resolve(undefined);
       }, this.#limits.waitMs);
       this.#waiting.add(admit);
     });
   }
 
-  #hold(): () => void {
+  #hold(from: number): Place {
     this.#running += 1;
+    this.#open += 1;
     let held = true;
-    const leave = () => {
+    let open = true;
+    const release = () => {
       if (!held) return;
       held = false;
       clearTimeout(timer);
@@ -39,7 +56,20 @@ export class BoundedLine {
         break;
       }
     };
-    const timer = setTimeout(leave, this.#limits.holdMs);
-    return leave;
+    const timer = setTimeout(release, this.#limits.holdMs);
+    const refused = this.#refused;
+    this.#refused = 0;
+    return {
+      waitedMs: Date.now() - from,
+      open: this.#open,
+      waiting: this.#waiting.size,
+      refused,
+      leave: () => {
+        if (!open) return;
+        open = false;
+        this.#open -= 1;
+        release();
+      },
+    };
   }
 }

@@ -4,8 +4,10 @@ import type { Plugin } from "esbuild";
 
 export class CompiledFileTooLarge extends Error {
   override readonly name = "CompiledFileTooLarge";
-  constructor(readonly path: string) {
+  readonly path: string;
+  constructor(path: string) {
     super(`${path} is over the compiled-file limit.`);
+    this.path = path;
   }
 }
 

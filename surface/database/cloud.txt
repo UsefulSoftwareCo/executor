@@ -946,6 +946,7 @@ cloud public.hosted_tool_calls  constraint hosted_tool_calls_started_at_not_null
 cloud public.hosted_tool_calls  constraint hosted_tool_calls_status_check: CHECK ((status = ANY (ARRAY['awaiting-approval'::text, 'succeeded'::text, 'failed'::text, 'denied'::text, 'expired'::text])))
 cloud public.hosted_tool_calls  constraint hosted_tool_calls_status_not_null: NOT NULL status
 cloud public.hosted_tool_calls  constraint hosted_tool_calls_user_id_fkey: FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE SET NULL
+cloud public.hosted_tool_calls  index hosted_tool_calls_app_started: CREATE INDEX hosted_tool_calls_app_started ON public.hosted_tool_calls USING btree (organization_id, app_id, started_at DESC)
 cloud public.hosted_tool_calls  index hosted_tool_calls_approval: CREATE INDEX hosted_tool_calls_approval ON public.hosted_tool_calls USING btree (organization_id, approval_id) WHERE (approval_id IS NOT NULL)
 cloud public.hosted_tool_calls  index hosted_tool_calls_awaiting: CREATE INDEX hosted_tool_calls_awaiting ON public.hosted_tool_calls USING btree (approval_expires_at) WHERE (status = 'awaiting-approval'::text)
 cloud public.hosted_tool_calls  index hosted_tool_calls_connection_started: CREATE INDEX hosted_tool_calls_connection_started ON public.hosted_tool_calls USING btree (organization_id, connection_id, started_at DESC) WHERE (connection_id IS NOT NULL)
