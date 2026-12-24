@@ -12,7 +12,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | `self-host-api` | 30        | 20             | 6       | 4       |
 | `desktop`       | 39        | 0              | 5       | 34      |
 | `cli`           | 85        | 62             | 13      | 10      |
-| `mcp`           | 32        | 26             | 2       | 4       |
+| `mcp`           | 35        | 29             | 2       | 4       |
 | `docs`          | 4         | 0              | 0       | 4       |
 | `marketing`     | 11        | 0              | 1       | 10      |
 
@@ -869,6 +869,9 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `skills.read-skills/local-catalog-instructions` (works): journey `read-skills.mcp`
 - `skills.read-skills/read-skill` (works): journey `read-skills.mcp`
 - `skills.read-skills/unknown-skill` (refuses): journey `read-skills.mcp`
+- `skills.run-script/asks-for-approval` (works): journey `run-script.run`
+- `skills.run-script/changed-script` (refuses): journey `run-script.changed`
+- `skills.run-script/runs-with-input` (works): journey `run-script.run`
 - `tools.execute/chained-calls` (works): journey `execute.chained-mcp`
 - `tools.execute/limits` (refuses): journey `execute.limits-mcp`
 - `tools.execute/pauses-for-approval` (works): journey `execute.pause-mcp`

@@ -3,6 +3,7 @@ import {
   AccountChoiceUnsupported,
   AccountRequired,
   resolveLinkedAccounts,
+  SkillRevisionChanged,
   type App,
   type AppSkillCatalog,
 } from "@executor-js/sdk/core";
@@ -34,7 +35,9 @@ const failure = (error: Error) =>
     Effect.flatMap((reference) =>
       Effect.fail(
         new SkillAccessFailed({
-          reason: diagnosticSummary(error, { operation: "discover", reference }),
+          reason: Schema.is(SkillRevisionChanged)(error)
+            ? error.message
+            : diagnosticSummary(error, { operation: "discover", reference }),
         }),
       ),
     ),

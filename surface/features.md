@@ -18,8 +18,8 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 
 ## Counts
 
-- features: 74
-- behaviors: 424
+- features: 75
+- behaviors: 427
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -28,7 +28,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - features on `self-host-api`: 25
 - features on `desktop`: 10
 - features on `cli`: 18
-- features on `mcp`: 6
+- features on `mcp`: 7
 - features on `docs`: 1
 - features on `marketing`: 2
 - claimed local web routes: 18
@@ -2718,6 +2718,21 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `api-read` works: The API lists an app's skills and reads linked files in dynamic catalogs up to 20 MB of text.
 - behavior `api-read` proof: The bundle matches the packaged files and the last link in a large dynamic catalog returns its exact text.
 - behavior `api-read` only on: `local-api`, `cloud-api`, `self-host-api`
+
+## skills.run-script
+
+- title: Run a skill's script
+- summary: Run a program saved in an app's skill, with an input, instead of writing the program again.
+- surfaces: `mcp`
+- reach `mcp` 1: Read the skill › Use the execute tool with the script and the skill's revision
+- reach `mcp` 1 mcp-tool: `execute`
+- reach `mcp` 1 mcp-tool: `skills`
+- behavior `runs-with-input` works: The saved program runs with the input it was given and returns its value.
+- behavior `runs-with-input` proof: The returned value and the recorded tool calls follow from the input.
+- behavior `asks-for-approval` works: A call in the script that needs approval pauses it, as it does in a program sent as code.
+- behavior `asks-for-approval` proof: Nothing after the call runs until resume accepts it; then the same program finishes.
+- behavior `changed-script` refuses: A script whose skill changed since the agent read it does not run.
+- behavior `changed-script` proof: The answer says the skill changed, and none of the script's calls took effect.
 
 ## tools.browse-tools
 

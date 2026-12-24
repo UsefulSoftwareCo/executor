@@ -798,10 +798,10 @@ ipc executor-host:server  not a feature, internal: The desktop preload asks the 
 ipc executor-menu:choice  desktop.accounts
 mcp call  approvals.agent-approvals, tools.executor-app, tools.find-and-call
 mcp describe  tools.find-and-call
-mcp execute  approvals.agent-approvals, tools.execute, tools.executor-app
+mcp execute  approvals.agent-approvals, skills.run-script, tools.execute, tools.executor-app
 mcp resume  approvals.agent-approvals
 mcp search  tools.executor-app, tools.find-and-call
-mcp skills  skills.read-skills
+mcp skills  skills.read-skills, skills.run-script
 web cloud /  organizations.switch-organization
 web cloud /account  profile.profile
 web cloud /account/profile  profile.delete-account, profile.profile

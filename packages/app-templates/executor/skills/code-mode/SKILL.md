@@ -59,6 +59,31 @@ tool takes one object. Tools generated from an API put route parameters under
 Prefer a narrow namespace and a small limit over broad searches, and return
 only the fields you need. Call paths exactly as returned.
 
+## Run a saved script
+
+An app's skill can ship programs in its `scripts/` folder. To run one, read the
+skill with `skills`, then call `execute` with `script` instead of `code`:
+
+```json
+{
+  "script": {
+    "app": "reports",
+    "skill": "weekly",
+    "file": "scripts/open-issues.js",
+    "revision": "<revision from skills>"
+  },
+  "input": { "days": 7 }
+}
+```
+
+The script is an `execute` program that reads its argument as `input`, or `{}`
+when you pass none. It runs with your access, and its calls ask for approval as
+they would from `code`. If the app's skills changed since you read them, the
+call fails with nothing run: read the skill and the script again. To save a
+program the user will want again, add it to a skill in an app they can edit,
+say in `SKILL.md` what it does and which `input` it takes, and check the input
+at the top of the script. A script cannot start another script.
+
 ## Slugs and accounts
 
 Every app has a slug, which is its namespace: `tools.<slug>.<tool>`. Calls run

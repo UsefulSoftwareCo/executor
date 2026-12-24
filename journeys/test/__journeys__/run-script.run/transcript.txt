@@ -1,0 +1,135 @@
+→ initialize
+← {"name":"Executor","version":"0.1.0"}
+
+→ tools/call skills
+  {
+    "app": "shortcuts",
+    "name": "tallying"
+  }
+← ok
+  {
+    "name": "tallying",
+    "description": "Add marks to the tally and confirm them.",
+    "revision": "<id:11>",
+    "app": {
+      "id": "<id:6>",
+      "name": "Shortcuts",
+      "slug": "shortcuts"
+    },
+    "version": "<id:8>",
+    "deployment": "<id:8>",
+    "file": "SKILL.md",
+    "content": "---\nname: tallying\ndescription: Add marks to the tally and confirm them.\n---\n\nRun scripts/tally.js with { marks }, the number of marks to add.\n",
+    "files": [
+      "scripts/tally.js",
+      "SKILL.md"
+    ]
+  }
+
+→ tools/call execute
+  {
+    "script": {
+      "app": "shortcuts",
+      "skill": "tallying",
+      "file": "scripts/tally.js",
+      "revision": "<id:11>"
+    },
+    "input": {
+      "marks": 2
+    }
+  }
+← ok
+  {
+    "status": "approval-required",
+    "requestId": "<id:12>",
+    "invocation": {
+      "app": "<id:1>",
+      "owner": "local",
+      "version": "<id:3>",
+      "deployment": "<id:3>",
+      "tool": "confirm",
+      "kind": "mutation",
+      "input": {},
+      "accounts": {
+        "app": {},
+        "user": {}
+      }
+    },
+    "elicitation": {
+      "mode": "form",
+      "message": "Approve confirm?\n\nArguments:\n{}",
+      "requestedSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    "expiresAt": "<time>"
+  }
+
+→ tools/call resume
+  {
+    "requestId": "<id:12>",
+    "response": {
+      "action": "accept",
+      "content": {}
+    }
+  }
+← ok
+  {
+    "status": "completed",
+    "execution": {
+      "ok": true,
+      "value": {
+        "asked": 2,
+        "confirmed": 2
+      },
+      "toolCalls": [
+        {
+          "name": "tally.add",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        },
+        {
+          "name": "tally.add",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        },
+        {
+          "name": "tally.confirm",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        }
+      ]
+    },
+    "unavailableApps": []
+  }
+
+→ tools/call execute
+  {
+    "script": {
+      "app": "shortcuts",
+      "skill": "tallying",
+      "file": "scripts/tally.js",
+      "revision": "<id:11>"
+    },
+    "code": "return 1;"
+  }
+← error
+  [
+    "Pass either code, the program to run, or script, a program saved in a skill. input goes with script only."
+  ]
+
+→ tools/call execute
+  {
+    "script": {
+      "app": "shortcuts",
+      "skill": "tallying",
+      "file": "scripts/missing.js",
+      "revision": "<id:11>"
+    }
+  }
+← error
+  [
+    "AppSkillNotFound"
+  ]
+
