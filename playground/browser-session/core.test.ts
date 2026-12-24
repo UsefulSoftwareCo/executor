@@ -8,8 +8,7 @@ import {
 import { viewport } from "../../packages/browser/src/interactive.ts";
 import { publicAddresses } from "../../packages/browser/src/proxy.ts";
 import { adaptiveRate, videoBudget } from "../../packages/browser/src/pixels.ts";
-import { cropPng } from "../../packages/browser/src/png.ts";
-import { cropAround, pixelRegions } from "../../packages/browser/src/regions.ts";
+import { liveProfiles, type ViewerTab } from "../../packages/browser/src/live-profiles.ts";
 import { liveStream, streamControls } from "../../packages/browser/src/stream.ts";
 import { viewerInputs } from "../../packages/ui/src/implementation/dashboard/browser-stream.ts";
 import {
@@ -23,7 +22,6 @@ import { object, string } from "../../packages/apps/src/index.ts";
 import { createCipheriv, createHmac, randomBytes } from "node:crypto";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
-import { deflateSync, inflateRawSync, inflateSync } from "node:zlib";
 import { lookup } from "node:dns/promises";
 import { mkdir, mkdtemp, readFile, readdir, rm, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -948,8 +946,8 @@ it.effect("reassembles split viewer packets and bounds allocations", () =>
       [1, 7, 8],
       [2, 9],
     ]);
-    read(Uint8Array.of(7, 0, 0, 0, 1, 4, 7, 0, 0, 0, 1, 5, 6, 0, 0, 0, 1, 6));
-    expect(seen.at(-1)).toEqual([6, 4, 5, 6]);
+    read(Uint8Array.of(4, 0, 0, 0, 1, 4, 4, 0, 0, 0, 1, 5, 3, 0, 0, 0, 1, 6));
+    expect(seen.at(-1)).toEqual([3, 4, 5, 6]);
     expect(() => read(Uint8Array.of(1, 0, 64, 0, 1))).toThrow("Invalid viewer packet");
   }),
 );
@@ -974,46 +972,12 @@ it.effect("reduces video bitrate under pressure and recovers within the viewport
   }),
 );
 
-interface FakeLayer {
-  readonly layerId: string;
-  readonly unsupported?: string;
-  readonly picture?: { readonly data: string; readonly parts: readonly object[] };
-}
-const base64 = (text: string) => Buffer.from(text).toString("base64");
-
-const watchStream = (layers: () => readonly FakeLayer[], rtc = false) => {
+const watchStream = (pictures: () => Buffer, rtc = false) => {
   const response = new ServerResponse(new IncomingMessage(new Socket()));
-  const calls: string[] = [];
-  let changed!: () => void;
-  const session = {
-    on: (_: string, listener: () => void) => {
-      changed = listener;
-    },
-    detach: async () => undefined,
-    send: async (method: string) => {
-      calls.push(method);
-      if (method === "Page.getLayoutMetrics")
-        return { visualViewport: { clientWidth: 200 }, cssVisualViewport: { clientWidth: 100 } };
-      if (method === "LayerTree.getExecutorResource") return { data: base64("font") };
-      if (method !== "LayerTree.captureExecutorLayers") return {};
-      const box = { width: 200, height: 160, opacity: 1, clips: [] };
-      return { layers: layers().map((layer) => ({ ...box, ...layer })) };
-    },
-  };
-  const page = {
-    context: () => ({ newCDPSession: async () => session }),
-    on: () => undefined,
-    off: () => undefined,
-    mainFrame: () => undefined,
-  } as unknown as Page;
-  const received: (readonly [kind: number, value: Record<string, unknown>, data: string])[] = [];
+  const received: (readonly [kind: number, data: Buffer])[] = [];
   const waiting = new Set<() => void>();
-  const text = new TextDecoder();
   const read = packets((kind, data) => {
-    const end = kind < 4 ? 0 : 4 + new DataView(data.buffer).getUint32(0);
-    const value = JSON.parse(text.decode(kind < 4 ? data : data.subarray(4, end)));
-    const rest = Buffer.from(data.subarray(end));
-    received.push([kind, value, String(value.packed ? inflateRawSync(rest) : rest)]);
+    received.push([kind, Buffer.from(data)]);
     for (const check of waiting) check();
   });
   const until = <T>(find: () => T | undefined) =>
@@ -1032,8 +996,14 @@ const watchStream = (layers: () => readonly FakeLayer[], rtc = false) => {
     read(chunk);
     return send(chunk);
   });
+  const messages = (field: string) =>
+    received
+      .filter(([kind]) => kind === 0)
+      .map(([, data]): Record<string, unknown> => JSON.parse(data.toString()))
+      .filter((value) => field in value);
+  const stills = () => received.filter(([kind]) => kind === 3).map(([, data]) => data);
   const stream = liveStream(response, {
-    page,
+    page: {} as Page,
     controller: {
       ready: Promise.resolve(),
       display: undefined,
@@ -1042,7 +1012,12 @@ const watchStream = (layers: () => readonly FakeLayer[], rtc = false) => {
       height: 80,
       relay: () => undefined,
       density: async () => ({ width: 100, height: 80 }),
-      still: async () => undefined,
+      still: async () => {
+        const size = Buffer.alloc(24);
+        size.writeUInt32BE(100, 16);
+        size.writeUInt32BE(80, 20);
+        return Buffer.concat([size, pictures()]);
+      },
       blockedOrigin: () => "",
       followOrigin: () => () => undefined,
       input: async () => undefined,
@@ -1058,92 +1033,42 @@ const watchStream = (layers: () => readonly FakeLayer[], rtc = false) => {
   return {
     response,
     stream,
-    calls,
-    change: () => changed(),
-    message: (field: string) => until(() => received.find(([, value]) => field in value)?.[1]),
-    frames: async (count: number) => {
-      const frames = () => received.filter(([kind]) => kind === 6);
-      await until(() => (frames().length >= count ? true : undefined));
-      return frames().map(([, , data]) => JSON.parse(data));
-    },
-    sent: (kind: number) =>
-      received.filter(([each]) => each === kind).map(([, value, data]) => ({ ...value, data })),
+    message: (field: string, count = 1) => until(() => messages(field)[count - 1]),
+    still: (count: number) =>
+      until(() => stills()[count - 1]).then((data) => data.subarray(24).toString()),
+    stills: () => stills().length,
   };
 };
 
-it.effect("draws a page from commands and sends only what changed", () =>
+it.effect("saves the session of a page that never lets go", () =>
   Effect.promise(async () => {
-    const parts = [{ offset: 6, resourceId: "7" }];
-    let words = "hello world";
-    let known = false;
-    const viewer = watchStream(() => {
-      const picture = { picture: { data: base64(words), parts } };
-      return [
-        { layerId: "1", ...(!known || words !== "hello world" ? picture : {}) },
-        { layerId: "2", unsupported: "content" },
-      ];
-    });
-    try {
-      const [frame] = await viewer.frames(1);
-      expect(frame).toMatchObject({ width: 100, height: 80, units: 2 });
-      expect(frame.layers.map(({ id }: { id: string }) => id)).toEqual(["1:1"]);
-      expect(frame.regions).toEqual([{ x: 0, y: 0, width: 100, height: 80 }]);
-      expect(viewer.sent(4)).toEqual([{ id: "1:7", packed: false, data: "font" }]);
-      known = true;
-      words = "hello there world";
-      viewer.change();
-      await viewer.frames(2);
-      expect(viewer.sent(5)[0]).toMatchObject({ start: 0, end: 0, data: "hello world" });
-      expect(viewer.sent(5)[1]).toMatchObject({ start: 6, end: 5, data: "there " });
-      expect(viewer.sent(4)).toHaveLength(1);
-    } finally {
-      viewer.stream.close();
-    }
+    const release = vi.fn(async () => "saved" as const);
+    const profiles = liveProfiles(
+      { release } as unknown as Parameters<typeof liveProfiles>[0],
+      {} as Parameters<typeof liveProfiles>[1],
+      {} as Parameters<typeof liveProfiles>[2],
+    );
+    const controller = { close: () => new Promise<void>(() => undefined) };
+    const tab = { kind: "viewer", controller } as unknown as ViewerTab;
+    expect(await profiles.finish("profile", tab)).toBe("saved");
+    expect(release.mock.calls).toEqual([["profile", true]]);
   }),
 );
 
-it.effect("asks for pixels of the whole page from a browser without draw commands", () =>
-  Effect.promise(async () => {
-    const viewer = watchStream(() => {
-      throw new Error("'LayerTree.captureExecutorLayers' wasn't found");
-    });
-    try {
-      expect(await viewer.frames(1)).toEqual([
-        {
-          width: 100,
-          height: 80,
-          units: 1,
-          layers: [],
-          regions: [{ x: 0, y: 0, width: 100, height: 80 }],
-        },
-      ]);
-    } finally {
-      viewer.stream.close();
-    }
-  }),
-);
-
-it.effect("stops drawing while the viewer is behind and catches up on its answer", () =>
+it.effect("sends no pictures while the viewer is behind and catches up on its answer", () =>
   Effect.promise(async () => {
     const clock = vi.spyOn(performance, "now").mockReturnValue(200);
     let version = 0;
-    const viewer = watchStream(() => [
-      { layerId: "1", picture: { data: base64("version " + ++version), parts: [] } },
-    ]);
-    const captures = () =>
-      viewer.calls.filter((method) => method === "LayerTree.captureExecutorLayers").length;
+    const viewer = watchStream(() => Buffer.from("version " + ++version));
     try {
       const { probe, streamId } = await viewer.message("probe");
-      await viewer.frames(1);
-      const before = captures();
-      clock.mockReturnValue(900);
-      viewer.change();
-      viewer.change();
+      expect(await viewer.still(1)).toBe("version 1");
+      clock.mockReturnValue(2500);
+      await viewer.message("probe", 4);
       await viewer.stream.signal({ streamId, probe: 99 });
-      expect(captures()).toBe(before);
+      expect(viewer.stills()).toBe(1);
       await viewer.stream.signal({ streamId, probe });
-      await viewer.frames(2);
-      expect(captures()).toBe(before + 1);
+      expect(await viewer.still(2)).toBe("version 2");
     } finally {
       viewer.stream.close();
       clock.mockRestore();
@@ -1153,103 +1078,15 @@ it.effect("stops drawing while the viewer is behind and catches up on its answer
 
 it.effect("offers WebRTC to a viewer whose stream is already full", () =>
   Effect.promise(async () => {
-    const data = randomBytes(1024 * 1024).toString("base64");
-    const viewer = watchStream(() => [{ layerId: "1", picture: { data, parts: [] } }], true);
+    const picture = randomBytes(1024 * 1024);
+    const viewer = watchStream(() => picture, true);
     try {
-      await viewer.frames(1);
+      await viewer.still(1);
       expect(viewer.response.writableNeedDrain).toBe(true);
       expect((await viewer.message("offer")).offer).toContain("a=candidate:");
     } finally {
       viewer.stream.close();
     }
-  }),
-);
-
-it.effect("finds the parts of a page that need pixels", () =>
-  Effect.sync(() => {
-    const page = { x: 0, y: 0, width: 400, height: 300 };
-    const moved = (x: number, y: number) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, 0, 1];
-    const box = { width: 100, height: 50, clips: [] };
-    const clip = { rect: { x: 0, y: 0, width: 60, height: 1000 }, transform: moved(20, 0) };
-    expect(
-      pixelRegions(
-        [
-          box,
-          { ...box, unsupported: "content", transform: moved(10.5, 20) },
-          { ...box, unsupported: "effect", transform: moved(350, 280) },
-          { ...box, unsupported: "content", transform: moved(500, 0) },
-          { ...box, unsupported: "content", transform: moved(20, 25), width: 50, height: 20 },
-        ],
-        page,
-      ),
-    ).toEqual([
-      { x: 10, y: 20, width: 101, height: 50 },
-      { x: 350, y: 280, width: 50, height: 20 },
-    ]);
-    expect(pixelRegions([{ ...box, unsupported: "motion", clips: [clip] }], page, 2)).toEqual([
-      { x: 10, y: 0, width: 30, height: 300 },
-    ]);
-  }),
-);
-
-it.effect("keeps the video's size while a page scrolls", () =>
-  Effect.sync(() => {
-    const page = { x: 0, y: 0, width: 1000, height: 700 };
-    const first = cropAround([{ x: 10, y: 70, width: 500, height: 300 }], page);
-    expect(first).toEqual({ x: 0, y: 64, width: 512, height: 320 });
-    expect(cropAround([{ x: 10, y: 64, width: 500, height: 280 }], page, first)).toBe(first);
-    expect(cropAround([{ x: 10, y: 60, width: 500, height: 300 }], page, first)).not.toBe(first);
-    expect(cropAround([{ x: 10, y: 70, width: 50, height: 30 }], page, first)).toEqual({
-      x: 0,
-      y: 64,
-      width: 64,
-      height: 64,
-    });
-    expect(cropAround([], page, first)).toBeUndefined();
-  }),
-);
-
-it.effect("cuts a rectangle out of a screenshot without losing a pixel", () =>
-  Effect.promise(async () => {
-    const [width, height, step] = [5, 6, 3];
-    const pixel = (x: number, y: number) => [x * 40, y * 30, (x * y * 17) % 256];
-    const rows = Array.from({ length: height }, (_, y) =>
-      Array.from({ length: width }, (_, x) => pixel(x, y)).flat(),
-    );
-    const filtered = rows.map((row, y) => {
-      const filter = y % 5;
-      const above = rows[y - 1] ?? row.map(() => 0);
-      return [
-        filter,
-        ...row.map((value, i) => {
-          const left = row[i - step] ?? 0;
-          const up = above[i]!;
-          const corner = i < step ? 0 : above[i - step]!;
-          const near = [left, up, corner].toSorted(
-            (a, b) => Math.abs(left + up - corner - a) - Math.abs(left + up - corner - b),
-          )[0]!;
-          return (value - [0, left, up, (left + up) >> 1, near][filter]!) & 255;
-        }),
-      ];
-    });
-    const chunk = (type: string, data: Buffer) => {
-      const size = Buffer.alloc(4);
-      size.writeUInt32BE(data.length);
-      return Buffer.concat([size, Buffer.from(type), data, Buffer.alloc(4)]);
-    };
-    const header = Buffer.from([0, 0, 0, width, 0, 0, 0, height, 8, 2, 0, 0, 0]);
-    const png = Buffer.concat([
-      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-      chunk("IHDR", header),
-      chunk("IDAT", deflateSync(Buffer.from(filtered.flat()))),
-      chunk("IEND", Buffer.alloc(0)),
-    ]);
-    const cut = await cropPng(png, { x: 1, y: 2, width: 3, height: 4 });
-    expect([cut.readUInt32BE(16), cut.readUInt32BE(20)]).toEqual([3, 4]);
-    const length = cut.readUInt32BE(33);
-    expect([...inflateSync(cut.subarray(41, 41 + length))]).toEqual(
-      [2, 3, 4, 5].flatMap((y) => [0, ...[1, 2, 3].flatMap((x) => pixel(x, y))]),
-    );
   }),
 );
 

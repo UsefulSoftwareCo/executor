@@ -186,8 +186,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
   const inputs = useRef<ReturnType<typeof viewerInputs> | undefined>(undefined);
   const playback = useRef<ReturnType<typeof browserStream> | undefined>(undefined);
   const sound = useRef<HTMLAudioElement>(null);
-  const drawing = useRef<HTMLCanvasElement>(null);
-  const pixels = useRef<HTMLCanvasElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
   const screen = useRef<HTMLDivElement>(null);
   const keyboard = useRef<HTMLTextAreaElement>(null);
   const pointer = useRef<
@@ -274,8 +273,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
       const codecs = await viewerCodecs();
       while (
         sound.current &&
-        drawing.current &&
-        pixels.current &&
+        canvas.current &&
         !signal.aborted &&
         !closed.current &&
         session.current === id
@@ -326,7 +324,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
             resizing = true;
           },
           sound: sound.current,
-          surfaces: { drawing: drawing.current, pixels: pixels.current },
+          canvas: canvas.current,
           displayed(width, height) {
             if (connection.signal.aborted || closed.current || session.current !== id) return;
             retries = 0;
@@ -616,23 +614,20 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
             onContextMenu={(event) => event.preventDefault()}
           />
         )}
-        {(["drawing", "pixels"] as const).map((surface) => (
-          <canvas
-            key={surface}
-            ref={surface === "drawing" ? drawing : pixels}
-            hidden
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 m-auto max-h-dvh max-w-full object-contain"
-            style={
-              frame
-                ? {
-                    width: displayWidth,
-                    aspectRatio: `${frame.width} / ${frame.height}`,
-                  }
-                : undefined
-            }
-          />
-        ))}
+        <canvas
+          ref={canvas}
+          hidden
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 m-auto max-h-dvh max-w-full object-contain"
+          style={
+            frame
+              ? {
+                  width: displayWidth,
+                  aspectRatio: `${frame.width} / ${frame.height}`,
+                }
+              : undefined
+          }
+        />
         <audio ref={sound} />
         <textarea
           ref={keyboard}

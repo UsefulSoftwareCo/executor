@@ -177,8 +177,6 @@ export const startBrowse = async ({
     ...(identity ? ["--user-agent=" + identity.userAgent] : []),
     ...(linux ? ["--ozone-platform=headless", "--disable-gpu"] : []),
     disabled,
-    // external: Chromium has no draw commands for scrollbars.
-    "--hide-scrollbars",
     "--squishy-no-sidecar",
     "--executor-disable-agent-server",
     // external: Chromium sets navigator.webdriver whenever it is launched with a debugging pipe.

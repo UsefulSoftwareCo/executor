@@ -93,12 +93,16 @@ const exerciseSharedViewer = async () => {
     // external: Until Browse can hide itself, a Mac needs a separate window that some sites require for sign-in.
     expect(viewer.context() === (await page(0)).context()).toBe(process.platform !== "darwin");
 
-    const stream = await post("stream", { session, rtc: false, pixelRatio: 1, codecs: ["vp8"] });
+    const codecs = ["vp8", "av01.0.13M.08"];
+    const stream = await post("stream", { session, rtc: false, pixelRatio: 1, codecs });
     expect(stream.headers.get("content-type")).toBe(viewType);
     const watched = new AbortController();
     const kinds = new Set<number>();
-    const read = packets((kind) => {
+    const chosen = new Set<string>();
+    const read = packets((kind, data) => {
       kinds.add(kind);
+      const message = kind === 0 ? JSON.parse(new TextDecoder().decode(data)) : {};
+      if (message.codec) chosen.add(message.codec);
       if (kind === 1) watched.abort();
     });
     await stream
@@ -107,6 +111,7 @@ const exerciseSharedViewer = async () => {
         if (!watched.signal.aborted) throw error;
       });
     expect(kinds).toContain(1);
+    expect([...chosen]).toEqual(["av01.0.13M.08"]);
 
     await viewer.evaluate(() => localStorage.setItem("profile-marker", "saved"));
     await viewer.goto("https://example.org/");

@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { mkdir, realpath, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Rect } from "./regions.ts";
 
 interface Chrome {
   runtime: {
@@ -88,7 +87,6 @@ export interface CaptureStart {
   video?: {
     width: number;
     height: number;
-    crop: Rect;
     bitrate: number;
     codecs: string[];
     window: number;
@@ -107,7 +105,6 @@ function capture() {
       keyframe?(): void;
       hold?(on: boolean): void;
       tune?(rate: number): void;
-      crop?(part: Rect): void;
     }
   >();
   const base64 = (bytes: Uint8Array) => {
@@ -217,7 +214,7 @@ function capture() {
     let latest: VideoFrame | undefined;
     let dirty = false;
     let pressure = 0;
-    const places = new Map<number, number[]>();
+    const pages = new Map<number, number[]>();
     const patience = performance.now() + 500;
     let force = true;
     let held = false;
@@ -244,22 +241,15 @@ function capture() {
       bitrateMode: "variable",
       latencyMode: "realtime",
       hardwareAcceleration: "prefer-software",
+      // external: Without this hint the encoders treat a page like camera video and blur its text.
+      contentHint: "text",
       ...(name.startsWith("avc1.") ? { avc: { format: "annexb" as const } } : {}),
     });
-    const pairs = (value: number) => 2 * Math.floor(value / 2);
-    const even = (value: number) => Math.max(2, pairs(value));
     // external: 4:2:0 video stores color for pairs of pixels.
-    const place = (frame: { width: number; height: number }) => {
-      const { crop } = options;
-      const [x, y] = [pairs(crop.x * frame.width), pairs(crop.y * frame.height)];
-      const width = even(Math.min(frame.width - x, Math.ceil(crop.width * frame.width) + 1));
-      const height = even(Math.min(frame.height - y, Math.ceil(crop.height * frame.height) + 1));
-      return { x, y, width, height };
-    };
-    const largest = place(options);
+    const even = (value: number) => Math.max(2, 2 * Math.floor(value / 2));
     for (const name of options.codecs) {
       const probe = await VideoEncoder.isConfigSupported(
-        settings(largest.width, largest.height, name),
+        settings(even(options.width), even(options.height), name),
       ).catch(() => undefined);
       if (probe?.supported) {
         codec = name;
@@ -273,12 +263,8 @@ function capture() {
     const chosen = codec;
     let before = new Int32Array(0);
     const changed = async (frame: VideoFrame) => {
-      const page = frame.visibleRect;
-      if (!page) return true;
-      const { x, y, width, height } = place(page);
-      const layout = { rect: { x: page.x + x, y: page.y + y, width, height } };
-      const after = new Int32Array(Math.ceil(frame.allocationSize(layout) / 4));
-      await frame.copyTo(after, layout);
+      const after = new Int32Array(Math.ceil(frame.allocationSize() / 4));
+      await frame.copyTo(after);
       const same = after.length === before.length && after.every((value, i) => value === before[i]);
       before = after;
       return !same;
@@ -293,7 +279,7 @@ function capture() {
       if (!page) return;
       // external: The first frames can still have the page's previous pixel density.
       if (Math.abs(page.width - options.width) > 1 && performance.now() < patience) return;
-      const { x, y, width, height } = place(page);
+      const [width, height] = [even(page.width), even(page.height)];
       if (size !== width + "x" + height) {
         size = width + "x" + height;
         encoder.configure(settings(width, height, chosen));
@@ -301,10 +287,10 @@ function capture() {
       }
       dirty = false;
       clock = Math.max(clock + 1, Math.round(performance.now() * 1000));
-      places.set(clock, [x, y, width, height, page.width, page.height]);
+      pages.set(clock, [page.width, page.height]);
       const frame = new VideoFrame(latest, {
         timestamp: clock,
-        visibleRect: { x: page.x + x, y: page.y + y, width, height },
+        visibleRect: { x: page.x, y: page.y, width, height },
         displayWidth: width,
         displayHeight: height,
       });
@@ -320,14 +306,14 @@ function capture() {
         if (stopped) return;
         const data = new Uint8Array(chunk.byteLength);
         chunk.copyTo(data);
-        const place = places.get(chunk.timestamp);
-        for (const at of places.keys()) if (at <= chunk.timestamp) places.delete(at);
+        const page = pages.get(chunk.timestamp);
+        for (const at of pages.keys()) if (at <= chunk.timestamp) pages.delete(at);
         sent++;
         send({
           seq: sent,
           busy: pressure > 1,
           key: chunk.type === "key",
-          place,
+          page,
           data: base64(data),
         });
         pressure = 0;
@@ -366,11 +352,6 @@ function capture() {
         if (seq > acked && seq <= sent) acked = seq;
         pump();
       },
-      crop(part) {
-        options.crop = part;
-        dirty = true;
-        pump();
-      },
       tune(rate) {
         if (options.bitrate === rate) return;
         options.bitrate = rate;
@@ -394,7 +375,6 @@ function capture() {
     start,
     stop: (key: string) => sessions.get(key)?.stop(),
     ack: (key: string, seq: number) => sessions.get(key)?.ack?.(seq),
-    crop: (key: string, part: Rect) => sessions.get(key)?.crop?.(part),
     tune: (key: string, rate: number) => sessions.get(key)?.tune?.(rate),
     hold: (key: string, on: boolean) => sessions.get(key)?.hold?.(on),
     keyframe: (key: string) => sessions.get(key)?.keyframe?.(),

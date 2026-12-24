@@ -18,7 +18,7 @@ import { ProfileBusy } from "./turns.ts";
 
 const viewerMs = 1_800_000;
 const closesPopup = Schema.is(Schema.Struct({ type: Schema.Literal("close-popup") }));
-const codecNames = ["avc1.42E033", "avc1.42E028", "vp8"];
+const codecNames = ["av01.0.13M.08", "avc1.42E033", "avc1.42E028", "vp8"];
 
 interface ViewerReply {
   origin?: string;

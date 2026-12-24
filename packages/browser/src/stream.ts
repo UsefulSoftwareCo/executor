@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import type { ServerResponse } from "node:http";
 import type { Page } from "playwright";
 import type { CaptureExtension } from "./capture-extension.ts";
-import { drawPage } from "./drawing.ts";
 import { viewport, isMove, isScroll, maxInputs, type interactive } from "./interactive.ts";
 import { openPeer } from "./peer-client.ts";
 import { tabPixels } from "./pixels.ts";
@@ -13,7 +12,7 @@ const maxWaiting = 64 * 1024 * 1024;
 const askMs = 50;
 const maxMoves = maxInputs / 4;
 
-const packets = { message: 0, key: 1, delta: 2, still: 3, more: 7 } as const;
+const packets = { message: 0, key: 1, delta: 2, still: 3, more: 4 } as const;
 
 export function liveStream(
   response: ServerResponse,
@@ -38,7 +37,6 @@ export function liveStream(
   },
 ) {
   let peer: ReturnType<typeof openPeer> | undefined;
-  let drawing: Awaited<ReturnType<typeof drawPage>> | undefined;
   let closed = false;
   let deadline = Date.now() + 25000;
   const open = () => !closed && !response.destroyed && !response.writableEnded && valid();
@@ -54,11 +52,6 @@ export function liveStream(
     return true;
   };
   const write = (value: object) => packet(packets.message, Buffer.from(JSON.stringify(value)));
-  const placed = (place: readonly number[], data: Uint8Array) => {
-    const head = Buffer.alloc(12);
-    place.forEach((value, i) => head.writeUInt16BE(value, 2 * i));
-    return Buffer.concat([head, data]);
-  };
   response.writeHead(200, {
     "content-type": "application/vnd.executor.view",
     "cache-control": "no-store, no-transform",
@@ -84,12 +77,9 @@ export function liveStream(
     pixels.hold(true);
   };
   const resume = () => {
-    if (!ready()) return;
-    if (held) {
-      held = false;
-      pixels.hold(false);
-    }
-    drawing?.resume();
+    if (!held || !ready()) return;
+    held = false;
+    pixels.hold(false);
   };
   // external: sockets and proxies buffer frames out of sight, so only the viewer's answer shows how far behind it is.
   const pace = () => {
@@ -117,7 +107,7 @@ export function liveStream(
       needsKey = true;
       write({ codec });
     },
-    video({ key, busy: behind, place, data }) {
+    video({ key, busy: behind, page: [width = 0, height = 0], data }) {
       if (!open()) return true;
       frames++;
       if (behind) busy++;
@@ -131,30 +121,19 @@ export function liveStream(
         close();
         return true;
       }
-      const sent = packet(key ? packets.key : packets.delta, placed(place, data));
+      const head = Buffer.alloc(4);
+      head.writeUInt16BE(width);
+      head.writeUInt16BE(height, 2);
+      const sent = packet(key ? packets.key : packets.delta, Buffer.concat([head, data]));
       pace();
       return sent;
     },
-    still(place, png) {
-      packet(packets.still, placed(place, png));
+    still(png) {
+      packet(packets.still, png);
       pace();
     },
     sound,
   });
-  void drawPage(page, {
-    size: () => ({ width: controller.width, height: controller.height }),
-    ready,
-    send(kind, data) {
-      packet(kind, data);
-      pace();
-    },
-    regions: pixels.regions,
-    failed: () => close(),
-  }).then((opened) => {
-    if (closed) return opened.close();
-    drawing = opened;
-    opened.change();
-  }, close);
   let reported: string | undefined;
   const reportBlocked = () => {
     const blockedOrigin = controller.blockedOrigin();
@@ -182,7 +161,6 @@ export function liveStream(
     unfollow();
     clearInterval(timer);
     response.off("drain", resume);
-    drawing?.close();
     pixels.close();
     peer?.close();
     response.end();
@@ -225,7 +203,6 @@ export function liveStream(
           if (closed || !valid()) return;
           announce();
           pixels.resized();
-          drawing?.change();
         }
         return;
       }

@@ -159,7 +159,8 @@ export const liveProfiles = (
 
     async finish(key: string, tab: ToolTab | ViewerTab) {
       try {
-        await bounded(detach(tab), 2000);
+        // external: A busy computer can take longer to let go of a page, which must not cost the sign-in.
+        await bounded(detach(tab), 2000).catch(() => undefined);
         active.delete(key);
         const session = await runtime.release(key, true);
         if (!session) throw new Error("Unconfirmed browser release");

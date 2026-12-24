@@ -372,30 +372,21 @@ Executor sends callbacks.
 ## Live view
 
 **Open browser** shows the profile's page in a tab of the browser you are using.
-The dashboard draws the page itself. Browse sends the draw commands of each layer that
-changed, and each font and image once. CanvasKit replays them, so text is sharp at any
-size and scrolling sends little more than new positions.
-
-Some content has no draw commands: video, canvas, frames from other sites, blurs, and
-layers that CSS moves or fades. For these, a temporary extension captures the tab and
-streams one rectangle around them as H.264 or VP8. When they stop moving, a lossless
-picture follows. Starting or stopping the capture can interrupt sound for a moment.
-
-Draw commands need a Browse build with
-[executor-browse #32](https://github.com/UsefulSoftwareCo/executor-browse/pull/32). With
-any other build, the rectangle is the whole page. CanvasKit must be able to read what
-Browse's Chromium writes, so update `canvaskit-wasm` when Browse moves to a new Chromium.
+A temporary extension captures the tab and streams it as AV1 video, tuned for sharp text.
+Viewers that cannot play AV1 get H.264 or VP8. When the page stops moving, a lossless
+picture replaces the video. Starting or stopping the capture can interrupt sound for a
+moment.
 
 - **Size.** The page follows the window's size and pixel density, up to two pixels per CSS
   pixel and a 4K picture.
 - **Slow connections.** Executor checks how far behind the viewer is. While it is behind,
-  drawing and video pause, then continue with the newest state. Video quality drops and
+  the picture pauses, then continues with the newest state. Video quality drops and
   recovers with the connection, up to 20 Mbps.
 - **Input and sound.** Both use WebRTC when it is available and HTTP otherwise. Click in
   the page to enable sound. Protected media may be silent. The viewer does not forward a
   microphone or camera.
 - **HTTPS.** Smooth video needs HTTPS or localhost, because browsers offer WebCodecs only
-  there. Elsewhere, video areas update about every one and a half seconds.
+  there. Elsewhere, the page updates about every one and a half seconds.
 - **Access.** The dashboard checks the session, app and tab on each request, and renews
   access every ten seconds. A lost connection closes the stream within 26 seconds. The tab
   closes after two minutes without activity or 30 minutes in total. Opening the viewer

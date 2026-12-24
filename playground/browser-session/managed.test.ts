@@ -522,22 +522,22 @@ it("shows a sign-in popup in the viewer and returns to the page behind it", asyn
     ({ session } = await (await post("open")).json());
     const main: Page = await page.mock.results[0]!.value;
     const context = main.context();
-    const sent = context.waitForEvent("request", {
-      predicate: (request) => request.url().startsWith("https://example.org/"),
-    });
+    // external: Cloudflare answers this address with the user agent it received.
     await main.locator("body").evaluate((body) => {
       const button = body.appendChild(document.createElement("button"));
       button.style.cssText = "position:fixed;inset:0";
       button.onclick = () => {
         window.addEventListener("message", ({ data }) => (document.title = data));
-        window.open("https://example.org/", "login", "popup,width=400,height=500");
+        window.open("https://example.org/cdn-cgi/trace", "login", "popup,width=400,height=500");
       };
     });
     expect(await shown()).toEqual(behind);
     expect(await switches(click)).toEqual(front);
-    expect(await (await sent).headerValue("user-agent")).not.toContain("Headless");
     const popup = context.pages().find((item) => item.url().startsWith("https://example.org/"));
     if (!popup) throw new Error("Missing popup");
+    const received = await popup.locator("body").textContent();
+    expect(received).toMatch(/^uag=Mozilla\/5\.0 /mu);
+    expect(received).not.toContain("Headless");
     const signedIn = () =>
       popup.evaluate(() => {
         window.opener.postMessage("signed in", "https://example.com");
@@ -1745,7 +1745,7 @@ const exerciseStream = async () => {
     const decode = packets((kind, data) => {
       if (kind === 0) receive(JSON.parse(decoder.decode(data)));
       else if (kind === 3) {
-        const png = new DataView(data.buffer, data.byteOffset + 12, data.byteLength - 12);
+        const png = new DataView(data.buffer, data.byteOffset, data.byteLength);
         expect(png.getUint32(0)).toBe(0x89504e47);
         if (requested && png.getUint32(16) === 2048) {
           expect(png.getUint32(20)).toBe(1080);
@@ -1759,7 +1759,7 @@ const exerciseStream = async () => {
         if (!frames) {
           expect(kind).toBe(1);
           // external: VP8 key frames store the coded dimensions in little-endian words.
-          const header = new DataView(data.buffer, data.byteOffset + 12, data.byteLength - 12);
+          const header = new DataView(data.buffer, data.byteOffset + 4, data.byteLength - 4);
           expect(header.getUint16(6, true) & 0x3fff).toBe(1280);
           expect(header.getUint16(8, true) & 0x3fff).toBe(960);
         }

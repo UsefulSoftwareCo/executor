@@ -1,13 +1,6 @@
-export interface Region {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-}
-
 export async function viewerCodecs() {
   if (typeof VideoDecoder === "undefined") return [];
-  const codecs = ["avc1.42E033", "avc1.42E028", "vp8"];
+  const codecs = ["av01.0.13M.08", "avc1.42E033", "avc1.42E028", "vp8"];
   const supported = await Promise.all(
     codecs.map(async (codec) => {
       try {
@@ -23,54 +16,38 @@ export async function viewerCodecs() {
 
 export function pagePixels(canvas: HTMLCanvasElement, shown: () => void, failed: () => void) {
   const context = canvas.getContext("2d");
-  const picture = document.createElement("canvas");
-  picture.width = 0;
-  const latest = picture.getContext("2d");
-  if (!context || !latest) throw new Error("Missing viewer surface");
-  let page = { width: 1, height: 1 };
-  let regions: readonly Region[] = [];
+  if (!context) throw new Error("Missing viewer surface");
+  canvas.width = 0;
   let active = true;
   let revision = 0;
   let refined = 0;
   let pressure = false;
   let decoder: VideoDecoder | undefined;
-  const places = new Map<number, readonly number[]>();
+  const pages = new Map<number, readonly [width: number, height: number]>();
 
-  const paint = () => {
-    context.clearRect(0, 0, canvas.width, canvas.height);
-    if (!regions.length || !picture.width) return;
-    context.save();
-    context.beginPath();
-    const [across, down] = [canvas.width / page.width, canvas.height / page.height];
-    for (const { x, y, width, height } of regions)
-      context.rect(x * across, y * down, width * across, height * down);
-    context.clip();
-    context.drawImage(picture, 0, 0);
-    context.restore();
-  };
-  const put = (image: VideoFrame | ImageBitmap, place: readonly number[]) => {
-    const [x = 0, y = 0, width = 0, height = 0, w = 0, h = 0] = place;
-    if (picture.width !== w || picture.height !== h) {
-      picture.width = canvas.width = w;
-      picture.height = canvas.height = h;
+  const put = (image: VideoFrame | ImageBitmap, width: number, height: number) => {
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
     }
-    latest.drawImage(image, x, y);
-    // external: 4:2:0 video can lose the last row or column of an odd-sized page.
-    if (x + width + 1 === w) latest.drawImage(picture, w - 2, y, 1, height, w - 1, y, 1, height);
-    if (y + height + 1 === h) latest.drawImage(picture, x, h - 2, w - x, 1, x, h - 1, w - x, 1);
-    paint();
+    context.drawImage(image, 0, 0);
+    // external: 4:2:0 video loses the last row or column of an odd-sized page.
+    const [w, h] =
+      "displayWidth" in image ? [image.displayWidth, image.displayHeight] : [width, height];
+    if (w < width) context.drawImage(canvas, w - 1, 0, 1, h, w, 0, 1, h);
+    if (h < height) context.drawImage(canvas, 0, h - 1, width, 1, 0, h, width, 1);
     shown();
   };
   const decode = (codec: string) => {
     if (decoder && decoder.state !== "closed") decoder.close();
-    places.clear();
+    pages.clear();
     const mine = new VideoDecoder({
       error: failed,
       output(frame) {
         try {
-          const place = places.get(frame.timestamp);
-          places.delete(frame.timestamp);
-          if (active && mine === decoder && place && frame.timestamp > refined) put(frame, place);
+          const page = pages.get(frame.timestamp);
+          pages.delete(frame.timestamp);
+          if (active && mine === decoder && page && frame.timestamp > refined) put(frame, ...page);
         } finally {
           frame.close();
         }
@@ -79,21 +56,8 @@ export function pagePixels(canvas: HTMLCanvasElement, shown: () => void, failed:
     mine.configure({ codec, optimizeForLatency: true });
     decoder = mine;
   };
-  const read = (data: Uint8Array<ArrayBuffer>) => {
-    const head = new DataView(data.buffer, data.byteOffset, 12);
-    return {
-      place: Array.from({ length: 6 }, (_, i) => head.getUint16(2 * i)),
-      data: data.subarray(12),
-    };
-  };
   return {
     codec: decode,
-    regions(size: { readonly width: number; readonly height: number }, next: readonly Region[]) {
-      page = size;
-      regions = next;
-      paint();
-      if (picture.width) shown();
-    },
     overloaded() {
       const value = pressure;
       pressure = false;
@@ -103,22 +67,25 @@ export function pagePixels(canvas: HTMLCanvasElement, shown: () => void, failed:
       if (!decoder) return;
       if (decoder.decodeQueueSize >= 3) pressure = true;
       if (decoder.decodeQueueSize > 8) throw new Error("Video decoder stalled");
-      const { place, data } = read(bytes);
+      const head = new DataView(bytes.buffer, bytes.byteOffset, 4);
       revision = Math.max(revision + 1, Math.round(performance.now() * 1000));
-      places.set(revision, place);
+      pages.set(revision, [head.getUint16(0), head.getUint16(2)]);
       decoder.decode(
-        new EncodedVideoChunk({ type: key ? "key" : "delta", timestamp: revision, data }),
+        new EncodedVideoChunk({
+          type: key ? "key" : "delta",
+          timestamp: revision,
+          data: bytes.subarray(4),
+        }),
       );
     },
-    still(bytes: Uint8Array<ArrayBuffer>) {
-      const { place, data } = read(bytes);
+    still(png: Uint8Array<ArrayBuffer>) {
       const at = revision;
-      void createImageBitmap(new Blob([data], { type: "image/png" }))
+      void createImageBitmap(new Blob([png], { type: "image/png" }))
         .then((image) => {
           try {
             if (!active || at !== revision) return;
             refined = at;
-            put(image, place);
+            put(image, image.width, image.height);
           } finally {
             image.close();
           }

@@ -2,12 +2,11 @@ import { randomBytes } from "node:crypto";
 import { Schema } from "effect";
 import type { CDPSession, Page } from "playwright";
 import { capturePage, type CaptureExtension, type CaptureStart } from "./capture-extension.ts";
-import type { Rect } from "./regions.ts";
 
 export interface VideoChunk {
   readonly key: boolean;
   readonly busy: boolean;
-  readonly place: readonly number[];
+  readonly page: readonly number[];
   readonly data: Uint8Array;
 }
 
@@ -15,7 +14,6 @@ interface TabCaptureOptions {
   readonly video?: {
     readonly width: number;
     readonly height: number;
-    readonly crop: Rect;
     readonly codecs: readonly string[];
     readonly bitrate: number;
     readonly chunk: (chunk: VideoChunk) => boolean;
@@ -28,7 +26,6 @@ export interface TabCapture {
   keyframe(): void;
   hold(on: boolean): void;
   tune(rate: number): void;
-  crop(part: Rect): void;
   close(): Promise<void>;
   readonly closed: Promise<void>;
 }
@@ -38,7 +35,7 @@ const Message = Schema.Union([
     seq: Schema.Number,
     busy: Schema.Boolean,
     key: Schema.Boolean,
-    place: Schema.Array(Schema.Int).check(Schema.isMaxLength(6)),
+    page: Schema.Tuple([Schema.Int, Schema.Int]),
     data: Schema.String,
   }),
   Schema.Struct({ pcm: Schema.String }),
@@ -70,7 +67,7 @@ const Targets = Schema.Struct({
   ),
 });
 
-const codecPattern = /^(?:vp8|avc1\.42[0-9A-Fa-f]{4})$/u;
+const codecPattern = /^(?:vp8|avc1\.42[0-9A-Fa-f]{4}|av01\.0\.13M\.08)$/u;
 const pcmPattern = /^[a-zA-Z0-9+/]{2731}=$/u;
 const ackWindow = 4;
 
@@ -243,7 +240,7 @@ export const captureTab = async (
       const chunk: VideoChunk = {
         key: message.key,
         busy: message.busy,
-        place: message.place,
+        page: message.page,
         data: Buffer.from(message.data, "base64"),
       };
       waitingKey = video?.chunk(chunk) === false;
@@ -256,7 +253,6 @@ export const captureTab = async (
         video: {
           width: video.width,
           height: video.height,
-          crop: video.crop,
           bitrate: video.bitrate,
           codecs,
           window: ackWindow,
@@ -279,15 +275,7 @@ export const captureTab = async (
           .evaluate("executorCapture.hold(" + JSON.stringify(key) + "," + on + ")")
           .catch(close);
     };
-    const crop = (part: Rect) => {
-      if (!closing)
-        void live
-          .evaluate(
-            "executorCapture.crop(" + JSON.stringify(key) + "," + JSON.stringify(part) + ")",
-          )
-          .catch(close);
-    };
-    return { codec, keyframe, hold, tune, crop, close, closed };
+    return { codec, keyframe, hold, tune, close, closed };
   } catch (error) {
     await close();
     throw error;

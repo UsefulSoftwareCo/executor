@@ -2,14 +2,13 @@ import type { Page } from "playwright";
 import type { CaptureExtension } from "./capture-extension.ts";
 import type { interactive } from "./interactive.ts";
 import { bounded } from "./live-profiles.ts";
-import { cropPng, pngSize } from "./png.ts";
-import { cropAround, type Rect } from "./regions.ts";
 import { captureTab, type TabCapture, type VideoChunk } from "./tab-capture.ts";
 
 const quietMs = 240;
 const stillMs = 1500;
-const spareMs = 10_000;
 const openMs = 8_000;
+
+const pngWidth = (png: Buffer) => png.readUInt32BE(16);
 
 export const videoBudget = (width: number, height: number) =>
   Math.min(20_000_000, Math.max(8_000_000, width * height * 5));
@@ -57,69 +56,57 @@ export function tabPixels(
     readonly ready: () => boolean;
     readonly codec: (codec: string) => void;
     readonly video: (chunk: VideoChunk) => boolean;
-    readonly still: (place: readonly number[], png: Buffer) => void;
+    readonly still: (png: Buffer) => void;
     readonly sound: (pcm: string) => void;
   },
 ) {
-  let crop: Rect | undefined;
   let capture: TabCapture | undefined;
-  let mode: "video" | "sound" | undefined;
-  let stale = false;
+  let stale = true;
   let starting = false;
   let failures = 0;
   let retryAt = 0;
   let held = false;
   let closed = false;
-  let unused = 0;
   let revision = 0;
   let nextStill = 0;
   let blurry = 0;
   let quiet: NodeJS.Timeout | undefined;
   let shown: Buffer | undefined;
-  const size = () => ({ width: controller.width, height: controller.height });
-  const pixels = ({ width, height }: { width: number; height: number }) =>
-    Math.ceil(width * controller.scale) * Math.ceil(height * controller.scale);
-  const rate = adaptiveRate(videoBudget(1, 1), (next) => capture?.tune(next));
-  const part = (rect: Rect): Rect => {
+  const size = () => ({
+    width: Math.ceil(controller.width * controller.scale),
+    height: Math.ceil(controller.height * controller.scale),
+  });
+  const budget = () => {
     const { width, height } = size();
-    return {
-      x: rect.x / width,
-      y: rect.y / height,
-      width: rect.width / width,
-      height: rect.height / height,
-    };
+    return videoBudget(width, height);
   };
-  const paused = () => held || unused > 0;
-  const wanted = () => (crop && codecs.length ? "video" : "sound");
+  const rate = adaptiveRate(budget(), (next) => capture?.tune(next));
 
   const failed = () => {
     capture = undefined;
-    mode = undefined;
+    stale = true;
     retryAt = Date.now() + Math.min(30_000, 500 * 2 ** failures++);
   };
   const start = async () => {
     if (!extension || starting || closed || Date.now() < retryAt) return;
     starting = true;
     try {
-      while (!closed && (stale || mode !== wanted())) {
+      while (!closed && stale) {
         stale = false;
-        mode = wanted();
         const previous = capture;
         capture = undefined;
         await previous?.close();
-        const area = crop;
+        const { width, height } = size();
         const opening = captureTab(page, extension, {
-          ...(mode === "video" &&
-            area && {
-              video: {
-                width: Math.min(3840, Math.ceil(controller.width * controller.scale)),
-                height: Math.min(2880, Math.ceil(controller.height * controller.scale)),
-                crop: part(area),
-                codecs,
-                bitrate: rate.current(),
-                chunk: video,
-              },
-            }),
+          ...(codecs.length && {
+            video: {
+              width: Math.min(3840, width),
+              height: Math.min(2880, height),
+              codecs,
+              bitrate: rate.current(),
+              chunk: video,
+            },
+          }),
           audio: view.sound,
         });
         try {
@@ -128,8 +115,7 @@ export function tabPixels(
           capture = opened;
           failures = 0;
           if (opened.codec) view.codec(opened.codec);
-          if (paused()) opened.hold(true);
-          if (crop && crop !== area) opened.crop(part(crop));
+          if (held) opened.hold(true);
           opened.keyframe();
           void opened.closed.then(() => {
             if (capture === opened) failed();
@@ -146,29 +132,17 @@ export function tabPixels(
   };
 
   const still = async () => {
-    const area = crop;
-    if (!area || closed || paused() || !view.ready()) return;
+    if (closed || held || !view.ready()) return;
     const at = revision;
     nextStill = Date.now() + stillMs;
     const png = await controller.still();
     if (!png) return;
-    const { width, height } = pngSize(png);
     // external: Chromium can still draw at the previous pixel density for a moment.
-    if (width !== Math.ceil(controller.width * controller.scale) && blurry++ < 5) return settle();
+    if (pngWidth(png) !== size().width && blurry++ < 5) return settle();
     blurry = 0;
-    const { x, y, width: across, height: down } = part(area);
-    const [left, top] = [Math.floor(x * width), Math.floor(y * height)];
-    const cut = {
-      x: left,
-      y: top,
-      width: Math.min(width, Math.ceil((x + across) * width)) - left,
-      height: Math.min(height, Math.ceil((y + down) * height)) - top,
-    };
-    const sharp = await cropPng(png, cut);
-    if (closed || paused() || at !== revision || area !== crop || !view.ready()) return;
-    if (shown?.equals(sharp)) return;
-    shown = sharp;
-    view.still([cut.x, cut.y, cut.width, cut.height, width, height], sharp);
+    if (closed || held || at !== revision || !view.ready() || shown?.equals(png)) return;
+    shown = png;
+    view.still(png);
   };
   const settle = (soon = false) => {
     clearTimeout(quiet);
@@ -184,53 +158,29 @@ export function tabPixels(
     settle();
     return view.video(chunk);
   }
+  const refresh = () => {
+    void start();
+    settle(true);
+  };
+  refresh();
 
   return {
     rate,
-    regions(regions: readonly Rect[]) {
-      const next = cropAround(regions, { x: 0, y: 0, ...size() }, crop);
-      if (!next) {
-        // external: Starting a tab capture interrupts the tab's sound.
-        if (crop && !unused) {
-          unused = Date.now();
-          capture?.hold(true);
-        }
-        void start();
-        return;
-      }
-      if (unused) {
-        unused = 0;
-        if (!held) capture?.hold(false);
-      }
-      const first = !crop;
-      if (next !== crop) {
-        crop = next;
-        shown = undefined;
-        rate.resize(videoBudget(1, pixels(next)));
-        capture?.crop(part(next));
-      }
-      void start();
-      settle(first);
-    },
     resized() {
       revision++;
-      crop = undefined;
-      unused = 0;
+      shown = undefined;
       stale = true;
-      void start();
+      rate.resize(budget());
+      refresh();
     },
     hold(on: boolean) {
       held = on;
-      capture?.hold(paused());
-      if (!on && crop) settle();
+      capture?.hold(on);
+      if (!on) settle();
     },
     everySecond() {
-      if (unused && Date.now() - unused > spareMs) {
-        unused = 0;
-        crop = undefined;
-      }
       void start();
-      if (crop && !capture?.codec) settle();
+      if (!capture?.codec) settle();
     },
     close() {
       if (closed) return;

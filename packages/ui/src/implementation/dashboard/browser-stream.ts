@@ -11,7 +11,7 @@ interface Playback {
   popup?: (open: boolean) => void;
   switched?: () => void;
   sound: HTMLAudioElement;
-  surfaces: { readonly drawing: HTMLCanvasElement; readonly pixels: HTMLCanvasElement };
+  canvas: HTMLCanvasElement;
   displayed: (width: number, height: number) => void;
   signal: (
     answer?:
@@ -29,7 +29,7 @@ export function browserStream({
   blocked,
   popup,
   switched,
-  surfaces,
+  canvas,
   displayed,
 }: Playback) {
   let view: ReturnType<typeof pageView> | undefined;
@@ -194,7 +194,7 @@ export function browserStream({
       abort.addEventListener("abort", stop, { once: true });
       try {
         const shown = pageView(
-          surfaces,
+          canvas,
           message,
           (width, height) => {
             ready = true;
