@@ -3006,6 +3006,12 @@ export const invariants = {
       "A caller gets the same answer in both forms. What differs is the memory it takes on the way and how large it may be before Cloudflare refuses the message, and lab does not run on Cloudflare.",
     imports: ["node:v8", "../src/implementation/remote-app-runner.ts"],
   },
+  "tool-answers-too-large-stay-refused": {
+    file: "packages/sdk/test/answer-text.test.ts",
+    rule: "On Cloud, an answer that at two bytes per character is over the 32 MiB Cloudflare carries is not shrunk to fit, so it is refused with a clear error. Its reader would need more memory than its process has, and running out ends every session in it.",
+    whyNoSurface: "Only Cloudflare refuses messages by size, and lab does not run on Cloudflare.",
+    imports: ["node:v8", "../src/implementation/remote-app-runner.ts"],
+  },
   "openapi-json-text-ascii-and-same-value": {
     file: "packages/apps/test/document-text.test.ts",
     rule: "A document collected from its decoded chunks, however its bytes were split, is JSON exactly when its own text starts with `{` after whitespace; a JSON document whose non-ASCII characters are few enough that escaping them shrinks its text below two bytes per character is collected as ASCII text that parses to exactly the value its own text parses to, and any other document is collected unchanged.",

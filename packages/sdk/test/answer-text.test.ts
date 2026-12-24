@@ -57,4 +57,24 @@ tests(declarations, {
       }),
     { runs: 200 },
   ),
+  "answers-too-large-stay-refused": property(
+    {
+      short: Schema.Union([
+        Schema.Literal(1_000),
+        Schema.Int.check(Schema.isBetween({ minimum: -2, maximum: 12 })),
+      ]),
+    },
+    ({ short }) =>
+      Effect.gen(function* () {
+        const limit = 32 * 1024 * 1024;
+        const envelope = JSON.stringify({ ok: true, value: "" }).length;
+        const value = "…".padEnd(limit / 2 - envelope - short, "a");
+        const plain = serialize(JSON.stringify({ ok: true, value })).length;
+        const sent = serialize(yield* answers(value)).length;
+
+        if (plain > limit) expect(sent).toBe(plain);
+        if (short === 1_000) expect(sent).toBeLessThan(limit * 0.51);
+      }),
+    { runs: 24 },
+  ),
 });
