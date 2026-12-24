@@ -434,6 +434,27 @@ export const invariants = {
       "../src/implementation/result-room.ts",
     ],
   },
+  "cloud-mcp-keep-alives-survive-a-deploy": {
+    file: "apps/hosted/cloud/test/mcp-keep-alive.test.ts",
+    rule: "The gateway in front of Cloud MCP sessions tells each session that it sends the keep-alives, and a session leaves them to it only then. So while a deploy has old and new versions of the two running together, an idle connection still gets one every five seconds, and two at most.",
+    whyNoSurface:
+      "Two versions of a Worker meet only for moments during a deploy, and no request can choose the pair.",
+    imports: ["../testing/keep-alive-handover.ts"],
+  },
+  "mcp-idle-sessions-rest": {
+    file: "packages/mcp/test/idle-subscription.test.ts",
+    rule: "A host can leave the keep-alives to a gateway in front of it. Then an idle subscription makes its session write once in ten minutes, and not less, because Cloudflare ends a request that waits for nothing. Without a gateway, the session keeps the subscription alive itself, about every five seconds.",
+    whyNoSurface:
+      "A client gets the same keep-alives either way. What differs is the CPU an idle session uses, which only Cloudflare measures.",
+    imports: ["../testing/idle-subscription.ts"],
+  },
+  "mcp-keep-alives-never-split-a-message": {
+    file: "packages/mcp/test/keep-alive.test.ts",
+    rule: "An open event stream carries a comment about every five seconds while nothing else is being sent, so that a client that left is noticed. The comment comes only between whole messages, wherever the message is cut into pieces, and everything else in the stream arrives unchanged. Other responses get none, and the comments stop when the reader leaves.",
+    whyNoSurface:
+      "Which pieces a large answer is cut into is up to the network between a session and the gateway. The test chooses them, with a test clock.",
+    imports: ["../testing/keep-alive.ts"],
+  },
   "mcp-call-keeps-one-input-copy": {
     file: "packages/mcp/test/call-input-memory.test.ts",
     rule: "While a tool call runs, an MCP session keeps one copy of the call's input: the decoded one the tool was given. The request's bytes, its text and every other parse of it are released first, so a few calls with inputs of several megabytes fit in a Cloud session's 128 MB.",

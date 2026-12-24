@@ -9,13 +9,13 @@ import {
   Option,
   Schema,
   Semaphore,
-  Stream,
   Tracer,
   type Scope,
 } from "effect";
+import { withKeepAlive } from "./keep-alive.ts";
 import { holdingUntilSent } from "./result-turns.ts";
 import { McpProtocol, McpServer } from "effect/ai";
-import { HttpBody, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { ElicitationMode } from "../contracts/elicitation.ts";
 import { defaultToolMode } from "../contracts/tool-mode.ts";
 import {
@@ -187,25 +187,6 @@ const callerIdentity = (product: string, mode: Exclude<ElicitationMode, "browser
 const browserSessionSuffix = (session: string) => `,"browser",${JSON.stringify(session)}]`;
 const browserIdentity = (product: string, session: string) =>
   JSON.stringify([product, "browser", session]);
-
-const withSseHeartbeat = (response: HttpServerResponse.HttpServerResponse) => {
-  const body = response.body;
-  const contentType = response.headers["content-type"];
-  if (
-    !(body instanceof HttpBody.Stream) ||
-    contentType?.split(";")[0]?.trim() !== "text/event-stream"
-  )
-    return response;
-  const comment = new TextEncoder().encode(": keep-alive\n\n");
-  const heartbeat = Stream.tick("5 seconds").pipe(
-    Stream.drop(1),
-    Stream.map(() => comment),
-  );
-  return HttpServerResponse.setBody(
-    response,
-    HttpBody.stream(Stream.merge(body.stream, heartbeat, { haltStrategy: "left" }), contentType),
-  );
-};
 
 const withLink = (
   result: McpExecutionResult,
@@ -506,6 +487,7 @@ export const makeMcp = (options: McpOptions) =>
               instructions: options.instructions,
               requestInstructions: surfaceInstructions(options.backend),
               path: "/mcp",
+              subscriptionCommentEvery: "10 minutes",
               protocols: served,
               sessions: options.sessions?.(mode),
               ...(options.maxSessions === undefined
@@ -612,7 +594,10 @@ export const makeMcp = (options: McpOptions) =>
           request.modify({ url: `/mcp${url.search}` }),
         ),
       );
-    }).pipe(Effect.map(withSseHeartbeat), holdingUntilSent);
+    }).pipe(
+      Effect.map(options.limits.keepsAlive === false ? (response) => response : withKeepAlive),
+      holdingUntilSent,
+    );
     const approvals: BrowserApprovals = {
       get: (product, address) =>
         executions.browserView(browserIdentity(product, address.sessionId), address.requestId),

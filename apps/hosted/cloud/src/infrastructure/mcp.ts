@@ -1,3 +1,4 @@
+import { withKeepAlive } from "@executor-js/mcp";
 import type { DurableObjectNamespace } from "@cloudflare/workers-types";
 import { traceHeaders } from "@executor-js/telemetry";
 import {
@@ -35,6 +36,7 @@ import {
   missingRootsSession,
 } from "../implementation/mcp-sessionless.ts";
 import { timedForward } from "../implementation/mcp-session-timing.ts";
+import { gatewayKeepsAlive } from "../implementation/mcp-keep-alive.ts";
 import { observeMcpStream } from "../implementation/mcp-stream-observability.ts";
 import { coloOf } from "./colo.ts";
 import { doLocationHintFromEnv } from "./location-hint.ts";
@@ -192,6 +194,7 @@ export const cloudMcp = Effect.gen(function* () {
               ...headers,
               ...(method === undefined ? {} : { [mcpMethodHeader]: method }),
               ...(tool === undefined ? {} : { [mcpToolHeader]: tool }),
+              ...gatewayKeepsAlive,
             },
           });
           const response = yield* refuseTooDeep(
@@ -201,7 +204,11 @@ export const cloudMcp = Effect.gen(function* () {
           if (organization !== undefined)
             yield* Effect.annotateCurrentSpan("executor.organization.id", organization);
           return HttpServerResponse.removeHeader(response, sessionOrganizationHeader);
-        }).pipe(Effect.flatMap(observeMcpStream("gateway")), answerRestart(body.requests));
+        }).pipe(
+          Effect.flatMap(observeMcpStream("gateway")),
+          answerRestart(body.requests),
+          Effect.map(withKeepAlive),
+        );
       }).pipe(Effect.withSpan("mcp.session.forward")),
     );
   const forward =

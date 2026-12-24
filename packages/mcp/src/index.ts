@@ -8,6 +8,7 @@ export * from "./contracts/mcp-apps.ts";
 export * from "./contracts/tool-mode.ts";
 export { mcp, makeMcp } from "./implementation/server.ts";
 export { skills } from "./implementation/skills.ts";
+export { withKeepAlive } from "./implementation/keep-alive.ts";
 export { eventsHandler } from "./implementation/events.ts";
 export {
   heldByPrograms,
