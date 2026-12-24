@@ -1,4 +1,4 @@
-import { Clock, Deferred, Effect, Exit, Fiber, Option, Result, Schema } from "effect";
+import { Cause, Clock, Deferred, Effect, Exit, Fiber, Option, Result, Schema } from "effect";
 import type { HostCrypto } from "./host-crypto.ts";
 import { Digest } from "effect/crypto";
 import { Hex } from "effect/encoding";
@@ -15,6 +15,7 @@ import {
   type DurableEntry,
   type KeptEntry,
   type PendingLoad,
+  type SharedLoad,
 } from "../contracts/declarations.ts";
 import type { HostApi, ResourceLifecycle } from "../contracts/executor.ts";
 import type { AppRequirements } from "../contracts/apps.ts";
@@ -35,6 +36,7 @@ interface LargeEntry {
 }
 
 const largeEntries = 32;
+const sharedLoadMillis = 30_000;
 
 class Decoded {
   readonly value: unknown;
@@ -110,6 +112,7 @@ export const makeDeclarationCache = (
       }),
     retains: (json) => json.length * 2 <= limits.entryBytes,
     recalls: new Map(),
+    sharedLoads: new Map(),
     pending: (key) => loads.get(key),
     begin: (key, load) => {
       loads.set(key, load);
@@ -319,6 +322,7 @@ export const makeDeclarations = (options: {
         readonly live?: boolean;
         readonly refreshStale?: boolean;
         readonly shareDecoded?: boolean;
+        readonly shareLoads?: boolean;
       } = {},
     ) =>
       Effect.gen(function* () {
@@ -351,6 +355,44 @@ export const makeDeclarations = (options: {
           ),
           Effect.map(({ value }) => value),
         );
+        const joined: typeof load = Effect.flatMap(Clock.currentTimeMillis, (now) => {
+          const loads = options.cache.sharedLoads;
+          const running = loads.get(id);
+          if (running !== undefined)
+            return Effect.gen(function* () {
+              const left = running.started + sharedLoadMillis - now;
+              const done = yield* Effect.timeoutOption(running.done.await, Math.max(left, 0));
+              if (Option.isNone(done) || done.value === undefined) {
+                if (loads.get(id) === running) loads.delete(id);
+                return yield* joined;
+              }
+              if (done.value === "failed") return yield* load;
+              const { value } = done.value;
+              if (options.cache.outdated(state.app.id, running.started)) return yield* joined;
+              if (policy.current !== undefined && !(yield* policy.current(value)))
+                return yield* load;
+              yield* resolve(state, options.resolveAccount);
+              yield* Effect.annotateCurrentSpan("executor.declarations.shared", true);
+              return value;
+            });
+          const mine: SharedLoad = { started: now, done: makeHandoff() };
+          loads.set(id, mine);
+          return load.pipe(
+            Effect.onExit((exit) =>
+              Effect.suspend(() => {
+                if (loads.get(id) === mine) loads.delete(id);
+                return mine.done.settle(
+                  Exit.isSuccess(exit)
+                    ? { value: exit.value }
+                    : Cause.hasInterruptsOnly(exit.cause)
+                      ? undefined
+                      : "failed",
+                );
+              }),
+            ),
+          );
+        });
+        const loaded = policy.shareLoads === true ? joined : load;
         const refreshed = evaluation.pipe(
           Effect.flatMap(({ kept }) =>
             kept === undefined ? Effect.void : persist(state.app.id, id, Effect.succeed(kept)),
@@ -362,7 +404,7 @@ export const makeDeclarations = (options: {
             ? entry
             : undefined;
         const miss = Effect.annotateCurrentSpan("executor.declarations.cache", "miss").pipe(
-          Effect.andThen(load),
+          Effect.andThen(loaded),
         );
         const serve = (cached: KeptEntry) =>
           Effect.gen(function* () {
@@ -395,14 +437,14 @@ export const makeDeclarations = (options: {
             }
             if (stale && background === undefined) {
               yield* Effect.annotateCurrentSpan("executor.declarations.cache", "expired");
-              return yield* load;
+              return yield* loaded;
             }
             if (stale && policy.revalidate?.(value) === true) {
               yield* Effect.annotateCurrentSpan({
                 "executor.declarations.cache": "revalidated",
                 "executor.declarations.age_ms": age,
               });
-              return yield* load;
+              return yield* loaded;
             }
             yield* authorize(state);
             yield* Effect.annotateCurrentSpan({

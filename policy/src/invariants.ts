@@ -359,6 +359,20 @@ export const invariants = {
       "No surface shows how a renewal was claimed or can take the relay away. The test does.",
     imports: ["../testing/renewal-relay.ts"],
   },
+  "skill-loads-shared-per-version-and-checked-per-reader": {
+    file: "packages/sdk/test/shared-skill-loads.test.ts",
+    rule: "Reads of an app's skills that overlap in one process load them from the app once, when they are for the same organization, app, exact version and account selection. Each reader still passes its own access check after the load and before it gets anything, so one refused reader learns nothing and holds up nobody.",
+    whyNoSurface:
+      "Each reader gets the same answer whether or not it shared a load. Only counts of loads and checks show the difference, and duplicate loads of a large skill set end a Cloud session's process.",
+    imports: ["../testing/shared-skill-loads.ts"],
+  },
+  "lost-shared-skill-load-strands-nobody": {
+    file: "packages/sdk/test/shared-skill-loads.test.ts",
+    rule: "When the first of several overlapping skill reads fails, the others each load for themselves. When it is cancelled, or has not finished 30 seconds after it began, one of the others takes over and the rest wait for that one. A result from before the app's data changed is not handed on. No finished or abandoned load stays behind.",
+    whyNoSurface:
+      "A client that disconnects or a Worker request that Cloudflare stops at the right moment cannot be arranged from a surface.",
+    imports: ["../testing/shared-skill-loads.ts"],
+  },
   "large-skill-catalog-shared-while-read": {
     file: "packages/sdk/test/large-skill-catalog.test.ts",
     rule: "While a skill catalog too large for a Cloud isolate to retain is being read, every overlapping read of the same app, version and account selection uses one stored copy, decoded and hashed once. A reader that leaves early strands nobody, no other app's read shares it, and a caller that edits its answer changes nobody else's.",
