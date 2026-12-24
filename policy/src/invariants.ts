@@ -2939,6 +2939,41 @@ export const invariants = {
       "A transaction held open by app code shows to a surface only as the app's own error; the reset it prevents would show as every call of the app failing. The test drives the host's AppDatabase in a real workerd with a feeder that sends a command every 400 ms and a lifetime of 1.5 s.",
     imports: ["../testing/prepare-records.ts"],
   },
+  "apps-host-call-sweep-reads-new-calls": {
+    file: "packages/apps-host/test/call-record-sweep.test.ts",
+    rule: "A sweep for unanswered calls and expired approvals reads only the call records that passed the cutoff since the last sweep, however many finished calls the app has kept.",
+    whyNoSurface:
+      "What a sweep reads shows only as the app host's storage cost and as the time its other calls wait. The test runs Records in a real workerd and counts the rows its statements read.",
+    imports: ["../testing/prepare-records.ts"],
+  },
+  "apps-host-open-calls-close-on-time": {
+    file: "packages/apps-host/test/call-record-sweep.test.ts",
+    rule: "A call with no answer is closed as unknown, and an approval nobody answered as denied, by the first alarm or records read after its time is up and never before, though earlier sweeps passed it over.",
+    whyNoSurface:
+      "A surface shows the outcome when it reads the records, and that read closes the call itself, so it cannot tell whether the alarm did. The test runs the real app host in workerd with a short limit and compares each closing time with the alarm's.",
+    imports: ["../testing/stateless-host.ts"],
+  },
+  "apps-host-open-calls-close-after-restart": {
+    file: "packages/apps-host/test/call-record-sweep.test.ts",
+    rule: "The first sweep after the app host's object restarts reads every call record, so a call or an approval left open before the restart is closed.",
+    whyNoSurface:
+      "No surface restarts the app host's object between two sweeps. The test runs Records in a real workerd and restarts it.",
+    imports: ["../testing/prepare-records.ts"],
+  },
+  "apps-host-late-open-calls-close": {
+    file: "packages/apps-host/test/call-record-sweep.test.ts",
+    rule: "An open call written with a start time that sweeps have already passed (an approval noted late, a deploy's row written again as running) is closed by the next sweep.",
+    whyNoSurface:
+      "It needs a record written after a sweep passed its start time, which no surface arranges. The test writes such records to Records in a real workerd.",
+    imports: ["../testing/prepare-records.ts"],
+  },
+  "apps-host-failed-sweep-repeated": {
+    file: "packages/apps-host/test/call-record-sweep.test.ts",
+    rule: "A sweep whose write fails leaves the calls it was to close to the next sweep.",
+    whyNoSurface:
+      "A failed storage write cannot be caused from a surface. The test runs Records in a real workerd with a trigger that refuses the write, then removes it.",
+    imports: ["../testing/prepare-records.ts"],
+  },
   "apps-host-stopped-call-stops-the-app": {
     file: "packages/apps-host/test/stateless-calls.test.ts",
     rule: "When the app host stops a call whose body is streaming (a deploy, a removal or a stop of the call), the body it sends ends at once with the stop's reason, the app's side of the body is cancelled, the app's invocation answers stopped() with true, and the call's record ends cut off; a stream does not run on with no database behind it.",

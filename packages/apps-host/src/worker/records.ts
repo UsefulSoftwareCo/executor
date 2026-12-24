@@ -546,6 +546,9 @@ export class Records {
     return this.#measuresUsage;
   }
 
+  #runningSweptTo = 0;
+  #approvalsSweptTo = 0;
+
   constructor(
     storage: RecordsStorage,
     options: {
@@ -689,6 +692,10 @@ export class Records {
       row.id,
       row.id,
     );
+    if (row.outcome === "running")
+      this.#runningSweptTo = Math.min(this.#runningSweptTo, row.startedAt);
+    if (row.outcome === "awaiting_approval")
+      this.#approvalsSweptTo = Math.min(this.#approvalsSweptTo, row.startedAt);
   }
 
   #invocationOf(row: Record<string, unknown>): Invocation {
@@ -733,27 +740,33 @@ export class Records {
   }
 
   closeExpiredApprovals(now: number, lifetimeMs: number): void {
+    const before = now - lifetimeMs;
     this.#exec(
       `UPDATE records_invocations
          SET outcome = 'denied', error_tag = 'ApprovalExpired', error_message = ?,
              duration_ms = MAX(0, ? - started_at)
-       WHERE outcome = 'awaiting_approval' AND started_at < ?`,
+       WHERE outcome = 'awaiting_approval' AND started_at >= ? AND started_at < ?`,
       APPROVAL_EXPIRED,
       now,
-      now - lifetimeMs,
+      this.#approvalsSweptTo,
+      before,
     );
+    this.#approvalsSweptTo = before;
   }
 
   closeUnanswered(now: number, firstResponseCeilingMs: number): void {
+    const before = now - firstResponseCeilingMs;
     this.#exec(
       `UPDATE records_invocations
          SET outcome = 'unknown', error_tag = 'OutcomeUnknown', error_message = ?,
              duration_ms = MAX(0, ? - started_at)
-       WHERE outcome = 'running' AND status_code IS NULL AND started_at < ?`,
+       WHERE outcome = 'running' AND status_code IS NULL AND started_at >= ? AND started_at < ?`,
       OUTCOME_UNKNOWN,
       now,
-      now - firstResponseCeilingMs,
+      this.#runningSweptTo,
+      before,
     );
+    this.#runningSweptTo = before;
   }
 
   usage(usage: Usage): boolean {

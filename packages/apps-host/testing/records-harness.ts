@@ -62,13 +62,33 @@ export class Harness extends DurableObject<Env> {
     })) as unknown as AppSql;
   }
   #measuresUsage = false;
+  #now: number | undefined;
+  #store: Records | undefined;
+  #cursors: Array<{ readonly rowsRead: number }> = [];
 
-  #records(now: number | undefined) {
-    return new Records(this.ctx.storage, {
-      ...(now === undefined ? {} : { now: () => now }),
-      ...(this.#maxBytes === undefined ? {} : { maxBytes: this.#maxBytes }),
-      measuresUsage: this.#measuresUsage,
-    });
+  #records(): Records {
+    const { storage } = this.ctx;
+    this.#store ??= new Records(
+      {
+        sql: {
+          exec: (query, ...bindings) => {
+            const cursor = storage.sql.exec(query, ...bindings);
+            this.#cursors.push(cursor);
+            return cursor;
+          },
+          get databaseSize() {
+            return storage.sql.databaseSize;
+          },
+        },
+        transactionSync: (closure) => storage.transactionSync(closure),
+      },
+      {
+        now: () => this.#now ?? Date.now(),
+        ...(this.#maxBytes === undefined ? {} : { maxBytes: this.#maxBytes }),
+        measuresUsage: this.#measuresUsage,
+      },
+    );
+    return this.#store;
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -85,18 +105,22 @@ export class Harness extends DurableObject<Env> {
         readonly setup?: ReadonlyArray<string>;
         readonly query?: QueryRequest;
       };
+      if (body.maxBytes !== undefined || body.measuresUsage !== undefined) this.#store = undefined;
       if (body.maxBytes !== undefined) this.#maxBytes = body.maxBytes;
       if (body.measuresUsage !== undefined) this.#measuresUsage = body.measuresUsage;
       if (url.pathname === "/records") {
-        const records = this.#records(body.now) as unknown as Record<
+        this.#now = body.now;
+        const records = this.#records() as unknown as Record<
           string,
           (...args: Array<unknown>) => unknown
         >;
         const method = body.method === undefined ? undefined : records[body.method];
         if (typeof method !== "function")
           return new Response(`no method ${body.method}`, { status: 400 });
+        this.#cursors = [];
         const value = method.apply(records, [...(body.args ?? [])]);
-        return Response.json({ value: value ?? null });
+        const rowsRead = this.#cursors.reduce((total, cursor) => total + cursor.rowsRead, 0);
+        return Response.json({ value: value ?? null, rowsRead });
       }
       if (url.pathname === "/host-sql") {
         for (const statement of body.setup ?? []) this.ctx.storage.sql.exec(statement);

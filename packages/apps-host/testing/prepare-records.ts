@@ -1,12 +1,15 @@
 import { build, type BuildOptions } from "esbuild";
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+
+const workerd = createRequire(import.meta.url)("workerd") as { readonly default: string };
 
 export const prepare = async (outDir: string, port: number) => {
   outDir = path.resolve(outDir);
@@ -76,12 +79,11 @@ export const startRecords = async (): Promise<RecordsWorkerd> => {
   const outDir = mkdtempSync(path.join(tmpdir(), "apps-host-records-"));
   const port = await freePort();
   const { config } = await prepare(outDir, port);
-  const workerd = path.resolve(here, "../../../node_modules/.bin/workerd");
   let child: ChildProcess | undefined;
   let output = "";
   const start = async () => {
     output = "";
-    const started = spawn(workerd, ["serve", config, "--experimental", "--verbose"], {
+    const started = spawn(workerd.default, ["serve", config, "--experimental", "--verbose"], {
       stdio: ["ignore", "pipe", "pipe"],
     });
     child = started;
