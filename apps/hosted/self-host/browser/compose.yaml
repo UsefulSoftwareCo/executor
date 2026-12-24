@@ -19,7 +19,6 @@ services:
       EXECUTOR_WATCHER_ORIGIN: http://127.0.0.1:4400
       BROWSER_SELF_HOST: "1"
       BROWSER_STATE_DIR: /srv/browser/state
-      BROWSER_PARTITION_PROXIES: ${BROWSER_PARTITION_PROXIES:-0}
       EXECUTOR_BROWSER_SECRET: ${EXECUTOR_BROWSER_SECRET:?Set a browser relay secret}
       BROWSER_SNAPSHOT_KEY: ${BROWSER_SNAPSHOT_KEY:?Set a persistent browser snapshot key}
     volumes:

@@ -61,7 +61,12 @@ const Evaluated = Schema.Struct({
 const Started = Schema.Struct({ codec: Schema.optionalKey(Schema.String) });
 const Targets = Schema.Struct({
   targetInfos: Schema.Array(
-    Schema.Struct({ targetId: Schema.String, type: Schema.String, url: Schema.String }),
+    Schema.Struct({
+      targetId: Schema.String,
+      type: Schema.String,
+      url: Schema.String,
+      browserContextId: Schema.optionalKey(Schema.String),
+    }),
   ),
 });
 
@@ -144,13 +149,16 @@ const attach = async (browser: CDPSession, targetId: string, detached: () => voi
   };
 };
 
-const capturePageTarget = async (browser: CDPSession, extension: CaptureExtension) => {
+const capturePageTarget = async (
+  browser: CDPSession,
+  extension: CaptureExtension,
+  profile: string | undefined,
+) => {
   const origin = "chrome-extension://" + extension.id + "/";
   let nudged = false;
   for (let attempt = 0; attempt < 50; attempt++) {
-    const { targetInfos } = Schema.decodeUnknownSync(Targets)(
-      await browser.send("Target.getTargets"),
-    );
+    const found = Schema.decodeUnknownSync(Targets)(await browser.send("Target.getTargets"));
+    const targetInfos = found.targetInfos.filter((t) => t.browserContextId === profile);
     const ready = targetInfos.find((t) => t.url === origin + capturePage);
     if (ready) return ready.targetId;
     const worker = targetInfos.find((t) => t.type === "service_worker" && t.url.startsWith(origin));
@@ -207,7 +215,7 @@ export const captureTab = async (
   const onPageClose = () => void close();
   page.once("close", onPageClose);
   try {
-    const target = await capturePageTarget(cdp, extension);
+    const target = await capturePageTarget(cdp, extension, targetInfo.browserContextId);
     if (!target) throw new Error("Capture page unavailable");
     session = await attach(cdp, target, () => void close());
     const live = session;

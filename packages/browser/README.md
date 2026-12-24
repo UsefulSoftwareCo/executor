@@ -301,7 +301,7 @@ through a separate service stays on the declared site and its approved hosts.
 ## Self-host
 
 Use the [optional Compose overlay](../../apps/hosted/self-host/README.md#managed-browser).
-Each organization gets its own browser processes, state directory and encryption key.
+Each organization gets its own browser process, state directory and encryption key.
 
 ## Cloud
 
@@ -446,18 +446,22 @@ for its turn, then fails with a `BrowserError` whose `busy` is `true`. It fails 
 while someone has the profile open in a viewer. Never call `withPage` for a profile inside
 another `withPage` on that profile.
 
-Each account has its own storage partition. Executor identifies and encrypts saved data by
-organization, app, profile and site permissions, and takes the app's identity from the
-account's credential. An app cannot switch profiles by passing another ID.
+Each organization has its own browser process. In it, each account is a separate Chromium
+profile with its own cookies, storage, cache and network proxy, and it unloads when its last
+tab closes. A compromised process can affect every profile open in it. Executor identifies
+and encrypts saved data by organization, app, account and site permissions, and takes the
+app's identity from the account's credential. An app cannot switch profiles by passing
+another ID.
 
-A browser process never serves two organizations. On Local, each profile has its own
-process. On Cloud and self-host, profiles that allow the same origins share one, except
-profiles with Watchers. A compromised process can affect every profile in it.
+On a Mac, a Local viewer has its own process for as long as it is open, because its
+[hidden window](#allow-access-to-a-site) cannot be shared.
 
-The process's proxy refuses every host outside those origins. This covers frames, popups,
-workers and secure WebSockets. WebRTC and WebTransport cannot send UDP, so calls do not
-connect. Local resolves names itself and connects only to public addresses. Keep the
-Chromium sandbox on, and check isolation again after changing the Browse build.
+A profile's proxy refuses every host its account does not allow, and Executor uses a profile
+only after checking that Chromium sends its traffic to that proxy. This covers frames,
+popups, workers and secure WebSockets. WebRTC and WebTransport cannot send UDP, so calls do
+not connect. The browser never writes a download to disk. Local resolves names itself and
+connects only to public addresses. Keep the Chromium sandbox on, and check isolation again
+after changing the Browse build.
 
 Executor adds nothing to a page's global objects, except while a Watcher waits for
 notifications or WebSocket messages. Service workers run, except while an agent records
@@ -467,28 +471,11 @@ Grant access only to trusted app code. It can run JavaScript in the page, read t
 data and act as the user. Expose narrow tools with fixed scripts and checked arguments, and
 require approval for writes.
 
-## Sharing one browser
+## Updating Browse
 
-`BROWSER_PARTITION_PROXIES=1` puts all of an organization's profiles in one browser, each
-with its own network rules. It is off by default because it needs a Browse build with
-[executor-browse #32](https://github.com/UsefulSoftwareCo/executor-browse/pull/32). With
-any other build, Executor refuses to open a profile. Set it on the Local process, the
-self-host overlay or the Cloud browser stack.
-
-Leave it off on a Mac. The shared browser has a window only if a sign-in opened it, so
-sites that refuse a browser without one can refuse the sign-in.
-
-Each browser starts with eight partitions, and each partition has its own loopback proxy
-that refuses everything until a profile uses it. A profile that needs a ninth partition
-starts another browser. Closing a profile while others are open saves its cookies, local
-storage and the IndexedDB data of the exact origins the app allows. Everything else,
-including storage under wildcard hosts, is saved when the last profile closes.
-
-To use a new Browse build:
-
-1. Follow Browse's [build instructions](https://github.com/UsefulSoftwareCo/executor-browse/tree/main/browser/chromium#build-and-verify)
-   or use a published build that includes the change.
-2. Run the [tests](#tests) against it with `BROWSER_PARTITION_PROXIES=1`.
+1. Get a published build, or follow Browse's
+   [build instructions](https://github.com/UsefulSoftwareCo/executor-browse/tree/main/browser/chromium#build-and-verify).
+2. Run the [tests](#tests) against it.
 3. For Cloud and self-host, set `BROWSE_URL` and `BROWSE_SHA256` in the
    [Dockerfile](Dockerfile) to the Linux bundle.
 
@@ -503,6 +490,4 @@ bunx --no-install vitest run --config playground/browser-session/vitest.config.t
 ```
 
 The managed and shared tests need access to example.com, example.net and example.org.
-They keep their state in temporary directories. Without `BROWSER_PARTITION_PROXIES=1`, the
-shared tests stand in for the proxies and IndexedDB checkpoints that published builds lack.
-They then do not prove isolation between partitions.
+They keep their state in temporary directories.

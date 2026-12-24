@@ -226,10 +226,11 @@ export const record = (page: Page, origins: readonly string[]) => {
   page.on("requestfailed", onDone);
 
   const settle = async ({ quietMs, limitMs }: typeof replies) => {
-    const deadline = performance.now() + limitMs;
+    // external: Playwright can report a click as done before the request it caused.
+    const started = performance.now();
     while (
-      performance.now() < deadline &&
-      (pending.size || performance.now() - lastActivity < quietMs)
+      performance.now() < started + limitMs &&
+      (pending.size || performance.now() - Math.max(started, lastActivity) < quietMs)
     )
       await new Promise((resolve) => setTimeout(resolve, 50));
   };

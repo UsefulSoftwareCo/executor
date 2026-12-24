@@ -27,7 +27,6 @@ interface Environment {
   EXECUTOR_WATCHER_ORIGIN?: string;
   BROWSER_TURN_HOST?: string;
   BROWSER_TURN_SECRET?: string;
-  BROWSER_PARTITION_PROXIES?: string;
   BROWSERS: { getByName(name: string): Target };
   SNAPSHOTS: SnapshotBucket;
 }
@@ -318,7 +317,6 @@ export class OrganizationBrowser {
         container.images.browse,
         this.env.BROWSER_ORIGIN,
         this.env.EXECUTOR_WATCHER_ORIGIN,
-        this.env.BROWSER_PARTITION_PROXIES,
         this.env.BROWSER_TURN_HOST,
       ]),
     );
@@ -350,7 +348,6 @@ export class OrganizationBrowser {
             ...(this.env.BROWSER_TURN_HOST
               ? { BROWSER_TURN_URL: this.env.BROWSER_ORIGIN + "/turn" }
               : {}),
-            BROWSER_PARTITION_PROXIES: this.env.BROWSER_PARTITION_PROXIES === "1" ? "1" : "0",
             EXECUTOR_BROWSER_SECRET: secret,
             SNAPSHOT_URL: this.env.BROWSER_ORIGIN + "/state/" + org,
             SNAPSHOT_SECRET: await derive(this.env.BROWSER_SNAPSHOT_KEY, "store:" + org),

@@ -3,7 +3,8 @@ import { Schema } from "effect";
 import type { CDPSession, Page } from "playwright";
 import { bounded } from "./live-profiles.ts";
 import { pageKeys } from "./primitives.ts";
-import { blockedNavigation, hasWindow } from "./runtime.ts";
+import { hasWindow } from "./browse.ts";
+import { blockedNavigation } from "./runtime.ts";
 
 // external: H.264 level 5.1 supports 4K, but a 3840 × 2880 frame exceeds its macroblock budget.
 const maxScale = (width: number, height: number) =>

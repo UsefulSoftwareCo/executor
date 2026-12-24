@@ -708,14 +708,15 @@ it("saves a large hosted profile in parts and never exposes a half-finished uplo
   const second = randomBytes(first.length);
   try {
     const active = container("active");
-    await active.save(id, profile(first), true);
+    await active.save(id, profile(first));
     expect(parts()).toHaveLength(2);
     expect(same(await file("reader"), first)).toBe(true);
     const stale = container("stale");
     await stale.load(id);
 
+    await active.load(id);
     offline = (url) => url.endsWith(".2");
-    await expect(active.save(id, profile(second), true)).rejects.toThrow("Offline");
+    await expect(active.save(id, profile(second))).rejects.toThrow("Offline");
     offline = () => false;
     expect(same(await file("during"), first)).toBe(true);
     expect(same(await file("active"), second)).toBe(true);

@@ -860,11 +860,13 @@ const exercisePrimitives = async () => {
   const pool = sessions(
     {
       ...runtime,
+      page: async (...args) => {
+        const page = await runtime.page(...args);
+        closePage = () => page.close();
+        return page;
+      },
       open: async (...args) => {
         const context = await runtime.open(...args);
-        context.on("page", (page) => {
-          closePage = () => page.close();
-        });
         await context.route(/.*/, async (route) => {
           const request = route.request();
           const url = new URL(request.url());
@@ -1404,30 +1406,37 @@ it.effect("saves a site's storage past 47 MiB and logs why a save failed", () =>
   Effect.promise(exerciseLargeProfile),
 );
 
-const exercisePartitionPolicies = async () => {
+const exerciseAccounts = async () => {
   const executablePath = process.env.EXECUTOR_BROWSE_BIN;
   if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN");
-  const profileRoot = await mkdtemp(join(tmpdir(), "executor-partition-policies-"));
-  const options = { profileRoot, executablePath, maxContexts: 2, partitionProxies: true };
+  const profileRoot = await mkdtemp(join(tmpdir(), "executor-accounts-"));
   const store = snapshots(join(profileRoot, "state"), randomBytes(32).toString("hex"));
-  const runtime = createRuntime(options);
-  const a = digest("first"),
-    b = digest("second");
+  const runtime = createRuntime({ profileRoot, executablePath, maxContexts: 2 });
+  const [a, b, c] = [digest("first"), digest("second"), digest("third")];
   const first = "https://example.com",
     second = "https://example.org";
+  const reaches = (page: Page, url: string) =>
+    page.evaluate(
+      (url) =>
+        fetch(url, { mode: "no-cors" }).then(
+          () => true,
+          () => false,
+        ),
+      url,
+    );
+  const stored = (page: Page) =>
+    page.evaluate(() => [localStorage.getItem("profile"), document.cookie]);
   try {
-    const opening = runtime.open(a, [first], store);
-    if (process.env.BROWSER_PARTITION_PROXIES !== "1") {
-      await expect(opening).rejects.toThrow("Partition proxy verification failed");
-      return;
-    }
-    const root = await opening;
-    expect(await runtime.open(b, [second], store, true)).toBe(root);
+    const [root, same] = await Promise.all([
+      runtime.open(a, [first], store),
+      runtime.open(b, [second], store),
+    ]);
+    expect(same).toBe(root);
     const one = await runtime.page(a),
       two = await runtime.page(b);
     await Promise.all([one.goto(first), two.goto(second)]);
-    expect(await one.evaluate(() => typeof Worker)).toBe("undefined");
-    expect(await two.evaluate(() => typeof Worker)).toBe("function");
+    expect(await reaches(one, second)).toBe(false);
+    expect(await reaches(two, first)).toBe(false);
     await one.evaluate(async () => {
       document.cookie = "managed=first; Secure";
       localStorage.setItem("profile", "one");
@@ -1446,26 +1455,35 @@ const exercisePartitionPolicies = async () => {
         tx.oncomplete = () => resolve();
         tx.onabort = () => reject(tx.error);
       });
-      db.close();
     });
-    await expect(
-      two.evaluate(
-        async (url) =>
-          fetch(url, { mode: "no-cors" })
-            .then(() => true)
-            .catch(() => false),
-        first,
-      ),
-    ).resolves.toBe(false);
-    await runtime.release(a, true);
+    const downloads: string[] = [];
+    one.on("download", (download) => downloads.push(download.url()));
+    await one.evaluate(() => {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob(["file"]));
+      link.download = "file.txt";
+      link.click();
+    });
+
+    expect(await runtime.release(a, true)).toBe("saved");
     expect(two.isClosed()).toBe(false);
-    expect((await store.load(a))?.nativeFiles?.some((f) => f.path.startsWith("IndexedDB/"))).toBe(
-      true,
-    );
+    expect(await two.evaluate(() => document.readyState)).toBe("complete");
+    const [directory] = (await readdir(profileRoot)).filter((name) => name.startsWith("browse-"));
+    const written = await readdir(join(profileRoot, directory!), { recursive: true });
+    expect(written.filter((path) => path.endsWith("file.txt"))).toEqual([]);
+
+    expect(await runtime.open(c, [first], store)).toBe(root);
+    const other = await runtime.page(c);
+    await other.goto(first);
+    expect(await stored(other)).toEqual([null, ""]);
+    expect(await reaches(other, second)).toBe(false);
+    await runtime.release(c, false);
+
     await root.close();
-    await runtime.open(a, [first], store);
+    expect(await runtime.open(a, [first], store)).not.toBe(root);
     const reopened = await runtime.page(a);
     await reopened.goto(first);
+    expect(await stored(reopened)).toEqual(["one", "managed=first"]);
     expect(
       await reopened.evaluate(async () => {
         const req = indexedDB.open("managed");
@@ -1478,24 +1496,20 @@ const exercisePartitionPolicies = async () => {
           read.onsuccess = () => resolve(read.result);
           read.onerror = () => reject(read.error);
         });
-        return [
-          localStorage.getItem("profile"),
-          document.cookie.includes("managed=first"),
-          value.key instanceof CryptoKey,
-          value.key.extractable,
-          await value.blob.text(),
-        ];
+        return [value.key instanceof CryptoKey, value.key.extractable, await value.blob.text()];
       }),
-    ).toEqual(["one", true, true, false, "persisted"]);
-    await runtime.release(a, true);
+    ).toEqual([true, false, "persisted"]);
+    expect(await runtime.release(a, true)).toBe("saved");
+    await runtime.release(b, false);
+    expect(await readdir(profileRoot)).toEqual(["state"]);
   } finally {
     await runtime.close();
     await rm(profileRoot, { recursive: true, force: true });
   }
 };
 
-it.effect("requires verified partition proxies before sharing a process across sites", () =>
-  Effect.promise(exercisePartitionPolicies),
+it.effect("keeps accounts in one browser apart and saves each on its own", () =>
+  Effect.promise(exerciseAccounts),
 );
 
 const exerciseOrganizations = async () => {
@@ -1506,7 +1520,6 @@ const exerciseOrganizations = async () => {
     startBrowserHost({
       executablePath,
       stateDirectory,
-      partitionProxies: false,
       scope: { mode: "self-host", snapshotKey },
     });
   const snapshotKey = randomBytes(32).toString("hex");

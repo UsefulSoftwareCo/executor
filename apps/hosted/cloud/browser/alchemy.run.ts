@@ -27,17 +27,15 @@ export default Alchemy.Stack(
     }
     const key = yield* Config.Redacted("BROWSER_SNAPSHOT_KEY");
     const relay = yield* Config.Redacted("EXECUTOR_BROWSER_SECRET");
-    const mode = yield* Config.String("BROWSER_PARTITION_PROXIES").pipe(Config.withDefault("0"));
     if (
       url.protocol !== "https:" ||
       url.port ||
       url.href !== url.origin + "/mcp" ||
       !/^[a-f0-9]{64}$/u.test(Redacted.value(key)) ||
       Redacted.value(relay).trim().length < 32 ||
-      Redacted.value(relay) === Redacted.value(key) ||
-      (mode !== "0" && mode !== "1")
+      Redacted.value(relay) === Redacted.value(key)
     )
-      return yield* Effect.die(new Error("Invalid browser endpoint, secrets or partition mode."));
+      return yield* Effect.die(new Error("Invalid browser endpoint or secrets."));
     const turnHost = Option.getOrUndefined(
       yield* Config.NonEmptyString("BROWSER_TURN_HOST").pipe(Config.option),
     );
@@ -76,7 +74,6 @@ export default Alchemy.Stack(
         ...(turnHost && turnSecret
           ? { BROWSER_TURN_HOST: turnHost, BROWSER_TURN_SECRET: turnSecret }
           : {}),
-        BROWSER_PARTITION_PROXIES: mode,
         BROWSER_SNAPSHOT_KEY: key,
         EXECUTOR_BROWSER_SECRET: relay,
         ...(Option.isSome(tenants) ? { BROWSER_TENANTS: tenants.value } : {}),

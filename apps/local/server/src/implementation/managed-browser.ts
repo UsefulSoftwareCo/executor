@@ -48,9 +48,6 @@ export const managedBrowserConfig = (
       : createHmac("sha256", Redacted.value(encryptionKey))
           .update("executor.local.browser.snapshots.v1")
           .digest("hex");
-    const partitionProxies = yield* Config.String("BROWSER_PARTITION_PROXIES").pipe(
-      Config.withDefault("0"),
-    );
     const host = yield* Effect.acquireRelease(
       Effect.tryPromise({
         try: () =>
@@ -58,7 +55,6 @@ export const managedBrowserConfig = (
             executablePath,
             stateDirectory,
             watcherTarget: { origin: "http://127.0.0.1:" + port },
-            partitionProxies: partitionProxies === "1",
             scope: {
               mode: "local",
               tenant: browserTenant(

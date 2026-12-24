@@ -12,7 +12,6 @@ interface Options {
   watcherTarget?: import("./watcher-delivery.ts").WatcherTarget;
   executablePath: string;
   stateDirectory: string;
-  partitionProxies: boolean;
   secret?: string;
   listen?: { host: string; port: number };
   turn?: import("./turn.ts").TurnEndpoint;
@@ -42,7 +41,6 @@ export const startBrowserHost = async (options: Options) => {
       localPeer: scope.mode === "local",
       publicViewer: scope.mode === "local" && !options.listen,
       ...(options.turn ? { turn: options.turn } : {}),
-      partitionProxies: options.partitionProxies,
       tabMs: 120000,
       ...(options.watcherTarget ? { watcherTarget: options.watcherTarget } : {}),
     };

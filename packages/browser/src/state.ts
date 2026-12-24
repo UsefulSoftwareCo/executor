@@ -331,7 +331,7 @@ export const snapshots = (
     async settled() {
       await Promise.allSettled(operations.keys());
     },
-    async save(id: string, state: State, interim = false) {
+    async save(id: string, state: State) {
       return run(id, async () => {
         if (state.nativeFiles.length > maxFiles) throw new SnapshotError("Too many storage files");
         const bytes = encrypt(id, await encodeState(state));
@@ -348,7 +348,7 @@ export const snapshots = (
         await replace(remote ? pending(id) : join(root, id), id, record);
         if (remote) {
           await flush(id, record);
-          if (!interim) versions.delete(id);
+          versions.delete(id);
         }
       });
     },

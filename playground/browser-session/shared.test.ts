@@ -1,132 +1,22 @@
 import { packets, viewType } from "../../packages/ui/src/implementation/dashboard/browser-view.ts";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
-import { connect } from "node:net";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { vi } from "vitest";
-import { declaredGrant, profileGrant, publicSignIn } from "../../packages/browser/src/policy.ts";
-import { startProxy } from "../../packages/browser/src/proxy.ts";
+import { declaredGrant, profileGrant } from "../../packages/browser/src/policy.ts";
 import { createRuntime } from "../../packages/browser/src/runtime.ts";
 import { browserEndpoint } from "../../packages/browser/src/server.ts";
 import { sessions } from "../../packages/browser/src/sessions.ts";
 import { snapshots } from "../../packages/browser/src/state.ts";
 
-const patched = process.env.BROWSER_PARTITION_PROXIES === "1";
-
-// external: Published Browse builds lack Storage.checkpointExecutorBucket. IndexedDB checkpoints need the patched build.
-vi.mock("../../packages/browser/src/checkpoint.ts", async (load) => {
-  const actual = await load<typeof import("../../packages/browser/src/checkpoint.ts")>();
-  if (process.env.BROWSER_PARTITION_PROXIES === "1") return actual;
-  const emptyBucket = { checkpointId: randomUUID(), identifier: "", populated: false };
-  const checkpoint: typeof actual.checkpoint = (driver, member) =>
-    actual.checkpoint(
-      {
-        ...driver,
-        page: async (contextId) => {
-          const page = await driver.page(contextId);
-          vi.spyOn(page.context(), "newCDPSession").mockResolvedValueOnce({
-            send: async () => emptyBucket,
-          } as never);
-          return page;
-        },
-      },
-      member,
-    );
-  return { ...actual, checkpoint };
-});
-
-const dial = async (port: number, host: string) => {
-  const socket = connect(port, "127.0.0.1");
-  socket.on("error", () => socket.destroy());
-  socket.write("CONNECT " + host + ":443 HTTP/1.1\r\nHost: " + host + ":443\r\n\r\n");
-  const head = await new Promise<Buffer | undefined>((resolve) => {
-    socket.once("data", resolve);
-    socket.once("close", () => resolve(undefined));
-  });
-  return { socket, head };
-};
-
-// external: Published Browse builds ignore --executor-partition-proxies. This stand-in offers each request to every partition's proxy, so it proves routing and access but not isolation between partitions.
-const standIn = async (root: string, browser: string) => {
-  const table = join(root, "partitions");
-  const router = createServer();
-  router.on("connect", async (request, socket) => {
-    socket.on("error", () => socket.destroy());
-    const host = String(request.url).replace(/:443$/u, "");
-    for (const entry of (await readFile(table, "utf8")).split(",")) {
-      const { socket: upstream, head } = await dial(Number(entry.split(":")[1]), host);
-      if (!head) continue;
-      upstream.once("close", () => socket.destroy());
-      socket.once("close", () => upstream.destroy());
-      socket.write(head);
-      upstream.pipe(socket).pipe(upstream);
-      return;
-    }
-    socket.destroy();
-  });
-  router.listen(0, "127.0.0.1");
-  await once(router, "listening");
-  const address = router.address();
-  if (!address || typeof address === "string") throw new Error("Missing router");
-  const executablePath = join(root, "browse");
-  await writeFile(
-    executablePath,
-    `#!/bin/bash
-args=()
-for arg; do
-  case "$arg" in
-    --executor-partition-proxies=*) printf %s "\${arg#*=}" > '${table}' ;;
-    --proxy-server=*) args+=("--proxy-server=http://127.0.0.1:${address.port}") ;;
-    *) args+=("$arg") ;;
-  esac
-done
-exec '${browser}' "\${args[@]}"
-`,
-  );
-  await chmod(executablePath, 0o700);
-  return {
-    executablePath,
-    close: () => {
-      router.close();
-      router.closeAllConnections();
-    },
-  };
-};
-
-it.live("closes open connections when a profile loses access to a site", () =>
-  Effect.promise(async () => {
-    const proxy = await startProxy([]);
-    try {
-      expect((await dial(proxy.port, "example.org")).head).toBeUndefined();
-      proxy.allow(publicSignIn);
-      const kept = await dial(proxy.port, "example.com");
-      const cut = await dial(proxy.port, "example.org");
-      expect(kept.head?.toString()).toContain("200");
-      expect(cut.head?.toString()).toContain("200");
-      const closed = once(cut.socket, "close");
-      proxy.allow(["https://example.com"]);
-      await closed;
-      expect(kept.socket.destroyed).toBe(false);
-      expect((await dial(proxy.port, "example.org")).head).toBeUndefined();
-      kept.socket.destroy();
-    } finally {
-      proxy.close();
-    }
-  }),
-);
-
 const exerciseSharedViewer = async () => {
   const browser = process.env.EXECUTOR_BROWSE_BIN;
   if (!browser) throw new Error("Set EXECUTOR_BROWSE_BIN");
   const profileRoot = await mkdtemp(join(tmpdir(), "executor-shared-"));
-  const routed = patched
-    ? { executablePath: browser, close: () => {} }
-    : await standIn(profileRoot, browser);
   const tenant = {
     organization: "local",
     snapshotKey: randomBytes(32).toString("hex"),
@@ -140,12 +30,11 @@ const exerciseSharedViewer = async () => {
   const signing = grant("https://example.net/", "acc_signing");
   const options = {
     organization: tenant.organization,
-    executablePath: routed.executablePath,
+    executablePath: browser,
     profileRoot,
     maxContexts: 2,
     tabMs: 60000,
     publicViewer: true,
-    partitionProxies: true,
   };
   const runtime = createRuntime(options);
   const pages = vi.spyOn(runtime, "page");
@@ -201,7 +90,8 @@ const exerciseSharedViewer = async () => {
     const { session, publicSignIn: signIn } = await (await post("open")).json();
     expect(signIn).toBe(true);
     const viewer = await page(1);
-    expect(viewer.context()).toBe((await page(0)).context());
+    // external: Until Browse can hide itself, a Mac needs a separate window that some sites require for sign-in.
+    expect(viewer.context() === (await page(0)).context()).toBe(process.platform !== "darwin");
 
     const stream = await post("stream", { session, rtc: false, pixelRatio: 1, codecs: ["vp8"] });
     expect(stream.headers.get("content-type")).toBe(viewType);
@@ -235,10 +125,9 @@ const exerciseSharedViewer = async () => {
     server.close();
     server.closeAllConnections();
     await pool.close();
-    routed.close();
     await rm(profileRoot, { recursive: true, force: true });
   }
 };
-it.effect("lets a person sign in through other sites in a browser that a tool started", () =>
+it.effect("lets a person sign in through other sites while a tool works in another account", () =>
   Effect.promise(exerciseSharedViewer),
 );

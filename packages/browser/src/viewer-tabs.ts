@@ -11,7 +11,8 @@ import {
   type ViewerTab,
 } from "./live-profiles.ts";
 import { allowed, publicSignIn, type Grant, type OriginPolicy } from "./policy.ts";
-import { viewerExtension, type createRuntime } from "./runtime.ts";
+import { viewerExtension } from "./browse.ts";
+import type { createRuntime } from "./runtime.ts";
 import { liveStream } from "./stream.ts";
 import { ProfileBusy } from "./turns.ts";
 

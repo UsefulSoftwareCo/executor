@@ -160,8 +160,6 @@ export const liveProfiles = (
     async finish(key: string, tab: ToolTab | ViewerTab) {
       try {
         await bounded(detach(tab), 2000);
-        await runtime.storage(key);
-        await bounded(tab.page.close(), 2000);
         active.delete(key);
         const session = await runtime.release(key, true);
         if (!session) throw new Error("Unconfirmed browser release");
@@ -198,8 +196,6 @@ export const liveProfiles = (
         key,
         grant.origins,
         store,
-        grant.watchers === true || options.publicViewer === true,
-        viewer,
         viewer && options.publicViewer ? publicSignIn : undefined,
       );
       if (revoked(key)) {

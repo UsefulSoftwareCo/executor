@@ -25,11 +25,9 @@ export const publicAddresses = async (
 };
 
 export const startProxy = async (origins: OriginPolicy) => {
-  let allowed = origins;
   let challenge: string | undefined;
   let confirmed = false;
   const connections = new Set<Duplex>();
-  const tunnels = new Map<Duplex, string>();
   const server = createServer({ headersTimeout: 5000 }, (_request, response) => {
     response.writeHead(403, { connection: "close" }).end();
   });
@@ -50,10 +48,8 @@ export const startProxy = async (origins: OriginPolicy) => {
       socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
       return;
     }
-    if (!host || !allowsDestination(allowed, "https://" + host)) return socket.destroy();
-    tunnels.set(socket, "https://" + host);
-    socket.once("close", () => tunnels.delete(socket));
-    void publicAddresses(host, allowed === publicSignIn ? false : undefined)
+    if (!host || !allowsDestination(origins, "https://" + host)) return socket.destroy();
+    void publicAddresses(host, origins === publicSignIn ? false : undefined)
       .then(({ addresses }) => {
         if (socket.destroyed) return;
         const peer = connect({
@@ -81,34 +77,18 @@ export const startProxy = async (origins: OriginPolicy) => {
   if (!address || typeof address === "string") throw new Error("No browser proxy address");
   return {
     server: "http://127.0.0.1:" + address.port,
-    port: address.port,
-    allow(policy: OriginPolicy) {
-      allowed = policy;
-      for (const [socket, origin] of tunnels)
-        if (!allowsDestination(policy, origin)) socket.destroy();
-    },
+    // external: Chromium ignores a setting it cannot read, so each profile has to prove that it uses its proxy.
     async verify(page: Page) {
-      if (challenge || confirmed) throw new Error("Proxy already assigned");
+      if (challenge) throw new Error("Proxy already checked");
       challenge = randomUUID() + ".test";
-      try {
-        if (!/^about:blank(?:#.*)?$/u.test(page.url()))
-          throw new Error("Expected a fresh partition");
-        const probe = "https://" + randomUUID() + ".test/";
-        await page.route(probe, (route) =>
-          route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Probe</title>" }),
-        );
-        await page.goto(probe, { timeout: 5000 });
-        await page.evaluate(async (host) => {
-          await fetch("https://" + host + "/", {
-            credentials: "omit",
-            redirect: "error",
-            signal: AbortSignal.timeout(3000),
-          }).catch(() => undefined);
-        }, challenge);
-        if (!confirmed) throw new Error("Partition proxy verification failed");
-      } finally {
-        challenge = undefined;
-      }
+      await page.evaluate(async (host) => {
+        await fetch("https://" + host + "/", {
+          mode: "no-cors",
+          credentials: "omit",
+          signal: AbortSignal.timeout(3000),
+        }).catch(() => undefined);
+      }, challenge);
+      if (!confirmed) throw new Error("Browser proxy verification failed");
     },
     close: () => {
       server.close();
