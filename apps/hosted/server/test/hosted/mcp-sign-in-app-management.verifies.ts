@@ -21,8 +21,9 @@ export default {
         "http self-host POST /api/organizations/:organization/apps/:app/deploy",
       ],
     },
-    "document-names-the-sign-ins": {
-      title: "the API document names the MCP sign-in on exactly the operations that accept it",
+    "document-names-installed-sign-ins": {
+      title:
+        "the API document names only the sign-ins that installed copies of the built-in Executor app know",
       verifies: ["http cloud GET /openapi.json", "http self-host GET /openapi.json"],
     },
   },

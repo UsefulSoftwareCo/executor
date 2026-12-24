@@ -140,6 +140,7 @@ export const makeSkills = (
                 {
                   ...(read.refreshStale === undefined ? {} : { refreshStale: read.refreshStale }),
                   shareDecoded: true,
+                  shareLoads: true,
                   retain: (value) => Schema.is(Reusable)(value),
                   revalidate: (value) => known === undefined && Schema.is(Published)(value),
                   current: (value) =>

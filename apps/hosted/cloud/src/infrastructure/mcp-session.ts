@@ -47,6 +47,7 @@ import { isolateTelemetryFlushes } from "@executor-js/telemetry/isolate";
 import { makeAnswer } from "../implementation/mcp-session-timing.ts";
 import { makeMcpFirstUse } from "../implementation/mcp-first-use.ts";
 import { labelRestart } from "../implementation/mcp-forward.ts";
+import { keepAliveUnlessGatewayDoes } from "../implementation/mcp-keep-alive.ts";
 import { isListing, makeListingQueue } from "../implementation/mcp-listing-queue.ts";
 import { mcpOpenStreams } from "../implementation/mcp-request-method.ts";
 import {
@@ -158,7 +159,7 @@ export const makeMcpSession = Effect.fn(function* ({
     const handler = yield* makeHostedMcp(
       mcpAppsHost,
       undefined,
-      { ...defaultMcpLimits, results: sessionResults },
+      { ...defaultMcpLimits, results: sessionResults, keepsAlive: false },
       mcpSessionStore(state.storage),
       mcpInteractionStore(state.storage.kv, () => clock.currentTimeMillisUnsafe()),
     ).pipe(Effect.provide(HttpServer.layerServices));
@@ -310,6 +311,7 @@ export const makeMcpSession = Effect.fn(function* ({
               : http,
         ),
       ).pipe(
+        keepAliveUnlessGatewayDoes,
         Effect.flatMap(observeMcpStream("session")),
         Effect.tap(() => hold.pipe(Effect.ignore)),
         Effect.tap((response) =>

@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/keep-alive.ts b/packages/mcp/src/implementation/keep-alive.ts
+index 2efce55617..bac435017c 100644
+--- a/packages/mcp/src/implementation/keep-alive.ts
++++ b/packages/mcp/src/implementation/keep-alive.ts
+@@ -28,7 +28,7 @@ export const withKeepAlive = (response: HttpServerResponse.HttpServerResponse) =
+             ending = [...ending, ...part.subarray(-3)].slice(-3);
+             return Stream.succeed(part);
+           }
+-          return endsMessage(ending) ? Stream.succeed(comment) : Stream.empty;
++          return ending.length > 0 ? Stream.succeed(comment) : Stream.empty;
+         }),
+       ),
+       body.contentType,

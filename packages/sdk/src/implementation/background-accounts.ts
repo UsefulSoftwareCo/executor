@@ -10,7 +10,7 @@ import {
 } from "../contracts/shared.ts";
 import { storedApp, storedVersion } from "./stored-apps.ts";
 import { query, type Query } from "./database.ts";
-import { plainAccount } from "./linked-accounts.ts";
+import { fittingAccounts, plainAccount } from "./linked-accounts.ts";
 
 const LinkedAccount = Schema.Struct({ id: AccountId, provider: ProviderId });
 
@@ -57,15 +57,17 @@ export const backgroundAccounts = (
     const appRequirements = required("app");
     if (appRequirements.length > 0) {
       const links = lifecycle === undefined ? [] : yield* lifecycle.appLinks({ app: app.id });
-      const existing = new Set(
-        (yield* readAccounts(db, [...new Set(links.map(({ account }) => account))])).map(
-          (account) => account.id,
-        ),
-      );
+      const accounts = yield* readAccounts(db, [...new Set(links.map(({ account }) => account))]);
+      const existing = new Map(accounts.map((account) => [account.id, account]));
       for (const [slot, requirement] of appRequirements) {
-        const linked = links
-          .filter((link) => link.requirement === slot && existing.has(link.account))
-          .map((link) => link.account);
+        const linked = fittingAccounts(
+          requirement,
+          links.flatMap((link) => {
+            const account = link.requirement === slot ? existing.get(link.account) : undefined;
+            return account === undefined ? [] : [account];
+          }),
+          input.source,
+        ).map((account) => account.id);
         if (requirement.cardinality === "many") {
           resolved.app[slot] = linked;
           continue;
@@ -103,10 +105,14 @@ export const backgroundAccounts = (
     const accounts = yield* readAccounts(db, [...new Set(links.map((link) => link.account))]);
     const found = new Map(accounts.map((account) => [account.id, account]));
     for (const [slot, requirement] of userRequirements) {
-      const candidates = links.flatMap((link) => {
-        const account = link.requirement === slot ? found.get(link.account) : undefined;
-        return account === undefined ? [] : [account.id];
-      });
+      const candidates = fittingAccounts(
+        requirement,
+        links.flatMap((link) => {
+          const account = link.requirement === slot ? found.get(link.account) : undefined;
+          return account === undefined ? [] : [account];
+        }),
+        input.source,
+      ).map((account) => account.id);
       if (requirement.cardinality === "many") {
         resolved.user[slot] = candidates;
         continue;

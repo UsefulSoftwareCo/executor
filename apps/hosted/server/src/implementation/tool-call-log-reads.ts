@@ -13,6 +13,7 @@ import {
   ToolCallStatus,
   toolCallCountLimit,
   toolCallPage,
+  toolCallWalk,
   type ToolCall,
   type ToolCallQuery,
   type ToolCallRange,
@@ -33,6 +34,7 @@ import {
   memberChoices,
   ownChoices,
 } from "./tool-call-log-choices.ts";
+import { findCalls } from "./tool-call-log-walk.ts";
 import { toolCallRetentionDays } from "./tool-call-log.ts";
 
 const rangeMillis: Record<ToolCallRange, number> = {
@@ -42,7 +44,7 @@ const rangeMillis: Record<ToolCallRange, number> = {
 };
 const retentionMillis = toolCallRetentionDays * 24 * 60 * 60_000;
 
-const readTimeout = "5s";
+const readTimeout = `${toolCallWalk.statementMs}ms`;
 const countTimeout = "1s";
 
 const viewer = Effect.gen(function* () {
@@ -107,7 +109,7 @@ const CursorParts = Schema.Struct({
   startedAt: Schema.String.check(
     Schema.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/u),
   ),
-  id: ToolCallId,
+  id: Schema.Union([ToolCallId, Schema.Literal("")]),
 });
 const cursorOf = (startedAt: string, id: string) => Cursor.make(`${startedAt}~${id}`);
 const readCursor = (cursor: Cursor) => {
@@ -298,8 +300,8 @@ const listCalls = (query: ToolCallQuery) =>
                 : { ilikePattern: pattern, viewer: access.user, nameableAppsJson: named },
           };
     const matching = callMatching(sql, { scope, now: nowText, match });
-    const listed = callMatching(sql, { scope, now: nowText, match, after: cursor });
     const read = Effect.gen(function* () {
+      const found = yield* findCalls(sql, { scope, now: nowText, match, after: cursor, limit });
       const rows = yield* sql`select c.id,
           (extract(epoch from c.started_at) * 1000)::float8 as started_ms,
           to_char(c.started_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as started_text,
@@ -332,11 +334,9 @@ const listCalls = (query: ToolCallQuery) =>
         left join member um on um."organizationId" = c.organization_id and um."userId" = c.user_id
         left join "user" d on d.id = c.decided_by
         left join member dm on dm."organizationId" = c.organization_id and dm."userId" = c.decided_by
-        where ${listed}
-        order by c.started_at desc, c.id desc
-        limit ${limit + 1}`;
-      const decoded = yield* Schema.decodeUnknownEffect(Schema.Array(CallRow))(rows);
-      const page = decoded.slice(0, limit);
+        where ${callScope(sql, scope)} and ${found.ids.length === 0 ? sql`false` : sql.in("c.id", found.ids)}
+        order by c.started_at desc, c.id desc`;
+      const page = yield* Schema.decodeUnknownEffect(Schema.Array(CallRow))(rows);
       const runIds = [...new Set(page.flatMap((row) => (row.run_id === null ? [] : [row.run_id])))];
       const runs =
         runIds.length === 0
@@ -351,13 +351,14 @@ const listCalls = (query: ToolCallQuery) =>
               ),
             );
       const counted =
-        cursor === undefined && decoded.length <= limit
+        cursor === undefined && found.next === undefined
           ? { total: page.length, totalCapped: false }
-          : yield* countCalls(sql, matching, page.length);
-      return { decoded, page, runs, counted };
+          : found.walked
+            ? { total: page.length, totalCapped: true }
+            : yield* countCalls(sql, matching, page.length);
+      return { found, page, runs, counted };
     });
-    const { decoded, page, runs, counted } = yield* bounded(read);
-    const last = page.at(-1);
+    const { found, page, runs, counted } = yield* bounded(read);
     const usable = yield* usableApps(page.map((row) => row.app_id));
     const told = namedFor(access.member, usable);
     const runCalls = new Map(runs.map((run) => [run.id, run.calls]));
@@ -366,9 +367,8 @@ const listCalls = (query: ToolCallQuery) =>
         ...toCall(row, told),
         run: row.run_id === null ? null : { id: row.run_id, calls: runCalls.get(row.run_id) ?? 1 },
       })),
-      ...(decoded.length > limit && last !== undefined
-        ? { next: cursorOf(last.started_text, last.id) }
-        : {}),
+      ...(found.next === undefined ? {} : { next: cursorOf(found.next.startedAt, found.next.id) }),
+      ...(found.searchedTo === undefined ? {} : { searchedTo: new Date(found.searchedTo) }),
       ...counted,
       apps: usable,
     };

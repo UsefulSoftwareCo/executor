@@ -448,7 +448,10 @@ export interface ResultLimits {
     readonly restMillisPerMegabyte: number;
   };
 }
-export type McpLimits = typeof McpLimits.Type & { readonly results?: ResultLimits };
+export type McpLimits = typeof McpLimits.Type & {
+  readonly results?: ResultLimits;
+  readonly keepsAlive?: boolean;
+};
 export const defaultMcpLimits: McpLimits = {
   timeoutMs: 5 * 60_000,
   maxToolCalls: 100,

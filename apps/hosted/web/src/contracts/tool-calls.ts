@@ -9,20 +9,30 @@ import {
 } from "@executor-js/ui/contracts/tool-calls";
 import type { OrganizationReference } from "@executor-js/hosted-server/organization";
 import type { ToolCallQuery, ToolCallRange } from "@executor-js/sdk/tool-call-log";
-import { Data } from "effect";
+import { Data, identity } from "effect";
 import { Atom } from "effect/reactivity";
 import { HostedClient } from "./api.ts";
 import { protectedQuery } from "./protected-query.ts";
 
 export class ToolCallPageKey extends Data.Class<
-  { readonly organization: OrganizationReference } & ToolCallPageQuery
+  {
+    readonly organization: OrganizationReference;
+    readonly once: boolean;
+  } & ToolCallPageQuery
 > {}
 
 export const toolCallPageKey = (
   organization: OrganizationReference,
   search: ToolCallSearch,
   page: ToolCallPageRequest = {},
-) => new ToolCallPageKey({ organization, ...toolCallPageQuery(search, page) });
+) =>
+  new ToolCallPageKey({
+    organization,
+    once: page.once === true,
+    ...toolCallPageQuery(search, page),
+  });
+
+const endsWhenLeft = Atom.setIdleTTL(0);
 
 export const toolCallPageAtom = Atom.family((key: ToolCallPageKey) => {
   const query: ToolCallQuery = {
@@ -38,11 +48,12 @@ export const toolCallPageAtom = Atom.family((key: ToolCallPageKey) => {
     cursor: key.cursor,
     limit: key.limit,
   };
+  const whenLeft = key.once ? endsWhenLeft : identity;
   return HostedClient.query(
     "toolCalls",
     "list",
     hydrated({ params: { organization: key.organization }, query }),
-  ).pipe(revalidated, settles, protectedQuery);
+  ).pipe(key.once ? endsWhenLeft : revalidated, settles, whenLeft, protectedQuery, whenLeft);
 });
 
 export class ToolCallFiltersKey extends Data.Class<{

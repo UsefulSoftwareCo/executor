@@ -65,6 +65,7 @@
     "@executor-js/mcp": "workspace:*",
     "@sentry/cli": "3.8.0",
     "@types/pg": "8.15.6",
+    "apps-beta-69": "npm:apps@0.0.1-beta.69",
     "esbuild": "0.28.2",
     "mdast-util-from-markdown": "2.0.3",
     "mdast-util-gfm": "3.1.0",

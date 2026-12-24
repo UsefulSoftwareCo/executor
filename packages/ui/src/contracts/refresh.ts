@@ -13,13 +13,13 @@ const pageFocus = Atom.readable((get) => {
 });
 
 const retention: Duration.Input = "5 minutes";
-const freshness: Duration.Input = "30 seconds";
+export const freshForMs = 30_000;
 
 export const revalidated = <A extends Atom.Atom<AsyncResult.AsyncResult<unknown, unknown>>>(
   self: A,
 ) =>
   Atom.swr(Atom.setIdleTTL(self, retention), {
-    staleTime: freshness,
+    staleTime: freshForMs,
     revalidateOnMount: true,
     revalidateOnFocus: "always",
     focusSignal: pageFocus,

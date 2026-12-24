@@ -1,5 +1,5 @@
-import { Cause, Clock, Effect, Exit, Option, Schema, Semaphore } from "effect";
-import { McpSchema, type McpServer } from "effect/ai";
+import { Cause, Clock, Effect, Exit, Option, Predicate, Schema, Semaphore } from "effect";
+import { McpSchema, McpServer } from "effect/ai";
 import {
   AccountRequired,
   AppSkillName,
@@ -58,7 +58,7 @@ const leftOut = (error: Error) =>
 
 interface ListingLoad {
   readonly until: number;
-  readonly listed: Handoff<ReadonlyArray<McpServer.SkillOptions>>;
+  readonly listed: Handoff<ReadonlyArray<McpServer.CheckedSkill>>;
 }
 
 export const skillCatalog = <E extends Error>(
@@ -95,7 +95,10 @@ export const skillCatalog = <E extends Error>(
       const load = turns
         .withPermits(1)(
           bundle(app, { refreshStale: false }).pipe(
-            Effect.map(({ skills }) => skills.map((skill) => toOptions(app, skill))),
+            Effect.flatMap(({ skills }) =>
+              Effect.forEach(skills, (skill) => McpServer.checkSkill(toOptions(app, skill))),
+            ),
+            Effect.map((checked) => checked.filter(Predicate.isNotUndefined)),
           ),
         )
         .pipe(

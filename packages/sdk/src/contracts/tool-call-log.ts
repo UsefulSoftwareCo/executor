@@ -120,6 +120,9 @@ export type ToolCall = typeof ToolCall.Type;
 export const ToolCallPage = Schema.Struct({
   items: Schema.Array(ToolCall),
   next: Schema.optional(Cursor),
+  /** Set when the read stopped before the end of the range: only calls since then were checked. */
+  searchedTo: Schema.optional(Schema.Date),
+  /** How many calls match; at least this many when totalCapped. */
   total: Schema.Int,
   totalCapped: Schema.Boolean,
   apps: Schema.Array(App),

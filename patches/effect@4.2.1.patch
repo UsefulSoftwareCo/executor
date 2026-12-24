@@ -373,7 +373,7 @@ index 6412d24e8e2d99742e1fb577bf1ec80e21eabff9..1c5ce7c80b0d3fc907f7e44e290afef8
  //# sourceMappingURL=McpSchema.js.map
 \ No newline at end of file
 diff --git a/dist/ai/McpServer.d.ts b/dist/ai/McpServer.d.ts
-index 9c393a28c077cb189a554c9217f53164c285a239..c5ac51251995e05ecc7a62a88b29d60c4a2eda18 100644
+index 9c393a28c077cb189a554c9217f53164c285a239..81cc6f39ee0ce3be67e5557efc068f09a33f968f 100644
 --- a/dist/ai/McpServer.d.ts
 +++ b/dist/ai/McpServer.d.ts
 @@ -130,7 +130,9 @@ export type MiddlewareMethod = "tools/call" | "resources/read" | "prompts/get" |
@@ -579,8 +579,16 @@ index 9c393a28c077cb189a554c9217f53164c285a239..c5ac51251995e05ecc7a62a88b29d60c
      readonly description?: string | undefined;
      readonly websiteUrl?: string | undefined;
      readonly icons?: ReadonlyArray<McpSchema.Icon> | undefined;
-@@ -861,9 +927,26 @@ export declare const layerHttp: <const Protocols extends Arr.NonEmptyReadonlyArr
+@@ -859,11 +925,34 @@ export declare const layerHttp: <const Protocols extends Arr.NonEmptyReadonlyArr
+     readonly extensions?: ServerExtensions | undefined;
+     readonly cacheHints?: CacheHints | undefined;
      readonly allowedOrigins?: ReadonlyArray<string> | undefined;
++    /**
++     * How often an open subscription carries a comment, `"15 seconds"` by default. A host that keeps
++     * its connections alive itself can make it rare. It cannot be turned off: the timer between two
++     * comments is what tells workerd that an idle subscription is not a hung request.
++     */
++    readonly subscriptionCommentEvery?: Duration.Input | undefined;
      readonly allowSessionTermination?: boolean | undefined;
      readonly maxSessions?: number | "unbounded" | undefined;
 +    /**
@@ -607,7 +615,7 @@ index 9c393a28c077cb189a554c9217f53164c285a239..c5ac51251995e05ecc7a62a88b29d60c
  /**
   * Registers a request-scoped Streamable HTTP MCP endpoint at `options.path`.
   *
-@@ -894,7 +977,9 @@ export declare const layerHttp: <const Protocols extends Arr.NonEmptyReadonlyArr
+@@ -894,7 +983,9 @@ export declare const layerHttp: <const Protocols extends Arr.NonEmptyReadonlyArr
   *
   * Registrations passed as `registrations` are built once, before the routes
   * are added, and shared by every POST. Remaining `McpRequest` markers become
@@ -618,7 +626,7 @@ index 9c393a28c077cb189a554c9217f53164c285a239..c5ac51251995e05ecc7a62a88b29d60c
   *
   * @see {@link layerHttp} for the long-lived HTTP transport and HTTP admission policy
   *
-@@ -902,10 +987,11 @@ export declare const layerHttp: <const Protocols extends Arr.NonEmptyReadonlyArr
+@@ -902,10 +993,11 @@ export declare const layerHttp: <const Protocols extends Arr.NonEmptyReadonlyArr
   * @category layers
   * @since 4.0.0
   */
@@ -631,7 +639,7 @@ index 9c393a28c077cb189a554c9217f53164c285a239..c5ac51251995e05ecc7a62a88b29d60c
      readonly description?: string | undefined;
      readonly websiteUrl?: string | undefined;
      readonly icons?: ReadonlyArray<McpSchema.Icon> | undefined;
-@@ -915,7 +1001,26 @@ export declare const layerHttpRequestScoped: <const Protocols extends Arr.NonEmp
+@@ -915,7 +1007,26 @@ export declare const layerHttpRequestScoped: <const Protocols extends Arr.NonEmp
      readonly cacheHints?: CacheHints | undefined;
      readonly allowedOrigins?: ReadonlyArray<string> | undefined;
      readonly registrations?: Layer.Layer<RA, RE, RR> | undefined;
@@ -659,7 +667,7 @@ index 9c393a28c077cb189a554c9217f53164c285a239..c5ac51251995e05ecc7a62a88b29d60c
  /**
   * The requirements of a toolkit registration.
   *
-@@ -933,11 +1038,22 @@ export declare const layerHttpRequestScoped: <const Protocols extends Arr.NonEmp
+@@ -933,11 +1044,22 @@ export declare const layerHttpRequestScoped: <const Protocols extends Arr.NonEmp
   */
  export type ToolkitRequirements<Tools extends Record<string, Tool.Any>> = 0 extends (1 & Tool.Requirements<Tools[keyof Tools]>) ? any : Tool.HandlersFor<Tools> | RegistrationRequirements<Tool.SchemaServices<Tools[keyof Tools]>, Tool.Requirements<Tools[keyof Tools]>>;
  type RegistrationRequirements<SchemaServices, RequestServices> = McpServer | Exclude<SchemaServices, RequestServices | McpRequestContext> | McpRequest.From<"Requires", Exclude<RequestServices, McpRequestContext>>;
@@ -683,7 +691,7 @@ index 9c393a28c077cb189a554c9217f53164c285a239..c5ac51251995e05ecc7a62a88b29d60c
  /**
   * Registers a `Toolkit` with the `McpServer`.
   *
-@@ -963,6 +1079,15 @@ type ToolkitOptions<Tools extends Record<string, Tool.Any>, Names extends keyof
+@@ -963,6 +1085,15 @@ type ToolkitOptions<Tools extends Record<string, Tool.Any>, Names extends keyof
   * omit `structuredContent`. Failures bypass both. Use only block types
   * supported by the negotiated protocol revision in a `content` mapper.
   *
@@ -699,7 +707,7 @@ index 9c393a28c077cb189a554c9217f53164c285a239..c5ac51251995e05ecc7a62a88b29d60c
   * **Example** (Registering an image tool)
   *
   * ```ts
-@@ -981,7 +1106,7 @@ type ToolkitOptions<Tools extends Record<string, Tool.Any>, Names extends keyof
+@@ -981,7 +1112,7 @@ type ToolkitOptions<Tools extends Record<string, Tool.Any>, Names extends keyof
   * @category handlers
   * @since 4.0.0
   */
@@ -708,7 +716,7 @@ index 9c393a28c077cb189a554c9217f53164c285a239..c5ac51251995e05ecc7a62a88b29d60c
  /**
   * Creates a layer that registers a `Toolkit` with the `McpServer`.
   *
-@@ -1007,6 +1132,15 @@ export declare const registerToolkit: <Tools extends Record<string, Tool.Any>, N
+@@ -1007,6 +1138,15 @@ export declare const registerToolkit: <Tools extends Record<string, Tool.Any>, N
   * omit `structuredContent`. Failures bypass both. Use only block types
   * supported by the negotiated protocol revision in a `content` mapper.
   *
@@ -724,7 +732,7 @@ index 9c393a28c077cb189a554c9217f53164c285a239..c5ac51251995e05ecc7a62a88b29d60c
   * **Example** (Providing an image tool as a layer)
   *
   * ```ts
-@@ -1025,7 +1159,7 @@ export declare const registerToolkit: <Tools extends Record<string, Tool.Any>, N
+@@ -1025,7 +1165,7 @@ export declare const registerToolkit: <Tools extends Record<string, Tool.Any>, N
   * @category layers
   * @since 4.0.0
   */
@@ -733,7 +741,7 @@ index 9c393a28c077cb189a554c9217f53164c285a239..c5ac51251995e05ecc7a62a88b29d60c
  /**
   * Request-level requirements of a tool source: services read by `list` and
   * `call`, other than `McpRequestContext`, become `McpRequest` markers.
-@@ -1057,6 +1191,73 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
+@@ -1057,6 +1197,73 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
      readonly call: (name: string, payload: Readonly<Record<string, unknown>>) => Effect.Effect<CallToolResult | McpSchema.InputRequired, InternalError | InvalidParams | Cause.NoSuchElementError, RCall>;
      readonly owns?: ((name: string) => boolean) | undefined;
  }
@@ -807,7 +815,7 @@ index 9c393a28c077cb189a554c9217f53164c285a239..c5ac51251995e05ecc7a62a88b29d60c
  /**
   * Registers a per-request tool source with the `McpServer`.
   *
-@@ -1066,9 +1267,12 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
+@@ -1066,9 +1273,12 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
   * hidden). Each listed tool appears only from the first source whose `owns`
   * accepts its name, matching `tools/call` routing without a prior list.
   *
@@ -823,7 +831,7 @@ index 9c393a28c077cb189a554c9217f53164c285a239..c5ac51251995e05ecc7a62a88b29d60c
   * at call time, argument and `2026-07-28` parameter-header validation are
   * skipped; the source validates its own inputs.
   *
-@@ -1078,7 +1282,7 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
+@@ -1078,7 +1288,7 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
   * @category handlers
   * @since 4.2.0
   */
@@ -832,7 +840,7 @@ index 9c393a28c077cb189a554c9217f53164c285a239..c5ac51251995e05ecc7a62a88b29d60c
  /**
   * Creates a layer that registers a per-request tool source with the
   * `McpServer`.
-@@ -1095,7 +1299,43 @@ export declare const registerToolSource: <RList = never, RCall = never>(options:
+@@ -1095,7 +1305,43 @@ export declare const registerToolSource: <RList = never, RCall = never>(options:
   * @category layers
   * @since 4.2.0
   */
@@ -877,10 +885,35 @@ index 9c393a28c077cb189a554c9217f53164c285a239..c5ac51251995e05ecc7a62a88b29d60c
  /**
   * Utility type that validates a completion-handler record against the allowed
   * parameter keys.
-@@ -1557,6 +1797,56 @@ export declare const skill: {
+@@ -1557,6 +1803,82 @@ export declare const skill: {
       */
      (options: SkillOptions): Layer.Layer<never, Cause.IllegalArgumentError, McpServer>;
  };
++/**
++ * A skill {@link checkSkill} checked, with its manifest and without its files.
++ *
++ * @stability unstable
++ * @category models
++ * @since 4.1.4
++ */
++export interface CheckedSkill {
++    readonly "~effect/ai/McpServer/CheckedSkill": unknown;
++}
++/**
++ * Checks a skill for {@link skillCatalog} as {@link skill} checks it and
++ * computes its manifest, or gives `undefined` with a warning when the skill
++ * breaks the extension's rules.
++ *
++ * **When to use**
++ *
++ * Use in a catalog's `list` as each group of skills is read. The result holds
++ * no file contents, so a listing need not hold every skill's files at once.
++ *
++ * @stability unstable
++ * @category constructors
++ * @since 4.1.4
++ */
++export declare const checkSkill: (options: SkillOptions) => Effect.Effect<CheckedSkill | undefined>;
 +/**
 + * Skills a server reads on each request, as the caller, for
 + * {@link skillCatalog}.
@@ -892,14 +925,15 @@ index 9c393a28c077cb189a554c9217f53164c285a239..c5ac51251995e05ecc7a62a88b29d60c
 + * the caller is served none there, without listing the others. `read` returns
 + * the file at `uri` of a skill the caller is served, or `undefined` when there
 + * is none; it should be the bytes `list` and `get` describe. A skill's
-+ * `annotations` are not used.
++ * `annotations` are not used. `list` may return skills {@link checkSkill} has
++ * already checked.
 + *
 + * @stability unstable
 + * @category models
 + * @since 4.1.4
 + */
 +export interface SkillCatalog<R = never> {
-+    readonly list: Effect.Effect<ReadonlyArray<SkillOptions>, never, R>;
++    readonly list: Effect.Effect<ReadonlyArray<SkillOptions | CheckedSkill>, never, R>;
 +    readonly get: (uri: string) => Effect.Effect<SkillOptions | undefined, never, R>;
 +    readonly read: (uri: string) => Effect.Effect<SkillFile | undefined, McpSchema.InternalError, R>;
 +}
@@ -935,7 +969,7 @@ index 9c393a28c077cb189a554c9217f53164c285a239..c5ac51251995e05ecc7a62a88b29d60c
   * Registers an MCP prompt from an Effect program.
   *
 diff --git a/dist/ai/McpServer.js b/dist/ai/McpServer.js
-index 01c89b8755c133fc8b14bd8ef15f387171511391..293d1e393b20fc21cf3f9aa930caff3241559076 100644
+index 01c89b8755c133fc8b14bd8ef15f387171511391..ca9ef23e2dc199716703db9f5fe2f42d46a1a42e 100644
 --- a/dist/ai/McpServer.js
 +++ b/dist/ai/McpServer.js
 @@ -181,8 +181,9 @@ const MiddlewareTypeId = "~effect/ai/McpServer/Middleware";
@@ -1246,7 +1280,7 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..293d1e393b20fc21cf3f9aa930caff32
    yield* addMcpHttpRoutes(options, httpEffect);
    return protocol;
  }));
-@@ -2036,9 +2058,13 @@ const addMcpHttpRoutes = /*#__PURE__*/Effect.fnUntraced(function* (options, http
+@@ -2036,15 +2058,19 @@ const addMcpHttpRoutes = /*#__PURE__*/Effect.fnUntraced(function* (options, http
        return notAcceptable;
      }
      return Effect.gen(function* () {
@@ -1262,6 +1296,31 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..293d1e393b20fc21cf3f9aa930caff32
          return admission.response;
        }
        const toResponse = response => {
+         // Completed responses may already contain notifications followed by the result.
+         const hasMultipleMessages = response.body._tag === "Uint8Array" && response.body.body.subarray(0, -1).includes(10);
+-        return admission.isSubscription || response.body._tag === "Stream" || hasMultipleMessages ? toServerSentEvents(response, admission.isSubscription) : response;
++        return admission.isSubscription || response.body._tag === "Stream" || hasMultipleMessages ? toServerSentEvents(response, admission.isSubscription, options.subscriptionCommentEvery) : response;
+       };
+       if (admission.acknowledge) {
+         return yield* Effect.catchCause(Effect.map(httpEffect, toResponse), () => Effect.succeed(HttpServerResponse.empty({
+@@ -2121,7 +2147,7 @@ function mcpJsonRpcSerialization(options) {
+     }
+   });
+ }
+-const toServerSentEvents = (response, keepAlive) => {
++const toServerSentEvents = (response, keepAlive, commentEvery = "15 seconds") => {
+   const encoder = new TextEncoder();
+   const decoder = new TextDecoder();
+   const frame = data => encoder.encode(decoder.decode(data).trimEnd().split("\n").map(message => `data: ${message}\n\n`).join(""));
+@@ -2138,7 +2164,7 @@ const toServerSentEvents = (response, keepAlive) => {
+       return HttpServerResponse.stream(events, options);
+     }
+     // Keep a native timer pending so workerd does not treat idle subscriptions as hung requests.
+-    const keepAliveComments = Stream.tick("15 seconds").pipe(Stream.drop(1), Stream.map(() => encoder.encode(": keepalive\n\n")));
++    const keepAliveComments = Stream.tick(commentEvery).pipe(Stream.drop(1), Stream.map(() => encoder.encode(": keepalive\n\n")));
+     return HttpServerResponse.stream(Stream.merge(events, keepAliveComments, {
+       haltStrategy: "left"
+     }), options);
 @@ -2191,6 +2217,21 @@ const toolResultContent = encoded => encoded === undefined ? [] : [{
    type: "text",
    text: JSON.stringify(encoded)
@@ -1422,10 +1481,40 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..293d1e393b20fc21cf3f9aa930caff32
  // Leave defects and interruption to makeInvoke; convert only expected failures.
  const handlerFailureToInternalError = cause => Cause.hasDies(cause) || Cause.hasInterrupts(cause) ? Effect.failCause(cause) : Effect.fail(new InternalError({
    message: Cause.prettyErrors(cause)[0].message
-@@ -2832,6 +2938,50 @@ const registerSkillFiles = /*#__PURE__*/Effect.fnUntraced(function* (options) {
+@@ -2832,6 +2938,73 @@ const registerSkillFiles = /*#__PURE__*/Effect.fnUntraced(function* (options) {
   * @since 4.1.1
   */
  export const skill = (skillOrOptions, registration) => Layer.effectDiscard(registerSkillFiles(toSkillOptions(skillOrOptions, registration)));
++/**
++ * Checks a skill for {@link skillCatalog} as {@link skill} checks it and
++ * computes its manifest, or gives `undefined` with a warning when the skill
++ * breaks the extension's rules.
++ *
++ * **When to use**
++ *
++ * Use in a catalog's `list` as each group of skills is read. The result holds
++ * no file contents, so a listing need not hold every skill's files at once.
++ *
++ * @stability unstable
++ * @category constructors
++ * @since 4.1.4
++ */
++export const checkSkill = options => McpSkills.makeStaticSkill({
++  uri: options.uri,
++  files: Object.entries(options.files).map(([path, file]) => toSkillSourceFile(path, file))
++}).pipe(Effect.provide(Digest.layerWebCrypto), Effect.map(({
++  directories,
++  entry
++}) => {
++  const checked = {
++    entry,
++    directory: uri => directories.get(uri)
++  };
++  return {
++    "~effect/ai/McpServer/CheckedSkill": checked
++  };
++}), Effect.catch(error => Effect.as(Effect.logWarning(`Left out an MCP skill: ${error.message}`), undefined)));
++const catalogSkillOf = skill => skill["~effect/ai/McpServer/CheckedSkill"];
 +/**
 + * Creates a layer that serves skills the server reads on each request, as the
 + * caller, under the MCP Skills extension (SEP-2640), beside the skills
@@ -1457,16 +1546,9 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..293d1e393b20fc21cf3f9aa930caff32
 +  const server = yield* McpServer;
 +  const services = prepareContext(yield* Effect.context()).services;
 +  const run = (effect, invocation) => provideInvocationContext(effect, invocation).pipe(Effect.provideContext(services));
-+  const check = options => McpSkills.makeStaticSkill({
-+    uri: options.uri,
-+    files: Object.entries(options.files).map(([path, file]) => toSkillSourceFile(path, file))
-+  }).pipe(Effect.provide(Digest.layerWebCrypto), Effect.map(skill => ({
-+    entry: skill.entry,
-+    directory: uri => skill.directories.get(uri)
-+  })), Effect.catch(error => Effect.as(Effect.logWarning(`Left out an MCP skill: ${error.message}`), undefined)));
 +  yield* serverState(server).core.skills.registerCatalog({
-+    list: invocation => run(catalog.list, invocation).pipe(Effect.flatMap(skills => Effect.forEach(skills, check)), Effect.map(Arr.filter(Predicate.isNotUndefined))),
-+    get: (uri, invocation) => run(catalog.get(uri), invocation).pipe(Effect.flatMap(skill => skill === undefined ? Effect.undefined : check(skill))),
++    list: invocation => run(catalog.list, invocation).pipe(Effect.flatMap(skills => Effect.forEach(skills, skill => "uri" in skill ? checkSkill(skill) : Effect.succeed(skill))), Effect.map(skills => skills.filter(Predicate.isNotUndefined).map(catalogSkillOf))),
++    get: (uri, invocation) => run(catalog.get(uri), invocation).pipe(Effect.flatMap(skill => skill === undefined ? Effect.undefined : checkSkill(skill)), Effect.map(checked => checked === undefined ? undefined : catalogSkillOf(checked))),
 +    read: (uri, invocation) => run(catalog.read(uri), invocation).pipe(Effect.map(file => file === undefined ? undefined : McpSkills.readResult(uri, toSkillSourceFile(uri, file))))
 +  });
 +}));
@@ -2777,7 +2859,7 @@ index 9db81ab9c1117cc4a0a3ef838b4c302c152bcce0..e461c82d18be616c3abff977deeadedc
 + */
 +export type UnsubscribeEventParams = typeof UnsubscribeEventParams.Type
 diff --git a/src/ai/McpServer.ts b/src/ai/McpServer.ts
-index 288428f15c6c76beecf52ea561d1bd366a4f87a6..d3af6297da74f984f2d3fbe89d00f36929d0029b 100644
+index 288428f15c6c76beecf52ea561d1bd366a4f87a6..eb1a00c7fb468b731fb8698905cb09f4f63f937e 100644
 --- a/src/ai/McpServer.ts
 +++ b/src/ai/McpServer.ts
 @@ -365,7 +365,9 @@ export type MiddlewareMethod =
@@ -3219,8 +3301,16 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..d3af6297da74f984f2d3fbe89d00f369
    readonly description?: string | undefined
    readonly websiteUrl?: string | undefined
    readonly icons?: ReadonlyArray<McpSchema.Icon> | undefined
-@@ -2948,6 +3048,23 @@ export const layerHttp = <
+@@ -2946,8 +3046,31 @@ export const layerHttp = <
+   readonly extensions?: ServerExtensions | undefined
+   readonly cacheHints?: CacheHints | undefined
    readonly allowedOrigins?: ReadonlyArray<string> | undefined
++  /**
++   * How often an open subscription carries a comment, `"15 seconds"` by default. A host that keeps
++   * its connections alive itself can make it rare. It cannot be turned off: the timer between two
++   * comments is what tells workerd that an idle subscription is not a hung request.
++   */
++  readonly subscriptionCommentEvery?: Duration.Input | undefined
    readonly allowSessionTermination?: boolean | undefined
    readonly maxSessions?: number | "unbounded" | undefined
 +  /**
@@ -3243,7 +3333,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..d3af6297da74f984f2d3fbe89d00f369
    readonly allowSubscriptions?: boolean | undefined
    readonly registrations?: Layer.Layer<RA, RE, RR> | undefined
  }): Layer.Layer<
-@@ -2955,9 +3072,16 @@ export const layerHttp = <
+@@ -2955,9 +3078,16 @@ export const layerHttp = <
    Cause.IllegalArgumentError | RE,
    | HttpRouter.HttpRouter
    | RegistrationServices<RR>
@@ -3262,7 +3352,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..d3af6297da74f984f2d3fbe89d00f369
    return layerWithRuntime(options, "http").pipe(
      Layer.provide(layerMcpProtocolHttp(options)),
      Layer.provide(runtime),
-@@ -2995,7 +3119,9 @@ export const layerHttp = <
+@@ -2995,7 +3125,9 @@ export const layerHttp = <
   *
   * Registrations passed as `registrations` are built once, before the routes
   * are added, and shared by every POST. Remaining `McpRequest` markers become
@@ -3273,7 +3363,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..d3af6297da74f984f2d3fbe89d00f369
   *
   * @see {@link layerHttp} for the long-lived HTTP transport and HTTP admission policy
   *
-@@ -3009,11 +3135,13 @@ export const layerHttpRequestScoped = <
+@@ -3009,11 +3141,13 @@ export const layerHttpRequestScoped = <
    >,
    RA = never,
    RE = never,
@@ -3288,7 +3378,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..d3af6297da74f984f2d3fbe89d00f369
    readonly description?: string | undefined
    readonly websiteUrl?: string | undefined
    readonly icons?: ReadonlyArray<McpSchema.Icon> | undefined
-@@ -3028,7 +3156,11 @@ export const layerHttpRequestScoped = <
+@@ -3028,7 +3162,11 @@ export const layerHttpRequestScoped = <
    Cause.IllegalArgumentError | RE,
    | HttpRouter.HttpRouter
    | RegistrationServices<RR>
@@ -3301,7 +3391,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..d3af6297da74f984f2d3fbe89d00f369
  > =>
    Layer.effectDiscard(Effect.gen(function*() {
      const runtime = yield* McpRuntime.ServerRuntime
-@@ -3049,7 +3181,7 @@ export const layerHttpRequestScoped = <
+@@ -3049,7 +3187,7 @@ export const layerHttpRequestScoped = <
        subscribeServerNotifications: Effect.die("Subscriptions are disabled for request-scoped MCP servers"),
        getListChangeRevision: () => notificationDelivery.listChangeRevision,
        defaultLogLevel: yield* CurrentLogLevel,
@@ -3310,7 +3400,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..d3af6297da74f984f2d3fbe89d00f369
      }) as Effect.Effect<Context.Context<never>>)
      yield* Effect.acquireRelease(
        Effect.sync(() => {
-@@ -3065,7 +3197,7 @@ export const layerHttpRequestScoped = <
+@@ -3065,7 +3203,7 @@ export const layerHttpRequestScoped = <
      yield* addMcpHttpRoutes(
        options,
        Effect.gen(function*() {
@@ -3319,7 +3409,15 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..d3af6297da74f984f2d3fbe89d00f369
            Effect.provideService(RpcSerialization.RpcSerialization, mcpHttpSerialization)
          )
          const notifications = yield* Queue.make<QueuedServerNotification>()
-@@ -3093,7 +3225,7 @@ const layerMcpProtocolHttp = (options: {
+@@ -3086,6 +3224,7 @@ export const layerHttpRequestScoped = <
+ const layerMcpProtocolHttp = (options: {
+   readonly path: HttpRouter.PathInput
+   readonly allowedOrigins?: ReadonlyArray<string> | undefined
++  readonly subscriptionCommentEvery?: Duration.Input | undefined
+   readonly allowSessionTermination?: boolean | undefined
+ }): Layer.Layer<
+   RpcServer.Protocol,
+@@ -3093,7 +3232,7 @@ const layerMcpProtocolHttp = (options: {
    McpRuntime.ServerRuntime | HttpRouter.HttpRouter
  > =>
    Layer.effect(RpcServer.Protocol)(Effect.gen(function*() {
@@ -3328,7 +3426,15 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..d3af6297da74f984f2d3fbe89d00f369
        Effect.provideService(RpcSerialization.RpcSerialization, mcpHttpSerialization)
      )
      yield* addMcpHttpRoutes(options, httpEffect)
-@@ -3156,11 +3288,18 @@ const addMcpHttpRoutes = Effect.fnUntraced(function*(
+@@ -3104,6 +3243,7 @@ const addMcpHttpRoutes = Effect.fnUntraced(function*(
+   options: {
+     readonly path: HttpRouter.PathInput
+     readonly allowedOrigins?: ReadonlyArray<string> | undefined
++    readonly subscriptionCommentEvery?: Duration.Input | undefined
+     readonly allowSessionTermination?: boolean | undefined
+   },
+   httpEffect: Effect.Effect<
+@@ -3156,11 +3296,18 @@ const addMcpHttpRoutes = Effect.fnUntraced(function*(
          return notAcceptable
        }
        return Effect.gen(function*() {
@@ -3351,7 +3457,38 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..d3af6297da74f984f2d3fbe89d00f369
            return admission.response
          }
          const toResponse = (response: HttpServerResponse.HttpServerResponse) => {
-@@ -3341,6 +3480,29 @@ const failureResult = (failure: unknown, content: CallToolResult["content"]): Ca
+@@ -3168,7 +3315,7 @@ const addMcpHttpRoutes = Effect.fnUntraced(function*(
+           const hasMultipleMessages = response.body._tag === "Uint8Array" &&
+             response.body.body.subarray(0, -1).includes(10)
+           return admission.isSubscription || response.body._tag === "Stream" || hasMultipleMessages
+-            ? toServerSentEvents(response, admission.isSubscription)
++            ? toServerSentEvents(response, admission.isSubscription, options.subscriptionCommentEvery)
+             : response
+         }
+         if (admission.acknowledge) {
+@@ -3252,7 +3399,11 @@ function mcpJsonRpcSerialization(options?: {
+   })
+ }
+ 
+-const toServerSentEvents = (response: HttpServerResponse.HttpServerResponse, keepAlive: boolean) => {
++const toServerSentEvents = (
++  response: HttpServerResponse.HttpServerResponse,
++  keepAlive: boolean,
++  commentEvery: Duration.Input = "15 seconds"
++) => {
+   const encoder = new TextEncoder()
+   const decoder = new TextDecoder()
+   const frame = (data: Uint8Array) =>
+@@ -3270,7 +3421,7 @@ const toServerSentEvents = (response: HttpServerResponse.HttpServerResponse, kee
+       return HttpServerResponse.stream(events, options)
+     }
+     // Keep a native timer pending so workerd does not treat idle subscriptions as hung requests.
+-    const keepAliveComments = Stream.tick("15 seconds").pipe(
++    const keepAliveComments = Stream.tick(commentEvery).pipe(
+       Stream.drop(1),
+       Stream.map(() => encoder.encode(": keepalive\n\n"))
+     )
+@@ -3341,6 +3492,29 @@ const failureResult = (failure: unknown, content: CallToolResult["content"]): Ca
  const toolResultContent = (encoded: unknown): CallToolResult["content"] =>
    encoded === undefined ? [] : [{ type: "text", text: JSON.stringify(encoded) }]
  
@@ -3381,7 +3518,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..d3af6297da74f984f2d3fbe89d00f369
  const modelOutputContent = (
    parts: ReadonlyArray<AiPrompt.ToolModelOutputPart>,
    protocolVersion: string
-@@ -3397,12 +3559,42 @@ type RegistrationRequirements<SchemaServices, RequestServices> =
+@@ -3397,12 +3571,42 @@ type RegistrationRequirements<SchemaServices, RequestServices> =
    | Exclude<SchemaServices, RequestServices | McpRequestContext>
    | McpRequest.From<"Requires", Exclude<RequestServices, McpRequestContext>>
  
@@ -3425,7 +3562,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..d3af6297da74f984f2d3fbe89d00f369
  /**
   * Registers a `Toolkit` with the `McpServer`.
   *
-@@ -3428,6 +3620,15 @@ type ToolkitOptions<Tools extends Record<string, Tool.Any>, Names extends keyof
+@@ -3428,6 +3632,15 @@ type ToolkitOptions<Tools extends Record<string, Tool.Any>, Names extends keyof
   * omit `structuredContent`. Failures bypass both. Use only block types
   * supported by the negotiated protocol revision in a `content` mapper.
   *
@@ -3441,7 +3578,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..d3af6297da74f984f2d3fbe89d00f369
   * **Example** (Registering an image tool)
   *
   * ```ts
-@@ -3446,15 +3647,20 @@ type ToolkitOptions<Tools extends Record<string, Tool.Any>, Names extends keyof
+@@ -3446,15 +3659,20 @@ type ToolkitOptions<Tools extends Record<string, Tool.Any>, Names extends keyof
   * @category handlers
   * @since 4.0.0
   */
@@ -3467,7 +3604,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..d3af6297da74f984f2d3fbe89d00f369
  ) {
    const registry = yield* McpServer
    const built = yield* (toolkit as any as Effect.Effect<
-@@ -3502,6 +3708,7 @@ export const registerToolkit: <Tools extends Record<string, Tool.Any>, Names ext
+@@ -3502,6 +3720,7 @@ export const registerToolkit: <Tools extends Record<string, Tool.Any>, Names ext
      }
      const annotations = tool.annotations
      const toolMeta = Context.getOrUndefined(annotations, Tool.Meta)
@@ -3475,7 +3612,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..d3af6297da74f984f2d3fbe89d00f369
      const isDeclaredFailure = Schema.is(tool.failureSchema)
      // MCP content is JSON. Failures raised in "error" mode skip the Toolkit's encoding, so they use the JSON codec here.
      const encodeFailureJson = Schema.encodeUnknownEffect(Schema.toCodecJson(tool.failureSchema)) as (
-@@ -3555,6 +3762,10 @@ export const registerToolkit: <Tools extends Record<string, Tool.Any>, Names ext
+@@ -3555,6 +3774,10 @@ export const registerToolkit: <Tools extends Record<string, Tool.Any>, Names ext
      }
      const content = options?.content
      const mapper = content && Object.hasOwn(content, tool.name) ? content[tool.name as Names] : undefined
@@ -3486,7 +3623,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..d3af6297da74f984f2d3fbe89d00f369
      const absentResult = isAbsentAst(SchemaAST.toEncoded(tool.successSchema.ast))
      const successJsonSchema = mapper || absentResult ? undefined : toolJsonSchema(tool.successSchema, false)
      const textResult = successJsonSchema?.type === "string"
-@@ -3603,6 +3814,7 @@ export const registerToolkit: <Tools extends Record<string, Tool.Any>, Names ext
+@@ -3603,6 +3826,7 @@ export const registerToolkit: <Tools extends Record<string, Tool.Any>, Names ext
      registrations.push({
        tool: mcpTool,
        annotations,
@@ -3494,7 +3631,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..d3af6297da74f984f2d3fbe89d00f369
        handle(payload) {
          return built.handle(tool.name as keyof Tools, payload ?? {}, undefined, decodeOptions).pipe(
            Stream.unwrap,
-@@ -3615,6 +3827,10 @@ export const registerToolkit: <Tools extends Record<string, Tool.Any>, Names ext
+@@ -3615,6 +3839,10 @@ export const registerToolkit: <Tools extends Record<string, Tool.Any>, Names ext
            > => {
              // The Toolkit encodes successes and "return"-mode failures with their JSON codec.
              if (!result.isFailure) {
@@ -3505,7 +3642,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..d3af6297da74f984f2d3fbe89d00f369
                if (mapper) {
                  return Effect.sync(() =>
                    new CallToolResult({
-@@ -3768,6 +3984,15 @@ const toolJsonSchema = (schema: Schema.Constraint, strict: boolean): JsonSchema.
+@@ -3768,6 +3996,15 @@ const toolJsonSchema = (schema: Schema.Constraint, strict: boolean): JsonSchema.
   * omit `structuredContent`. Failures bypass both. Use only block types
   * supported by the negotiated protocol revision in a `content` mapper.
   *
@@ -3521,7 +3658,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..d3af6297da74f984f2d3fbe89d00f369
   * **Example** (Providing an image tool as a layer)
   *
   * ```ts
-@@ -3786,10 +4011,15 @@ const toolJsonSchema = (schema: Schema.Constraint, strict: boolean): JsonSchema.
+@@ -3786,10 +4023,15 @@ const toolJsonSchema = (schema: Schema.Constraint, strict: boolean): JsonSchema.
   * @category layers
   * @since 4.0.0
   */
@@ -3540,7 +3677,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..d3af6297da74f984f2d3fbe89d00f369
  
  /**
   * Request-level requirements of a tool source: services read by `list` and
-@@ -3831,6 +4061,82 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
+@@ -3831,6 +4073,82 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
    readonly owns?: ((name: string) => boolean) | undefined
  }
  
@@ -3623,7 +3760,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..d3af6297da74f984f2d3fbe89d00f369
  /**
   * Registers a per-request tool source with the `McpServer`.
   *
-@@ -3840,9 +4146,12 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
+@@ -3840,9 +4158,12 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
   * hidden). Each listed tool appears only from the first source whose `owns`
   * accepts its name, matching `tools/call` routing without a prior list.
   *
@@ -3639,7 +3776,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..d3af6297da74f984f2d3fbe89d00f369
   * at call time, argument and `2026-07-28` parameter-header validation are
   * skipped; the source validates its own inputs.
   *
-@@ -3853,18 +4162,26 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
+@@ -3853,18 +4174,26 @@ export interface ToolSourceOptions<RList = never, RCall = never> {
   * @since 4.2.0
   */
  export const registerToolSource = <RList = never, RCall = never>(
@@ -3673,7 +3810,7 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..d3af6297da74f984f2d3fbe89d00f369
    })
  
  /**
-@@ -3884,9 +4201,74 @@ export const registerToolSource = <RList = never, RCall = never>(
+@@ -3884,9 +4213,74 @@ export const registerToolSource = <RList = never, RCall = never>(
   * @since 4.2.0
   */
  export const toolSource = <RList = never, RCall = never>(
@@ -3749,10 +3886,50 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..d3af6297da74f984f2d3fbe89d00f369
  /**
   * Utility type that validates a completion-handler record against the allowed
   * parameter keys.
-@@ -4590,6 +4972,92 @@ export const skill: {
+@@ -4590,6 +4984,127 @@ export const skill: {
  } = (skillOrOptions: Skill.Skill | SkillOptions, registration?: SkillRegistration) =>
    Layer.effectDiscard(registerSkillFiles(toSkillOptions(skillOrOptions, registration)))
  
++/**
++ * A skill {@link checkSkill} checked, with its manifest and without its files.
++ *
++ * @stability unstable
++ * @category models
++ * @since 4.1.4
++ */
++export interface CheckedSkill {
++  readonly "~effect/ai/McpServer/CheckedSkill": unknown
++}
++
++/**
++ * Checks a skill for {@link skillCatalog} as {@link skill} checks it and
++ * computes its manifest, or gives `undefined` with a warning when the skill
++ * breaks the extension's rules.
++ *
++ * **When to use**
++ *
++ * Use in a catalog's `list` as each group of skills is read. The result holds
++ * no file contents, so a listing need not hold every skill's files at once.
++ *
++ * @stability unstable
++ * @category constructors
++ * @since 4.1.4
++ */
++export const checkSkill = (options: SkillOptions): Effect.Effect<CheckedSkill | undefined> =>
++  McpSkills.makeStaticSkill({
++    uri: options.uri,
++    files: Object.entries(options.files).map(([path, file]) => toSkillSourceFile(path, file))
++  }).pipe(
++    Effect.provide(Digest.layerWebCrypto),
++    Effect.map(({ directories, entry }): CheckedSkill => {
++      const checked: McpCore.CatalogSkill = { entry, directory: (uri) => directories.get(uri) }
++      return { "~effect/ai/McpServer/CheckedSkill": checked }
++    }),
++    Effect.catch((error) => Effect.as(Effect.logWarning(`Left out an MCP skill: ${error.message}`), undefined))
++  )
++
++const catalogSkillOf = (skill: CheckedSkill) => skill["~effect/ai/McpServer/CheckedSkill"] as McpCore.CatalogSkill
++
 +/**
 + * Skills a server reads on each request, as the caller, for
 + * {@link skillCatalog}.
@@ -3764,14 +3941,15 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..d3af6297da74f984f2d3fbe89d00f369
 + * the caller is served none there, without listing the others. `read` returns
 + * the file at `uri` of a skill the caller is served, or `undefined` when there
 + * is none; it should be the bytes `list` and `get` describe. A skill's
-+ * `annotations` are not used.
++ * `annotations` are not used. `list` may return skills {@link checkSkill} has
++ * already checked.
 + *
 + * @stability unstable
 + * @category models
 + * @since 4.1.4
 + */
 +export interface SkillCatalog<R = never> {
-+  readonly list: Effect.Effect<ReadonlyArray<SkillOptions>, never, R>
++  readonly list: Effect.Effect<ReadonlyArray<SkillOptions | CheckedSkill>, never, R>
 +  readonly get: (uri: string) => Effect.Effect<SkillOptions | undefined, never, R>
 +  readonly read: (uri: string) => Effect.Effect<SkillFile | undefined, McpSchema.InternalError, R>
 +}
@@ -3813,24 +3991,18 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..d3af6297da74f984f2d3fbe89d00f369
 +      provideInvocationContext(effect, invocation).pipe(
 +        Effect.provideContext(services as Context.Context<Exclude<R, McpRequestContext>>)
 +      )
-+    const check = (options: SkillOptions): Effect.Effect<McpCore.CatalogSkill | undefined> =>
-+      McpSkills.makeStaticSkill({
-+        uri: options.uri,
-+        files: Object.entries(options.files).map(([path, file]) => toSkillSourceFile(path, file))
-+      }).pipe(
-+        Effect.provide(Digest.layerWebCrypto),
-+        Effect.map((skill) => ({ entry: skill.entry, directory: (uri: string) => skill.directories.get(uri) })),
-+        Effect.catch((error) => Effect.as(Effect.logWarning(`Left out an MCP skill: ${error.message}`), undefined))
-+      )
 +    yield* serverState(server).core.skills.registerCatalog({
 +      list: (invocation) =>
 +        run(catalog.list, invocation).pipe(
-+          Effect.flatMap((skills) => Effect.forEach(skills, check)),
-+          Effect.map(Arr.filter(Predicate.isNotUndefined))
++          Effect.flatMap((skills) =>
++            Effect.forEach(skills, (skill) => "uri" in skill ? checkSkill(skill) : Effect.succeed(skill))
++          ),
++          Effect.map((skills) => skills.filter(Predicate.isNotUndefined).map(catalogSkillOf))
 +        ),
 +      get: (uri, invocation) =>
 +        run(catalog.get(uri), invocation).pipe(
-+          Effect.flatMap((skill) => skill === undefined ? Effect.undefined : check(skill))
++          Effect.flatMap((skill) => skill === undefined ? Effect.undefined : checkSkill(skill)),
++          Effect.map((checked) => checked === undefined ? undefined : catalogSkillOf(checked))
 +        ),
 +      read: (uri, invocation) =>
 +        run(catalog.read(uri), invocation).pipe(

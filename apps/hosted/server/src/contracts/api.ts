@@ -33,7 +33,6 @@ export interface HostedApiDocument extends Omit<OpenApi.OpenAPISpec, "components
       | OpenApi.OpenAPISecurityScheme
       | {
           readonly type: "oauth2";
-          readonly description?: string;
           readonly flows: {
             readonly authorizationCode: {
               readonly authorizationUrl: string;
@@ -73,11 +72,12 @@ export const hostedApiDocument = <Id extends string, Groups extends HttpApiGroup
         [...middleware].some((service) => service.key === RequireBrowserSession.key) ||
           Context.get(mergedAnnotations, BrowserSessionOnly)
           ? [{ browserSession: [] }]
-          : [...middleware].some((service) => service.key === HostedAppAccess.key)
-            ? [{ oauth: ["executor"] }, { browserSession: [] }, { mcp: ["mcp"] }]
-            : [...middleware].some((service) => service.key === RequireOrganization.key)
-              ? [{ oauth: ["executor"] }, { browserSession: [] }]
-              : [],
+          : [...middleware].some(
+                (service) =>
+                  service.key === RequireOrganization.key || service.key === HostedAppAccess.key,
+              )
+            ? [{ oauth: ["executor"] }, { browserSession: [] }]
+            : [],
       );
     },
   });
@@ -141,18 +141,6 @@ export const hostedApiDocument = <Id extends string, Groups extends HttpApiGroup
               authorizationUrl: "/api/auth/oauth2/authorize",
               tokenUrl: "/api/auth/oauth2/token",
               scopes: { executor: "Use Executor in the selected organization" },
-            },
-          },
-        },
-        mcp: {
-          type: "oauth2",
-          description:
-            "The sign-in an MCP client or the executor CLI uses. Approved for all apps, it can create, read, change and deploy the apps its user can manage. Approved for a scoped connection, it can only list that connection's apps.",
-          flows: {
-            authorizationCode: {
-              authorizationUrl: "/api/auth/oauth2/authorize",
-              tokenUrl: "/api/auth/oauth2/token",
-              scopes: { mcp: "Use the MCP endpoint and manage apps" },
             },
           },
         },

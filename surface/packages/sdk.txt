@@ -1540,6 +1540,7 @@
 @executor-js/sdk  DeclarationCache.retains: (json: string) => boolean
 @executor-js/sdk  DeclarationCache.set: (key: string, entry: KeptEntry) => Effect<void, never, never>
 @executor-js/sdk  DeclarationCache.shared: (key: string, at: number) => unknown
+@executor-js/sdk  DeclarationCache.sharedLoads: Map<string, SharedLoad>
 @executor-js/sdk  DeclarationCache.usage: () => {1}
 @executor-js/sdk  DeclarationCache.usage{1}.bytes: number
 @executor-js/sdk  DeclarationCache.usage{1}.entries: number
@@ -2779,6 +2780,10 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.deployReplacing{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.deployReplacing{2}: same shape as Executor.apps.deploy{2}
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.get: (input: Input<HttpApiEndpoint<"get", "GET", "/v1/apps/:app", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, never, never, toCodecJson<typeof App>, toCodecJson<typeof AppNotFound | typeof StorageError>, RequestRejection, never>>) => Effect<PlainApp, AppNotFound | StorageError, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.pinnedWorkflowRuns: (input: {1}) => Effect<ReadonlyArray<PinnedWorkflowRun>, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppNotDeployed | AppNotFound | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | RequestInvalid | StorageError | VersionNotFound | WorkflowFailure, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.pinnedWorkflowRuns{1}.app: string & Brand<"app">
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.pinnedWorkflowRuns{1}.owner?: string & Brand<"OwnerId"> | undefined
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.pinnedWorkflowRuns{1}.runs: ReadonlyArray<string & Brand<"wfr">>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.removeChecked: <E>(input: Input<HttpApiEndpoint<"remove", "DELETE", "/v1/apps/:app", toCodecStringTree<Struct<typeof appParams>>, toCodecStringTree<Struct<typeof ownerQuery@packages/sdk/src/contracts/apps.ts>>, never, never, toCodecJson<Struct<{1}>>, toCodecJson<typeof AppWebhooksActive | typeof AppWorkflowsActive | typeof NewFormatAppsOff | typeof StorageError>, RequestRejection, never>>, beforeWrite: (app: AppBeforeWrite) => Effect<void, E, never>) => Effect<{2}, AppWebhooksActive | AppWorkflowsActive | E | NewFormatAppsOff | StorageError, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.removeChecked{1}.app: brand<String, "app">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps{2}.removeChecked{2}.app: string & Brand<"app">
@@ -7155,6 +7160,10 @@
 @executor-js/sdk  SelectedAccounts  const, type
 @executor-js/sdk  SelectedAccounts  type: (typeof SelectedAccounts)["Type"]
 @executor-js/sdk  SelectedAccounts  value: $Record<NonEmptyString, Union<readonly [brand<String, "acc">, $Array<brand<String, "acc">>]>>
+@executor-js/sdk  SharedLoad  interface
+@executor-js/sdk  SharedLoad.done: Handoff<"failed" | undefined | {1}>
+@executor-js/sdk  SharedLoad.done{1}.value: unknown
+@executor-js/sdk  SharedLoad.started: number
 @executor-js/sdk  SkillApp  const
 @executor-js/sdk  SkillApp  value: Struct<{1}>
 @executor-js/sdk  SkillApp  value{1}.id: brand<String, "app">

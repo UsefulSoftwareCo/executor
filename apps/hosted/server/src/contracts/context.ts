@@ -12,7 +12,7 @@ export const HostedContext = HttpApiGroup.make("context").add(
       gitOrigins: Schema.NonEmptyArray(Schema.String),
     }),
     error: [Unauthorized, OrganizationForbidden, AuthenticationUnavailable],
-  }).annotate(OpenApi.Override, { security: [{ oauth: ["executor"] }, { mcp: ["mcp"] }] }),
+  }).annotate(OpenApi.Override, { security: [{ oauth: ["executor"] }] }),
   HttpApiEndpoint.get("identity", "/api/context/identity", {
     success: Schema.Struct({
       userId: Schema.NonEmptyString,

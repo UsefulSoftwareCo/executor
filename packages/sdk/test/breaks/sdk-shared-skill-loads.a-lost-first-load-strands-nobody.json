@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the first load failure is passed on, every reader waiting for it fails too."
+}

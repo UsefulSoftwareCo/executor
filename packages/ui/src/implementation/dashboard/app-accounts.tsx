@@ -18,7 +18,11 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
 import { RadioGroup } from "radix-ui";
 import type { Account, AccountScope, App, AccountId, AccountRequirement } from "@executor-js/sdk";
-import type { RequirementChoice, RequirementLink } from "../../contracts/app-accounts.ts";
+import {
+  requirementChoices,
+  type RequirementChoice,
+  type RequirementLink,
+} from "../../contracts/app-accounts.ts";
 import {
   providerDisplayUrl,
   accountAppStatus,
@@ -659,7 +663,7 @@ function ReadOnlyChoices<E>({
       )}
       <AccountAvatar info={account.health?.info} className="size-5" />
       <span className="min-w-0 flex-1 break-words">{accountName(account)}</span>
-      <AccountStatus app={app} account={account} />
+      <AccountStatus app={app} account={account} requirement={requirement} />
       {data.accountMenu?.(account, slot, requirement, true)}
     </li>
   ));
@@ -710,10 +714,14 @@ function EditableChoices<E>({
     Option.match(loaded, {
       onNone: () => linked.map((account) => ({ account, linked: true })),
       onSome: (value) =>
-        value.accounts.flatMap((choice) =>
-          choice.linked || accounts.some((item) => item.id === choice.account.id)
-            ? [{ account: summarize(choice.account), linked: choice.linked }]
-            : [],
+        requirementChoices(
+          requirement,
+          value.accounts.flatMap((choice) =>
+            choice.linked || accounts.some((item) => item.id === choice.account.id)
+              ? [{ account: summarize(choice.account), linked: choice.linked }]
+              : [],
+          ),
+          linked,
         ),
     }),
   );
@@ -843,6 +851,7 @@ function ChoiceRow<E>({
       <AccountStatus
         app={app}
         account={account}
+        requirement={requirement}
         reconnect={data.reconnectAction?.(account, slot, requirement)}
       />
       {data.accountMenu?.(account, slot, requirement, linked)}
@@ -858,13 +867,17 @@ function ChoiceRow<E>({
 function AccountStatus({
   app,
   account,
+  requirement,
   reconnect,
 }: {
   readonly app: App;
   readonly account: AccountSummary;
+  readonly requirement: AccountRequirement;
   readonly reconnect?: ReactNode;
 }) {
   const rechecks = useContext(Checking);
+  if (account.provider !== requirement.provider)
+    return <span className="text-xs text-sign-in-warning">Outdated, connect again</span>;
   const status = accountAppStatus(account, app.id);
   if (status.kind === "sign-in")
     return status.state === "reconnect" ? (
