@@ -2999,6 +2999,13 @@ export const invariants = {
       "Data steps run only from Cloud's background job and host startup; no surface starts one or shows its outcomes. The test runs the step through the real data step runner and journal over a real database, against deployments recorded with the real apps-host storage; only the redeploy is a stand-in, since a real one needs the app host's worker build.",
     imports: ["../testing/apps-host-contract-rebuild.ts"],
   },
+  "mcp-skill-listing-holds-no-files": {
+    file: "packages/mcp/test/large-skill-listing.test.ts",
+    rule: "An MCP skills listing reads every file of every app's skills, for their digests and sizes. It lets go of an app's file contents once that app's skills are checked, so a caller with many or large skills does not fill the memory of the process that lists them, which on Cloud other sessions share.",
+    whyNoSurface:
+      "The listing's answer is the same either way. What differs is the memory it takes, which no surface shows.",
+    imports: ["../testing/large-skill-listing.ts"],
+  },
   "tool-answers-travel-in-the-smaller-form": {
     file: "packages/sdk/test/answer-text.test.ts",
     rule: "On Cloud, an app's answer crosses from the Worker that ran the app to its caller as JSON text. When only a few of its characters lie outside Latin-1, they are escaped so the text takes one byte per character instead of two; when escaping would not make it smaller, it is sent as it is. The value that arrives is the same either way.",
