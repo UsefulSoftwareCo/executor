@@ -284,6 +284,13 @@ export const invariants = {
       "Traces reach only the operator's trace collector; the test reads the batch the isolate sends it.",
     imports: ["../src/idle-spans.ts", "../src/isolate.ts", "../src/transport.ts"],
   },
+  "cloud-idle-waits-cost-no-log-line": {
+    file: "apps/hosted/cloud/test/invocation-phases.test.ts",
+    rule: "A Cloud Worker or Durable Object invocation logs a wait for its isolate or object only when the wait took measurable time, and logs every initialization, even one of 0 ms, because that record marks a cold start. The invocation summary reports a wait of 0 when a response was recorded without a wait, and reports no wait when there was no response.",
+    whyNoSurface:
+      "The records go to Cloudflare's log pipeline and the tail Worker, whose summary reaches only the operator's trace collector; the test runs Alchemy's own bridges and reads what they log.",
+    imports: ["../testing/invocation-phases.ts"],
+  },
   "cloud-telemetry-app-records-share-one-export": {
     file: "packages/telemetry/test/isolate-app-records.test.ts",
     rule: "Every span a Cloud isolate's app calls hand over reaches the collector once, in one export for all the calls of that second, and the export is tried again when the collector answers that it is busy.",
