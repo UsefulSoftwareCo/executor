@@ -889,6 +889,20 @@ export const invariants = {
       "The shipped journey fixtures have no app whose MCP server declares themed icons during initialization and then refuses tools/list without a member.",
     imports: ["../testing/per-member-icons.ts"],
   },
+  "apps-host-per-member-read-only-tool-keeps-its-kind": {
+    file: "packages/apps-host/test/per-member-read-only.test.ts",
+    rule: "A member's call to a tool an app marks read-only is answered read-only from the member's stored listing however old it is, when the app's server gave the listing no lifetime; the listing is refreshed behind the call.",
+    whyNoSurface:
+      "A journey cannot age a member's stored listing past its freshness without waiting; the answer the gateway asks approval by is read from the control plane directly.",
+    imports: ["../testing/per-member-read-only.ts"],
+  },
+  "apps-host-per-member-bounded-listing-loses-its-kind": {
+    file: "packages/apps-host/test/per-member-read-only.test.ts",
+    rule: "Once a listing the app's server bounded with a lifetime is older than it, a member's call is answered as a mutation whatever the stored kind was, and the listing is refreshed behind the call.",
+    whyNoSurface:
+      "A journey cannot age a member's stored listing past its lifetime without waiting; the answer the gateway asks approval by is read from the control plane directly.",
+    imports: ["../testing/per-member-read-only.ts"],
+  },
   "apps-failure-script-filter": {
     file: "packages/apps/test/app-failure.test.ts",
     rule: "A script load error opens the app failure dialog and sends a trace only for same-origin JavaScript bundles under /_executor/assets/ or root-relative scripts declared in the app document. The trace contains the asset path without the query or fragment.",

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a member's stored listing lost its read-only mark once it was older than its freshness, though the server gave it no lifetime, the first call after five minutes would ask approval for every read-only tool of an app called now and then."
+}

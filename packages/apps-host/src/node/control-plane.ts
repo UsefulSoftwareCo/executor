@@ -2059,12 +2059,19 @@ export const makeControlPlane = (options: {
         const links = yield* storage(memberLinks(deployment.app, caller.user.id));
         if (row.links !== stampOf(links)) return undefined;
         if (row.touch_needed) yield* touchInBackground(deployment, member, row.digest);
-        if (
-          row.unavailable === null &&
-          (yield* Clock.currentTimeMillis) <=
-            row.listed_at.getTime() + listingFreshForMs(row.ttl_ms)
-        )
-          return row.tool;
+        if (row.unavailable === null) {
+          const fresh =
+            (yield* Clock.currentTimeMillis) <=
+            row.listed_at.getTime() + listingFreshForMs(row.ttl_ms);
+          // external: the rule memberList already keeps. A listing the server gave no lifetime is served
+          // past its freshness and refreshed behind the call; only a listing the server bounded loses
+          // its kind once stale. Dropping it for the first call after five minutes asked approval for
+          // every read-only tool of an app called now and then.
+          if (fresh || (row.ttl_ms ?? 0) <= 0) {
+            if (!fresh) yield* refreshInBackground(deployment, caller, member);
+            return row.tool;
+          }
+        }
         yield* refreshInBackground(deployment, caller, member);
         return row.tool === undefined ? undefined : { ...row.tool, readOnly: false };
       });

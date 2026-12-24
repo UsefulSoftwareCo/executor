@@ -123,6 +123,14 @@ export const feature: Feature = {
       surfaces: ["mcp", "cli"],
     },
     {
+      id: "call-read-only-per-member-without-approval",
+      outcome: "works",
+      observed:
+        "A tool an app marks read-only runs without approval even when the app's tools need a member's account and Executor read them for that member minutes ago, as long as the app gave that listing no lifetime.",
+      proof: "The call completes and no approval request is opened.",
+      surfaces: ["mcp", "cli"],
+    },
+    {
       id: "unavailable-app",
       outcome: "fails",
       observed:
