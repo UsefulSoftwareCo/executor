@@ -52,12 +52,11 @@ export default defineApp(requirements, { tools: router({ profiles, title }) });
 
 1. In **Accounts**, find **App accounts**. Choose **Connect new account** and
    name the profile. Use the checkboxes to choose which profiles the app can use.
-2. Choose **Open browser** on the account you want. Check the site in the window
-   title. Sign in on the site if needed. Keep passwords and codes out of chat
-   and tool inputs.
-3. Close the window before running a tool with that account. The tool can use
-   the site's cookies, local storage and IndexedDB. It cannot control the tab
-   you opened.
+2. Choose **Open browser** on the account you want. Check the site in the tab
+   title and sign in if needed. Keep passwords and codes out of chat and tool
+   inputs.
+3. Close the window before running a tool that opens a page with that account.
+   The tool can use the site's cookies, local storage and IndexedDB.
 
 **Open app** and **Install as app** open the app's custom UI. An app can use
 browser profiles without a custom UI.
@@ -88,19 +87,15 @@ the profile's cookies only to hosts on the declared site's own domain. A profile
 also hold a login for the identity provider the person used, and an app cannot
 reach that by declaring the provider's host.
 
-In the embedded local web viewer, a human signing in to a browser
-profile can follow public HTTPS redirects and load sign-in resources without
-adding identity providers to the app. Check the site in the browser tab title.
-A sign-in popup replaces the page until it closes, or until the person selects
-**Close popup**. Close the tab to save the profile automatically. Tool calls cannot take over a live viewer.
-On macOS this sign-in runs in a real browser window, because some sites refuse a browser
-that has none. Executor keeps that window hidden until the sign-in ends. Tools still run
-without a window.
-No public access is granted to watchers or tools. By default a separate restricted
-browser process opens the saved profile for tool calls. In shared-browser mode the
-profile's own proxy opens for the viewer and closes with it, which cuts any
-connection the page left behind. Other profiles keep their own rules throughout.
-Hosted viewers stay on the declared site and the hosts approved for it.
+On Local, a person signing in can follow public HTTPS redirects, so the app does not
+need to declare identity providers. Tools and Watchers never get this access. On Cloud
+and self-host, the viewer stays on the declared site and the hosts approved for it.
+
+A sign-in popup replaces the page until it closes or the person selects **Close popup**.
+Closing the tab saves the profile. Tools cannot take over a live viewer.
+
+On a Mac, Local signs in through a real browser window, because some sites refuse a
+browser that has none. The window stays hidden. Tools run without one.
 
 Tool navigation stays on the declared URL's origin. An operator can approve more
 hosts through tenant `resources` entries scoped to an exact app ID and URL:
@@ -136,8 +131,7 @@ WebSocket traffic and redirects are not recorded.
 
 ### Send requests without a browser
 
-Once you know which requests a site makes, send them directly. Nothing opens, so
-the first call is as fast as later ones.
+Once you know which requests a site makes, send them directly. No page opens.
 
 ```ts
 const { json } = await browser.fetchJson(
@@ -286,32 +280,86 @@ Without renewal the page expires within twelve minutes.
 
 ## Local setup
 
-Local Executor loads this package in its own Node process. Install a verified
-[Executor Browse](https://executor.sh/browse) build in Applications on macOS or
-at `/opt/browse/executor-browse` or `~/.local/bin/executor-browse` on Linux.
-For another location, set `EXECUTOR_BROWSE_BIN` to its absolute path.
-Start Local Executor as usual. It opens a private loopback listener with a
-random per-start secret for the app sandbox. Chromium starts on first use.
-Without a detected executable or configured service the feature stays off.
+Install [Executor Browse](https://executor.sh/browse) in Applications on macOS, or at
+`/opt/browse/executor-browse` or `~/.local/bin/executor-browse` on Linux. For another
+location, set `EXECUTOR_BROWSE_BIN` to its absolute path. Then start Local Executor as
+usual. Browse starts on first use. Without an executable, browser accounts are
+unavailable.
 
-Snapshots default to `$EXECUTOR_DATA_DIR/browser`. Local derives their key from its
-encryption key. To approve extra resource hosts, set `BROWSER_TENANT` to JSON with
-`organization`, a 64-character hex `snapshotKey` and the `resources` entries described
-above. Changing the key makes saved profiles unreadable. To migrate an existing standalone installation, stop the old
-service first, keep its `BROWSER_STATE_DIR` and `BROWSER_SNAPSHOT_KEY` or full
-`BROWSER_TENANT` configuration, and unset both relay settings below.
+Profiles are saved in `$EXECUTOR_DATA_DIR/browser`, encrypted with a key derived from
+Local's own. To [approve extra hosts](#allow-access-to-a-site), set `BROWSER_TENANT` to
+JSON with `organization`, a 64-character hex `snapshotKey` and `resources`. Changing the
+key makes saved profiles unreadable.
 
-An external service can still override the embedded runtime. Set
-`EXECUTOR_BROWSER_URL=http://127.0.0.1:8789/mcp` and `EXECUTOR_BROWSER_SECRET` on
-Local. Run `node packages/browser/src/main.ts` with the same relay secret, the
-executable and state paths, and a persistent snapshot key. Generate each secret
-independently with `openssl rand -hex 32`. Never share a running state directory.
+To run the browser service in its own process, start `node packages/browser/src/main.ts`
+with `EXECUTOR_BROWSE_BIN`, `EXECUTOR_BROWSER_SECRET`, `BROWSER_STATE_DIR` and
+`BROWSER_SNAPSHOT_KEY`. Give Local the same secret and
+`EXECUTOR_BROWSER_URL=http://127.0.0.1:8789/mcp`. Generate each secret with
+`openssl rand -hex 32`. Never share a state directory between running services. Sign-in
+through a separate service stays on the declared site and its approved hosts.
 
 ## Self-host
 
 Use the [optional Compose overlay](../../apps/hosted/self-host/README.md#managed-browser).
-The container uses the same runtime and keeps separate browser processes, snapshot
-directories and encryption keys for each organization.
+Each organization gets its own browser processes, state directory and encryption key.
+
+## Cloud
+
+The [Alchemy stack](../../apps/hosted/cloud/browser/alchemy.run.ts) runs one Durable
+Object per organization. It starts a standard-2 Linux container on demand and stops it
+after 15 minutes without activity. The image runs as a non-root user and pins its Browse
+build by SHA-256.
+
+### Configure the browser stack
+
+- Set `EXECUTOR_BROWSER_URL` to a dedicated HTTPS domain with the path `/mcp`. Keep the
+  domain out of the origins apps can visit.
+- Set `BROWSER_SNAPSHOT_KEY` to a random 32-byte hex key and `EXECUTOR_BROWSER_SECRET` to
+  a separate random secret. Store both as Worker secrets. Keep the snapshot key: saved
+  profiles cannot be read without it.
+- Give the API and AppData Workers the same `EXECUTOR_BROWSER_URL` and
+  `EXECUTOR_BROWSER_SECRET`. For Watchers, set the [callback origin](#watcher-callbacks).
+- To approve extra hosts for an organization, set the `BROWSER_TENANTS` secret to a JSON
+  array of `{ organization, snapshotKey, resources }`. An entry's `snapshotKey` replaces
+  the one derived for that organization.
+
+Rotating the relay secret closes open profiles at the next request.
+
+### Deploy and verify
+
+Use Docker with Linux amd64 support and Cloudflare credentials. Run these from the
+repository root and review the plan before deploying. Check who owns an existing R2
+bucket before adopting it.
+
+```sh
+bun run --cwd apps/hosted/cloud/browser plan
+bun run --cwd apps/hosted/cloud/browser deploy
+```
+
+The container has no direct internet access. The Worker's
+[HTTPS interceptor](https://developers.cloudflare.com/containers/api/durable-object-container/#interceptoutboundhttps)
+terminates TLS, so it can see site traffic. It allows only the organization's active
+origins, and the browser's proxy restricts each profile further.
+
+Before enabling access, check on the target account that the Chromium sandbox is on,
+blocked destinations and redirects are refused, organizations reach only their own
+container, and a profile survives a cold start. Docker's default seccomp profile can
+block Chromium namespaces. For local Docker tests, use
+[Playwright's seccomp profile](https://playwright.dev/docs/docker) and keep the sandbox on.
+
+### WebRTC
+
+Cloud sends input and sound over HTTPS by default. To use WebRTC, run a dedicated TURN
+server and set `BROWSER_TURN_HOST` and `BROWSER_TURN_SECRET` (at least 32 characters)
+together when deploying the browser stack. The server needs:
+
+- a DNS-only hostname that Workers and browsers can reach, with TLS on port 5349
+- one public relay IP, and connections between allocations on the same server
+- TURN REST shared-secret authentication and per-user quotas
+- relay permissions for its own address and port range only
+
+The Worker gives each end short-lived credentials and connects the container to this
+server through an authenticated WebSocket. The container still has no internet access.
 
 ## Watcher callbacks
 
@@ -321,284 +369,140 @@ that serves Executor's `/api/webhooks` route. A standalone browser service
 needs the same setting and accepts HTTP on loopback. Apps cannot choose where
 Executor sends callbacks.
 
-## Viewer streaming
+## Live view
 
-The dashboard checks the session, app and tab ID on each request. On Cloud
-the user needs app access. A paired Local dashboard can open all configured
-local profiles. Keep it on loopback and disable development pairing shortcuts.
-
-**Open browser** opens the selected profile in a tab in your current browser.
-Click inside the viewer to enable sound. Mouse movement, held buttons and held keys
-reach the page as they happen, so hover menus and text selection work.
-
-## Streamed viewer
-
-Local, Cloud and self-host stream the selected tab to the dashboard by default.
-
+**Open browser** shows the profile's page in a tab of the browser you are using.
 The dashboard draws the page itself. Browse sends the draw commands of each layer that
-changed, and each font and image once. CanvasKit replays them on the viewer's graphics
-card, so text is sharp at any size and scrolling sends little more than new positions.
+changed, and each font and image once. CanvasKit replays them, so text is sharp at any
+size and scrolling sends little more than new positions.
 
 Some content has no draw commands: video, canvas, frames from other sites, blurs, and
-layers that CSS moves or fades. A temporary extension captures the tab and encodes one
-rectangle around those parts as H.264 or VP8. The dashboard decodes it with WebCodecs and
-shows it only where it is needed. When that part stops moving, a lossless picture of it
-follows. Capture runs only while the page has such content. Starting or stopping it can
-interrupt sound for a moment. WebCodecs needs HTTPS or localhost. Without it, these parts
-update about once every one and a half seconds.
+layers that CSS moves or fades. For these, a temporary extension captures the tab and
+streams one rectangle around them as H.264 or VP8. When they stop moving, a lossless
+picture follows. Starting or stopping the capture can interrupt sound for a moment.
 
 Draw commands need a Browse build with
-[executor-browse #32](https://github.com/UsefulSoftwareCo/executor-browse/pull/32). An
-older build works the same way, except that its rectangle is the whole page.
+[executor-browse #32](https://github.com/UsefulSoftwareCo/executor-browse/pull/32). With
+any other build, the rectangle is the whole page. CanvasKit must be able to read what
+Browse's Chromium writes, so update `canvaskit-wasm` when Browse moves to a new Chromium.
 
-CanvasKit has to read what this version of Chromium writes. When Browse moves to a new
-Chromium, check the viewer and update `canvaskit-wasm` with it.
+- **Size.** The page follows the window's size and pixel density, up to two pixels per CSS
+  pixel and a 4K picture.
+- **Slow connections.** Executor checks how far behind the viewer is. While it is behind,
+  drawing and video pause, then continue with the newest state. Video quality drops and
+  recovers with the connection, up to 20 Mbps.
+- **Input and sound.** Both use WebRTC when it is available and HTTP otherwise. Click in
+  the page to enable sound. Protected media may be silent. The viewer does not forward a
+  microphone or camera.
+- **HTTPS.** Smooth video needs HTTPS or localhost, because browsers offer WebCodecs only
+  there. Elsewhere, video areas update about every one and a half seconds.
+- **Access.** The dashboard checks the session, app and tab on each request, and renews
+  access every ten seconds. A lost connection closes the stream within 26 seconds. The tab
+  closes after two minutes without activity or 30 minutes in total. Opening the viewer
+  again ends the previous connection.
 
-Resizing the window or moving it to a display with a different pixel density updates the
-same stream. Browse renders up to two pixels per CSS pixel on each axis within a 4K pixel
-budget. A 3840 × 2160 window at 1× gets the full layout.
+Keep streaming requests open and turn off proxy buffering. Never log request or response
+bodies on viewer routes, because they carry page content and input. Anyone paired with a
+Local dashboard can open every local profile, so keep it on loopback.
 
-After sending, up to twenty times a second, Executor asks the viewer to answer. While an
-answer is late, drawing and encoding pause, then continue with the newest state. Old
-frames therefore do not queue up on a slow connection. The encoder lowers its bitrate
-when delivery slows or the encoder or decoder falls behind, and raises it again as
-playback recovers, up to 20 Mbps.
+## Saved sessions
 
-Drawings and pictures always travel over HTTP. WebRTC carries
-ordered input and audio when available. Without a peer connection, the dashboard
-sends input over HTTP and receives PCM audio on the same stream. Input that
-arrives during one request goes together in the next, and mouse movement waits for a
-click or key, except on Local. Pages receive every position the mouse passed through,
-at full precision. Protected media may be
-silent. The viewer
-does not forward the microphone or camera.
+A profile keeps cookies, local storage and IndexedDB, including values such as `CryptoKey`
+and `Blob`. Its files are compressed, then encrypted. A profile can hold up to 256 MiB of
+site files. A site that rewrites records often can use several times its live data until
+Chromium compacts it, and that space counts.
 
-Keep streaming requests open and disable proxy buffering. The dashboard renews
-access every ten seconds. A lost heartbeat closes the stream within 26 seconds.
-The tab expires after two minutes without activity, after 30 minutes total or
-when its grant expires. Reopening the viewer invalidates the old connection.
+If a save fails, Executor logs the step and cause, deletes the open profile and keeps the
+last saved one. The next start uses that older state. A browser crash before a save loses
+the changes since the last one. A clean shutdown saves every open profile.
 
-Never enable body logging on viewer routes. Frames, audio, signaling credentials and
-input pass through the host.
+Executor also keeps up to 64 MiB of each profile's HTTP and script cache, so a cold start
+does not download the site's assets again. It is encrypted and erased with the profile. A
+missing cache only makes the next start slower.
 
-### Cloud WebRTC
+Cloud stores profiles and caches in R2. A profile over 64 MiB uploads in parts and
+replaces the old one in a single step. If the container stops before an upload finishes,
+the changes in it can be lost.
 
-Cloud streams over HTTPS by default. To enable WebRTC, configure a dedicated TURN
-server with one public relay IP, TLS on port 5349, TURN REST shared-secret
-authentication, per-user quotas and relay permissions limited to the server’s own
-relay address and port range. Block private, metadata and unrelated destinations.
-The relay must support connections between allocations on the same server. Use a
-DNS-only hostname reachable by Workers TCP sockets and browsers. Set
-`BROWSER_TURN_HOST` and `BROWSER_TURN_SECRET` (at least 32 characters) together
-when deploying the browser stack. Keep the shared secret in the Worker.
-The Worker issues separate short-lived credentials for each end and connects
-the container to this fixed TURN endpoint over an authenticated WebSocket tunnel.
-Container internet access stays disabled. Verify TLS, relayed sound,
-data-channel input and fallback in staging before enabling users.
+### Reused tabs
 
-## Cloudflare staging
+After a call, the tab stays open for up to 15 minutes, so the next call can continue from
+the live page. Timers and sockets keep running in between. Each call gets new handles.
+The configured URL resumes the page where the site left it, and any other URL navigates
+the tab. After a handler fails, the next call loads the page again, unless the page was
+still loading. Do not rely on reuse for correctness, or for background work: use a Watcher
+for that.
 
-The [Alchemy stack](../../apps/hosted/cloud/browser/alchemy.run.ts) runs one
-Durable Object per organization. The Worker checks the host and grant before
-routing a request. The Durable Object starts a standard-2 Linux container on
-demand. The image runs as a non-root user and pins Executor Browse 0.2.7 by
-SHA-256. Playwright uses a private Chrome DevTools Protocol (CDP) pipe.
+`withPage` returns the handler's result even if saving fails. `withPageResult` returns
+`{ result, session }`, where `session` is `saved`, `pending` while the tab stays open or
+`unconfirmed` if closing failed. A result does not prove that the site committed a change.
+Check the site before repeating a write.
 
-### Configure the browser stack
+## Limits and isolation
 
-- Set `EXECUTOR_BROWSER_URL` to a dedicated HTTPS domain with the path `/mcp`.
-  Keep the domain out of the origins apps can visit. Alchemy derives the
-  domain and `BROWSER_ORIGIN` from this URL. It disables workers.dev and
-  preview URLs.
-- Set `BROWSER_SNAPSHOT_KEY` to a persistent random 32-byte hex key and
-  `EXECUTOR_BROWSER_SECRET` to a separate random secret. Store both as Worker
-  secrets. Keep them out of source and command arguments.
-- Give the API and AppData Workers the same `EXECUTOR_BROWSER_URL` and
-  `EXECUTOR_BROWSER_SECRET`. For Watchers, set the [callback origin](#watcher-callbacks).
+An organization can have eight profiles open at once, each with one tab and up to four
+popups. Calls on one profile run in the order they arrive. A call waits up to 45 seconds
+for its turn, then fails with a `BrowserError` whose `busy` is `true`. It fails at once
+while someone has the profile open in a viewer. Never call `withPage` for a profile inside
+another `withPage` on that profile.
 
-The Worker derives a snapshot key for each organization. Keep the snapshot key stable. If you rotate the
-relay secret, the next authenticated request closes active profiles. Reopen
-the viewer after rotation.
+Each account has its own storage partition. Executor identifies and encrypts saved data by
+organization, app, profile and site permissions, and takes the app's identity from the
+account's credential. An app cannot switch profiles by passing another ID.
 
-To approve extra resource hosts for an organization, set the `BROWSER_TENANTS`
-secret to a JSON array of `{ organization, snapshotKey, resources }`. An entry's
-own `snapshotKey` replaces the derived one.
+A browser process never serves two organizations. On Local, each profile has its own
+process. On Cloud and self-host, profiles that allow the same origins share one, except
+profiles with Watchers. A compromised process can affect every profile in it.
 
-### Deploy and verify
+The process's proxy refuses every host outside those origins. This covers frames, popups,
+workers and secure WebSockets. WebRTC and WebTransport cannot send UDP, so calls do not
+connect. Local resolves names itself and connects only to public addresses. Keep the
+Chromium sandbox on, and check isolation again after changing the Browse build.
 
-Use Docker with Linux amd64 support and Cloudflare credentials. From the
-repository root, review the plan before deploying. Alchemy manages the image,
-Durable Object, SQLite migrations, secrets, domain and private R2 bucket.
-Check ownership before adopting an existing bucket.
+Executor adds nothing to a page's global objects, except while a Watcher waits for
+notifications or WebSocket messages. Service workers run, except while an agent records
+the network.
 
-```sh
-bun run --cwd apps/hosted/cloud/browser plan
-bun run --cwd apps/hosted/cloud/browser deploy
-```
+Grant access only to trusted app code. It can run JavaScript in the page, read the site's
+data and act as the user. Expose narrow tools with fixed scripts and checked arguments, and
+require approval for writes.
 
-The container has no direct internet access. The
-[HTTPS interceptor](https://developers.cloudflare.com/containers/api/durable-object-container/#interceptoutboundhttps)
-terminates TLS and can see site traffic. It allows the organization's active
-origins and handles authenticated snapshot requests. The browser proxy
-restricts each profile further. Use Cloudflare synthetic DNS only inside
-the container. Local Executor resolves and pins
-public IPv4 and IPv6 addresses.
+## Sharing one browser
 
-Before enabling access, verify the Chromium sandbox, TLS interception,
-redirects, blocked destinations, organization routing, revocation, cold
-starts and R2 recovery on the target account. The stack pins Alchemy beta.88
-for [Durable Object scheduling](https://developers.cloudflare.com/containers/configuration/scheduling-policy/).
-Test that scheduling works on the target account. Docker's default seccomp
-profile can block Chromium namespaces. For local Docker tests, use
-[Playwright's seccomp profile](https://playwright.dev/docs/docker) and keep
-the sandbox enabled.
+`BROWSER_PARTITION_PROXIES=1` puts all of an organization's profiles in one browser, each
+with its own network rules. It is off by default because it needs a Browse build with
+[executor-browse #32](https://github.com/UsefulSoftwareCo/executor-browse/pull/32). With
+any other build, Executor refuses to open a profile. Set it on the Local process, the
+self-host overlay or the Cloud browser stack.
 
-## Session recovery
+Leave it off on a Mac. The shared browser has a window only if a sign-in opened it, so
+sites that refuse a browser without one can refuse the sign-in.
 
-Profiles preserve cookies, local storage and IndexedDB values such as
-`CryptoKey` and `Blob`. Older snapshots may require a new sign-in. Local and
-Cloud accept up to 256 MiB of site storage files per profile. Files are compressed
-before they are encrypted. Cloud stores snapshots in R2. It uploads one over 64 MiB
-in parts and switches to them in a single step, so an interrupted upload leaves the
-last saved snapshot in place. A site that rewrites records often can use several times its live data on
-disk until Chromium compacts it, and that space counts.
+Each browser starts with eight partitions, and each partition has its own loopback proxy
+that refuses everything until a profile uses it. A profile that needs a ninth partition
+starts another browser. Closing a profile while others are open saves its cookies, local
+storage and the IndexedDB data of the exact origins the app allows. Everything else,
+including storage under wildcard hosts, is saved when the last profile closes.
 
-If a save fails, Executor logs the step and cause, deletes the open profile and keeps
-the last saved snapshot. The next launch starts from that older state. The deleted
-profile is unencrypted, so it is never left on disk for recovery.
+To use a new Browse build:
 
-`withPage` returns the handler result even when closing the managed tab fails.
-Managed calls retain the tab automatically for up to 15 minutes. After a handler
-fails, the next call loads the page again, so it never sees a half-finished page.
-If the page was still loading when the handler gave up, the next call continues that
-load once instead.
-Calls on the same profile get new handles. The configured URL resumes the live
-app after same-origin redirects; explicit deep links navigate the existing tab.
-Viewer, network observation and watcher sessions remain separate.
-Timers and sockets can continue between calls.
-The idle timer starts when a call ends, independently of the active
-handle timeout. Grants and capacity can shorten it. Persistence is `pending` until the tab
-is retired. Do not rely on reuse for correctness or for background activity;
-use a Watcher for that.
+1. Follow Browse's [build instructions](https://github.com/UsefulSoftwareCo/executor-browse/tree/main/browser/chromium#build-and-verify)
+   or use a published build that includes the change.
+2. Run the [tests](#tests) against it with `BROWSER_PARTITION_PROXIES=1`.
+3. For Cloud and self-host, set `BROWSE_URL` and `BROWSE_SHA256` in the
+   [Dockerfile](Dockerfile) to the Linux bundle.
 
-Use `withPageResult` for `{ result, session }`. A confirmed checkpoint reports
-`saved`, a profile waiting for its sibling tabs reports `pending`, and a failed
-or timed-out close reports `unconfirmed`. Check the site before repeating any
-external effect. A successful handler alone cannot prove a site committed a change.
+A profile saved by a newer Browse does not open in one with an older major version.
 
-Executor also keeps each profile's HTTP and compiled-script cache between browser
-restarts, so a cold start does not download the site's assets again. The cache is
-encrypted like the snapshot, holds up to 64 MiB and is erased with the profile. A
-missing or damaged cache only makes the next start slower. Local and
-self-host keep it beside the snapshot.
+## Tests
 
-A Cloud container loses its disk whenever it stops, so Cloud also uploads the cache
-to R2 as `<snapshot>.cache` after it saves the profile. A new container downloads it
-while the browser starts and continues without it after five seconds. A failed upload
-or download never fails a call or a save.
-
-Cloud stages encrypted state on the container filesystem before uploading it.
-It retries the same conditional write up to twice and checks the ciphertext on
-version conflicts. Reopening retries outstanding writes before loading state.
-A conflicting version blocks recovery. Losing the container filesystem before
-upload finishes can lose that checkpoint. Only the remote copy survives eviction.
-
-## Lifecycle and security
-
-The host forwards authenticated POST requests to the reserved browser MCP
-host. It supplies the app ID after resolving the account credential. An app
-cannot switch profiles by passing a different identity or tab ID.
-
-Each account has a separate storage partition. Executor uses the organization,
-app, profile and site permissions to identify and encrypt its saved data.
-Live tabs and session storage disappear when the browser exits.
-
-By default, profiles in one organization share a Browse process when they
-allow the same HTTPS origins. On Local, each profile has its own process. Profiles with
-watchers enabled also use a dedicated process in this mode so that an indefinitely
-renewed tab cannot delay another account's save or hold its partition slot. The proxy
-enforces one set of permissions per process. Profiles with different permissions
-run in separate processes. Never share a process across organizations. A
-browser compromise can affect the whole organization.
-
-An organization can have up to eight active profiles, each with one tab.
-Tool calls on the same profile run one at a time in the order they arrive. A call
-waits up to 45 seconds for its turn, then fails with a `BrowserError` whose `busy`
-is `true`. A call fails at once while someone has the profile open in a viewer.
-Never call `withPage` for a profile inside another `withPage` on that profile.
-Closing a tab releases it for the next tool. Its partition stays in memory
-and counts toward the process limit of eight until the last tab closes.
-Chromium then writes the files and Executor encrypts each profile separately.
-A crash before then can lose changes. A clean shutdown saves active sessions.
-On Cloud the Durable Object stops the container after 15 minutes of inactivity.
-
-The macOS build uses Browse's Executor CDP domain. The pinned Linux build uses the
-internal shell tab API with the headless Ozone backend and tab-scoped CDP cookie commands.
-Keep the Chromium sandbox enabled and verify partition isolation after changing builds.
-
-Grant access only to trusted app code. It can evaluate JavaScript, extract allowed site
-data and act on the user's behalf. Expose narrow tools with fixed scripts and validated
-arguments. Require approval for mutations. Declared origins
-cover frames, popups, workers, WebRTC and secure WebSockets: the profile's proxy refuses
-every other host. WebRTC and WebTransport cannot send UDP, so calls do not connect. An
-agent's tool keeps working on the page it opened, and up to four popups can stay open
-beside it. Executor adds nothing of its own to a page’s global objects, except while a
-Watcher waits for notifications or WebSocket messages. Service workers run, except while an agent observes the network.
-
-## Managed Chromium build
-
-Shared-browser mode runs profiles with different site permissions as separate partitions
-of one browser. **It becomes the default once
-[executor-browse #32](https://github.com/UsefulSoftwareCo/executor-browse/pull/32) ships
-in the published builds.** Until then it needs a custom Browse binary, so leave
-`BROWSER_PARTITION_PROXIES` unset. Setting it to `1` requires verified routing. A failed
-probe refuses the profile before it loads a website.
-
-`shared.test.ts` covers sign-in, video and saving in this mode. On a published build it
-stands in for the missing proxies and checkpoints, so it cannot prove isolation between
-partitions or IndexedDB checkpoints. Run it on the patched build before changing the default.
-
-1. Use a verified Browse binary that includes [per-partition proxies and IndexedDB checkpoints](https://github.com/UsefulSoftwareCo/executor-browse/pull/32).
-   Browse maintains the [build instructions](https://github.com/UsefulSoftwareCo/executor-browse/tree/main/browser/chromium#build-and-verify)
-   and [release process](https://github.com/UsefulSoftwareCo/executor-browse/tree/main/release/browser).
-2. Set `EXECUTOR_BROWSE_BIN` to the packaged executable and run the managed and shared tests below
-   with `BROWSER_PARTITION_PROXIES=1`. The cross-site test closes one profile, verifies
-   its encrypted checkpoint, interrupts the browser while a sibling is open and restores
-   the first profile's cookie, local storage, key and blob.
-3. For Local, set the same variables on the Local Executor process. For Cloud, pin the verified
-   Linux bundle URL and SHA-256 in the deployment Dockerfile (`BROWSE_URL` and
-   `BROWSE_SHA256`) and set `BROWSER_PARTITION_PROXIES="1"` on the browser Worker.
-   Changing the flag drains the previous Container before replacing it. To roll back,
-   remove the flag and retain a compatible browser major version.
-
-Each organization starts with one browser on demand. Each browser has eight single-use
-partition IDs. Each maps to its own loopback proxy for the browser's lifetime.
-Each proxy starts closed and only accepts the assigned origins once a randomized
-request reaches the expected listener. The default partition has no working proxy.
-Tabs enforce their own navigation and worker policy. A new account starts
-another browser if all eight IDs are used and an existing tab still needs the old browser.
-Reopening an account uses the existing partition until that browser exits.
-
-Closing a profile while another is open checkpoints cookies, local storage and the
-default first-party IndexedDB buckets of the exact origins an app allows. Storage under
-wildcard hosts or sites visited during sign-in, apart from cookies, is saved once the
-last tab closes. Browse snapshots each bucket
-on its own storage sequence and rejects a busy bucket. Interim checkpoints retain
-previously saved File System and WebStorage files. Changes to those files are durable
-only after the last tab in that browser closes. A clean shutdown captures all native
-files. Chromium releases the partitions together on exit.
-
-## Live verification
-
-With `EXECUTOR_BROWSE_BIN` set, run from the repository root.
+With `EXECUTOR_BROWSE_BIN` set, run from the repository root:
 
 ```sh
 bunx --no-install vitest run --config playground/browser-session/vitest.config.ts
 ```
 
 The managed and shared tests need access to example.com, example.net and example.org.
-They use temporary state to check access, interaction,
-encrypted restart recovery and profile isolation. An intercepted HTTPS fixture exercises
-native WebMCP, network metadata, cookie-authenticated JSON, UI controls and file transfers.
-The Watcher test checks signed callbacks, retries, replay rejection and
-recovery after a tool closes its tab.
+They keep their state in temporary directories. Without `BROWSER_PARTITION_PROXIES=1`, the
+shared tests stand in for the proxies and IndexedDB checkpoints that published builds lack.
+They then do not prove isolation between partitions.
