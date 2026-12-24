@@ -3048,6 +3048,20 @@ export const invariants = {
     whyNoSurface: "Telemetry is not shown on any surface.",
     imports: ["../src/implementation/remote-app-runner.ts"],
   },
+  "mcp-program-holds-no-tool-definitions": {
+    file: "packages/mcp/test/large-tool-lists.test.ts",
+    rule: "A program or call keeps only the names, routers and read-only marks of the tools of each app it uses, not their descriptions and schemas. What needs a tool's definition reads it again, for the app version the program started with, or fails if it is gone. So a program over many or large apps does not fill the memory of its session, which on Cloud other sessions share, and every result and error stays the same.",
+    whyNoSurface:
+      "A program returns the same either way. What differs is the memory it holds while it runs, which no surface shows.",
+    imports: ["../testing/large-tool-lists.ts"],
+  },
+  "mcp-unreadable-tool-definition-stays-contained": {
+    file: "packages/mcp/test/large-tool-lists.test.ts",
+    rule: "Describing tools takes their definitions from the one read of each app's list. When a running program describes a tool after its app was loaded, the definition is read again, for at most the usual discovery wait. If that read fails, takes too long or no longer has the tool, that tool is still returned and says its definition could not be read, and every other tool is described as usual.",
+    whyNoSurface:
+      "A list that fails or hangs only the second time it is read cannot be arranged from a surface.",
+    imports: ["../testing/large-tool-lists.ts"],
+  },
   "mcp-skill-listing-holds-no-files": {
     file: "packages/mcp/test/large-skill-listing.test.ts",
     rule: "An MCP skills listing reads every file of every app's skills, for their digests and sizes. It lets go of an app's file contents once that app's skills are checked, so a caller with many or large skills does not fill the memory of the process that lists them, which on Cloud other sessions share.",

@@ -245,6 +245,7 @@ function listTools<E extends Error>(
   app: AppId,
   accounts: AppAccounts,
   paged: Effect.Effect<void>,
+  exactly?: VersionId,
 ) {
   return Effect.gen(function* () {
     const list = (version?: VersionId, cursor?: Cursor) =>
@@ -256,7 +257,7 @@ function listTools<E extends Error>(
         .pipe(Effect.tap(() => paged));
     const forModel = (items: ReadonlyArray<AppTool>) =>
       items.filter((tool) => (tool as AppTool & AppOnly).appOnly !== true);
-    let page = yield* list();
+    let page = yield* list(exactly);
     const version = page.version;
     const tools: AppTool[] = forModel(page.items);
     const progress = pageProgress("the app's tools");
@@ -268,6 +269,17 @@ function listTools<E extends Error>(
     return { tools, routers: page.routers, version };
   });
 }
+
+const withoutDefinition = (tool: AppTool & PerTool): AppTool & PerTool => ({
+  app: tool.app,
+  version: tool.version,
+  name: tool.name,
+  description: "",
+  inputSchema: {},
+  ...(tool.readOnly === undefined ? {} : { readOnly: tool.readOnly }),
+  ...(tool.router === undefined ? {} : { router: tool.router }),
+  ...(tool.perTool === undefined ? {} : { perTool: tool.perTool }),
+});
 
 const renderableToolSchema = (schema: Tool.JsonSchema) => {
   let unrendered = false;
@@ -325,6 +337,7 @@ type Entry = {
   readonly tool: AppTool;
   readonly target: Target;
   readonly exact?: true;
+  readonly reduced?: true;
   readonly resolvesAccounts?: true;
   readonly speculative?: true;
 };
@@ -1143,6 +1156,10 @@ function catalog(
         progress.unavailableApps = unavailableApps();
       });
     const listed = new Map<string, ReadonlyArray<Entry>>();
+    const definitions = new Map<AppId, WeakRef<ReadonlyArray<AppTool>>>();
+    const readings = new Map<AppId, Semaphore.Semaphore>();
+    const wanted = new Set<string>();
+    const wantedTools = new Map<string, AppTool>();
     const loadedTargets = new Map<string, Target>();
     const indexed = new Map<string, ReadonlyArray<SearchTarget>>();
     const call =
@@ -1155,13 +1172,13 @@ function catalog(
             Effect.flatMap((input) =>
               Effect.gen(function* () {
                 if (hasAccountsKey(input)) {
-                  const targetTool =
+                  const target =
                     entry.exact === true
                       ? ((yield* described([entry.path])).find(
                           (candidate) => candidate.path === entry.path,
-                        )?.tool ?? entry.tool)
-                      : entry.tool;
-                  const schemas = yield* renderSchemas(targetTool);
+                        ) ?? entry)
+                      : entry;
+                  const schemas = yield* renderSchemas((yield* definition(target)).tool);
                   if (schemas.input.properties?.[accountsKey] === undefined)
                     return yield* new AccountChoiceUnsupported({ app: entry.target.id });
                 }
@@ -1213,16 +1230,12 @@ function catalog(
           );
         });
     const program = (entry: Entry) =>
-      renderSchemas(entry.tool).pipe(
-        Effect.map((schemas) =>
-          Tool.make({
-            description: entry.tool.description,
-            input: schemas.input,
-            output: schemas.output ?? Schema.Json,
-            execute: call(entry),
-          }),
-        ),
-      );
+      Tool.make({
+        description: "",
+        input: { type: "object" },
+        output: {},
+        execute: call(entry),
+      });
 
     const accountsOf = onceEach((app: AppId) =>
       discover("mcp.discovery.accounts", app, backend.listAccounts({ app })).pipe(
@@ -1336,13 +1349,19 @@ function catalog(
           linked,
         };
         loadedTargets.set(app.slug, described);
+        definitions.set(app.id, new WeakRef(catalog.tools));
         listed.set(
           app.slug,
-          catalog.tools.map((tool) => ({
-            path: `${namespace}.${toolPath(tool.name)}`,
-            tool,
-            target: described,
-          })),
+          catalog.tools.map((tool) => {
+            const path = `${namespace}.${toolPath(tool.name)}`;
+            if (wanted.has(path)) wantedTools.set(path, tool);
+            return {
+              path,
+              tool: withoutDefinition(tool),
+              target: described,
+              reduced: true as const,
+            };
+          }),
         );
       });
 
@@ -1513,6 +1532,7 @@ function catalog(
     const described = (names: ReadonlyArray<string> | "all") =>
       Effect.gen(function* () {
         const selected = named(names).map(withTools);
+        if (names !== "all") for (const name of names) wanted.add(name);
         yield* load(selected);
         if (names !== "all") yield* revealNamed(selected);
         const entries = selected
@@ -1602,11 +1622,7 @@ function catalog(
                   });
             const found = [...listedEntries, ...unlistedEntries];
             tools[app.slug] = Object.fromEntries(
-              yield* Effect.forEach(found, (entry) =>
-                program(entry).pipe(
-                  Effect.map((tool) => [entry.path.slice(prefix), tool] as const),
-                ),
-              ),
+              found.map((entry) => [entry.path.slice(prefix), program(entry)] as const),
             );
           }),
         { discard: true },
@@ -1684,30 +1700,73 @@ function catalog(
           if (entries.length !== wanted.size) continue;
           const prefix = app.slug.length + 1;
           tools[app.slug] = Object.fromEntries(
-            yield* Effect.forEach(entries, (entry) =>
-              program(entry).pipe(Effect.map((tool) => [entry.path.slice(prefix), tool] as const)),
-            ),
+            entries.map((entry) => [entry.path.slice(prefix), program(entry)] as const),
           );
           namespaces.set(app.slug, "available");
           served.add(app.id);
         }
         return served;
       });
+    const readAgain = (entry: Entry, accounts: AppAccounts) =>
+      Effect.gen(function* () {
+        const tools =
+          definitions.get(entry.target.id)?.deref() ??
+          (yield* listTools(backend, entry.target.id, accounts, Effect.void, entry.target.version))
+            .tools;
+        definitions.set(entry.target.id, new WeakRef(tools));
+        const tool = tools.find((candidate) => candidate.name === entry.tool.name);
+        return (
+          tool ?? (yield* toolError(`The definition of '${entry.path}' could not be read again`))
+        );
+      });
+    const definition = (entry: Entry): Effect.Effect<Entry, Error> =>
+      Effect.gen(function* () {
+        const loaded = loadedWith.get(entry.target.slug);
+        if (entry.reduced !== true || loaded === undefined) return entry;
+        const reading = readings.get(entry.target.id) ?? Semaphore.makeUnsafe(1);
+        readings.set(entry.target.id, reading);
+        const tool =
+          wantedTools.get(entry.path) ??
+          (yield* reading
+            .withPermits(1)(readAgain(entry, loaded.accounts))
+            .pipe(
+              Effect.timeoutOrElse({
+                duration: discoveryWaitMs,
+                orElse: () =>
+                  Effect.fail(toolError(`Reading the definition of '${entry.path}' took too long`)),
+              }),
+            ));
+        const { reduced: _reduced, ...whole } = entry;
+        return { ...whole, tool };
+      });
+    const readable = (entry: Entry): Effect.Effect<Entry> =>
+      definition(entry).pipe(
+        Effect.catch((error) =>
+          Effect.as(reportFailure(error), {
+            ...entry,
+            tool: {
+              ...entry.tool,
+              description:
+                "This tool exists, but its definition could not be read just now, so its input and output are not shown. Describe it again in a moment.",
+            },
+          }),
+        ),
+      );
     const full = (entry: Entry): Effect.Effect<Entry> => {
       const describeTool = backend.describeTool;
       if (describeTool === undefined || (entry.tool as AppTool & PerTool).perTool !== true)
-        return Effect.succeed(entry);
+        return readable(entry);
       return describeTool({
         app: entry.tool.app,
         version: entry.tool.version,
         tool: entry.tool.name,
       }).pipe(
-        Effect.map((tool) =>
+        Effect.flatMap((tool) =>
           tool === undefined || (tool as AppTool & AppOnly).appOnly === true
-            ? entry
-            : { ...entry, tool: { ...tool, app: entry.tool.app } },
+            ? readable(entry)
+            : Effect.succeed({ ...entry, tool: { ...tool, app: entry.tool.app } }),
         ),
-        Effect.orElseSucceed(() => entry),
+        Effect.catch(() => readable(entry)),
       );
     };
     return {
