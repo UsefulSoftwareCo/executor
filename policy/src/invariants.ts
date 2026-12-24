@@ -2999,6 +2999,13 @@ export const invariants = {
       "Data steps run only from Cloud's background job and host startup; no surface starts one or shows its outcomes. The test runs the step through the real data step runner and journal over a real database, against deployments recorded with the real apps-host storage; only the redeploy is a stand-in, since a real one needs the app host's worker build.",
     imports: ["../testing/apps-host-contract-rebuild.ts"],
   },
+  "tool-answers-travel-in-the-smaller-form": {
+    file: "packages/sdk/test/answer-text.test.ts",
+    rule: "On Cloud, an app's answer crosses from the Worker that ran the app to its caller as JSON text. When only a few of its characters lie outside Latin-1, they are escaped so the text takes one byte per character instead of two; when escaping would not make it smaller, it is sent as it is. The value that arrives is the same either way.",
+    whyNoSurface:
+      "A caller gets the same answer in both forms. What differs is the memory it takes on the way and how large it may be before Cloudflare refuses the message, and lab does not run on Cloudflare.",
+    imports: ["node:v8", "../src/implementation/remote-app-runner.ts"],
+  },
   "openapi-json-text-ascii-and-same-value": {
     file: "packages/apps/test/document-text.test.ts",
     rule: "A document collected from its decoded chunks, however its bytes were split, is JSON exactly when its own text starts with `{` after whitespace; a JSON document whose non-ASCII characters are few enough that escaping them shrinks its text below two bytes per character is collected as ASCII text that parses to exactly the value its own text parses to, and any other document is collected unchanged.",
