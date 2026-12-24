@@ -2112,6 +2112,34 @@ export const invariants = {
       "A caller cannot delay a refusal past the next acquisition or directly observe which lease the host releases when the invocation closes.",
     imports: ["../src/index.ts"],
   },
+  "app-cache-same-size-rewrites-skip-usage": {
+    file: "packages/app-cache/test/stored-size.test.ts",
+    rule: "Rewriting a cache entry at the same byte size stores its new value and expiry with one row change and leaves the usage row alone. A new or resized entry also changes the usage row.",
+    whyNoSurface:
+      "A caller reads back the same entry however many rows its write changed. Only the database's change count shows the extra one.",
+    imports: ["../testing/node-sqlite.ts", "../../apps-host/testing/prepare-records.ts"],
+  },
+  "app-cache-same-size-rewrites-write-two-rows": {
+    file: "packages/app-cache/test/stored-size.test.ts",
+    rule: "In a Durable Object a same-size rewrite of a cache entry is billed as two written rows, the entry and its expiry index. A resize is billed as three and a new entry as four.",
+    whyNoSurface:
+      "Written rows appear on the Cloudflare bill and in the storage cursor, never in a reply. The test runs the store in a real workerd and reads the cursor's count.",
+    imports: ["../testing/node-sqlite.ts", "../../apps-host/testing/prepare-records.ts"],
+  },
+  "app-cache-usage-matches-stored-values": {
+    file: "packages/app-cache/test/stored-size.test.ts",
+    rule: "After every cache command the usage row holds the summed byte size of the stored values and the number of rows, including rows that hold only a lease and rows past their expiry.",
+    whyNoSurface:
+      "Usage decides only when a full cache refuses a write, so a caller cannot see it drift. The test compares it with the stored values after each generated command.",
+    imports: ["../testing/node-sqlite.ts", "../../apps-host/testing/prepare-records.ts"],
+  },
+  "app-cache-size-limits-refuse-growth": {
+    file: "packages/app-cache/test/stored-size.test.ts",
+    rule: "A cache at its total byte limit accepts rewrites that keep an entry's size and refuses a new or larger entry with the limit it exceeded. A refused write changes neither the entries nor their usage.",
+    whyNoSurface:
+      "A caller sees only a capacity failure, and filling an app's cache to the byte through its tools takes 128 MB of upstream responses. The test fills the store directly.",
+    imports: ["../testing/node-sqlite.ts", "../../apps-host/testing/prepare-records.ts"],
+  },
   "url-secrets-removed-from-text": {
     file: "packages/utils/test/url-policy.test.ts",
     rule: "Cleaned text keeps no URL password, user token, query or fragment, whatever the scheme, the characters around the URL or an @ in its path.",

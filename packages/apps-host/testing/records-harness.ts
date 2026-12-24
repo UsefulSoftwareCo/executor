@@ -14,6 +14,8 @@ import type {
   SqlTxnFeeder,
   SqlTxnOutcome,
 } from "../../apps-next/src/contract.ts";
+import { sqliteCache } from "../../app-cache/src/sqlite.ts";
+import { Effect } from "effect";
 
 export { AppDatabase };
 
@@ -101,6 +103,28 @@ export class Harness extends DurableObject<Env> {
         return Response.json({
           value: readOnlyQuery(this.ctx.storage, body.query as QueryRequest),
         });
+      }
+      if (url.pathname === "/cache") {
+        const { commands } = body as unknown as { readonly commands: ReadonlyArray<unknown> };
+        let rowsWritten = 0;
+        const cached = sqliteCache({
+          sql: {
+            exec: (query, ...bindings) => {
+              const cursor = this.ctx.storage.sql.exec(query, ...bindings);
+              const rows = cursor.toArray();
+              rowsWritten += cursor.rowsWritten;
+              return { toArray: () => rows, one: () => rows[0] };
+            },
+          },
+          transactionSync: (work) => this.ctx.storage.transactionSync(work),
+        });
+        const value: Array<number> = [];
+        for (const command of commands) {
+          rowsWritten = 0;
+          await Effect.runPromise(cached("test", command));
+          value.push(rowsWritten);
+        }
+        return Response.json({ value });
       }
       if (url.pathname === "/legacy") {
         const worker = this.env.LOADER.get("records-legacy-facet", async () => ({
