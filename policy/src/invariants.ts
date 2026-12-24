@@ -750,6 +750,21 @@ export const invariants = {
       "No service in a test host answers with these messages, and what decides the wording is the message the app passes on.",
     imports: ["../src/contracts/shared.ts", "../src/contracts/tools.ts", "apps/contracts"],
   },
+  "background-runs-leave-out-outdated-accounts": {
+    file: "packages/sdk/test/background-accounts.test.ts",
+    rule: "A schedule or webhook of a requirement that takes a list runs on the linked accounts of its current provider, app-wide and personal alike. When none fits, or the webhook's own source account does not, every linked account stays selected so the run fails with the reason.",
+    whyNoSurface:
+      "A webhook's source account is fixed when the service calls back, and a scheduled run finishes after the request that started it. The test resolves the accounts of both directly.",
+    imports: [
+      "../src/contracts/app-slug.ts",
+      "../src/contracts/executor.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/background-accounts.ts",
+      "../src/implementation/database.ts",
+      "../src/implementation/storage.ts",
+      "fumadb-effect/pglite",
+    ],
+  },
   "webhook-source-reads-only-live-subscriptions": {
     file: "packages/sdk/test/managed-webhooks.test.ts",
     rule: "Reconciling one account's webhook source reads only the subscriptions Executor set up for that app and account whose status is not stopped, in id order, whatever other subscriptions the app keeps.",
@@ -2970,6 +2985,13 @@ export const invariants = {
     whyNoSurface:
       "The test exercises the connect form's option mapping directly to cover different hosts, shared hosts and single-option providers without launching an OAuth service for each declaration.",
     imports: ["../src/contracts/credentials.ts"],
+  },
+  "accounts-tab-shows-outdated-links": {
+    file: "packages/ui/test/account-choices.test.ts",
+    rule: "An account linked to a requirement for an earlier provider definition stays listed as linked on the Accounts tab, after the accounts that fit. An account of the current provider is listed only as the server reports it.",
+    whyNoSurface:
+      "The test runs the tab's own list rule over linked and unlinked accounts of both definitions, without redeploying an app behind an open tab for every mix.",
+    imports: ["../src/contracts/app-accounts.ts"],
   },
   "oauth-form-never-guesses-between-saved-clients": {
     file: "packages/ui/test/oauth-client-choice.test.ts",
