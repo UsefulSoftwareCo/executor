@@ -848,6 +848,40 @@ export const invariants = {
       "@executor-js/sdk/core",
     ],
   },
+  "apps-host-skills-of-the-version-in-hand": {
+    file: "packages/apps-host/test/deployment-skills.test.ts",
+    rule: "Listing, bundling and reading an app's skills read the packaged skills by the id of the deployment the request already holds, so a deploy that lands after that deployment was read changes neither the version nor the skills in the answer.",
+    whyNoSurface:
+      "The deploy has to land between two database reads inside one request. The test lands it there with the real gateway, control plane and storage; only the app's host process is a stand-in.",
+    imports: ["../testing/deployment-skills.ts"],
+  },
+  "apps-host-skills-retry-reads-the-new-version": {
+    file: "packages/apps-host/test/deployment-skills.test.ts",
+    rule: "When the version a skills request started with cannot serve its catalog and another version has replaced it, the answer has the new version's id, its packaged skills and its catalog's skills, and does not say the catalog is unavailable.",
+    whyNoSurface:
+      "The old version has to stop answering and be replaced within one request, which a deploy on a real host does only by chance.",
+    imports: ["../testing/deployment-skills.ts"],
+  },
+  "apps-host-tools-read-no-skills": {
+    file: "packages/apps-host/test/deployment-skills.test.ts",
+    rule: "No statement run for tools/list in any tool mode, for a search or for a tool call selects a deployment's skills, and one skills listing selects them once for each app.",
+    whyNoSurface:
+      "The answers are the same either way. Only the bytes read from the database differ, and an app's skills can be megabytes.",
+    imports: ["../testing/deployment-skills.ts"],
+  },
+  "apps-host-skills-content-and-revision": {
+    file: "packages/apps-host/test/deployment-skills.test.ts",
+    rule: "Listing, bundling and reading serve the packaged skills, less those the app's own catalog replaces, then the catalog's, and an unchanged version keeps the revision it was served with before.",
+    whyNoSurface:
+      "Journeys show that packaged skills are listed and read. A revision that changed for every app at once would still look valid to each of them; the test compares it with recorded values.",
+    imports: ["../testing/deployment-skills.ts"],
+  },
+  "apps-host-skills-of-a-removed-app-fail": {
+    file: "packages/apps-host/test/deployment-skills.test.ts",
+    rule: "A skills request whose app is removed after its deployment was read fails: with AppNotFound once the app is gone, and with a storage error while only its deployments are. It never answers that the app has no packaged skills.",
+    whyNoSurface: "The removal has to land between two database reads inside one request.",
+    imports: ["../testing/deployment-skills.ts"],
+  },
   "apps-host-per-member-app-keeps-server-icons": {
     file: "packages/apps-host/test/per-member-icons.test.ts",
     rule: "Activating a version stores the icons its MCP server declares, in order and with their themes, even when listing tools requires a member's account.",

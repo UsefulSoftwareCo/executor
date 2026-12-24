@@ -84,6 +84,7 @@ import {
   readListedTool,
   readListedTools,
   readPageTools,
+  readSkills,
   type ActiveId,
   type PageTools,
   liveBuilds,
@@ -458,6 +459,9 @@ export interface ControlPlane {
     deployment: ActiveDeployment,
     name: string,
   ) => Effect.Effect<McpTool | undefined, StorageError>;
+  readonly skills: (
+    deployment: ActiveDeployment,
+  ) => Effect.Effect<ReadonlyArray<StoredSkill> | undefined, StorageError>;
   readonly pageTools: (
     apps: ReadonlyArray<string> | "all",
   ) => Effect.Effect<ReadonlyArray<PageTools>, StorageError>;
@@ -2137,6 +2141,7 @@ export const makeControlPlane = (options: {
           : storage(readActiveIds(apps === "all" ? "all" : [...apps])),
       tools: (deployment) => storage(readListedTools(deployment.id)),
       tool: (deployment, name) => storage(readListedTool(deployment.id, name)),
+      skills: (deployment) => storage(readSkills(deployment.id)),
       pageTools: (apps) =>
         apps !== "all" && apps.length === 0
           ? Effect.succeed([])

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a listing left the packaged files out to read less, the revision of every app with packaged skills would change at once with no deploy behind it, and an edited skill file would no longer change it."
+}

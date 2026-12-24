@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the packaged skills were read for whichever version is active, a deploy that lands during a skills request would put the new version's skills under the old version's id."
+}

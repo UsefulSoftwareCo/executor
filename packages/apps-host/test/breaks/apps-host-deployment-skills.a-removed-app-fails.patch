@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/storage.ts b/packages/apps-host/src/node/storage.ts
+--- a/packages/apps-host/src/node/storage.ts
++++ b/packages/apps-host/src/node/storage.ts
+@@ -486,7 +486,7 @@ export const readSkills = (deployment: string) =>
+     const rows = yield* sql`select d.skills from apps_host_deployments d
+       where d.id = ${deployment}`;
+     const row = rows[0];
+-    return row === undefined ? undefined : yield* decodeSkills(parsed(row.skills));
++    return row === undefined ? [] : yield* decodeSkills(parsed(row.skills));
+   });
+ 
+ const PageTools = Schema.Struct({

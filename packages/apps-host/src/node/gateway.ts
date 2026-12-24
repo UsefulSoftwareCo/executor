@@ -943,10 +943,15 @@ export const appsHostBackend = <E extends Error>(
             ),
           )).instructions
         : deployment.instructions;
-      const catalog = yield* catalogSkills(deployment, bodies);
+      const [packaged, catalog] = yield* Effect.all(
+        [plane.skills(deployment), catalogSkills(deployment, bodies)],
+        { concurrency: 2 },
+      );
+      const app = yield* skillApp(deployment);
+      if (packaged === undefined) return yield* new StorageError();
       const { skills, replaced, shadowed } = servedSkills(
         instructions === undefined || instructions === null ? [] : [toolsSkill(instructions)],
-        deployment.skills,
+        packaged,
         catalog.skills,
       );
       for (const name of replaced) {
@@ -968,7 +973,7 @@ export const appsHostBackend = <E extends Error>(
         );
       }
       return {
-        app: yield* skillApp(deployment),
+        app,
         version: VersionId.make(deployment.id),
         revision: yield* sha256(JSON.stringify(skills)),
         skills,

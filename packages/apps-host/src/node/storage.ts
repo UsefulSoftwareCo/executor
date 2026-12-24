@@ -376,7 +376,6 @@ export const ActiveDeployment = Schema.Struct({
   source_commit: Schema.NullOr(Schema.String),
   instructions: Schema.NullOr(Schema.String),
   unavailable: Schema.NullOr(Schema.Array(UnavailablePart)),
-  skills: Schema.Array(StoredSkill),
   mcp_path: Schema.NullOr(Schema.String),
   public_paths: Schema.Array(Schema.String),
   tools_ttl_ms: Schema.NullOr(Schema.Number),
@@ -418,7 +417,7 @@ export const readActive = (apps: ReadonlyArray<string> | "all") =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const rows = yield* sql`select d.app, d.id, d.owner, d.build, d.source_commit,
-        d.instructions, d.unavailable, d.skills, d.mcp_path,
+        d.instructions, d.unavailable, d.mcp_path,
         coalesce(d.description -> 'publicPaths', '[]'::jsonb) as public_paths, d.created_at,
         d.tools_ttl_ms, d.listed_at, d.refreshed_at, d.needs_setup, d.description,
         exists (select 1 from apps_host_per_member p where p.deployment = d.id) as per_member,
@@ -431,7 +430,6 @@ export const readActive = (apps: ReadonlyArray<string> | "all") =>
       rows.map((row) => ({
         ...row,
         unavailable: row.unavailable === null ? null : parsed(row.unavailable),
-        skills: parsed(row.skills),
         public_paths: parsed(row.public_paths),
         needs_setup: row.needs_setup === null ? null : parsed(row.needs_setup),
         description: row.description === null ? null : parsed(row.description),
@@ -478,6 +476,17 @@ export const readListedTool = (deployment: string, name: string) =>
     return tool === undefined || tool === null
       ? undefined
       : ((yield* decodeTool(parsed(tool))) ?? undefined);
+  });
+
+const decodeSkills = Schema.decodeUnknownEffect(Schema.Array(StoredSkill));
+
+export const readSkills = (deployment: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql`select d.skills from apps_host_deployments d
+      where d.id = ${deployment}`;
+    const row = rows[0];
+    return row === undefined ? undefined : yield* decodeSkills(parsed(row.skills));
   });
 
 const PageTools = Schema.Struct({
