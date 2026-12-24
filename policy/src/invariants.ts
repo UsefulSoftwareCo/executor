@@ -415,6 +415,13 @@ export const invariants = {
       "How much memory a running program holds is not visible to a client until the session's isolate runs out and is reset, which takes Cloudflare's own limit.",
     imports: ["../testing/program-values.ts"],
   },
+  "mcp-programs-pay-for-the-apps-they-use": {
+    file: "packages/mcp/test/waiting-programs.test.ts",
+    rule: "What a running program costs a session does not grow with the apps its caller can reach: with 138 apps, each of 50 programs waiting on a call holds less than 0.45 MB. A program still sees every app, and reads the tools of an app once, when it first uses it, however often and from however many places it does.",
+    whyNoSurface:
+      "How much memory a running program holds is not visible to a client until the session's isolate runs out and is reset, which takes Cloudflare's own limit.",
+    imports: ["../testing/waiting-programs.ts"],
+  },
   "mcp-held-results-are-estimated": {
     file: "packages/mcp/test/held-results.test.ts",
     rule: "A host can ask how much of the results its running programs received they still hold. Below 8 MB received in all, the answer is all of it. Above, a result counts whole while a sampled part of it is still in memory, and one that is mostly long text is counted apart once its object is gone, because a program can keep the text alone. Following a result does not keep it in memory, and a program that ends holds nothing.",
