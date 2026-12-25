@@ -38,10 +38,45 @@ export default {
         "asking which new-format apps an organization has replaces a read for one that has some, and every other read for one that has none",
       invariant: "mcp-owner-read-replaces-one",
     },
+    "only-new-format-apps-are-looked-up": {
+      title:
+        "a list or search looks up each of the caller's new-format apps once, and never an app with a version or with nothing deployed",
+      invariant: "mcp-looks-up-only-new-format-apps",
+    },
     "every-tool-mode-lists-the-same": {
       title:
         "asking for the organization's new-format apps first leaves every list the same, in every tool mode",
       invariant: "mcp-owner-read-same-lists",
+    },
+    "lists-naming-apps-read-both-at-once": {
+      title:
+        "a tools list that names the caller's apps asks for them before the read of the organization's new-format apps has ended",
+      invariant: "mcp-lists-naming-apps-read-both-at-once",
+    },
+    "a-default-list-reads-no-apps": {
+      title:
+        "a tools list in the default tool mode sends one statement when the organization has no new-format app",
+      invariant: "mcp-default-list-reads-no-apps",
+    },
+    "a-late-or-failed-owner-read-changes-no-list": {
+      title:
+        "a tools list names the same apps when the read of the organization's new-format apps fails or answers after the app list, and a late one costs one more statement",
+      invariant: "mcp-late-owner-read-same-list",
+    },
+    "only-one-list-alone-starts-both": {
+      title:
+        "a batch, a tool call and a page read do not start the app list beside the read of the organization's new-format apps",
+      invariant: "mcp-only-one-list-starts-both-reads",
+    },
+    "a-failed-app-list-leaves-the-rest": {
+      title:
+        "a tools list whose app list cannot be read still answers with the tools that belong to no app",
+      invariant: "mcp-failed-app-list-leaves-the-rest",
+    },
+    "a-closed-connection-stops-the-list": {
+      title:
+        "closing the connection of a tools list that names apps stops the read it is waiting for at once",
+      invariant: "mcp-closed-connection-stops-the-list",
     },
   },
 } as const satisfies TestFile;

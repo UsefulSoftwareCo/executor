@@ -75,7 +75,7 @@ const settings = ConfigProvider.layer(
 export type Policy = McpAccess["grant"]["policy"];
 export const everything: Policy = { kind: "all" };
 
-export type AppReads = (parameters: ReadonlyArray<unknown>) => boolean;
+export type AppReads = (parameters: ReadonlyArray<unknown>, inCallBatch: boolean) => boolean;
 
 export type Way = "call" | "execute";
 const requestOf = (by: Way, paths: ReadonlyArray<string>) =>
@@ -116,12 +116,28 @@ const world = Effect.gen(function* () {
     catalogs: 0,
     hints: [] as Array<unknown>,
     signIns: [] as Array<unknown>,
+    pins: [] as Array<ReadonlyArray<string> | undefined>,
   };
   const failing: { reads: AppReads } = { reads: () => false };
+  const callBatch: { open: boolean; closed: (() => Promise<unknown>) | undefined } = {
+    open: false,
+    closed: undefined,
+  };
   const query = pg.query.bind(pg);
-  pg.query = ((statement: string, ...rest: ReadonlyArray<never>) => {
-    if (!/^(?:begin|commit)/iu.test(statement)) seen.statements.push(statement);
-    return /executor_apps|hosted_app_access/u.test(statement) && failing.reads(rest[0] ?? [])
+  pg.query = (async (statement: string, ...rest: ReadonlyArray<never>) => {
+    if (/^(?:begin|commit|rollback)/iu.test(statement)) {
+      callBatch.open = /^begin/iu.test(statement);
+      const answered = await query(statement, ...rest);
+      if (!callBatch.open) {
+        const closed = callBatch.closed;
+        callBatch.closed = undefined;
+        await closed?.();
+      }
+      return answered;
+    }
+    seen.statements.push(statement);
+    return /executor_apps|hosted_app_access/u.test(statement) &&
+      failing.reads(rest[0] ?? [], callBatch.open)
       ? query("select 1 / 0")
       : query(statement, ...rest);
   }) as typeof pg.query;
@@ -199,17 +215,22 @@ const world = Effect.gen(function* () {
     hooks: lifecycle.hooks,
   } as never).pipe(Effect.provide(crypto));
   const host = {
-    fetchFor: (app: string) => (_url: string, init: RequestInit) => {
-      const headers = new Headers(init.headers);
-      if (headers.get("mcp-method") === "tools/call") ran.push(`${app}.${headers.get("mcp-name")}`);
-      return Promise.resolve(
-        Response.json({
-          jsonrpc: "2.0",
-          id: 1,
-          result: { resultType: "complete", structuredContent: { app }, content: [] },
-        }),
-      );
-    },
+    fetchFor:
+      (app: string, _caller: unknown, source?: Parameters<AppsHost["fetchFor"]>[2]) =>
+      (_url: string, init: RequestInit) => {
+        const headers = new Headers(init.headers);
+        if (headers.get("mcp-method") === "tools/call") {
+          ran.push(`${app}.${headers.get("mcp-name")}`);
+          seen.pins.push(source?.pins?.accounts);
+        }
+        return Promise.resolve(
+          Response.json({
+            jsonrpc: "2.0",
+            id: 1,
+            result: { resultType: "complete", structuredContent: { app }, content: [] },
+          }),
+        );
+      },
   } as unknown as AppsHost;
   const executor = yield* withAppsHost({
     startup: "request",
@@ -370,6 +391,7 @@ const world = Effect.gen(function* () {
         catalogs: seen.catalogs,
         hints: seen.hints.length,
         signIns: seen.signIns.length,
+        pins: seen.pins.length,
         ran: ran.length,
       };
       const { text, status } = yield* send(
@@ -385,6 +407,7 @@ const world = Effect.gen(function* () {
         catalogs: seen.catalogs - before.catalogs,
         hints: seen.hints.slice(before.hints),
         signIns: seen.signIns.slice(before.signIns),
+        pins: seen.pins.slice(before.pins),
       };
     });
   const serveNew = (app: AppId) =>
@@ -467,6 +490,13 @@ const world = Effect.gen(function* () {
         yield* sql`update executor_apps set active_deployment = null where id = ${app}`;
         yield* serveNew(app);
       }).pipe(Effect.orDie),
+    reformatAfterItsRead: <A, E, R>(app: AppId, work: Effect.Effect<A, E, R>) =>
+      Effect.gen(function* () {
+        yield* serveNew(app).pipe(Effect.orDie);
+        callBatch.closed = () =>
+          query("update executor_apps set active_deployment = null where id = $1", [app]);
+        return yield* work;
+      }),
     share: (app: AppId, audience: "everyone" | "private") =>
       sql`update hosted_app_access set audience = ${audience} where id = ${app}`.pipe(Effect.orDie),
     shareWithGroup: (app: AppId) =>

@@ -620,7 +620,12 @@ export const appsHostBackend = <E extends Error>(
       const known = searchBatchReads.get(batch);
       if (known !== undefined) return yield* known;
       const looked = yield* lookups;
-      const missing = batch.map((app) => String(app)).filter((app) => !looked.has(app));
+      const listed = yield* listing;
+      const listedUnserved = (app: string) =>
+        todayIn(listed).has(app) || (listed.ids.has(app) && listed.ids.get(app) === undefined);
+      const missing = batch
+        .map((app) => String(app))
+        .filter((app) => !looked.has(app) && !listedUnserved(app));
       const read =
         missing.length === 0
           ? Effect.void
@@ -1991,6 +1996,10 @@ export const appsHostBackend = <E extends Error>(
         Effect.orElseSucceed(() => false),
       );
     });
+  const hostedUnlessVersioned = (app: string) =>
+    Effect.flatMap(options.unversioned?.(app) ?? Effect.succeed(undefined), (unversioned) =>
+      unversioned === false ? Effect.succeed(false) : hostedOrToday(app),
+    );
   const markedApprovalWhenHosted =
     (app: string) =>
     <A, Failure>(work: Effect.Effect<A, Failure>): Effect.Effect<A, Failure> =>
@@ -2035,7 +2044,7 @@ export const appsHostBackend = <E extends Error>(
     });
   return {
     ...backend,
-    hostPicksAccounts: (app) => hostedOrToday(app).pipe(Effect.orElseSucceed(() => false)),
+    hostPicksAccounts: (app) => hostedUnlessVersioned(app).pipe(Effect.orElseSucceed(() => false)),
     ...(relayed === undefined
       ? {
           eventDefinitions: () =>
@@ -2209,7 +2218,7 @@ export const appsHostBackend = <E extends Error>(
         const pins = yield* options.pins(input.app);
         return (
           pins !== undefined &&
-          (yield* hostedOrToday(input.app).pipe(Effect.orElseSucceed(() => false)))
+          (yield* hostedUnlessVersioned(input.app).pipe(Effect.orElseSucceed(() => false)))
         );
       });
       return markedApprovalWhenHosted(input.app)(

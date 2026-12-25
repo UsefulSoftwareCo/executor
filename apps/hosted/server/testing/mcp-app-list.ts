@@ -19,10 +19,20 @@ import {
   type AppAccounts,
   type Executor,
 } from "@executor-js/sdk/core";
-import { Context, Effect, Fiber, Layer, Redacted, Schema, type Scope, Tracer } from "effect";
+import {
+  Context,
+  Deferred,
+  Effect,
+  Fiber,
+  Layer,
+  Redacted,
+  Schema,
+  type Scope,
+  Tracer,
+} from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { HttpEffect, HttpServer, type HttpServerRequest } from "effect/http";
-import { SqlClient } from "effect/sql";
+import { SqlClient, Statement } from "effect/sql";
 import { migrateAppsHost } from "../../../../packages/apps-host/src/node/storage-migrations.ts";
 import { pgliteLayer } from "../../../../packages/fumadb-effect/src/implementation/pglite.ts";
 import { createExecutor } from "../../../../packages/sdk/src/implementation/create.ts";
@@ -129,6 +139,17 @@ export const shownBy = (listed: { readonly tools: ReadonlyArray<{ readonly name:
     }),
   ),
 ];
+
+const readsOfAList = {
+  "new-format apps": (statement: string) =>
+    statement.includes("a.app, a.deployment") && statement.includes("e.owner = "),
+  "app list": (statement: string) =>
+    statement.includes('"executor_apps"."owner" = ') &&
+    statement.includes('ORDER BY "executor_apps"."id"'),
+  access: (statement: string) => statement.startsWith("select m.id, m.role, p.id"),
+};
+export type ReadOfAList = keyof typeof readsOfAList;
+const settle = Effect.repeat(Effect.yieldNow, { times: 200 });
 
 export const outcome = <A, E, R>(work: Effect.Effect<A, E, R>) =>
   Effect.match(work, {
@@ -384,15 +405,40 @@ export const appListHost = (apps: ReadonlyArray<AppShape>) =>
       ({ readsOf: [reads], waitTogether }) => ({ reads, waitTogether }),
     );
 
-    const recorded = <A, E, R>(work: Effect.Effect<A, E, R>) =>
+    const recorded = <A, E, R>(
+      work: Effect.Effect<A, E, R>,
+      fault?: { readonly read: ReadOfAList; readonly how: "fails" | "waits for the app list" },
+    ) =>
       Effect.gen(function* () {
-        const spans: Array<Tracer.Span> = [];
+        const textOf = (span: Tracer.Span) => String(span.attributes.get("db.query.text"));
+        const sent: Array<{
+          readonly span: Tracer.Span;
+          readonly during: ReadonlyArray<Tracer.Span>;
+        }> = [];
+        const running = new Set<Tracer.Span>();
+        const appsListed = yield* Deferred.make<void>();
         const value = yield* work.pipe(
+          Effect.provideService(Statement.CurrentTransformer, (statement) => {
+            if (fault === undefined || !readsOfAList[fault.read](statement.compile()[0]))
+              return Effect.succeed(statement);
+            return fault.how === "fails"
+              ? Effect.succeed(sql`select * from a_table_that_is_not_there`)
+              : Effect.as(Effect.raceFirst(Deferred.await(appsListed), settle), statement);
+          }),
           Effect.withTracer(
             Tracer.make({
               span: (options) => {
                 const span = new Tracer.NativeSpan(options);
-                if (options.kind === "client") spans.push(span);
+                if (options.kind !== "client") return span;
+                sent.push({ span, during: [...running] });
+                running.add(span);
+                const end = span.end.bind(span);
+                span.end = (at, exit) => {
+                  running.delete(span);
+                  if (readsOfAList.access(textOf(span)))
+                    Deferred.doneUnsafe(appsListed, Effect.void);
+                  end(at, exit);
+                };
                 return span;
               },
             }),
@@ -400,7 +446,8 @@ export const appListHost = (apps: ReadonlyArray<AppShape>) =>
         );
         return {
           value,
-          statements: spans.map((span) => String(span.attributes.get("db.query.text"))),
+          statements: sent.map(({ span }) => textOf(span)),
+          during: sent.map(({ during }) => during.map(textOf)),
         };
       });
 
@@ -409,7 +456,8 @@ export const appListHost = (apps: ReadonlyArray<AppShape>) =>
         const handler = yield* makeHostedMcp(true).pipe(Effect.provide(HttpServer.layerServices));
         let session: string | undefined;
         let sent = 0;
-        const send = (method: string, params: object, notification = false) =>
+        const message = (method: string, params: object) => ({ jsonrpc: "2.0", method, params });
+        const post = (body: () => unknown, signal?: AbortSignal) =>
           Effect.gen(function* () {
             const answer = HttpEffect.toWebHandlerWith<
               never,
@@ -439,12 +487,8 @@ export const appListHost = (apps: ReadonlyArray<AppShape>) =>
                     "mcp-protocol-version": "2025-06-18",
                     ...(session === undefined ? {} : { "mcp-session-id": session }),
                   },
-                  body: JSON.stringify({
-                    jsonrpc: "2.0",
-                    method,
-                    params,
-                    ...(notification ? {} : { id: ++sent }),
-                  }),
+                  body: JSON.stringify(body()),
+                  ...(signal === undefined ? {} : { signal }),
                 }),
               ),
             );
@@ -456,13 +500,53 @@ export const appListHost = (apps: ReadonlyArray<AppShape>) =>
             const last = text.startsWith("{") ? text : events.findLast((data) => data !== "");
             return last === undefined ? undefined : JSON.parse(last).result;
           });
+        const asked = (method: string, params: object) => ({
+          ...message(method, params),
+          id: ++sent,
+        });
+        const send = (method: string, params: object = {}) => post(() => asked(method, params));
         yield* send("initialize", {
           protocolVersion: "2025-06-18",
           capabilities: {},
           clientInfo: { name: "test", version: "0" },
         });
-        yield* send("notifications/initialized", {}, true);
-        return { send: (method: string, params: object = {}) => send(method, params) };
+        yield* post(() => message("notifications/initialized", {}));
+        const stoppedDuring = (read: ReadOfAList) =>
+          Effect.gen(function* () {
+            const connection = new AbortController();
+            const reached = yield* Deferred.make<void>();
+            const held = yield* Deferred.make<void>();
+            let stopped = false;
+            const list = yield* post(() => asked("tools/list", {}), connection.signal).pipe(
+              Effect.provideService(Statement.CurrentTransformer, (statement) =>
+                readsOfAList[read](statement.compile()[0])
+                  ? Deferred.succeed(reached, undefined).pipe(
+                      Effect.andThen(Deferred.await(held)),
+                      Effect.onInterrupt(() =>
+                        Effect.sync(() => {
+                          stopped = true;
+                        }),
+                      ),
+                      Effect.as(statement),
+                    )
+                  : Effect.succeed(statement),
+              ),
+              Effect.forkChild,
+            );
+            yield* Effect.raceFirst(Deferred.await(reached), Fiber.await(list));
+            connection.abort();
+            yield* settle;
+            const atOnce = stopped;
+            yield* Deferred.succeed(held, undefined);
+            yield* Fiber.join(list);
+            return atOnce;
+          });
+        return {
+          send,
+          batch: (methods: ReadonlyArray<string>) =>
+            post(() => methods.map((method) => asked(method, {}))),
+          stoppedDuring,
+        };
       });
 
     return {

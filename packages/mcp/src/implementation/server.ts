@@ -564,9 +564,11 @@ const serveMcp = (options: McpOptions) =>
           Effect.gen(function* () {
             const reads = yield* Semaphore.make(surfaceLimits.detailConcurrency);
             const read = reads.withPermits(1);
+            const toolMode = yield* toolModeOf;
+            const apps = yield* Effect.cached(read(surfaceApps(options.backend)));
             const surfaced = Effect.provideService(answer, CurrentSurfaceRequest, {
-              toolMode: yield* toolModeOf,
-              apps: yield* Effect.cached(read(surfaceApps(options.backend))),
+              toolMode,
+              apps,
               read,
             });
             if (request.method !== "POST") return yield* surfaced;
@@ -574,12 +576,19 @@ const serveMcp = (options: McpOptions) =>
               Effect.flatMap((body) =>
                 Effect.gen(function* () {
                   const parsed = parseRequestBody(body);
+                  const single = parsed?.batch === false ? parsed.entries[0] : undefined;
                   if (
                     native !== undefined &&
                     registersNative(body, parsed?.entries, nativeRegistration.known)
                   )
-                    yield* nativeRegistration.current;
-                  const single = parsed?.batch === false ? parsed.entries[0] : undefined;
+                    yield* toolMode !== "legacy" && single?.method === "tools/list"
+                      ? Effect.interruptible(
+                          Effect.all([nativeRegistration.current, Effect.exit(apps)], {
+                            concurrency: 2,
+                            discard: true,
+                          }),
+                        )
+                      : nativeRegistration.current;
                   const listing =
                     single === undefined
                       ? undefined

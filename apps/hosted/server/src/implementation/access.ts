@@ -12,7 +12,6 @@ import {
   ownedAccountIds,
   currentResourceAuthority,
   policyDatabase,
-  resourceAuthorityForApp,
   resourceAuthorityForLinks,
   type AppAccountReads,
   type ResourceAuthority,
@@ -40,7 +39,6 @@ import {
 } from "../contracts/auth.ts";
 import { refuse } from "./auth-telemetry.ts";
 import {
-  appAccountReads,
   appLinkedAccounts,
   callerAccounts,
   type SelectableApp,
@@ -149,27 +147,26 @@ const usableAppWithLinks = (
       read !== undefined && read.owner === owner && read.app === app && answered(read.current)
         ? read.current
         : undefined;
-    const current = ahead ?? (yield* Effect.result(executor.apps.get({ owner, app })));
     const organization = (yield* CurrentOrganization).organization;
     const user = yield* CurrentUserId;
     const fold = read === undefined ? undefined : yield* FoldReadAhead;
-    const { access, accounts } =
-      fold !== undefined &&
-      fold.organization === organization &&
-      fold.user === user &&
-      fold.app === app
-        ? yield* fold.result
-        : Result.isSuccess(current) &&
-            Object.keys(current.success.requirements.accounts).length === 0
-          ? yield* resourceAuthorityForApp(organization, user, app).pipe(
-              Effect.flatMap(({ actor, access }) =>
-                Effect.map(policyDatabase, (sql) => ({
-                  access,
-                  accounts: appAccountReads(sql, { subject: actor.user, app }),
-                })),
-              ),
-            )
-          : yield* resourceAuthorityForLinks(organization, user, app);
+    const [current, authority] = yield* Effect.all(
+      [
+        ahead === undefined
+          ? Effect.result(executor.apps.get({ owner, app }))
+          : Effect.succeed(ahead),
+        Effect.exit(
+          fold !== undefined &&
+            fold.organization === organization &&
+            fold.user === user &&
+            fold.app === app
+            ? fold.result
+            : resourceAuthorityForLinks(organization, user, app),
+        ),
+      ],
+      { concurrency: "unbounded" },
+    );
+    const { access, accounts } = yield* authority;
     if (!access.canUse) return yield* new OrganizationForbidden();
     return { app: yield* Effect.fromResult(current), linked: accounts };
   });

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the app read's answer came before the access check, a person who left the organization would be told which app ids exist in it."
+}

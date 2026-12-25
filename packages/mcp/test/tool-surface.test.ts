@@ -317,6 +317,18 @@ const fakeBackend = (): McpBackend<Error> => {
     findEventSubscription: () => Effect.succeed(null),
     subscribeEvent: () => unused,
     unsubscribeEvent: () => unused,
+    nativeApps: {
+      declared: Effect.succeed([]),
+      visible: Effect.succeed(new Set<string>()),
+      served: Effect.succeed([]),
+      resources: Effect.succeed([]),
+      resourceTemplates: Effect.succeed([]),
+      prompts: Effect.succeed([]),
+      readPage: () => unused,
+      readResource: () => unused,
+      getPrompt: () => unused,
+      complete: () => unused,
+    },
   };
 };
 

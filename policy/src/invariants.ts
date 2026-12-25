@@ -622,6 +622,13 @@ export const invariants = {
       "Two versions of a Worker meet only for moments during a deploy, and no request can choose the pair.",
     imports: ["../testing/keep-alive-handover.ts"],
   },
+  "mcp-stopped-list-registers-all-or-nothing": {
+    file: "packages/mcp/test/native-registration.test.ts",
+    rule: "A tools/list stopped at any step after it read which page tools an app has leaves the server with all of that app's tools and pages, or with none of them.",
+    whyNoSurface:
+      "Registering takes less than a millisecond, and no surface can stop a request at a chosen step of it. The test stops a list after each step in turn and asks the server what it has.",
+    imports: ["../testing/native-registration.ts"],
+  },
   "mcp-idle-sessions-rest": {
     file: "packages/mcp/test/idle-subscription.test.ts",
     rule: "A host can leave the keep-alives to a gateway in front of it. Then an idle subscription makes its session write once in ten minutes, and not less, because Cloudflare ends a request that waits for nothing. Without a gateway, the session keeps the subscription alive itself, about every five seconds.",
@@ -3597,6 +3604,34 @@ export const invariants = {
       "Journeys connect one person whose access does not change between two lists of a session. The test changes the real access tables between two requests of one session.",
     imports: ["../testing/mcp-app-list.ts"],
   },
+  "app-and-access-start-together": {
+    file: "apps/hosted/server/test/app-and-access.test.ts",
+    rule: "When the hosted server lists an app's tools, it starts reading the app and the caller's access to it at the same time, whether or not the app needs accounts, and reads the access in one statement.",
+    whyNoSurface:
+      "The answers are the same either way; the difference is one round trip to the database in every list. The test holds both reads and looks at which have started.",
+    imports: ["../testing/app-and-access.ts"],
+  },
+  "app-and-access-refuse-as-in-turn": {
+    file: "apps/hosted/server/test/app-and-access.test.ts",
+    rule: "Listing an app's tools gives the answer that reading the app first and the caller's access second gives: what the access read finds comes before what the app read does, except that an app read that breaks is reported as such. It does so for members, admins and people who left, for shared, private, group, undeployed, unlisted and missing apps and another owner's, whichever read ends first and whichever fails.",
+    whyNoSurface:
+      "No surface decides which of two reads ends first or makes one fail. The test keeps the reads in turn as the reference and compares both on the real storage and access tables.",
+    imports: ["../testing/app-and-access.ts"],
+  },
+  "app-and-access-refusal-hides-apps": {
+    file: "apps/hosted/server/test/app-and-access.test.ts",
+    rule: "Listing an app's tools tells a person who is no longer a member the same for every app, existing or not, and tells a member the same about another owner's app as about one that does not exist, whichever read ends first and also when the app cannot be read. Every app is checked with the same statement.",
+    whyNoSurface:
+      "A surface turns away a person who left before it lists an app, and none decides which of two reads ends first. The test asks the listing itself about every kind of app.",
+    imports: ["../testing/app-and-access.ts"],
+  },
+  "app-and-access-leave-nothing-running": {
+    file: "apps/hosted/server/test/app-and-access.test.ts",
+    rule: "Once listing an app's tools has answered, been refused or failed, or its caller has given up, neither the read of the app nor the read of the caller's access is still running.",
+    whyNoSurface:
+      "A read left behind shows on no surface; it holds a database connection. The test tracks both reads and makes either break.",
+    imports: ["../testing/app-and-access.ts"],
+  },
   "mcp-requirements-by-version": {
     file: "apps/hosted/server/test/mcp-app-list.test.ts",
     rule: "An MCP request pairs each app with the requirements of the version it read for that app. When versions are activated after the request listed its apps, its accounts are the listed versions', and a search that takes its access and app list from another request's later read uses the later versions with their own requirements.",
@@ -3655,9 +3690,16 @@ export const invariants = {
   },
   "mcp-owner-read-replaces-one": {
     file: "apps/hosted/server/test/mcp-app-list.test.ts",
-    rule: "An MCP list asks once which new-format apps the caller's organization has, and never again by app. That read is the only statement when there are none and the list names no apps. Otherwise it replaces the read by app, or adds one statement when no app the caller may use needed that read.",
+    rule: "An MCP list asks once which new-format apps the caller's organization has, and never again by app. That read is the only statement when there are none and the list names no apps. Otherwise it replaces the read by app, or adds one statement when no app the caller may use needed that read. The one exception is a tools list that names apps: it reads the caller's apps at the same time, and asks by app if those answer first.",
     whyNoSurface:
       "The answers are the same either way. The test sends every list in every tool mode through the hosted MCP handler and compares its statements with those of a host that names no owner.",
+    imports: ["../testing/mcp-app-list.ts"],
+  },
+  "mcp-looks-up-only-new-format-apps": {
+    file: "apps/hosted/server/test/mcp-app-list.test.ts",
+    rule: "An MCP list or search looks up the new-format deployment of each app its own app list found to be a new-format one, once. An app listed with a version, or with nothing deployed, is never looked up.",
+    whyNoSurface:
+      "The answers are the same either way. The test sends lists and searches in every tool mode through the hosted MCP handler and counts the apps their statements ask about.",
     imports: ["../testing/mcp-app-list.ts"],
   },
   "mcp-owner-read-same-lists": {
@@ -3665,6 +3707,48 @@ export const invariants = {
     rule: "For any mix of apps and grants, in every tool mode, the MCP lists answered from the organization's new-format apps are those answered by asking about each of the caller's apps.",
     whyNoSurface:
       "A surface shows one way of reading. The test sends every list through the hosted MCP handler both ways and compares the answers.",
+    imports: ["../testing/mcp-app-list.ts"],
+  },
+  "mcp-lists-naming-apps-read-both-at-once": {
+    file: "apps/hosted/server/test/mcp-app-list.test.ts",
+    rule: "In every tool mode that names apps, tools/list asks for the caller's apps without waiting for the read of the organization's new-format apps.",
+    whyNoSurface:
+      "The answers are the same either way; the difference is one database round trip. The test sends the list through the hosted MCP handler and records which statements were running when the app list was sent.",
+    imports: ["../testing/mcp-app-list.ts"],
+  },
+  "mcp-default-list-reads-no-apps": {
+    file: "apps/hosted/server/test/mcp-app-list.test.ts",
+    rule: "In the default tool mode, tools/list for an organization with no new-format app sends one statement and never reads the app list, for any mix of apps and grants.",
+    whyNoSurface:
+      "The answers are the same either way; the difference is two statements for most tools lists on Cloud. The test sends the list through the hosted MCP handler and counts its statements.",
+    imports: ["../testing/mcp-app-list.ts"],
+  },
+  "mcp-late-owner-read-same-list": {
+    file: "apps/hosted/server/test/mcp-app-list.test.ts",
+    rule: "A tools list that names apps shows the same apps and tools whether the read of the organization's new-format apps answers before the app list, after it or never. Answering after it costs one more statement. A failed read leaves out only the tools with a page, which no list can show without it.",
+    whyNoSurface:
+      "No surface can make one database read of a request fail or run late. The test does both to that one statement and compares the lists.",
+    imports: ["../testing/mcp-app-list.ts"],
+  },
+  "mcp-only-one-list-starts-both-reads": {
+    file: "apps/hosted/server/test/mcp-app-list.test.ts",
+    rule: "In every tool mode that names apps, only a request that is one tools/list starts the app list beside the read of the organization's new-format apps. A batch, a tool call and a page read wait for that read as before.",
+    whyNoSurface:
+      "The answers are the same either way; the difference is which statements a request sends. The test sends each request through the hosted MCP handler and records which statements were running when the app list was sent.",
+    imports: ["../testing/mcp-app-list.ts"],
+  },
+  "mcp-failed-app-list-leaves-the-rest": {
+    file: "apps/hosted/server/test/mcp-app-list.test.ts",
+    rule: "When the caller's app list cannot be read, tools/list answers in every tool mode that names apps with the tools that belong to no app, also for an organization with new-format apps.",
+    whyNoSurface:
+      "No surface can make one database read of a request fail. The test fails that one statement and compares the answer with the default list.",
+    imports: ["../testing/mcp-app-list.ts"],
+  },
+  "mcp-closed-connection-stops-the-list": {
+    file: "apps/hosted/server/test/mcp-app-list.test.ts",
+    rule: "In every tool mode that names apps, closing the connection of a tools/list stops the read of the organization's new-format apps, of the app list or of the caller's access at once, and the session's next list is whole.",
+    whyNoSurface:
+      "The client has left, so it sees nothing. The test holds each statement in turn, closes the connection and checks that the statement was given up.",
     imports: ["../testing/mcp-app-list.ts"],
   },
   "mcp-skill-listing-reads-together": {
@@ -5208,6 +5292,34 @@ export const invariants = {
     whyNoSurface:
       "A hinted call to an app the catalog leaves out is refused either way; only the refusal's kind differs (a forbidden tool instead of an unknown one), and which apps a grant may hint is a pure function of the grant.",
     imports: ["@executor-js/authorization"],
+  },
+  "account-limited-calls-trust-the-version-they-read": {
+    file: "apps/hosted/self-host/test/known-old-format.test.ts",
+    rule: "An app with a version is never a new-format app. A hosted MCP call that has read the app's version, under a grant that names an account, does not ask the database for the app's format as well.",
+    whyNoSurface:
+      "The answer is the same either way. The test reads the statements each call sent.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "calls-find-an-app-that-changed-format": {
+    file: "apps/hosted/self-host/test/known-old-format.test.ts",
+    rule: "What one call of a program learned about an app's format does not decide the next. An app that became a new-format one in between is called as one, with the accounts the grant names.",
+    whyNoSurface:
+      "No surface can change an app's format in place yet. The test changes the stored rows while a program runs on the self-host MCP server.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "calls-recheck-the-format-when-a-version-is-gone": {
+    file: "apps/hosted/self-host/test/known-old-format.test.ts",
+    rule: "When an app turns out to have no version after a call read one, the database is asked whether it is a new-format app now. The version read earlier does not answer that.",
+    whyNoSurface:
+      "No surface can change an app's format in place yet. The test changes the stored rows right after the call's own reads.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "new-format-calls-carry-the-grants-accounts": {
+    file: "apps/hosted/self-host/test/known-old-format.test.ts",
+    rule: "A call to a new-format app under a grant that names accounts is allowed as those accounts and hands exactly those to the app. A call that could not read the app's version asks the database, and never takes the app for one in today's format.",
+    whyNoSurface:
+      "No surface shows which accounts a call handed to the app host, or can fail only the call's first reads. The test runs the self-host MCP server over a stand-in app host that records them.",
+    imports: ["../testing/remembered-apps.ts"],
   },
   "remembered-app-slug-is-checked": {
     file: "apps/hosted/self-host/test/remembered-apps.test.ts",

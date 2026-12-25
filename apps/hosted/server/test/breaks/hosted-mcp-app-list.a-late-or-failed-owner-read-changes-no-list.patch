@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/node/gateway.ts
+index 58c5cf1..7c0cc7b 100644
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -556,6 +556,7 @@ export const appsHostBackend = <E extends Error>(
+       const { owned } = yield* listing;
+       const known = owned.get(owner);
+       if (known !== undefined) return known;
++      owned.set(owner, []);
+       const rows = yield* plane.activeIdsOwnedBy(owner);
+       owned.set(owner, rows);
+       return rows;

@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/access.ts b/apps/hosted/server/src/implementation/access.ts
+index 04489c0030..216c3d7344 100644
+--- a/apps/hosted/server/src/implementation/access.ts
++++ b/apps/hosted/server/src/implementation/access.ts
+@@ -153,7 +153,7 @@ const usableAppWithLinks = (
+     const [current, authority] = yield* Effect.all(
+       [
+         ahead === undefined
+-          ? Effect.result(executor.apps.get({ owner, app }))
++          ? Effect.map(executor.apps.get({ owner, app }), Result.succeed)
+           : Effect.succeed(ahead),
+         Effect.exit(
+           fold !== undefined &&

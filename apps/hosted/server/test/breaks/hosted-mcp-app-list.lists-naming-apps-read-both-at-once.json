@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the app list waits for the read of the organization's new-format apps in one of the tool modes that name apps, every tools list in that mode takes one database round trip longer."
+}
