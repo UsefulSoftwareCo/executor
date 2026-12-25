@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a failed combined read counted as no links, every app would look as if its caller had linked nothing, and each would ask for an account again."
+}

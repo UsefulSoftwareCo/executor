@@ -3436,6 +3436,41 @@ export const invariants = {
       "Statements show only as load on the database every organization shares. The test sends a search over thirty apps through the hosted MCP handler and counts them.",
     imports: ["../testing/mcp-app-list.ts"],
   },
+  "mcp-accounts-as-linked": {
+    file: "apps/hosted/server/test/mcp-account-links.test.ts",
+    rule: "For any apps, requirements, grants and links, the accounts an MCP request lists for an app are those that reading the caller's own links alone and applying the grant gives, in the same order. Links to another member's account, a departed member's account or one the caller keeps in another organization are left out, and so are the links the whole app shares.",
+    whyNoSurface:
+      "A surface shows one way of reading. The test keeps the separate read as the reference and compares both on the real storage and access tables.",
+    imports: ["../testing/mcp-app-list.ts"],
+  },
+  "mcp-shared-access-keeps-grant": {
+    file: "apps/hosted/server/test/mcp-account-links.test.ts",
+    rule: "An MCP request lists only the accounts its own grant allows, whichever request read the links. Requests of the same person, grant and connection waiting together share one read; a different person or grant reads its own and is given none of theirs.",
+    whyNoSurface:
+      "It takes several requests of different callers waiting on one read at the same moment, which no surface can arrange. The test holds the shared reads and releases them together.",
+    imports: ["../testing/mcp-app-list.ts"],
+  },
+  "mcp-call-checks-links-again": {
+    file: "apps/hosted/server/test/mcp-account-links.test.ts",
+    rule: "A tool call reads its app's links when it runs and uses only accounts linked at that moment. An account unlinked after the same request listed it is not used, and the call is refused with AccountRequired when no other linked account fits.",
+    whyNoSurface:
+      "The account has to be unlinked between two steps of one request, which no surface can time. The test unlinks it between listing the accounts and calling the tool.",
+    imports: ["../testing/mcp-app-list.ts"],
+  },
+  "mcp-accounts-without-combined-read": {
+    file: "apps/hosted/server/test/mcp-account-links.test.ts",
+    rule: "When the read that answers an MCP request's access and links together fails, each app's access and the caller's links are read on their own, and the apps are listed with the same accounts under the same grant. An app the caller has lost is still refused.",
+    whyNoSurface:
+      "Storage holds no row this read cannot decode, so no surface makes it fail. The test links an account whose ID cannot be read and compares the answers with those from before.",
+    imports: ["../testing/mcp-app-list.ts"],
+  },
+  "mcp-search-one-links-read": {
+    file: "apps/hosted/server/test/mcp-account-links.test.ts",
+    rule: "An MCP search, and a program that searches, read the caller's linked accounts in one statement.",
+    whyNoSurface:
+      "Statements show only as load on the database every organization shares and as time spent waiting. The test sends both through the hosted MCP handler and counts them.",
+    imports: ["../testing/mcp-app-list.ts"],
+  },
   "mcp-owner-read-replaces-one": {
     file: "apps/hosted/server/test/mcp-app-list.test.ts",
     rule: "An MCP list asks once which new-format apps the caller's organization has, and never again by app. That read is the only statement when there are none and the list names no apps. Otherwise it replaces the read by app, or adds one statement when no app the caller may use needed that read.",

@@ -11,6 +11,7 @@ import { authorizeApp, authorizeSavedTool, authorizeTool } from "./authorization
 import {
   callerLinkedAccounts,
   linkedAccounts,
+  permittedLinks,
   requiredAccounts,
   type RequiredAccounts,
 } from "./app-accounts.ts";
@@ -206,7 +207,7 @@ export const hostedMcpBackend = Effect.gen(function* () {
     Effect.map(discoveryAccess, (read) =>
       read === undefined || !read.apps.some((listed) => listed.id === app)
         ? undefined
-        : { access: read.access.find((policy) => policy.app === app) },
+        : { access: read.access.find((policy) => policy.app === app), links: read.links.user },
     );
   const selectionsFor = (batch: ReadonlySet<AppId>, access = discoveryAccess) =>
     Effect.gen(function* () {
@@ -461,12 +462,12 @@ export const hostedMcpBackend = Effect.gen(function* () {
       Effect.gen(function* () {
         yield* authorizeApp(input.app);
         yield* Effect.forkChild(Effect.ignore(activeRequirements(input)));
-        if (input.accessCheckedNext !== true) {
-          const discovered = yield* accessFromDiscovery(input.app);
-          if (discovered === undefined) yield* requireAppAccess(input.app, "use");
-          else if (discovered.access === undefined || !discovered.access.canUse)
+        const discovered =
+          input.accessCheckedNext === true ? undefined : yield* accessFromDiscovery(input.app);
+        if (discovered !== undefined) {
+          if (discovered.access === undefined || !discovered.access.canUse)
             return yield* new OrganizationForbidden();
-        }
+        } else if (input.accessCheckedNext !== true) yield* requireAppAccess(input.app, "use");
         const apps = yield* discoveryApps;
         const app = apps.find((app) => app.id === input.app);
         if (app === undefined) return yield* new AppNotFound({ app: input.app });
@@ -478,10 +479,13 @@ export const hostedMcpBackend = Effect.gen(function* () {
                 app: app.id,
                 version: input.version,
               })).requirements;
+        const linked = yield* discovered === undefined
+          ? discoveryAccounts
+          : permittedLinks(discovered.links);
         return linkedRequirements(
           requirements.accounts,
           "user",
-          (yield* discoveryAccounts)
+          linked
             .filter((account) => account.app === app.id)
             .map((link) => ({ requirement: link.requirement, account: link })),
         );
