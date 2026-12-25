@@ -1,0 +1,14 @@
+diff --git a/apps/hosted/server/src/implementation/mcp-http.ts b/apps/hosted/server/src/implementation/mcp-http.ts
+--- a/apps/hosted/server/src/implementation/mcp-http.ts
++++ b/apps/hosted/server/src/implementation/mcp-http.ts
+@@ -615,7 +615,9 @@ export const dispatchHostedMcp = <E, R>(
+           if (slugHints === undefined || batch === undefined || cache === undefined)
+             return undefined;
+           const hint = slugHints.get(JSON.stringify([sessionKey, slug]));
+-          return hint !== undefined && hintsDirectCall(grantPolicy, hint.id) ? hint : undefined;
++          return appsHost || hint === undefined || !hintsDirectCall(grantPolicy, hint.id)
++            ? undefined
++            : hint;
+         }),
+       listSkills: (input, options) =>
+         current.pipe(Effect.flatMap((fresh) => fresh.listSkills(input, options))),

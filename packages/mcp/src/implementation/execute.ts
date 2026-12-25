@@ -31,7 +31,7 @@ import {
   type ToolSearchTarget,
 } from "@executor-js/sdk/core";
 import { PagingStalled, pageProgress } from "@executor-js/utils/paging";
-import { Clock, Deferred, Duration, Effect, Option, Schema, Semaphore } from "effect";
+import { Clock, Deferred, Duration, Effect, Option, Result, Schema, Semaphore } from "effect";
 import {
   diagnostic,
   diagnosticSummary,
@@ -2046,7 +2046,9 @@ function runProgram(
             })
           : undefined;
       const fallbackCatalog = yield* Effect.cached(
-        catalog(tools, progress, deadline, reach.named, markSpeculativeMissing),
+        catalog(tools, progress, deadline, reach.named, markSpeculativeMissing).pipe(
+          Effect.tapError((error) => recordFailure(progress, error)),
+        ),
       );
       let loadedFallback = false;
       const getFallback = fallbackCatalog.pipe(
@@ -2056,6 +2058,16 @@ function runProgram(
           }),
         ),
       );
+      const unread = new Map<string, Error>();
+      const unreadCalls = new Set<number>();
+      const failUnread = (error: Error) =>
+        Effect.gen(function* () {
+          const index = progress.callFibers.get(yield* Effect.fiberId);
+          if (index !== undefined) unreadCalls.add(index);
+          const message = diagnostic(error, { operation: "call", reference: progress.reference });
+          unread.set(message, error);
+          return yield* toolError(message);
+        });
       const prepared =
         tryHinted !== undefined
           ? yield* Effect.gen(function* () {
@@ -2083,7 +2095,7 @@ function runProgram(
                             Effect.mapError(() => toolError("Tool arguments must be JSON")),
                           );
                           if (hasAccountsKey(input)) {
-                            const fb = yield* getFallback;
+                            const fb = yield* getFallback.pipe(Effect.catch(failUnread));
                             const found = (yield* fb.described([fullPath])).find(
                               (c) => c.path === fullPath,
                             );
@@ -2127,7 +2139,7 @@ function runProgram(
                           }
                           const error = attempt.failure;
                           if (Schema.is(SlugHintStale)(error)) {
-                            const fb = yield* getFallback;
+                            const fb = yield* getFallback.pipe(Effect.catch(failUnread));
                             const found =
                               (yield* fb.exact(fullPath)) ??
                               (yield* fb.described([fullPath])).find((c) => c.path === fullPath);
@@ -2296,22 +2308,55 @@ function runProgram(
         readonly recheck: (error: CodeMode.Diagnostic) => Effect.Effect<void>;
         readonly unavailableApps: () => ReadonlyArray<typeof UnavailableApp.Type>;
       } = prepared;
+      const failedAs = (error: Error, operation: FailureSite["operation"]) => ({
+        kind: "ToolFailure" as const,
+        message: diagnostic(error, {
+          operation,
+          reference: progress.reference,
+          othersMayHaveRun: progress.calls.some(() => true),
+        }),
+      });
+      const matchedUnread =
+        !resolvedResult.ok && resolvedResult.error.kind === "ToolFailure"
+          ? unread.get(resolvedResult.error.message)
+          : undefined;
       const matchedMissing =
         !resolvedResult.ok && resolvedResult.error.kind === "ToolFailure"
           ? speculativeMissing.get(resolvedResult.error.message)
           : undefined;
-      if (!resolvedResult.ok && matchedMissing !== undefined) {
+      if (
+        matchedUnread !== undefined &&
+        progress.calls.every((_, index) => unreadCalls.has(index))
+      ) {
+        progress.calls.length = 0;
+        return failure(
+          "ExecutionFailure",
+          diagnostic(matchedUnread, { operation: "discover", reference: progress.reference }),
+        );
+      }
+      if (!resolvedResult.ok && matchedUnread !== undefined) {
+        resolvedResult = { ...resolvedResult, error: failedAs(matchedUnread, "call") };
+      } else if (!resolvedResult.ok && matchedMissing !== undefined) {
         if (matchedMissing.index !== undefined) delete progress.calls[matchedMissing.index];
-        const fb = prepared.hinted ? yield* getFallback : prepared;
-        yield* fb.described([matchedMissing.path]).pipe(Effect.ignore);
-        diagTarget = fb;
-        resolvedResult = {
-          ...resolvedResult,
-          error: {
-            kind: "UnknownTool" as const,
-            message: `Tool '${matchedMissing.path}' is not available`,
-          },
-        };
+        const listed = prepared.hinted
+          ? yield* Effect.result(getFallback)
+          : Result.succeed(prepared);
+        if (Result.isFailure(listed)) {
+          resolvedResult = { ...resolvedResult, error: failedAs(listed.failure, "discover") };
+        } else {
+          const fb = listed.success;
+          yield* fb.described([matchedMissing.path]).pipe(Effect.ignore);
+          diagTarget = fb;
+          resolvedResult = {
+            ...resolvedResult,
+            error: {
+              kind: "UnknownTool" as const,
+              message: fb.namespaces.has(matchedMissing.path.split(".")[0] ?? "")
+                ? `Tool '${matchedMissing.path}' is not available`
+                : `Unknown tool '${matchedMissing.path}'.`,
+            },
+          };
+        }
       } else if (prepared.hinted && loadedFallback) {
         diagTarget = yield* getFallback;
       }
@@ -2486,8 +2531,9 @@ export function callTools(input: typeof CallInput.Type): Program {
                 const idx = progress.callFibers.get(fiber);
                 if (idx !== undefined) fallbackSpeculativeNotFound.add(idx);
               }),
-            ),
+            ).pipe(Effect.tapError((error) => recordFailure(progress, error))),
           );
+          const unread = new Map<number, Error>();
           let usedFallback = false;
           const getFallback = fallbackCatalog.pipe(
             Effect.tap(() =>
@@ -2496,7 +2542,10 @@ export function callTools(input: typeof CallInput.Type): Program {
               }),
             ),
           );
-          const runHinted = (request: typeof CallRequest.Type, index: number) =>
+          const runHinted = (
+            request: typeof CallRequest.Type,
+            index: number,
+          ): Effect.Effect<CallOutcome> =>
             Effect.gen(function* () {
               const path = named[index] ?? "";
               const { slug, name: tool, hint } = hintedCalls[index]!;
@@ -2558,7 +2607,17 @@ export function callTools(input: typeof CallInput.Type): Program {
                 }
                 const error = attempt.failure;
                 if (Schema.is(SlugHintStale)(error)) {
-                  const discovered = yield* getFallback;
+                  const listed = yield* Effect.result(getFallback);
+                  if (Result.isFailure(listed)) {
+                    unread.set(index, listed.failure);
+                    yield* finish("failure");
+                    return callFailure(
+                      expr,
+                      "ToolFailure",
+                      diagnostic(listed.failure, site("call")),
+                    );
+                  }
+                  const discovered = listed.success;
                   const exactEntry = yield* discovered.exact(path);
                   const fallbackEntries =
                     exactEntry === undefined ? yield* discovered.described([path]) : [];
@@ -2612,7 +2671,16 @@ export function callTools(input: typeof CallInput.Type): Program {
                           .acceptsUnlistedTools(hint.id)
                           .pipe(Effect.orElseSucceed(() => false));
                   if (!unlisted) {
-                    const discovered = yield* getFallback;
+                    const listed = yield* Effect.result(getFallback);
+                    if (Result.isFailure(listed)) {
+                      delete progress.calls[index];
+                      return callFailure(
+                        request.path,
+                        "ToolFailure",
+                        diagnostic(listed.failure, site("discover")),
+                      );
+                    }
+                    const discovered = listed.success;
                     const fallbackEntries = yield* discovered.described([path]);
                     delete progress.calls[index];
                     return unknownOutcome(discovered, request, path, fallbackEntries);
@@ -2637,6 +2705,11 @@ export function callTools(input: typeof CallInput.Type): Program {
           if (Option.isNone(outcomes)) {
             yield* Effect.annotateCurrentSpan("executor.timeout.phase", "program");
             return failure("TimeoutExceeded", timeoutMessage(limits.timeoutMs, "program"));
+          }
+          const [firstUnread] = unread.values();
+          if (firstUnread !== undefined && unread.size === requests.length) {
+            progress.calls.length = 0;
+            return failure("ExecutionFailure", diagnostic(firstUnread, site("discover")));
           }
           yield* Effect.annotateCurrentSpan({
             "executor.call.count": requests.length,

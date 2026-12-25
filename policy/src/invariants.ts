@@ -4677,6 +4677,125 @@ export const invariants = {
       "The link is the same whichever plan finds it. A read of every organization shows only as load on the database they all share.",
     imports: ["../src/apps-host-accounts.ts", "@executor-js/sdk/core", "fumadb-effect/pglite"],
   },
+  "direct-call-hint-within-tool-catalog": {
+    file: "packages/authorization/test/direct-call-hint.test.ts",
+    rule: "A grant lets a direct slug.tool call skip the tool catalog only for an app that catalog lists for it; an app the grant selects for events alone, or for no tools, is never hinted.",
+    whyNoSurface:
+      "A hinted call to an app the catalog leaves out is refused either way; only the refusal's kind differs (a forbidden tool instead of an unknown one), and which apps a grant may hint is a pure function of the grant.",
+    imports: ["@executor-js/authorization"],
+  },
+  "remembered-app-slug-is-checked": {
+    file: "apps/hosted/self-host/test/remembered-apps.test.ts",
+    rule: "A hosted MCP client remembers the caller's apps by slug, so a call can skip the tool catalog. Before a remembered app's tool runs, the call's own snapshot confirms that the app still has the slug. When it does not, the call reaches the app that has the slug now, or none.",
+    whyNoSurface:
+      "Whether a call used the memory is not visible in its answer. The test runs the self-host MCP server and reads which path each call took from its trace.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "remembered-app-access-is-checked": {
+    file: "apps/hosted/self-host/test/remembered-apps.test.ts",
+    rule: "A call to a remembered app that was hidden from the caller or removed, or that the grant no longer covers, runs nothing and gets the answer the tool catalog gives.",
+    whyNoSurface:
+      "Whether a call used the memory is not visible in its answer. The test runs the self-host MCP server and reads which path each call took from its trace.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "only-versioned-apps-are-remembered": {
+    file: "apps/hosted/self-host/test/remembered-apps.test.ts",
+    rule: "Hosted MCP remembers only apps whose stored row has a version. The gateway shows a new-format app with its deployment as its version, and a remembered one would fail the check before every call and be listed again each time.",
+    whyNoSurface:
+      "A remembered new-format app would answer the same, only slower. The test counts the statements its calls send.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "remembered-app-calls-skip-the-catalog": {
+    file: "apps/hosted/self-host/test/remembered-apps.test.ts",
+    rule: "A hosted MCP call to a remembered app lists no apps and sends only statements the call itself needs, on a host that serves new-format apps too.",
+    whyNoSurface:
+      "The answer is the same either way. The test reads the statements each call sent.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "remembered-apps-keep-grant-refusals": {
+    file: "apps/hosted/self-host/test/remembered-apps.test.ts",
+    rule: "A grant for an app's events alone, for its read-only tools or for named accounts never uses the memory, so its refusals keep the tool catalog's words.",
+    whyNoSurface:
+      "Whether a call used the memory is not visible in its answer. The test runs the self-host MCP server and reads which path each call took from its trace.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "remembered-apps-keep-tool-suggestions": {
+    file: "apps/hosted/self-host/test/remembered-apps.test.ts",
+    rule: "A call to a tool a remembered app does not have gets the closest tool names, or the advice a program gets, that the tool catalog gives.",
+    whyNoSurface:
+      "Whether a call used the memory is not visible in its answer. The test runs the self-host MCP server and reads which path each call took from its trace.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "failed-reads-keep-remembered-apps": {
+    file: "apps/hosted/self-host/test/remembered-apps.test.ts",
+    rule: "A hosted MCP call whose reads fail runs nothing. It says nothing about the app, so the app stays remembered.",
+    whyNoSurface:
+      "Whether a call used the memory is not visible in its answer. The test runs the self-host MCP server and reads which path each call took from its trace.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "remembered-apps-report-an-outage-as-the-catalog": {
+    file: "apps/hosted/self-host/test/remembered-apps.test.ts",
+    rule: "When the caller's apps cannot be read and no tool ran, a hosted MCP client that remembers apps gets the answer the tool catalog gives: the storage error, that the request can be sent again, its reference, and no tool calls.",
+    whyNoSurface:
+      "The answer shows it only when the database fails partway through one request. The test runs the self-host MCP server and refuses chosen statements.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "finished-calls-outlive-a-failed-listing": {
+    file: "apps/hosted/self-host/test/remembered-apps.test.ts",
+    rule: "In one MCP `call` request, a remembered app's call that needs the app list and cannot read it fails alone. A call that already finished keeps its result, and the request is not reported as failed, so nobody is told to send it again and repeat a write.",
+    whyNoSurface:
+      "The answer shows it only when the database fails partway through one request. The test runs the self-host MCP server and refuses chosen statements.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "running-calls-outlive-a-failed-listing": {
+    file: "apps/hosted/self-host/test/remembered-apps.test.ts",
+    rule: "In one MCP `call` request, a remembered app's call that needs the app list and cannot read it does not interrupt the calls still running. Each runs once and returns its result.",
+    whyNoSurface:
+      "The answer shows it only when the database fails partway through one request. The test runs the self-host MCP server and refuses chosen statements.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "programs-that-ran-a-tool-are-not-retried": {
+    file: "apps/hosted/self-host/test/remembered-apps.test.ts",
+    rule: "When a static `execute` that uses remembered apps already ran a tool and then cannot read the app list, its answer gives the storage error and what ran, and does not advise a retry.",
+    whyNoSurface:
+      "The answer shows it only when the database fails partway through one request. The test runs the self-host MCP server and refuses chosen statements.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "remembered-apps-check-group-membership": {
+    file: "apps/hosted/self-host/test/remembered-apps.test.ts",
+    rule: "Before a remembered app shared with groups runs a tool, the call's own snapshot confirms that the caller is still in one of them.",
+    whyNoSurface:
+      "Whether a call used the memory is not visible in its answer. The test runs the self-host MCP server and reads which path each call took from its trace.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "remembered-apps-check-organization-membership": {
+    file: "apps/hosted/self-host/test/remembered-apps.test.ts",
+    rule: "Before a remembered app runs a tool, the call's own snapshot confirms that the caller is still a member of the organization.",
+    whyNoSurface:
+      "Whether a call used the memory is not visible in its answer. The test runs the self-host MCP server and reads which path each call took from its trace.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "remembered-sign-ins-and-apps-are-both-checked": {
+    file: "apps/hosted/self-host/test/remembered-apps.test.ts",
+    rule: "Cloud remembers a client's sign-in as well as its apps. A call that uses both still signs in again and still checks the app and its slug before the tool runs.",
+    whyNoSurface:
+      "Whether a call used either memory is not visible in its answer. The test joins the hosted MCP server's own parts as Cloud's session object does and reads which path each call took from its trace.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "relisted-slugs-stay-remembered": {
+    file: "apps/hosted/self-host/test/remembered-apps.test.ts",
+    rule: "When a slug changed hands, a call forgets only the app it tried, never the app another call in the same request has found since.",
+    whyNoSurface:
+      "Forgetting it would only list the apps once more. The test reads which path the next call took from its trace.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "remembered-apps-answer-as-the-catalog": {
+    file: "apps/hosted/self-host/test/remembered-apps.test.ts",
+    rule: "Whatever happens to its apps and its grant between calls, a hosted MCP client that remembers apps runs the same tools and gets the same answers, for `call` and for a static `execute`, as a client with the same grant that remembers nothing.",
+    whyNoSurface:
+      "Whether a call used the memory is not visible in its answer. The test runs the self-host MCP server and reads which path each call took from its trace.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
   "search-reads-shared-between-sdks": {
     file: "packages/sdk/test/shared-search-reads.test.ts",
     rule: "Search reads one SDK made ahead for many apps serve any SDK built from the same options: it finds the tools that reading each app alone finds, and sends no statement of its own.",

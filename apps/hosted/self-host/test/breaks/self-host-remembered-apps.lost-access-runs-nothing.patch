@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/mcp-http.ts b/apps/hosted/server/src/implementation/mcp-http.ts
+--- a/apps/hosted/server/src/implementation/mcp-http.ts
++++ b/apps/hosted/server/src/implementation/mcp-http.ts
+@@ -503,8 +503,7 @@ export const dispatchHostedMcp = <E, R>(
+           target.app.success.slug === expectedSlug &&
+           target.app.success.activeVersion !== null &&
+           fold !== undefined &&
+-          Exit.isSuccess(fold.result) &&
+-          fold.result.value.access.canUse;
++          Exit.isSuccess(fold.result);
+         const staleSlug = (slug: string, target: typeof read, targetFailed: boolean) =>
+           Effect.gen(function* () {
+             const unread =

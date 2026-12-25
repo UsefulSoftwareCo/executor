@@ -316,3 +316,13 @@ export const permittedToolAppIds = (
     Match.exhaustive,
   );
 };
+export const hintsDirectCall = (policy: AuthorizationPolicy, app: AppId) => {
+  if (
+    !permitsApp(policy, app) ||
+    !selectsToolApp(policy.tools, app) ||
+    requiresToolMetadata(policy.tools, app)
+  )
+    return false;
+  const targets = permittedTargets(policy.tools, app);
+  return targets === undefined || targets.accounts.size === 0;
+};

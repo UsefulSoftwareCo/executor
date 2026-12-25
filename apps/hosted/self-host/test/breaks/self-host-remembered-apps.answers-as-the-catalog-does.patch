@@ -1,0 +1,14 @@
+diff --git a/packages/mcp/src/implementation/execute.ts b/packages/mcp/src/implementation/execute.ts
+--- a/packages/mcp/src/implementation/execute.ts
++++ b/packages/mcp/src/implementation/execute.ts
+@@ -2351,9 +2351,7 @@ function runProgram(
+             ...resolvedResult,
+             error: {
+               kind: "UnknownTool" as const,
+-              message: fb.namespaces.has(matchedMissing.path.split(".")[0] ?? "")
+-                ? `Tool '${matchedMissing.path}' is not available`
+-                : `Unknown tool '${matchedMissing.path}'.`,
++              message: `Tool '${matchedMissing.path}' is not available`,
+             },
+           };
+         }
