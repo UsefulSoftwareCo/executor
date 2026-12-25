@@ -2842,6 +2842,13 @@ export const invariants = {
       "It needs a provider that sends one event to the webhooks of several members, which no surface stands in for. The test runs an app's webhooks in the apps/testing host.",
     imports: ["../../apps-next/testing/member-deliveries.ts"],
   },
+  "apps-host-registry-drop-fails-one-request": {
+    file: "packages/apps-host/test/registry-proxy.test.ts",
+    rule: "When the package registry's connection drops partway through an answer, the registry proxy of a page build answers that request 502, or cuts it off if part of it was already sent, records it as refused, and goes on answering other requests. The failure never escapes into the host process.",
+    whyNoSurface:
+      "It needs a registry that drops a connection partway through an answer during a page's install, and what it broke was the whole server. The test runs the proxy against a registry that drops its answers.",
+    imports: ["../src/node/registry-proxy.ts", "../testing/dropping-registry.ts"],
+  },
   "apps-host-lists-through-host-fetch": {
     file: "packages/apps-host/test/host-fetch.test.ts",
     rule: "Every listing the control plane reads from an app (its MCP handshake and tools/list) goes through the app host's fetch for that app, never through a fetch or fetch client the surrounding runtime provides, whatever the app's MCP path.",
