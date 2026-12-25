@@ -66,8 +66,8 @@ it("lets a person sign in through other sites while a tool works in another acco
     };
 
     await open(working);
-    const { session, publicSignIn: signIn } = await (await post("open")).json();
-    expect(signIn).toBe(true);
+    const { session, anyPublicSite } = await (await post("open")).json();
+    expect(anyPublicSite).toBe(true);
     const viewer = await page(1);
     // external: Until Browse can hide itself, a Mac needs a separate window that some sites require for sign-in.
     expect(viewer.context() === (await page(0)).context()).toBe(process.platform !== "darwin");

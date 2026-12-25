@@ -236,7 +236,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
         });
         id = text(opened, "session");
         openedOrigin = text(opened, "origin");
-        local = record(opened).publicSignIn === true;
+        local = record(opened).anyPublicSite === true;
         if (!signal.aborted) setPublicViewer(local);
       } catch (error) {
         if (!signal.aborted)

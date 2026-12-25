@@ -62,11 +62,11 @@ export const allowsOrigin = (origins: readonly string[], origin: string) => {
   );
 };
 
-export const publicSignIn = Symbol("local interactive sign-in");
-export type OriginPolicy = readonly string[] | typeof publicSignIn;
+export const anyPublicSite = Symbol("any public site");
+export type OriginPolicy = readonly string[] | typeof anyPublicSite;
 
 export const allowsDestination = (policy: OriginPolicy, origin: string) => {
-  if (policy !== publicSignIn) return allowsOrigin(policy, origin);
+  if (policy !== anyPublicSite) return allowsOrigin(policy, origin);
   const url = parseUrl(origin);
   if (!url || url.protocol !== "https:" || url.origin !== origin || url.port) return false;
   // external: DNS answers can change between lookups, so the CONNECT proxy pins the address it validated.

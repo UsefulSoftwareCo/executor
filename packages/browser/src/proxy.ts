@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import { connect } from "node:net";
 import type { Duplex } from "node:stream";
 import ipaddr from "ipaddr.js";
-import { allowsDestination, publicSignIn, type OriginPolicy } from "./policy.ts";
+import { allowsDestination, anyPublicSite, type OriginPolicy } from "./policy.ts";
 
 const publicAddress = (address: string) => ipaddr.process(address).range() === "unicast";
 
@@ -49,7 +49,7 @@ export const startProxy = async (origins: OriginPolicy) => {
       return;
     }
     if (!host || !allowsDestination(origins, "https://" + host)) return socket.destroy();
-    void publicAddresses(host, origins === publicSignIn ? false : undefined)
+    void publicAddresses(host, origins === anyPublicSite ? false : undefined)
       .then(({ addresses }) => {
         if (socket.destroyed) return;
         const peer = connect({

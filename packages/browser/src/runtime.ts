@@ -12,7 +12,7 @@ import { live } from "./cookies.ts";
 import { keepHttpCache } from "./http-cache.ts";
 import { bounded, navigates } from "./live-profiles.ts";
 import { SnapshotError } from "./packed-files.ts";
-import { allowed, allowsOrigin, publicSignIn, type OriginPolicy } from "./policy.ts";
+import { allowed, allowsOrigin, anyPublicSite, type OriginPolicy } from "./policy.ts";
 import { startProxy } from "./proxy.ts";
 import {
   captureCache,
@@ -98,7 +98,7 @@ const restrict = async (page: Page, origins: OriginPolicy) => {
 
 const securePage = async (page: Page, frames: OriginPolicy, identity?: Identity) => {
   const context = page.context();
-  const sources = frames === publicSignIn ? "https:" : frames.join(" ");
+  const sources = frames === anyPublicSite ? "https:" : frames.join(" ");
   const policy = {
     name: "Content-Security-Policy",
     value: `sandbox allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox; worker-src 'self' blob:; object-src 'none'; frame-src ${sources}; connect-src https: wss: blob:; form-action https:`,
@@ -229,7 +229,7 @@ export const createRuntime = (options: RuntimeOptions) => {
   const members = new Map<string, Member>();
   const lanes = turns();
   // external: Some sites refuse sign-in from a browser that has no window, whoever is using it.
-  const signInWindow = options.publicViewer === true && process.platform === "darwin";
+  const viewerWindow = options.publicViewer === true && process.platform === "darwin";
   const saving = options.maxContexts;
   const maxOpen = options.maxContexts + saving;
   let shared: SharedBrowser | undefined;
@@ -247,7 +247,7 @@ export const createRuntime = (options: RuntimeOptions) => {
         directory,
         profiles,
         window: false,
-        video: !signInWindow,
+        video: !viewerWindow,
       }),
     );
     const entry = { directory, browse, free: [...profiles], users: 0 };
@@ -336,14 +336,14 @@ export const createRuntime = (options: RuntimeOptions) => {
     key: string,
     origins: readonly string[],
     store: Store,
-    signIn?: typeof publicSignIn,
+    viewerAccess?: typeof anyPublicSite,
   ) =>
     lanes.run(key, async () => {
-      if (signIn && !options.publicViewer)
+      if (viewerAccess && !options.publicViewer)
         throw new Error("Public browsing requires a local viewer");
       if (closed || members.has(key)) throw new Error("Unavailable profile");
       const sites = [...new Set(origins)].sort();
-      const access = signIn ?? sites;
+      const access = viewerAccess ?? sites;
       const loading = Promise.all([store.load(key), store.loadCache(key)]);
       loading.catch(() => undefined);
       const proxy = await startProxy(access);
@@ -355,7 +355,7 @@ export const createRuntime = (options: RuntimeOptions) => {
           if (state) await restoreFiles(path, state.nativeFiles);
           await restoreCache(path, cache);
         };
-        host = await (signIn && signInWindow ? openWindow : openShared)(fill);
+        host = await (viewerAccess && viewerWindow ? openWindow : openShared)(fill);
         const [state] = await loading;
         if (state?.browserMajor && state.browserMajor > host.browse.major)
           throw new Error("Browser downgrade refused");
@@ -409,7 +409,8 @@ export const createRuntime = (options: RuntimeOptions) => {
     lanes.run(key, async () => {
       const member = members.get(key);
       if (!member || member.leased) throw new Error("Invalid browser lease");
-      if (member.access === publicSignIn && !viewer) throw new Error("Interactive viewer required");
+      if (member.access === anyPublicSite && !viewer)
+        throw new Error("Interactive viewer required");
       member.leased = true;
       return prepare(member, member.page, viewer, onPopup);
     });

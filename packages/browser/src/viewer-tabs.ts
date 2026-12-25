@@ -10,7 +10,7 @@ import {
   type LiveProfiles,
   type ViewerTab,
 } from "./live-profiles.ts";
-import { allowed, publicSignIn, type Grant, type OriginPolicy } from "./policy.ts";
+import { allowed, anyPublicSite, type Grant, type OriginPolicy } from "./policy.ts";
 import { viewerExtension } from "./browse.ts";
 import type { createRuntime } from "./runtime.ts";
 import { liveStream } from "./stream.ts";
@@ -23,14 +23,14 @@ export const codecNames = ["av01.0.13M.08", "avc1.42E033", "avc1.42E028", "vp8"]
 interface ViewerReply {
   origin?: string;
   session?: string;
-  publicSignIn?: true;
+  anyPublicSite?: true;
   saved?: boolean;
 }
 
 export const viewerTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof createRuntime>) => {
   const { active, lanes, options } = profiles;
   const originsFor = (grant: Grant): OriginPolicy =>
-    options.publicViewer ? publicSignIn : grant.origins;
+    options.publicViewer ? anyPublicSite : grant.origins;
 
   const leased = (key: string, owner: string, id: unknown) => {
     const tab = active.get(key)?.tab;
@@ -122,7 +122,7 @@ export const viewerTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cr
     return {
       session: tab.id,
       origin: new URL(tab.page.url()).origin,
-      ...(options.publicViewer ? { publicSignIn: true } : {}),
+      ...(options.publicViewer ? { anyPublicSite: true } : {}),
     };
   };
 

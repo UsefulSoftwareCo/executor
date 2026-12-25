@@ -4,7 +4,7 @@ import type { record } from "./recorder.ts";
 import {
   allowed,
   profileDescriptor,
-  publicSignIn,
+  anyPublicSite,
   type Grant,
   type OriginPolicy,
 } from "./policy.ts";
@@ -228,7 +228,7 @@ export const liveProfiles = (
           key,
           grant.origins,
           store,
-          kind === "viewer" && options.publicViewer ? publicSignIn : undefined,
+          kind === "viewer" && options.publicViewer ? anyPublicSite : undefined,
         );
         if (revoked(key)) {
           await runtime.release(key, false);

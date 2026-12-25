@@ -14,7 +14,7 @@ import { vi } from "vitest";
 import {
   allowsOrigin,
   allowsDestination,
-  publicSignIn,
+  anyPublicSite,
   toolOrigins,
   declaredGrant,
   profileGrant,
@@ -82,8 +82,8 @@ it("uses a single web allowlist without granting tools third-party page access",
   expect(() => declaredGrant(tenant, "app_web", "https://*.example.org/")).toThrow();
 });
 
-it("keeps public sign-in outside serialized site permissions", () => {
-  expect(allowsDestination(publicSignIn, "https://login.example.net")).toBe(true);
+it("keeps public site access outside serialized site permissions", () => {
+  expect(allowsDestination(anyPublicSite, "https://login.example.net")).toBe(true);
   expect(allowsDestination(["https://app.example.org"], "https://login.example.net")).toBe(false);
   for (const origin of [
     "http://example.org",
@@ -97,7 +97,7 @@ it("keeps public sign-in outside serialized site permissions", () => {
     "https://app.example.org:8443",
     "https://user@example.org",
   ])
-    expect(allowsDestination(publicSignIn, origin)).toBe(false);
+    expect(allowsDestination(anyPublicSite, origin)).toBe(false);
 });
 
 const expectBrowserDetails = async (page: Page) => {
