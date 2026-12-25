@@ -1168,6 +1168,88 @@ export const invariants = {
       "The shipped journey fixtures have no app whose MCP server declares themed icons during initialization and then refuses tools/list without a member.",
     imports: ["../testing/per-member-icons.ts"],
   },
+  "apps-host-undeclared-lists-not-asked": {
+    file: "packages/apps-host/test/undeclared-lists.test.ts",
+    rule: "Listing prompts, resources or resource templates over MCP sends no request to a new-format app whose MCP server declared at its last tool listing that it serves none of them.",
+    whyNoSurface:
+      "The lists are the same either way. The requests show only as load on the app host and a slower answer.",
+    imports: ["../testing/undeclared-lists.ts"],
+  },
+  "apps-host-declared-lists-asked-as-the-caller": {
+    file: "packages/apps-host/test/undeclared-lists.test.ts",
+    rule: "A new-format app whose MCP server declares prompts or resources, or packages a skill, is asked for that list on every request, as the member who asks, so each member sees the prompts and resources the app gives them.",
+    whyNoSurface:
+      "A journey can show what a list holds, not whether the app was asked again or as whom. The test records every request the app host sends an app.",
+    imports: ["../testing/undeclared-lists.ts"],
+  },
+  "apps-host-unknown-declaration-asked": {
+    file: "packages/apps-host/test/undeclared-lists.test.ts",
+    rule: "When what a new-format app's MCP server declares is not known, because its version was stored before this was kept, the stored description cannot be read, or its tools could not be listed, the app is asked for its prompts, resources and resource templates. It is never taken to have none.",
+    whyNoSurface:
+      "A surface cannot make a version stored by an older release, or an unreadable description.",
+    imports: ["../testing/undeclared-lists.ts"],
+  },
+  "apps-host-per-member-app-keeps-its-declaration": {
+    file: "packages/apps-host/test/undeclared-lists.test.ts",
+    rule: "What the MCP server of a new-format app declares is kept when listing its tools requires a member, at deploy and at every later listing.",
+    whyNoSurface:
+      "The declaration is never shown. The test compares which lists the app is asked for.",
+    imports: ["../testing/undeclared-lists.ts"],
+  },
+  "apps-host-new-declaration-shows-with-the-tools": {
+    file: "packages/apps-host/test/undeclared-lists.test.ts",
+    rule: "Prompts or resources a new-format app starts to declare are listed once the deploy or the settings change that added them has listed its tools again, and at once while a settings change has not yet done so. Without either, the first list request after the tool list is due starts that listing and the next one shows them, whether or not anyone lists tools.",
+    whyNoSurface:
+      "A journey cannot change what a running app declares without a deploy, or hold a settings change before its listing.",
+    imports: ["../testing/undeclared-lists.ts"],
+  },
+  "apps-host-forced-relist-stores-declaration": {
+    file: "packages/apps-host/test/undeclared-lists.test.ts",
+    rule: "When a call names a tool that a new-format app's stored list lacks, the listing it starts stores what the app's MCP server declares with the tools, so the next prompts and resources lists ask the app for what it serves now and for nothing else.",
+    whyNoSurface:
+      "Which lists the app is asked for is never shown. The test records every request the app host sends an app.",
+    imports: ["../testing/undeclared-lists.ts"],
+  },
+  "apps-host-listing-keeps-description": {
+    file: "packages/apps-host/test/undeclared-lists.test.ts",
+    rule: "Listing a new-format app's tools again, or changing its settings, changes only what the listing learned in the stored description. The accounts, settings, events and public paths the version declares stay as they were deployed.",
+    whyNoSurface:
+      "A journey cannot wait the minutes until a listing is due, and the stored description is not shown whole anywhere.",
+    imports: ["../testing/undeclared-lists.ts"],
+  },
+  "apps-host-settings-change-outlasts-older-listing": {
+    file: "packages/apps-host/test/undeclared-lists.test.ts",
+    rule: "A tool listing of a new-format app that began before the app's settings changed is not stored after the change: neither its tools, what the MCP server declared, nor its search entries.",
+    whyNoSurface: "A journey cannot hold a listing open while the settings change.",
+    imports: ["../testing/undeclared-lists.ts"],
+  },
+  "apps-host-late-listing-stored": {
+    file: "packages/apps-host/test/undeclared-lists.test.ts",
+    rule: "Unless the app's settings changed or a new version went live after it began, a finished tool listing of a new-format app is stored, however long it took and whichever other listing of the app began while it ran.",
+    whyNoSurface: "A journey cannot hold a listing open while another one begins.",
+    imports: ["../testing/undeclared-lists.ts"],
+  },
+  "apps-host-skipped-apps-relisted-in-fours": {
+    file: "packages/apps-host/test/undeclared-lists.test.ts",
+    rule: "One request for prompts, resources or resource templates lists the tools of at most four of the apps it leaves out at the same time.",
+    whyNoSurface:
+      "The answer does not wait for these listings. They show only as load on the machine or Worker that runs the apps.",
+    imports: ["../testing/undeclared-lists.ts"],
+  },
+  "apps-host-member-only-lists-asked": {
+    file: "packages/apps-host/test/undeclared-lists.test.ts",
+    rule: "Once a member's own tool listing finds that a new-format app's MCP server declares prompts or resources to a member and not to Executor, every member's list requests ask that version of the app, whatever later listings without a member find.",
+    whyNoSurface:
+      "No app built with the apps package declares by member, so no journey fixture has such an app.",
+    imports: ["../testing/undeclared-lists.ts"],
+  },
+  "apps-host-lists-ask-only-reachable-apps": {
+    file: "packages/apps-host/test/undeclared-lists.test.ts",
+    rule: "Listing prompts, resources or resource templates neither asks nor shows a new-format app that is closed to the member or was removed, whatever it declared.",
+    whyNoSurface:
+      "An answer never shows such an app, whether or not the request asked it. The test records every request the app host sends an app.",
+    imports: ["../testing/undeclared-lists.ts"],
+  },
   "apps-failure-script-filter": {
     file: "packages/apps/test/app-failure.test.ts",
     rule: "A script load error opens the app failure dialog and sends a trace only for same-origin JavaScript bundles under /_executor/assets/ or root-relative scripts declared in the app document. The trace contains the asset path without the query or fragment.",

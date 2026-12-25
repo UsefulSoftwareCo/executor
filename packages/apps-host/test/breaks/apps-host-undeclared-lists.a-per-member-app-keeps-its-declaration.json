@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the declaration were lost when listing tools needs a member, every app that acts with members' own accounts would still be asked for lists it says it does not have."
+}

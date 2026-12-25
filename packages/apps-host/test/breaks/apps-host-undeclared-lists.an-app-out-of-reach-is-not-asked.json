@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the lists read the organization's apps without the member's access, a member would see the prompts of an app that is not shared with them."
+}

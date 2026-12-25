@@ -1005,13 +1005,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
                 }),
                 endMemberLinks: (input) =>
                   endMemberLinks(options.sql, accounts.options.doorbell, input),
-                settingsChanged: (app) =>
-                  Effect.gen(function* () {
-                    yield* Effect.flatMap(host, (running) => running.restart(app));
-                    yield* options.sql`update apps_host_deployments set refreshed_at = null, listed_at = null
-                where app = ${app} and status = 'active'`;
-                    yield* plane.freshen(app);
-                  }),
+                settingsChanged: plane.settingsChanged,
                 host,
                 access,
                 background: accounts.options.doorbell.background,

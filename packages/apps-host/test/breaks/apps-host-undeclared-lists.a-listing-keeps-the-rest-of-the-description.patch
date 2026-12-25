@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/storage.ts b/packages/apps-host/src/node/storage.ts
+--- a/packages/apps-host/src/node/storage.ts
++++ b/packages/apps-host/src/node/storage.ts
+@@ -192,7 +192,7 @@ export const recordListing = (row: {
+     (sql) => sql`update apps_host_deployments set tools = ${JSON.stringify(row.tools)}::jsonb,
+         instructions = ${row.instructions}, tools_ttl_ms = ${row.ttlMs}, listed_at = ${row.listedAt},
+         unavailable = ${unavailableJson(row.unavailable)}::jsonb,
+-        description = ${addedToDescription(sql, sql`${JSON.stringify({ serves: row.serves })}::jsonb`)},
++        description = ${JSON.stringify({ serves: row.serves })}::jsonb,
+         needs_setup = null
+       where id = ${row.id} and status = 'active'
+         and description ->> 'settingsChangedAt' is not distinct from ${row.settingsChange}
