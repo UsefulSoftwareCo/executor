@@ -1623,6 +1623,9 @@ export const makeTools = (
                   ...(options?.elicitation === undefined
                     ? {}
                     : { elicitation: options.elicitation }),
+                  ...(options?.callerSession === undefined
+                    ? {}
+                    : { callerSession: options.callerSession }),
                 })
                 .pipe(Effect.provideService(CachePrefetchCalls, prefetchCall()));
             }).pipe(
@@ -1807,6 +1810,9 @@ export const makeTools = (
                           ...(options?.elicitation === undefined
                             ? {}
                             : { elicitation: options.elicitation }),
+                          ...(options?.callerSession === undefined
+                            ? {}
+                            : { callerSession: options.callerSession }),
                         });
                       }).pipe(
                         Effect.provideService(ToolResultObservation, {

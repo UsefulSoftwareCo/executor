@@ -2805,6 +2805,46 @@ export const invariants = {
       "fumadb-effect/pglite",
     ],
   },
+  "app-worker-named-by-host-modules": {
+    file: "packages/sdk/test/app-worker-name.test.ts",
+    rule: "The name an app Worker or an app's database copy is loaded under covers the bridge and network modules the host loads beside the app. A host release that changes them loads every copy again on its next call. The app's data has a fixed name of its own and is not affected.",
+    whyNoSurface: "An app answers the same before and after it is loaded again.",
+    imports: [
+      "../src/implementation/app-runner.ts",
+      "../src/implementation/app-network.ts",
+      "../src/implementation/worker-bridge.ts",
+      "@executor-js/app-data/cloudflare",
+      "node:crypto",
+    ],
+  },
+  "remote-session-stays-with-its-client-session": {
+    file: "packages/sdk/test/app-remote-sessions.test.ts",
+    rule: "A remote MCP session that an app's code keeps between calls is used only by calls of the client session that opened it, whichever version of the apps framework the app was built with. The app holds a random handle, never the session's id. For any other call the app is told the session is unknown, as a server says it, and opens one.",
+    whyNoSurface:
+      "Which remote session a call goes on is decided inside the app's runtime and seen only by the remote server; a journey reaches one through a single client.",
+    imports: ["../src/implementation/app-network.ts"],
+  },
+  "remote-session-kept-between-turns": {
+    file: "packages/sdk/test/app-remote-sessions.test.ts",
+    rule: "Client sessions that take turns on one app each go on the remote session they opened at that address with the same account and headers, so taking turns opens no more sessions and loses nothing a server remembers.",
+    whyNoSurface:
+      "Which remote session a call goes on is decided inside the app's runtime and seen only by the remote server; a journey reaches one through a single client.",
+    imports: ["../src/implementation/app-network.ts"],
+  },
+  "remote-session-kept-per-account": {
+    file: "packages/sdk/test/app-remote-sessions.test.ts",
+    rule: "When a call holds several accounts, the account whose credential a request sends decides which remote session it goes on, and each account keeps its own.",
+    whyNoSurface:
+      "Which remote session a call goes on is decided inside the app's runtime and seen only by the remote server; a journey reaches one through a single client.",
+    imports: ["../src/implementation/app-network.ts"],
+  },
+  "uncertain-remote-session-not-used": {
+    file: "packages/sdk/test/app-remote-sessions.test.ts",
+    rule: "When the host cannot tell which account a request uses, or the request is for another server, it goes only on a remote session its own call opened. A call never ends a session of another client session.",
+    whyNoSurface:
+      "Which remote session a call goes on is decided inside the app's runtime and seen only by the remote server; a journey reaches one through a single client.",
+    imports: ["../src/implementation/app-network.ts"],
+  },
   "plain-credential-stays-with-its-origin": {
     file: "packages/sdk/test/app-fetch-redirects.test.ts",
     rule: "A credential an app holds as its plain value stays with the origin it was configured for. At another origin a redirected fetch keeps a fixed list of headers and no body; a redirect that needs the body there is returned to the app.",
@@ -2984,6 +3024,13 @@ export const invariants = {
     rule: "Two grants sharing one MCP server each see only their own authorized apps in tools/list, InitializeResult.instructions, and tools/call, and a surfaced tool listed earlier in a session is refused once the grant no longer includes its app.",
     whyNoSurface:
       "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-calls-carry-their-client-session": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "Every tool call and approval resume Executor's MCP server hands its backend carries a client session (`callerSession`): an opaque digest of the caller and the client's MCP session, the same for every call of one MCP session and different for another MCP session of the same caller.",
+    whyNoSurface:
+      "The client session travels only inside the host, from the MCP server to the app invocation; a journey sees a tool's answer, and two client sessions of one member never meet in one journey run.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
   },
   "apps-webhook-going-back-repeats-nothing": {
@@ -3592,6 +3639,57 @@ export const invariants = {
     rule: "On Cloud, an answer that at two bytes per character is over the 32 MiB Cloudflare carries is not shrunk to fit, so it is refused with a clear error. Its reader would need more memory than its process has, and running out ends every session in it.",
     whyNoSurface: "Only Cloudflare refuses messages by size, and lab does not run on Cloudflare.",
     imports: ["node:v8", "../src/implementation/remote-app-runner.ts"],
+  },
+  "apps-mcp-session-kept-per-client-session": {
+    file: "packages/apps/test/mcp-session.test.ts",
+    rule: "An MCP router keeps an upstream session between invocations only under the client session the host names for the call (`callerSession`), whatever account it uses: the app's, the caller's own or none. Each client session has a session of its own and keeps it between calls, with what a remote remembers in it.",
+    whyNoSurface:
+      "Which upstream session a call goes out on is decided inside the app's bundle and seen only by the remote MCP server, as the Mcp-Session-Id it receives; a journey reaches a real remote only through one client, so two client sessions of one member, or a cold isolate that reads the app's cache, never meet in one run.",
+    imports: [
+      "../src/host.ts",
+      "../src/contracts/host.ts",
+      "../src/index.ts",
+      "../src/mcp.ts",
+      "../src/implementation/mcp-session.ts",
+      "@executor-js/app-cache/contracts",
+      "@executor-js/app-cache/sqlite",
+      "node:http",
+      "node:sqlite",
+    ],
+  },
+  "apps-mcp-session-not-kept-without-a-client-session": {
+    file: "packages/apps/test/mcp-session.test.ts",
+    rule: "An MCP router invoked without a client session keeps no upstream session: each call opens its own and ends it.",
+    whyNoSurface:
+      "Which upstream session a call goes out on is decided inside the app's bundle and seen only by the remote MCP server, as the Mcp-Session-Id it receives; a journey reaches a real remote only through one client, so two client sessions of one member, or a cold isolate that reads the app's cache, never meet in one run.",
+    imports: [
+      "../src/host.ts",
+      "../src/contracts/host.ts",
+      "../src/index.ts",
+      "../src/mcp.ts",
+      "../src/implementation/mcp-session.ts",
+      "@executor-js/app-cache/contracts",
+      "@executor-js/app-cache/sqlite",
+      "node:http",
+      "node:sqlite",
+    ],
+  },
+  "apps-mcp-session-kept-in-the-app-cache-per-client-session": {
+    file: "packages/apps/test/mcp-session.test.ts",
+    rule: "The upstream session an MCP router keeps in the app's cache once a call has answered is stored under the client session that made the call, so a cold isolate finds it again for that client session.",
+    whyNoSurface:
+      "Which upstream session a call goes out on is decided inside the app's bundle and seen only by the remote MCP server, as the Mcp-Session-Id it receives; a journey reaches a real remote only through one client, so two client sessions of one member, or a cold isolate that reads the app's cache, never meet in one run.",
+    imports: [
+      "../src/host.ts",
+      "../src/contracts/host.ts",
+      "../src/index.ts",
+      "../src/mcp.ts",
+      "../src/implementation/mcp-session.ts",
+      "@executor-js/app-cache/contracts",
+      "@executor-js/app-cache/sqlite",
+      "node:http",
+      "node:sqlite",
+    ],
   },
   "openapi-json-text-ascii-and-same-value": {
     file: "packages/apps/test/document-text.test.ts",

@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/server.ts b/packages/mcp/src/implementation/server.ts
+index 737d7086c3..45f087c598 100644
+--- a/packages/mcp/src/implementation/server.ts
++++ b/packages/mcp/src/implementation/server.ts
+@@ -592,7 +592,7 @@ export const makeMcp = (given: McpOptions) =>
+             Effect.provideServiceEffect(
+               CurrentCallerSession,
+               Effect.flatMap(options.caller, (caller) =>
+-                callerSessionOf(caller, request.headers["mcp-session-id"]),
++                callerSessionOf(caller, undefined),
+               ),
+             ),
+           ),

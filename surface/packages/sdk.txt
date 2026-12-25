@@ -2477,6 +2477,7 @@
 @executor-js/sdk  Executor.tools.call{1}.kind?: "mutation" | "query" | undefined
 @executor-js/sdk  Executor.tools.call{1}.tool: string & Brand<"ToolName">
 @executor-js/sdk  Executor.tools.call{1}.version?: string & Brand<"dpl"> | undefined
+@executor-js/sdk  Executor.tools.call{2}.callerSession?: string | undefined
 @executor-js/sdk  Executor.tools.call{2}.elicitation?: (...args: [FormElicitation, AbortSignal]) => Promise<ElicitationResponse> | undefined
 @executor-js/sdk  Executor.tools.call{2}.issuer?: string & Brand<"ToolApprovalIssuer"> | undefined
 @executor-js/sdk  Executor.tools.get: (...args: [{1}]) => Promise<Tool>
@@ -2522,6 +2523,7 @@
 @executor-js/sdk  Executor.tools.resume{1}.response{1}|2{1}._meta?{1}[string]: ReadonlyArray<(recursive)> | null | number | string | {1} | boolean
 @executor-js/sdk  Executor.tools.resume{1}.response{1}|2{1}._meta?{1}[string]{1}[string]: (recursive)
 @executor-js/sdk  Executor.tools.resume{1}.response{1}|2{1}.action: "cancel" | "decline"
+@executor-js/sdk  Executor.tools.resume{2}.callerSession?: string | undefined
 @executor-js/sdk  Executor.tools.resume{2}.elicitation?: (...args: [FormElicitation, AbortSignal]) => Promise<ElicitationResponse> | undefined
 @executor-js/sdk  Executor.tools.resume{2}.issuer?: string & Brand<"ToolApprovalIssuer"> | undefined
 @executor-js/sdk  Executor.tools: object
@@ -4381,6 +4383,7 @@
 @executor-js/sdk  HostContext.approval?{1}.input: Json
 @executor-js/sdk  HostContext.approval?{1}.tool: string
 @executor-js/sdk  HostContext.cache?: HostCache | undefined
+@executor-js/sdk  HostContext.callerSession?: string | undefined
 @executor-js/sdk  HostContext.deadline?: number | undefined
 @executor-js/sdk  HostContext.elicitation?: ElicitationHandler | undefined
 @executor-js/sdk  HostContext.files?: ReadonlyArray<{1}> | undefined
@@ -7732,6 +7735,7 @@
 @executor-js/sdk  ToolInvocationFields  value{1}.tool: brand<NonEmptyString, "ToolName">
 @executor-js/sdk  ToolInvocationFields  value{1}.version: brand<String, "dpl">
 @executor-js/sdk  ToolInvocationOptions  interface
+@executor-js/sdk  ToolInvocationOptions.callerSession?: string | undefined
 @executor-js/sdk  ToolInvocationOptions.elicitation?: ElicitationHandler | undefined
 @executor-js/sdk  ToolInvocationOptions.issuer?: string & Brand<"ToolApprovalIssuer"> | undefined
 @executor-js/sdk  ToolKind  const, type

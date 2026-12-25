@@ -64,7 +64,7 @@ import type { JsonObject } from "../contracts/schema.ts";
 import {
   type CachedMcpSession,
   deleteIsolateSession,
-  mcpEndpointDigest,
+  keptSessionDigest,
   type McpSessionStore,
   McpSessionStoreService,
   readIsolateSession,
@@ -814,23 +814,26 @@ function withClient<A, E>(
       }),
     );
 
+  /** A session of its own, ended when the operation does, over SSE where Streamable HTTP is not served. */
+  const unkept = attempt("http").pipe(
+    Effect.catch((error) =>
+      Schema.is(McpError)(error) &&
+      error.phase === "connect" &&
+      (error.status === 404 || error.status === 405)
+        ? attempt("sse")
+        : Effect.fail(error),
+    ),
+  );
   const run =
     mode !== "call"
-      ? attempt("http").pipe(
-          Effect.catch((error) =>
-            Schema.is(McpError)(error) &&
-            error.phase === "connect" &&
-            (error.status === 404 || error.status === 405)
-              ? attempt("sse")
-              : Effect.fail(error),
-          ),
-        )
+      ? unkept
       : Effect.gen(function* () {
-          const digest = yield* mcpEndpointDigest(
+          const digest = yield* keptSessionDigest(
             connection.url,
             Redacted.value(connection.headers),
             accountId,
           );
+          if (digest === undefined) return yield* unkept;
           const now = yield* Clock.currentTimeMillis;
           const afterReply = yield* AfterReply;
           const terminate = (session: CachedMcpSession | undefined) => {
@@ -868,7 +871,7 @@ function withClient<A, E>(
               const displaced = writeIsolateSession(digest, session);
               if (displaced !== undefined) yield* terminate(displaced);
               if (sessionStore === undefined) return;
-              const work = sessionStore.save(session).pipe(Effect.ignore);
+              const work = sessionStore.save(digest, session).pipe(Effect.ignore);
               if (afterReply !== undefined) yield* afterReply(work);
               else yield* work;
             });
@@ -876,13 +879,13 @@ function withClient<A, E>(
             Effect.gen(function* () {
               if (!deleteIsolateSession(digest, expected)) return;
               if (sessionStore === undefined) return;
-              const work = sessionStore.clear().pipe(Effect.ignore);
+              const work = sessionStore.clear(digest).pipe(Effect.ignore);
               if (afterReply !== undefined) yield* afterReply(work);
               else yield* work;
             });
           const isolateLookup = readIsolateSession(digest, now);
           const isolateHit = isolateLookup.hit;
-          const storedHit = isolateHit === undefined ? sessionStore?.read() : undefined;
+          const storedHit = isolateHit === undefined ? sessionStore?.read(digest) : undefined;
           const expiredSession =
             isolateLookup.expired ??
             (storedHit !== undefined && now - storedHit.savedAt >= sessionTtlMs
@@ -912,7 +915,7 @@ function withClient<A, E>(
                   refreshIsolateSession(digest, cached, refreshed) &&
                   sessionStore !== undefined
                 ) {
-                  const work = sessionStore.save(refreshed).pipe(Effect.ignore);
+                  const work = sessionStore.save(digest, refreshed).pipe(Effect.ignore);
                   if (afterReply !== undefined) yield* afterReply(work);
                   else yield* work;
                 }

@@ -15,7 +15,7 @@ import { mcpClientEffect } from "./mcp.ts";
 import {
   CachedMcpSession,
   hasIsolateMcpSession,
-  mcpEndpointDigest,
+  keptSessionDigest,
   type McpSessionStore,
   McpSessionStoreService,
 } from "./mcp-session.ts";
@@ -66,48 +66,72 @@ export const mcpCatalog = (options: McpCatalogOptions, kinds: OperationKinds) =>
     const key: JsonValue = ["mcp-catalog-v3", id, "current"];
     const changed =
       cache === undefined ? undefined : fromPromise(method(cache, "invalidate"), "cache")(key);
-    let prefetchedSession: CachedMcpSession | undefined;
-    let sessionCacheKey: JsonValue | undefined;
-    let endpointDigest: string | undefined;
-    if (cache !== undefined) {
-      const url = new URL(parsed.url);
-      endpointDigest = yield* mcpEndpointDigest(url, parsed.headers ?? {}, parsed.accountId);
-      sessionCacheKey = ["mcp-catalog-v3", id, "session", endpointDigest];
-    }
+    /**
+     * A kept session's key in the app cache. Its digest names the caller session, which only the
+     * invocation knows, so it is derived when a tool resolves, never while the router is built.
+     */
+    const sessionCacheKey = (digest: string): JsonValue => [
+      "mcp-catalog-v3",
+      id,
+      "session",
+      digest,
+    ];
+    /** The kept session to read along with the next resolve, when the isolate has none. */
+    let prefetching: string | undefined;
+    let prefetched: { readonly digest: string; readonly session: CachedMcpSession } | undefined;
     const sessionStore: McpSessionStore | undefined =
-      cache === undefined || sessionCacheKey === undefined
+      cache === undefined
         ? undefined
         : {
-            read: () => prefetchedSession,
-            save: (session) =>
+            read: (digest) => (prefetched?.digest === digest ? prefetched.session : undefined),
+            save: (digest, session) =>
               fromPromise(method(cache, "write"), "cache")(
-                [{ key: sessionCacheKey, value: Schema.encodeSync(CachedMcpSession)(session) }],
+                [
+                  {
+                    key: sessionCacheKey(digest),
+                    value: Schema.encodeSync(CachedMcpSession)(session),
+                  },
+                ],
                 "15 minutes",
               ),
-            clear: () =>
+            clear: (digest) =>
               fromPromise(method(cache, "write"), "cache")(
-                [{ key: sessionCacheKey, value: null }],
+                [{ key: sessionCacheKey(digest), value: null }],
                 "1 second",
               ),
           };
+    /** Before a tool resolves, name the caller's kept session to read with it. */
+    const prefetchSession =
+      sessionStore === undefined
+        ? Effect.void
+        : Effect.gen(function* () {
+            prefetched = undefined;
+            const digest = yield* keptSessionDigest(
+              new URL(parsed.url),
+              parsed.headers ?? {},
+              parsed.accountId,
+            );
+            prefetching =
+              digest === undefined || hasIsolateMcpSession(digest, yield* Clock.currentTimeMillis)
+                ? undefined
+                : digest;
+          });
     const client = yield* mcpClientEffect(parsed, changed).pipe(
       Effect.provideService(McpSessionStoreService, sessionStore),
     );
-    const nowMs = yield* Clock.currentTimeMillis;
     const catalog = yield* catalogCache({
       ...options,
       cache,
       prefix: ["mcp-catalog-v3", id],
       schema: McpToolMetadata,
-      extraReads: () =>
-        sessionCacheKey === undefined ||
-        endpointDigest === undefined ||
-        hasIsolateMcpSession(endpointDigest, nowMs)
-          ? []
-          : [sessionCacheKey],
+      extraReads: () => (prefetching === undefined ? [] : [sessionCacheKey(prefetching)]),
       onExtraReads: (values) => {
+        const digest = prefetching;
         const decoded = Schema.decodeUnknownOption(CachedMcpSession)(values[0]);
-        prefetchedSession = Option.isSome(decoded) ? decoded.value : undefined;
+        prefetched =
+          digest !== undefined && Option.isSome(decoded)
+            ? { digest, session: decoded.value }
+            : undefined;
       },
       summary: {
         schema: McpToolSummary,
@@ -208,13 +232,11 @@ export const mcpCatalog = (options: McpCatalogOptions, kinds: OperationKinds) =>
             ),
           ),
       resolve: (name) =>
-        catalog
-          .resolve(name)
-          .pipe(
-            Effect.flatMap((tool) =>
-              tool === undefined ? Effect.succeed(undefined) : operation(tool),
-            ),
+        Effect.andThen(prefetchSession, catalog.resolve(name)).pipe(
+          Effect.flatMap((tool) =>
+            tool === undefined ? Effect.succeed(undefined) : operation(tool),
           ),
+        ),
     };
     return routerDeclaration(router);
   });

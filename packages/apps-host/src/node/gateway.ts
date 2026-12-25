@@ -21,6 +21,7 @@ import {
 } from "../contracts/host-api.ts";
 import {
   type AppOnly,
+  CurrentCallerSession,
   CurrentMcpCall,
   defaultMcpRuntimeLimits,
   ElicitationRequestId,
@@ -685,10 +686,12 @@ export const appsHostBackend = <E extends Error>(
           (cause) => new AppAskFailed({ method, reason: "unreachable", message: String(cause) }),
         ),
       );
+      const callerSession = yield* CurrentCallerSession;
       const send = running.fetchFor(deployment.app, identity, {
         via,
         from: "gateway",
         build: deployment.build,
+        ...(callerSession === undefined ? {} : { callerSession }),
       });
       const text = yield* Effect.tryPromise({
         try: (signal) =>
@@ -1381,6 +1384,9 @@ export const appsHostBackend = <E extends Error>(
               build: deployment.build,
               ...(revision === undefined ? {} : { revision }),
               ...(pins === undefined ? {} : { pins }),
+              ...(callOptions?.callerSession === undefined
+                ? {}
+                : { callerSession: callOptions.callerSession }),
             },
           )
           .pipe(Effect.result);

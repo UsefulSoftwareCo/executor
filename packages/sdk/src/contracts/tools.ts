@@ -2,6 +2,7 @@ import { providerReason } from "./provider-reason.ts";
 import { withLegacyKeys } from "@executor-js/utils/legacy-keys";
 import {
   ApiErrorResponse,
+  type CallerSession,
   FailureCode,
   FailureFields,
   FailureMessage,
@@ -93,6 +94,12 @@ export type ToolApprovalIssuer = typeof ToolApprovalIssuer.Type;
 export interface ToolInvocationOptions {
   readonly elicitation?: ElicitationHandler;
   readonly issuer?: ToolApprovalIssuer;
+  /**
+   * The client session the call comes from, as an opaque name the host derives: one MCP client
+   * session of one caller, say. The app keeps state it holds for a caller between calls, such as
+   * an upstream MCP session, only under it; a call without it keeps none.
+   */
+  readonly callerSession?: typeof CallerSession.Type;
 }
 /** How an in-process caller with its own wait bound reads a tool listing. Not an HTTP input. */
 export interface ToolListOptions extends CatalogReadOptions {

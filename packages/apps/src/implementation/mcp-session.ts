@@ -11,14 +11,29 @@ export const CachedMcpSession = Schema.Struct({
 });
 export type CachedMcpSession = typeof CachedMcpSession.Type;
 
+/**
+ * Where a kept session also lives outside the isolate, by its {@link keptSessionDigest}, so a cold
+ * isolate can reuse it.
+ */
 export interface McpSessionStore {
-  readonly read: () => CachedMcpSession | undefined;
-  readonly save: (session: CachedMcpSession) => Effect.Effect<void, unknown>;
-  readonly clear: () => Effect.Effect<void, unknown>;
+  readonly read: (digest: string) => CachedMcpSession | undefined;
+  readonly save: (digest: string, session: CachedMcpSession) => Effect.Effect<void, unknown>;
+  readonly clear: (digest: string) => Effect.Effect<void, unknown>;
 }
 
 export class McpSessionStoreService extends Context.Reference<McpSessionStore | undefined>(
   "@executor-js/apps/McpSessionStore",
+  { defaultValue: () => undefined },
+) {}
+
+/**
+ * The client session that made the current invocation, as the host names it (`CallerSession` in
+ * the host protocol): one MCP client session of one member, say. Upstream MCP sessions are kept
+ * between calls only under it, so state a server keeps per session (an active project, a browser
+ * context) stays with the client session that set it. Without it nothing is kept.
+ */
+export class CallerSession extends Context.Reference<string | undefined>(
+  "@executor-js/apps/CallerSession",
   { defaultValue: () => undefined },
 ) {}
 
@@ -105,12 +120,19 @@ export const deleteIsolateSession = (digest: string, expected?: CachedMcpSession
 
 const sealedHandlePattern = /exsec2?_[0-9a-f]+_/g;
 
-export const mcpEndpointDigest = (
+/**
+ * The key a session with this endpoint is kept under for the current caller session: the caller
+ * session, the account and its credential generation, the URL and the headers. Nothing, so no
+ * session is kept, when the invocation has no caller session.
+ */
+export const keptSessionDigest = (
   url: URL,
   headers: Readonly<Record<string, string>>,
   accountId?: string,
-): Effect.Effect<string> =>
+): Effect.Effect<string | undefined> =>
   Effect.gen(function* () {
+    const caller = yield* CallerSession;
+    if (caller === undefined) return undefined;
     const generations = yield* AccountGenerations;
     const generation = accountId === undefined ? undefined : generations.get(accountId);
     const normalizeSealed = accountId !== undefined && generation !== undefined;
@@ -128,7 +150,7 @@ export const mcpEndpointDigest = (
         .map(([name, value]) => `${name}:${value}`)
         .join("\n");
       const bytes = new TextEncoder().encode(
-        `${accountId ?? ""}\0${generation ?? ""}\0${url.href}\0${canonicalHeaders}`,
+        `${caller}\0${accountId ?? ""}\0${generation ?? ""}\0${url.href}\0${canonicalHeaders}`,
       );
       const digest = await crypto.subtle.digest("SHA-256", bytes);
       return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");

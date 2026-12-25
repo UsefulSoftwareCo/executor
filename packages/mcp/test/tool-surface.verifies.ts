@@ -54,6 +54,11 @@ export default {
         "a JSON-RPC batch of tools/list requests never has more than eight catalog reads in flight at once, however many lists and apps it holds",
       invariant: "mcp-tool-surface-reads-in-flight-bounded",
     },
+    "calls-carry-their-client-session": {
+      title:
+        "every tool call and approval resume reaches the backend carrying one opaque client session for its MCP session, the same across that session's calls and another for another MCP session of the same caller",
+      invariant: "mcp-calls-carry-their-client-session",
+    },
     "surface-follows-grant": {
       title:
         "two grants on one server see only their own apps in tools, instructions and calls, and a revoked app's tool stops answering",

@@ -228,6 +228,11 @@ export const CurrentMcpCall = Context.Reference<McpCall | undefined>("executor/m
   defaultValue: () => undefined,
 });
 
+export const CurrentCallerSession = Context.Reference<string | undefined>(
+  "executor/mcp/CurrentCallerSession",
+  { defaultValue: () => undefined },
+);
+
 export type LostQuestion =
   | { readonly status: "expired" }
   | { readonly status: "program-lost"; readonly origin: McpCallOrigin }
