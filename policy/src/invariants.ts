@@ -3319,6 +3319,34 @@ export const invariants = {
       "The host unlinks a person's accounts soon after they leave, so a surface shows an empty list either way. The test keeps the stored link and leaves the person out of the members.",
     imports: ["../testing/account-lists.ts"],
   },
+  "apps-host-app-account-follows-its-owners-membership": {
+    file: "apps/hosted/server/test/app-account-membership.test.ts",
+    rule: "On a hosted Executor, an account a member linked for everyone who uses an app is handed to the app and named in its lists while that member belongs to the app's organization, and again if they rejoin. In between the app is answered NotLinked, the dashboard shows the account as needing reconnection, and the link stays stored; its unlink hook runs without the credential when someone replaces it.",
+    whyNoSurface:
+      "New-format apps can be deployed only on an Executor with an app domain, which no journey or hosted test host has. The test asks at the route apps ask, with the hosted membership rules.",
+    imports: ["../testing/app-account-membership.ts"],
+  },
+  "apps-host-app-account-of-another-member-is-served": {
+    file: "apps/hosted/server/test/app-account-membership.test.ts",
+    rule: "Each account linked for everyone who uses an app is served by its own owner's membership: an app that holds several gets those whose owners are members, whichever was linked first. A host where one person owns every account checks no membership.",
+    whyNoSurface:
+      "New-format apps can be deployed only on an Executor with an app domain, which no journey or hosted test host has. The test asks at the route apps ask, with the hosted membership rules.",
+    imports: ["../testing/app-account-membership.ts"],
+  },
+  "apps-host-app-account-credential-is-read-only-for-members": {
+    file: "apps/hosted/server/test/app-account-membership.test.ts",
+    rule: "Executor reads, and so may renew, the credential of an account linked for everyone who uses an app only while the account's owner is a member. That holds for its own work too: hiding secrets in the message of a failed check, and comparing what an account was granted with what a new version of the app asks for.",
+    whyNoSurface:
+      "The work happens inside the server and its answers do not say which credentials it read. The test counts the reads.",
+    imports: ["../testing/app-account-membership.ts"],
+  },
+  "apps-host-app-account-unread-membership-is-unavailable": {
+    file: "apps/hosted/server/test/app-account-membership.test.ts",
+    rule: "When the membership of an account's owner cannot be read, the app's request for the account, its list and its owners answer Unavailable, never NotLinked or an empty list, and the link is unchanged.",
+    whyNoSurface:
+      "New-format apps can be deployed only on an Executor with an app domain, which no journey or hosted test host has. The test asks at the route apps ask, with the hosted membership rules.",
+    imports: ["../testing/app-account-membership.ts"],
+  },
   "apps-host-account-line-traced": {
     file: "packages/apps-host/test/account-call-burst.test.ts",
     rule: "Every account request an app makes leaves one span naming the app and the operation, with how long it waited in the app's line, how many were open and waiting, and how many were turned away since the last; a missing or malformed report leaves only those numbers out.",

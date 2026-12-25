@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/node/accounts.ts b/packages/apps-host/src/node/accounts.ts
+index 35c66c2b5d..f440f843f6 100644
+--- a/packages/apps-host/src/node/accounts.ts
++++ b/packages/apps-host/src/node/accounts.ts
+@@ -443,7 +443,7 @@ export const makeBroker = (options: {
+   ): Effect.Effect<ReadonlyArray<Link>, StorageError> => {
+     if (members === undefined || links.length === 0) return Effect.succeed(links);
+     const holders = new Set(links.flatMap((link) => holderOf(link) ?? []));
+-    return Effect.map(members(owner, [...holders]), (present) =>
++    return Effect.map(Effect.orElseSucceed(members(owner, [...holders]), () => new Set<string>()), (present) =>
+       links.filter((link) => {
+         const holder = holderOf(link);
+         return holder !== undefined && present.has(holder);

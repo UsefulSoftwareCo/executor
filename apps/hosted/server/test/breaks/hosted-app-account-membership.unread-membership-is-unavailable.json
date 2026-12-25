@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a failed membership read counted as nobody being a member, a brief database failure would tell apps their accounts are not linked."
+}
