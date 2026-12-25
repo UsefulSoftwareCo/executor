@@ -1,7 +1,7 @@
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
 import { Effect, Schema } from "effect";
-import { threeInvocations } from "../testing/invocation-phases.ts";
+import { threeInvocations, threeRuns } from "../testing/invocation-phases.ts";
 import declarations from "./invocation-phases.verifies.ts";
 
 const Milliseconds = Schema.Literals([0, 0, 1, 40]);
@@ -76,6 +76,82 @@ tests(declarations, {
           afterSecond: 40,
           handling: 0,
           responds: false,
+        },
+      },
+    },
+  ),
+  "tail-runs-log-no-timing": property(
+    {
+      host: Schema.Literals(["tail", "worker", "scheduled", "rpc"]),
+      beforeSecond: Milliseconds,
+      afterSecond: Milliseconds,
+      handling: Milliseconds,
+      cleaning: Milliseconds,
+      fails: Schema.Boolean,
+    },
+    (times) =>
+      Effect.gen(function* () {
+        const { host, beforeSecond, afterSecond, handling, cleaning, fails } = times;
+        const starting = beforeSecond + afterSecond;
+        const expected = [starting, afterSecond, 0].map((wait, index) => {
+          const logged: ReadonlyArray<readonly [name: string, durationMs: number]> = [
+            ...(index === 0 ? ([["alchemy.runtime.initialize", starting]] as const) : []),
+            ...(wait > 0 ? ([["alchemy.runtime.wait", wait]] as const) : []),
+            ...(host !== "tail"
+              ? ([
+                  ["alchemy.response", wait + handling],
+                  ["alchemy.cleanup", cleaning],
+                ] as const)
+              : []),
+          ];
+          return {
+            logged: logged.map(([name, durationMs]) => ({
+              type: "alchemy.phase",
+              name,
+              durationMs,
+            })),
+            rejected: fails,
+            cleanedUp: true,
+          };
+        });
+        expect(yield* Effect.promise(() => threeRuns({ ...times, responds: true }))).toEqual(
+          expected,
+        );
+      }),
+    {
+      runs: 60,
+      regressions: {
+        "a tail run that fails": {
+          host: "tail",
+          beforeSecond: 0,
+          afterSecond: 0,
+          handling: 1,
+          cleaning: 40,
+          fails: true,
+        },
+        "a scheduled run": {
+          host: "scheduled",
+          beforeSecond: 0,
+          afterSecond: 1,
+          handling: 1,
+          cleaning: 40,
+          fails: false,
+        },
+        "a call from another Worker": {
+          host: "rpc",
+          beforeSecond: 1,
+          afterSecond: 0,
+          handling: 40,
+          cleaning: 1,
+          fails: false,
+        },
+        "a fetch that takes no time": {
+          host: "worker",
+          beforeSecond: 0,
+          afterSecond: 0,
+          handling: 0,
+          cleaning: 0,
+          fails: false,
         },
       },
     },

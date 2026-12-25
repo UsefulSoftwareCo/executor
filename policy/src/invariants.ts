@@ -298,6 +298,13 @@ export const invariants = {
       "The records go to Cloudflare's log pipeline and the tail Worker, whose summary reaches only the operator's trace collector; the test runs Alchemy's own bridges and reads what they log.",
     imports: ["../testing/invocation-phases.ts"],
   },
+  "cloud-tail-runs-log-no-timing": {
+    file: "apps/hosted/cloud/test/invocation-phases.test.ts",
+    rule: "A run of the tail Worker logs only the isolate's initialization and a wait that took measurable time: no response or cleanup record, and no line for the invocations it records. Its finalizers, which send the telemetry, still run, and a failure in its handler still fails the run. A fetch, a scheduled run and a call from another Worker still log their response and their cleanup.",
+    whyNoSurface:
+      "The records go only to Cloudflare's log storage, because the tail Worker has no tail consumer; the test runs Alchemy's own Worker bridge and reads what it logs.",
+    imports: ["../testing/invocation-phases.ts"],
+  },
   "cloud-telemetry-app-records-share-one-export": {
     file: "packages/telemetry/test/isolate-app-records.test.ts",
     rule: "Every span a Cloud isolate's app calls hand over reaches the collector once, in one export for all the calls of that second, and the export is tried again when the collector answers that it is busy.",
