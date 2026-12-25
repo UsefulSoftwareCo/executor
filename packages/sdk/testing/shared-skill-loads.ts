@@ -1,13 +1,12 @@
-import { createHash } from "node:crypto";
-import { Clock, Deferred, Effect, Exit, Fiber, Layer } from "effect";
-import { Digest, SecureRandom } from "effect/crypto";
-import { Hex } from "effect/encoding";
+import { Clock, Deferred, Effect, Exit, Fiber } from "effect";
+import { SecureRandom } from "effect/crypto";
 import { TestClock } from "effect/testing";
 import { StorageError } from "../src/contracts/shared.ts";
 import { RuntimeProtocolFailed } from "../src/contracts/runtime.ts";
 import { makeDeclarationCache, makeDeclarations } from "../src/implementation/declarations.ts";
 import { hostCrypto } from "../src/implementation/host-crypto.ts";
 import { makeSkills } from "../src/implementation/skills.ts";
+import { digestWithinTheTurn, turns } from "./turns.ts";
 
 export type FirstLoad = "answers" | "fails" | "is cancelled" | "never ends";
 type Target = "one" | "another version" | "another organization";
@@ -17,15 +16,6 @@ const targets = {
   "another version": { app: "app_notes", version: "dpl_two" },
   "another organization": { app: "app_tasks", version: "dpl_tasks" },
 } as const;
-
-const hashWithinTheTurn = (algorithm: Digest.Algorithm, data: Uint8Array) =>
-  Effect.sync(() => new Uint8Array(createHash(algorithm.name).update(data).digest()));
-const digestWithinTheTurn = Layer.succeed(Digest.Digest, {
-  digest: hashWithinTheTurn,
-  digestHex: (algorithm, data) => Effect.map(hashWithinTheTurn(algorithm, data), Hex.encode),
-});
-
-const turns = Effect.forEach(Array.from({ length: 20 }), () => Effect.yieldNow, { discard: true });
 
 export const readTogether = (input: {
   readonly first: FirstLoad;
