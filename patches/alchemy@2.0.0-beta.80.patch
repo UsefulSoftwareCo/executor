@@ -582,7 +582,7 @@ index 9852684451c12099b69d55c6d86a76e566d6f1dd..79493591cc72152cb6b7c5c20054a457
 +export declare const platformSpan: <A>(name: string, run: () => Promise<A>, logged?: boolean) => Promise<A>;
 \ No newline at end of file
 diff --git a/lib/Cloudflare/Workers/cloudflare_workers.js b/lib/Cloudflare/Workers/cloudflare_workers.js
-index a9ec2cb5cf000f5af377af80e3833146101ba9da..9482cfaf397c259244593a77c68ea4bc927049b4 100644
+index a9ec2cb5cf000f5af377af80e3833146101ba9da..346a742323104671c6a354303561f33797abfa02 100644
 --- a/lib/Cloudflare/Workers/cloudflare_workers.js
 +++ b/lib/Cloudflare/Workers/cloudflare_workers.js
 @@ -9,7 +9,8 @@ import * as Effect from "effect/Effect";
@@ -595,7 +595,7 @@ index a9ec2cb5cf000f5af377af80e3833146101ba9da..9482cfaf397c259244593a77c68ea4bc
      env: {},
      DurableObject: class {
      },
-@@ -20,3 +21,17 @@ const modulePromise = moduleImport.catch(() => ({
+@@ -20,3 +21,19 @@ const modulePromise = moduleImport.catch(() => ({
  const cloudflare_workers = Effect.promise(() => modulePromise);
  export default cloudflare_workers;
 -//# sourceMappingURL=cloudflare_workers.js.map
@@ -610,6 +610,8 @@ index a9ec2cb5cf000f5af377af80e3833146101ba9da..9482cfaf397c259244593a77c68ea4bc
 +      const durationMs = Math.max(0, performance.now() - started);
 +      // Cloudflare bills each line and nearly every wait is 0 ms. The invocation summary restores the 0.
 +      if (durationMs === 0 && (name === "alchemy.runtime.wait" || name === "alchemy.do.wait")) return;
++      // Most cleanups take well under 100 ms. The invocation summary names the others `executor.slow_cleanup_ms`.
++      if (durationMs < 100 && name === "alchemy.cleanup") return;
 +      if (logged && name !== "alchemy.handler") console.log({ type: "alchemy.phase", name, durationMs });
 +    });
 +  };
@@ -1412,7 +1414,7 @@ index 362b4bd..da3c3c0 100644
        throw error;
      }));
 diff --git a/src/Cloudflare/Workers/cloudflare_workers.ts b/src/Cloudflare/Workers/cloudflare_workers.ts
-index 635467ae7ce4d7667c384f8713f7d46ee5aad967..c6f1bc69ce5f5769ed9984e771c1b0661953d997 100644
+index 635467ae7ce4d7667c384f8713f7d46ee5aad967..ca7bfbd1986b3f0b41e2b25d6bf165334e83053d 100644
 --- a/src/Cloudflare/Workers/cloudflare_workers.ts
 +++ b/src/Cloudflare/Workers/cloudflare_workers.ts
 @@ -11,8 +11,9 @@ import * as Effect from "effect/Effect";
@@ -1426,7 +1428,7 @@ index 635467ae7ce4d7667c384f8713f7d46ee5aad967..c6f1bc69ce5f5769ed9984e771c1b066
      () =>
        ({
          env: {},
-@@ -27,3 +28,19 @@ const cloudflare_workers: Effect.Effect<typeof import("cloudflare:workers")> =
+@@ -27,3 +28,21 @@ const cloudflare_workers: Effect.Effect<typeof import("cloudflare:workers")> =
    Effect.promise(() => modulePromise);
  
  export default cloudflare_workers;
@@ -1441,6 +1443,8 @@ index 635467ae7ce4d7667c384f8713f7d46ee5aad967..c6f1bc69ce5f5769ed9984e771c1b066
 +      const durationMs = Math.max(0, performance.now() - started);
 +      // Cloudflare bills each line and nearly every wait is 0 ms. The invocation summary restores the 0.
 +      if (durationMs === 0 && (name === "alchemy.runtime.wait" || name === "alchemy.do.wait")) return;
++      // Most cleanups take well under 100 ms. The invocation summary names the others `executor.slow_cleanup_ms`.
++      if (durationMs < 100 && name === "alchemy.cleanup") return;
 +      if (logged && name !== "alchemy.handler") console.log({ type: "alchemy.phase", name, durationMs });
 +    });
 +  };

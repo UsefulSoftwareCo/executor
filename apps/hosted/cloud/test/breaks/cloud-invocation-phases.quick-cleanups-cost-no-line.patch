@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/invocation-summary.ts b/apps/hosted/cloud/src/implementation/invocation-summary.ts
+index 317be1b97e..1011be4e6c 100644
+--- a/apps/hosted/cloud/src/implementation/invocation-summary.ts
++++ b/apps/hosted/cloud/src/implementation/invocation-summary.ts
+@@ -33,7 +33,7 @@ const phaseAttribute = {
+   "alchemy.runtime.initialize": "executor.initialize_ms",
+   "alchemy.runtime.wait": "executor.runtime_wait_ms",
+   "alchemy.response": "executor.response_ready_ms",
+-  "alchemy.cleanup": "executor.slow_cleanup_ms",
++  "alchemy.cleanup": "executor.cleanup_ms",
+   "alchemy.do.initialize": "executor.do_initialize_ms",
+   "alchemy.do.wait": "executor.do_wait_ms",
+   "alchemy.do.response": "executor.do_response_ready_ms",
