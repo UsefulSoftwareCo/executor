@@ -1,0 +1,13 @@
+diff --git a/packages/app-cache/src/sqlite.ts b/packages/app-cache/src/sqlite.ts
+index 4575b81934..abf3c30641 100644
+--- a/packages/app-cache/src/sqlite.ts
++++ b/packages/app-cache/src/sqlite.ts
+@@ -131,7 +131,7 @@
+               covers(row.fresh, askedFresh)
+             )
+               return;
+-            const staleUntil = Math.min(askedStale + extra, latest);
++            const staleUntil = askedStale + extra;
+             const freshUntil = Math.min(askedFresh + extra, staleUntil);
+             const previous = row?.value ?? null;
+             if (previous !== null && previous !== value) replaced = true;

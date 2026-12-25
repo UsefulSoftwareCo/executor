@@ -24,6 +24,8 @@ const Row = Schema.Struct({
   bytes: Schema.Number,
 });
 const Usage = Schema.Struct({ bytes: Schema.Number, count: Schema.Number });
+const expiryHeadroomMs = 60 * 60 * 1_000;
+const shortestRetentionWithHeadroomMs = 24 * 60 * 60 * 1_000;
 
 const initialize = (storage: CacheSqlStorage) =>
   storage.transactionSync(() => {
@@ -110,15 +112,29 @@ export const sqliteCache = (storage: CacheSqlStorage) => {
                   freshUntil: row.fresh,
                   staleUntil: row.stale,
                 };
-          const write = (key: string, entry: CacheEntry) => {
+          const write = (key: string, entry: CacheEntry, headroom = 0) => {
             const value = JSON.stringify(entry.value);
             const bytes = new TextEncoder().encode(value).byteLength;
             if (bytes > cacheLimits.entryBytes)
               throw new CacheError({ reason: "capacity", limit: "entryBytes" });
             if (entry.freshUntil > entry.staleUntil) throw new CacheError({ reason: "capacity" });
-            const staleUntil = Math.min(entry.staleUntil, now + cacheLimits.retentionMs);
-            const freshUntil = Math.min(entry.freshUntil, staleUntil);
+            const latest = now + cacheLimits.retentionMs;
+            const askedStale = Math.min(entry.staleUntil, latest);
+            const askedFresh = Math.min(entry.freshUntil, askedStale);
+            const extra = askedStale - now >= shortestRetentionWithHeadroomMs ? headroom : 0;
             const row = read(key);
+            const covers = (kept: number, asked: number) => kept >= asked && kept <= asked + extra;
+            if (
+              extra > 0 &&
+              row !== undefined &&
+              row.value === value &&
+              row.lease === null &&
+              covers(row.stale, askedStale) &&
+              covers(row.fresh, askedFresh)
+            )
+              return;
+            const staleUntil = Math.min(askedStale + extra, latest);
+            const freshUntil = Math.min(askedFresh + extra, staleUntil);
             const previous = row?.value ?? null;
             if (previous !== null && previous !== value) replaced = true;
             const resize = row?.bytes === bytes ? "" : "bytes=excluded.bytes, ";
@@ -226,7 +242,7 @@ export const sqliteCache = (storage: CacheSqlStorage) => {
               )
                 throw new CacheError({ reason: "capacity", limit: "batchBytes" });
               sweep();
-              for (const { key, entry } of command.entries) write(key, entry);
+              for (const { key, entry } of command.entries) write(key, entry, expiryHeadroomMs);
               bound();
               return null;
             }

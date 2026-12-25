@@ -2562,6 +2562,72 @@ export const invariants = {
       "A caller sees only a capacity failure, and filling an app's cache to the byte through its tools takes 128 MB of upstream responses. The test fills the store directly.",
     imports: ["../testing/node-sqlite.ts", "../../apps-host/testing/prepare-records.ts"],
   },
+  "app-cache-unchanged-rewrites-write-nothing": {
+    file: "packages/app-cache/test/unchanged-rewrites.test.ts",
+    rule: "In a Durable Object, writing entries again with the same values and a retention over a day is billed as no written rows while the stored expiry is within an hour past the request. A missing entry, a changed value or a retention under a day is still written.",
+    whyNoSurface:
+      "Written rows appear on the Cloudflare bill and in the storage cursor, never in a reply. The test runs the store in a real workerd and reads the cursor's count.",
+    imports: [
+      "../src/index.ts",
+      "../testing/node-sqlite.ts",
+      "../../apps-host/testing/prepare-records.ts",
+    ],
+  },
+  "app-cache-expiry-follows-the-latest-write": {
+    file: "packages/app-cache/test/unchanged-rewrites.test.ts",
+    rule: "After every write with a retention over a day, the entry's expiry is no earlier than that write asked and at most an hour later, whatever earlier writes asked.",
+    whyNoSurface:
+      "A caller would have to wait days to see an entry outlive its latest request. The test reads the stored expiry and moves the stored times instead.",
+    imports: [
+      "../src/index.ts",
+      "../testing/node-sqlite.ts",
+      "../../apps-host/testing/prepare-records.ts",
+    ],
+  },
+  "app-cache-short-retentions-are-exact": {
+    file: "packages/app-cache/test/unchanged-rewrites.test.ts",
+    rule: "An entry written with a retention under a day expires exactly when that write asked, whether or not the entry was kept longer before.",
+    whyNoSurface:
+      "A caller would have to wait hours to see the expiry move, and could not tell a few minutes of drift from a late read. The test reads the stored expiry.",
+    imports: [
+      "../src/index.ts",
+      "../testing/node-sqlite.ts",
+      "../../apps-host/testing/prepare-records.ts",
+    ],
+  },
+  "app-cache-retention-cap-includes-headroom": {
+    file: "packages/app-cache/test/unchanged-rewrites.test.ts",
+    rule: "No write stores an expiry more than seven days ahead, with the extra hour counted inside the seven days.",
+    whyNoSurface:
+      "A caller would have to wait a week to see an entry outlast the cap. The test reads the stored expiry.",
+    imports: [
+      "../src/index.ts",
+      "../testing/node-sqlite.ts",
+      "../../apps-host/testing/prepare-records.ts",
+    ],
+  },
+  "app-cache-unchanged-writes-fence-loaders": {
+    file: "packages/app-cache/test/unchanged-rewrites.test.ts",
+    rule: "Writing the same value over an entry whose lease is live or lapsed replaces the entry and clears the lease, so the loader that held it cannot publish over the write.",
+    whyNoSurface:
+      "A caller cannot time a write between another loader's claim and its publication. The test sends the commands in that order.",
+    imports: [
+      "../src/index.ts",
+      "../testing/node-sqlite.ts",
+      "../../apps-host/testing/prepare-records.ts",
+    ],
+  },
+  "app-cache-parts-outlive-their-manifest": {
+    file: "packages/app-cache/test/unchanged-rewrites.test.ts",
+    rule: "When a manifest's loader writes its parts for longer than the manifest lives, every refresh leaves all of them stored until at least the manifest's expiry, whatever the time between refreshes and even if one was lost.",
+    whyNoSurface:
+      "A catalog that lost a part shows only as a failed listing about a day later. The test moves the stored times between refreshes and compares the expiries.",
+    imports: [
+      "../src/index.ts",
+      "../testing/node-sqlite.ts",
+      "../../apps-host/testing/prepare-records.ts",
+    ],
+  },
   "url-secrets-removed-from-text": {
     file: "packages/utils/test/url-policy.test.ts",
     rule: "Cleaned text keeps no URL password, user token, query or fragment, whatever the scheme, the characters around the URL or an @ in its path.",
