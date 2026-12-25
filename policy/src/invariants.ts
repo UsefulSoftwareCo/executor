@@ -334,6 +334,20 @@ export const invariants = {
       "Workers Logs are a setting Cloudflare applies to a deployed Worker, and lab runs Cloud without Cloudflare's logging. No request can see it.",
     imports: ["../testing/production-workers.ts"],
   },
+  "cloud-session-callers-run-beside-the-database": {
+    file: "apps/hosted/cloud/test/session-location.test.ts",
+    rule: "In the production stack every Worker bound to another Worker's MCP session objects, Api and ApiApps among them, is placed in the database's region.",
+    whyNoSurface:
+      "Cloudflare creates a session object near the Worker that first asks for it. Placement is a setting of a deployed Worker, and lab runs Cloud on one machine.",
+    imports: ["../testing/production-workers.ts"],
+  },
+  "cloud-session-objects-take-no-location-hint": {
+    file: "apps/hosted/cloud/test/session-location.test.ts",
+    rule: "The MCP gateway asks Cloudflare for a session object, in Api's own sessions and in the twin's, without a location hint, even when its Worker has one for app data.",
+    whyNoSurface:
+      "A hint changes only where Cloudflare creates the object, and lab's workerd ignores it. The test runs the gateway and reads what it asks its session namespaces for.",
+    imports: ["../testing/session-gateway.ts"],
+  },
   "telemetry-isolate-metrics-need-a-target": {
     file: "packages/telemetry/test/metrics-export.test.ts",
     rule: "A Cloud isolate sends the metrics it updates to its metrics target. With no metrics target it sends them nowhere, and its spans and logs still leave.",

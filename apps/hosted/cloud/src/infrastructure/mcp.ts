@@ -39,7 +39,6 @@ import { timedForward } from "../implementation/mcp-session-timing.ts";
 import { gatewayKeepsAlive } from "../implementation/mcp-keep-alive.ts";
 import { observeMcpStream } from "../implementation/mcp-stream-observability.ts";
 import { coloOf } from "./colo.ts";
-import { doLocationHintFromEnv } from "./location-hint.ts";
 import type { McpSessionObject } from "./mcp-session.ts";
 import { mcpSessionKeys } from "./mcp-session-keys.ts";
 import { McpServer } from "./mcp-server-worker.ts";
@@ -134,21 +133,18 @@ export const cloudMcp = Effect.gen(function* () {
   const twinSessions = Schema.decodeUnknownOption(SessionNamespace)(
     (environment as Record<string, unknown>)[twinSessionsBinding],
   );
-  const placementHint = doLocationHintFromEnv(environment as Record<string, unknown>);
   const keys = yield* mcpSessionKeys;
   const gatewayColo = Effect.promise(() => import("cloudflare:workers")).pipe(
     Effect.map(({ waitUntil }) =>
       coloOf((lookup) => waitUntil(Effect.runPromise(lookup)), environment),
     ),
   );
-  const mainSession = (sessionKey: string) => sessions.getByName(sessionKey, placementHint);
+  // external: Cloudflare creates a Durable Object near its caller and does not move it closer later. This fetch handler is placed beside the database, so no location hint is passed: "enam" also allows Atlanta, Miami and Chicago, and a third of new sessions landed there.
+  const mainSession = (sessionKey: string) => sessions.getByName(sessionKey);
   const twinSession = (
     namespace: Pick<DurableObjectNamespace, "get" | "idFromName">,
     sessionKey: string,
-  ) =>
-    Cloudflare.fromCloudflareFetcher(
-      namespace.get(namespace.idFromName(sessionKey), placementHint),
-    );
+  ) => Cloudflare.fromCloudflareFetcher(namespace.get(namespace.idFromName(sessionKey)));
   const send = (
     route:
       | {
