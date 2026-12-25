@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/server.ts b/packages/mcp/src/implementation/server.ts
+--- a/packages/mcp/src/implementation/server.ts
++++ b/packages/mcp/src/implementation/server.ts
+@@ -627,9 +627,6 @@
+       return toolModeOf.pipe(
+         Effect.flatMap((mode) => Effect.annotateCurrentSpan("executor.mcp.tool_mode", mode)),
+         Effect.andThen(options.mode),
+-        Effect.map((mode) =>
+-          mode === "native" && answersEventsApart(request) ? ("automatic" as const) : mode,
+-        ),
+         Effect.flatMap((mode) =>
+           partition === undefined
+             ? Match.value(mode).pipe(

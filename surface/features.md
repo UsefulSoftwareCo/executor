@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 423
+- behaviors: 424
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -535,6 +535,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `client-confirms` works: With approvals in the client, the MCP client's own prompt confirms each call and no Executor approval is asked.
 - behavior `client-confirms` proof: The call completes after the client's confirmation without a resume.
 - behavior `client-confirms` only on: `mcp`
+- behavior `client-approvals-keep-events` works: With approvals in the client, the client can still list the events its apps emit, subscribe to them and unsubscribe.
+- behavior `client-approvals-keep-events` proof: Each request is answered instead of refusing the protocol version.
+- behavior `client-approvals-keep-events` only on: `mcp`
 - behavior `resume-unavailable` refuses: resume on a request that was answered, expired, ended or not found says why and lists the caller's open requests.
 - behavior `resume-unavailable` proof: No tool call is repeated.
 - behavior `resume-unavailable` only on: `mcp`, `cli`

@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/server.ts b/packages/mcp/src/implementation/server.ts
+--- a/packages/mcp/src/implementation/server.ts
++++ b/packages/mcp/src/implementation/server.ts
+@@ -183,7 +183,7 @@
+   McpProtocol.v2025_03_26,
+ ] as const;
+ const nativeProtocols = [McpProtocol.v2025_11_25, McpProtocol.v2025_06_18] as const;
+-const eventsMethods = new Set(["events/list", "events/subscribe", "events/unsubscribe"]);
++const eventsMethods = new Set(["events/list", "events/unsubscribe"]);
+ const answersEventsApart = (request: HttpServerRequest.HttpServerRequest) =>
+   request.headers["mcp-protocol-version"] === "2026-07-28" &&
+   eventsMethods.has(request.headers["mcp-method"] ?? "");

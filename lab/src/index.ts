@@ -39,6 +39,7 @@ export {
   type FixedServer,
 } from "./implementation/fixed-server.ts";
 export { startWebSocketEcho } from "./implementation/websocket-echo.ts";
+export { startEventCallback } from "./implementation/event-callback.ts";
 export { openAgent } from "./implementation/agent.ts";
 export { signInMcpClient } from "./implementation/mcp-client-sign-in.ts";
 export { openOAuthAgent } from "./implementation/oauth-agent.ts";
