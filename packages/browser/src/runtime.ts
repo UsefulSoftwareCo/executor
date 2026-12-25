@@ -19,6 +19,7 @@ import {
   captureFiles,
   restoreCache,
   restoreFiles,
+  savedFolders,
   type State,
   type snapshots,
 } from "./state.ts";
@@ -177,6 +178,8 @@ interface SharedBrowser {
   users: number;
 }
 
+// external: Chromium can write to a closed profile's directory a little later, so a name rests before its next use.
+const restingProfiles = 100;
 const storageBytes = 2 * 1024 * 1024;
 const maxPopups = 4;
 
@@ -227,6 +230,8 @@ export const createRuntime = (options: RuntimeOptions) => {
   const lanes = turns();
   // external: Some sites refuse sign-in from a browser that has no window, whoever is using it.
   const signInWindow = options.publicViewer === true && process.platform === "darwin";
+  const saving = options.maxContexts;
+  const maxOpen = options.maxContexts + saving;
   let shared: SharedBrowser | undefined;
   let closed = false;
 
@@ -234,8 +239,7 @@ export const createRuntime = (options: RuntimeOptions) => {
     rm(directory, { recursive: true, force: true, maxRetries: 3 });
 
   const startShared = (): SharedBrowser => {
-    const saving = options.maxContexts;
-    const profiles = Array.from({ length: options.maxContexts + saving }, (_, i) => "account-" + i);
+    const profiles = Array.from({ length: maxOpen + restingProfiles }, (_, i) => "account-" + i);
     const directory = browseDirectory(options.profileRoot);
     const browse = directory.then((directory) =>
       startBrowse({
@@ -266,31 +270,31 @@ export const createRuntime = (options: RuntimeOptions) => {
 
   const openShared = async (fill: (path: string) => Promise<void>): Promise<Host> => {
     const entry = (shared ??= startShared());
-    const name = entry.free.shift();
+    const name = entry.users < maxOpen && entry.free.shift();
     if (!name) throw new Error("Capacity");
     entry.users++;
     let path = "";
     let reusable = true;
     const leave = async () => {
-      if (path && reusable)
+      if (path)
         await removeDirectory(path).then(
-          () => entry.free.push(name),
+          () => reusable && entry.free.push(name),
           () => undefined,
         );
       await leaveShared(entry);
     };
     try {
       path = join(await entry.directory, name);
+      await removeDirectory(path);
       await fill(path);
       const browse = await entry.browse;
-      // external: Chromium can still open this directory after a failed attempt, so another account must not get it.
+      // external: Chromium can still open this directory after a failed attempt, so another account must not get its name.
       reusable = false;
       const page = await browse.open(name);
       const close = async () => {
         if (entry.users === 1) return stopShared(entry);
         await bounded(page.close(), 2000).catch(() => undefined);
-        await filesClosed(path);
-        reusable = true;
+        reusable = await filesClosed(path, savedFolders);
       };
       let closing: Promise<void> | undefined;
       return { browse, page, path, closed: () => (closing ??= close()), leave };

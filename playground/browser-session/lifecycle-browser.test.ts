@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { readdir, rm } from "node:fs/promises";
+import { mkdir, open, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "@effect/vitest";
 import { vi } from "vitest";
@@ -48,6 +48,41 @@ it("keeps every profile slot after a failed open or save", async () => {
     const [directory = ""] = await readdir(profileRoot);
     const profiles = await readdir(join(profileRoot, directory));
     expect(profiles.filter((name) => name.startsWith("account-"))).toEqual(["account-0"]);
+  } finally {
+    log.mockRestore();
+    await close();
+  }
+});
+
+it("saves a profile whose unsaved files stay open and rests its name", async () => {
+  const { profileRoot, runtime, store, close } = await setup(1);
+  const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const hold = async (folder: string) => {
+    const [directory = ""] = await readdir(profileRoot);
+    const names = await readdir(join(profileRoot, directory));
+    const name = names.find((entry) => /^account-[1-9]/u.test(entry)) ?? "";
+    await mkdir(join(profileRoot, directory, name, folder), { recursive: true });
+    return { name, file: await open(join(profileRoot, directory, name, folder, "held"), "w") };
+  };
+  const names: string[] = [];
+  try {
+    await runtime.open("a", ["https://example.com"], store);
+    for (const _attempt of [1, 2]) {
+      await runtime.open("b", ["https://example.com"], store);
+      const { name, file } = await hold("shared_proto_db");
+      names.push(name);
+      await runtime.release("b", true).finally(() => file.close());
+    }
+    expect(new Set(names).size).toBe(2);
+    expect(log).not.toHaveBeenCalled();
+
+    await runtime.open("b", ["https://example.com"], store);
+    const { file } = await hold("Local Storage");
+    await expect(runtime.release("b", true).finally(() => file.close())).rejects.toThrow(
+      "Could not save",
+    );
+    expect(log.mock.calls).toEqual([["Browser profile save failed (files): Error"]]);
+    await runtime.open("b", ["https://example.com"], store);
   } finally {
     log.mockRestore();
     await close();

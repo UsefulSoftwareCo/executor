@@ -15,6 +15,7 @@ const linux = process.platform === "linux";
 const launchMs = 30_000;
 const hideMs = 10_000;
 const showMs = 15_000;
+const settleMs = 5000;
 const closeMs = 15_000;
 const run = promisify(execFile);
 
@@ -81,33 +82,45 @@ const trustCloudflare = async (directory: string) => {
   ]);
 };
 
-const filesOpen = async (path: string) => {
+const openFiles = async (path: string) => {
   const directory = await realpath(path);
   if (!linux) {
-    const { stdout } = await run("/usr/sbin/lsof", ["-nPlwt", "+D", directory]).catch(
+    const { stdout } = await run("/usr/sbin/lsof", ["-nPlw", "-Fn", "+D", directory]).catch(
       (error: { code?: unknown; stdout: string }) => {
         // external: lsof exits with 1 both when it finds nothing and when it could not read something.
         if (error.code !== 1) throw error;
         return error;
       },
     );
-    return stdout.trim() !== "";
+    const prefix = "n" + directory + "/";
+    return stdout
+      .split("\n")
+      .filter((line) => line.startsWith(prefix))
+      .map((line) => line.slice(prefix.length));
   }
+  const open: string[] = [];
   for (const id of await readdir("/proc")) {
     if (!/^\d+$/u.test(id)) continue;
     const descriptors = "/proc/" + id + "/fd";
     for (const name of await readdir(descriptors).catch(() => [])) {
       const target = await readlink(join(descriptors, name)).catch(() => "");
-      if (target.startsWith(directory + "/") && !target.endsWith(" (deleted)")) return true;
+      if (target.startsWith(directory + "/") && !target.endsWith(" (deleted)"))
+        open.push(target.slice(directory.length + 1));
     }
   }
-  return false;
+  return open;
 };
 // external: Chromium must close a profile's LevelDB files before they are copied, and it reports no event for that.
-export const filesClosed = async (directory: string) => {
-  const deadline = Date.now() + closeMs;
-  while (await filesOpen(directory)) {
-    if (Date.now() > deadline) throw new Error("Browser profile still open");
+// It can also keep other files open for good when the profile loaded no page. Then this returns false.
+export const filesClosed = async (directory: string, saved: readonly string[]) => {
+  const started = Date.now();
+  while (true) {
+    const open = await openFiles(directory);
+    if (!open.length) return true;
+    const waited = Date.now() - started;
+    const saving = open.some((file) => saved.includes(file.split("/")[0] ?? ""));
+    if (waited > settleMs && !saving) return false;
+    if (waited > closeMs) throw new Error("Browser profile still open");
     await delay(25);
   }
 };

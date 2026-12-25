@@ -19,6 +19,7 @@ const siteStorage = {
 };
 export const httpCacheBytes = 32 * 1024 * 1024;
 const httpCache = { directories: ["Cache", "Code Cache"], limit: 2 * httpCacheBytes };
+export const savedFolders = [...siteStorage.directories, ...httpCache.directories];
 const maxFiles = 4096;
 const stateBytes = 32 * 1024 * 1024;
 const unpackedLimit = siteStorage.limit + stateBytes;
