@@ -189,6 +189,15 @@ export const feature: Feature = {
       surfaces: ["cloud-api"],
     },
     {
+      id: "only-admins-publish-versions",
+      outcome: "refuses",
+      observed:
+        "Members who are not owners or admins, including an app's creator, are told that only organization owners and admins can publish a package version, and to ask one of them.",
+      proof:
+        "No package version is created, publicly or privately, and an owner publishes the same commit.",
+      surfaces: ["cloud-api"],
+    },
+    {
       id: "removed-organization",
       outcome: "refuses",
       observed:

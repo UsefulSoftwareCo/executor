@@ -163,7 +163,7 @@ AccountWorkflowsActiveEncoded.message: string
 AccountWorkflowsActiveEncoded: closed object
 AppAccessDeniedEncoded._tag: "AppAccessDenied"
 AppAccessDeniedEncoded.message: string
-AppAccessDeniedEncoded.reason: "authentication" | "forbidden"
+AppAccessDeniedEncoded.reason: "authentication" | "forbidden" | "admin-required"
 AppAccessDeniedEncoded: closed object
 AppDataFailedEncoded._tag: "AppDataFailed"
 AppDataFailedEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
