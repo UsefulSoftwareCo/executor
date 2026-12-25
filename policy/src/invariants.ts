@@ -2338,6 +2338,13 @@ export const invariants = {
       "alchemy/Cloudflare",
     ],
   },
+  "cloud-traces-sampled-only-on-the-busiest-workers": {
+    file: "apps/hosted/cloud/test/trace-sampling.test.ts",
+    rule: "The production stack keeps 1% of Cloudflare's own traces on AppData, AppsHost, Api, McpServer, AppPages, AppsCapabilities, AppsControl and Marketing, and all of them on every other traced Worker, twins and new Workers included. Sampling changes nothing else: every Worker keeps its logs, invocation logs and tail consumer.",
+    whyNoSurface:
+      "The rate is a setting Cloudflare applies to a deployed Worker, and lab runs Cloud without Cloudflare's tracing. No request can see it.",
+    imports: ["../testing/production-workers.ts"],
+  },
   "cloud-data-steps-apply-through-on-each-worker": {
     file: "apps/hosted/cloud/test/data-steps-through.test.ts",
     rule: "When CLOUD_DATA_STEPS_APPLY_THROUGH names a data step, Api and the Apps V2 twin each apply every data step they list numbered up to it and report the rest; a named step that production applied and then removed, or the apps host contract rebuild on Api, which has no apps host plane and so does not list it, stands for the listed steps numbered before it, so neither worker falls back to reporting every step. A name that matches no data step applies none.",

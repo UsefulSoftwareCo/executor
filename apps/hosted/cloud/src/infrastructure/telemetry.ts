@@ -137,15 +137,20 @@ export const platformObservability = Effect.gen(function* () {
   return { observability: platformLogs };
 });
 
-export const cloudObservability = Effect.gen(function* () {
-  if ((yield* AlchemyContext).dev) return {};
-  const observability = {
-    ...platformLogs,
-    traces: { enabled: true, headSamplingRate: 1, persist: true, destinations: [] },
-  };
-  if (!(yield* telemetryExport)) return { observability };
-  return { tailConsumers: [yield* InvocationTelemetry], observability };
-}).pipe(Effect.orDie);
+const tracedObservability = (headSamplingRate: number) =>
+  Effect.gen(function* () {
+    if ((yield* AlchemyContext).dev) return {};
+    const observability = {
+      ...platformLogs,
+      traces: { enabled: true, headSamplingRate, persist: true, destinations: [] },
+    };
+    if (!(yield* telemetryExport)) return { observability };
+    return { tailConsumers: [yield* InvocationTelemetry], observability };
+  }).pipe(Effect.orDie);
+
+export const cloudObservability = tracedObservability(1);
+
+export const sampledCloudObservability = tracedObservability(0.01);
 
 export const telemetryBindings = (worker: string) =>
   Effect.gen(function* () {

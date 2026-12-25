@@ -14,8 +14,8 @@ import { postHogBindings } from "./infrastructure/posthog.ts";
 import { sentryBindings } from "./infrastructure/sentry.ts";
 import { cloudServingProduct } from "./infrastructure/serving-product.ts";
 import {
-  cloudObservability,
   cloudTelemetry,
+  sampledCloudObservability,
   telemetryBindings,
 } from "./infrastructure/telemetry.ts";
 import { frontsBuildAppsPlatform } from "./infrastructure/apps-platform-setting.ts";
@@ -51,7 +51,7 @@ export default McpServer.make(
           appsPlatform: yield* frontsBuildAppsPlatform.pipe(Effect.orDie),
         }),
       )),
-      ...(yield* cloudObservability),
+      ...(yield* sampledCloudObservability),
       workersDev: false,
       limits: sessionWorkerLimits,
       compatibility: {

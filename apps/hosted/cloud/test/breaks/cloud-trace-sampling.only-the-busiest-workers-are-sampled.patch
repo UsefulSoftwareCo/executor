@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/telemetry.ts b/apps/hosted/cloud/src/infrastructure/telemetry.ts
+index 140a377b4d..325e928c84 100644
+--- a/apps/hosted/cloud/src/infrastructure/telemetry.ts
++++ b/apps/hosted/cloud/src/infrastructure/telemetry.ts
+@@ -136,7 +136,7 @@ const tracedObservability = (headSamplingRate: number) =>
+     return { tailConsumers: [yield* InvocationTelemetry], observability };
+   }).pipe(Effect.orDie);
+ 
+-export const cloudObservability = tracedObservability(1);
++export const cloudObservability = tracedObservability(0.01);
+ 
+ export const sampledCloudObservability = tracedObservability(0.01);
+ 
