@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Marking the expiry alone keeps a list that read the value later, while a loader still held its lease."
+}

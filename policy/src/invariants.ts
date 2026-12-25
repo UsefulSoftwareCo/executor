@@ -2471,6 +2471,41 @@ export const invariants = {
       "A caller can see the timeout but cannot measure when each listing was interrupted or whether a queued listing started after cancellation.",
     imports: ["../src/index.ts", "../src/implementation/execute.ts", "@executor-js/sdk/core"],
   },
+  "app-data-renewed-list-is-kept": {
+    file: "packages/app-data/test/renewed-lists.test.ts",
+    rule: "A tool or skill list whose evaluation began after its cached catalogs expired is kept by the app's data supervisor, although that evaluation's own first cache command clears the expired catalogs.",
+    whyNoSurface:
+      "A caller gets the same tools either way. Only a later search shows the loss, as one more second of waiting, and only once a catalog has gone unread for a day.",
+    imports: ["../testing/node-supervisor.ts", "../../sdk/src/implementation/declarations.ts"],
+  },
+  "app-data-expiry-discards-older-lists": {
+    file: "packages/app-data/test/renewed-lists.test.ts",
+    rule: "When a cache command clears expired values, the supervisor discards the lists begun by the last moment one of them could be read and refuses them afterwards. Lists begun later stay.",
+    whyNoSurface:
+      "A surface shows only the tools of the list it was served, not which lists the supervisor dropped, and reaching an expiry takes a day.",
+    imports: ["../testing/node-supervisor.ts", "../../sdk/src/implementation/declarations.ts"],
+  },
+  "app-data-changes-discard-until-now": {
+    file: "packages/app-data/test/renewed-lists.test.ts",
+    rule: "When a cache command replaces a value with a different one, invalidates a key or claims an explicit refresh, the supervisor discards every list begun until that command, whether or not it also clears an expired value.",
+    whyNoSurface:
+      "The difference is a list begun in the moments between an expiry and a change. A caller cannot place a request there or see which list was dropped.",
+    imports: ["../testing/node-supervisor.ts", "../../sdk/src/implementation/declarations.ts"],
+  },
+  "app-data-expiry-waits-for-leases": {
+    file: "packages/app-data/test/renewed-lists.test.ts",
+    rule: "A cached value stays readable past its expiry while a loader holds its lease, so clearing it discards the lists begun until that lease lapsed or was released.",
+    whyNoSurface:
+      "A caller cannot hold a loader's lease across the exact expiry of a value or see when the lease ended.",
+    imports: ["../testing/node-supervisor.ts", "../../sdk/src/implementation/declarations.ts"],
+  },
+  "app-data-lists-never-outlive-values": {
+    file: "packages/app-data/test/renewed-lists.test.ts",
+    rule: "After any sequence of cache writes, loads, leases, invalidations, reads and expiries, a kept list holds no value the cache has since cleared, replaced or invalidated, and neither does a list a process holds once it has read the supervisor's change time. The kept list is never older than the one left by discarding every list at each clearing.",
+    whyNoSurface:
+      "A surface shows one list at a time, not whether a value behind it was dropped. The test follows what each list read through generated histories.",
+    imports: ["../testing/node-supervisor.ts", "../../sdk/src/implementation/declarations.ts"],
+  },
   "app-cache-leases-survive-failed-renewals": {
     file: "packages/app-cache/test/hold-leases.test.ts",
     rule: "The host attempts to renew every held lease every renewMs even if an earlier request failed or is still pending. An immediate success at least every other tick keeps the lease live until the store refuses renewal.",
