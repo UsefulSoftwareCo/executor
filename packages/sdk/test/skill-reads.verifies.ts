@@ -19,6 +19,11 @@ export default {
         "a skill read for an owner that does not own the app says there is no such app, whichever version it names, without running the app",
       invariant: "skill-read-keeps-to-its-owner",
     },
+    "failed-accounts-name-no-app": {
+      title:
+        "a skill read for an owner that does not own the app says there is no such app even when the account it names cannot be read",
+      invariant: "skill-read-keeps-to-its-owner-when-accounts-fail",
+    },
     "access-lost-during-a-load-is-refused": {
       title:
         "a reader whose access is withdrawn while a stored or shared load of the skills is running gets a refusal, not the skills",

@@ -470,6 +470,13 @@ export const invariants = {
       "A host checks the reader's access to the app first, so on a surface a missing owner filter stays hidden until that check is wrong too.",
     imports: ["../testing/skill-reads.ts"],
   },
+  "skill-read-keeps-to-its-owner-when-accounts-fail": {
+    file: "packages/sdk/test/skill-reads.test.ts",
+    rule: "A skill read answers AppNotFound for an app another owner holds even when the accounts it names cannot be read. For the app's own owner the same failure is a StorageError.",
+    whyNoSurface:
+      "No request can make the read of the accounts fail while the read of the app beside it succeeds.",
+    imports: ["../testing/skill-reads.ts"],
+  },
   "skill-read-checks-access-after-a-load": {
     file: "packages/sdk/test/skill-reads.test.ts",
     rule: "A reader that waits for a stored copy of an app's skills, or for a load another reader started, has its access to the app checked for the app's owner once that load has finished and before it gets anything. Access withdrawn meanwhile is refused.",
@@ -899,6 +906,70 @@ export const invariants = {
       "../src/implementation/storage.ts",
       "fumadb-effect/pglite",
     ],
+  },
+  "background-requirements-keep-their-own-accounts": {
+    file: "packages/sdk/test/background-accounts.test.ts",
+    rule: "When an app has several requirements of the same service, app-wide or personal, a schedule or webhook runs each on the accounts linked to that requirement, in whatever order the links are read.",
+    whyNoSurface:
+      "A run on the wrong account of the right service succeeds, so no answer shows it. The test resolves the accounts directly.",
+    imports: ["../testing/background-apps.ts"],
+  },
+  "background-accounts-read-the-app-once": {
+    file: "packages/sdk/test/background-accounts.test.ts",
+    rule: "Choosing the accounts of a schedule or webhook reads the app and its active version with one database statement, a version the webhook names that is not active with one more, and the linked accounts' providers with none beyond the product's own read of the links.",
+    whyNoSurface:
+      "The run is the same however many statements chose its accounts. Every scheduled run and webhook delivery waits for each of them, which only their number shows.",
+    imports: ["../testing/background-apps.ts"],
+  },
+  "background-accounts-say-what-is-missing": {
+    file: "packages/sdk/test/background-accounts.test.ts",
+    rule: "Choosing the accounts of a schedule or webhook uses the version it names, or the active one when it names none. It answers AppNotFound for an app that does not exist, AppNotDeployed for an app without an active version when none is named, VersionNotFound for a version of another app or none, and AccountRequired with the version and slot when that version needs an account that is not linked. The links are not read before the app and the version are found.",
+    whyNoSurface:
+      "A webhook keeps the version it was registered with, and an app or version that disappears between the callback and this read cannot be arranged on a surface.",
+    imports: ["../testing/background-apps.ts"],
+  },
+  "scheduled-run-uses-accounts-chosen-after-its-claim": {
+    file: "packages/sdk/test/scheduled-run-accounts.test.ts",
+    rule: "A scheduled run chooses its accounts exactly twice: once before it is claimed, to learn whether it has to wait for an account, and once after it is claimed and authorized. It reads the app's schedule and calls the tool with the second choice, so an account linked in between is used and one unlinked in between is not.",
+    whyNoSurface:
+      "The link has to change between two steps of one run, which a surface can only do by chance.",
+    imports: [
+      "../src/contracts/apps.ts",
+      "../src/contracts/executor.ts",
+      "../src/contracts/schedules.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/host-crypto.ts",
+      "../src/implementation/schedules.ts",
+      "../testing/background-apps.ts",
+    ],
+  },
+  "hosted-background-links-carry-the-stored-provider": {
+    file: "apps/hosted/server/test/background-account-links.test.ts",
+    rule: "The app links and user links a hosted product gives background work name the provider each account was connected to, including one the app no longer requires, so a schedule or webhook runs on the accounts of the provider it requires now.",
+    whyNoSurface:
+      "The links are given to the SDK inside the server. A run that skips an outdated account does not show where its provider came from.",
+    imports: ["../testing/background-account-links.ts"],
+  },
+  "hosted-background-links-leave-out-unusable-accounts": {
+    file: "apps/hosted/server/test/background-account-links.test.ts",
+    rule: "The app links a hosted product gives background work leave out an account that was removed, one another organization owns and one whose holder is no longer a member. The user links also leave out an account another member holds.",
+    whyNoSurface:
+      "Linking refuses these accounts, and removing a member or an account removes its links. The test writes the links a race could leave behind.",
+    imports: ["../testing/background-account-links.ts"],
+  },
+  "local-background-links-carry-the-stored-provider": {
+    file: "apps/local/server/test/background-account-links.test.ts",
+    rule: "The app links and user links Local gives background work name the provider each account was connected to, including one the app no longer requires, so a schedule or webhook runs on the accounts of the provider it requires now.",
+    whyNoSurface:
+      "The links are given to the SDK inside the server. A run that skips an outdated account does not show where its provider came from.",
+    imports: ["../testing/background-account-links.ts"],
+  },
+  "local-background-links-leave-out-unusable-accounts": {
+    file: "apps/local/server/test/background-account-links.test.ts",
+    rule: "The app links and user links Local gives background work leave out an account that was removed, one another owner holds and one linked for another subject.",
+    whyNoSurface:
+      "Local has one owner and one subject, so no surface can link such an account. The test writes the links.",
+    imports: ["../testing/background-account-links.ts"],
   },
   "webhook-source-reads-only-live-subscriptions": {
     file: "packages/sdk/test/managed-webhooks.test.ts",

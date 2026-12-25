@@ -176,7 +176,11 @@ export const hostedResourceLifecycle = Effect.gen(function* () {
       userLinks: (input) =>
         linkedAccounts(sql, { subject: input.subject, apps: [input.app] }).pipe(
           Effect.map((linked) =>
-            linked.map((link) => ({ requirement: link.requirement, account: link.id })),
+            linked.map((link) => ({
+              requirement: link.requirement,
+              account: link.id,
+              provider: link.provider,
+            })),
           ),
         ),
       sourceActorLost: (input) =>
@@ -192,7 +196,11 @@ export const hostedResourceLifecycle = Effect.gen(function* () {
       appLinks: (input) =>
         appLinkedAccounts(sql, [input.app]).pipe(
           Effect.map((linked) =>
-            linked.map((link) => ({ requirement: link.requirement, account: link.id })),
+            linked.map((link) => ({
+              requirement: link.requirement,
+              account: link.id,
+              provider: link.provider,
+            })),
           ),
         ),
       appResolving: (app, accounts, appUses) =>

@@ -53,6 +53,7 @@ import type {
   ApprovalRequestId,
   JsonObject,
   OwnerId,
+  ProviderId,
   StorageError,
   VersionId,
 } from "./shared.ts";
@@ -89,6 +90,8 @@ export interface AppAccountUse {
 export interface AccountLinkRecord {
   readonly requirement: string;
   readonly account: AccountId;
+  /** The provider the account was connected to, which may not be the one the app requires now. */
+  readonly provider: ProviderId;
 }
 
 /** The connection being completed, with what the product needs to recheck without reading SDK tables. */

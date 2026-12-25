@@ -228,6 +228,16 @@ export const skillReads = Effect.gen(function* () {
               );
               return { value, sent, beforeAnyAnswer };
             }),
+          withUnreadableAccounts: <A, E>(work: Effect.Effect<A, E>) =>
+            work.pipe(
+              Effect.provideService(Statement.CurrentTransformer, (statement, sql) =>
+                Effect.succeed(
+                  statement.compile()[0].toLowerCase().includes('from "executor_accounts"')
+                    ? sql`select * from accounts_nobody_can_read`
+                    : statement,
+                ),
+              ),
+            ),
           readWhileAccessChanges: (input: SkillRead, revokes: boolean) =>
             Effect.gen(function* () {
               const first = yield* Effect.forkChild(Effect.exit(read(input)));

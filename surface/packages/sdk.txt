@@ -192,6 +192,7 @@
 @executor-js/sdk  AccountInputs.update  value{1}.owner: optional<brand<NonEmptyString, "OwnerId">>
 @executor-js/sdk  AccountLinkRecord  interface
 @executor-js/sdk  AccountLinkRecord.account: string & Brand<"acc">
+@executor-js/sdk  AccountLinkRecord.provider: string & Brand<"prv">
 @executor-js/sdk  AccountLinkRecord.requirement: string
 @executor-js/sdk  AccountNeed  interface
 @executor-js/sdk  AccountNeed.cardinality: "many" | "one"

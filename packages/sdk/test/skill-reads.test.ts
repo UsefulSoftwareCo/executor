@@ -88,6 +88,32 @@ tests(declarations, {
       }),
     { runs: 6, setup: skillReads, regressions: every },
   ),
+  "failed-accounts-name-no-app": property(
+    { way: Way, version: Version },
+    ({ way, version }, { setup: host }) =>
+      Effect.gen(function* () {
+        const { read, withUnreadableAccounts } = yield* host();
+        const outcome = (owner: "acme" | "globex") =>
+          Effect.result(
+            withUnreadableAccounts(read({ way, app: "served", version, account: true }, owner)),
+          );
+
+        expect(yield* outcome("acme")).toMatchObject({ failure: { _tag: "StorageError" } });
+        expect(yield* outcome("globex")).toMatchObject({ failure: { _tag: "AppNotFound" } });
+      }),
+    {
+      runs: 6,
+      setup: skillReads,
+      regressions: Object.fromEntries(
+        ways.flatMap((way) =>
+          (["unnamed", "active", "inactive"] as const).map((version) => [
+            `${way}, ${version}`,
+            { way, version },
+          ]),
+        ),
+      ),
+    },
+  ),
   "access-lost-during-a-load-is-refused": property(
     {
       way: Way,

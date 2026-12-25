@@ -1,35 +1,15 @@
-import { Effect, Schema } from "effect";
+import { Effect } from "effect";
 import { AccountRequired, type AppAccounts } from "../contracts/apps.ts";
-import type { ResourceLifecycle } from "../contracts/executor.ts";
-import {
-  AccountId,
-  ProviderId,
-  StorageError,
-  type AppId,
-  type VersionId,
-} from "../contracts/shared.ts";
-import { storedApp, storedVersion } from "./stored-apps.ts";
-import { query, type Query } from "./database.ts";
+import type { AccountLinkRecord, ResourceLifecycle } from "../contracts/executor.ts";
+import type { AccountId, AppId, VersionId } from "../contracts/shared.ts";
+import type { Query } from "./database.ts";
 import { fittingAccounts, plainAccount } from "./linked-accounts.ts";
+import { ownedVersion } from "./tools.ts";
 
-const LinkedAccount = Schema.Struct({ id: AccountId, provider: ProviderId });
-
-const readAccounts = (db: Query, ids: readonly AccountId[]) =>
-  Effect.gen(function* () {
-    const rows =
-      ids.length === 0
-        ? []
-        : yield* query(() =>
-            db.findMany("accounts", {
-              select: ["id", "provider"],
-              where: (b) => b("id", "in", ids),
-            }),
-          );
-    const found = yield* Schema.decodeUnknownEffect(Schema.Array(LinkedAccount))(rows).pipe(
-      Effect.mapError(() => new StorageError()),
-    );
-    return ids.flatMap((id) => found.filter((account) => account.id === id));
-  });
+const linkedTo = (slot: string, links: ReadonlyArray<AccountLinkRecord>) =>
+  links
+    .filter((link) => link.requirement === slot)
+    .map((link) => ({ id: link.account, provider: link.provider }));
 
 export const backgroundAccounts = (
   db: Query,
@@ -42,8 +22,7 @@ export const backgroundAccounts = (
   },
 ) =>
   Effect.gen(function* () {
-    const app = yield* storedApp(db, { app: input.app });
-    const version = yield* storedVersion(db, app, input.version);
+    const { app, version } = yield* ownedVersion(db, { app: input.app, version: input.version });
     const requirements = Object.entries(version.requirements.accounts);
     const required = (scope: "app" | "user") =>
       requirements.filter(([, requirement]) => requirement.scope === scope);
@@ -57,17 +36,10 @@ export const backgroundAccounts = (
     const appRequirements = required("app");
     if (appRequirements.length > 0) {
       const links = lifecycle === undefined ? [] : yield* lifecycle.appLinks({ app: app.id });
-      const accounts = yield* readAccounts(db, [...new Set(links.map(({ account }) => account))]);
-      const existing = new Map(accounts.map((account) => [account.id, account]));
       for (const [slot, requirement] of appRequirements) {
-        const linked = fittingAccounts(
-          requirement,
-          links.flatMap((link) => {
-            const account = link.requirement === slot ? existing.get(link.account) : undefined;
-            return account === undefined ? [] : [account];
-          }),
-          input.source,
-        ).map((account) => account.id);
+        const linked = fittingAccounts(requirement, linkedTo(slot, links), input.source).map(
+          (account) => account.id,
+        );
         if (requirement.cardinality === "many") {
           resolved.app[slot] = linked;
           continue;
@@ -102,17 +74,10 @@ export const backgroundAccounts = (
         account: input.source,
         actor: input.actor,
       });
-    const accounts = yield* readAccounts(db, [...new Set(links.map((link) => link.account))]);
-    const found = new Map(accounts.map((account) => [account.id, account]));
     for (const [slot, requirement] of userRequirements) {
-      const candidates = fittingAccounts(
-        requirement,
-        links.flatMap((link) => {
-          const account = link.requirement === slot ? found.get(link.account) : undefined;
-          return account === undefined ? [] : [account];
-        }),
-        input.source,
-      ).map((account) => account.id);
+      const candidates = fittingAccounts(requirement, linkedTo(slot, links), input.source).map(
+        (account) => account.id,
+      );
       if (requirement.cardinality === "many") {
         resolved.user[slot] = candidates;
         continue;
