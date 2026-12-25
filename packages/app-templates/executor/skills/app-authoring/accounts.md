@@ -662,6 +662,8 @@ and `appAccounts.app.*` for the app's, each taking
 - `link` links an account to the requirement, `unlink` removes the link and
   keeps the account.
 - `connect` connects a new account, as above.
+- `appBrowserProfile` creates and links an empty [browser profile](integrations.md#browser-sessions).
+  It exists only for the app's own requirements and refuses accounts that need credentials.
 
 For a plain requirement, linking another account replaces the one before; the
 previous account stays saved. For `.many()`, linking adds one. Linking fails

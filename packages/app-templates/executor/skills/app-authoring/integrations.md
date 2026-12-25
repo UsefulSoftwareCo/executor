@@ -22,10 +22,15 @@ so a stdio-only server needs an HTTP endpoint first.
 
 ## Browser sessions
 
-Use the website itself when the user asks for an app on a service and there is
-no catalog app, MCP server or API they can sign in to today. An API that needs
-an app registration or an admin's approval does not count unless the user can
-give it. Decide this yourself and start; do not ask which method to use.
+When the user asks for an app on a service, find the most basic way in that works:
+
+1. **The app catalog.** Install a match.
+2. **An official MCP server or API.** Search the web and the service's developer docs.
+   One that needs an app registration or an admin's approval does not count unless the
+   user can give it.
+3. **The website itself**, as described here.
+
+Decide this yourself and start; do not ask which method to use.
 
 The browser is for learning. Record the requests the site makes, then write
 tools that send those requests directly. Finished tools should not open a page
@@ -46,10 +51,17 @@ unless the site leaves no other way.
    });
    ```
 
-2. **Ask for one sign-in.** Call `appAccounts.appConnect` for the `browser`
-   requirement ([accounts.md](accounts.md)) and give the user its URL. They name
-   the profile, sign in and close the window. Never ask for a password or code.
-   This is the only step they need to do. Get the ID from `explore.profiles`.
+2. **Look at the site signed out.** Call `explore.profiles`. If it is empty, call
+   `appAccounts.appBrowserProfile` for the `browser` requirement. It links an empty
+   profile, and its `id` is the `profileId`. Then call `explore.observe({ profileId })`,
+   which returns the page's structure, its requests and its
+   [WebMCP tools](#use-a-sites-webmcp-tools).
+
+   If the task needs only what you can see, continue without a sign-in. Otherwise call
+   `appAccounts.appConnect` with `body: { account: profileId }`
+   ([accounts.md](accounts.md)) and give the user its URL. They open the browser, sign in
+   and close the window. Never ask for a password or code. Continue as soon as they are
+   done: the site stays open for about 15 minutes, so the next calls start quickly.
 
 3. **Record the requests.** Call `explore.network({ profileId })`. It loads the
    page and returns:
@@ -70,7 +82,11 @@ unless the site leaves no other way.
    selectors with `explore.snapshot`. Clicking and typing ask the user first and
    act on the live site, so never submit, send, buy or delete to learn a request.
 
+   If no request carries the data, the site puts it in the page. Read it from the text
+   that `browser.fetch` returns for that page.
+
 4. **Write a tool for each task** by [sending those requests](#send-the-sites-requests).
+   If the site refuses them, [use the page](#when-a-request-needs-the-page).
    Cover what the user asked for plus the reads those tasks need, such as
    listing records to get their IDs. Follow the site's paging.
 

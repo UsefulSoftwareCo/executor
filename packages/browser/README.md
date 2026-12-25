@@ -58,6 +58,14 @@ export default defineApp(requirements, { tools: router({ profiles, title }) });
 3. Close the window before running a tool that opens a page with that account.
    The tool can use the site's cookies, local storage and IndexedDB.
 
+Closing the window saves the profile. Executor then opens the site for tools and keeps it
+ready for 15 minutes, so the next call starts quickly. That page can reach only the hosts
+the app declares, even if the window could reach more. Executor skips this if eight
+profiles are open or a Watcher uses the profile.
+
+An agent that can edit the app can create an empty profile with
+`appAccounts.appBrowserProfile` and look at the public site before anyone signs in.
+
 **Open app** and **Install as app** open the app's custom UI. An app can use
 browser profiles without a custom UI.
 
@@ -113,7 +121,8 @@ Use a separate development app to explore a site. Mount
 The router reads `app.accounts.browser` by default. Pass a different slot name
 as the last argument to `browserExplorationRouter` or `webmcpRouter` if needed.
 
-1. Call `explore.profiles` and choose a linked account.
+1. Call `explore.profiles` and choose a linked account. If there is none, create one with
+   `appAccounts.appBrowserProfile`.
 2. Pass its `profileId` to `explore.network` to record the site's requests. Use
    `snapshot`, `screenshot` or `webmcp` for another view, or `observe` for the
    structure, requests and WebMCP descriptions of one run.
