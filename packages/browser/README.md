@@ -99,8 +99,8 @@ and self-host, the viewer stays on the declared site and the hosts approved for 
 A sign-in popup replaces the page until it closes or the person selects **Close popup**.
 Closing the tab saves the profile. Tools cannot take over a live viewer.
 
-On a Mac, Local signs in through a real browser window, because some sites refuse a
-browser that has none. The window stays hidden. Tools run without one.
+On a Mac, a Local viewer uses a real browser window, because some sites block a headless
+browser or stop working in one. The window stays hidden. Tools run headless.
 
 Tool navigation stays on the declared URL's origin. An operator can approve more
 hosts through tenant `resources` entries scoped to an exact app ID and URL:
