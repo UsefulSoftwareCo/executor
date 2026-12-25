@@ -1,5 +1,6 @@
 import { checkSteps } from "../../contracts/checks.ts";
 import { Schema } from "effect";
+import { appsNextTestPaths } from "../../contracts/gate-paths.ts";
 import { StepId, type MachineGroup, type StepDefinition } from "../../contracts/gate.ts";
 
 const id = Schema.decodeSync(StepId);
@@ -79,12 +80,23 @@ const hosted: StepDefinition = {
   fineInputs: { kind: "tree" },
 };
 
+const appsNextTests: StepDefinition = {
+  id: id("apps-next-tests"),
+  title: "apps 2 tests",
+  group: "apps-next",
+  run: "cd packages/apps-next && bunx vitest run",
+  reproduce: "cd packages/apps-next && bunx vitest run",
+  needs: [appsNextInstall.id],
+  fineInputs: { kind: "paths", paths: [...appsNextTestPaths] },
+};
+
 export const gateSteps: ReadonlyArray<StepDefinition> = [
   appsBuild,
   appsNextInstall,
   ...checks,
   test,
   hosted,
+  appsNextTests,
 ];
 
 export const stepsOfGroup = (group: MachineGroup | undefined) => {

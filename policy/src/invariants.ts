@@ -1357,6 +1357,18 @@ export const invariants = {
       "../../journeys/src/journeys/index.ts",
     ],
   },
+  "gate-apps-2-tests-run-for-what-they-load": {
+    file: "ci/test/gate-plan.test.ts",
+    rule: "The gate runs the apps 2 tests exactly when the change touches packages/apps-next, the lockfile or patches, or code outside it that those tests load. Every repository file that packages/apps-next imports, however indirectly, counts, so a new import from another package cannot leave the tests unrun.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
+    imports: [
+      "../src/contracts/gate-paths.ts",
+      "../src/implementation/gate/plan.ts",
+      "../src/implementation/gate/steps.ts",
+      "../testing/apps-next-files.ts",
+    ],
+  },
   "gate-tests-are-not-product-code": {
     file: "ci/test/gate-plan.test.ts",
     rule: "A test file or anything under a test directory, its breaks included, is not code a product runs: it plans neither every journey nor the hosted tests, while a changed hosted test file plans the hosted tests.",
@@ -2354,7 +2366,7 @@ export const invariants = {
   },
   "gate-a-machine-that-was-never-prepared-gives-no-verdict": {
     file: "ci/test/no-verdict.test.ts",
-    rule: "When the only planned machines (checks, tests, hosted or a journey machine) that gave no result each failed at a step before their own command started, and nothing that did run failed, the run has no verdict: it names each machine with the step that stopped it and its error, says nothing was judged and those machines have to run again, and gives no advice to reproduce or fix. A machine that started its command, whatever then failed in it (its product's build or start included), was cancelled, or has no job keeps a verdict, and so does any run where something that ran failed.",
+    rule: "When the only planned machines (checks, tests, hosted, apps 2 or a journey machine) that gave no result each failed at a step before their own command started, and nothing that did run failed, the run has no verdict: it names each machine with the step that stopped it and its error, says nothing was judged and those machines have to run again, and gives no advice to reproduce or fix. A machine that started its command, whatever then failed in it (its product's build or start included), was cancelled, or has no job keeps a verdict, and so does any run where something that ran failed.",
     whyNoSurface:
       "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
     imports: [

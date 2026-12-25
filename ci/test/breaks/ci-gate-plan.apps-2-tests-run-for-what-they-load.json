@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the app host source in the list, a change to the preview builder or member list the apps 2 tests load leaves those tests unrun."
+}

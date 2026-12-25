@@ -16,6 +16,7 @@ import {
   type TestSummary,
 } from "../src/contracts/gate.ts";
 import {
+  appsNextTestPaths,
   journeyHarnessPaths,
   hostedHarnessPaths,
   workEndsByMs,
@@ -33,6 +34,7 @@ import {
 import {
   harnessLockfileDigest,
   journeyHarnessInputs,
+  planAppsNext,
   planHosted,
   planJourneys,
   rootManifestDigest,
@@ -53,6 +55,8 @@ import {
   staleCostMargin,
   type MachineHistory,
 } from "../src/implementation/gate/machine-costs.ts";
+import { appsNextRoot, outsideFilesOf } from "../testing/apps-next-files.ts";
+import { stepsOfGroup } from "../src/implementation/gate/steps.ts";
 import { pairExpectationOf } from "../src/implementation/gate/journey-evidence.ts";
 import { flakeEventOf } from "../src/implementation/gate/watch.ts";
 import { inputsNoteOf, lateCause } from "../src/implementation/gate/report.ts";
@@ -327,6 +331,49 @@ tests(declarations, {
             paths.includes("apps/hosted/cloud/test/hosted/sign-in.test.ts"),
         );
       }),
+  ),
+  "apps-2-tests-run-for-what-they-load": property(
+    {
+      changed: Schema.Array(
+        Schema.Struct({
+          path: Schema.Literals([
+            "packages/apps-next/src/Webhooks.ts",
+            "packages/apps-next/test-apps/pull-requests/test/repeats.test.ts",
+            "packages/apps-next/bun.lock",
+            "packages/apps/src/implementation/openapi.ts",
+            "packages/apps-host/src/worker/preview-build.ts",
+            "packages/apps-host/scripts/preview-verify.ts",
+            "bun.lock",
+            "packages/apps-host/test/host-fetch.test.ts",
+            "packages/apps-next-notes.md",
+            "packages/apps/package.json",
+            "packages/sdk/src/core.ts",
+            "apps/hosted/cloud/src/server.ts",
+          ]),
+        }),
+      ).check(Schema.isBetweenLength(0, 5)),
+    },
+    ({ changed }) =>
+      Effect.sync(() => {
+        const paths = [...new Set(changed.map(({ path }) => path))];
+        const unrelated = new Set<string>([
+          "packages/apps/src/implementation/openapi.ts",
+          "packages/apps-host/test/host-fetch.test.ts",
+          "packages/apps-next-notes.md",
+          "packages/apps/package.json",
+          "packages/sdk/src/core.ts",
+          "apps/hosted/cloud/src/server.ts",
+        ]);
+        const plan = planAppsNext(paths);
+        expect(plan.planned).toBe(paths.some((path) => !unrelated.has(path)));
+        expect(plan.because.length > 0).toBe(plan.planned);
+        const step = stepsOfGroup("apps-next").find(({ id }) => id === "apps-next-tests");
+        expect(step?.fineInputs).toEqual({ kind: "paths", paths: [...appsNextTestPaths] });
+        expect(
+          outsideFilesOf(appsNextRoot).filter((file) => !planAppsNext([file]).planned),
+        ).toEqual([]);
+      }),
+    { runs: 10 },
   ),
   "late-verdict-names-its-cause": property(
     {

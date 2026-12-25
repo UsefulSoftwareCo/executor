@@ -91,6 +91,16 @@ export const hostedHarnessPaths = [
   "ci/src/implementation/gate/steps.ts",
 ] as const;
 
+export const appsNextTestPaths = [
+  "packages/apps-next/",
+  "packages/apps-host/src/",
+  "packages/apps-host/scripts/",
+  "packages/apps-host/package.json",
+  "bun.lock",
+  "patches/",
+  "ci/src/implementation/gate/steps.ts",
+] as const;
+
 export const journeyProductRoots = [
   "apps/local/server",
   "apps/local/web",
