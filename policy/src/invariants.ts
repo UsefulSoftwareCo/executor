@@ -334,6 +334,32 @@ export const invariants = {
       "Telemetry reaches only the collector the operator names; the test reads the requests the process sends it.",
     imports: ["../src/config.ts", "../src/layer.ts", "../src/transport.ts"],
   },
+  "cloud-telemetry-request-context-on-console-only": {
+    file: "packages/telemetry/test/request-context.test.ts",
+    rule: "A Cloud isolate writes the line that names each request's trace to its console and never to its logs target. Every other line goes to both, in order, and an export that would carry only that line is not sent.",
+    whyNoSurface:
+      "Logs reach only Cloudflare's console and the operator's log collector; the test reads both from the isolate's exporter.",
+    imports: ["../src/http.ts", "../src/isolate.ts", "../src/transport.ts"],
+  },
+  "telemetry-otlp-endpoint-exports-request-context": {
+    file: "packages/telemetry/test/request-context.test.ts",
+    rule: "A Self-host, local or desktop process given OTEL_EXPORTER_OTLP_ENDPOINT exports every line it logs to that collector, including the line that names each request's trace.",
+    whyNoSurface:
+      "Telemetry reaches only the collector the operator names; the test reads the requests the process sends it.",
+    imports: ["../src/config.ts", "../src/http.ts", "../src/layer.ts", "../src/transport.ts"],
+  },
+  "cloud-invocation-summary-names-its-trace": {
+    file: "apps/hosted/cloud/test/invocation-trace.test.ts",
+    rule: "The tail Worker's summary of a Cloud invocation names the trace and span of the request it served, read from the line the Worker writes to its console, and marks the trace as sampled whether or not the caller sampled it.",
+    whyNoSurface:
+      "The summary reaches only the operator's trace collector; the test hands the console lines a request writes to the tail Worker's own summary.",
+    imports: [
+      "../src/implementation/invocation-summary.ts",
+      "@executor-js/telemetry/http",
+      "@executor-js/telemetry/isolate",
+      "@executor-js/telemetry/transport",
+    ],
+  },
   "mcp-optional-refusals-not-failures": {
     file: "packages/apps/test/mcp-optional-refusals.test.ts",
     rule: "When an MCP server refuses the optional event stream GET and the session-ending DELETE with 405, as the Streamable HTTP spec allows, a discovery that lists every tool records each refused request with its 405 response status and no error.",

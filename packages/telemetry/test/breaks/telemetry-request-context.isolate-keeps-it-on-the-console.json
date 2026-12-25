@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the flush sends every buffered log, each request adds a line to the collector that repeats what its span already says."
+}

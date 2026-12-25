@@ -96,6 +96,21 @@ const logCount = (
   }>,
 ) => batch.flatMap(({ scopeLogs }) => scopeLogs.flatMap((s) => s.logRecords ?? [])).length;
 
+const requestContext = "executor.request.context";
+
+const withoutRequestContext = (batch: ReadonlyArray<ResourceLogs>): Array<ResourceLogs> =>
+  batch
+    .map((resource) => ({
+      ...resource,
+      scopeLogs: resource.scopeLogs.map((scope) => ({
+        ...scope,
+        logRecords: (scope.logRecords ?? []).filter(
+          ({ body }) => body?.stringValue !== requestContext,
+        ),
+      })),
+    }))
+    .filter((resource) => logCount([resource]) > 0);
+
 const measured = (batch: ResourceMetrics) =>
   batch.scopeMetrics.some((scope) => scope.metrics.length > 0);
 
@@ -248,7 +263,7 @@ export const isolateTelemetry = (
         dirty = false;
         yield* flusher.flush;
         const traces = withoutIdleSpans(pending.traces.splice(0));
-        const logs = pending.logs.splice(0);
+        const logs = withoutRequestContext(pending.logs.splice(0));
         const metrics = pending.metrics.splice(0).filter(measured);
         const batches = apps.splice(0);
         const send = { at: clock.currentTimeMillisUnsafe(), size: appBytes };
