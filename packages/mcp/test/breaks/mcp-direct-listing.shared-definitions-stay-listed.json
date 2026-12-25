@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the stored tool still names its output schema as one with shared definitions, it cannot be put together, and tools/list silently loses all the app's tools."
+}

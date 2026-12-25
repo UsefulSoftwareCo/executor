@@ -292,7 +292,7 @@ const readChunk = <E extends Error>(
   limit: number,
 ) =>
   Effect.map(
-    backend.searchTools({ targets: [target], query: "", offset, limit }),
+    backend.searchTools({ targets: [target], query: "", offset, limit, omitOutput: true }),
     (page): Chunk => ({
       items: page.items
         .map((item, index) => ({ tool: item.tool, position: offset + index }))

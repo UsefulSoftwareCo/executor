@@ -3453,6 +3453,34 @@ export const invariants = {
     whyNoSurface: "Telemetry is not shown on any surface.",
     imports: ["../src/implementation/remote-app-runner.ts"],
   },
+  "mcp-direct-listing-same-without-output": {
+    file: "packages/mcp/test/direct-listing.test.ts",
+    rule: "In all-tools mode tools/list never shows an output schema, so the database leaves them out of the pages it is built from. The answer is the same text as when they are read: every tool, field, nested property, null and number, in the same order.",
+    whyNoSurface:
+      "A surface shows one answer. The rule compares it with the one built from whole tools, which no surface can still ask for.",
+    imports: ["../testing/direct-listing.ts"],
+  },
+  "mcp-direct-listing-reads-input-definitions": {
+    file: "packages/mcp/test/direct-listing.test.ts",
+    rule: "A tool's input and output schemas may share definitions, which are stored once beside the tools. A page read without output schemas has every definition an input schema names and none that only output schemas name, and a tool whose output schema had definitions is listed like any other.",
+    whyNoSurface:
+      "What the database sends for a page is not visible from any product surface, and a tool that cannot be put together again takes its app's tools out of tools/list without an error.",
+    imports: ["../testing/direct-listing.ts"],
+  },
+  "mcp-direct-listing-survives-unreadable-text": {
+    file: "packages/mcp/test/direct-listing.test.ts",
+    rule: "Postgres stores JSON holding an escaped NUL or half a surrogate pair but fails to take it apart. A tool with either, in any name or text, is read whole, so tools/list in all-tools mode still has it and the app's other tools.",
+    whyNoSurface:
+      "The failing read takes the app's tools out of tools/list without an error, and the shipped hosts have no app whose tools hold such text.",
+    imports: ["../testing/direct-listing.ts"],
+  },
+  "mcp-signatures-keep-output-types": {
+    file: "packages/mcp/test/direct-listing.test.ts",
+    rule: "Only tools/list pages leave output schemas out. A search, inside a program or outside, reads each tool's output schema, and the signatures a program's search, describe and execute give show the output type, whether or not input and output share definitions.",
+    whyNoSurface:
+      "The journeys' apps have no tools whose input and output share definitions, and what a search reads from the database is not visible from any product surface.",
+    imports: ["../testing/direct-listing.ts"],
+  },
   "mcp-program-holds-no-tool-definitions": {
     file: "packages/mcp/test/large-tool-lists.test.ts",
     rule: "A program or call keeps only the names, routers and read-only marks of the tools of each app it uses, not their descriptions and schemas. What needs a tool's definition reads it again, for the app version the program started with, or fails if it is gone. So a program over many or large apps does not fill the memory of its session, which on Cloud other sessions share, and every result and error stays the same.",

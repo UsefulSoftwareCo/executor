@@ -478,7 +478,12 @@ export type Executor = Omit<
      * Host-only: rank the tools of listings `searchable` returned with BM25. Hosts narrow each
      * target's scopes to the tools the caller may discover; the SDK never widens them.
      */
-    readonly search: (input: ToolSearchInput) => Effect.Effect<ToolSearchPage, StorageError>;
+    readonly search: (
+      input: ToolSearchInput & {
+        /** The caller reads no output schemas, about half of a page's size, so they may be left out. */
+        readonly omitOutput?: boolean | undefined;
+      },
+    ) => Effect.Effect<ToolSearchPage, StorageError>;
   };
   readonly apps: Omit<FlatExecutor["apps"], (typeof LegacyVersionEndpoints)[number] | "get"> & {
     /** One app as today's path reads it, which never names an app host's deployment. */
