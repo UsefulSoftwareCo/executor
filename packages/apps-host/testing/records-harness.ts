@@ -64,7 +64,7 @@ export class Harness extends DurableObject<Env> {
   #measuresUsage = false;
   #now: number | undefined;
   #store: Records | undefined;
-  #cursors: Array<{ readonly rowsRead: number }> = [];
+  #cursors: Array<{ readonly rowsRead: number; readonly rowsWritten: number }> = [];
 
   #records(): Records {
     const { storage } = this.ctx;
@@ -120,7 +120,8 @@ export class Harness extends DurableObject<Env> {
         this.#cursors = [];
         const value = method.apply(records, [...(body.args ?? [])]);
         const rowsRead = this.#cursors.reduce((total, cursor) => total + cursor.rowsRead, 0);
-        return Response.json({ value: value ?? null, rowsRead });
+        const rowsWritten = this.#cursors.reduce((total, cursor) => total + cursor.rowsWritten, 0);
+        return Response.json({ value: value ?? null, rowsRead, rowsWritten });
       }
       if (url.pathname === "/host-sql") {
         for (const statement of body.setup ?? []) this.ctx.storage.sql.exec(statement);

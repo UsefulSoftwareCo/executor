@@ -3038,6 +3038,27 @@ export const invariants = {
       "A failed storage write cannot be caused from a surface. The test runs Records in a real workerd with a trigger that refuses the write, then removes it.",
     imports: ["../testing/prepare-records.ts"],
   },
+  "apps-host-finish-matches-rewrite": {
+    file: "packages/apps-host/test/call-record-finish.test.ts",
+    rule: "Finishing a call leaves its record, and the approval it was waiting for, with the same value in every column as writing the whole row again, whatever was written to the row or removed between the call's start and its end.",
+    whyNoSurface:
+      "A surface shows the finished record but not the row a full rewrite would have left. The test runs Records in a real workerd and compares every column of both.",
+    imports: ["../testing/prepare-records.ts"],
+  },
+  "apps-host-finish-writes-two-rows": {
+    file: "packages/apps-host/test/call-record-finish.test.ts",
+    rule: "Finishing a call writes the call's row and one index row, and leaves the other indexes alone.",
+    whyNoSurface:
+      "The rows a statement writes show only as the app host's storage cost. The test runs Records in a real workerd and counts the rows its statements write.",
+    imports: ["../testing/prepare-records.ts"],
+  },
+  "apps-host-finish-restores-removed-call": {
+    file: "packages/apps-host/test/call-record-finish.test.ts",
+    rule: "A call whose record was closed as unknown and then removed to keep the records under their size limit is recorded whole when it finishes.",
+    whyNoSurface:
+      "It needs a call that streams for longer than the sweep's limit in an app whose records are over 500 MB, which no surface arranges. The test closes and removes the record of an open call in a real workerd, then finishes it.",
+    imports: ["../testing/prepare-records.ts"],
+  },
   "apps-host-stopped-call-stops-the-app": {
     file: "packages/apps-host/test/stateless-calls.test.ts",
     rule: "When the app host stops a call whose body is streaming (a deploy, a removal or a stop of the call), the body it sends ends at once with the stop's reason, the app's side of the body is cancelled, the app's invocation answers stopped() with true, and the call's record ends cut off; a stream does not run on with no database behind it.",
