@@ -1,0 +1,402 @@
+import {
+  appsHostBackend,
+  appsHostNativeApps,
+  withAppsHost,
+  type AppsHostOptions,
+} from "@executor-js/apps-host/portable";
+import { grantAuthorization } from "@executor-js/mcp-auth";
+import {
+  AccountId,
+  AppId,
+  OwnerId,
+  StorageError,
+  ToolSearchListing,
+  VersionId,
+  linkedRequirements,
+  makeExecutorStorage,
+  type Executor,
+} from "@executor-js/sdk/core";
+import { Context, Effect, Fiber, Layer, Redacted, Schema, type Scope, Tracer } from "effect";
+import { Digest, SecureRandom } from "effect/crypto";
+import { HttpEffect, HttpServer, type HttpServerRequest } from "effect/http";
+import { SqlClient } from "effect/sql";
+import { migrateAppsHost } from "../../../../packages/apps-host/src/node/storage-migrations.ts";
+import { pgliteLayer } from "../../../../packages/fumadb-effect/src/implementation/pglite.ts";
+import { createExecutor } from "../../../../packages/sdk/src/implementation/create.ts";
+import { markdownRefusals } from "../../../../packages/sdk/src/implementation/markdown.ts";
+import { memoryBlobStore } from "../../../../packages/sdk/src/implementation/memory-blobs.ts";
+import { runtimeAdapter } from "../../../../packages/sdk/src/implementation/runtime.ts";
+import { memoryRepositories } from "../../../../packages/sdk/src/testing.ts";
+import { CurrentUserId } from "../src/contracts/auth.ts";
+import { CurrentPolicy } from "../src/contracts/authorization.ts";
+import { HostedExecutor } from "../src/contracts/executor.ts";
+import { GroupDatabase } from "../src/contracts/groups.ts";
+import {
+  McpAccess,
+  McpAuthentication,
+  McpBackendExtension,
+  type McpBackendExtender,
+} from "../src/contracts/mcp.ts";
+import { CurrentOrganization } from "../src/contracts/organization.ts";
+import { migrateAppAccountLinks } from "../src/implementation/app-account-schema.ts";
+import { callerLinkedAccounts } from "../src/implementation/app-accounts.ts";
+import { migrateGroups } from "../src/implementation/group-schema.ts";
+import { dispatchHostedMcp, makeHostedMcp } from "../src/implementation/mcp-http.ts";
+import { hostedMcpBackend } from "../src/implementation/mcp.ts";
+import { migratePersonalAccounts } from "../src/implementation/personal-account-schema.ts";
+import { migrateResourceAccess } from "../src/implementation/resource-schema.ts";
+import {
+  callerReads,
+  CurrentCallerReads,
+  makeSharedReads,
+  type CallerReads,
+} from "../src/implementation/shared-reads.ts";
+
+export type Slot = "none" | "one" | "many";
+export interface VersionShape {
+  readonly mine: Slot;
+  readonly team: Slot;
+  readonly swapped: boolean;
+}
+export interface AppShape {
+  readonly versions: readonly [VersionShape, VersionShape];
+  readonly format: "today" | "new" | "undeployed";
+  readonly audience: "everyone" | "private";
+  readonly own: number;
+  readonly shared: number;
+}
+export type GrantShape = "everything" | "even apps" | "one account";
+
+const owner = OwnerId.make("organization:org_here");
+const origin = "https://executor.example";
+export const appId = (index: number) => AppId.make(`app_${index}`);
+export const versionId = (index: number, version: 0 | 1 | "new") =>
+  VersionId.make(`dpl_${index}_${version}`);
+const account = (person: "ada" | "ben", index: number) => AccountId.make(`acc_${person}_${index}`);
+const icon = `data:image/svg+xml;base64,${"PHN2Zy8+".repeat(200)}`;
+
+const requirements = (shape: VersionShape) => ({
+  icons: [{ src: icon }],
+  accounts: Object.fromEntries(
+    (["mine", "team"] as const).flatMap((slot) =>
+      shape[slot] === "none"
+        ? []
+        : [
+            [
+              slot,
+              {
+                scope: (slot === "mine") === shape.swapped ? "app" : "user",
+                provider: "prv_any",
+                definition: {
+                  name: "Any",
+                  auth: { key: { type: "secrets", label: "Key", fields: {} } },
+                },
+                cardinality: shape[slot],
+              },
+            ],
+          ],
+    ),
+  ),
+});
+
+export const outcome = <A, E, R>(work: Effect.Effect<A, E, R>) =>
+  Effect.match(work, {
+    onSuccess: (answered) => ({ answered }),
+    onFailure: (error) => ({ refused: JSON.parse(JSON.stringify(error)) as { _tag: string } }),
+  });
+
+export const appListHost = (apps: ReadonlyArray<AppShape>) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const storage = yield* makeExecutorStorage({ provider: "postgresql" });
+    yield* storage.migrate;
+    yield* sql`create table organization (id text primary key)`;
+    yield* sql`create table "user" (id text primary key)`;
+    yield* sql`create table member (id text primary key, "organizationId" text not null,
+      "userId" text not null, role text not null, "createdAt" timestamptz default now())`;
+    yield* migrateGroups;
+    yield* migrateResourceAccess;
+    yield* migrateAppAccountLinks;
+    yield* migratePersonalAccounts;
+    yield* sql`insert into organization values ('org_here')`;
+    yield* sql`insert into executor_providers (id, definition) values ('prv_any', '{}'::json)`;
+    for (const person of ["ada", "ben"] as const) {
+      yield* sql`insert into "user" values (${person})`;
+      yield* sql`insert into member values (${`mem_${person}`}, 'org_here', ${person}, 'member')`;
+      for (const index of [0, 1]) {
+        yield* sql`insert into executor_accounts
+          (id, owner, provider, method, label, encrypted_credentials, created_at)
+          values (${account(person, index)}, ${owner}, 'prv_any', 'key', ${`${person} ${index}`},
+            ''::bytea, now())`;
+        yield* sql`insert into hosted_account_access
+          (account_id, organization_id, kind, personal_user_id)
+          values (${account(person, index)}, 'org_here', 'personal', ${person})`;
+      }
+    }
+    const executor: Executor = yield* createExecutor({
+      database: storage,
+      secret: Redacted.make("0".repeat(64)),
+      git: memoryRepositories(),
+      markdown: markdownRefusals,
+      blobs: memoryBlobStore(),
+      runtime: runtimeAdapter({} as never),
+    } as never);
+    const wrapped = yield* withAppsHost({
+      migrate: migrateAppsHost,
+      sql,
+      toolSearch: storage.toolSearch,
+      markdown: markdownRefusals,
+      start: () => Effect.die(new Error("Listing apps started the app host")),
+      appUrl: () => Effect.succeed(origin),
+    } as unknown as AppsHostOptions)(executor);
+    for (const [index, shape] of apps.entries()) {
+      const id = appId(index);
+      const code = `code_${index}`;
+      for (const version of [0, 1] as const)
+        yield* sql`insert into executor_deployments
+          (id, code, owner, build, requirements, created_at, file_count)
+          values (${versionId(index, version)}, ${code}, ${owner}, 'bld_any',
+            ${JSON.stringify(requirements(shape.versions[version]))}::json, now(), 1)`;
+      yield* sql`insert into executor_apps (id, code, owner, name, slug, active_deployment, created_at)
+        values (${id}, ${code}, ${owner}, ${`notes ${index}`}, ${`notes-${index}`},
+          ${shape.format === "today" ? versionId(index, 0) : null}, now())`;
+      if (shape.format === "new") {
+        yield* sql`insert into apps_host_deployments
+          (id, app, owner, build, description, tools, skills)
+          values (${versionId(index, "new")}, ${id}, ${owner}, 'bld_any', '{}'::jsonb,
+            '[]'::jsonb, '[]'::jsonb)`;
+        yield* sql`insert into apps_host_active (app, deployment)
+          values (${id}, ${versionId(index, "new")})`;
+      }
+      yield* sql`insert into hosted_app_access (id, organization_id, creator_id, audience)
+        values (${id}, 'org_here', 'ben', ${shape.audience})`;
+      for (const slot of ["mine", "team"]) {
+        for (const linked of Array.from({ length: shape.own }).keys())
+          yield* sql`insert into hosted_app_account_links (app, requirement, subject, account, linked_by)
+            values (${id}, ${slot}, 'ada', ${account("ada", linked)}, 'ada')`;
+        for (const linked of Array.from({ length: shape.shared }).keys())
+          yield* sql`insert into hosted_app_account_links (app, requirement, subject, account, linked_by)
+            values (${id}, ${slot}, null, ${account("ben", linked)}, 'ben')`;
+      }
+    }
+    const served = {
+      ...wrapped,
+      tools: {
+        ...wrapped.tools,
+        searchable: ({ app, version, accounts }: Parameters<Executor["tools"]["searchable"]>[0]) =>
+          version === undefined || accounts === undefined
+            ? Effect.fail(new StorageError())
+            : Effect.succeed({
+                listing: ToolSearchListing.make(app),
+                version,
+                accounts,
+                routers: [],
+              }),
+        search: () => Effect.succeed({ items: [], remaining: 0, missing: [] }),
+      },
+    } satisfies Executor;
+    const extension: McpBackendExtender = (backend, request) => {
+      const extended = appsHostBackend(served, backend, {
+        restrict: (hosted) => hosted,
+        admit: (app) => request.admit(AppId.make(app)),
+        unversioned: (app) => request.unversioned(AppId.make(app)),
+        authorizeCall: (app, tool) => request.authorizeCall(AppId.make(app), tool),
+        recordCall: request.recordCall,
+        recordResume: request.recordResume,
+        pins: (app) => request.pins(AppId.make(app)),
+        listing: "backend",
+        eventRelayUrl: () => origin,
+        caller: Effect.succeed({
+          user: { id: "ada" },
+          organization: { id: "org_here" },
+          role: "member",
+        }),
+      });
+      return {
+        ...backend,
+        ...extended,
+        nativeApps: appsHostNativeApps(Effect.succeed({ ...extended })),
+      };
+    };
+    const access = (grant: GrantShape) =>
+      Schema.decodeUnknownSync(McpAccess)({
+        userId: "ada",
+        clientId: "client",
+        access: { organization: "org_here", owner, role: "member" },
+        grant: {
+          id: "grant",
+          target: { kind: "mcp", mode: "model" },
+          policy:
+            grant === "everything"
+              ? { kind: "all" }
+              : {
+                  kind: "tools",
+                  approval: "client",
+                  apps: apps.flatMap((_app, index) =>
+                    grant === "even apps" && index % 2 === 1
+                      ? []
+                      : [
+                          {
+                            app: appId(index),
+                            tools: { kind: "all" },
+                            ...(grant === "one account"
+                              ? {
+                                  targets: [
+                                    { kind: "app" },
+                                    { kind: "account", id: account("ada", 0) },
+                                  ],
+                                }
+                              : {}),
+                          },
+                        ],
+                  ),
+                },
+        },
+      });
+    const services = Context.make(HostedExecutor, Effect.succeed(served)).pipe(
+      Context.add(GroupDatabase, Effect.succeed(sql)),
+      Context.add(McpBackendExtension, extension),
+    );
+    const caller = (grant: GrantShape) =>
+      Context.make(CurrentOrganization, access(grant).access).pipe(
+        Context.add(CurrentPolicy, grantAuthorization(access(grant).grant.policy)),
+        Context.add(CurrentUserId, "ada"),
+        Context.merge(services),
+      );
+    const request = (grant: GrantShape, reads?: CallerReads) =>
+      hostedMcpBackend.pipe(Effect.provideContext(caller(grant)), (backend) =>
+        reads === undefined ? backend : Effect.provideService(backend, CurrentCallerReads, reads),
+      );
+
+    const accountsAlone = (grant: GrantShape, app: AppId) =>
+      Effect.gen(function* () {
+        const found = yield* served.apps.get({ owner, app });
+        return linkedRequirements(
+          found.requirements.accounts,
+          "user",
+          (yield* callerLinkedAccounts([app])).map((link) => ({
+            requirement: link.requirement,
+            account: link,
+          })),
+        );
+      }).pipe(Effect.provideContext(caller(grant)));
+
+    const sharedReads = Effect.gen(function* () {
+      const reads = callerReads(makeSharedReads(), access("everything"), { mode: "model" });
+      const busy = yield* Effect.forEach([0, 1], () =>
+        Effect.forkChild(reads.share("discoveryAccess", Effect.never, Effect.never), {
+          startImmediately: true,
+        }),
+      );
+      const waitTogether = <A, E, R>(requests: ReadonlyArray<Effect.Effect<A, E, R>>) =>
+        Effect.gen(function* () {
+          const waiting = yield* Effect.forEach(requests, (request) =>
+            Effect.forkChild(request, { startImmediately: true }),
+          );
+          yield* Effect.forEach(busy, Fiber.interrupt, { discard: true });
+          return yield* Effect.forEach(waiting, Fiber.join);
+        });
+      return { reads, waitTogether };
+    });
+
+    const recorded = <A, E, R>(work: Effect.Effect<A, E, R>) =>
+      Effect.gen(function* () {
+        const spans: Array<Tracer.Span> = [];
+        const value = yield* work.pipe(
+          Effect.withTracer(
+            Tracer.make({
+              span: (options) => {
+                const span = new Tracer.NativeSpan(options);
+                if (options.kind === "client") spans.push(span);
+                return span;
+              },
+            }),
+          ),
+        );
+        return {
+          value,
+          statements: spans.map((span) => String(span.attributes.get("db.query.text"))),
+        };
+      });
+
+    const mcp = (grant: GrantShape) =>
+      Effect.gen(function* () {
+        const handler = yield* makeHostedMcp(true).pipe(Effect.provide(HttpServer.layerServices));
+        let session: string | undefined;
+        let sent = 0;
+        const send = (method: string, params: object, notification = false) =>
+          Effect.gen(function* () {
+            const answer = HttpEffect.toWebHandlerWith<
+              never,
+              HttpServerRequest.HttpServerRequest | Scope.Scope
+            >(yield* Effect.context<never>())(
+              dispatchHostedMcp(access(grant), { mode: "model" }, handler.http, true).pipe(
+                Effect.provideContext(services),
+                Effect.provideService(CurrentUserId, "ada"),
+                Effect.provideService(McpAuthentication, {
+                  origin,
+                  authenticate: () => Effect.succeed(access(grant)),
+                } as never),
+              ),
+            );
+            const response = yield* Effect.promise(() =>
+              answer(
+                new Request(`${origin}/mcp`, {
+                  method: "POST",
+                  headers: {
+                    "content-type": "application/json",
+                    accept: "application/json, text/event-stream",
+                    "mcp-protocol-version": "2025-06-18",
+                    ...(session === undefined ? {} : { "mcp-session-id": session }),
+                  },
+                  body: JSON.stringify({
+                    jsonrpc: "2.0",
+                    method,
+                    params,
+                    ...(notification ? {} : { id: ++sent }),
+                  }),
+                }),
+              ),
+            );
+            session ??= response.headers.get("mcp-session-id") ?? undefined;
+            const text = yield* Effect.promise(() => response.text());
+            const events = text
+              .split("\n")
+              .flatMap((line) => (line.startsWith("data:") ? [line.slice(5).trim()] : []));
+            const last = text.startsWith("{") ? text : events.findLast((data) => data !== "");
+            return last === undefined ? undefined : JSON.parse(last).result;
+          });
+        yield* send("initialize", {
+          protocolVersion: "2025-06-18",
+          capabilities: {},
+          clientInfo: { name: "test", version: "0" },
+        });
+        yield* send("notifications/initialized", {}, true);
+        return { send: (method: string, params: object = {}) => send(method, params) };
+      });
+
+    return {
+      request,
+      accountsAlone,
+      sharedReads,
+      recorded,
+      mcp,
+      activate: (index: number, version: 0 | 1) =>
+        executor.apps.activate({ owner, app: appId(index), version: versionId(index, version) }),
+      loseVersion: (index: number, version: 0 | 1, lost: "removed" | "unreadable") =>
+        Effect.gen(function* () {
+          const id = versionId(index, version);
+          yield* sql`set session_replication_role = replica`;
+          yield* lost === "removed"
+            ? sql`delete from executor_deployments where id = ${id}`
+            : sql`update executor_deployments set requirements = '{"accounts": 1}' where id = ${id}`;
+          yield* sql`set session_replication_role = origin`;
+        }),
+    };
+  });
+
+export const appListDatabase = Layer.mergeAll(
+  pgliteLayer(),
+  SecureRandom.layerWebCrypto,
+  Digest.layerWebCrypto,
+);

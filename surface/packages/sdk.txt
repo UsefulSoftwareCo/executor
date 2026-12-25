@@ -592,6 +592,12 @@
 @executor-js/sdk  AppInputs.workspace  value: Struct<{1}>
 @executor-js/sdk  AppInputs.workspace  value{1}.app: brand<String, "app">
 @executor-js/sdk  AppInputs.workspace  value{1}.owner: optional<brand<NonEmptyString, "OwnerId">>
+@executor-js/sdk  AppListHost  const, interface
+@executor-js/sdk  AppListHost  value: typeof AppListHost
+@executor-js/sdk  AppListHost.list: (input: {1}) => Effect<ReadonlyArray<ListedApp>, StorageError, never>
+@executor-js/sdk  AppListHost.list{1}.ids?: ReadonlyArray<string & Brand<"app">> | undefined
+@executor-js/sdk  AppListHost.list{1}.owner?: string & Brand<"OwnerId"> | undefined
+@executor-js/sdk  AppListHost.requirements: (versions: ReadonlyArray<string & Brand<"dpl">>) => Effect<ReadonlyMap<string & Brand<"dpl">, AppRequirements>, StorageError, never>
 @executor-js/sdk  AppName  const
 @executor-js/sdk  AppName  value: String
 @executor-js/sdk  AppNameTaken  const, type
@@ -2602,6 +2608,7 @@
 @executor-js/sdk  Executor.webhooks: object
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  declared in packages/sdk/src/contracts/executor.ts, not exported
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type: Omit<FlatExecutor, "appWorkflowRuns" | "appWorkflows" | "apps" | "publications" | "tools"> & {1}
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[AppListHost]: AppListHost
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[PrefetchHost]: PrefetchHost
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[PublicListingIconsHost]: PublicListingIcons
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[RepositoryHost]: RepositoryHost
@@ -4646,6 +4653,11 @@
 @executor-js/sdk  ListWorkflowRuns  value{1}.key: optional<NonEmptyString>
 @executor-js/sdk  ListWorkflowRuns  value{1}.limit: optional<NumberFromString>
 @executor-js/sdk  ListWorkflowRuns  value{1}.workflow: optional<NonEmptyString>
+@executor-js/sdk  ListedApp  type
+@executor-js/sdk  ListedApp.activeVersion: null | string & Brand<"dpl">
+@executor-js/sdk  ListedApp.id: string & Brand<"app">
+@executor-js/sdk  ListedApp.name: string
+@executor-js/sdk  ListedApp.slug: string & Brand<"AppSlug">
 @executor-js/sdk  ListedScheduledRun  const, type
 @executor-js/sdk  ListedScheduledRun  type: (typeof ListedScheduledRun)["Type"]
 @executor-js/sdk  ListedScheduledRun  value: Struct<{1}>
@@ -7453,6 +7465,16 @@
 @executor-js/sdk  StoredEventId  const, type
 @executor-js/sdk  StoredEventId  type: (typeof StoredEventId)["Type"]
 @executor-js/sdk  StoredEventId  value: brand<String, "evr">
+@executor-js/sdk  StoredListedApp  const
+@executor-js/sdk  StoredListedApp  value: decodeTo<Struct<{1}>, Struct<{2}>, never, never>
+@executor-js/sdk  StoredListedApp  value{1}.activeVersion: NullOr<brand<String, "dpl">>
+@executor-js/sdk  StoredListedApp  value{1}.id: brand<String, "app">
+@executor-js/sdk  StoredListedApp  value{1}.name: NonEmptyString
+@executor-js/sdk  StoredListedApp  value{1}.slug: brand<String, "AppSlug">
+@executor-js/sdk  StoredListedApp  value{2}.activeDeployment: toEncoded<NullOr<brand<String, "dpl">>>
+@executor-js/sdk  StoredListedApp  value{2}.id: toEncoded<brand<String, "app">>
+@executor-js/sdk  StoredListedApp  value{2}.name: toEncoded<NonEmptyString>
+@executor-js/sdk  StoredListedApp  value{2}.slug: toEncoded<brand<String, "AppSlug">>
 @executor-js/sdk  StoredPublication  const, type
 @executor-js/sdk  StoredPublication  type: (typeof StoredPublication)["Type"]
 @executor-js/sdk  StoredPublication  value: Struct<{1}>

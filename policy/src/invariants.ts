@@ -2954,6 +2954,41 @@ export const invariants = {
       "Cloudflare counted a facet's outbound requests over its whole life and refused those past ten thousand only on Executor Cloud; local and self-hosted workerd count none, so no surface reaches it. The test runs the real app host in workerd and has the app fetch a local server ten thousand times.",
     imports: ["../testing/stateless-host.ts"],
   },
+  "mcp-lists-read-no-requirements": {
+    file: "apps/hosted/server/test/mcp-app-list.test.ts",
+    rule: "Answering tools/list in the default tool mode, prompts/list or resources/list reads the caller's apps once and never selects what their versions require. The apps the caller may use are listed whether they run in today's format, are served by the app host or have nothing deployed.",
+    whyNoSurface:
+      "The answers are the same either way; the difference is megabytes a minute leaving the database every organization shares. The test sends the requests through the hosted MCP handler and reads the statements they make.",
+    imports: ["../testing/mcp-app-list.ts"],
+  },
+  "mcp-app-accounts-as-read-alone": {
+    file: "apps/hosted/server/test/mcp-app-list.test.ts",
+    rule: "For any mix of apps, requirements for one or many accounts, app or user scope, links and grants, the accounts an MCP request lists and searches each app with are those that reading that app and its version alone gives, and an app that reading alone refuses is refused with the same error.",
+    whyNoSurface:
+      "A surface shows one way of reading. The test keeps the one-app reads as the reference and compares both on the real storage and access tables.",
+    imports: ["../testing/mcp-app-list.ts"],
+  },
+  "mcp-requirements-by-version": {
+    file: "apps/hosted/server/test/mcp-app-list.test.ts",
+    rule: "An MCP request pairs each app with the requirements of the version it read for that app. When versions are activated after the request listed its apps, its accounts are the listed versions', and a search that takes its access and app list from another request's later read uses the later versions with their own requirements.",
+    whyNoSurface:
+      "It takes a deploy between two reads of one request while two others hold the shared read, which no surface can arrange. The test holds the shared reads and activates every app in between.",
+    imports: ["../testing/mcp-app-list.ts"],
+  },
+  "mcp-lost-version-fails-its-app": {
+    file: "apps/hosted/server/test/mcp-app-list.test.ts",
+    rule: "When the version an MCP request listed for an app is not in storage, or what it requires cannot be read, listing its accounts and searching it fail with a storage error, and are never answered as if the app needed no accounts. The caller's other apps answer as before.",
+    whyNoSurface:
+      "Storage keeps an active version while its app exists, so no surface removes one, and none stores requirements this build cannot read. The test deletes or damages the row under the app.",
+    imports: ["../testing/mcp-app-list.ts"],
+  },
+  "mcp-search-one-requirements-read": {
+    file: "apps/hosted/server/test/mcp-app-list.test.ts",
+    rule: "An MCP search reads what its apps' versions require in one statement, however many apps it covers.",
+    whyNoSurface:
+      "Statements show only as load on the database every organization shares. The test sends a search over thirty apps through the hosted MCP handler and counts them.",
+    imports: ["../testing/mcp-app-list.ts"],
+  },
   "workflow-run-page-access-as-one-by-one": {
     file: "apps/hosted/server/test/workflow-run-access.test.ts",
     rule: "For any person, app audience and page of workflow runs, the runs a page shows are exactly those that reading each run, its app and its version one at a time and applying the same access checks would show, in the same order, and it fails with the same error when that would (when runs on the page fail in different ways, with one of those errors), including after a member has left or an account or the app is gone.",
