@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a list goes on past a failed read, an app's tools appear with a gap in the middle, which nothing tells the client about."
+}

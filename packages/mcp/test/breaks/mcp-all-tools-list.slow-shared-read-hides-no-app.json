@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a list whose shared read outlasts an app's wait goes on asking for that read, every app waits its four seconds in turn and the list shows none of them."
+}

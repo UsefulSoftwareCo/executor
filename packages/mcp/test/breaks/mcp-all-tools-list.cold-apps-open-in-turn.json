@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a list opens eight cold apps side by side, the ones queued behind the two being evaluated spend their wait in that queue and go missing, though each would have been listed in turn."
+}

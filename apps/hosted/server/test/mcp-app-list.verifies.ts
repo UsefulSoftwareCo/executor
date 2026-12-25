@@ -14,6 +14,11 @@ export default {
         "listing accounts and searching give each app the accounts that reading that app alone does, for every kind of requirement and grant",
       invariant: "mcp-app-accounts-as-read-alone",
     },
+    "all-tools-lists-follow-access": {
+      title:
+        "an All tools list never shows an app the caller may not use, and an app the caller loses between two lists is gone from the next one",
+      invariant: "mcp-all-tools-lists-follow-access",
+    },
     "each-version-has-its-own-requirements": {
       title:
         "a version activated while a request runs is never paired with another version's requirements, even when the request takes its access from another request",

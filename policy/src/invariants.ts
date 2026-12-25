@@ -3137,17 +3137,66 @@ export const invariants = {
   },
   "mcp-tool-surface-reads-bounded": {
     file: "packages/mcp/test/tool-surface.test.ts",
-    rule: "For a fixed grant, in legacy, optimized, per-app and all-tools modes and for both an ordinary client and executor-cli, an initialize, a first tools/list page, a tools/call to a surfaced router or direct tool, a tools/call to search and a tools/call to an unknown name each call every backend method no more often than the request-rewriting surface did before the surface moved onto effect's request-scoped tool source.",
+    rule: "For a fixed grant, in legacy, optimized, per-app and all-tools modes and for both an ordinary client and executor-cli, an initialize, a first tools/list page, a tools/call to a surfaced router or direct tool, a tools/call to search and a tools/call to an unknown name each call every backend method no more often than the request-rewriting surface did before the surface moved onto effect's request-scoped tool source. An all-tools page cut at 2,500 tools may also open up to seven apps after the one it ends in and make one more page read, because it opens and reads ahead of its page.",
     whyNoSurface:
       "Backend read counts are not visible from any product surface, and the cost that saturated Cloud Postgres on December 10 came from reads per request that a response cannot show.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
   },
   "mcp-tool-surface-reads-in-flight-bounded": {
     file: "packages/mcp/test/tool-surface.test.ts",
-    rule: "Every catalog read the tool surface makes for one HTTP request (listing apps, a per-app detail, a direct-tool page read or a direct-tool lookup) shares one limit of eight reads in flight, so a 2025-03-26 JSON-RPC batch of several tools/list requests in optimized, per-app or all-tools mode never has more than eight reads in flight, as when the surface handled its lists one after another.",
+    rule: "Every catalog read the tool surface makes for one HTTP request (listing apps, a per-app detail, a direct-tool page read or a direct-tool lookup) shares one limit of eight reads in flight, so a 2025-03-26 JSON-RPC batch of several tools/list requests in optimized, per-app or all-tools mode never has more than eight reads in flight, as when the surface handled its lists one after another. In each of these modes even one tools/list over several apps has more than one read in flight.",
     whyNoSurface:
       "Reads in flight are not visible from any product surface, and the fan-out that saturated Cloud Postgres on December 10 came from concurrent reads a response cannot show.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-all-tools-list-survives-slow-shared-read": {
+    file: "packages/mcp/test/all-tools-list.test.ts",
+    rule: "An All tools list opens its apps through one shared read of their state. The first app to wait its full four seconds is opened again on its own, and so is every later one, so a slow shared read costs one wait and hides no app. It makes no difference which apps opened before it: new-format apps and apps with no linked account open without the shared read.",
+    whyNoSurface:
+      "No surface can slow the shared read alone. A controlled clock and an instrumented backend hold it past an app's wait.",
+    imports: ["../testing/all-tools-list.ts"],
+  },
+  "mcp-all-tools-list-opens-in-turn": {
+    file: "packages/mcp/test/all-tools-list.test.ts",
+    rule: "An All tools list opens one app at a time. The host evaluates two cold apps at once and an app's wait includes its time in that queue, so the list shows at least every app that opening them one by one shows, for any evaluation times.",
+    whyNoSurface:
+      "Which cold apps a list leaves out depends on evaluation times and a queue no surface controls. The test holds both on a controlled clock.",
+    imports: ["../testing/all-tools-list.ts"],
+  },
+  "mcp-all-tools-list-slow-reads-hide-nothing": {
+    file: "packages/mcp/test/all-tools-list.test.ts",
+    rule: "What an All tools list reads ahead of its page may fail or outlast its four seconds because it waits for a connection behind the list's other reads. The list then stops reading ahead, reads that part again with nothing else of its own running, and goes on one read at a time. So for any number of free connections and any read times it shows at least every tool that reading one app after another and 100 tools at a time shows, and costs at most one wait and the reads under way more.",
+    whyNoSurface:
+      "How many connections are free and how long a read takes cannot be set from any surface. A controlled clock and an instrumented backend set both.",
+    imports: ["../testing/all-tools-list.ts"],
+  },
+  "mcp-all-tools-list-full-page-waits-for-nothing": {
+    file: "packages/mcp/test/all-tools-list.test.ts",
+    rule: "A page of an All tools list that is full at 2,500 tools or 8,000,000 characters of input schemas is answered no later than reading one app after another answers it, however long the apps after it take to open or read, and nothing it started for them is still running.",
+    whyNoSurface:
+      "It takes apps that never finish opening after one that fills the page, which no surface arranges. The test holds them on a controlled clock.",
+    imports: ["../testing/all-tools-list.ts"],
+  },
+  "mcp-all-tools-list-large-schemas-bounded": {
+    file: "packages/mcp/test/all-tools-list.test.ts",
+    rule: "When its apps' input schemas are of one size, an All tools list reads at most its page's 8,000,000 characters of them and one read more, however large each is, so large schemas are never held side by side. Lists of small schemas still read side by side.",
+    whyNoSurface:
+      "How much a list holds while it reads is not visible from any product surface. It shows as a memory limit reached by the object that also serves the session's other requests.",
+    imports: ["../testing/all-tools-list.ts"],
+  },
+  "mcp-all-tools-pages-as-read-one-by-one": {
+    file: "packages/mcp/test/all-tools-list.test.ts",
+    rule: "Every page of an All tools list, from its start or any cursor, has the same tools in the same order and the same next cursor as reading one app after another and 100 tools at a time: for app-only tools, apps without a linked account, slugs whose tool names clash, a page cut at 2,500 tools or at 8,000,000 characters of input schemas, and a failed read, which leaves out the rest of its app only. Names are unique across pages and each resolves to the tool it was listed for.",
+    whyNoSurface:
+      "The combinations of app sizes, cuts and failures cannot be sampled by a few journey requests. The test keeps the one-by-one reading as the reference and compares generated cases with it.",
+    imports: ["../testing/all-tools-list.ts"],
+  },
+  "mcp-all-tools-list-reads-shared-and-bounded": {
+    file: "packages/mcp/test/all-tools-list.test.ts",
+    rule: "When nothing fails or waits too long, an All tools list opens every app with the same batch, which holds the apps from its cursor onward, and has at most two reads of 100 tools in flight. It never reads the same tools twice, and the last read of a page cut at 2,500 tools asks only for the ones that still fit. Beyond what the page needs it opens at most seven later apps and makes at most one read.",
+    whyNoSurface:
+      "Reads and how many run at once are not visible from any product surface. More at once hold up the other statements of the same session.",
+    imports: ["../testing/all-tools-list.ts"],
   },
   "mcp-tool-surface-follows-grant": {
     file: "packages/mcp/test/tool-surface.test.ts",
@@ -3312,9 +3361,16 @@ export const invariants = {
   },
   "mcp-app-accounts-as-read-alone": {
     file: "apps/hosted/server/test/mcp-app-list.test.ts",
-    rule: "For any mix of apps, requirements for one or many accounts, app or user scope, links and grants, the accounts an MCP request lists and searches each app with are those that reading that app and its version alone gives, and an app that reading alone refuses is refused with the same error.",
+    rule: "For any mix of apps, requirements for one or many accounts, app or user scope, links and grants, the accounts an MCP request lists and searches each app with are those that reading that app and its version alone gives, and an app that reading alone refuses is refused with the same error, new-format apps included.",
     whyNoSurface:
       "A surface shows one way of reading. The test keeps the one-app reads as the reference and compares both on the real storage and access tables.",
+    imports: ["../testing/mcp-app-list.ts"],
+  },
+  "mcp-all-tools-lists-follow-access": {
+    file: "apps/hosted/server/test/mcp-app-list.test.ts",
+    rule: "An All tools list shows tools only of apps the caller may use and the grant covers, new-format apps included, even though it reads the access to all of them at once. That read belongs to one request: an app the caller can no longer use is gone from the session's next list.",
+    whyNoSurface:
+      "Journeys connect one person whose access does not change between two lists of a session. The test changes the real access tables between two requests of one session.",
     imports: ["../testing/mcp-app-list.ts"],
   },
   "mcp-requirements-by-version": {
