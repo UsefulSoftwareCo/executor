@@ -6,7 +6,6 @@ import {
   type AccountRequirement,
   type AccountScope,
   type AppAccounts,
-  type AppRequirements,
 } from "../contracts/apps.ts";
 import type { AccountId, AppId, ProviderId, VersionId } from "../contracts/shared.ts";
 import type { ToolInvocation } from "../contracts/tools.ts";
@@ -42,7 +41,9 @@ export const fittingAccounts = <A extends ProviderAccount>(
 };
 
 export const linkedRequirements = <A extends AccountChoice & ProviderAccount>(
-  requirements: AppRequirements["accounts"],
+  requirements: Readonly<
+    Record<string, Pick<AccountRequirement, "scope" | "provider" | "cardinality">>
+  >,
   scope: AccountScope,
   links: ReadonlyArray<RequirementLink<A>>,
 ): LinkedAccounts<A> =>

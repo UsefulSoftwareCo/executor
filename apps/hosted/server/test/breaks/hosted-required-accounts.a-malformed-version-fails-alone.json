@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the read took apart whatever a version stores for its accounts, one malformed version would make Postgres refuse the statement, and every app of its organization would fail."
+}

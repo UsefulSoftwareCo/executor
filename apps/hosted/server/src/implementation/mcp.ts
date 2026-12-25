@@ -8,7 +8,12 @@ import {
 } from "../contracts/product-analytics.ts";
 import { McpSchema } from "effect/ai";
 import { authorizeApp, authorizeSavedTool, authorizeTool } from "./authorization.ts";
-import { callerLinkedAccounts, linkedAccounts } from "./app-accounts.ts";
+import {
+  callerLinkedAccounts,
+  linkedAccounts,
+  requiredAccounts,
+  type RequiredAccounts,
+} from "./app-accounts.ts";
 import { GrantForbidden, policyPins, untargetedLinkRefusal } from "@executor-js/mcp-auth";
 import { permitsApp, permittedAppIds, permittedToolAppIds } from "@executor-js/authorization";
 import { GroupDatabase } from "../contracts/groups.ts";
@@ -143,7 +148,7 @@ export const hostedMcpBackend = Effect.gen(function* () {
   const discoveryToolApps = sameAppIds
     ? discoveryApps
     : yield* sharedApps("discoveryToolApps", toolAppIds).cached;
-  type RequirementsRead = ReturnType<AppListHost["requirements"]>;
+  type RequirementsRead = Effect.Effect<ReadonlyMap<VersionId, RequiredAccounts>, StorageError>;
   const requirementsByVersion = new Map<VersionId, RequirementsRead>();
   const requirementsOf = (app: ListedApp, listed: ReadonlyArray<ListedApp>) =>
     Effect.gen(function* () {
@@ -152,9 +157,7 @@ export const hostedMcpBackend = Effect.gen(function* () {
       if (!requirementsByVersion.has(version)) {
         const asked = new Set<VersionId>();
         const read: RequirementsRead = yield* Effect.cached(
-          Effect.flatMap(sdk, (executor) => executor[AppListHost].requirements([...asked])).pipe(
-            Effect.provideContext(context),
-          ),
+          Effect.suspend(() => requiredAccounts([...asked])).pipe(Effect.provideContext(context)),
         );
         for (const { activeVersion } of listed)
           if (activeVersion !== null && !requirementsByVersion.has(activeVersion)) {

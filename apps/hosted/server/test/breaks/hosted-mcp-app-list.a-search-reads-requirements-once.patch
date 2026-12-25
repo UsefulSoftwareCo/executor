@@ -1,10 +1,10 @@
 diff --git a/apps/hosted/server/src/implementation/mcp.ts b/apps/hosted/server/src/implementation/mcp.ts
-index 32e76ec5aa..b3e0158879 100644
+index f5488c3453..7a20083fd5 100644
 --- a/apps/hosted/server/src/implementation/mcp.ts
 +++ b/apps/hosted/server/src/implementation/mcp.ts
-@@ -156,7 +156,7 @@ export const hostedMcpBackend = Effect.gen(function* () {
-             Effect.provideContext(context),
-           ),
+@@ -159,7 +159,7 @@ export const hostedMcpBackend = Effect.gen(function* () {
+         const read: RequirementsRead = yield* Effect.cached(
+           Effect.suspend(() => requiredAccounts([...asked])).pipe(Effect.provideContext(context)),
          );
 -        for (const { activeVersion } of listed)
 +        for (const { activeVersion } of [app])
