@@ -27,7 +27,11 @@ interface ViewerReply {
   saved?: boolean;
 }
 
-export const viewerTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof createRuntime>) => {
+export const viewerTabs = (
+  profiles: LiveProfiles,
+  runtime: ReturnType<typeof createRuntime>,
+  closed: (key: string, grant: Grant) => void,
+) => {
   const { active, lanes, options } = profiles;
   const originsFor = (grant: Grant): OriginPolicy =>
     options.publicViewer ? anyPublicSite : grant.origins;
@@ -226,7 +230,11 @@ export const viewerTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cr
       profiles.requireAccess(key, grant);
       if (action === "open") return open(key, grant, owner, args);
       const tab = leased(key, owner, args.session);
-      if (action === "close") return { saved: (await profiles.finish(key, tab)) === "saved" };
+      if (action === "close") {
+        const saved = (await profiles.finish(key, tab)) === "saved";
+        closed(key, grant);
+        return { saved };
+      }
       return act(tab, grant, action, args);
     });
   };

@@ -20,7 +20,7 @@ export const sessions = (
   const profiles = liveProfiles(runtime, store, options);
   const watches = watchTabs(profiles, runtime);
   const tools = toolTabs(profiles, runtime, watches.registered);
-  const viewers = viewerTabs(profiles, runtime);
+  const viewers = viewerTabs(profiles, runtime, tools.warmSoon);
   const { lanes } = profiles;
 
   const expire = () => {
@@ -36,6 +36,7 @@ export const sessions = (
     () => {
       watches.resumeIdle();
       expire();
+      tools.warmIdle();
     },
     Math.min(1000, options.tabMs),
   );

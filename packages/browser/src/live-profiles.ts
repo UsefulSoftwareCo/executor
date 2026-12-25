@@ -183,6 +183,7 @@ export const liveProfiles = (
     requireAccess,
     discard,
     retire,
+    hasRoom: () => active.size + opening.size < options.maxContexts,
 
     async current(key: string, grant?: Grant) {
       const profile = active.get(key);
