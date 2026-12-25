@@ -4,7 +4,11 @@ import { Effect, Schema } from "effect";
 import { appNetworkModule, type RemoteSessionScope } from "../src/implementation/app-network.ts";
 import declarations from "./app-remote-sessions.verifies.ts";
 
-type Within = (scope: string, send: () => Promise<Response>) => Promise<Response>;
+type Within = (
+  scope: string,
+  send: () => Promise<Response>,
+  waitUntil: (task: Promise<unknown>) => void,
+) => Promise<Response>;
 const within = Schema.decodeUnknownSync(
   Schema.declare((value): value is Within => typeof value === "function"),
 );
@@ -16,15 +20,41 @@ const credentials = {
 };
 type Name = keyof typeof credentials;
 
+interface Received {
+  readonly method: string;
+  readonly session: string | null;
+  readonly signed: string | null;
+}
+
+const waiting = () => {
+  let resolve = (_text: string) => {};
+  const promise = new Promise<string>((settle) => {
+    resolve = settle;
+  });
+  return { promise, resolve };
+};
+
 const remote = Effect.gen(function* () {
   const live = new Set<string>();
-  const received: Array<{ readonly method: string; readonly session: string | null }> = [];
+  const received: Array<Received> = [];
+  const waits = new Map<string, ReturnType<typeof waiting>>();
+  const wait = (name: string) => {
+    const known = waits.get(name) ?? waiting();
+    waits.set(name, known);
+    return known;
+  };
+  const tasks: Array<Promise<unknown>> = [];
   const isolate = yield* isolateFetch(appNetworkModule, async (input, init) => {
     const request = new Request(input, init);
     const session = request.headers.get(header);
-    received.push({ method: request.method, session });
+    received.push({
+      method: request.method,
+      session,
+      signed: request.headers.get("authorization"),
+    });
     if (request.method === "DELETE") {
       live.delete(session ?? "");
+      wait(`${session} ended`).resolve("");
       return new Response(null, { status: 204 });
     }
     if (session === null) {
@@ -32,10 +62,21 @@ const remote = Effect.gen(function* () {
       live.add(opened);
       return new Response("opened", { headers: { [header]: opened } });
     }
-    return live.has(session)
-      ? new Response(`on ${session}`, { headers: { [header]: session } })
-      : new Response("Session not found", { status: 404 });
+    if (!live.has(session)) return new Response("Session not found", { status: 404 });
+    const slow = request.headers.get("x-slow");
+    if (slow === null) return new Response(`on ${session}`, { headers: { [header]: session } });
+    return new Response(
+      new ReadableStream<Uint8Array>({
+        start: async (answer) => {
+          const text = await Promise.race([wait(slow).promise, wait(`${session} ended`).promise]);
+          answer.enqueue(new TextEncoder().encode(text));
+          answer.close();
+        },
+      }),
+      { headers: { "content-type": "text/event-stream" } },
+    );
   });
+  const answer = (slow: string) => wait(slow).resolve(`answer to ${slow}`);
   const run = within(isolate.module["withRemoteSessions"]);
   let calls = 0;
   const scope = (caller: string, accounts: ReadonlyArray<Name>): RemoteSessionScope => ({
@@ -43,56 +84,62 @@ const remote = Effect.gen(function* () {
     caller,
     accounts: accounts.map((id) => ({ id, marks: [credentials[id]] })),
   });
-  const send = (
-    asked: RemoteSessionScope,
-    session: string | null,
-    options: {
-      readonly method?: string;
-      readonly as?: Name | undefined;
-      readonly url?: string;
-      readonly headers?: Readonly<Record<string, string>>;
-    } = {},
-  ) =>
-    Effect.promise(() =>
-      run(JSON.stringify(asked), () =>
-        isolate.fetch(options.url ?? "https://remote.example/mcp", {
-          method: options.method ?? "POST",
-          headers: {
-            accept: session === null ? "application/json" : "text/event-stream",
-            b3: `trace-${received.length}`,
-            ...(options.as === undefined
-              ? {}
-              : { authorization: `Bearer ${credentials[options.as]}${received.length % 10}f_` }),
-            ...options.headers,
-            ...(session === null
-              ? {}
-              : { [header]: session, "mcp-protocol-version": "2025-11-25" }),
-          },
-          ...((options.method ?? "POST") === "POST" ? { body: "{}" } : {}),
-        }),
-      ),
-    );
+  const call = (asked: RemoteSessionScope, work: () => Promise<Response>) =>
+    run(JSON.stringify(asked), work, (task) => tasks.push(task));
+  interface Options {
+    readonly method?: string;
+    readonly as?: Name | undefined;
+    readonly url?: string;
+    readonly headers?: Readonly<Record<string, string>>;
+  }
+  const request = (session: string | null, options: Options = {}) =>
+    isolate.fetch(options.url ?? "https://remote.example/mcp", {
+      method: options.method ?? "POST",
+      headers: {
+        accept: session === null ? "application/json" : "text/event-stream",
+        b3: `trace-${received.length}`,
+        ...(options.as === undefined
+          ? {}
+          : { authorization: `Bearer ${credentials[options.as]}${received.length % 10}f_` }),
+        ...options.headers,
+        ...(session === null ? {} : { [header]: session, "mcp-protocol-version": "2025-11-25" }),
+      },
+      ...((options.method ?? "POST") === "POST" ? { body: "{}" } : {}),
+    });
+  const send = (asked: RemoteSessionScope, session: string | null, options?: Options) =>
+    Effect.promise(() => call(asked, () => request(session, options)));
   const open = (asked: RemoteSessionScope, as?: Name) =>
     Effect.map(send(asked, null, { as }), (response) => ({
       handle: response.headers.get(header) ?? "",
       id: [...live].at(-1) ?? "",
     }));
-  const refused = (
-    asked: RemoteSessionScope,
-    session: string,
-    options?: Parameters<typeof send>[2],
-  ) =>
+  const refused = (asked: RemoteSessionScope, session: string, options?: Options) =>
     Effect.gen(function* () {
       const before = received.length;
       const answer = yield* send(asked, session, options);
       expect(answer.status).toBe(404);
       expect(received.length, "nothing reaches the server").toBe(before);
     });
-  return { live, open, received, refused, scope, send };
+  const settled = Effect.promise(() => Promise.all(tasks));
+  const deletes = () => received.filter(({ method }) => method === "DELETE");
+  return {
+    answer,
+    call,
+    deletes,
+    live,
+    open,
+    received,
+    refused,
+    request,
+    scope,
+    send,
+    settled,
+  };
 });
 
 const Caller = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{1,24}$/u));
 const Held = Schema.Literals(["none", "one"]);
+const Running = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 4 }));
 
 tests(declarations, {
   "own-session": property(
@@ -185,5 +232,102 @@ tests(declarations, {
       expect(live.has(mine.id)).toBe(false);
       yield* refused(scope(caller, ["one"]), mine.handle, { as: "one", headers: { "x-app": "2" } });
     }),
+  ),
+  "running-calls": property(
+    { caller: Caller, running: Running, by: Schema.Literals(["own chat", "another chat"]) },
+    ({ caller, running, by }) =>
+      Effect.gen(function* () {
+        const { answer, call, deletes, live, open, request, scope, send, settled } = yield* remote;
+        const mine = () => scope(caller, ["one"]);
+        const kept = yield* open(mine(), "one");
+        const calls = Array.from({ length: running }, (_, at) => {
+          const name = `call ${at}`;
+          const answered = { text: "" };
+          const ended = call(mine(), async () => {
+            const slow = { as: "one", headers: { "x-slow": name } } as const;
+            answered.text = await (await request(kept.handle, slow)).text();
+            return new Response(null);
+          });
+          return { name, answered, ended };
+        });
+        const next = yield* open(mine(), "one");
+        const closer = by === "own chat" ? mine() : scope(`${caller}-2`, ["one"]);
+        const closed = yield* send(closer, kept.handle, { method: "DELETE", as: "one" });
+        expect(closed.ok, "the app is answered at once").toBe(true);
+        yield* Effect.forEach(calls, ({ name, answered, ended }) =>
+          Effect.gen(function* () {
+            expect(deletes(), `not ended before ${name} has its answer`).toEqual([]);
+            answer(name);
+            yield* Effect.promise(() => ended);
+            expect(answered.text).toBe(`answer to ${name}`);
+          }),
+        );
+        yield* settled;
+        if (by === "another chat") {
+          expect(deletes(), "only its own chat ends a session").toEqual([]);
+          expect((yield* send(mine(), kept.handle, { as: "one" })).status).toBe(200);
+          return;
+        }
+        expect(deletes().map(({ session }) => session)).toEqual([kept.id]);
+        expect(deletes()[0]?.signed, "ended with the account that used it").toContain(
+          credentials.one,
+        );
+        expect([...live]).toEqual([next.id]);
+        expect((yield* send(mine(), next.handle, { as: "one" })).status).toBe(200);
+      }),
+  ),
+  "unused-session": property(
+    {
+      caller: Caller,
+      last: Schema.Literals([
+        "none",
+        "own",
+        "answered",
+        "unread",
+        "failed",
+        "closed too",
+        "crowded",
+      ]),
+    },
+    ({ caller, last }) =>
+      Effect.gen(function* () {
+        const { answer, call, deletes, live, open, request, scope, settled } = yield* remote;
+        const mine = () => scope(caller, ["one"]);
+        const kept = yield* open(mine(), "one");
+        const slow = { as: "one", headers: { "x-slow": "it" } } as const;
+        const close = () => request(kept.handle, { method: "DELETE", as: "one" });
+        if (last === "none" || last === "own") {
+          yield* Effect.promise(() =>
+            call(mine(), async () => {
+              if (last === "own") await request(kept.handle, slow);
+              return close();
+            }),
+          );
+          expect(live.has(kept.id), "a call ends a session no other call is on at once").toBe(
+            false,
+          );
+        } else {
+          const other = call(mine(), async () => {
+            const given = await request(kept.handle, slow);
+            if (last === "crowded")
+              await Promise.all(
+                Array.from({ length: 300 }, (_, at) =>
+                  call(scope(`${caller}-${at}`, []), () => request(null)),
+                ),
+              );
+            await call(mine(), close);
+            expect(live.has(kept.id)).toBe(true);
+            if (last === "closed too") await close();
+            answer("it");
+            if (last === "answered") await given.text();
+            if (last === "failed") throw new Error("the call failed");
+            return new Response(null);
+          });
+          yield* Effect.promise(() => other.catch(() => undefined));
+          yield* settled;
+        }
+        expect(deletes().map(({ session }) => session)).toEqual([kept.id]);
+        expect(live.has(kept.id)).toBe(false);
+      }),
   ),
 });

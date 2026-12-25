@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/app-network.ts b/packages/sdk/src/implementation/app-network.ts
+index 1766dfce12..48680af856 100644
+--- a/packages/sdk/src/implementation/app-network.ts
++++ b/packages/sdk/src/implementation/app-network.ts
+@@ -296,7 +296,7 @@ async function fetch(input, init) {
+     const session = handle === undefined ? undefined : sessions[handle];
+     if (session === undefined) return new Answer(stringify({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "Session not found" } }), { status: 404, headers: { "content-type": "application/json" } });
+     const { used } = scope;
+-    if (closing && session.calls > (used?.[handle] === undefined ? 0 : 1)) {
++    if (closing && false) {
+       session.closed = true;
+       return new Answer(null, { status: 204 });
+     }

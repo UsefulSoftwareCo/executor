@@ -3109,6 +3109,19 @@ export const invariants = {
       "Which remote session a call goes on is decided inside the app's runtime and seen only by the remote server; a journey reaches one through a single client.",
     imports: ["../src/implementation/app-network.ts"],
   },
+  "remote-session-in-use-not-ended": {
+    file: "packages/sdk/test/app-remote-sessions.test.ts",
+    rule: "While a call that sent a request on a remote MCP session is running, no other call's request to end that session leaves the app's runtime, whichever version of the apps framework the app was built with. The other call is answered at once.",
+    whyNoSurface:
+      "An agent sees only that its call failed after 30 seconds, which a slow server causes as well; the request that ends the session is seen only by the remote server.",
+    imports: ["../src/implementation/app-network.ts"],
+  },
+  "closed-remote-session-ended": {
+    file: "packages/sdk/test/app-remote-sessions.test.ts",
+    rule: "A remote MCP session an app closes is ended at the server: at once when no other call is on it, otherwise as soon as the last of them ends, whether it succeeds, fails or leaves its answer unread.",
+    whyNoSurface: "Only the remote server sees which of its sessions are still open.",
+    imports: ["../src/implementation/app-network.ts"],
+  },
   "plain-credential-stays-with-its-origin": {
     file: "packages/sdk/test/app-fetch-redirects.test.ts",
     rule: "A credential an app holds as its plain value stays with the origin it was configured for. At another origin a redirected fetch keeps a fixed list of headers and no body; a redirect that needs the body there is returned to the app.",
