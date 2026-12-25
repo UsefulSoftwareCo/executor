@@ -357,7 +357,6 @@ tests(declarations, {
       Effect.sync(() => {
         const paths = [...new Set(changed.map(({ path }) => path))];
         const unrelated = new Set<string>([
-          "packages/apps/src/implementation/openapi.ts",
           "packages/apps-host/test/host-fetch.test.ts",
           "packages/apps-next-notes.md",
           "packages/apps/package.json",

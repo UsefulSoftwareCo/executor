@@ -84,8 +84,8 @@ const appsNextTests: StepDefinition = {
   id: id("apps-next-tests"),
   title: "apps 2 tests",
   group: "apps-next",
-  run: "cd packages/apps-next && bunx vitest run",
-  reproduce: "cd packages/apps-next && bunx vitest run",
+  run: "bun run --cwd packages/apps-next test",
+  reproduce: "bun run apps-next:test",
   needs: [appsNextInstall.id],
   fineInputs: { kind: "paths", paths: [...appsNextTestPaths] },
 };

@@ -93,6 +93,7 @@ export const hostedHarnessPaths = [
 
 export const appsNextTestPaths = [
   "packages/apps-next/",
+  "packages/apps/src/",
   "packages/apps-host/src/",
   "packages/apps-host/scripts/",
   "packages/apps-host/package.json",

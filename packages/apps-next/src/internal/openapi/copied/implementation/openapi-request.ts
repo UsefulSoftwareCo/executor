@@ -2,7 +2,8 @@ import { owned } from "../../telemetry.ts";
 import { loadSwaggerClient } from "./swagger-client.ts";
 import { declaredPath, placeholderPattern } from "./openapi-path.ts";
 import { httpProviderError, accountProviderError, providerErrorDetail } from "./provider-error.ts";
-import { bodyUpstreamError, statedUpstream } from "./upstream-error.ts";
+import { bodyStatedError, bodyUpstreamError, statedUpstream } from "./upstream-error.ts";
+import { errorBody } from "./error-body.ts";
 import { NetworkRefused } from "../contracts/network.ts";
 import { failOnNetworkRefusal } from "./network.ts";
 import { ProviderError } from "../contracts/provider-error.ts";
@@ -15,11 +16,7 @@ import {
   HttpClientRequest,
   type HttpClientResponse,
 } from "effect/http";
-import {
-  OpenapiResponseError,
-  ApiErrorResponse,
-  defaultOpenapiErrorLimits,
-} from "../contracts/api-response-error.ts";
+import { OpenapiResponseError, ApiErrorResponse } from "../contracts/api-response-error.ts";
 
 import {
   OpenapiError,
@@ -38,7 +35,7 @@ import {
 type DeclaredError = OpenapiErrorResponse & { readonly decoder: Schema.Decoder<Schema.Json> };
 
 const mediaType = Schema.decodeUnknownOption(OpenapiMediaType);
-/** A response's media type and declared length. Its text is never read into a failure. */
+/** A response's media type and declared length. */
 const responseShape = (response: HttpClientResponse.HttpClientResponse) => {
   const contentType = mediaType(
     response.headers["content-type"]?.split(";")[0]?.trim().toLowerCase(),
@@ -51,29 +48,6 @@ const responseShape = (response: HttpClientResponse.HttpClientResponse) => {
     ...(bytes === undefined ? {} : { bytes }),
   };
 };
-
-function errorBody(response: HttpClientResponse.HttpClientResponse) {
-  return Effect.gen(function* () {
-    if (
-      !/^application\/(?:[\w.-]+\+)?json$/i.test(
-        response.headers["content-type"]?.split(";")[0]?.trim() ?? "",
-      )
-    )
-      return;
-    const length = response.headers["content-length"];
-    if (length !== undefined && Number(length) > defaultOpenapiErrorLimits.maxBodyBytes) return;
-    return yield* response.stream.pipe(
-      Stream.mapError(() => new OpenapiError({ reason: "request", status: response.status })),
-      Stream.limitBytes(defaultOpenapiErrorLimits.maxBodyBytes, () =>
-        Stream.fail(new OpenapiError({ reason: "request", status: response.status })),
-      ),
-      Stream.decodeText,
-      Stream.mkString,
-      Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json))),
-      Effect.timeout(defaultOpenapiErrorLimits.readTimeoutMs),
-    );
-  }).pipe(Effect.catch(() => Effect.succeed(undefined)));
-}
 
 function responseError(status: number, json: Schema.Json, errors: readonly DeclaredError[]) {
   return Effect.gen(function* () {
@@ -411,6 +385,7 @@ export function createRequest(config: {
             (!declares || provider.upstream !== undefined)
           )
             return yield* provider;
+          const refused = response.status >= 400;
           const json = provider !== undefined || declares ? yield* errorBody(response) : undefined;
           const declared =
             json === undefined ? undefined : yield* responseError(response.status, json, errors);
@@ -420,13 +395,23 @@ export function createRequest(config: {
               : providerErrorDetail(provider, {
                   upstream: statedUpstream(declared.code, declared.message),
                 });
-          const upstream = json === undefined ? undefined : bodyUpstreamError(json);
+          const stated = json === undefined || !refused ? undefined : bodyStatedError(json);
+          const upstream =
+            (json === undefined ? undefined : bodyUpstreamError(json)) ??
+            (stated === undefined
+              ? undefined
+              : statedUpstream(stated.code ?? response.status, stated.message));
           return yield* (
             declared ??
               (provider === undefined || upstream === undefined
                 ? provider
                 : providerErrorDetail(provider, { upstream })) ??
-              new OpenapiError({ reason: "request", operation, ...responseShape(response) })
+              new OpenapiError({
+                reason: "request",
+                operation,
+                ...responseShape(response),
+                ...(stated === undefined ? {} : { stated }),
+              })
           );
         }
         if (response.status === 204 || prepared.method === "HEAD") return null;

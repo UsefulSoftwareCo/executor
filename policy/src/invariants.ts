@@ -1394,7 +1394,7 @@ export const invariants = {
   },
   "gate-apps-2-tests-run-for-what-they-load": {
     file: "ci/test/gate-plan.test.ts",
-    rule: "The gate runs the apps 2 tests exactly when the change touches packages/apps-next, the lockfile or patches, or code outside it that those tests load. Every repository file that packages/apps-next imports, however indirectly, counts, so a new import from another package cannot leave the tests unrun.",
+    rule: "The gate runs the apps 2 tests exactly when the change touches packages/apps-next, the lockfile or patches, the source its OpenAPI copy is checked against, or code outside it that those tests load. Every repository file that packages/apps-next imports, however indirectly, counts, so a new import from another package cannot leave the tests unrun.",
     whyNoSurface:
       "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
     imports: [
