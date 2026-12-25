@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A removal that ignores the renewal's claim unregisters while the same Watcher is registering."
+}

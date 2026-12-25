@@ -1,5 +1,12 @@
 import * as Cloudflare from "alchemy/Cloudflare";
-import { Effect, Schema } from "effect";
+import { Context, Effect, Schema } from "effect";
+import type { refusedBrowserHost } from "@executor-js/sdk/browser-hosts";
+
+// external: The public suffix list is too large for the page Workers, so only Workers that deploy apps set this.
+export const BrowserHostCheck = Context.Reference<typeof refusedBrowserHost | undefined>(
+  "cloud/BrowserHostCheck",
+  { defaultValue: () => undefined },
+);
 
 export const browserUrlSetting = "EXECUTOR_BROWSER_URL";
 export const browserSecretSetting = "EXECUTOR_BROWSER_SECRET";

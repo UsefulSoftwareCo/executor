@@ -1,6 +1,6 @@
 import { parseUrl } from "./url.ts";
 import { bounded, DeadlineExceeded } from "./live-profiles.ts";
-import type { Page } from "playwright";
+import type { Page } from "playwright-core";
 
 const methods = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"]);
 const refusals = new Set(["origin", "late", "redirect", "size", "network"]);
@@ -68,7 +68,7 @@ export const requestJson = async (
   page: Page,
   origin: string,
   args: Readonly<Record<string, unknown>>,
-  expiresAt = Number.MAX_SAFE_INTEGER,
+  expiresAt: number,
 ): Promise<unknown> => {
   exact(origin);
   const deadline = Math.min(expiresAt, Date.now() + fetchMs);

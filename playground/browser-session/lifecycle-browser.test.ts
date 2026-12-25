@@ -1,0 +1,92 @@
+import { randomBytes } from "node:crypto";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, it } from "@effect/vitest";
+import { vi } from "vitest";
+import { createRuntime } from "../../packages/browser/src/runtime.ts";
+import { snapshots } from "../../packages/browser/src/state.ts";
+import { cookie, url } from "./direct-site.ts";
+
+const setup = async (maxContexts: number) => {
+  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
+  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN");
+  const profileRoot = await mkdtemp(join(tmpdir(), "executor-lifecycle-"));
+  const runtime = createRuntime({ profileRoot, executablePath, maxContexts });
+  return {
+    profileRoot,
+    runtime,
+    store: snapshots(join(profileRoot, "state"), randomBytes(32).toString("hex")),
+    async close() {
+      await runtime.close();
+      await rm(profileRoot, { recursive: true, force: true });
+    },
+  };
+};
+
+it("keeps every profile slot after a failed open or save", async () => {
+  const { profileRoot, runtime, store, close } = await setup(1);
+  const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const broken = { ...store, load: () => Promise.reject(new Error("Unreadable profile")) };
+  try {
+    await runtime.open("a", ["https://example.com"], store);
+    for (const _attempt of [1, 2, 3])
+      await expect(runtime.open("b", ["https://example.com"], broken)).rejects.toThrow(
+        "Unreadable profile",
+      );
+    for (const _attempt of [1, 2, 3]) {
+      const context = await runtime.open("b", ["https://example.com"], store);
+      const page = await runtime.page("b");
+      const failing = vi
+        .spyOn(context, "newCDPSession")
+        .mockRejectedValueOnce(new Error("cookie=private"));
+      await expect(runtime.release("b", true)).rejects.toThrow("Could not save");
+      failing.mockRestore();
+      expect(page.isClosed()).toBe(true);
+    }
+    expect(log.mock.calls).toEqual(
+      Array.from({ length: 3 }, () => ["Browser profile save failed (cookies): Error"]),
+    );
+    const [directory = ""] = await readdir(profileRoot);
+    const profiles = await readdir(join(profileRoot, directory));
+    expect(profiles.filter((name) => name.startsWith("account-"))).toEqual(["account-0"]);
+  } finally {
+    log.mockRestore();
+    await close();
+  }
+});
+
+it("deletes expired cookies and saves emptied storage", async () => {
+  const { runtime, store, close } = await setup(1);
+  try {
+    const context = await runtime.open("a", ["https://example.com"], store);
+    await context.route(/.*/, (route) => route.fulfill({ contentType: "text/html", body: "ok" }));
+    const page = await runtime.page("a");
+    await page.goto(url);
+    const host = cookie("host", "one", "example.com");
+    const shared = cookie("shared", "one", ".example.com");
+    const kept = cookie("kept", "one", ".example.com");
+    await runtime.setCookies("a", [host, shared, kept]);
+    const names = async () =>
+      (await runtime.session("a"))?.cookies.map(({ name }) => name).toSorted();
+    expect(await names()).toEqual(["host", "kept", "shared"]);
+    await runtime.setCookies("a", [
+      { ...host, expires: 1 },
+      { ...shared, expires: 1 },
+    ]);
+    expect(await names()).toEqual(["kept"]);
+
+    const origin = "https://example.com";
+    const token = { name: "token", value: "stale" };
+    await page.evaluate(() => localStorage.setItem("token", "stale"));
+    expect(await runtime.storage("a")).toEqual([{ origin, localStorage: [token] }]);
+    await page.evaluate(() => localStorage.clear());
+    expect(await runtime.storage("a")).toEqual([{ origin, localStorage: [] }]);
+    await page.evaluate(() => localStorage.setItem("token", "stale"));
+    await runtime.storage("a");
+    await page.evaluate(() => localStorage.setItem("large", "x".repeat(2 * 1024 * 1024)));
+    expect(await runtime.storage("a")).toEqual([]);
+  } finally {
+    await close();
+  }
+});

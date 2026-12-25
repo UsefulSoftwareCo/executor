@@ -1,4 +1,29 @@
 import { relay, type TurnEndpoint } from "./turn.ts";
+const chunkMs = 10;
+const chunkBytes = 960;
+const catchUpMs = 100;
+const maxBuffered = 20 * chunkBytes;
+
+export function pacer(emit: (chunk: Buffer) => void) {
+  let samples = Buffer.alloc(0);
+  let due: number | undefined;
+  return {
+    push(data: Buffer) {
+      samples = Buffer.concat([samples, data]).subarray(-maxBuffered);
+    },
+    tick(now: number) {
+      for (due = Math.max(due ?? now, now - catchUpMs); due <= now; due += chunkMs) {
+        if (samples.length < chunkBytes) {
+          due = undefined;
+          return;
+        }
+        emit(samples.subarray(0, chunkBytes));
+        samples = samples.subarray(chunkBytes);
+      }
+    },
+  };
+}
+
 export async function createPeer(
   input: (value: unknown) => void,
   failed: () => void,
@@ -14,14 +39,12 @@ export async function createPeer(
   pc.addTransceiver(track, { direction: "sendonly" });
   const channel = pc.createDataChannel("controls", { ordered: true });
   let closed = false;
-  let samples = Buffer.alloc(0);
-  const timer = setInterval(() => {
-    if (samples.length < 960) return;
-    const chunk = new Int16Array(480);
-    Buffer.from(chunk.buffer).set(samples.subarray(0, 960));
-    samples = samples.subarray(960);
-    audio.onData({ samples: chunk, sampleRate: 48000, channelCount: 1, numberOfFrames: 480 });
-  }, 10);
+  const playback = pacer((chunk) => {
+    const samples = new Int16Array(480);
+    Buffer.from(samples.buffer).set(chunk);
+    audio.onData({ samples, sampleRate: 48000, channelCount: 1, numberOfFrames: 480 });
+  });
+  const timer = setInterval(() => playback.tick(performance.now()), chunkMs);
   const close = () => {
     if (closed) return;
     closed = true;
@@ -104,8 +127,7 @@ export async function createPeer(
       },
       sound(data: string) {
         if (closed || channel.readyState !== "open") return false;
-        if (samples.length > 19200) samples = Buffer.alloc(0);
-        samples = Buffer.concat([samples, Buffer.from(data, "base64")]);
+        playback.push(Buffer.from(data, "base64"));
         return true;
       },
     };

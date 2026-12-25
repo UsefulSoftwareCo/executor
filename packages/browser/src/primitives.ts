@@ -1,5 +1,7 @@
 import { parseUrl } from "./url.ts";
-import type { Frame, Locator, Page } from "playwright";
+import type { Frame, Locator, Page } from "playwright-core";
+
+export class FillRefused extends Error {}
 
 type Args = Readonly<Record<string, unknown>>;
 const timeout = 5000;
@@ -369,7 +371,14 @@ const perform = async (page: Page, origin: string, args: Args, signal: AbortSign
       const editable = page.locator(
         ':is(input,textarea,[contenteditable=""],[contenteditable="true" i],[contenteditable="plaintext-only" i]):not([type="password" i],[type="hidden" i],[autocomplete*="password" i],[autocomplete*="one-time-code" i],[autocomplete*="cc-" i])',
       );
-      await target(page, selector).and(editable).fill(args.text, { timeout, signal });
+      const matched = target(page, selector);
+      const field = matched.and(editable);
+      try {
+        await field.fill(args.text, { timeout, signal });
+      } catch (error) {
+        if ((await matched.count()) && !(await field.count())) throw new FillRefused();
+        throw error;
+      }
       return true;
     }
     case "snapshot":

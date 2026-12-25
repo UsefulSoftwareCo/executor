@@ -54,13 +54,17 @@ unless the site leaves no other way.
 3. **Record the requests.** Call `explore.network({ profileId })`. It loads the
    page and returns:
    - `requests`: what each request sent and a shortened reply. `step` is the
-     action that caused it; 0 is the page load, where most data arrives.
+     number of the action that caused it, starting at 1; 0 is the page load,
+     where most data arrives.
    - `credentials`: each `<credential-N>` in those requests and where the site
      keeps it. Values are never shown.
    - `blockedHosts`: hosts the app may not reach yet. Add the site's API and the
      hosts of its scripts to `managedBrowserSession({ url, hosts: [...] })`,
      redeploy and record again until nothing it needs is blocked. Leave out
-     analytics and ads. This keeps the user signed in.
+     analytics and ads. This keeps the user signed in. `*` covers exactly one
+     label, as in `https://*.example-cdn.com`. Shared suffixes such as
+     `https://*.github.io` or `https://*.cloudfront.net` are refused at deploy,
+     so list the exact host.
 
    To see other requests, pass `path` for another page or up to 25 `steps`. Find
    selectors with `explore.snapshot`. Clicking and typing ask the user first and
@@ -91,25 +95,30 @@ const { json } = await browser.fetchJson(
 ```
 
 `browser.fetch(session, request)` returns `{ status, url, headers, text }` instead.
-Both take `url`, `method`, `headers` and one of `form`, `json` or `body`. Executor
-adds the profile's cookies and saves renewed ones. Cookies go only to the site's own
-domain. No page opens, requests can run in parallel and they work while the user has
-the browser open.
+For a file such as a PDF, `browser.fetchBinary(session, request)` returns its exact
+bytes as `{ status, url, headers, base64 }`. All three take `url`, `method`,
+`headers` and one of `form`, `json` or `body`. Request bodies can hold up to 128 KiB
+and replies up to 3 MiB. Executor adds the profile's cookies and saves renewed ones.
+Cookies go only to the site's own domain. No page opens, requests can run in parallel
+and they work while the user has the browser open.
 
 Get each credential where the recorder found it:
 
-| Source                 | Read it with                                                                                                                                                              |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `localStorage key K`   | `await browser.storage(session, "K")`, then the path after the colon                                                                                                      |
-| `response of GET URL`  | `browser.fetch(session, { url })`, then the path or a pattern                                                                                                             |
-| `script URL`           | The site's own key, the same for every visitor. Script names change, so `browser.fetch` the page, find the script in its text, fetch it and match the text before the key |
-| `cookie NAME`          | Nothing if it is only a cookie. If the site also sends it as a header, read it with `document.cookie` in `browser.withPage`, once per account                             |
-| `sessionStorage key K` | `page.evaluate` in `browser.withPage`, once per account                                                                                                                   |
+| Source                 | Read it with                                                                                                                                                                                  |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `localStorage key K`   | `await browser.storage(session, "K")`, then the path after the colon                                                                                                                          |
+| `response of GET URL`  | `browser.fetch(session, { url })`, then the path or a pattern                                                                                                                                 |
+| `script URL`           | The site's own key, the same for every visitor. Script names change, so `browser.fetch` the page, find the script in its text, fetch it and match the value after the name the recorder gives |
+| `cookie NAME`          | Nothing if it is only a cookie. If the site also sends it as a header, read it with `document.cookie` in `browser.withPage`, once per account                                                 |
+| `sessionStorage key K` | `page.evaluate` in `browser.withPage`, once per account                                                                                                                                       |
 
 Keep a credential in a module-level `Map` by `account.id`. When the site answers 401
 or its own signed-out error, get it again once: use `browser.storage(session, key,
-{ fresh: true })`, which opens the page so the site can renew it. If that fails, tell
-the user to sign in again. Never return, log or store a credential.
+{ fresh: true })`, which loads the page again so the site can renew it. If that fails,
+tell the user to sign in again. Never return, log or store a credential.
+
+`fetchJson` rejects with a `BrowserError` from `apps/browser` when the reply does not
+match its schema. Its `status` is the site's HTTP status, so check for 401 there.
 
 ### When a request needs the page
 
@@ -121,16 +130,21 @@ such as WhatsApp's encrypted connection. Use the first of these that works:
 2. `page.evaluate(script, args, output)` with a fixed script. It can read loaded
    records, call a site function, or patch `fetch` and `XMLHttpRequest`. Restore
    anything you patch: later calls can reuse the page.
-3. `page.waitForResponse(match, output, trigger)` when only the site can make the
+3. `page.fetchJson({ path, method, json }, output)` for a request that only works from
+   the page. It reaches the page's own origin and sends POST if `json` is set and GET
+   otherwise. It returns `{ status, json }`.
+4. `page.waitForResponse(match, output, trigger)` when only the site can make the
    request. It runs `trigger`, such as `() => page.click(selector)`, and returns the
    first matching response as `{ status, json }`. Match the exact `path` and put the
    record ID in `fields`, where `null` means absent. Set `origin` for another host.
-4. `page.steps(steps)` and the rendered page. Wait for the expected record. A virtual
-   list may render only a few rows.
+5. `page.steps(steps)` and the rendered page. It stops at the first failure and
+   returns that step's number in `failed`, starting at 1. Wait for the expected
+   record. A virtual list may render only a few rows.
 
 Calls that open a page on one profile run one at a time and wait for their turn, so
 callers can send several at once. Keep each handler short and never nest `withPage`
-for the same profile. A failed handler makes the next call start from a fresh page.
+for the same profile. Calls can resume a page that an earlier one left open. Pass
+`{ ...session, fresh: true }` to load it again. This also happens after a failed handler.
 
 ### Rules for finished tools
 

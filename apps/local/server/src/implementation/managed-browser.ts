@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { Config, ConfigProvider, Effect, Option, Redacted, Result } from "effect";
-import { managedBrowserSettings } from "@executor-js/sdk/node";
+import { configuredManagedBrowser } from "@executor-js/sdk/node";
 import { browserTenant, startBrowserHost } from "@executor-js/browser";
 
 const installed = () => {
@@ -24,13 +24,7 @@ export const managedBrowserConfig = (
   port: number,
 ) =>
   Effect.gen(function* () {
-    const url = yield* Config.String("EXECUTOR_BROWSER_URL").pipe(Config.option);
-    const secret = yield* Config.Redacted("EXECUTOR_BROWSER_SECRET").pipe(Config.option);
-    const settings = managedBrowserSettings(
-      Option.getOrUndefined(url),
-      Option.getOrUndefined(Option.map(secret, Redacted.value)),
-      { allowLoopbackHttp: true },
-    );
+    const settings = yield* configuredManagedBrowser({ allowLoopbackHttp: true });
     if (Result.isFailure(settings)) return yield* Effect.fail(invalid(settings.failure));
     if (settings.success) return settings.success;
     const executablePath =

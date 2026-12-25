@@ -13,7 +13,7 @@ import { defaultToolListingPolicy } from "../contracts/declarations.ts";
 import { storedApp } from "./stored-apps.ts";
 import { initializeAppRepository, recoverAppRepositories } from "./initial-source.ts";
 import { makeWorkflowRuns } from "./workflows.ts";
-import { Effect } from "effect";
+import { Effect, Semaphore } from "effect";
 import type { Digest, SecureRandom } from "effect/crypto";
 import { hostCrypto } from "./host-crypto.ts";
 import type { Executor, ExecutorOptions, RemoteExecutorOptions } from "../contracts/executor.ts";
@@ -47,10 +47,20 @@ export const createExecutor = (
       options.credentials ?? (yield* aesGcmCredentials(options.secret, globalThis.crypto));
     const db = database(options.database);
     const erasures = browserErasures(db, options.managedBrowser);
+    const beside = (work: Effect.Effect<void>) =>
+      options.background === undefined
+        ? work
+        : options
+            .background(work)
+            .pipe(Effect.flatMap((started) => (started ? Effect.void : work)));
     const cleanDeleted = (id: string) =>
       options.database.reactivity.inTransaction.pipe(
-        Effect.flatMap((inside) => (inside ? Effect.void : erasures.attempt(id))),
+        Effect.flatMap((inside) => (inside ? Effect.void : beside(erasures.attempt(id)))),
       );
+    const onePass = (work: Effect.Effect<void>) => {
+      const running = Semaphore.makeUnsafe(1);
+      return running.withPermitsIfAvailable(1)(work).pipe(Effect.asVoid);
+    };
     const blobs = withTracedPuts(options.blobs);
     const sources = gitSourceStorage(options.git);
     const origin = options.origin ?? hostedExecutorOrigin;
@@ -137,6 +147,7 @@ export const createExecutor = (
         catalog.reads,
         blobs,
         options.markdown,
+        options.refusedBrowserHost ?? (() => Effect.succeed(undefined)),
         options.hooks,
       ),
       workflows: { list: workflows.definitions },
@@ -207,21 +218,34 @@ export const createExecutor = (
           ),
         );
     const owners = makeOwners(db, oauth.revokeGrant, options.ownerRevocationBudget);
+    const renewWatchers = onePass(
+      webhooks.renewWatchers.pipe(
+        Effect.catch(() => Effect.logWarning("Browser watcher renewal failed")),
+      ),
+    );
+    const retryErasures = onePass(erasures.retry);
     return {
       [WebhookSourceHost]: {
         tick: (limit) =>
-          webhookSources.tick(limit).pipe(
-            Effect.tap(() =>
-              options.managedBrowser ? webhooks.renewWatchers(limit) : Effect.void,
+          webhookSources
+            .tick(limit)
+            .pipe(
+              Effect.tap(() =>
+                options.managedBrowser
+                  ? beside(renewWatchers).pipe(Effect.andThen(beside(retryErasures)))
+                  : Effect.void,
+              ),
             ),
-            Effect.tap(() =>
-              options.background
-                ? options
-                    .background(erasures.retry)
-                    .pipe(Effect.flatMap((started) => (started ? Effect.void : erasures.retry)))
-                : erasures.retry,
-            ),
-          ),
+        nextWake: options.managedBrowser
+          ? Effect.all([webhooks.nextRenewal, erasures.nextRetry]).pipe(
+              Effect.map(
+                (times) =>
+                  times
+                    .filter((time) => time !== null)
+                    .sort((a, b) => a.getTime() - b.getTime())[0] ?? null,
+              ),
+            )
+          : Effect.succeed(null),
       },
       [WorkflowHost]: workflows.host,
       [RepositoryHost]: {

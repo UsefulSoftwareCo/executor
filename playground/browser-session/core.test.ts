@@ -19,7 +19,7 @@ import { AccountId } from "../../packages/apps/src/contracts/schema.ts";
 import { declaredOperations, nativeRouter } from "../../packages/apps/src/implementation/router.ts";
 import { object, string } from "../../packages/apps/src/index.ts";
 
-import { createCipheriv, createHmac, randomBytes } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import { lookup } from "node:dns/promises";
@@ -159,7 +159,7 @@ it.effect(
       const key = randomBytes(32).toString("hex");
       const id = digest("profile");
       let mode: "offline" | "online" | "conflict" | "lost" | "deleted" = "offline";
-      let stored: Uint8Array | undefined;
+      const objects = new Map<string, Buffer>();
       let writes = 0;
       const store = () =>
         snapshots(dir, key, {
@@ -170,14 +170,14 @@ it.effect(
             if (request.method === "PUT") {
               writes++;
               if (mode === "offline") return new Response(null, { status: 503 });
-              if (mode === "conflict") return new Response(null, { status: 412 });
-              stored = new Uint8Array(await request.arrayBuffer());
-              if (mode === "lost") {
-                mode = "conflict";
-                throw new Error("Response lost");
-              }
+              const body = Buffer.from(await request.arrayBuffer());
+              if (mode === "conflict" || objects.get(request.url)?.equals(body))
+                return new Response(null, { status: 412 });
+              objects.set(request.url, body);
+              if (mode === "lost") throw new Error("Response lost");
               return new Response(null, { status: 204, headers: { "x-snapshot-version": "v1" } });
             }
+            const stored = objects.get(request.url);
             return stored
               ? new Response(new Uint8Array(stored), { headers: { "x-snapshot-version": "v1" } })
               : new Response(null, { status: 404 });
@@ -195,10 +195,11 @@ it.effect(
       };
       try {
         await expect(store().save(id, state)).rejects.toThrow();
-        expect(writes).toBe(3);
+        expect(writes).toBe(6);
         const files = await readdir(dir);
-        expect(files).toHaveLength(1);
-        expect((await readFile(join(dir, files[0]!))).includes("private-value")).toBe(false);
+        expect(files.sort()).toEqual([id + ".pending", id + ".session.pending"]);
+        for (const file of files)
+          expect((await readFile(join(dir, file))).includes("private-value")).toBe(false);
         mode = "conflict";
         await expect(store().load(id)).rejects.toThrow();
         mode = "online";
@@ -247,8 +248,6 @@ const tabReply = (fields: object) => ({
   structuredContent: {
     url: policy.url,
     tabId: "tab",
-    target: "headless",
-    vaultId: "managed",
     ok: true,
     ...fields,
   },
@@ -264,7 +263,7 @@ const linkedSession = (browser: ReturnType<typeof managedBrowserSession>) => ({
   signal: new AbortController().signal,
 });
 
-it.effect("opens a fresh tab for every exploration call", () =>
+it.effect("starts every exploration call in a fresh page and records only for requests", () =>
   Effect.gen(function* () {
     const original = globalThis.fetch;
     const browser = managedBrowserSession(policy);
@@ -274,7 +273,7 @@ it.effect("opens a fresh tab for every exploration call", () =>
     const tools = declaredOperations(router).filter(({ name }) => name !== "profiles");
     const opened: unknown[] = [];
     globalThis.fetch = mcpHost((call) => {
-      if (call.name === "browser_open_tab") opened.push(call.arguments.observeNetwork);
+      if (call.name === "browser_open_tab") opened.push(call.arguments);
       return tabReply({});
     });
     try {
@@ -285,7 +284,13 @@ it.effect("opens a fresh tab for every exploration call", () =>
             profileId: account.id,
           }),
         );
-      expect(opened).toEqual(tools.map(() => true));
+      expect(opened).toEqual(
+        tools.map(({ name }) => ({
+          url: policy.url,
+          fresh: true,
+          ...(["network", "observe"].includes(name) ? { observeNetwork: true } : {}),
+        })),
+      );
     } finally {
       globalThis.fetch = original;
     }
@@ -564,24 +569,14 @@ it("connects over IPv6 and never to a private address", async () => {
   }
 });
 
-it("packs saved site files and still opens snapshots saved as JSON", async () => {
+it("packs saved site files", async () => {
   const dir = await mkdtemp(join(tmpdir(), "browser-format-"));
-  const secret = randomBytes(32);
   const id = digest("account") + "." + digest("site");
   const data = randomBytes(300_000);
-  const saved = { cookies: [], origins: [], browserMajor: 146 };
   const file = { path: "IndexedDB/https_site_0.indexeddb.leveldb/000003.log", data };
+  const state = { cookies: [], origins: [], browserMajor: 146, nativeFiles: [file] };
   try {
-    const iv = randomBytes(12);
-    const cipher = createCipheriv("aes-256-gcm", secret, iv).setAAD(Buffer.from(id));
-    const old = { ...saved, nativeFiles: [{ ...file, data: data.toString("base64") }] };
-    const body = Buffer.concat([cipher.update(JSON.stringify(old)), cipher.final()]);
-    await writeFile(join(dir, id), Buffer.concat([iv, cipher.getAuthTag(), body]));
-
-    const store = snapshots(dir, secret.toString("hex"));
-    const state = await store.load(id);
-    expect(state).toEqual({ ...saved, nativeFiles: [file] });
-    if (!state) throw new Error("Missing snapshot");
+    const store = snapshots(dir, randomBytes(32).toString("hex"));
     await store.save(id, state);
     expect((await readFile(join(dir, id))).length).toBeLessThan(data.length * 1.05);
     expect(await store.load(id)).toEqual(state);
@@ -626,7 +621,10 @@ it.effect("erases every policy of one account and fences late saves across store
       const fresh = snapshots(dir, key);
       await expect(fresh.load(first)).rejects.toThrow("Deleted");
       expect(await fresh.load(sibling)).toEqual(state);
-      expect((await readdir(dir)).filter((file) => !file.startsWith("."))).toEqual([sibling]);
+      expect((await readdir(dir)).filter((file) => !file.startsWith(".")).sort()).toEqual([
+        sibling,
+        sibling + ".session",
+      ]);
       await fresh.erase();
       await expect(store.save(sibling, state)).rejects.toThrow("Deleted");
     } finally {
@@ -732,7 +730,7 @@ it("saves a large hosted profile in parts and never exposes a half-finished uplo
     const last = container("last");
     await last.load(id);
     await last.save(id, profile(Buffer.from("small")));
-    expect([...objects.keys()]).toEqual(["org/" + id]);
+    expect([...objects.keys()].sort()).toEqual(["org/" + id, "org/" + id + ".session"]);
     await last.load(id);
     await last.save(id, profile(first));
     await eraseSnapshots(bucket, "org", account);
@@ -773,7 +771,11 @@ it.effect("restores the browser cache from hosted storage after the container di
       await first.saveCache(id, files.slice(0, 1));
       await first.saveCache(id, files);
       await first.settled();
-      expect([...objects.keys()].sort()).toEqual(["org/" + id, "org/" + id + ".cache"]);
+      expect([...objects.keys()].sort()).toEqual([
+        "org/" + id,
+        "org/" + id + ".cache",
+        "org/" + id + ".session",
+      ]);
       const stored = Buffer.from(objects.get("org/" + id + ".cache")?.bytes ?? new ArrayBuffer(0));
       expect(stored.includes("compiled")).toBe(false);
       expect(stored.length).toBeLessThan(1000);
@@ -837,7 +839,7 @@ it.effect("fences a hosted upload that finishes after the deletion sweep", () =>
           headers: { "content-length": "28", "x-snapshot-version": "absent" },
         }),
         "org",
-        { scope: account, policy: policyId, cache: false, part: undefined },
+        { scope: account, policy: policyId, sibling: undefined, part: undefined },
       );
     expect((await upload()).status).toBe(410);
     expect((await upload()).status).toBe(410);
@@ -850,7 +852,7 @@ it.effect("fences a hosted upload that finishes after the deletion sweep", () =>
         await snapshotRequest(bucket, new Request("https://storage.invalid/"), "org", {
           scope: digest("fresh"),
           policy: undefined,
-          cache: false,
+          sibling: undefined,
           part: undefined,
         })
       ).status,
@@ -900,6 +902,8 @@ it.effect("waits for a new container once and again only after it restarts", () 
         storage: {
           get: async (key) => stored.get(key),
           put: async (key, value) => void stored.set(key, value),
+          delete: async (key) => stored.delete(key),
+          list: async () => new Map(),
         },
         blockConcurrencyWhile: (run) => run(),
       },
@@ -1011,7 +1015,7 @@ const watchStream = (pictures: () => Buffer, rtc = false) => {
       width: 100,
       height: 80,
       relay: () => undefined,
-      density: async () => ({ width: 100, height: 80 }),
+      density: async () => true,
       still: async () => {
         const size = Buffer.alloc(24);
         size.writeUInt32BE(100, 16);
@@ -1021,6 +1025,7 @@ const watchStream = (pictures: () => Buffer, rtc = false) => {
       blockedOrigin: () => "",
       followOrigin: () => () => undefined,
       input: async () => undefined,
+      release: async () => undefined,
       close: async () => undefined,
     },
     extension: undefined,

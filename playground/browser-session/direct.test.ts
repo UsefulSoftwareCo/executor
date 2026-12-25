@@ -6,7 +6,7 @@ import { AccountId } from "../../packages/apps/src/contracts/schema.ts";
 import { object, string } from "../../packages/apps/src/index.ts";
 import { changedCookies, parseCookie } from "../../packages/browser/src/cookies.ts";
 import { sendPublic } from "../../packages/browser/src/direct.ts";
-import { cookie, scope, site, url } from "./direct-site.ts";
+import { cookie, site, url } from "./direct-site.ts";
 
 it("answers with the saved session, keeps renewed cookies and never starts a browser", async () => {
   const web = await site((_, response) => {
@@ -53,7 +53,7 @@ it("answers with the saved session, keeps renewed cookies and never starts a bro
     await web.call({ url });
     expect(web.seen[1]?.headers.cookie).toBe("session=renewed");
     expect(web.seen[1]?.headers.origin).toBeUndefined();
-    expect((await web.store.load(web.key))?.cookies).toHaveLength(4);
+    expect((await web.store.load(web.key))?.cookies).toHaveLength(3);
   } finally {
     await web.close();
   }
@@ -138,7 +138,6 @@ it("sends no session to a declared host of another site", async () => {
     const grant = { ...web.grant, origins: [...web.grant.origins, "https://mail.example.net"] };
     const other = { ...grant, hosts: ["https://mail.example.net"] };
     await web.pool.request(other, {
-      ...scope,
       request: { ...request, url: "https://mail.example.net/" },
     });
     expect(web.seen[0]?.host).toBe("mail.example.net");
@@ -146,7 +145,7 @@ it("sends no session to a declared host of another site", async () => {
     expect((await web.store.load(web.key))?.cookies.map(({ name }) => name)).not.toContain(
       "tracked",
     );
-    await web.pool.request(other, { ...scope, request: { ...request, url } });
+    await web.pool.request(other, { request: { ...request, url } });
     expect(web.seen[1]?.headers.cookie).toBe("session=first");
   } finally {
     await web.close();

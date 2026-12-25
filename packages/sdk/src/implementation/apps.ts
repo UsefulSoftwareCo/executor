@@ -24,7 +24,7 @@ import {
   VersionSummary,
   SourceFiles,
 } from "../contracts/version.ts";
-import type { Executor } from "../contracts/executor.ts";
+import type { Executor, ExecutorOptions } from "../contracts/executor.ts";
 import {
   RuntimeBuildFailed,
   RuntimeAppsDependencyMissing,
@@ -186,6 +186,7 @@ export const makeApps = (
   registry: Registry,
   blobs: BlobStorage,
   markdown: MarkdownReader,
+  refusedBrowserHost: NonNullable<ExecutorOptions["refusedBrowserHost"]>,
   lifecycle?: ResourceLifecycle,
 ) => {
   const authoring = makeAppAuthoring(db, sources, repositories, blobs, crypto, lifecycle);
@@ -270,6 +271,13 @@ export const makeApps = (
       )
         return yield* invalidSource(
           "Declare each managed site with provider.many() under app.accounts.",
+        );
+      const refused = yield* refusedBrowserHost(
+        declared.flatMap(([, , { definition }]) => definition.browser?.hosts ?? []),
+      );
+      if (refused !== undefined)
+        return yield* invalidSource(
+          `The managed browser refuses the site host ${refused}. Use a public host, such as https://*.example.com for one label of your own domain.`,
         );
       const repeated = declared.find(
         ([slot], index) => declared.findIndex(([other]) => other === slot) !== index,

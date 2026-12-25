@@ -1,4 +1,4 @@
-import type { Page, Request } from "playwright";
+import type { Page, Request } from "playwright-core";
 import { bounded } from "./live-profiles.ts";
 import { allowsDestination } from "./policy.ts";
 import { parseUrl } from "./url.ts";
@@ -19,6 +19,9 @@ const routineHeaders =
 const credentialName =
   /token|secret|passw|csrf|xsrf|api[_-]?key|authorization|session[_-]?id|signature|credential|jwt|bearer/iu;
 const cursorName = /page|cursor|next|sync|continu/iu;
+const formText = /^(?![^&=]*=+$)[\w.%[\]-]+=[^&\s]*(?:&[\w.%[\]-]+=[^&\s]*)*$/u;
+const nameBefore =
+  /(?<![\w$-])([a-z_$][\w$-]{0,39})(?:\\{0,3}["'`]\s?[:=]\s?(?:\\{0,3}["'`])?|\s?:\s?\\{0,3}["'`]|\s?=\s?(?:\\{0,3}["'`])?)(?:Bearer\s)?$/iu;
 const credentialValue = /^(?:xox[a-z]-|eyJ[\w-]+\.|gh[a-z]_|sk[-_]|Bearer\s)/u;
 
 export const stepActions = new Set(["click", "fill", "press", "scroll", "wait", "hover", "select"]);
@@ -87,6 +90,8 @@ const sentBody = async (request: Request) => {
         ),
       };
   }
+  if (formText.test(text))
+    return { kind: "form", value: Object.fromEntries(new URLSearchParams(text)) };
   return { kind: "text", value: text };
 };
 
@@ -163,11 +168,16 @@ const pageStorage = () => {
   return { localStorage: read(window.localStorage), sessionStorage: read(window.sessionStorage) };
 };
 
-const locate = (value: string, text: string) => {
+const searchable = (text: string) => {
   const json = parseJson(text);
-  for (const [path, , leaf] of leaves(json)) if (leaf === value) return path || "the value itself";
+  return { text, json, fields: [...leaves(json)] };
+};
+const locate = (value: string, { text, fields }: ReturnType<typeof searchable>) => {
+  const field = fields.find(([, , leaf]) => leaf === value);
+  if (field) return field[0] || "the value itself";
   const at = text.indexOf(value);
-  return at < 0 ? undefined : `after ${JSON.stringify(text.slice(Math.max(0, at - 60), at))}`;
+  if (at < 0) return undefined;
+  return nameBefore.exec(text.slice(Math.max(0, at - 80), at))?.[1] ?? "in its text";
 };
 
 export const record = (page: Page, origins: readonly string[]) => {
@@ -256,9 +266,12 @@ export const record = (page: Page, origins: readonly string[]) => {
       }
       const details = [...unique.values()];
       const scriptTexts = await Promise.all(
-        [...scripts].map(async ([url, text]) => [url, await text] as const),
+        [...scripts].map(async ([url, text]) => [url, searchable(await text)] as const),
       );
-      const stored = await bounded(page.evaluate(pageStorage), 2000).catch(() => undefined);
+      const areas = await bounded(page.evaluate(pageStorage), 2000).catch(() => undefined);
+      const stored = Object.entries(areas ?? {}).flatMap(([area, items]) =>
+        items.map(([key, text]) => [`${area} key ${key}`, searchable(text)] as const),
+      );
 
       const labels = new Map<string, string>();
       const hide = (value: string) => {
@@ -280,10 +293,9 @@ export const record = (page: Page, origins: readonly string[]) => {
             hide(bare(value));
             sentCredentials.add(bare(value));
           }
-      const bodies = details.map(({ text }) => parseJson(text));
-      for (const body of bodies)
-        for (const [, name, value] of leaves(body))
-          if (isCredential(name, value)) hide(bare(value));
+      const bodies = details.map((detail) => [detail, searchable(detail.text)] as const);
+      for (const [, { fields }] of bodies)
+        for (const [, name, value] of fields) if (isCredential(name, value)) hide(bare(value));
       for (const value of jar.keys()) if (value.length >= 12) hide(value);
       const secrets = [...labels].sort(([a], [b]) => b.length - a.length);
       const mask = (text: string) =>
@@ -298,7 +310,9 @@ export const record = (page: Page, origins: readonly string[]) => {
           : Array.isArray(value)
             ? value.map(masked)
             : isObject(value)
-              ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, masked(item)]))
+              ? Object.fromEntries(
+                  Object.entries(value).map(([key, item]) => [mask(key), masked(item)]),
+                )
               : value;
       const show = (value: unknown) => sample(masked(value));
       const address = (url: URL) => mask(url.origin + url.pathname);
@@ -307,27 +321,25 @@ export const record = (page: Page, origins: readonly string[]) => {
         const sources: string[] = [];
         const cookie = jar.get(value);
         if (cookie) sources.push(`cookie ${cookie}`);
-        for (const [area, items] of Object.entries(stored ?? {}))
-          for (const [key, text] of items) {
-            const found = locate(value, text);
-            if (found) sources.push(mask(`${area} key ${key}: ${found}`));
-          }
-        for (const { method, url, text } of details) {
-          const found = text && locate(value, text);
+        for (const [key, source] of stored) {
+          const found = locate(value, source);
+          if (found) sources.push(mask(`${key}: ${found}`));
+        }
+        for (const [{ method, url }, source] of bodies) {
+          const found = locate(value, source);
           if (found)
             sources.push(mask(`response of ${method} ${url.origin + url.pathname}: ${found}`));
         }
-        for (const [url, text] of scriptTexts) {
-          const found = text && locate(value, text);
+        for (const [url, source] of scriptTexts) {
+          const found = locate(value, source);
           if (found) sources.push(mask(`script ${url}: ${found}`));
         }
         return { name: labels.get(value) ?? "", sources: sources.slice(0, 6) };
       });
 
       let budget = outputBytes;
-      const requests = details.slice(0, maxEntries).map((detail, index) => {
+      const requests = bodies.slice(0, maxEntries).map(([detail, { json }]) => {
         const { method, url, query, headers, sent, status, type, text, count, cookies } = detail;
-        const json = bodies[index];
         const response =
           json === undefined
             ? text

@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/webhooks.ts b/packages/sdk/src/implementation/webhooks.ts
+--- a/packages/sdk/src/implementation/webhooks.ts
++++ b/packages/sdk/src/implementation/webhooks.ts
+@@ -1016,7 +1016,7 @@
+               b("leaseUntil", "<=", time),
+             ),
+           orderBy: ["leaseUntil", "asc"],
+-          limit: 64,
++          limit: 8,
+         }),
+       );
+       yield* Effect.forEach(

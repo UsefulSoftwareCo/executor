@@ -122,7 +122,7 @@ function ConnectionForm({
     <>
       <header className="account-connect-heading mb-7 [&_>_.provider-icon]:mb-4.5">
         <ProviderIcon
-          name={connection.provider.definition.name}
+          name={provider}
           url={providerDisplayUrl(connection.provider.definition)}
           large
         />

@@ -19,8 +19,6 @@ export const queueBrowserErasure = (
       tx.create("browserErasures", {
         id: account.id,
         owner: account.owner,
-        site: null,
-        apps: [],
         retryAt: new Date(0),
       }),
     );
@@ -34,15 +32,18 @@ export const queueOrganizationErasure = (tx: Query, owner: OwnerId) =>
       tx.create("browserErasures", {
         id: owner,
         owner,
-        site: null,
-        apps: [],
         retryAt: new Date(0),
       }),
     );
   });
 
 export const browserErasures = (db: Query, browser: ManagedBrowser | undefined) => {
-  if (browser === undefined) return { attempt: () => Effect.void, retry: Effect.void };
+  if (browser === undefined)
+    return {
+      attempt: () => Effect.void,
+      retry: Effect.void,
+      nextRetry: Effect.succeed(null),
+    };
   const attempt = (id: string) =>
     Effect.gen(function* () {
       const row = yield* query(() =>
@@ -77,5 +78,12 @@ export const browserErasures = (db: Query, browser: ManagedBrowser | undefined) 
     );
     yield* Effect.forEach(due, (row) => attempt(row.id), { concurrency: 4, discard: true });
   }).pipe(Effect.catch(() => Effect.logWarning("Browser cleanup unavailable")));
-  return { attempt, retry };
+  const nextRetry = query(() =>
+    db.findMany("browserErasures", {
+      select: ["retryAt"],
+      orderBy: ["retryAt", "asc"],
+      limit: 1,
+    }),
+  ).pipe(Effect.map((rows) => rows[0]?.retryAt ?? null));
+  return { attempt, retry, nextRetry };
 };

@@ -643,7 +643,7 @@ export const makeWebhooks = (
               Result.isSuccess(result) && renewable
                 ? completed + 5 * 60000
                 : renew && Result.isFailure(result)
-                  ? completed + 60000
+                  ? completed + (row.failure === null ? 60000 : 5 * 60000)
                   : 0;
             yield* transaction(db, () =>
               Effect.gen(function* () {
@@ -996,34 +996,41 @@ export const makeWebhooks = (
   };
   return {
     webhooks,
-    renewWatchers: (limit: number) =>
-      Effect.gen(function* () {
-        const time = new Date(yield* Clock.currentTimeMillis);
-        const due = yield* query(() =>
-          db.findMany("webhooks", {
-            select: ["id", "app"],
-            where: (b) =>
-              b.and(
-                b("status", "=", "active"),
-                b("leaseUntil", ">", new Date(0)),
-                b("leaseUntil", "<=", time),
-              ),
-            orderBy: ["leaseUntil", "asc"],
-            limit,
-          }),
-        );
-        yield* Effect.forEach(
-          due,
-          (row) =>
-            reconcile(
-              { app: AppId.make(row.app), subscription: WebhookId.make(row.id) },
-              false,
-              undefined,
-              true,
-            ).pipe(Effect.catch(() => Effect.logWarning("Browser watcher renewal failed"))),
-          { concurrency: 4, discard: true },
-        );
+    nextRenewal: query(() =>
+      db.findMany("webhooks", {
+        select: ["leaseUntil"],
+        where: (b) => b.and(b("status", "=", "active"), b("leaseUntil", ">", new Date(0))),
+        orderBy: ["leaseUntil", "asc"],
+        limit: 1,
       }),
+    ).pipe(Effect.map((rows) => rows[0]?.leaseUntil ?? null)),
+    renewWatchers: Effect.gen(function* () {
+      const time = new Date(yield* Clock.currentTimeMillis);
+      const due = yield* query(() =>
+        db.findMany("webhooks", {
+          select: ["id", "app"],
+          where: (b) =>
+            b.and(
+              b("status", "=", "active"),
+              b("leaseUntil", ">", new Date(0)),
+              b("leaseUntil", "<=", time),
+            ),
+          orderBy: ["leaseUntil", "asc"],
+          limit: 64,
+        }),
+      );
+      yield* Effect.forEach(
+        due,
+        (row) =>
+          reconcile(
+            { app: AppId.make(row.app), subscription: WebhookId.make(row.id) },
+            false,
+            undefined,
+            true,
+          ).pipe(Effect.catch(() => Effect.logWarning("Browser watcher renewal failed"))),
+        { concurrency: 8, discard: true },
+      );
+    }),
     managedUnlessStopped: (source: { readonly app: AppId; readonly account: AccountId }) =>
       query(() =>
         db.findMany("webhooks", {

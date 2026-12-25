@@ -41,6 +41,16 @@ give the same result.
    no small violating input, list it with the reason in `policy/src/checks.ts`.
 3. Run `bun run tests` and commit what it regenerates.
 
+## Browser tests that need Executor Browse
+
+The gate runs the browser tests that need no browser. It runs commands with loopback only, and
+building the browser image needs the network, so the others are not a gate step. Run them with
+Docker on linux/amd64 after changing `packages/browser` or those tests:
+
+```sh
+node ci/scripts/browser-container-tests.ts
+```
+
 ## Deploys, and what is not there
 
 `.github/workflows/cloud-deploy.yml` deploys Cloud with `bun run ci cloud`: on pushes to `main`

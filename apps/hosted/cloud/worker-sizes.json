@@ -65,8 +65,8 @@
     "why": "About 47.4 KB from changes merged since the last record, then 3.6 KB for reading every app's tools together in tools/list, which sends up to twenty times fewer statements to Postgres"
   },
   "mcp-server-apps": {
-    "bytes": 2783767,
-    "staticBytes": 2645691,
-    "why": "About 49.8 KB from changes merged since the last record, then 3.6 KB for reading every app's tools together in tools/list, which sends up to twenty times fewer statements to Postgres"
+    "bytes": 2833911,
+    "staticBytes": 2693236,
+    "why": "Mostly changes already on v2 since the last record, then a few KB for renewing browser Watchers and cleaning up deleted browser profiles without holding up other host work"
   }
 }

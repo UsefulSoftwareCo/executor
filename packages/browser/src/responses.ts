@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Schema } from "effect";
-import type { Page, Request, Response } from "playwright";
+import type { Page, Request, Response } from "playwright-core";
 import { bounded, DeadlineExceeded } from "./live-profiles.ts";
 import { allowsOrigin, wildcardOrigin } from "./policy.ts";
 import { parseUrl } from "./url.ts";
@@ -128,8 +128,9 @@ export const responseWaits = (
   };
   return {
     start(input: unknown) {
-      if (waits.size >= maxWaits) throw new Error("Too many response waits");
       const match = decodeMatch(input, pageOrigin);
+      const [oldest] = waits.keys();
+      if (oldest !== undefined && waits.size >= maxWaits) this.stop(oldest);
       if (!waits.size) {
         page.on("request", onRequest);
         page.on("response", onResponse);
@@ -142,15 +143,15 @@ export const responseWaits = (
       waits.set(id, { match, requests: new WeakSet(), found: promise, resolve });
       return id;
     },
-    async read(id: unknown, ms: number) {
+    async read(id: unknown, ms: number, last = false) {
       const wait = typeof id === "string" ? waits.get(id) : undefined;
       if (!wait || typeof id !== "string") throw new Error("Unknown response wait");
       const response = await bounded(wait.found, ms).catch((error) => {
         if (error instanceof DeadlineExceeded) return undefined;
         throw error;
       });
+      if (response || last) this.stop(id);
       if (!response) return { pending: true };
-      this.stop(id);
       const body = await response.body();
       if (body.length > responseBytes) throw new Error("Response exceeds limit");
       const json: unknown = body.length ? JSON.parse(body.toString("utf8")) : null;

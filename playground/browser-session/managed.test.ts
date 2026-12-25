@@ -39,6 +39,11 @@ const serve = (
     () => pool.close(),
   );
 
+const granted = (...site: Parameters<typeof declaredGrant>): Grant => ({
+  ...declaredGrant(...site),
+  account: "acc_test",
+});
+
 it("uses a single web allowlist without granting tools third-party page access", () => {
   const tenant = {
     organization: "local",
@@ -164,7 +169,7 @@ it("saves the local viewer profile but not its public network access", async () 
     organization: "local",
     snapshotKey: randomBytes(32).toString("hex"),
   };
-  const grant = declaredGrant(tenant, "app_signin", "https://example.com/");
+  const grant = granted(tenant, "app_signin", "https://example.com/");
   const options = {
     organization: tenant.organization,
     executablePath,
@@ -180,8 +185,7 @@ it("saves the local viewer profile but not its public network access", async () 
     snapshots(join(profileRoot, "state"), tenant.snapshotKey),
     options,
   );
-  const scope = { identity: "managed", target: "headless" };
-  const open = (url: string) => pool.invoke(grant, "browser_open_tab", { ...scope, url });
+  const open = (url: string) => pool.invoke(grant, "browser_open_tab", { url });
   try {
     const size = { width: 970, height: 632 };
     const screen = { width: 1728, height: 1117 };
@@ -238,7 +242,7 @@ it("saves the local viewer profile but not its public network access", async () 
         ),
       ),
     ).toBe(false);
-    await pool.invoke(grant, "browser_close_tab", { ...scope, tabId: tab.tabId });
+    await pool.invoke(grant, "browser_close_tab", { tabId: tab.tabId });
   } finally {
     await pool.close();
     await rm(profileRoot, { recursive: true, force: true });
@@ -442,7 +446,7 @@ it("shows a sign-in popup in the viewer and returns to the page behind it", asyn
   if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN to the signed Browse executable");
   const profileRoot = await mkdtemp(join(tmpdir(), "executor-popup-"));
   const tenant = { organization: "local", snapshotKey: randomBytes(32).toString("hex") };
-  const grant = declaredGrant(tenant, "app_popup", "https://example.com/");
+  const grant = granted(tenant, "app_popup", "https://example.com/");
   const options = {
     organization: tenant.organization,
     executablePath,
@@ -570,7 +574,7 @@ const run = async () => {
   const token = randomBytes(32).toString("base64url");
   const grant = {
     app: "app_first",
-    identity: "user",
+    account: "acc_user",
     url: "https://example.com/",
     origins: ["https://example.com"],
     expiresAt: Number.MAX_SAFE_INTEGER,
@@ -591,7 +595,7 @@ const run = async () => {
   let pool = start();
   const server = serve(secret, tenant, pool);
   const invoke = (name: string, args: Record<string, unknown>, scope: Grant = grant) =>
-    pool.invoke(scope, "browser_" + name, { identity: "managed", target: "headless", ...args });
+    pool.invoke(scope, "browser_" + name, args);
   const open = async (scope: Grant = grant) =>
     (await invoke("open_tab", { url: "https://example.com/" }, scope)).tabId;
   const read = async (tabId: string, scope: Grant = grant) => {
@@ -713,15 +717,18 @@ const run = async () => {
     expect(await markerOn(second)).toMatchObject({ value: null });
     expect(await read(second, other)).toEqual(["", null]);
     await pool.close();
-    const id = digest(
-      JSON.stringify([
-        tenant.organization,
-        grant.app,
-        grant.identity,
-        grant.origins,
-        "https://example.com",
-      ]),
-    );
+    const id =
+      digest(grant.account) +
+      "." +
+      digest(
+        JSON.stringify([
+          tenant.organization,
+          grant.app,
+          "profile:" + grant.account,
+          grant.origins,
+          "https://example.com",
+        ]),
+      );
     expect(await readdir(root)).toContain(id);
     const encrypted = await readFile(join(root, id));
     expect(encrypted.includes(marker)).toBe(false);
@@ -817,7 +824,7 @@ const exercisePrimitives = async () => {
   const grant = {
     app: "app_tools",
     url: origin + "/",
-    identity: "profile",
+    account: "acc_tools",
     origins: [origin] as const,
     expiresAt: Number.MAX_SAFE_INTEGER,
   };
@@ -904,16 +911,13 @@ const exercisePrimitives = async () => {
     snapshots(join(profileRoot, "state"), randomBytes(32).toString("hex")),
     options,
   );
-  const scope = { identity: "managed", target: "headless" };
   try {
     const { tabId } = await pool.invoke(grant, "browser_open_tab", {
-      ...scope,
       url: origin + "/",
       observeNetwork: true,
     });
     const act = async (action: string, args: Record<string, unknown> = {}) => {
       const response = await pool.invoke(grant, "browser_action", {
-        ...scope,
         tabId,
         action,
         ...args,
@@ -931,7 +935,6 @@ const exercisePrimitives = async () => {
     }
     expect(
       await pool.invoke(grant, "browser_eval", {
-        ...scope,
         tabId,
         expression:
           'Array.from(document.querySelectorAll("#pwd,#code-label input,#payment"), input => input.value)',
@@ -1002,27 +1005,24 @@ const exercisePrimitives = async () => {
     await expect(act("fetch", { path: "/redirect" })).rejects.toThrow();
     await expect(act("goto", { url: "https://other.example/" })).rejects.toThrow();
     expect(await act("goto", { url: origin + "/next" })).toBe(true);
-    await pool.invoke(grant, "browser_close_tab", { ...scope, tabId });
-    const second = await pool.invoke(grant, "browser_open_tab", { ...scope, url: origin + "/" });
+    await pool.invoke(grant, "browser_close_tab", { tabId });
+    const second = await pool.invoke(grant, "browser_open_tab", { url: origin + "/" });
     await expect(
-      pool.invoke(grant, "browser_action", { ...scope, tabId: second.tabId, action: "network" }),
+      pool.invoke(grant, "browser_action", { tabId: second.tabId, action: "network" }),
     ).rejects.toThrow();
     if (!closePage) throw new Error("Missing test page");
     await closePage();
     const replacement = await pool.invoke(grant, "browser_open_tab", {
-      ...scope,
       url: origin + "/",
     });
     expect(replacement.tabId).not.toBe(second.tabId);
-    await pool.invoke(grant, "browser_close_tab", { ...scope, tabId: replacement.tabId });
+    await pool.invoke(grant, "browser_close_tab", { tabId: replacement.tabId });
     const observed = await pool.invoke(grant, "browser_open_tab", {
-      ...scope,
       url: grant.url,
       observeNetwork: true,
     });
     const action = async (action: string, extra: Record<string, unknown> = {}) => {
       const result = await pool.invoke(grant, "browser_action", {
-        ...scope,
         tabId: observed.tabId,
         action,
         ...extra,
@@ -1056,11 +1056,10 @@ const exercisePrimitives = async () => {
       status: 200,
       json: { items: [{ title: "Orange" }] },
     });
-    await pool.invoke(grant, "browser_close_tab", { ...scope, tabId: observed.tabId });
+    await pool.invoke(grant, "browser_close_tab", { tabId: observed.tabId });
     const live = { ...grant, app: "app_live", url: origin + "/" };
-    const first = await pool.invoke(live, "browser_open_tab", { ...scope, url: live.url });
+    const first = await pool.invoke(live, "browser_open_tab", { url: live.url });
     await pool.invoke(live, "browser_eval", {
-      ...scope,
       tabId: first.tabId,
       expression: `(async () => {
         const key = await crypto.subtle.generateKey({name:"AES-GCM",length:256},false,["encrypt"]);
@@ -1080,10 +1079,9 @@ const exercisePrimitives = async () => {
         return true;
       })()`,
     });
-    await pool.invoke(live, "browser_close_tab", { ...scope, tabId: first.tabId });
-    const reopened = await pool.invoke(live, "browser_open_tab", { ...scope, url: live.url });
+    await pool.invoke(live, "browser_close_tab", { tabId: first.tabId });
+    const reopened = await pool.invoke(live, "browser_open_tab", { url: live.url });
     const result = await pool.invoke(live, "browser_eval", {
-      ...scope,
       tabId: reopened.tabId,
       expression: `(async () => {
         const value=await new Promise((resolve,reject)=>{
@@ -1100,7 +1098,7 @@ const exercisePrimitives = async () => {
       })()`,
     });
     expect(result).toMatchObject({ value: [true, false, "preserved", "saved", true] });
-    await pool.invoke(live, "browser_close_tab", { ...scope, tabId: reopened.tabId });
+    await pool.invoke(live, "browser_close_tab", { tabId: reopened.tabId });
   } finally {
     await pool.close();
     await rm(profileRoot, { recursive: true, force: true });
@@ -1120,7 +1118,7 @@ const exerciseToolCalls = async () => {
   const grant = {
     app: "app_calls",
     url: origin + "/",
-    identity: "profile",
+    account: "acc_tools",
     origins: [origin, "https://*.fixture.example"] as const,
     expiresAt: Number.MAX_SAFE_INTEGER,
   };
@@ -1164,11 +1162,10 @@ const exerciseToolCalls = async () => {
     snapshots(join(profileRoot, "state"), randomBytes(32).toString("hex")),
     options,
   );
-  const scope = { identity: "managed", target: "headless" };
   const open = (signal?: AbortSignal) =>
-    pool.invoke(grant, "browser_open_tab", { ...scope, url: grant.url }, signal);
+    pool.invoke(grant, "browser_open_tab", { url: grant.url }, signal);
   const run = async (name: string, tabId: string, args: Record<string, unknown>) => {
-    const reply = await pool.invoke(grant, "browser_" + name, { ...scope, tabId, ...args });
+    const reply = await pool.invoke(grant, "browser_" + name, { tabId, ...args });
     return "value" in reply ? reply.value : reply;
   };
   const evaluate = (tabId: string, expression: string) => run("eval", tabId, { expression });
@@ -1543,7 +1540,7 @@ const exerciseOrganizations = async () => {
         method: "tools/call",
         params: {
           name: "browser_" + name,
-          arguments: { identity: "managed", target: "headless", ...args },
+          arguments: args,
         },
       }),
     });
@@ -1821,7 +1818,7 @@ const exerciseWatchers = async () => {
     snapshotKey: randomBytes(32).toString("hex"),
   };
   const site = "https://fixture.example/";
-  const grant = declaredGrant(tenant, "app_watch", site + " watchers");
+  const grant = granted(tenant, "app_watch", site + " watchers");
   const runtime = createRuntime(options);
   let trigger: (() => Promise<void>) | undefined;
   const pool = sessions(
@@ -1861,7 +1858,6 @@ const exerciseWatchers = async () => {
     snapshots(join(profileRoot, "state"), tenant.snapshotKey),
     options,
   );
-  const scope = { identity: "managed", target: "headless" };
   const sources = {
     notifications: true,
     selector: "#inbox",
@@ -1871,20 +1867,18 @@ const exerciseWatchers = async () => {
   try {
     const hook = { subscription: "whk_test", key: randomBytes(32).toString("hex") };
     await expect(
-      pool.invoke(declaredGrant(tenant, "app_watch", site), "browser_subscribe", {
-        ...scope,
+      pool.invoke(granted(tenant, "app_watch", site), "browser_subscribe", {
         sources,
         hook,
       }),
     ).rejects.toThrow();
     await expect(
       pool.invoke(grant, "browser_subscribe", {
-        ...scope,
         sources: { responsePath: "//other.example/api" },
         hook,
       }),
     ).rejects.toThrow();
-    const subscribe = () => pool.invoke(grant, "browser_subscribe", { ...scope, sources, hook });
+    const subscribe = () => pool.invoke(grant, "browser_subscribe", { sources, hook });
     const receive = async () => {
       const [request, response] = (await callbacks.next()).value as [
         IncomingMessage,
@@ -1899,7 +1893,7 @@ const exerciseWatchers = async () => {
           .update(hook.subscription + "." + nonce)
           .digest("hex"),
       );
-      const args = { ...scope, subscription: hook.subscription, nonce };
+      const args = { subscription: hook.subscription, nonce };
       const claim = () => pool.invoke(grant, "browser_signals", args);
       const batch = await claim();
       if (!("events" in batch)) throw new Error("Missing batch");
@@ -1918,27 +1912,24 @@ const exerciseWatchers = async () => {
       const sibling = profileGrant(grant, account);
       if (!sibling) throw new Error("Missing profile");
       const { tabId } = await pool.invoke(sibling, "browser_open_tab", {
-        ...scope,
         url: sibling.url,
       });
       const previous = await pool.invoke(sibling, "browser_eval", {
-        ...scope,
         tabId,
         expression: 'localStorage.getItem("account")',
       });
       expect(previous).toMatchObject({ value: expected });
       await pool.invoke(sibling, "browser_eval", {
-        ...scope,
         tabId,
         expression: 'localStorage.setItem("account", "' + account + '")',
       });
-      expect(await pool.invoke(sibling, "browser_close_tab", { ...scope, tabId })).toMatchObject({
+      expect(await pool.invoke(sibling, "browser_close_tab", { tabId })).toMatchObject({
         session: "saved",
       });
     }
     await subscribe();
-    const pause = await pool.invoke(grant, "browser_open_tab", { ...scope, url: grant.url });
-    await pool.invoke(grant, "browser_close_tab", { ...scope, tabId: pause.tabId });
+    const pause = await pool.invoke(grant, "browser_open_tab", { url: grant.url });
+    await pool.invoke(grant, "browser_close_tab", { tabId: pause.tabId });
     const opening = await receive();
     const notify = trigger;
     if (!notify) throw new Error("No watcher page");
@@ -1965,8 +1956,8 @@ const exerciseWatchers = async () => {
     expect(next.batch.gap).toBe(false);
     expect(next.batch.cursor).not.toBe(retry.batch.cursor);
     next.response.writeHead(204).end();
-    const manual = await pool.invoke(grant, "browser_open_tab", { ...scope, url: grant.url });
-    await pool.invoke(grant, "browser_close_tab", { ...scope, tabId: manual.tabId });
+    const manual = await pool.invoke(grant, "browser_open_tab", { url: grant.url });
+    await pool.invoke(grant, "browser_close_tab", { tabId: manual.tabId });
     const resumed = await receive();
     expect(resumed.batch.gap).toBe(true);
     resumed.response.writeHead(204).end();
@@ -1976,7 +1967,7 @@ const exerciseWatchers = async () => {
     const afterViewer = await receive();
     expect(afterViewer.batch.gap).toBe(true);
     afterViewer.response.writeHead(204).end();
-    await pool.invoke(grant, "browser_unsubscribe", { ...scope, subscription: hook.subscription });
+    await pool.invoke(grant, "browser_unsubscribe", { subscription: hook.subscription });
     await expect(pool.invoke(grant, "browser_signals", afterViewer.args)).rejects.toThrow();
   } finally {
     listener.close();

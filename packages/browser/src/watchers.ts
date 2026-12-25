@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Schema } from "effect";
-import type { Page } from "playwright";
+import type { Page } from "playwright-core";
 
 const Sources = Schema.Struct({
   notifications: Schema.optionalKey(Schema.Boolean),

@@ -18,6 +18,7 @@ import {
   AppAccounts,
   AppNotFound,
   accountProblems,
+  providerDisplayName,
   VersionId,
   VersionNotFound,
   invocationEntries,
@@ -465,7 +466,6 @@ export const hostedAppUi = <R = never>(
           const request = yield* HttpServerRequest.HttpServerRequest;
           const browser = viewerSettings?.();
           if (
-            !browser ||
             principal.impersonatedBy ||
             request.headers.authorization ||
             request.headers.origin !== addresses.dashboardOrigin ||
@@ -474,6 +474,8 @@ export const hostedAppUi = <R = never>(
           )
             return yield* new OrganizationForbidden();
           yield* requireAppAccess(params.app, "use");
+          if (!browser)
+            return HttpServerResponse.empty({ status: 404, headers: appPrivateHeaders });
           const executor = yield* Effect.flatten(HostedExecutor);
           const app = yield* executor.apps.get({ owner: access.owner, app: params.app });
           if (!isDeployed(app) || isNewFormat(app))
@@ -767,7 +769,12 @@ export const hostedAppUi = <R = never>(
             accounts: undefined,
             notice: {
               app: current.app.name,
-              problems: [{ provider: requirement.definition.name, reason: "missing" as const }],
+              problems: [
+                {
+                  provider: providerDisplayName(requirement.definition),
+                  reason: "missing" as const,
+                },
+              ],
               fix: fix.href,
             },
           };

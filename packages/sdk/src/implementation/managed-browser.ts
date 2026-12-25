@@ -1,9 +1,8 @@
+import { managedBrowserHost } from "apps/contracts";
 import { parseUrl } from "@executor-js/utils/url";
-import { Result } from "effect";
+import { Config, Effect, Option, Redacted, Result } from "effect";
 import { isLoopbackHostname } from "@executor-js/utils/url-policy";
 
-// RFC 6761: `.invalid` never resolves.
-const managedBrowserHost = "browser.executor.invalid";
 export const managedBrowserSecretHeader = "x-executor-browser-secret";
 
 export interface ManagedBrowser {
@@ -44,6 +43,17 @@ export const managedBrowserSettings = (
     );
   return Result.succeed({ url: endpoint.href, secret });
 };
+
+export const configuredManagedBrowser = (options: { readonly allowLoopbackHttp: boolean }) =>
+  Effect.gen(function* () {
+    const url = yield* Config.String("EXECUTOR_BROWSER_URL").pipe(Config.option);
+    const secret = yield* Config.Redacted("EXECUTOR_BROWSER_SECRET").pipe(Config.option);
+    return managedBrowserSettings(
+      Option.getOrUndefined(url),
+      Option.getOrUndefined(Option.map(secret, Redacted.value)),
+      options,
+    );
+  });
 
 export const forManagedBrowser = (url: URL) => url.hostname === managedBrowserHost;
 

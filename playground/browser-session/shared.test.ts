@@ -49,9 +49,8 @@ const exerciseSharedViewer = async () => {
     () => ({ tenant, pool, hostOrganization: tenant.organization }),
     () => pool.close(),
   );
-  const scope = { identity: "managed", target: "headless" };
   const open = (target: typeof working, url = target.url) =>
-    pool.invoke(target, "browser_open_tab", { ...scope, url });
+    pool.invoke(target, "browser_open_tab", { url });
   const page = async (index: number) => pages.mock.results[index]!.value;
   const reaches = async (index: number, url: string) =>
     (await page(index)).evaluate(

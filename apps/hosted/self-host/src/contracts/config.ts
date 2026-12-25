@@ -1,6 +1,6 @@
 import { AppUiBaseUrl } from "@executor-js/hosted-server/app-ui/contracts";
-import { managedBrowserSettings } from "@executor-js/sdk/workerd";
-import { Config, Effect, Option, Redacted, Result, Schema } from "effect";
+import { configuredManagedBrowser } from "@executor-js/sdk/workerd";
+import { Config, Effect, Option, Result, Schema } from "effect";
 
 export const dataDirectory = Config.NonEmptyString("EXECUTOR_DATA_DIR").pipe(
   Config.withDefault(".local/hosted"),
@@ -55,13 +55,7 @@ export const mcpClientLimits = Effect.gen(function* () {
 });
 
 export const selfHostBrowser = Effect.gen(function* () {
-  const url = yield* Config.String("EXECUTOR_BROWSER_URL").pipe(Config.option);
-  const secret = yield* Config.Redacted("EXECUTOR_BROWSER_SECRET").pipe(Config.option);
-  const result = managedBrowserSettings(
-    Option.getOrUndefined(url),
-    Option.getOrUndefined(Option.map(secret, Redacted.value)),
-    { allowLoopbackHttp: true },
-  );
+  const result = yield* configuredManagedBrowser({ allowLoopbackHttp: true });
   if (Result.isFailure(result))
     return yield* new SelfHostSettingInvalid({ message: result.failure });
   return result.success;

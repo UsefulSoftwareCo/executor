@@ -2,13 +2,14 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import type { BrowserContext } from "playwright";
+import type { BrowserContext } from "playwright-core";
 import { packFiles, SnapshotError, unpackFiles, type StoredFiles } from "./packed-files.ts";
 
 export type State = Awaited<ReturnType<BrowserContext["storageState"]>> & {
   browserMajor?: number;
   nativeFiles: StoredFiles;
 };
+export type Session = Omit<State, "nativeFiles">;
 
 // external: Chromium must close its LevelDB files before copying site storage. Playwright JSON loses native IndexedDB values.
 const siteStorage = {
@@ -81,26 +82,17 @@ export const restoreCache = (profile: string, files: StoredFiles) =>
 export const captureCache = (profile: string) => collectFiles(profile, httpCache);
 
 const stateFile = "state.json";
-const encodeState = ({ nativeFiles, ...state }: State) =>
-  packFiles(
-    [{ path: stateFile, data: Buffer.from(JSON.stringify(state)) }, ...nativeFiles],
-    unpackedLimit,
-  );
-const decodeState = async (bytes: Buffer): Promise<State> => {
-  // external: Snapshots saved before packed files are JSON with base64 file contents.
-  if (bytes[0] === 0x7b) {
-    const { nativeFiles, ...state } = JSON.parse(bytes.toString("utf8"));
-    return {
-      ...state,
-      nativeFiles: (nativeFiles ?? []).map(({ path, data }: { path: string; data: string }) => ({
-        path,
-        data: Buffer.from(data, "base64"),
-      })),
-    };
-  }
+const encodeSession = (session: Session) => Buffer.from(JSON.stringify(session));
+const decodeSession = (bytes: Buffer): Session => JSON.parse(bytes.toString("utf8"));
+const decodeState = async (bytes: Buffer) => {
   const [state, ...nativeFiles] = await unpackFiles(bytes, unpackedLimit);
   if (state?.path !== stateFile) throw new Error("Invalid browser snapshot");
-  return { ...JSON.parse(state.data.toString("utf8")), nativeFiles };
+  return { session: decodeSession(state.data), nativeFiles };
+};
+const sessionName = (id: string) => id + ".session";
+const settle = async <A>(work: Promise<A>[]) => {
+  await Promise.allSettled(work);
+  return Promise.all(work);
 };
 export const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 
@@ -194,6 +186,10 @@ export const snapshots = (
     if (body && response.status === 412) {
       const existing = await request(id);
       if (existing?.equals(body)) return existing;
+      if (existing) {
+        versions.delete(id);
+        await rm(pending(id), { force: true });
+      }
       throw new Conflict("Browser snapshot changed");
     }
     if (!body && response.status === 404) {
@@ -260,17 +256,60 @@ export const snapshots = (
     cipher.setAuthTag(bytes.subarray(12, 28));
     return Buffer.concat([cipher.update(bytes.subarray(28)), cipher.final()]);
   };
-  const load = async (id: string): Promise<State | undefined> => {
+  const read = async (id: string) => {
     const record = remote && (await readPending(id));
-    if (record) await flush(id, record, true);
+    if (record)
+      await flush(id, record, true).catch(async (error) => {
+        if (!(error instanceof Conflict) || (await exists(pending(id)))) throw error;
+      });
     const bytes = remote
       ? await request(id)
       : await readFile(join(root, id)).catch((error: NodeJS.ErrnoException) => {
           if (error.code !== "ENOENT") throw error;
           return undefined;
         });
-    return bytes && decodeState(decrypt(id, bytes));
+    return bytes && decrypt(id, bytes);
   };
+  const load = async (id: string): Promise<State | undefined> => {
+    const [pack, saved] = await settle([read(id), read(sessionName(id))]);
+    const state = pack && (await decodeState(pack));
+    const session = saved ? decodeSession(saved) : state?.session;
+    return session && { ...session, nativeFiles: state?.nativeFiles ?? [] };
+  };
+  const write = async (contents: Record<string, Buffer>) => {
+    const items = Object.entries(contents).map(([id, content]) => {
+      const bytes = encrypt(id, content);
+      if (bytes.length > limit)
+        throw new SnapshotError(
+          `Browser snapshot limit exceeded: ${mebibytes(bytes.length)} of ${mebibytes(limit)}`,
+        );
+      return { id, bytes };
+    });
+    await mkdir(root, { recursive: true, mode: 0o700 });
+    if (!remote) {
+      for (const { id, bytes } of items) await replace(join(root, id), id, bytes);
+      return;
+    }
+    await settle(
+      items.map(async ({ id }) => {
+        const previous = await readPending(id);
+        if (previous) await flush(id, previous, true);
+      }),
+    );
+    const records = items.map(({ id, bytes }) => ({
+      id,
+      record: Buffer.concat([Buffer.from((versions.get(id) ?? "absent") + "\n"), bytes]),
+    }));
+    for (const { id, record } of records) await replace(pending(id), id, record);
+    await settle(
+      records.map(async ({ id, record }) => {
+        await flush(id, record);
+        versions.delete(id);
+      }),
+    );
+  };
+  const saveSession = (id: string, session: Session) =>
+    write({ [sessionName(id)]: encodeSession(session) });
   const uploadCache = (id: string, bytes: Buffer) =>
     run(id, async () => {
       const response = await send(id + ".cache", cacheUploadMs, bytes);
@@ -293,7 +332,9 @@ export const snapshots = (
       for (const id of versions.keys()) if (matches(id)) versions.delete(id);
       for (const file of await readdir(root)) {
         if (
-          /^[a-f0-9]{64}(?:\.[a-f0-9]{64})?(?:\.(?:pending|cache|[a-f0-9]{24}))?$/u.test(file) &&
+          /^[a-f0-9]{64}(?:\.[a-f0-9]{64})?(?:\.session)?(?:\.(?:pending|cache|[a-f0-9]{24}))?$/u.test(
+            file,
+          ) &&
           matches(file)
         ) {
           await rm(join(root, file), { force: true });
@@ -302,6 +343,20 @@ export const snapshots = (
     },
     load(id: string) {
       return run(id, () => load(id));
+    },
+    session(id: string) {
+      return run(id, async (): Promise<Session | undefined> => {
+        const saved = await read(sessionName(id));
+        if (saved) return decodeSession(saved);
+        const pack = await read(id);
+        if (!pack) return undefined;
+        const { session } = await decodeState(pack);
+        await saveSession(id, session).catch(() => undefined);
+        return session;
+      });
+    },
+    saveSession(id: string, session: Session) {
+      return run(id, () => saveSession(id, session));
     },
     async loadCache(id: string): Promise<StoredFiles> {
       return run(id, async () => {
@@ -321,7 +376,6 @@ export const snapshots = (
     async saveCache(id: string, files: StoredFiles) {
       if (!files.length) return;
       const bytes = encrypt(id + ".cache", await packFiles(files, httpCache.limit));
-      if (bytes.length > limit) throw new Error("Browser cache exceeded storage limit");
       await run(id, async () => {
         await mkdir(root, { recursive: true, mode: 0o700 });
         await replace(cached(id), id, bytes);
@@ -334,22 +388,12 @@ export const snapshots = (
     async save(id: string, state: State) {
       return run(id, async () => {
         if (state.nativeFiles.length > maxFiles) throw new SnapshotError("Too many storage files");
-        const bytes = encrypt(id, await encodeState(state));
-        if (bytes.length > limit)
-          throw new SnapshotError(
-            `Browser snapshot limit exceeded: ${mebibytes(bytes.length)} of ${mebibytes(limit)}`,
-          );
-        await mkdir(root, { recursive: true, mode: 0o700 });
-        const previous = remote && (await readPending(id));
-        if (previous) await flush(id, previous, true);
-        const record = remote
-          ? Buffer.concat([Buffer.from((versions.get(id) ?? "absent") + "\n"), bytes])
-          : bytes;
-        await replace(remote ? pending(id) : join(root, id), id, record);
-        if (remote) {
-          await flush(id, record);
-          versions.delete(id);
-        }
+        const { nativeFiles, ...session } = state;
+        const data = encodeSession(session);
+        await write({
+          [id]: await packFiles([{ path: stateFile, data }, ...nativeFiles], unpackedLimit),
+          [sessionName(id)]: data,
+        });
       });
     },
   };

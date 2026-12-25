@@ -405,6 +405,16 @@ echo "cc3e61cabda6bbc1e53e54d27ba4d55a9d3be829b6dd1a596f4a7b31b1cc7849  $EXECUTO
 Serve the dashboard over HTTPS so that video in the
 [live view](../../../packages/browser/README.md#live-view) plays smoothly.
 
+The browser shares the server's network. Include `-f browser/compose.yaml` in every later
+Compose command, so that Compose restarts or recreates the two together. Compose does not
+see a server that restarts after a crash or through `docker restart`, and naming the server
+alone with `--force-recreate` leaves the browser behind. The dashboard then cannot reach
+the browser. Recreate it:
+
+```sh
+docker compose -f compose.yaml -f browser/compose.yaml up -d --force-recreate browser
+```
+
 The browser listens only on loopback in the server's network namespace. Keep
 private app fetch disabled. Apply host egress controls to protect private
 networks. The browser service supports 32 active organizations with up to eight active

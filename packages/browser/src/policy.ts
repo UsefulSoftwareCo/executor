@@ -2,6 +2,9 @@ import { parseUrl } from "./url.ts";
 import { Schema } from "effect";
 import { getDomain } from "tldts";
 
+export const viewerActions = ["open", "input", "stream", "signal", "close"];
+export const relaySecretHeader = "x-executor-browser-secret";
+
 const Id = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{1,128}$/u));
 const Hex = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/u));
 const Origin = Schema.String.check(
@@ -20,7 +23,8 @@ const Origin = Schema.String.check(
     );
   }),
 );
-const wildcardPattern = /^https:\/\/\*\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/u;
+const wildcardPattern =
+  /^https:\/\/\*\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$/u;
 const validWildcard = (value: string) =>
   value.length <= 261 && wildcardPattern.test(value) && !value.endsWith(".localhost");
 
@@ -77,16 +81,18 @@ export const allowed = (value: string, origins: OriginPolicy) => {
   return !!url && !url.username && !url.password && allowsDestination(origins, url.origin);
 };
 
-export interface Grant {
+export interface SiteGrant {
   readonly app: string;
-  readonly identity: string;
   readonly url: string;
   readonly origins: readonly string[];
   readonly hosts?: readonly string[];
   readonly watchers?: boolean;
   readonly expiresAt: number;
 }
-export const toolOrigins = (grant: Grant) => [new URL(grant.url).origin];
+export interface Grant extends SiteGrant {
+  readonly account: string;
+}
+export const toolOrigins = (grant: SiteGrant) => [new URL(grant.url).origin];
 
 export const Tenant = Schema.Struct({
   organization: Id,
@@ -101,10 +107,10 @@ export type Tenant = typeof Tenant.Type;
 export const decodeTenant = Schema.decodeUnknownSync(Schema.fromJsonString(Tenant));
 
 const accountId = (value: string) => /^acc_[a-zA-Z0-9_-]{1,120}$/u.test(value);
-export const profileGrant = (grant: Grant, account: string | undefined): Grant | undefined =>
-  account && accountId(account) ? { ...grant, identity: "profile:" + account } : undefined;
+export const profileGrant = (grant: SiteGrant, account: string | undefined): Grant | undefined =>
+  account && accountId(account) ? { ...grant, account } : undefined;
 
-export const declaredGrant = (tenant: Tenant, app: string, site: string): Grant => {
+export const declaredGrant = (tenant: Tenant, app: string, site: string): SiteGrant => {
   if (!/^app_[a-zA-Z0-9_-]{1,124}$/u.test(app) || !/^[ -~]{1,2048}$/u.test(site))
     throw new Error("Site unavailable");
   const [url, ...extra] = site.split(" ");
@@ -129,7 +135,6 @@ export const declaredGrant = (tenant: Tenant, app: string, site: string): Grant 
     throw new Error("Invalid site");
   return {
     app,
-    identity: "shared",
     url,
     origins: [start.origin, ...origins],
     ...(hosts.length ? { hosts } : {}),
@@ -142,7 +147,7 @@ export const profileDescriptor = (organization: string, grant: Grant) =>
   JSON.stringify([
     organization,
     grant.app,
-    grant.identity,
+    "profile:" + grant.account,
     grant.origins.filter((origin) => !grant.hosts?.includes(origin)).sort(),
     ...(grant.watchers ? ["watchers"] : []),
     new URL(grant.url).origin,

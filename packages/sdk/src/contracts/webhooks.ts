@@ -274,6 +274,8 @@ export interface WebhookSourceDispatcher {
    * another pass now instead of at its next wake.
    */
   readonly tick: (limit: number) => Effect.Effect<boolean, StorageError>;
+  /** The earliest browser work due, a Watcher renewal or an erasure retry; null when there is none. */
+  readonly nextWake: Effect.Effect<Date | null, StorageError>;
 }
 
 /** Host-created delivery envelope; public callback senders supply only the enclosed request. */

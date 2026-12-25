@@ -1,5 +1,6 @@
 export const releaseDockerfiles = [
   "apps/hosted/self-host/Dockerfile",
+  "packages/browser/Dockerfile",
   "ci/docker/collector.Dockerfile",
 ] as const;
 

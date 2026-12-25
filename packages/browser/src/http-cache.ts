@@ -1,4 +1,4 @@
-import type { CDPSession, Page } from "playwright";
+import type { CDPSession, Page } from "playwright-core";
 
 const field = (value: unknown, name: string): unknown =>
   typeof value === "object" && value !== null ? Reflect.get(value, name) : undefined;
@@ -9,7 +9,7 @@ interface Session {
 const isSession = (value: unknown): value is Session => typeof field(value, "send") === "function";
 
 // external: Playwright 1.63.0 disables Chromium's HTTP cache whenever a route is installed and has no option to keep it. Requests still pass through every route.
-export const keepHttpCache = async (page: Page): Promise<boolean> => {
+const enableHttpCache = async (page: Page): Promise<boolean> => {
   const connection = field(page, "_connection");
   const toImpl = field(connection, "toImpl");
   if (typeof toImpl !== "function") return false;
@@ -31,6 +31,15 @@ export const keepHttpCache = async (page: Page): Promise<boolean> => {
     current.map((session) => session.send("Network.setCacheDisabled", { cacheDisabled: false })),
   );
   return current.length > 0;
+};
+
+// oxlint-disable-next-line executor/no-module-level-mutable-state -- one report per process; it carries no request data
+let reported = false;
+export const keepHttpCache = async (page: Page) => {
+  const kept = await enableHttpCache(page);
+  if (kept || reported) return;
+  reported = true;
+  console.error("Browser HTTP cache is off: the installed playwright-core cannot keep it on");
 };
 
 // external: A service worker can answer requests out of sight of routes and request events.

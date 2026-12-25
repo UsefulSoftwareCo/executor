@@ -51,8 +51,8 @@ EXECUTOR_APP_DOMAIN_ZONE  Config.NonEmptyString in apps/hosted/cloud/src/contrac
 EXECUTOR_APP_UI_BASE_URL  Config.String in apps/hosted/cloud/src/contracts/app-ui.ts
 EXECUTOR_APP_WORKERS  Config.schema in packages/sdk/src/implementation/app-worker-residency.ts
 EXECUTOR_APP_WORKER_IDLE_SECONDS  Config.schema in packages/sdk/src/implementation/app-worker-residency.ts
-EXECUTOR_BROWSER_SECRET  Config.Redacted in apps/hosted/cloud/src/infrastructure/managed-browser-deploy.ts
-EXECUTOR_BROWSER_URL  Config.String in apps/hosted/cloud/src/infrastructure/managed-browser-deploy.ts
+EXECUTOR_BROWSER_SECRET  Config.Redacted in packages/sdk/src/implementation/managed-browser.ts
+EXECUTOR_BROWSER_URL  Config.String in packages/sdk/src/implementation/managed-browser.ts
 EXECUTOR_BUILD_VERSION  Config.NonEmptyString in apps/hosted/cloud/src/infrastructure/release.ts
 EXECUTOR_BUILD_VERSION  Config.String in packages/dashboard-start/src/implementation/build-header.ts
 EXECUTOR_BUILD_VERSION  Config.String in packages/telemetry/src/config.ts

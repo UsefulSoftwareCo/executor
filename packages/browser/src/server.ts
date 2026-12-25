@@ -2,7 +2,14 @@ import { timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { Schema } from "effect";
 import { digest } from "./state.ts";
-import { declaredGrant, profileGrant, Erasure, type Tenant } from "./policy.ts";
+import {
+  declaredGrant,
+  profileGrant,
+  Erasure,
+  relaySecretHeader,
+  viewerActions,
+  type Tenant,
+} from "./policy.ts";
 import { ProfileBusy, ViewerEnded, type sessions } from "./sessions.ts";
 
 const Rpc = Schema.Struct({
@@ -15,12 +22,12 @@ const Params = Schema.Struct({
   name: Schema.String,
   arguments: Schema.Record(Schema.String, Schema.Unknown),
 });
-const read = async (request: IncomingMessage) => {
+const read = async (request: IncomingMessage, limit = 128 * 1024) => {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of request) {
     size += chunk.length;
-    if (size > 128 * 1024) throw new Error("Body exceeds limit");
+    if (size > limit) throw new Error("Body exceeds limit");
     chunks.push(chunk);
   }
   return Buffer.concat(chunks).toString("utf8");
@@ -28,11 +35,17 @@ const read = async (request: IncomingMessage) => {
 const equal = (a: string, b: string) =>
   timingSafeEqual(Buffer.from(digest(a)), Buffer.from(digest(b)));
 
+interface Selected {
+  tenant: Tenant;
+  pool: ReturnType<typeof sessions>;
+  hostOrganization: string;
+}
+
 export const browserEndpoint = (
   secret: string,
   select: (
     organization: string | undefined,
-  ) => { tenant: Tenant; pool: ReturnType<typeof sessions>; hostOrganization: string } | undefined,
+  ) => Selected | undefined | Promise<Selected | undefined>,
   close: () => Promise<void>,
 ) => {
   if (secret.length < 32) throw new Error("Missing relay secret");
@@ -43,7 +56,7 @@ export const browserEndpoint = (
     if (request.url === "/ready" && request.method === "GET") return end(drain ? 503 : 204);
     if (request.method !== "POST" || request.headers.origin !== undefined) return end(404);
     const authorized = /^Bearer [a-zA-Z0-9_-]{43,128}$/u.test(request.headers.authorization ?? "");
-    const relay = request.headers["x-executor-browser-secret"];
+    const relay = request.headers[relaySecretHeader];
     if (typeof relay !== "string" || !equal(relay, secret)) return end(401);
     if (request.url === "/drain") {
       drain ??= close();
@@ -55,7 +68,8 @@ export const browserEndpoint = (
     if (drain) return end(503);
     const organization = request.headers["x-executor-organization"];
     if (Array.isArray(organization)) return end(403);
-    const selected = select(organization);
+    const selected = await select(organization);
+    if (drain) return end(503);
     if (!selected) return end(403);
     const { tenant, pool, hostOrganization } = selected;
     if (request.url === "/erase") {
@@ -79,7 +93,7 @@ export const browserEndpoint = (
         typeof owner !== "string" ||
         !/^[a-f0-9]{64}$/u.test(owner) ||
         typeof action !== "string" ||
-        !["open", "input", "stream", "signal", "close"].includes(action)
+        !viewerActions.includes(action)
       )
         return end(403);
       if (!grant) return end(404);
@@ -100,7 +114,9 @@ export const browserEndpoint = (
     }
     if (request.url !== "/mcp" || !authorized) return end(401);
     if (!grant) return end(403);
-    const rpc = Schema.decodeUnknownSync(Schema.fromJsonString(Rpc))(await read(request));
+    const rpc = Schema.decodeUnknownSync(Schema.fromJsonString(Rpc))(
+      await read(request, 1024 * 1024),
+    );
     if (rpc.id === undefined) return end(202);
     const reply = (data: object) => {
       const payload = JSON.stringify({ jsonrpc: "2.0", id: rpc.id, ...data });

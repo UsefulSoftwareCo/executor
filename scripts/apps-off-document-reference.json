@@ -115,7 +115,7 @@
             "post /api/apps/{app}/deploy",
             "post /api/apps/copies"
           ],
-          "why": "the site a managed browser account opens (url) and whether it may keep a background watcher (watchers). Optional and set only by an app that declares a managed browser site; every other requirement omits it, and a client that predates it ignores it"
+          "why": "the site a managed browser account opens (url), the other hosts that site uses (hosts) and whether it may keep a background watcher (watchers). Optional and set only by an app that declares a managed browser site; every other requirement omits it, and a client that predates it ignores it"
         },
         {
           "name": "providerName on WebhookSourceSummary",
@@ -270,7 +270,7 @@
             "post /api/organizations/{organization}/apps/{app}/deploy",
             "post /api/organizations/{organization}/apps/copies"
           ],
-          "why": "the site a managed browser account opens (url) and whether it may keep a background watcher (watchers). Optional and set only by an app that declares a managed browser site; every other requirement omits it, and a client that predates it ignores it"
+          "why": "the site a managed browser account opens (url), the other hosts that site uses (hosts) and whether it may keep a background watcher (watchers). Optional and set only by an app that declares a managed browser site; every other requirement omits it, and a client that predates it ignores it"
         },
         {
           "name": "providerName on WebhookSourceSummary",
@@ -286,7 +286,7 @@
       "deleteWhileOff": "the 409 NewFormatAppsOff answer to deleting an app deployed while new-format apps were on: only an installation that had the setting on can reach it, so today's product never sees it; with them off, local and self-host keep such an app (refusingNewFormat's held check, packages/sdk/src/contracts/apps-platform.ts) and refuse its removal until they are on again. Cloud's off executor has no such check, so its document lists no such answer",
       "accountRoutes": "the account routes listed above no longer name NewFormatAppAccounts among their errors: a new-format app is served through the app host instead of refused, which narrows these operations toward the base; the schema stays for the MCP connection refusal",
       "mcpToolModes": "the MCP connection and connected agent operations name the optional toolMode field on a connection, its input and update, and a connected agent: a connection's agents use it, else optimized. It is unrelated to the new format and present with it on or off",
-      "browserViewer": "post /api/organizations/{organization}/apps/{app}/browser/{action} is new: the dashboard's live view of the signed-in user's managed browser. It requires a browser session, refuses API keys and impersonated sessions, and answers 403 where no managed browser is configured"
+      "browserViewer": "post /api/organizations/{organization}/apps/{app}/browser/{action} is new: the dashboard's live view of the signed-in user's managed browser. It requires a browser session, refuses API keys and impersonated sessions, and answers an empty 404 where no managed browser is configured"
     },
     "cloud": {
       "schemas": {
@@ -434,7 +434,7 @@
             "post /api/organizations/{organization}/apps/{app}/deploy",
             "post /api/organizations/{organization}/apps/copies"
           ],
-          "why": "the site a managed browser account opens (url) and whether it may keep a background watcher (watchers). Optional and set only by an app that declares a managed browser site; every other requirement omits it, and a client that predates it ignores it"
+          "why": "the site a managed browser account opens (url), the other hosts that site uses (hosts) and whether it may keep a background watcher (watchers). Optional and set only by an app that declares a managed browser site; every other requirement omits it, and a client that predates it ignores it"
         },
         {
           "name": "providerName on WebhookSourceSummary",
@@ -449,7 +449,7 @@
       ],
       "accountRoutes": "the account routes listed above no longer name NewFormatAppAccounts among their errors: a new-format app is served through the app host instead of refused, which narrows these operations toward the base; the schema stays for the MCP connection refusal",
       "mcpToolModes": "the MCP connection and connected agent operations name the optional toolMode field on a connection, its input and update, and a connected agent: a connection's agents use it, else optimized. It is unrelated to the new format and present with it on or off",
-      "browserViewer": "post /api/organizations/{organization}/apps/{app}/browser/{action} is new: the dashboard's live view of the signed-in user's managed browser. It requires a browser session, refuses API keys and impersonated sessions, and answers 403 where no managed browser is configured"
+      "browserViewer": "post /api/organizations/{organization}/apps/{app}/browser/{action} is new: the dashboard's live view of the signed-in user's managed browser. It requires a browser session, refuses API keys and impersonated sessions, and answers an empty 404 where no managed browser is configured"
     }
   },
   "base": {

@@ -321,6 +321,12 @@ export interface ExecutorInputs {
    * answer, and so does the deploy.
    */
   readonly markdown: MarkdownReader;
+  /**
+   * Names the first browser site host the managed browser would refuse, checked at deploys. A host
+   * that deploys apps passes `refusedBrowserHost` from `@executor-js/sdk/browser-hosts`, which
+   * carries the public suffix list.
+   */
+  readonly refusedBrowserHost?: (hosts: readonly string[]) => Effect.Effect<string | undefined>;
   readonly blobs: BlobStorage;
   readonly runtime: AppRuntime;
   readonly oauth?: OAuthOptions;

@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { bounded, metadata, type Args, type LiveProfiles, type WatchTab } from "./live-profiles.ts";
 import { allowed, type Grant } from "./policy.ts";
 import { primitive } from "./primitives.ts";
@@ -28,7 +27,7 @@ export const watchTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cre
     expires: number,
     deliver: (tab: Omit<WatchTab, "delivery">) => WatchTab["delivery"],
   ) => {
-    const profile = await profiles.acquire(key, grant);
+    const profile = await profiles.acquire(key, grant, "watch");
     try {
       const { origin } = new URL(grant.url);
       const page = await runtime.page(key);
@@ -42,7 +41,7 @@ export const watchTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cre
           2000,
         );
       if (profiles.revoked(key)) throw new Error("Deleted profile");
-      const tab = { kind: "watch" as const, page, id: randomUUID(), origin, expires, watcher };
+      const tab = { kind: "watch" as const, page, origin, expires, watcher };
       profile.tab = Object.assign(tab, { delivery: deliver(tab) });
     } catch (error) {
       await profiles.discard(key);

@@ -31,10 +31,10 @@ export async function eraseSnapshots(bucket: SnapshotBucket, org: string, scope?
 const uploadLimit = 95 * 1024 * 1024;
 
 const snapshotName =
-  /^([a-f0-9]{64})(?:\.([a-f0-9]{64}))?(?:(\.cache)|\.part\.([a-f0-9]{32}\.[1-5]))?$/u;
+  /^([a-f0-9]{64})(?:\.([a-f0-9]{64}))?(?:(\.cache|\.session)|\.part\.([a-f0-9]{32}\.[1-5]))?$/u;
 export const snapshotTarget = (name: string) => {
-  const [, scope, policy, cache, part] = snapshotName.exec(name) ?? [];
-  return scope ? { scope, policy, cache: cache !== undefined, part } : undefined;
+  const [, scope, policy, sibling, part] = snapshotName.exec(name) ?? [];
+  return scope ? { scope, policy, sibling, part } : undefined;
 };
 const partKeys = (key: string, parts: string) => {
   const [upload, count] = parts.split(".");
@@ -63,9 +63,9 @@ export async function snapshotRequest(
   bucket: SnapshotBucket,
   request: Request,
   org: string,
-  { scope, policy, cache, part }: NonNullable<ReturnType<typeof snapshotTarget>>,
+  { scope, policy, sibling, part }: NonNullable<ReturnType<typeof snapshotTarget>>,
 ) {
-  const base = org + "/" + scope + (policy ? "." + policy : "") + (cache ? ".cache" : "");
+  const base = org + "/" + scope + (policy ? "." + policy : "") + (sibling ?? "");
   const key = base + (part ? ".part." + part : "");
   const erased = async () =>
     (await bucket.head("!erased/" + org)) !== null ||
@@ -85,7 +85,7 @@ export async function snapshotRequest(
   const size = Number(request.headers.get("content-length"));
   if (!Number.isSafeInteger(size) || size < 28 || size > uploadLimit) return refused(413);
   const expected = request.headers.get("x-snapshot-version");
-  const versioned = !cache && !part;
+  const versioned = sibling !== ".cache" && !part;
   if (!expected && versioned) return refused(428);
   const parts = versioned ? request.headers.get("x-snapshot-parts") : null;
   if (parts !== null && !/^[a-f0-9]{32}\.[1-5]$/u.test(parts)) return refused();
@@ -103,7 +103,8 @@ export async function snapshotRequest(
     return refused(410);
   }
   // external: A new version fails every older upload's version check, so its parts are unreachable.
-  if (result && versioned) await removeOldParts(bucket, key, uploaded).catch(() => undefined);
+  if (result && versioned && !sibling)
+    await removeOldParts(bucket, key, uploaded).catch(() => undefined);
   return result
     ? new Response(null, { status: 204, headers: { "x-snapshot-version": result.etag } })
     : refused(412);

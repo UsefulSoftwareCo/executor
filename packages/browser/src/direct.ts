@@ -14,10 +14,12 @@ import {
 } from "./cookies.ts";
 import { parseUrl } from "./url.ts";
 
+const requestBytes = 128 * 1024;
 const responseBytes = 3 * 1024 * 1024;
 const requestMs = 25_000;
 const maxRedirects = 5;
 const redirects = new Set([301, 302, 303, 307, 308]);
+const headerName = /^[a-z0-9!#$%&'*+.^_`|~-]{1,64}$/u;
 const refusedHeaders =
   /^(?:host|cookie|connection|content-length|transfer-encoding|upgrade|te|trailer|expect|keep-alive|accept-encoding|proxy-.*)$/u;
 const hiddenHeaders = new Set(["set-cookie", "content-encoding", "content-length"]);
@@ -25,11 +27,9 @@ const hiddenHeaders = new Set(["set-cookie", "content-encoding", "content-length
 const Request = Schema.Struct({
   url: Schema.String.check(Schema.isMaxLength(8192)),
   method: Schema.Literals(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]),
-  headers: Schema.Record(
-    Schema.String.check(Schema.isPattern(/^[a-z0-9-]{1,64}$/u)),
-    Schema.String.check(Schema.isMaxLength(8192)),
-  ),
+  headers: Schema.Record(Schema.String, Schema.String.check(Schema.isMaxLength(8192))),
   body: Schema.optionalKey(Schema.String),
+  binary: Schema.optionalKey(Schema.Boolean),
 });
 
 interface Session {
@@ -50,7 +50,7 @@ const decoders: Readonly<Record<string, () => NodeJS.ReadWriteStream>> = {
   br: createBrotliDecompress,
   deflate: createInflate,
 };
-const readText = async (response: Readable, encoding: string | undefined) => {
+const readBody = async (response: Readable, encoding: string | undefined) => {
   const decoder = decoders[encoding ?? ""]?.();
   if (decoder) response.once("error", () => decoder.end());
   const chunks: Buffer[] = [];
@@ -65,7 +65,7 @@ const readText = async (response: Readable, encoding: string | undefined) => {
     chunks.push(bytes);
   }
   if (!response.readableEnded) throw new Error("Response interrupted");
-  return Buffer.concat(chunks).toString("utf8");
+  return Buffer.concat(chunks);
 };
 
 export const sendPublic = (
@@ -87,8 +87,12 @@ export const directRequest = async (
   send: typeof sendPublic = sendPublic,
 ) => {
   const input = Schema.decodeUnknownSync(Request)(args);
-  if (Object.keys(input.headers).some((name) => refusedHeaders.test(name)))
+  if (
+    Object.keys(input.headers).some((name) => !headerName.test(name) || refusedHeaders.test(name))
+  )
     throw new Error("Refused header");
+  if (input.body !== undefined && Buffer.byteLength(input.body) > requestBytes)
+    throw new Error("Request body exceeds 128 KiB");
   const deadline = AbortSignal.timeout(requestMs);
   const ended = signal ? AbortSignal.any([signal, deadline]) : deadline;
   let url = parseUrl(input.url);
@@ -139,7 +143,7 @@ export const directRequest = async (
       url = next;
       continue;
     }
-    const text = await readText(response, response.headers["content-encoding"]);
+    const content = await readBody(response, response.headers["content-encoding"]);
     return {
       changed: changedCookies(session.cookies, cookies),
       response: {
@@ -150,7 +154,9 @@ export const directRequest = async (
             value === undefined || hiddenHeaders.has(name) ? [] : [[name, String(value)]],
           ),
         ),
-        text,
+        ...(input.binary
+          ? { base64: content.toString("base64") }
+          : { text: new TextDecoder().decode(content) }),
       },
     };
   }

@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/browser-hosts.ts b/packages/sdk/src/implementation/browser-hosts.ts
+--- a/packages/sdk/src/implementation/browser-hosts.ts
++++ b/packages/sdk/src/implementation/browser-hosts.ts
+@@ -14,7 +14,7 @@
+       if (parent === undefined || host.length > 261 || parent.endsWith(".localhost")) return host;
+       // external: Cloud Worker size budgets; the public suffix list is large.
+       const { getDomain } = yield* Effect.promise(() => import("tldts"));
+-      if (!getDomain(parent, { allowPrivateDomains: true })) return host;
++      getDomain(parent, { allowPrivateDomains: true });
+     }
+     return undefined;
+   });

@@ -8,6 +8,10 @@ services:
       context: ../../../packages/browser
     platform: linux/amd64
     network_mode: service:server
+    depends_on:
+      server:
+        condition: service_started
+        restart: true
     restart: unless-stopped
     init: true
     security_opt:

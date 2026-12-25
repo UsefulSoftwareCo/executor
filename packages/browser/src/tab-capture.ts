@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { Schema } from "effect";
-import type { CDPSession, Page } from "playwright";
+import type { CDPSession, Page } from "playwright-core";
 import { capturePage, type CaptureExtension, type CaptureStart } from "./capture-extension.ts";
 
 export interface VideoChunk {
@@ -67,12 +67,8 @@ const Targets = Schema.Struct({
   ),
 });
 
-const codecPattern = /^(?:vp8|avc1\.42[0-9A-Fa-f]{4}|av01\.0\.13M\.08)$/u;
 const pcmPattern = /^[a-zA-Z0-9+/]{2731}=$/u;
 const ackWindow = 4;
-
-const integer = (value: number, min: number, max: number) =>
-  Number.isSafeInteger(value) && value >= min && value <= max;
 
 const attach = async (browser: CDPSession, targetId: string, detached: () => void) => {
   const { sessionId } = await browser.send("Target.attachToTarget", { targetId, flatten: false });
@@ -177,16 +173,6 @@ export const captureTab = async (
   { video, audio }: TabCaptureOptions,
 ): Promise<TabCapture> => {
   const codecs = [...(video?.codecs ?? [])];
-  if (
-    video &&
-    (!integer(video.width, 1, 3840) ||
-      !integer(video.height, 1, 2880) ||
-      !integer(video.bitrate, 100_000, 20_000_000) ||
-      !codecs.length ||
-      codecs.length > 8 ||
-      !codecs.every((codec) => codecPattern.test(codec)))
-  )
-    throw new Error("Invalid capture options");
   const browser = page.context().browser();
   if (!browser) throw new Error("Missing browser");
   const probe = await page.context().newCDPSession(page);
@@ -264,7 +250,7 @@ export const captureTab = async (
     );
     if (video && (!codec || !codecs.includes(codec))) throw new Error("Unexpected capture codec");
     const tune = (rate: number) => {
-      if (!closing && integer(rate, 100_000, 20_000_000))
+      if (!closing)
         void live
           .evaluate("executorCapture.tune(" + JSON.stringify(key) + "," + rate + ")")
           .catch(close);

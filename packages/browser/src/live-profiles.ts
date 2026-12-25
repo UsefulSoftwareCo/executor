@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from "playwright";
+import type { BrowserContext, Page } from "playwright-core";
 import type { interactive } from "./interactive.ts";
 import type { record } from "./recorder.ts";
 import {
@@ -36,7 +36,13 @@ interface OpenTab {
 }
 export interface ToolTab extends OpenTab {
   kind: "tool";
-  reuse?: { idle: boolean; reload: boolean; continued: boolean; grantDeadline: number };
+  reuse?: {
+    idle: boolean;
+    idleSince: number;
+    reload: boolean;
+    continued: boolean;
+    grantDeadline: number;
+  };
   loading: () => boolean;
   responses: ReturnType<typeof responseWaits>;
   network?: ReturnType<typeof record>;
@@ -50,7 +56,7 @@ export interface ViewerTab extends Omit<OpenTab, "origin"> {
   generation?: symbol;
   stream?: ReturnType<typeof liveStream>;
 }
-export interface WatchTab extends OpenTab {
+export interface WatchTab extends Omit<OpenTab, "id"> {
   kind: "watch";
   watcher: Awaited<ReturnType<typeof startWatcher>>;
   delivery: ReturnType<typeof deliverActivity>;
@@ -60,11 +66,15 @@ interface LiveProfile {
   origins: string;
   tab?: ToolTab | ViewerTab | WatchTab;
 }
+type Kind = NonNullable<LiveProfile["tab"]>["kind"];
 
 export type Args = Readonly<Record<string, unknown>>;
+// external: Apps that are already installed refuse a reply without these fields.
 export const metadata = { target: "headless", vaultId: "managed" };
 export class ViewerEnded extends Error {}
 export class DeadlineExceeded extends Error {}
+
+const watchGraceMs = 60_000;
 
 export const bounded = async <T>(promise: Promise<T>, ms: number) => {
   let timer: NodeJS.Timeout | undefined;
@@ -88,6 +98,7 @@ export const liveProfiles = (
   options: SessionOptions,
 ) => {
   const active = new Map<string, LiveProfile>();
+  const opening = new Set<string>();
   const lanes = turns();
   const erased = new Set<string>();
   const pending = new Set<Promise<unknown>>();
@@ -97,10 +108,8 @@ export const liveProfiles = (
     pending.add(operation);
     return operation.finally(() => pending.delete(operation));
   };
-  const keyOf = (grant: Grant) => {
-    const id = digest(profileDescriptor(options.organization, grant));
-    return grant.identity.startsWith("profile:") ? digest(grant.identity.slice(8)) + "." + id : id;
-  };
+  const keyOf = (grant: Grant) =>
+    digest(grant.account) + "." + digest(profileDescriptor(options.organization, grant));
   const revoked = (key: string) => stopped || erased.has(key.split(".")[0] ?? "");
   const requireAccess = (key: string, grant: Grant) => {
     if (revoked(key) || grant.expiresAt <= Date.now()) throw new Error("Unavailable");
@@ -135,6 +144,26 @@ export const liveProfiles = (
       const tab = profile.tab;
       await discard(key, drain || (!!tab && (tab.kind !== "tool" || tab.reuse?.idle === true)));
     });
+
+  const idleSince = ({ tab }: LiveProfile) =>
+    tab?.kind === "tool" && tab.reuse?.idle ? tab.reuse.idleSince : Infinity;
+  const victimFor = (kind: Kind) => {
+    const free = [...active].filter(([key]) => !lanes.held(key));
+    const latest = Date.now() - (kind === "watch" ? watchGraceMs : 0);
+    const [parked] = free
+      .filter(([, profile]) => idleSince(profile) <= latest)
+      .sort(([, a], [, b]) => idleSince(a) - idleSince(b));
+    if (parked || kind === "watch") return parked;
+    return free.findLast(([, { tab }]) => tab?.kind === "watch");
+  };
+  const makeRoom = async (key: string, grant: Grant, kind: Kind) => {
+    while (active.size + opening.size > options.maxContexts) {
+      const victim = victimFor(kind);
+      if (!victim) throw new Error("Capacity");
+      await retire(...victim).catch(() => undefined);
+      requireAccess(key, grant);
+    }
+  };
 
   return {
     active,
@@ -181,31 +210,28 @@ export const liveProfiles = (
       return tab;
     },
 
-    async acquire(key: string, grant: Grant, viewer = false) {
+    async acquire(key: string, grant: Grant, kind: Kind) {
       const existing = active.get(key);
       if (existing) return existing;
-      const opening = lanes.keys().filter((id) => !active.has(id)).length;
-      if (active.size + opening > options.maxContexts) {
-        const victim = [...active].find(
-          ([id, { tab }]) => !lanes.held(id) && tab?.kind === "tool" && tab.reuse?.idle,
+      opening.add(key);
+      try {
+        await makeRoom(key, grant, kind);
+        const context = await runtime.open(
+          key,
+          grant.origins,
+          store,
+          kind === "viewer" && options.publicViewer ? publicSignIn : undefined,
         );
-        if (!victim) throw new Error("Capacity");
-        await retire(...victim);
-        requireAccess(key, grant);
+        if (revoked(key)) {
+          await runtime.release(key, false);
+          throw new Error("Deleted profile");
+        }
+        const profile: LiveProfile = { context, origins: String(grant.origins) };
+        active.set(key, profile);
+        return profile;
+      } finally {
+        opening.delete(key);
       }
-      const context = await runtime.open(
-        key,
-        grant.origins,
-        store,
-        viewer && options.publicViewer ? publicSignIn : undefined,
-      );
-      if (revoked(key)) {
-        await runtime.release(key, false);
-        throw new Error("Deleted profile");
-      }
-      const profile: LiveProfile = { context, origins: String(grant.origins) };
-      active.set(key, profile);
-      return profile;
     },
 
     async visit(

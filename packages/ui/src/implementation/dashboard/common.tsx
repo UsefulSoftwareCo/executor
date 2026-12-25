@@ -13,7 +13,13 @@ import {
   type CatalogIcons,
 } from "../../contracts/icons.ts";
 import { providerDisplayUrl } from "../../contracts/dashboard.ts";
-import { accountNeeds, type App, type ProviderDefinition, isDeployed } from "@executor-js/sdk";
+import {
+  accountNeeds,
+  type App,
+  type ProviderDefinition,
+  isDeployed,
+  providerDisplayName,
+} from "@executor-js/sdk";
 import type { CatalogIcon } from "@executor-js/catalog/contracts";
 import { Input } from "@executor-js/ui/components/input";
 import { cn } from "@executor-js/ui/lib/utils";
@@ -173,7 +179,8 @@ export function AppProviderIcon({
   readonly large?: boolean;
 }) {
   const { sources, pending } = useAppIconSources(app);
-  const single = new Set(accountNeeds(app).map((need) => need.definition.name)).size === 1;
+  const single =
+    new Set(accountNeeds(app).map((need) => providerDisplayName(need.definition))).size === 1;
   return (
     <ProviderIcon
       name={provider.name}

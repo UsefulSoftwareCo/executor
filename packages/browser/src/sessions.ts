@@ -1,5 +1,5 @@
 import type { ServerResponse } from "node:http";
-import { mergeCookies, type Cookies } from "./cookies.ts";
+import { live, mergeCookies, type Cookies } from "./cookies.ts";
 import { directRequest } from "./direct.ts";
 import { liveProfiles, metadata, type Args, type SessionOptions } from "./live-profiles.ts";
 import type { Grant } from "./policy.ts";
@@ -11,10 +11,6 @@ import { watchTabs } from "./watch-tabs.ts";
 
 export { ViewerEnded } from "./live-profiles.ts";
 export { ProfileBusy } from "./turns.ts";
-
-const requireScope = (args: Args) => {
-  if (args.identity !== "managed" || args.target !== "headless") throw new Error("Invalid scope");
-};
 
 export const sessions = (
   runtime: ReturnType<typeof createRuntime>,
@@ -63,10 +59,9 @@ export const sessions = (
   const request = async (grant: Grant, args: Args, signal?: AbortSignal) => {
     const key = profiles.keyOf(grant);
     profiles.requireAccess(key, grant);
-    requireScope(args);
     const session = await lanes.run(
       key,
-      async () => (await runtime.session(key)) ?? (await store.load(key)),
+      async () => (await runtime.session(key)) ?? (await store.session(key)),
     );
     const { changed, response } = await directRequest(
       grant,
@@ -81,10 +76,9 @@ export const sessions = (
   const storage = async (grant: Grant, args: Args) => {
     const key = profiles.keyOf(grant);
     profiles.requireAccess(key, grant);
-    requireScope(args);
     const saved = await lanes.run(
       key,
-      async () => (await runtime.storage(key)) ?? (await store.load(key))?.origins,
+      async () => (await runtime.storage(key)) ?? (await store.session(key))?.origins,
     );
     const { origin } = new URL(grant.url);
     const items = saved?.find((item) => item.origin === origin)?.localStorage;
@@ -95,14 +89,15 @@ export const sessions = (
     lanes.run(key, async () => {
       profiles.requireAccess(key, grant);
       if (await runtime.setCookies(key, cookies)) return;
-      const state = await store.load(key);
-      if (state) await store.save(key, { ...state, cookies: mergeCookies(state.cookies, cookies) });
+      const session = await store.session(key);
+      if (!session) return;
+      const current = mergeCookies(session.cookies, cookies).filter(live);
+      await store.saveSession(key, { ...session, cookies: current });
     });
 
   const invoke = async (grant: Grant, method: string, args: Args, signal?: AbortSignal) => {
     const key = profiles.keyOf(grant);
     profiles.requireAccess(key, grant);
-    requireScope(args);
     if (method === "browser_open_tab") return tools.open(key, grant, args, signal);
     return lanes.run(key, async () => {
       profiles.requireAccess(key, grant);

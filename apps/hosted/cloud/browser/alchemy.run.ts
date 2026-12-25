@@ -2,7 +2,8 @@ import * as Alchemy from "alchemy";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { retain } from "alchemy/RemovalPolicy";
 import { Stage } from "alchemy/Stage";
-import { Config, Effect, Option, Redacted } from "effect";
+import { Config, Effect, Option, Redacted, Schema } from "effect";
+import { Tenant } from "@executor-js/browser/policy";
 
 export default Alchemy.Stack(
   "executor-browser",
@@ -55,6 +56,15 @@ export default Alchemy.Stack(
       forceDestroy: false,
     }).pipe(retain());
     const tenants = yield* Config.Redacted("BROWSER_TENANTS").pipe(Config.option);
+    if (
+      Option.isSome(tenants) &&
+      Option.isNone(
+        Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(Tenant)))(
+          Redacted.value(tenants.value),
+        ),
+      )
+    )
+      return yield* Effect.die(new Error("Invalid BROWSER_TENANTS."));
     const browse = Cloudflare.Container("browse", {
       schedulingPolicy: "durable_object",
       context: "../../../../packages/browser",
@@ -65,6 +75,11 @@ export default Alchemy.Stack(
       main: "./worker.ts",
       compatibility: { date: "2026-12-01", flags: ["global_fetch_strictly_public"] },
       workersDev: false,
+      observability: {
+        enabled: true,
+        redactQueryString: true,
+        logs: { enabled: true, invocationLogs: true, persist: true },
+      },
       domain: url.hostname,
       env: {
         BROWSERS: Cloudflare.DurableObject("OrganizationBrowser", { containers: [browse] }),

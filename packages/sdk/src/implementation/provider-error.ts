@@ -1,6 +1,7 @@
 import type { Effect } from "effect";
 import type { ProviderError } from "apps/contracts";
 import { providerReason } from "../contracts/provider-reason.ts";
+import { providerDisplayName } from "../contracts/provider.ts";
 import { AppProviderFailed, type RenewalFailure } from "../contracts/tools.ts";
 import type { snapshot } from "./tools.ts";
 
@@ -10,7 +11,7 @@ export function appProviderFailure(
   renewal?: "renewed" | RenewalFailure,
 ) {
   const selected = state.selections.flatMap(({ required, accounts }) =>
-    accounts.map((account) => ({ account, provider: required.definition.name })),
+    accounts.map((account) => ({ account, provider: providerDisplayName(required.definition) })),
   );
   const match = selected.find(({ account }) => account.id === error.accountId);
   return new AppProviderFailed({

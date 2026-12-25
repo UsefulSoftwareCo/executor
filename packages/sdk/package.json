@@ -13,6 +13,7 @@
     "./named-organizations": "./src/contracts/named-organizations.ts",
     "./compiled-file": "./src/contracts/compiled-file.ts",
     "./markdown": "./src/markdown.ts",
+    "./browser-hosts": "./src/browser-hosts.ts",
     "./blobs": "./src/blobs.ts",
     "./ui-build": "./src/ui-build.ts",
     "./package-imports": "./src/package-imports.ts",
@@ -49,6 +50,7 @@
     "saxes": "6.0.0",
     "tailwindcss": "4.3.3",
     "tailwindcss-iso": "1.0.7",
+    "tldts": "7.4.13",
     "ws": "8.21.0"
   },
   "devDependencies": {

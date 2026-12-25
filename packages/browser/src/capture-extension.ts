@@ -262,10 +262,13 @@ function capture() {
     }
     const chosen = codec;
     let before = new Int32Array(0);
+    let spare = new Int32Array(0);
     const changed = async (frame: VideoFrame) => {
-      const after = new Int32Array(Math.ceil(frame.allocationSize() / 4));
+      const length = Math.ceil(frame.allocationSize() / 4);
+      const after = spare.length === length ? spare : new Int32Array(length);
       await frame.copyTo(after);
       const same = after.length === before.length && after.every((value, i) => value === before[i]);
+      spare = before;
       before = after;
       return !same;
     };

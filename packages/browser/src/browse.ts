@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readdir, readlink, realpath, writeFile } from "node:fs/
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
-import type { Browser, BrowserContext, Page } from "playwright";
+import type { Browser, BrowserContext, Page } from "playwright-core";
 import { captureExtension, type CaptureExtension } from "./capture-extension.ts";
 import { hideWindow, outOfSight } from "./hidden-window.ts";
 import { bounded } from "./live-profiles.ts";
@@ -159,7 +159,7 @@ export const startBrowse = async ({
     JSON.stringify({ ...noNetwork, profile: { info_cache: known } }),
     { mode: 0o600 },
   );
-  const { chromium } = await import("playwright");
+  const { chromium } = await import("playwright-core");
   const headless = !linux && !window;
   const [extension, identity] = await Promise.all([
     video ? captureExtension(directory) : undefined,

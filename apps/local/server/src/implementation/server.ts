@@ -63,6 +63,7 @@ import {
 } from "@executor-js/sdk/core";
 import { filesystemBlobStore, workerdApps } from "@executor-js/sdk/node";
 import { markdownRefusals } from "@executor-js/sdk/markdown";
+import { refusedBrowserHost } from "@executor-js/sdk/browser-hosts";
 import { catalogFeedSetting } from "@executor-js/catalog";
 import {
   Config,
@@ -285,6 +286,7 @@ export const localApi = (
         origin: config.webhookOrigin ?? config.browserOrigin ?? `http://localhost:${config.port}`,
         git: repositories,
         markdown: markdownRefusals,
+        refusedBrowserHost,
         hooks: {
           ...localResourceLifecycle(Deferred.await(ready), sql),
           ...(localAccounts === undefined ? {} : { newFormatAccounts: localAccounts.links }),

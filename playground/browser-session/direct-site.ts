@@ -10,7 +10,6 @@ import { createRuntime } from "../../packages/browser/src/runtime.ts";
 import { sessions } from "../../packages/browser/src/sessions.ts";
 import { digest, snapshots, type State } from "../../packages/browser/src/state.ts";
 
-export const scope = { identity: "managed", target: "headless" };
 export const url = "https://example.com/";
 export const cookie = (name: string, value: string, domain: string, path = "/") => ({
   name,
@@ -99,10 +98,7 @@ export const site = async (
     signIn: (cookies: State["cookies"]) =>
       store.save(key, { cookies, origins: [], nativeFiles: [], browserMajor: 146 }),
     call: (input: object) =>
-      pool.request(grant, {
-        ...scope,
-        request: { method: "GET", headers: {}, ...input },
-      }),
+      pool.request(grant, { request: { method: "GET", headers: {}, ...input } }),
     async close() {
       await pool.close();
       server.closeAllConnections();

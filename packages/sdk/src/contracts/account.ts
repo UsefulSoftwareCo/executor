@@ -8,7 +8,13 @@ import { AccountInfo } from "apps/contracts";
 import type { UiAccountProblem } from "apps/ui/contracts";
 import type { App, AppAccounts } from "./apps.ts";
 import { AccountId, AppId, JsonObject, OwnerId, ProviderId, WebhookId } from "./shared.ts";
-import { AuthMethodInvalid, AuthMethodName, Provider, ProviderNotFound } from "./provider.ts";
+import {
+  AuthMethodInvalid,
+  AuthMethodName,
+  Provider,
+  providerDisplayName,
+  ProviderNotFound,
+} from "./provider.ts";
 
 /**
  * An independently owned account for one provider method. Several configured
@@ -90,7 +96,7 @@ export const accountProblems = (
   found: ReadonlyMap<string, { readonly account: Account; readonly health: AccountHealth }>,
 ): UiAccountProblem[] =>
   Object.entries(app.requirements.accounts).flatMap(([slot, requirement]): UiAccountProblem[] => {
-    const provider = requirement.definition.name;
+    const provider = providerDisplayName(requirement.definition);
     const named = requirement.scope === "app" ? chosen.app : chosen.user;
     const selected = named !== undefined && Object.hasOwn(named, slot) ? named[slot] : undefined;
     if (selected === undefined || (requirement.cardinality === "one" && selected.length === 0))

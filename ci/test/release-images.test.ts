@@ -10,6 +10,7 @@ const workspace = (collector: string): CheckInput => ({
   links: ["ci/scripts/check-release-images.ts"],
   files: {
     "apps/hosted/self-host/Dockerfile": `FROM ${node} AS build\n`,
+    "packages/browser/Dockerfile": `FROM ${node}\n`,
     "ci/docker/collector.Dockerfile": collector,
     ".github/workflows/release-pipeline.yml": "jobs: {}\n",
   },

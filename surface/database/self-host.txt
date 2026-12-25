@@ -160,12 +160,9 @@ hosted public.executor_apps  index executor_apps_owner_name: CREATE UNIQUE INDEX
 hosted public.executor_apps  index executor_apps_owner_slug: CREATE UNIQUE INDEX executor_apps_owner_slug ON public.executor_apps USING btree (owner, slug)
 hosted public.executor_apps  index executor_apps_pkey: CREATE UNIQUE INDEX executor_apps_pkey ON public.executor_apps USING btree (id)
 hosted public.executor_apps  table
-hosted public.executor_browser_erasures  column apps: json not null
 hosted public.executor_browser_erasures  column id: character varying(255) not null
 hosted public.executor_browser_erasures  column owner: character varying(255) not null
 hosted public.executor_browser_erasures  column retry_at: timestamp without time zone not null
-hosted public.executor_browser_erasures  column site: text
-hosted public.executor_browser_erasures  constraint executor_browser_erasures_apps_not_null: NOT NULL apps
 hosted public.executor_browser_erasures  constraint executor_browser_erasures_id_not_null: NOT NULL id
 hosted public.executor_browser_erasures  constraint executor_browser_erasures_owner_not_null: NOT NULL owner
 hosted public.executor_browser_erasures  constraint executor_browser_erasures_pkey: PRIMARY KEY (id)

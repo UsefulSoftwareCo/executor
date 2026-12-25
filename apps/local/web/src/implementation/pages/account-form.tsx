@@ -1,4 +1,4 @@
-import { browserSite } from "@executor-js/sdk";
+import { browserSite, providerDisplayName } from "@executor-js/sdk";
 import type { AccountSubmission } from "@executor-js/ui/contracts/credentials";
 import { useAtomSet } from "@effect/atom-react";
 import { useState, type ReactNode } from "react";
@@ -82,11 +82,11 @@ export function AppAccountForm({
         header ?? (
           <div className="setup-provider flex items-center gap-3.25 [&_h2]:text-[16px] [&_h2]:[font-weight:550] [&_>_div]:min-w-0 [&_>_div]:wrap-anywhere">
             <ProviderIcon
-              name={provider.definition.name}
+              name={providerDisplayName(provider.definition)}
               url={providerDisplayUrl(provider.definition)}
               large
             />
-            <h2>{provider.definition.name}</h2>
+            <h2>{providerDisplayName(provider.definition)}</h2>
           </div>
         )
       }

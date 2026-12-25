@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the guard a second tick starts another renewal pass while the first is still running."
+}

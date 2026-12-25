@@ -1,6 +1,7 @@
+export const codecs = ["av01.0.13M.08", "avc1.42E033", "avc1.42E028", "vp8"];
+
 export async function viewerCodecs() {
   if (typeof VideoDecoder === "undefined") return [];
-  const codecs = ["av01.0.13M.08", "avc1.42E033", "avc1.42E028", "vp8"];
   const supported = await Promise.all(
     codecs.map(async (codec) => {
       try {

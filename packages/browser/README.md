@@ -81,6 +81,11 @@ const browser = managedBrowserSession({
 });
 ```
 
+`*` stands for exactly one label: `https://*.example-cdn.com` covers `a.example-cdn.com`,
+but not `a.b.example-cdn.com` or `example-cdn.com`. A wildcard on a shared suffix, such as
+`https://*.github.io` or `https://*.cloudfront.net`, is refused at deploy. List the exact
+host instead.
+
 Pages and direct requests can reach these hosts, and the sign-in form lists them.
 Changing them keeps linked accounts and signed-in profiles. Direct requests send
 the profile's cookies only to hosts on the declared site's own domain. A profile can
@@ -113,7 +118,7 @@ as the last argument to `browserExplorationRouter` or `webmcpRouter` if needed.
    `snapshot`, `screenshot` or `webmcp` for another view, or `observe` for the
    structure, requests and WebMCP descriptions of one run.
 3. Pass `path` to open another page of the site. Add up to 25 steps to reproduce an
-   action. Each call starts in a fresh tab. Clicking, filling, pressing and selecting
+   action. Each call starts in a fresh page. Clicking, filling, pressing and selecting
    ask for approval. A failed step stops the batch. Earlier steps may have changed
    the site. Check before repeating them.
 
@@ -123,11 +128,12 @@ account's data.
 ### Recorded requests
 
 `network` returns each different request once, with its `count`, what it sent and a
-shortened reply. `step` is the action that ran before it; 0 is the page load.
-Values that look like credentials are replaced by names such as `<credential-1>`, and
-`credentials` says where the site keeps each one. Detection uses names and formats, so
-review the result as private data. `blockedHosts` lists hosts the app has not declared.
-WebSocket traffic and redirects are not recorded.
+shortened reply. `step` is the number of the action that ran before it, starting at 1; 0 is
+the page load. Failed steps use the same numbers. Values that look like credentials are
+replaced by names such as `<credential-1>`. `credentials` says where the site keeps each
+one: a path, the name directly before the value, or `in its text` if there is no name.
+Detection uses names and formats, so review the result as private data. `blockedHosts`
+lists hosts the app has not declared. WebSocket traffic and redirects are not recorded.
 
 ### Send requests without a browser
 
@@ -141,34 +147,55 @@ const { json } = await browser.fetchJson(
 );
 ```
 
-`browser.fetch` returns `{ status, url, headers, text }` instead. Both take `url`,
-`method`, `headers` and one of `form`, `json` or `body`. Executor adds the profile's
-cookies from its saved session, or from its browser if one is open. It saves renewed
-cookies and never returns them. The app sees any token it reads from a response.
+`browser.fetch` returns `{ status, url, headers, text }` instead. `browser.fetchBinary`
+returns `{ status, url, headers, base64 }` with the exact bytes, for a PDF, an image or a
+ZIP. All three take `url`, `method`, `headers` and one of `form`, `json` or `body`. Passing
+two bodies rejects with a `TypeError`. `headers` takes any name except `Cookie`, `Host`,
+`Accept-Encoding` and connection headers. Executor adds the profile's cookies from its saved
+session, or from its browser if one is open. It saves renewed cookies and never returns
+them. The app sees any token it reads from a response.
 
 `browser.storage(session, key)` reads one `localStorage` value of the declared site from
 the saved profile. It opens the page if nothing is saved yet. Pass `{ fresh: true }`
-after a site rejects a token, so the page can renew it.
+after a site rejects a token. This loads the page again, so the site can renew it.
 
 Requests reach the declared origin and the hosts approved for it, over HTTPS and only
 at public addresses. Redirects between those hosts are followed. Any other redirect is
-returned. Responses are limited to 3 MiB and 25 seconds. A site can still tell these
-requests from a browser's, and some refuse them.
+returned. Request bodies are limited to 128 KiB, and responses to 3 MiB and 25 seconds. A
+site can still tell these requests from a browser's, and some refuse them.
+
+### Errors
+
+A failed browser call rejects with a `BrowserError`. Its `step` says what failed: `profile`,
+`connect`, `open`, `origin`, `evaluate`, `request` or `close`. `busy` is `true` if the
+profile is in use. If the browser service refuses the account or answers with a server
+error, the call rejects with a `ProviderError` instead.
+
+When the reply to `browser.fetchJson`, `page.fetchJson` or `page.waitForResponse` does not
+match `output`, `status` holds the site's HTTP status. Use it to notice a 401 and renew a
+token:
+
+```ts
+if (error instanceof BrowserError && error.status === 401) token = await renew();
+```
 
 ### Page methods
 
 Call these methods inside `browser.withPage`.
 
-| Methods                                                                          | Scope                                                                                                                                                   |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `goto`, `waitForSelector`, `click`, `fill`, `select`, `hover`, `press`, `scroll` | Same-origin navigation, CSS selectors, a fixed key list and scroll deltas up to 4000 pixels per axis                                                    |
-| `snapshot()`, `screenshot()`                                                     | Bounded DOM roles, names and selectors or a viewport JPEG. Snapshots omit form values.                                                                  |
-| `network.list()`                                                                 | Set `observeNetwork: true` beside the account and signal to record from navigation onward. Returns up to 120 different requests with shortened replies. |
-| `fetchJson(request, output)`                                                     | Relative path on the current origin, fixed headers, session cookies, no redirects. Returns status and schema-checked JSON. Responses up to 512 KiB.     |
-| `webmcp.list()`, `webmcp.call(name, args, output)`                               | Native main-document tools via CDP, with schema validation on calls. A supported browser can report an empty list.                                      |
-| `upload(selector, file)`, `download(selector)`                                   | Base64 in memory. Uploads up to 64 KiB. Downloads up to 512 KiB from direct same-origin or blob links. No machine paths or form downloads.              |
+| Methods                                                                          | Scope                                                                                                                                                                  |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `goto`, `waitForSelector`, `click`, `fill`, `select`, `hover`, `press`, `scroll` | Same-origin navigation, CSS selectors, a fixed key list and scroll deltas up to 4000 pixels per axis                                                                   |
+| `snapshot()`, `screenshot()`                                                     | Bounded DOM roles, names and selectors or a viewport JPEG. Snapshots omit form values.                                                                                 |
+| `network.list()`                                                                 | Set `observeNetwork: true` beside the account and signal to record from navigation onward. Returns up to 120 different requests with shortened replies.                |
+| `steps(steps)`                                                                   | Up to 25 actions in order. Stops at the first failure and returns its number, starting at 1, in `failed`.                                                              |
+| `fetchJson({ path, method, json }, output)`                                      | JSON request on the current origin with session cookies, fixed headers and no redirects. Sends POST if `json` is set. Requests up to 128 KiB, responses up to 512 KiB. |
+| `webmcp.list()`, `webmcp.call(name, args, output)`                               | Native main-document tools via CDP, with schema validation on calls. A supported browser can report an empty list.                                                     |
+| `upload(selector, file)`, `download(selector)`                                   | Base64 in memory. Uploads up to 64 KiB. Downloads up to 512 KiB from direct same-origin or blob links. No machine paths or form downloads.                             |
 
-For `fill`, select the editable control directly. Labels and their children cannot stand in for a form control.
+For `fill`, select the text field itself, not its label. Password, one-time code, payment and
+hidden fields are refused, and so are elements that are not text fields. `steps` then returns
+`refused: true`. If nothing matches in time, `refused` is `false`.
 
 To read a response the site itself requests, pass the action that causes it to
 `waitForResponse(match, output, trigger)`:
@@ -286,10 +313,11 @@ location, set `EXECUTOR_BROWSE_BIN` to its absolute path. Then start Local Execu
 usual. Browse starts on first use. Without an executable, browser accounts are
 unavailable.
 
-Profiles are saved in `$EXECUTOR_DATA_DIR/browser`, encrypted with a key derived from
-Local's own. To [approve extra hosts](#allow-access-to-a-site), set `BROWSER_TENANT` to
-JSON with `organization`, a 64-character hex `snapshotKey` and `resources`. Changing the
-key makes saved profiles unreadable.
+Profiles are saved in `$EXECUTOR_DATA_DIR/browser`, or in `BROWSER_STATE_DIR` if you set it.
+They are encrypted with a key derived from Local's own. To
+[approve extra hosts](#allow-access-to-a-site), set `BROWSER_TENANT` to JSON with
+`organization`, a 64-character hex `snapshotKey` and `resources`. Changing the key makes
+saved profiles unreadable.
 
 To run the browser service in its own process, start `node packages/browser/src/main.ts`
 with `EXECUTOR_BROWSE_BIN`, `EXECUTOR_BROWSER_SECRET`, `BROWSER_STATE_DIR` and
@@ -319,11 +347,14 @@ build by SHA-256.
   profiles cannot be read without it.
 - Give the API and AppData Workers the same `EXECUTOR_BROWSER_URL` and
   `EXECUTOR_BROWSER_SECRET`. For Watchers, set the [callback origin](#watcher-callbacks).
+  The production GitHub deploy does not set them, so managed browsers stay off there.
 - To approve extra hosts for an organization, set the `BROWSER_TENANTS` secret to a JSON
   array of `{ organization, snapshotKey, resources }`. An entry's `snapshotKey` replaces
   the one derived for that organization.
 
-Rotating the relay secret closes open profiles at the next request.
+Rotating the relay secret closes open profiles at the next request. Rotating the snapshot key
+also drops their unsaved changes. Deploy the Worker and the container together, because an
+older Worker refuses saves from a newer container.
 
 ### Deploy and verify
 
@@ -385,6 +416,8 @@ moment.
 - **Input and sound.** Both use WebRTC when it is available and HTTP otherwise. Click in
   the page to enable sound. Protected media may be silent. The viewer does not forward a
   microphone or camera.
+- **Keyboard and paste.** Keys go to the page. Press F6, then Tab, to leave it. Pasted text
+  can hold up to 8,192 characters, and its line breaks never press Enter.
 - **HTTPS.** Smooth video needs HTTPS or localhost, because browsers offer WebCodecs only
   there. Elsewhere, the page updates about every one and a half seconds.
 - **Access.** The dashboard checks the session, app and tab on each request, and renews
@@ -420,9 +453,9 @@ the changes in it can be lost.
 After a call, the tab stays open for up to 15 minutes, so the next call can continue from
 the live page. Timers and sockets keep running in between. Each call gets new handles.
 The configured URL resumes the page where the site left it, and any other URL navigates
-the tab. After a handler fails, the next call loads the page again, unless the page was
-still loading. Do not rely on reuse for correctness, or for background work: use a Watcher
-for that.
+the tab. Set `fresh: true` beside the account and signal to load the page again. After a
+handler fails, the next call loads the page again, unless the page was still loading. Do not
+rely on reuse for correctness, or for background work: use a Watcher for that.
 
 `withPage` returns the handler's result even if saving fails. `withPageResult` returns
 `{ result, session }`, where `session` is `saved`, `pending` while the tab stays open or
@@ -432,7 +465,8 @@ Check the site before repeating a write.
 ## Limits and isolation
 
 An organization can have eight profiles open at once, each with one tab and up to four
-popups. Calls on one profile run in the order they arrive. A call waits up to 45 seconds
+popups. Opening a ninth closes the tab that has been idle longest, or pauses the newest
+Watcher if no tab is idle. A paused Watcher resumes with `gap: true` once there is room. Calls on one profile run in the order they arrive. A call waits up to 45 seconds
 for its turn, then fails with a `BrowserError` whose `busy` is `true`. It fails at once
 while someone has the profile open in a viewer. Never call `withPage` for a profile inside
 another `withPage` on that profile.
@@ -481,4 +515,9 @@ bunx --no-install vitest run --config playground/browser-session/vitest.config.t
 ```
 
 The managed and shared tests need access to example.com, example.net and example.org.
-They keep their state in temporary directories.
+They keep their state in temporary directories. To run them inside the image that Cloud and
+Self-host use, with Docker:
+
+```sh
+node ci/scripts/browser-container-tests.ts
+```

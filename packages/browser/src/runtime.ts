@@ -1,4 +1,4 @@
-import type { Page } from "playwright";
+import type { Page } from "playwright-core";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -8,6 +8,7 @@ import {
   startBrowse,
   type Browse,
 } from "./browse.ts";
+import { live } from "./cookies.ts";
 import { keepHttpCache } from "./http-cache.ts";
 import { bounded } from "./live-profiles.ts";
 import { SnapshotError } from "./packed-files.ts";
@@ -200,18 +201,22 @@ const reportSave = (step: "cookies" | "files" | "snapshot", error: unknown) => {
 };
 
 const setCookies = async (page: Page, cookies: State["cookies"]) => {
-  const current = cookies.filter((c) => c.expires === -1 || c.expires > Date.now() / 1000);
-  if (!current.length) return;
+  if (!cookies.length) return;
   const session = await page.context().newCDPSession(page);
-  await session
-    .send("Network.setCookies", {
-      cookies: current.map(({ domain, expires, ...cookie }) => ({
+  await Promise.all([
+    session.send("Network.setCookies", {
+      cookies: cookies.filter(live).map(({ domain, expires, ...cookie }) => ({
         ...cookie,
         ...(expires === -1 ? {} : { expires }),
         ...(domain.startsWith(".") ? { domain } : { url: "https://" + domain + "/" }),
       })),
-    })
-    .finally(() => session.detach());
+    }),
+    ...cookies
+      .filter((cookie) => !live(cookie))
+      .map(({ name, domain, path }) =>
+        session.send("Network.deleteCookies", { name, domain, path }),
+      ),
+  ]).finally(() => session.detach());
 };
 const readCookies = async (page: Page): Promise<State["cookies"]> => {
   const session = await page.context().newCDPSession(page);
@@ -274,35 +279,36 @@ export const createRuntime = (options: RuntimeOptions) => {
 
   const openShared = async (fill: (path: string) => Promise<void>): Promise<Host> => {
     const entry = (shared ??= startShared());
+    const name = entry.free.shift();
+    if (!name) throw new Error("Capacity");
     entry.users++;
+    let path = "";
+    let reusable = true;
+    const leave = async () => {
+      if (path && reusable)
+        await removeDirectory(path).then(
+          () => entry.free.push(name),
+          () => undefined,
+        );
+      await leaveShared(entry);
+    };
     try {
-      const name = entry.free.shift();
-      if (!name) throw new Error("Capacity");
-      const path = join(await entry.directory, name);
+      path = join(await entry.directory, name);
       await fill(path);
       const browse = await entry.browse;
+      // external: Chromium can still open this directory after a failed attempt, so another account must not get it.
+      reusable = false;
       const page = await browse.open(name);
-      let reusable = false;
-      return {
-        browse,
-        page,
-        path,
-        async closed() {
-          if (entry.users === 1) return stopShared(entry);
-          await bounded(page.close(), 2000).catch(() => undefined);
-          await filesClosed(path);
-          reusable = true;
-        },
-        async leave() {
-          if (reusable) {
-            await removeDirectory(path);
-            entry.free.push(name);
-          }
-          await leaveShared(entry);
-        },
+      const close = async () => {
+        if (entry.users === 1) return stopShared(entry);
+        await bounded(page.close(), 2000).catch(() => undefined);
+        await filesClosed(path);
+        reusable = true;
       };
+      let closing: Promise<void> | undefined;
+      return { browse, page, path, closed: () => (closing ??= close()), leave };
     } catch (error) {
-      await leaveShared(entry);
+      await leave();
       throw error;
     }
   };
@@ -428,11 +434,11 @@ export const createRuntime = (options: RuntimeOptions) => {
       ),
       1000,
     ).catch(() => undefined);
-    const size = items?.reduce((sum, { name, value }) => sum + name.length + value.length, 0);
-    if (!items || !size || size > storageBytes) return;
+    if (!items) return;
+    const size = items.reduce((sum, { name, value }) => sum + name.length + value.length, 0);
     member.storage = [
       ...member.storage.filter((saved) => saved.origin !== origin),
-      { origin, localStorage: items },
+      ...(size > storageBytes ? [] : [{ origin, localStorage: items }]),
     ];
   };
 
@@ -464,13 +470,15 @@ export const createRuntime = (options: RuntimeOptions) => {
       try {
         await Promise.all([...member.popups].map((popup) => popup.close().catch(() => undefined)));
         if (saving) await save(key, member);
-        await (saving ? Promise.resolve() : member.closed())
+        await member
+          .closed()
           .then(() => captureCache(member.path))
           .then((files) => member.store.saveCache(key, files))
           .catch(() => undefined);
         return "saved" as const;
       } finally {
         members.delete(key);
+        await member.closed().catch(() => undefined);
         member.proxy.close();
         await member.leave();
       }

@@ -3,7 +3,13 @@ import { UserFacingError } from "@executor-js/utils/user-facing-error";
 /** Provider definitions are authored in apps, not registered through SDK CRUD. */
 import { Schema } from "effect";
 import { ProviderId } from "./shared.ts";
-import { BrowserPolicy, siteDeclaration, CredentialHost, DeclaredAuthMethod } from "apps/contracts";
+import {
+  BrowserPolicy,
+  managedBrowserHost,
+  siteDeclaration,
+  CredentialHost,
+  DeclaredAuthMethod,
+} from "apps/contracts";
 
 /** An author-chosen method name such as apiKey or oauth. */
 export const AuthMethodName = Schema.NonEmptyString;
@@ -38,7 +44,7 @@ export const browserSite = (definition: ProviderDefinition) => {
   const method = definition.auth.token;
   if (
     definition.hosts?.length !== 1 ||
-    definition.hosts[0] !== "browser.executor.invalid" ||
+    definition.hosts[0] !== managedBrowserHost ||
     method?.type !== "secrets"
   )
     return undefined;

@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/webhooks.ts b/packages/sdk/src/implementation/webhooks.ts
+--- a/packages/sdk/src/implementation/webhooks.ts
++++ b/packages/sdk/src/implementation/webhooks.ts
+@@ -643,7 +643,7 @@
+               Result.isSuccess(result) && renewable
+                 ? completed + 5 * 60000
+                 : renew && Result.isFailure(result)
+-                  ? completed + (row.failure === null ? 60000 : 5 * 60000)
++                  ? completed + 60000
+                   : 0;
+             yield* transaction(db, () =>
+               Effect.gen(function* () {

@@ -119,7 +119,7 @@ tests(declarations, {
             endExpired: () => Effect.void,
             nextWake: Effect.succeed(null),
           },
-          [WebhookSourceHost]: { tick: () => pass },
+          [WebhookSourceHost]: { tick: () => pass, nextWake: Effect.succeed(null) },
         },
         () => Effect.void,
         { runner: "sweep", concurrency: 1, pollMilliseconds: 1_000 },

@@ -8,10 +8,10 @@ const [, , directory, executable] = process.argv;
 const root = realpathSync(directory);
 const peer = join(root, "runtime", "browser-peer.mjs");
 const installed = createRequire(peer);
-for (const name of ["playwright", "@roamhq/wrtc"]) {
+for (const name of ["playwright-core", "@roamhq/wrtc"]) {
   if (!installed.resolve(name).startsWith(root + sep)) throw new Error("Missing installed " + name);
 }
-if (!installed("playwright").chromium.launchPersistentContext)
+if (!installed("playwright-core").chromium.launchPersistentContext)
   throw new Error("Missing browser driver");
 const rtc = installed("@roamhq/wrtc");
 const pc = new rtc.RTCPeerConnection({ iceServers: [] });

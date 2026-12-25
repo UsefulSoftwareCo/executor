@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Forwarding the app's profile header lets an app name a profile the host did not link."
+}

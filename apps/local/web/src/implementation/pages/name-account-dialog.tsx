@@ -2,7 +2,7 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { useEffect, useState } from "react";
 import { Exit, Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import type { Account, AppId } from "@executor-js/sdk";
+import { providerDisplayName, type Account, type AppId } from "@executor-js/sdk";
 import { QueryView } from "@executor-js/ui/dashboard/context";
 import {
   NameAccountForm,
@@ -37,7 +37,7 @@ export function NameAccountDialog() {
           <NameAccountHeader provider={pending.saved.provider} />
           <LocalNameAccount
             account={{ id: pending.account, label: pending.saved.account.label }}
-            providerName={pending.saved.provider.definition.name}
+            providerName={providerDisplayName(pending.saved.provider.definition)}
             app={pending.app}
             onPendingChange={setBusy}
             onDone={close}
@@ -59,7 +59,7 @@ export function NameAccountDialog() {
               <NameAccountHeader provider={data.provider} />
               <LocalNameAccount
                 account={data.account}
-                providerName={data.provider.definition.name}
+                providerName={providerDisplayName(data.provider.definition)}
                 app={pending.app}
                 onPendingChange={setBusy}
                 onDone={close}

@@ -1,6 +1,6 @@
 import { parseUrl } from "./url.ts";
 import { Schema } from "effect";
-import type { CDPSession, Page } from "playwright";
+import type { CDPSession, Page } from "playwright-core";
 import { bounded } from "./live-profiles.ts";
 import { pageKeys } from "./primitives.ts";
 import { hasWindow } from "./browse.ts";
@@ -48,14 +48,10 @@ const Key = Schema.Literals([
   "ControlOrMeta+Shift+z",
   "Control+Backspace",
   "Meta+Backspace",
-  "Shift+ArrowLeft",
-  "Shift+ArrowRight",
-  "Shift+ArrowUp",
-  "Shift+ArrowDown",
   "Shift+Home",
   "Shift+End",
 ]);
-const Text = Schema.String.check(Schema.isPattern(/^[^\p{Cc}\p{Cs}]{1,512}$/u));
+const Text = Schema.String.check(Schema.isPattern(/^(?:[^\p{Cc}\p{Cs}]|[\n\t]){1,512}$/u));
 const Scroll = Schema.Struct({
   type: Schema.Literal("scroll"),
   x: X,
@@ -100,6 +96,27 @@ const Input = Schema.Union([
   Schema.Struct({ type: Schema.Literal("text"), text: Text }),
 ]);
 const valid = Schema.is(Input);
+
+// external: A blinking caret redraws the page twice a second, so its sharp picture would keep giving way to video.
+const steadyCaret = async (cdp: CDPSession) => {
+  const steady = async (frameId: string) => {
+    await cdp.send("DOM.enable");
+    await cdp.send("CSS.enable");
+    const { styleSheetId } = await cdp.send("CSS.createStyleSheet", { frameId });
+    const text = ":root { caret-animation: manual !important }";
+    await cdp.send("CSS.setStyleSheetText", { styleSheetId, text });
+    await cdp.send("CSS.disable");
+    await cdp.send("DOM.disable");
+  };
+  let tail = Promise.resolve();
+  const queue = (frameId: string) => {
+    tail = tail.then(() => steady(frameId)).catch(() => undefined);
+  };
+  cdp.on("Page.frameNavigated", ({ frame }) => queue(frame.id));
+  await cdp.send("Page.enable");
+  const { frameTree } = await cdp.send("Page.getFrameTree");
+  queue(frameTree.frame.id);
+};
 
 export const interactive = (
   page: Page,
@@ -157,6 +174,7 @@ export const interactive = (
       cdp.once("close", () => {
         if (session === cdp) void drop();
       });
+      void steadyCaret(cdp).catch(() => undefined);
     } catch {
       await drop();
     }
@@ -173,7 +191,11 @@ export const interactive = (
 
   const act = async (event: typeof Input.Type) => {
     await ready;
-    if (closed) throw new Error("Interactive tab closed");
+    if (closed) return;
+    if ("x" in event && (event.x >= width || event.y >= height)) {
+      if (event.type !== "release") return;
+      event = { ...event, x: Math.min(event.x, width - 1), y: Math.min(event.y, height - 1) };
+    }
     if (event.type === "click") {
       pointer = event;
       return page.mouse.click(event.x, event.y);
@@ -192,7 +214,9 @@ export const interactive = (
       keysDown.delete(event.key);
       return page.keyboard.up(event.key);
     }
-    if (event.type === "text") return page.keyboard.type(event.text);
+    // external: Playwright types a newline as the Enter key, which sends a message in a chat.
+    if (event.type === "text")
+      return page.keyboard[/^[^\n\t]$/u.test(event.text) ? "type" : "insertText"](event.text);
     if (event.type === "scroll") {
       if (session)
         return session.send("Input.dispatchMouseEvent", {
@@ -221,16 +245,26 @@ export const interactive = (
     }
   };
 
+  const perform = (event: typeof Input.Type) =>
+    bounded(act(event), 8000).catch((error: unknown) => {
+      if (!closed) throw error;
+    });
+
+  // external: Playwright keeps a key or button down until it is released, even for the page's next viewer.
+  const release = async () => {
+    const releases = [...keysDown].map((key) => page.keyboard.up(key));
+    if (pressed) releases.push(page.mouse.up());
+    keysDown.clear();
+    pressed = false;
+    await bounded(Promise.all(releases), 1000).catch(() => undefined);
+  };
+
   const onClose = () => void close();
   const close = async () => {
     page.off("close", onClose);
     closed = true;
     await drop();
-    // external: Playwright keeps a key or button down until it is released, even for the page's next viewer.
-    if (page.isClosed()) return;
-    const releases = [...keysDown].map((key) => page.keyboard.up(key));
-    if (pressed) releases.push(page.mouse.up());
-    await bounded(Promise.all(releases), 1000).catch(() => undefined);
+    if (!page.isClosed()) await release();
   };
   page.once("close", onClose);
 
@@ -249,22 +283,19 @@ export const interactive = (
     relay(event: typeof Scroll.Type | typeof Move.Type) {
       if (closed || event.x >= width || event.y >= height) return undefined;
       if (event.type === "move" ? pressed : !session) return undefined;
-      return bounded(act(event), 8000);
+      return perform(event);
     },
     async density(pixelRatio: unknown, size = { width, height }) {
       await ready;
       const ratio = density(pixelRatio, size.width, size.height);
-      if (session && (scale !== ratio || width !== size.width || height !== size.height)) {
-        // external: CDP keeps input in CSS pixels while the compositor draws at display density.
-        await resize(session, ratio, size);
-        width = size.width;
-        height = size.height;
-        scale = ratio;
-      }
-      return {
-        width: Math.min(3840, Math.ceil(width * scale)),
-        height: Math.min(2880, Math.ceil(height * scale)),
-      };
+      if (scale === ratio && width === size.width && height === size.height) return false;
+      // external: CDP keeps input in CSS pixels while the compositor draws at display density.
+      if (session) await resize(session, ratio, size);
+      else await page.setViewportSize(size);
+      width = size.width;
+      height = size.height;
+      scale = ratio;
+      return true;
     },
     async still() {
       if (!session || closed) return;
@@ -277,7 +308,7 @@ export const interactive = (
     blockedOrigin: () => blockedNavigation(page),
     followOrigin(callback: (origin: string) => void) {
       let last: string | undefined;
-      const changed = (frame: import("playwright").Frame) => {
+      const changed = (frame: import("playwright-core").Frame) => {
         if (frame !== page.mainFrame()) return;
         const url = parseUrl(frame.url());
         if (url?.protocol !== "https:" || url.origin === last) return;
@@ -289,18 +320,19 @@ export const interactive = (
       return () => void page.off("framenavigated", changed);
     },
     input: async (event: unknown): Promise<void> => {
-      if (!valid(event) || ("x" in event && (event.x >= width || event.y >= height)))
-        throw new Error("Invalid input");
-      if (closed || queued >= maxInputs) throw new Error("Interactive tab unavailable");
+      if (!valid(event)) throw new Error("Invalid input");
+      if (closed) return;
+      if (queued >= maxInputs) throw new Error("Interactive tab unavailable");
       queued++;
       const run = tail
-        .then(() => bounded(act(event), 8000))
+        .then(() => perform(event))
         .finally(() => {
           queued--;
         });
       tail = run.catch(() => undefined);
       await run;
     },
+    release,
     close,
   };
 };

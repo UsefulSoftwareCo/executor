@@ -1,3 +1,4 @@
+import { providerDisplayName } from "@executor-js/sdk";
 import type { Account, AccountHealth, AppId, Provider } from "@executor-js/sdk";
 import { Exit, type Cause } from "effect";
 import { useState, type ComponentType, type ReactNode } from "react";
@@ -63,7 +64,7 @@ export function NameAccountHeader({ provider }: { readonly provider?: Provider |
       <DialogTitle className="min-w-0 text-base">Name this account</DialogTitle>
       <DialogDescription className="sr-only">
         {provider
-          ? `Name the ${provider.definition.name} account you connected.`
+          ? `Name the ${providerDisplayName(provider.definition)} account you connected.`
           : "Loading the connected account."}
       </DialogDescription>
     </div>

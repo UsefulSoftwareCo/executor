@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Page, Request } from "playwright";
+import type { Page, Request } from "playwright-core";
 import {
   bounded,
   DeadlineExceeded,
@@ -12,7 +12,7 @@ import {
 import { bypassServiceWorkers } from "./http-cache.ts";
 import { requestJson } from "./network.ts";
 import { allowed, allowsDestination, toolOrigins, type Grant } from "./policy.ts";
-import { primitive } from "./primitives.ts";
+import { FillRefused, primitive } from "./primitives.ts";
 import { record, stepActions } from "./recorder.ts";
 import { responseWaits } from "./responses.ts";
 import type { createRuntime } from "./runtime.ts";
@@ -61,6 +61,7 @@ export const toolTabs = (
     if (!tab.reuse || !allowed(tab.page.url(), [tab.origin])) return false;
     tab.responses.close();
     tab.reuse.idle = true;
+    tab.reuse.idleSince = Date.now();
     const stillLoading = failed && tab.loading() && !tab.reuse.continued;
     tab.reuse.reload = failed && !stillLoading;
     tab.reuse.continued = stillLoading;
@@ -75,13 +76,15 @@ export const toolTabs = (
     reuse: NonNullable<ToolTab["reuse"]>,
     grant: Grant,
     address: string,
+    fresh: boolean,
   ) => {
     reuse.idle = false;
-    if (reuse.reload || (address !== grant.url && tab.page.url() !== address)) {
+    const reload = reuse.reload || fresh;
+    if (reload || (address !== grant.url && tab.page.url() !== address)) {
       try {
-        if (reuse.reload) await tab.page.goto("about:blank", { timeout: 5000 });
+        if (reload) await tab.page.goto("about:blank", { timeout: 5000 });
         await profiles.visit(tab.page, address, grant, [tab.origin], {
-          sameDocument: !reuse.reload,
+          sameDocument: !reload,
         });
         profiles.requireAccess(key, grant);
       } catch (error) {
@@ -103,7 +106,7 @@ export const toolTabs = (
     args: Args,
     reusable: boolean,
   ) => {
-    const profile = await profiles.acquire(key, grant);
+    const profile = await profiles.acquire(key, grant, "tool");
     try {
       const { origin } = new URL(address);
       const expires = Math.min(grant.expiresAt, Date.now() + options.tabMs);
@@ -127,6 +130,7 @@ export const toolTabs = (
           ? {
               reuse: {
                 idle: false,
+                idleSince: 0,
                 reload: false,
                 continued: false,
                 grantDeadline: grant.expiresAt,
@@ -158,7 +162,7 @@ export const toolTabs = (
       tab.expires > Date.now() &&
       allowed(tab.page.url(), [tab.origin])
     )
-      return resume(key, tab, tab.reuse, grant, address);
+      return resume(key, tab, tab.reuse, grant, address, args.fresh === true);
     const occupant = await profiles.yieldTab(key);
     if (occupant?.kind === "tool") return undefined;
     if (occupant) throw new ProfileBusy("Denied");
@@ -183,8 +187,8 @@ export const toolTabs = (
       try {
         await tab.network?.begin();
         await execute();
-      } catch {
-        return { failed: index, refused: step.action === "fill" };
+      } catch (error) {
+        return { failed: index, refused: error instanceof FillRefused };
       }
     }
     return {};
@@ -205,6 +209,7 @@ export const toolTabs = (
         return tab.responses.read(
           args.wait,
           typeof args.ms === "number" ? Math.min(Math.max(args.ms, 0), responseSliceMs) : 0,
+          args.last === true,
         );
       case "goto": {
         if (typeof args.url !== "string" || !allowed(args.url, [tab.origin]))

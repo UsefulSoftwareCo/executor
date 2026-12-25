@@ -62,9 +62,13 @@ export const startBrowserHost = async (options: Options) => {
   };
   const fixed = scope.mode === "self-host" ? undefined : create(scope.tenant);
   const hosts = new Map<string, ReturnType<typeof create>>();
-  const select = (organization: string | undefined) => {
+  const closing = new Map<string, Promise<void>>();
+  let draining = false;
+  const select = async (organization: string | undefined) => {
     if (scope.mode !== "self-host") return fixed;
     if (!organization || !/^[a-zA-Z0-9_-]{1,128}$/u.test(organization)) return undefined;
+    while (closing.has(organization)) await closing.get(organization);
+    if (draining) return undefined;
     let host = hosts.get(organization);
     if (!host) {
       if (hosts.size >= 32) return undefined;
@@ -81,14 +85,22 @@ export const startBrowserHost = async (options: Options) => {
     for (const [key, host] of hosts) {
       if (Date.now() - host.last < 900000) continue;
       hosts.delete(key);
-      void host.pool.close().catch(() => console.error("Browser shutdown failed"));
+      const closed = host.pool
+        .close()
+        .catch(() => console.error("Browser shutdown failed"))
+        .finally(() => closing.delete(key));
+      closing.set(key, closed);
     }
   }, 60000);
   cleanup.unref();
   const drain = async () => {
+    draining = true;
     clearInterval(cleanup);
     if (fixed) await fixed.pool.close();
-    await Promise.all([...hosts.values()].map((host) => host.pool.close()));
+    await Promise.all([
+      ...closing.values(),
+      ...[...hosts.values()].map((host) => host.pool.close()),
+    ]);
   };
   const server = browserEndpoint(secret, select, drain);
   try {

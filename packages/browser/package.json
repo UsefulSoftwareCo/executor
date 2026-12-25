@@ -13,7 +13,7 @@
     "@roamhq/wrtc": "0.10.0",
     "effect": "4.2.1",
     "ipaddr.js": "2.5.0",
-    "playwright": "1.63.0",
+    "playwright-core": "1.63.0",
     "tldts": "7.4.13",
     "ws": "8.23.2"
   },

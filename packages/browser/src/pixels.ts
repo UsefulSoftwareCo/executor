@@ -1,4 +1,4 @@
-import type { Page } from "playwright";
+import type { Page } from "playwright-core";
 import type { CaptureExtension } from "./capture-extension.ts";
 import type { interactive } from "./interactive.ts";
 import { bounded } from "./live-profiles.ts";
@@ -13,10 +13,30 @@ const pngWidth = (png: Buffer) => png.readUInt32BE(16);
 export const videoBudget = (width: number, height: number) =>
   Math.min(20_000_000, Math.max(8_000_000, width * height * 5));
 
+const bucketMs = 15_000;
+
+export function recentMinimum() {
+  let earlier = Infinity;
+  let latest = Infinity;
+  let ends = 0;
+  return {
+    value: () => Math.min(earlier, latest),
+    add(next: number) {
+      const now = performance.now();
+      if (now >= ends) {
+        earlier = now < ends + bucketMs ? latest : Infinity;
+        latest = Infinity;
+        ends = now + bucketMs;
+      }
+      latest = Math.min(latest, next);
+    },
+  };
+}
+
 export function adaptiveRate(initial: number, change: (rate: number) => void) {
   let limit = initial;
   let rate = initial;
-  let baseline = Infinity;
+  const quickest = recentMinimum();
   let healthy = 0;
   const set = (target: number) => {
     const next = Math.round(Math.min(limit, Math.max(1_500_000, target)));
@@ -33,7 +53,8 @@ export function adaptiveRate(initial: number, change: (rate: number) => void) {
       set(limit * share);
     },
     sample(delay: number, congested: boolean, active: boolean) {
-      baseline = Math.min(baseline, delay);
+      quickest.add(delay);
+      const baseline = quickest.value();
       if (congested || delay > baseline + 120) {
         healthy = 0;
         set(rate * 0.7);
@@ -132,7 +153,8 @@ export function tabPixels(
   };
 
   const still = async () => {
-    if (closed || held || !view.ready()) return;
+    if (closed || held) return;
+    if (!view.ready()) return settle();
     const at = revision;
     nextStill = Date.now() + stillMs;
     const png = await controller.still();
@@ -140,14 +162,16 @@ export function tabPixels(
     // external: Chromium can still draw at the previous pixel density for a moment.
     if (pngWidth(png) !== size().width && blurry++ < 5) return settle();
     blurry = 0;
-    if (closed || held || at !== revision || !view.ready() || shown?.equals(png)) return;
+    if (closed || held || at !== revision || shown?.equals(png)) return;
+    if (!view.ready()) return settle();
     shown = png;
     view.still(png);
   };
   const settle = (soon = false) => {
     clearTimeout(quiet);
+    if (closed) return;
     quiet = setTimeout(
-      () => void still().catch(() => undefined),
+      () => void still().catch(() => settle()),
       soon ? 0 : Math.max(quietMs, nextStill - Date.now()),
     );
   };

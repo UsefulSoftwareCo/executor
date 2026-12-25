@@ -1,17 +1,18 @@
 import { randomUUID } from "node:crypto";
 import type { ServerResponse } from "node:http";
-import type { Page } from "playwright";
+import type { Page } from "playwright-core";
 import type { CaptureExtension } from "./capture-extension.ts";
 import { viewport, isMove, isScroll, maxInputs, type interactive } from "./interactive.ts";
 import { openPeer } from "./peer-client.ts";
-import { tabPixels } from "./pixels.ts";
+import { recentMinimum, tabPixels } from "./pixels.ts";
 import type { TurnEndpoint } from "./turn.ts";
 
 const maxPacket = 4 * 1024 * 1024;
 const maxWaiting = 64 * 1024 * 1024;
-const askMs = 50;
+const askMs = 200;
 const maxMoves = maxInputs / 4;
 
+export const viewType = "application/vnd.executor.view";
 const packets = { message: 0, key: 1, delta: 2, still: 3, more: 4 } as const;
 
 export function liveStream(
@@ -53,7 +54,7 @@ export function liveStream(
   };
   const write = (value: object) => packet(packets.message, Buffer.from(JSON.stringify(value)));
   response.writeHead(200, {
-    "content-type": "application/vnd.executor.view",
+    "content-type": viewType,
     "cache-control": "no-store, no-transform",
     "x-accel-buffering": "no",
   });
@@ -64,12 +65,12 @@ export function liveStream(
   let probe = 0;
   let askedAt = 0;
   const asked: { probe: number; at: number }[] = [];
-  let quickest = Infinity;
+  const quickest = recentMinimum();
   let slowest = 0;
   let overloaded = false;
   let held = false;
   const waiting = () => (asked[0] ? performance.now() - asked[0].at : 0);
-  const late = () => waiting() > (quickest === Infinity ? 500 : quickest) + 100;
+  const late = () => waiting() > (quickest.value() === Infinity ? 500 : quickest.value()) + 100;
   const ready = () => open() && !response.writableNeedDrain && !late();
   const hold = () => {
     if (held) return;
@@ -194,13 +195,13 @@ export function liveStream(
           const found = asked.splice(0, index + 1).at(-1);
           if (!found) return;
           const delay = performance.now() - found.at;
-          quickest = Math.min(quickest, delay);
+          quickest.add(delay);
           slowest = Math.max(slowest, delay);
           overloaded ||= "overloaded" in answer && answer.overloaded === true;
           resume();
         } else if ("width" in answer && "height" in answer && "pixelRatio" in answer) {
-          await controller.density(answer.pixelRatio, viewport(answer.width, answer.height));
-          if (closed || !valid()) return;
+          const size = viewport(answer.width, answer.height);
+          if (!(await controller.density(answer.pixelRatio, size)) || closed || !valid()) return;
           announce();
           pixels.resized();
         }

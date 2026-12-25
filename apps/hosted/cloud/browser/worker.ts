@@ -12,6 +12,8 @@ import {
   Tenant,
   profileGrant,
   declaredGrant,
+  relaySecretHeader,
+  viewerActions,
   allowsOrigin,
   type Grant,
 } from "@executor-js/browser/policy";
@@ -46,11 +48,22 @@ interface State {
     setInactivityTimeout(ms: number): Promise<void>;
     destroy(): Promise<void>;
   };
-  storage: { get(key: string): Promise<unknown>; put(key: string, value: string): Promise<void> };
+  storage: {
+    get(key: string): Promise<unknown>;
+    put(key: string, value: unknown): Promise<void>;
+    delete(key: string): Promise<unknown>;
+    list(options: { prefix: string }): Promise<Map<string, unknown>>;
+  };
   blockConcurrencyWhile<T>(callback: () => Promise<T>): Promise<T>;
 }
 
 const containerStartMs = 75_000;
+const drainMs = 60_000;
+const drainAttemptMs = 20_000;
+const siteRenewalMs = 15 * 60_000;
+
+const Site = Schema.Struct({ origins: Schema.Array(Schema.String), expiresAt: Schema.Number });
+const decodeSite = Schema.decodeUnknownSync(Site);
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 const hex = (value: ArrayBuffer) =>
@@ -73,13 +86,21 @@ const equal = async (a: string, b: string) => {
   for (let i = 0; i < x.length; i++) diff |= x.charCodeAt(i) ^ y.charCodeAt(i);
   return diff === 0;
 };
-const tenants = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Tenant)));
+const storeToken = (env: Environment, org: string) =>
+  derive(env.BROWSER_SNAPSHOT_KEY, "store:" + org);
+const logFailure = (event: string, error: unknown) =>
+  console.error(event + ": " + (error instanceof Error ? error.name : "Error"));
+
+const organizationId = /^[a-zA-Z0-9_-]{1,128}$/u;
+const decodeTenants = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Tenant)));
+let tenants: readonly Tenant[] | undefined;
 const organizationTenant = async (env: Environment, org: string): Promise<Tenant | undefined> => {
-  if (!/^[a-zA-Z0-9_-]{1,128}$/u.test(org)) return undefined;
+  if (!organizationId.test(org)) return undefined;
   if (!env.BROWSER_SNAPSHOT_KEY || !/^[a-f0-9]{64}$/u.test(env.BROWSER_SNAPSHOT_KEY))
     return undefined;
+  tenants ??= decodeTenants(env.BROWSER_TENANTS ?? "[]");
   return (
-    tenants(env.BROWSER_TENANTS ?? "[]").find((t) => t.organization === org) ?? {
+    tenants.find((t) => t.organization === org) ?? {
       organization: org,
       snapshotKey: await derive(env.BROWSER_SNAPSHOT_KEY, "browser:" + org),
     }
@@ -102,12 +123,9 @@ const route = async (request: Request, env: Environment, storageOwner?: string) 
     const org = request.headers.get("x-executor-organization");
     if (
       !org ||
-      !/^[a-zA-Z0-9_-]{1,128}$/u.test(org) ||
+      !organizationId.test(org) ||
       request.method !== "POST" ||
-      !(await equal(
-        request.headers.get("x-executor-browser-secret") ?? "",
-        env.EXECUTOR_BROWSER_SECRET,
-      ))
+      !(await equal(request.headers.get(relaySecretHeader) ?? "", env.EXECUTOR_BROWSER_SECRET))
     )
       return refused();
     return env.BROWSERS.getByName(org).fetch(
@@ -119,15 +137,10 @@ const route = async (request: Request, env: Environment, storageOwner?: string) 
     );
   }
   if (!token && url.pathname !== "/viewer") return refused();
-  const match = /^\/state\/([a-zA-Z0-9_-]{1,128})\/([a-z0-9.]+)$/u.exec(url.pathname);
+  const match = /^\/state\/([^/]+)\/([a-z0-9.]+)$/u.exec(url.pathname);
   if (match) {
     const org = match[1];
-    if (
-      !token ||
-      !org ||
-      storageOwner !== org ||
-      !(await equal(token, await derive(env.BROWSER_SNAPSHOT_KEY, "store:" + org)))
-    )
+    if (!token || !org || storageOwner !== org || !(await equal(token, await storeToken(env, org))))
       return refused();
     const target = snapshotTarget(match[2] ?? "");
     return target ? snapshotRequest(env.SNAPSHOTS, request, org, target) : refused();
@@ -135,10 +148,7 @@ const route = async (request: Request, env: Environment, storageOwner?: string) 
   if (
     (url.pathname !== "/mcp" && url.pathname !== "/viewer") ||
     request.method !== "POST" ||
-    !(await equal(
-      request.headers.get("x-executor-browser-secret") ?? "",
-      env.EXECUTOR_BROWSER_SECRET,
-    ))
+    !(await equal(request.headers.get(relaySecretHeader) ?? "", env.EXECUTOR_BROWSER_SECRET))
   )
     return refused();
   const app = request.headers.get("x-executor-app-id");
@@ -164,12 +174,7 @@ const route = async (request: Request, env: Environment, storageOwner?: string) 
   if (url.pathname === "/viewer") {
     const action = request.headers.get("x-executor-viewer-action");
     const owner = request.headers.get("x-executor-viewer-owner");
-    if (
-      !owner ||
-      !/^[a-f0-9]{64}$/u.test(owner) ||
-      !action ||
-      !["open", "frame", "input", "stream", "signal", "close"].includes(action)
-    )
+    if (!owner || !/^[a-f0-9]{64}$/u.test(owner) || !action || !viewerActions.includes(action))
       return refused();
     headers.set("x-executor-viewer-action", action);
     headers.set("x-executor-viewer-owner", owner);
@@ -184,7 +189,8 @@ export default {
   async fetch(request: Request, env: Environment) {
     try {
       return await route(request, env);
-    } catch {
+    } catch (error) {
+      logFailure("Browser request failed", error);
       return refused(503);
     }
   },
@@ -209,7 +215,7 @@ export class BrowserEgress extends WorkerEntrypoint<Environment> {
           !/^[a-f0-9]{64}$/u.test(signature) ||
           !(await equal(
             request.headers.get("authorization") ?? "",
-            "Bearer " + (await derive(this.env.BROWSER_SNAPSHOT_KEY, "store:" + org)),
+            "Bearer " + (await storeToken(this.env, org)),
           ))
         )
           return refused();
@@ -230,7 +236,7 @@ export class BrowserEgress extends WorkerEntrypoint<Environment> {
         this.env.BROWSER_TURN_SECRET &&
         (await equal(
           request.headers.get("authorization") ?? "",
-          "Bearer " + (await derive(this.env.BROWSER_SNAPSHOT_KEY, "store:" + org)),
+          "Bearer " + (await storeToken(this.env, org)),
         ))
       )
         return turn(request, this.env.BROWSER_TURN_HOST, this.env.BROWSER_TURN_SECRET);
@@ -248,13 +254,47 @@ export class BrowserEgress extends WorkerEntrypoint<Environment> {
 }
 
 export class OrganizationBrowser {
-  private readonly sites = new Map<string, Grant>();
+  private readonly sites = new Map<string, typeof Site.Type>();
   private readonly state: State;
   private readonly env: Environment;
   private ready = false;
+  private intercepted = false;
+  private drainingSince: number | undefined;
   constructor(state: State, env: Environment) {
     this.state = state;
     this.env = env;
+    void state.blockConcurrencyWhile(async () => {
+      for (const [key, site] of await state.storage.list({ prefix: "site:" }))
+        this.sites.set(key, decodeSite(site));
+    });
+  }
+  private async forgetSites(matches: (site: typeof Site.Type) => boolean) {
+    const keys = [...this.sites].filter(([, site]) => matches(site)).map(([key]) => key);
+    for (const key of keys) this.sites.delete(key);
+    await Promise.all(keys.map((key) => this.state.storage.delete(key)));
+  }
+  private async intercept(organization: string) {
+    const egress = this.state.exports.BrowserEgress({ props: { organization } });
+    await this.state.container.interceptOutboundHttps("*", egress);
+    this.intercepted = true;
+  }
+  private async stopped(secret: string) {
+    const { container } = this.state;
+    this.drainingSince ??= Date.now();
+    try {
+      const { status } = await container.getTcpPort(8080).fetch("http://container/drain", {
+        method: "POST",
+        headers: { [relaySecretHeader]: secret },
+        signal: AbortSignal.timeout(drainAttemptMs),
+      });
+      if (status !== 204) console.error("Browser container drain failed: " + status);
+    } catch (error) {
+      if (Date.now() - this.drainingSince < drainMs) return false;
+      logFailure("Browser container drain abandoned", error);
+    }
+    await container.destroy();
+    this.drainingSince = undefined;
+    return true;
   }
   async fetch(request: Request) {
     if (request.url === "https://internal/egress") {
@@ -276,7 +316,7 @@ export class OrganizationBrowser {
       const { container, storage } = this.state;
       if (removal.scope === "organization") {
         await storage.put("erased", "1");
-        this.sites.clear();
+        await this.forgetSites(() => true);
         await eraseSnapshots(bucket, org);
         if (container.running) await container.destroy();
       } else {
@@ -287,10 +327,7 @@ export class OrganizationBrowser {
             method: "POST",
             headers: {
               "x-executor-organization": org,
-              "x-executor-browser-secret": await derive(
-                this.env.BROWSER_SNAPSHOT_KEY,
-                "relay:" + org,
-              ),
+              [relaySecretHeader]: await derive(this.env.BROWSER_SNAPSHOT_KEY, "relay:" + org),
             },
             body: JSON.stringify(removal),
           });
@@ -301,12 +338,11 @@ export class OrganizationBrowser {
     }
     const site = request.headers.get("x-executor-browser-site") ?? "";
     const grant = declaredGrant(tenant, request.headers.get("x-executor-app-id") ?? "", site);
-    for (const [key, value] of this.sites)
-      if (value.expiresAt <= Date.now()) this.sites.delete(key);
-    const siteKey = JSON.stringify([grant.app, site]);
-    if (this.sites.size >= 256 && !this.sites.has(siteKey)) return refused(429);
-    this.sites.set(siteKey, grant);
     const { container, storage } = this.state;
+    await this.forgetSites(({ expiresAt }) => expiresAt <= Date.now());
+    const siteKey = "site:" + (await hash(JSON.stringify([grant.app, site])));
+    const saved = this.sites.get(siteKey);
+    if (this.sites.size >= 256 && !saved) return refused(429);
     const secret = await derive(this.env.BROWSER_SNAPSHOT_KEY, "relay:" + org);
     const config = JSON.stringify(tenant);
     const revision = await hash(
@@ -321,21 +357,15 @@ export class OrganizationBrowser {
       ]),
     );
     const port = await this.state.blockConcurrencyWhile(async () => {
-      if (await storage.get("erased")) return undefined;
-      if (container.running && (await storage.get("revision")) !== revision) {
-        const drained = await container.getTcpPort(8080).fetch("http://container/drain", {
-          method: "POST",
-          headers: { "x-executor-browser-secret": secret },
-          signal: AbortSignal.timeout(20000),
-        });
-        if (drained.status !== 204) throw new Error("Browser container did not drain");
-        await container.destroy();
-      }
+      if (await storage.get("erased")) return 410;
+      // external: Cloudflare drops the handler when this object restarts, and a draining container still saves through it.
+      if (container.running && !this.intercepted) await this.intercept(org);
+      if (container.running && (await storage.get("revision")) !== revision)
+        if (!(await this.stopped(secret))) return 503;
       if (!container.running) {
         this.ready = false;
         await storage.put("revision", revision);
-        const egress = this.state.exports.BrowserEgress({ props: { organization: org } });
-        await container.interceptOutboundHttps("*", egress);
+        await this.intercept(org);
         container.start({
           image: container.images.browse,
           instance: "standard-2",
@@ -350,16 +380,25 @@ export class OrganizationBrowser {
               : {}),
             EXECUTOR_BROWSER_SECRET: secret,
             SNAPSHOT_URL: this.env.BROWSER_ORIGIN + "/state/" + org,
-            SNAPSHOT_SECRET: await derive(this.env.BROWSER_SNAPSHOT_KEY, "store:" + org),
+            SNAPSHOT_SECRET: await storeToken(this.env, org),
           },
         });
       }
       await container.setInactivityTimeout(900000);
       return container.getTcpPort(8080);
     });
-    if (!port) return refused(410);
+    if (typeof port === "number") return refused(port);
+    if (
+      !saved ||
+      String(saved.origins) !== String(grant.origins) ||
+      saved.expiresAt < Date.now() + siteRenewalMs
+    ) {
+      const { origins, expiresAt } = grant;
+      this.sites.set(siteKey, { origins, expiresAt });
+      await storage.put(siteKey, { origins, expiresAt });
+    }
     const headers = new Headers(request.headers);
-    headers.set("x-executor-browser-secret", secret);
+    headers.set(relaySecretHeader, secret);
     const deadline = Date.now() + containerStartMs;
     while (Date.now() < deadline) {
       this.ready ||= await port

@@ -46,8 +46,6 @@ executor_app_records.value  json: no decoding schema found on its read path
 executor_apps.copied_from  json in cloud:cloud, local:executor, self-host:hosted
 executor_apps.copied_from  json: decoded as DeployedApp (the whole row)
 executor_apps.copied_from  json: decoded as StoredApp (the whole row)
-executor_browser_erasures.apps  json in cloud:cloud, local:executor, self-host:hosted
-executor_browser_erasures.apps  json: no decoding schema found on its read path
 executor_deployments.requirements  json in cloud:cloud, local:executor, self-host:hosted
 executor_deployments.requirements  json: decoded as DeployedIcons (the whole row)
 executor_deployments.requirements  json: decoded as RetainedVersion (the whole row)

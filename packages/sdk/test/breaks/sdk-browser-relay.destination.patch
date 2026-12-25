@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/browser-service.ts b/packages/sdk/src/implementation/browser-service.ts
+--- a/packages/sdk/src/implementation/browser-service.ts
++++ b/packages/sdk/src/implementation/browser-service.ts
+@@ -111,7 +111,7 @@
+   },
+ ): Promise<Response> => {
+   const url = new URL(request.url);
+-  if (url.protocol !== "https:" || url.port || url.pathname !== "/mcp" || url.search)
++  if (url.protocol !== "https:" || url.port || url.pathname !== "/mcp")
+     return answer(404);
+   if (request.method.toUpperCase() !== "POST") return answer(405, { allow: "POST" });
+   const headers = new Headers();

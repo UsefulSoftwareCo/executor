@@ -1112,7 +1112,7 @@
 @executor-js/sdk  BrowserPolicy  value{1}.url: String
 @executor-js/sdk  BrowserPolicy  value{1}.watchers: Boolean
 @executor-js/sdk  BrowserViewerAction  const
-@executor-js/sdk  BrowserViewerAction  value: Literals<readonly ["open", "input", "frame", "stream", "signal", "close"]>
+@executor-js/sdk  BrowserViewerAction  value: Literals<readonly ["open", "input", "stream", "signal", "close"]>
 @executor-js/sdk  BuildId  const, type
 @executor-js/sdk  BuildId  type: (typeof BuildId)["Type"]
 @executor-js/sdk  BuildId  value: brand<String, "bld">
@@ -3895,6 +3895,7 @@
 @executor-js/sdk  ExecutorInputs.ownerRevocationBudget?{1} | number
 @executor-js/sdk  ExecutorInputs.ownerRevocationBudget?{1} | readonly [number, number]
 @executor-js/sdk  ExecutorInputs.ownerRevocationBudget?{1} | undefined
+@executor-js/sdk  ExecutorInputs.refusedBrowserHost?: (hosts: ReadonlyArray<string>) => Effect<string | undefined, never, never> | undefined
 @executor-js/sdk  ExecutorInputs.registry?: Registry | undefined | {1}
 @executor-js/sdk  ExecutorInputs.registry?{1}.storage: RegistryStorage
 @executor-js/sdk  ExecutorInputs.runtime: AppRuntime
@@ -8177,6 +8178,7 @@
 @executor-js/sdk  WebhookSourceConfig  const
 @executor-js/sdk  WebhookSourceConfig  value: $Record<NonEmptyString, Codec<Json, Json, never, never>>
 @executor-js/sdk  WebhookSourceDispatcher  interface
+@executor-js/sdk  WebhookSourceDispatcher.nextWake: Effect<Date | null, StorageError, never>
 @executor-js/sdk  WebhookSourceDispatcher.tick: (limit: number) => Effect<boolean, StorageError, never>
 @executor-js/sdk  WebhookSourceFields  const
 @executor-js/sdk  WebhookSourceFields  value: Struct<{1}>
@@ -9915,11 +9917,9 @@
 @executor-js/sdk  version4022Tables  value: object
 @executor-js/sdk  version4022Tables.browserErasures  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
 @executor-js/sdk  version4022Tables.browserErasures  value: Table@packages/fumadb-effect/src/contracts/schema/table.ts<{1}, {}>
-@executor-js/sdk  version4022Tables.browserErasures  value{1}.apps: Column<Codec<Json, Json, never, never>, false>
 @executor-js/sdk  version4022Tables.browserErasures  value{1}.id: IdColumn<String, false>
 @executor-js/sdk  version4022Tables.browserErasures  value{1}.owner: Column<brand<NonEmptyString, "OwnerId">, false>
 @executor-js/sdk  version4022Tables.browserErasures  value{1}.retryAt: Column<Date, false>
-@executor-js/sdk  version4022Tables.browserErasures  value{1}.site: Column<NullOr<String>, false>
 @executor-js/sdk  version402Tables  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
 @executor-js/sdk  version402Tables  value.accountConnections: typeof version4Tables.accountConnections
 @executor-js/sdk  version402Tables  value.accounts: typeof accounts

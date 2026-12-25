@@ -6,7 +6,7 @@ type Cookie = Cookies[number];
 
 const renewalWorthSavingSeconds = 86_400;
 const now = () => Date.now() / 1000;
-const live = (cookie: Cookie) => cookie.expires === -1 || cookie.expires > now();
+export const live = (cookie: Cookie) => cookie.expires === -1 || cookie.expires > now();
 const sameCookie = (a: Cookie) => (b: Cookie) =>
   a.name === b.name && a.domain === b.domain && a.path === b.path;
 const matchesDomain = (domain: string, host: string) =>

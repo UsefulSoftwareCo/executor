@@ -1,8 +1,8 @@
 import type { BrowserViewerAction } from "../contracts/provider.ts";
 import type { OwnerId } from "../contracts/shared.ts";
-import type { ManagedBrowser } from "./managed-browser.ts";
+import { managedBrowserSecretHeader, type ManagedBrowser } from "./managed-browser.ts";
 
-const secretHeader = "x-executor-browser-secret";
+export const viewType = "application/vnd.executor.view";
 const appHeader = "x-executor-app-id";
 
 export type ViewerScope = (
@@ -49,7 +49,7 @@ export const viewBrowser = async (
     signal,
     headers: {
       "content-type": "application/json",
-      [secretHeader]: browser.secret,
+      [managedBrowserSecretHeader]: browser.secret,
       "x-executor-organization": scope.organization,
       [appHeader]: scope.app,
       "x-executor-browser-site": scope.site,
@@ -59,7 +59,7 @@ export const viewBrowser = async (
     },
   });
   const media = response.headers.get("content-type");
-  const streamed = response.ok && action === "stream" && media === "application/vnd.executor.view";
+  const streamed = response.ok && action === "stream" && media === viewType;
   if (!response.ok) await response.body?.cancel();
   const answered = streamed ? response.body : response.ok ? await response.text() : null;
   return new Response(answered, {
@@ -84,7 +84,7 @@ export const eraseBrowserData = async (
     signal,
     headers: {
       "content-type": "application/json",
-      [secretHeader]: browser.secret,
+      [managedBrowserSecretHeader]: browser.secret,
       "x-executor-organization": owner.replace(/^organization:/u, ""),
     },
     body: JSON.stringify(
@@ -120,7 +120,7 @@ export const relayManagedBrowser = async (
     const value = request.headers.get(name);
     if (value !== null) headers.set(name, value);
   }
-  headers.set(secretHeader, context.browser.secret);
+  headers.set(managedBrowserSecretHeader, context.browser.secret);
   headers.set(appHeader, context.app);
   if (context.profile) headers.set("x-executor-browser-profile", context.profile);
   if (context.site && context.owner) {

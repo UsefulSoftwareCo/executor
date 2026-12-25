@@ -167,21 +167,22 @@ const makePlacedScheduleCoordinator = Effect.gen(function* () {
       provide(
         Effect.gen(function* () {
           const executor = yield* Effect.flatten(HostedExecutor);
-          const [schedule, delivery] = yield* Effect.all(
-            [executor.scheduler.nextWake, executor.events.nextWake],
+          const times = yield* Effect.all(
+            [
+              executor.scheduler.nextWake,
+              executor.events.nextWake,
+              executor[WebhookSourceHost].nextWake,
+            ],
             { concurrency: "unbounded" },
           );
-          const next =
-            schedule === null || delivery === null
-              ? (schedule ?? delivery)
-              : schedule < delivery
-                ? schedule
-                : delivery;
+          const next = times
+            .filter((time) => time !== null)
+            .sort((a, b) => a.getTime() - b.getTime())[0];
           const soonest =
             (yield* Clock.currentTimeMillis) + defaultScheduleWorkerOptions.pollMilliseconds;
           const planned = (yield* dispatch.requested)
             ? soonest
-            : next === null
+            : next === undefined
               ? undefined
               : Math.max(next.getTime(), soonest);
           const stored = yield* state.storage.get<number>(restoreKey);

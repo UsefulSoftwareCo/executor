@@ -60,13 +60,13 @@ tests(declarations, {
         expect(yield* db.findMany("accounts", {})).toHaveLength(1);
         yield* remove;
         yield* browserErasures(db, undefined).retry;
-        expect(yield* queued).toMatchObject([{ id: account, owner, site: null, apps: [] }]);
+        expect(yield* queued).toMatchObject([{ id: account, owner }]);
         const owners = makeOwners(db, () => Effect.void);
         yield* owners.check({ owner });
         expect(yield* queued).toMatchObject([{ id: account }]);
         yield* owners.remove({ owner });
         yield* owners.remove({ owner });
-        expect(yield* queued).toMatchObject([{ id: owner, owner, site: null, apps: [] }]);
+        expect(yield* queued).toMatchObject([{ id: owner, owner }]);
       }).pipe(
         Effect.provide(pgliteLayer()),
         Effect.provide([SecureRandom.layerWebCrypto, Digest.layerWebCrypto]),

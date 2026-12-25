@@ -5,7 +5,7 @@ diff --git a/ci/src/contracts/checks.ts b/ci/src/contracts/checks.ts
      id: "browser-core",
      name: "browser policy, relay and recovery",
      command:
--      "bunx --no-install vitest run --config playground/browser-session/vitest.config.ts playground/browser-session/core.test.ts playground/browser-session/direct.test.ts",
+-      "bunx --no-install vitest run --config playground/browser-session/vitest.config.ts --exclude '**/{managed,shared,*-browser}.test.ts'",
 +      "true",
      needsAppsBuild: false,
    },

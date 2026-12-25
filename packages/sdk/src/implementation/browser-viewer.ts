@@ -49,7 +49,8 @@ export const viewerRequest = (
             ).viewBrowser(browser, scope, action, session, body, signal),
           ),
         ).pipe(
-          Effect.timeout("30 seconds"),
+          // external: a Cloud browser container can take 75 seconds to start.
+          Effect.timeout(action === "open" ? "90 seconds" : "30 seconds"),
           Effect.orElseSucceed(() =>
             HttpServerResponse.empty({ status: scope.user === undefined ? 502 : 503 }),
           ),

@@ -5,17 +5,21 @@ export interface BrowserSite {
   readonly url: string;
   /**
    * Other HTTPS origins the site needs, such as `https://api.example.com` or
-   * `https://*.example-cdn.com`. Only hosts on the same registrable domain as `url` receive the
-   * profile's cookies in direct requests. Changing them keeps linked accounts.
+   * `https://*.example-cdn.com`. `*` covers exactly one label. A shared suffix such as
+   * `https://*.github.io` is refused at deploy. Only hosts on the same registrable domain as `url`
+   * receive the profile's cookies in direct requests. Changing them keeps linked accounts.
    */
   readonly hosts?: readonly string[];
   /** Allow a renewable background Watcher for each linked profile. */
   readonly watchers?: boolean;
 }
 
+// external: RFC 6761 `.invalid` never resolves.
+export const managedBrowserHost = "browser.executor.invalid";
+
 const maxHosts = 24;
 const publicOrigin =
-  /^https:\/\/(?:\*\.)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/u;
+  /^https:\/\/(?!.*\.localhost$)(?:\*\.)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/u;
 
 export const normalizeSite = (site: BrowserSite) => {
   const start = new URL(site.url);

@@ -12,7 +12,7 @@ import {
 import { createRuntime } from "../../packages/browser/src/runtime.ts";
 import { sessions } from "../../packages/browser/src/sessions.ts";
 import { snapshots } from "../../packages/browser/src/state.ts";
-import { scope, site, url } from "./direct-site.ts";
+import { site, url } from "./direct-site.ts";
 
 it("shares cookies with a browser that is already open", async () => {
   const executablePath = process.env.EXECUTOR_BROWSE_BIN;
@@ -23,14 +23,14 @@ it("shares cookies with a browser that is already open", async () => {
     executablePath,
   );
   try {
-    const { tabId } = await web.pool.invoke(web.grant, "browser_open_tab", { ...scope, url });
+    const { tabId } = await web.pool.invoke(web.grant, "browser_open_tab", { url });
     const evaluate = (expression: string) =>
-      web.pool.invoke(web.grant, "browser_eval", { ...scope, tabId, expression });
+      web.pool.invoke(web.grant, "browser_eval", { tabId, expression });
     await evaluate('document.cookie = "from=page; Secure; Path=/"');
     await web.call({ url });
     expect(web.seen[0]?.headers.cookie).toBe("from=page");
     expect(await evaluate("document.cookie")).toMatchObject({ value: "from=request" });
-    await web.pool.invoke(web.grant, "browser_close_tab", { ...scope, tabId });
+    await web.pool.invoke(web.grant, "browser_close_tab", { tabId });
   } finally {
     await web.close();
   }
@@ -101,12 +101,10 @@ it("learns a site's requests, then sends them without its page", async () => {
   );
   const learn = async () => {
     const { tabId } = await pool.invoke(grant, "browser_open_tab", {
-      ...scope,
       url: start,
       observeNetwork: true,
     });
-    const act = (args: object) =>
-      pool.invoke(grant, "browser_action", { ...scope, tabId, ...args });
+    const act = (args: object) => pool.invoke(grant, "browser_action", { tabId, ...args });
     const first = await act({ action: "network" });
     await act({
       action: "steps",
@@ -116,7 +114,7 @@ it("learns a site's requests, then sends them without its page", async () => {
       ],
     });
     const second = await act({ action: "network" });
-    await pool.invoke(grant, "browser_close_tab", { ...scope, tabId });
+    await pool.invoke(grant, "browser_close_tab", { tabId });
     return { first, second };
   };
   try {
@@ -159,9 +157,9 @@ it("learns a site's requests, then sends them without its page", async () => {
     const recorded = JSON.stringify(second);
     for (const value of [access, csrf, "cookie-value-0123456789"])
       expect(recorded).not.toContain(value);
-    const saved = await pool.storage(grant, { ...scope, key: "auth" });
+    const saved = await pool.storage(grant, { key: "auth" });
     expect(JSON.parse(saved.value ?? "").user.accessToken).toBe(access);
-    expect(await pool.storage(grant, { ...scope, key: "missing" })).toMatchObject({ saved: true });
+    expect(await pool.storage(grant, { key: "missing" })).toMatchObject({ saved: true });
   } finally {
     await pool.close();
     await rm(profileRoot, { recursive: true, force: true });

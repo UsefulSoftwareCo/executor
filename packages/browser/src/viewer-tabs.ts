@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { ServerResponse } from "node:http";
 import { Schema } from "effect";
-import type { Page } from "playwright";
+import type { Page } from "playwright-core";
 import { interactive, isMove, viewport } from "./interactive.ts";
 import {
   bounded,
@@ -18,7 +18,7 @@ import { ProfileBusy } from "./turns.ts";
 
 const viewerMs = 1_800_000;
 const closesPopup = Schema.is(Schema.Struct({ type: Schema.Literal("close-popup") }));
-const codecNames = ["av01.0.13M.08", "avc1.42E033", "avc1.42E028", "vp8"];
+export const codecNames = ["av01.0.13M.08", "avc1.42E033", "avc1.42E028", "vp8"];
 
 interface ViewerReply {
   origin?: string;
@@ -50,6 +50,7 @@ export const viewerTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cr
     if (!allowed(tab.page.url(), originsFor(grant))) throw new Error("Origin changed");
     // external: pagehide can deliver a keepalive close after the next window opens.
     tab.stream?.close();
+    await tab.controller.release();
     tab.id = randomUUID();
     tab.expires = Math.min(tab.deadline, grant.expiresAt, Date.now() + options.tabMs);
     return tab;
@@ -77,7 +78,7 @@ export const viewerTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cr
   };
 
   const start = async (key: string, grant: Grant, owner: string, args: Args) => {
-    const profile = await profiles.acquire(key, grant, true);
+    const profile = await profiles.acquire(key, grant, "viewer");
     try {
       const page = await runtime.page(key, true, (popup) => {
         const { tab } = profile;
@@ -125,17 +126,6 @@ export const viewerTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cr
     };
   };
 
-  const fit = async (tab: ViewerTab, args: Args) => {
-    const size = viewport(args.width, args.height);
-    if (tab.controller.width === size.width && tab.controller.height === size.height) return;
-    tab.stream?.close();
-    await tab.controller.close();
-    tab.controller = interactive(tab.page, size, {
-      display: tab.controller.display,
-      pixelRatio: tab.controller.scale,
-    });
-  };
-
   const act = async (
     tab: ViewerTab,
     grant: Grant,
@@ -151,7 +141,6 @@ export const viewerTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cr
         await tab.stream.signal(args.answer);
         return {};
       case "stream":
-        await fit(tab, args);
         tab.stream?.close();
         return {};
       case "input":

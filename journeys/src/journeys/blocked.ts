@@ -35,12 +35,12 @@ export const blocked: ReadonlyArray<Blocked> = [
   {
     behavior: "apps.app-ui/managed-viewer",
     surface: "local-web",
-    seam: "The web lab cannot provision the signed Executor Browse binary and its isolated interactive identity for a paired dashboard.",
+    seam: "The web lab has no signed Executor Browse executable, so a paired dashboard cannot open a browser page.",
   },
   {
     behavior: "tools.find-and-call/managed-browser-session",
     surface: "local-api",
-    seam: "The lab cannot provision the signed Executor Browse executable and an isolated managed grant for a deployed app.",
+    seam: "The lab has no signed Executor Browse executable, so a deployed app cannot open a browser profile.",
   },
   {
     behavior: "tools.find-and-call/managed-browser-session",

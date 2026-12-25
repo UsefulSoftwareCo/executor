@@ -64,7 +64,10 @@ export function ConnectionDialogHeader({
 }) {
   return (
     <div className="flex items-center gap-3 pr-7">
-      <ProviderIcon name={provider.definition.name} url={providerDisplayUrl(provider.definition)} />
+      <ProviderIcon
+        name={providerDisplayName(provider.definition)}
+        url={providerDisplayUrl(provider.definition)}
+      />
       <div className="min-w-0">
         <DialogTitle className="text-base wrap-anywhere">
           {action} {providerDisplayName(provider.definition)}

@@ -10,6 +10,7 @@ interface Playback {
   blocked?: (origin: string) => void;
   popup?: (open: boolean) => void;
   switched?: () => void;
+  audio: ReturnType<typeof viewerAudio>;
   sound: HTMLAudioElement;
   canvas: HTMLCanvasElement;
   displayed: (width: number, height: number) => void;
@@ -22,7 +23,43 @@ interface Playback {
   ) => Promise<unknown>;
 }
 
+export function viewerAudio() {
+  let context: AudioContext | undefined;
+  let unlocked = false;
+  let time = 0;
+  return {
+    unlocked: () => unlocked,
+    unlock() {
+      unlocked = true;
+      if (!context && typeof AudioContext !== "undefined") context = new AudioContext();
+      if (context?.state === "suspended") void context.resume().catch(() => undefined);
+    },
+    play(pcm: string) {
+      if (!context || context.state !== "running" || pcm.length !== 2732) return;
+      const raw = atob(pcm);
+      const samples = new Int16Array(Uint8Array.from(raw, (c) => c.charCodeAt(0)).buffer);
+      const buffer = context.createBuffer(1, samples.length, 48000);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) data[i] = (samples[i] ?? 0) / 32768;
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      source.connect(context.destination);
+      const now = context.currentTime;
+      if (time > now + 0.35) return;
+      if (time < now) time = now + 0.06;
+      source.start(time);
+      time += buffer.duration;
+    },
+    close() {
+      void context?.close().catch(() => undefined);
+      context = undefined;
+      time = 0;
+    },
+  };
+}
+
 export function browserStream({
+  audio,
   sound,
   signal,
   origin,
@@ -35,18 +72,12 @@ export function browserStream({
   let view: ReturnType<typeof pageView> | undefined;
   let peer: RTCPeerConnection | undefined;
   let channel: RTCDataChannel | undefined;
-  let context: AudioContext | undefined;
-  let time = 0;
-  let unlocked = false;
   let closed = false;
   let streamId: string | undefined;
   let deadline: number | undefined;
-  let ready = false;
   const enableSound = () => {
     if (closed) return;
-    unlocked = true;
-    if (!context && typeof AudioContext !== "undefined") context = new AudioContext();
-    if (context?.state === "suspended") void context.resume().catch(() => undefined);
+    audio.unlock();
     if (sound.srcObject) {
       sound.muted = false;
       void sound.play().catch(() => {
@@ -54,22 +85,6 @@ export function browserStream({
         void sound.play().catch(() => undefined);
       });
     }
-  };
-  const play = (pcm: string) => {
-    if (!context || context.state !== "running" || pcm.length !== 2732) return;
-    const raw = atob(pcm);
-    const samples = new Int16Array(Uint8Array.from(raw, (c) => c.charCodeAt(0)).buffer);
-    const buffer = context.createBuffer(1, samples.length, 48000);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < samples.length; i++) data[i] = (samples[i] ?? 0) / 32768;
-    const source = context.createBufferSource();
-    source.buffer = buffer;
-    source.connect(context.destination);
-    const now = context.currentTime;
-    if (time > now + 0.35) return;
-    if (time < now) time = now + 0.06;
-    source.start(time);
-    time += buffer.duration;
   };
   const reset = () => {
     window.clearTimeout(deadline);
@@ -117,7 +132,7 @@ export function browserStream({
     };
     connection.ontrack = ({ track }) => {
       if (peer !== connection) return;
-      sound.muted = !unlocked;
+      sound.muted = !audio.unlocked();
       sound.srcObject = new MediaStream([track]);
       void sound.play().catch(() => {
         if (peer !== connection) return;
@@ -160,14 +175,13 @@ export function browserStream({
     if ("offer" in value && typeof value.offer === "string")
       void connect(value.offer, "ice" in value ? value.ice : undefined).catch(fallback);
     if ("fallback" in value) reset();
-    if ("audio" in value && typeof value.audio === "string") play(value.audio);
+    if ("audio" in value && typeof value.audio === "string") audio.play(value.audio);
   };
   const close = () => {
     if (closed) return;
     closed = true;
     view?.close();
     reset();
-    void context?.close().catch(() => undefined);
   };
   return {
     enableSound,
@@ -193,15 +207,7 @@ export function browserStream({
       const heartbeat = window.setInterval(() => void signal().catch(stop), 10000);
       abort.addEventListener("abort", stop, { once: true });
       try {
-        const shown = pageView(
-          canvas,
-          message,
-          (width, height) => {
-            ready = true;
-            displayed(width, height);
-          },
-          stop,
-        );
+        const shown = pageView(canvas, message, displayed, stop);
         view = shown;
         while (!closed && !abort.aborted) {
           const { done, value } = await reader.read();
@@ -214,7 +220,6 @@ export function browserStream({
         stop();
         close();
       }
-      return ready;
     },
   };
 }
@@ -237,6 +242,43 @@ export type BrowserInput =
   | { readonly type: "key" | "key-down" | "key-up"; readonly key: string }
   | { readonly type: "text"; readonly text: string }
   | { readonly type: "close-popup" };
+
+export const maxText = 8192;
+
+export function textInputs(value: string) {
+  const pieces =
+    value
+      .replace(/\r\n?/gu, "\n")
+      .replace(/(?![\n\t])[\p{Cc}\p{Cs}]/gu, "")
+      .match(/.{1,512}/gsu) ?? [];
+  const events = pieces
+    .slice(0, maxText / 512)
+    .map((text): BrowserInput => ({ type: "text", text }));
+  return { events, cut: events.length < pieces.length };
+}
+
+export function whenSettled(run: () => Promise<void>, ms: number) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let running = false;
+  let again = false;
+  const start = () => {
+    again = false;
+    running = true;
+    void run().finally(() => {
+      running = false;
+      if (again && timer === undefined) start();
+    });
+  };
+  return () => {
+    if (timer === undefined && !running) start();
+    else again = true;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      timer = undefined;
+      if (again && !running) start();
+    }, ms);
+  };
+}
 
 const maxWaiting = 32;
 

@@ -1,6 +1,14 @@
 import { parseUrl } from "@executor-js/utils/url";
 import { viewerCodecs } from "./browser-pixels.ts";
-import { browserStream, viewerInputs, type BrowserInput } from "./browser-stream.ts";
+import {
+  browserStream,
+  maxText,
+  textInputs,
+  viewerAudio,
+  viewerInputs,
+  whenSettled,
+  type BrowserInput,
+} from "./browser-stream.ts";
 import { viewType } from "./browser-view.ts";
 import { leaveDocument } from "../hooks/settle.ts";
 import { Alert02Icon, ArrowReloadHorizontalIcon } from "@hugeicons/core-free-icons";
@@ -10,6 +18,7 @@ import { Spinner } from "@executor-js/ui/components/spinner";
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -40,8 +49,9 @@ class ViewerFailure extends Error {
   }
 }
 
-const isTerminal = (error: unknown) =>
-  error instanceof ViewerFailure && [401, 403, 404, 409, 410, 422].includes(error.status);
+const hasEnded = (error: unknown) =>
+  error instanceof ViewerFailure && [401, 403, 404, 409, 410].includes(error.status);
+const isRefused = (error: unknown) => error instanceof ViewerFailure && error.status === 422;
 
 const MAX_RETRIES = 5;
 const DRAG_SLOP_PX = 8;
@@ -179,10 +189,12 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
   const [publicViewer, setPublicViewer] = useState(false);
   const [blockedOrigin, setBlockedOrigin] = useState("");
   const [popup, setPopup] = useState(false);
+  const [cut, setCut] = useState(false);
   const [caret, setCaret] = useState({ left: 0, top: 0 });
+  const [audio] = useState(viewerAudio);
+  const keyboardHelp = useId();
 
   const session = useRef<string | undefined>(undefined);
-  const closed = useRef(false);
   const inputs = useRef<ReturnType<typeof viewerInputs> | undefined>(undefined);
   const playback = useRef<ReturnType<typeof browserStream> | undefined>(undefined);
   const sound = useRef<HTMLAudioElement>(null);
@@ -203,7 +215,6 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
       if (id !== undefined)
         void post(base, profile, "close", { session: id }).catch(() => undefined);
       playback.current?.close();
-      closed.current = true;
       session.current = undefined;
       setFrame(undefined);
       setPhase({ kind: "ended", message });
@@ -211,11 +222,12 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
     [base, profile],
   );
 
+  useEffect(() => () => audio.close(), [audio]);
+
   useEffect(() => {
     if (import.meta.env.SSR) return;
     const controller = new AbortController();
     const { signal } = controller;
-    closed.current = false;
 
     const run = async () => {
       let id: string;
@@ -244,23 +256,20 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
       session.current = id;
       inputs.current = viewerInputs(
         (event) =>
-          !signal.aborted &&
-          !closed.current &&
-          session.current === id &&
-          playback.current?.send(event) === true,
+          !signal.aborted && session.current === id && playback.current?.send(event) === true,
         async (events) => {
-          if (signal.aborted || closed.current || session.current !== id) return;
+          if (signal.aborted || session.current !== id) return;
           try {
             await post(base, profile, "input", { session: id, events }, signal);
           } catch (error) {
-            if (isTerminal(error) && session.current === id)
+            if (hasEnded(error) && session.current === id)
               end(error instanceof Error ? error.message : "This browser session has ended.");
           }
         },
         () => local,
       );
       const showOrigin = (value: string) => {
-        if (signal.aborted || closed.current || session.current !== id) return;
+        if (signal.aborted || session.current !== id) return;
         const url = parseUrl(value);
         if (url?.protocol !== "https:") return;
         setOrigin(url.origin);
@@ -270,51 +279,21 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
       setPhase({ kind: "live", lagging: false });
 
       let retries = 0;
+      let fit: (() => Promise<void>) | undefined;
+      const resize = whenSettled(async () => fit?.(), 150);
+      window.addEventListener("resize", resize, { signal });
       const codecs = await viewerCodecs();
-      while (
-        sound.current &&
-        canvas.current &&
-        !signal.aborted &&
-        !closed.current &&
-        session.current === id
-      ) {
+      while (sound.current && canvas.current && !signal.aborted && session.current === id) {
         const connection = new AbortController();
         const abort = () => connection.abort();
         let resizing = false;
-        let timer: number | undefined;
         let ratio = window.devicePixelRatio;
-        let pending = false;
-        let sending = false;
-        const update = async () => {
-          timer = undefined;
-          if (sending || connection.signal.aborted) return;
-          pending = false;
+        fit = async () => {
           ratio = window.devicePixelRatio;
-          sending = true;
-          try {
-            if (!(await player.resize({ ...viewport(), pixelRatio: ratio }))) {
-              resizing = true;
-              abort();
-            }
-          } catch {
-            resizing = true;
-            abort();
-          } finally {
-            sending = false;
-            if (pending && !connection.signal.aborted) resize();
-          }
-        };
-        const resize = () => {
-          pending = true;
-          if (!sending && timer === undefined) timer = window.setTimeout(() => void update(), 80);
-        };
-        const resolution = () => window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
-        let density = resolution();
-        const monitor = () => {
-          density.removeEventListener("change", monitor);
-          density = resolution();
-          density.addEventListener("change", monitor);
-          resize();
+          const sent = await player.resize({ ...viewport(), pixelRatio: ratio }).catch(() => false);
+          if (sent) return;
+          resizing = true;
+          abort();
         };
         const player = browserStream({
           origin: showOrigin,
@@ -323,10 +302,11 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
           switched() {
             resizing = true;
           },
+          audio,
           sound: sound.current,
           canvas: canvas.current,
           displayed(width, height) {
-            if (connection.signal.aborted || closed.current || session.current !== id) return;
+            if (connection.signal.aborted || session.current !== id) return;
             retries = 0;
             frameSize.current = { width, height };
             setFrame({ width, height });
@@ -337,11 +317,9 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
         });
         playback.current = player;
         signal.addEventListener("abort", abort, { once: true });
-        window.addEventListener("resize", resize);
-        density.addEventListener("change", monitor);
-        // external: Chromium can change devicePixelRatio without either a resize or media query event.
+        // external: Chromium can change devicePixelRatio without a resize event.
         const checkDensity = window.setInterval(() => {
-          if (!document.hidden && window.devicePixelRatio !== ratio) monitor();
+          if (!document.hidden && window.devicePixelRatio !== ratio) resize();
         }, 500);
         try {
           const response = await fetch(
@@ -365,21 +343,18 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
           await player.read(response.body, connection.signal);
         } catch (error) {
           if (signal.aborted || session.current !== id) return;
-          if (isTerminal(error)) {
+          if (hasEnded(error) || isRefused(error)) {
             end(error instanceof Error ? error.message : "This browser session has ended.");
             return;
           }
         } finally {
           signal.removeEventListener("abort", abort);
-          window.removeEventListener("resize", resize);
-          density.removeEventListener("change", monitor);
           window.clearInterval(checkDensity);
-          window.clearTimeout(timer);
           abort();
           player.close();
           if (playback.current === player) playback.current = undefined;
         }
-        if (resizing || signal.aborted || closed.current || session.current !== id) continue;
+        if (resizing || signal.aborted || session.current !== id) continue;
         if (++retries > MAX_RETRIES) {
           end("The browser stopped responding.");
           return;
@@ -397,19 +372,18 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
       inputs.current = undefined;
       const id = session.current;
       session.current = undefined;
-      if (id !== undefined && !closed.current)
+      if (id !== undefined)
         void post(base, profile, "close", { session: id }).catch(() => undefined);
     };
-  }, [base, profile, attempt, end]);
+  }, [base, profile, attempt, end, audio]);
 
   // external: sendBeacon cannot set x-executor-viewer, and only keepalive fetches outlive pagehide.
   useEffect(() => {
     const leave = () => {
       setFrame(undefined);
       const id = session.current;
-      if (id === undefined || closed.current) return;
+      if (id === undefined) return;
       playback.current?.close();
-      closed.current = true;
       session.current = undefined;
       void fetch(
         endpoint(base, "close"),
@@ -433,7 +407,13 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
   }, [phase.kind]);
 
   const send = (event: BrowserInput) => {
-    if (!closed.current && session.current) inputs.current?.(event);
+    if (session.current) inputs.current?.(event);
+  };
+
+  const sendText = (value: string) => {
+    const typed = textInputs(value);
+    typed.events.forEach(send);
+    if (typed.events.length) setCut(typed.cut);
   };
 
   const toPage = (clientX: number, clientY: number) => {
@@ -498,7 +478,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse") {
       // external: Browsers merge the positions of one display frame into a single event.
-      const path = event.nativeEvent.getCoalescedEvents();
+      const path = event.nativeEvent.getCoalescedEvents?.() ?? [];
       for (const { clientX, clientY } of path.length ? path : [event]) {
         const point = toPage(clientX, clientY);
         if (point !== undefined) send({ type: "move", ...point });
@@ -544,6 +524,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     playback.current?.enableSound();
+    if (event.key === "F6") return event.currentTarget.blur();
     const held = heldKey(event);
     if (held !== undefined) {
       event.preventDefault();
@@ -570,21 +551,19 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
     const field = event.currentTarget;
     const native = event.nativeEvent;
     if ("isComposing" in native && native.isComposing === true) return;
-    if (field.value.length > 0) send({ type: "text", text: field.value });
+    sendText(field.value);
     field.value = "";
   };
 
   const onCompositionEnd = (event: CompositionEvent<HTMLTextAreaElement>) => {
     const field = event.currentTarget;
-    const value = field.value || event.data;
-    if (value.length > 0) send({ type: "text", text: value });
+    sendText(field.value || event.data);
     field.value = "";
   };
 
   const onPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
     event.preventDefault();
-    const pasted = event.clipboardData.getData("text/plain");
-    if (/^[^\p{Cc}\p{Cs}]{1,512}$/u.test(pasted)) send({ type: "text", text: pasted });
+    sendText(event.clipboardData.getData("text/plain"));
   };
 
   const live = phase.kind === "live";
@@ -592,83 +571,96 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
   const displayWidth = frame ? `min(100vw, ${(100 * frame.width) / frame.height}dvh)` : undefined;
   return (
     <div className="fixed inset-0 z-50 bg-background text-foreground">
-      <main className="relative grid h-full w-full place-items-center overflow-hidden">
-        {frame !== undefined && live && (
-          <div
-            ref={screen}
-            role="img"
-            aria-label={`Live view of the browser for ${site}`}
-            className="block max-h-dvh max-w-full touch-none select-none object-contain"
-            style={{
-              width: displayWidth,
-              aspectRatio: `${frame.width} / ${frame.height}`,
-            }}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onPointerCancel={(event) => {
-              pointer.current = undefined;
-              releaseMouse(event);
-            }}
-            onWheel={onWheel}
-            onContextMenu={(event) => event.preventDefault()}
+      <main className="relative h-full w-full overflow-hidden">
+        <div
+          role="application"
+          aria-label={`Live view of the browser for ${site}`}
+          aria-describedby={keyboardHelp}
+          className="grid h-full w-full place-items-center"
+        >
+          {frame !== undefined && live && (
+            <div
+              ref={screen}
+              className="block max-h-dvh max-w-full touch-none select-none object-contain"
+              style={{
+                width: displayWidth,
+                aspectRatio: `${frame.width} / ${frame.height}`,
+              }}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={(event) => {
+                pointer.current = undefined;
+                releaseMouse(event);
+              }}
+              onWheel={onWheel}
+              onContextMenu={(event) => event.preventDefault()}
+            />
+          )}
+          <canvas
+            ref={canvas}
+            hidden
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 m-auto max-h-dvh max-w-full object-contain"
+            style={
+              frame
+                ? {
+                    width: displayWidth,
+                    aspectRatio: `${frame.width} / ${frame.height}`,
+                  }
+                : undefined
+            }
           />
-        )}
-        <canvas
-          ref={canvas}
-          hidden
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 m-auto max-h-dvh max-w-full object-contain"
-          style={
-            frame
-              ? {
-                  width: displayWidth,
-                  aspectRatio: `${frame.width} / ${frame.height}`,
-                }
-              : undefined
-          }
-        />
-        <audio ref={sound} />
-        <textarea
-          ref={keyboard}
-          aria-label={`Keyboard input for ${site}`}
-          autoCapitalize="off"
-          autoComplete="off"
-          autoCorrect="off"
-          spellCheck={false}
-          disabled={!live}
-          className="pointer-events-none absolute h-6 w-px resize-none border-0 bg-transparent p-0 text-transparent caret-transparent opacity-0 outline-none"
-          style={{ left: caret.left, top: caret.top }}
-          onKeyDown={onKeyDown}
-          onKeyUp={onKeyUp}
-          onBlur={releaseKeys}
-          onInput={onInput}
-          onCompositionEnd={onCompositionEnd}
-          onPaste={onPaste}
-        />
-        {live && blockedOrigin && (
-          <aside
-            role="alert"
-            className="absolute inset-x-4 top-4 z-50 mx-auto flex max-w-xl items-start gap-4 rounded-lg border bg-background p-4 text-sm text-foreground shadow-lg"
-          >
-            <div className="min-w-0 break-all">
-              <strong>Navigation blocked: {blockedOrigin}</strong>
-              <p className="mt-1 break-normal">
+          <audio ref={sound} />
+          <textarea
+            ref={keyboard}
+            aria-label={`Keyboard input for ${site}`}
+            aria-describedby={keyboardHelp}
+            autoCapitalize="off"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            disabled={!live}
+            className="pointer-events-none absolute h-6 w-px resize-none border-0 bg-transparent p-0 text-transparent caret-transparent opacity-0 outline-none"
+            style={{ left: caret.left, top: caret.top }}
+            onKeyDown={onKeyDown}
+            onKeyUp={onKeyUp}
+            onBlur={releaseKeys}
+            onInput={onInput}
+            onCompositionEnd={onCompositionEnd}
+            onPaste={onPaste}
+          />
+        </div>
+        <p id={keyboardHelp} hidden>
+          Keys go to the page. Press F6 and then Tab to leave it.
+        </p>
+        {live && (
+          <div className="absolute inset-x-4 top-4 z-50 mx-auto grid max-w-xl gap-2">
+            {blockedOrigin && (
+              <Notice
+                title={`Navigation blocked: ${blockedOrigin}`}
+                onDismiss={() => {
+                  setBlockedOrigin("");
+                  focusKeyboard();
+                }}
+              >
                 {publicViewer
                   ? "Only public HTTPS destinations on port 443 are available. Your current page is still open."
                   : "Executor kept this page open. If you trust the destination, ask the app editor to add this origin and review the updated permissions before signing in again."}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setBlockedOrigin("");
-                focusKeyboard();
-              }}
-            >
-              Dismiss
-            </button>
-          </aside>
+              </Notice>
+            )}
+            {cut && (
+              <Notice
+                title="Text shortened"
+                onDismiss={() => {
+                  setCut(false);
+                  focusKeyboard();
+                }}
+              >
+                {`The page received the first ${maxText.toLocaleString()} characters.`}
+              </Notice>
+            )}
+          </div>
         )}
         {live && popup && (
           <Button
@@ -702,6 +694,31 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
         />
       </main>
     </div>
+  );
+}
+
+function Notice({
+  title,
+  children,
+  onDismiss,
+}: {
+  readonly title: string;
+  readonly children: string;
+  readonly onDismiss: () => void;
+}) {
+  return (
+    <aside
+      role="alert"
+      className="flex items-start gap-4 rounded-lg border bg-background p-4 text-sm text-foreground shadow-lg"
+    >
+      <div className="min-w-0 flex-1 break-all">
+        <strong>{title}</strong>
+        <p className="mt-1 break-normal">{children}</p>
+      </div>
+      <Button variant="outline" size="sm" onClick={onDismiss}>
+        Dismiss
+      </Button>
+    </aside>
   );
 }
 

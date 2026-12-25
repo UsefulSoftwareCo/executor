@@ -72,7 +72,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.app-page/overview` (works): journey `app-page.overview`
 - `apps.app-page/unknown-app` (refuses): journey `app-page.unknown`
 - `apps.app-ui/ended-sign-in` (refuses): journey `open-app.ended-local`
-- `apps.app-ui/managed-viewer` (works): blocked: The web lab cannot provision the signed Executor Browse binary and its isolated interactive identity for a paired dashboard.
+- `apps.app-ui/managed-viewer` (works): blocked: The web lab has no signed Executor Browse executable, so a paired dashboard cannot open a browser page.
 - `apps.app-ui/not-deployed` (refuses): blocked: map and product disagree: in a browser on Local, an app whose active version has no ui/ page shows no Open app and says nothing; the app page passes This app's active version has no page. only as the reason on the desktop app's disabled Open app button (DesktopAppActions in packages/ui/src/implementation/dashboard/desktop-app.tsx), which a browser without the desktop app never draws
 - `apps.app-ui/open-page` (works): journey `open-app.open-local`
 - `apps.app-ui/page-follows-deploys` (works): blocked: needs a signal for when an open app page has taken a deploy: the page learns of a new version only from a push on /_executor/version and then reloads itself, and no settle mark covers that push, so a journey can only wait for the new version's own text, and a change that stops the push leaves it waiting until the driver's hang detection instead of showing a different page
@@ -648,7 +648,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `tools.find-and-call/api-call` (works): blocked: map and product disagree: the proof says the call is recorded like a call made over MCP, but Local keeps no record of tool calls a client can read (tool-call activity exists on Cloud and self-host only, and Local's dashboard has no activity page), so the API call's result can be shown but not the record the map names
 - `tools.find-and-call/call-failed-read` (fails): none
 - `tools.find-and-call/call-result-undefined` (works): none
-- `tools.find-and-call/managed-browser-session` (works): blocked: The lab cannot provision the signed Executor Browse executable and an isolated managed grant for a deployed app.
+- `tools.find-and-call/managed-browser-session` (works): blocked: The lab has no signed Executor Browse executable, so a deployed app cannot open a browser profile.
 
 ## `cloud-api`: Executor Cloud HTTP API, called with a token
 
