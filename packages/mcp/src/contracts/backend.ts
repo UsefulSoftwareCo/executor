@@ -1,6 +1,7 @@
 import type { McpAppAccounts, McpTargetInput } from "./targets.ts";
 import type {
   App,
+  AppAccounts,
   Executor,
   ToolCallResult,
   ToolPending,
@@ -263,6 +264,16 @@ export class SlugHintStale extends Schema.TaggedError<SlugHintStale>()("SlugHint
 
 export const CurrentMcpExecution = Context.Reference<string | undefined>(
   "executor/mcp/CurrentExecution",
+  { defaultValue: () => undefined },
+);
+
+export interface UsedAccounts {
+  readonly accounts: AppAccounts;
+  readonly pinned: boolean;
+}
+
+export const CurrentUsedAccounts = Context.Reference<Map<AppId, UsedAccounts> | undefined>(
+  "executor/mcp/CurrentUsedAccounts",
   { defaultValue: () => undefined },
 );
 

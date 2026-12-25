@@ -7,7 +7,12 @@ import {
   traceProductRead,
 } from "../contracts/product-analytics.ts";
 import { McpSchema } from "effect/ai";
-import { authorizeApp, authorizeSavedTool, authorizeTool } from "./authorization.ts";
+import {
+  authorizeApp,
+  authorizeSavedTool,
+  authorizeTool,
+  userAccountIds,
+} from "./authorization.ts";
 import {
   callerLinkedAccounts,
   linkedAccounts,
@@ -25,7 +30,13 @@ import {
   visibleApps,
   requireAppAccess,
 } from "./resource-policy.ts";
-import { CurrentMcpExecution, ToolCallRecorded, type McpBackend } from "@executor-js/mcp";
+import {
+  AppAccountsChanged,
+  CurrentMcpExecution,
+  CurrentUsedAccounts,
+  ToolCallRecorded,
+  type McpBackend,
+} from "@executor-js/mcp";
 import {
   AccountRequired,
   AppListHost,
@@ -35,9 +46,11 @@ import {
   InvocationSelection,
   linkedRequirements,
   PrefetchHost,
+  sameAccounts,
   SearchablePrefetch,
   StorageError,
   AccountId,
+  type AppAccounts,
   type AppId,
   type ListedApp,
   type ToolCallResult,
@@ -353,6 +366,14 @@ export const hostedMcpBackend = Effect.gen(function* () {
       if (policyPins(policy, "", app) === undefined) yield* authorizeApp(app);
       if (!fold.result.value.access.canUse) return yield* new AppNotFound({ app });
     });
+  const keepAccounts = (app: AppId, accounts: AppAccounts, same = sameAccounts) =>
+    Effect.gen(function* () {
+      const used = yield* CurrentUsedAccounts;
+      const first = used?.get(app) ?? { accounts, pinned: false };
+      const pinned = first.pinned || policyPins(policy, "", app) !== undefined;
+      used?.set(app, { accounts: first.accounts, pinned });
+      if (pinned && !same(first.accounts, accounts)) return yield* new AppAccountsChanged({ app });
+    });
   const startCall = (
     input: Parameters<McpBackend<Error>["callTool"]>[0],
     options?: ToolInvocationOptions,
@@ -368,6 +389,7 @@ export const hostedMcpBackend = Effect.gen(function* () {
         (selected, described) => authorizeTool({ ...input, ...selected }, described),
         read,
       );
+      yield* keepAccounts(input.app, accounts);
       yield* recordCallDetails({ version, accounts, ...(kind === undefined ? {} : { kind }) });
       const call = executor.tools.call({ ...input, version, accounts, kind }, options);
       return yield* (yield* ConcurrentStatements) !== undefined
@@ -566,20 +588,26 @@ export const hostedMcpBackend = Effect.gen(function* () {
           ? read.current.success.activeVersion === null
           : undefined,
       ),
-    authorizeCall: (app, tool) =>
-      authorizeTool(
-        {
-          app,
-          tool: tool.name,
-          accounts: (() => {
-            const pins = policyPins(policy, "", app);
-            return pins === undefined
-              ? { app: {} }
-              : { app: {}, user: { pinned: pins.accounts.map((id) => AccountId.make(id)) } };
-          })(),
-        },
-        tool,
-      ).pipe(Effect.asVoid, Effect.provideContext(context)),
+    authorizeCall: (app, tool) => {
+      const pinned = (ids: ReadonlyArray<string>): AppAccounts => ({
+        app: {},
+        user: { pinned: ids.map((id) => AccountId.make(id)) },
+      });
+      const pins = policyPins(policy, "", app);
+      const accounts = pins === undefined ? { app: {} } : pinned(pins.accounts);
+      return authorizeTool({ app, tool: tool.name, accounts }, tool).pipe(
+        Effect.andThen(
+          keepAccounts(
+            app,
+            accounts,
+            (first, now) =>
+              sameAccounts(pinned(userAccountIds(first)), now) &&
+              userAccountIds(first).join() === userAccountIds(now).join(),
+          ),
+        ),
+        Effect.provideContext(context),
+      );
+    },
     recordCall: (input, work) => recordedCall(input, work),
     recordResume: (requestId, work) =>
       loggedToolResume(requestId, work).pipe(

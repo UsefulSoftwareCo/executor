@@ -34,12 +34,21 @@ import {
 } from "@executor-js/sdk/core";
 import { markdownRefusals } from "@executor-js/sdk/markdown";
 import { memoryRepositories } from "@executor-js/sdk/testing";
-import { ConfigProvider, Effect, Layer, Redacted, Schema, Stream, Tracer } from "effect";
+import { ConfigProvider, DateTime, Effect, Layer, Redacted, Schema, Stream, Tracer } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
-import { HttpEffect, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
+import {
+  HttpClient,
+  HttpClientResponse,
+  HttpEffect,
+  HttpServer,
+  HttpServerRequest,
+  HttpServerResponse,
+} from "effect/http";
 import { SqlClient } from "effect/sql";
 import { memoryBlobStore } from "../../../../packages/sdk/src/implementation/memory-blobs.ts";
 import { appRuntime } from "../../../../packages/sdk/src/implementation/app-runtime.ts";
+import { aesGcmCredentials } from "../../../../packages/sdk/src/implementation/credentials.ts";
+import { database } from "../../../../packages/sdk/src/implementation/database.ts";
 import { McpBackendExtension } from "../../server/src/contracts/mcp.ts";
 import { selfHostMcpExtension } from "../src/implementation/apps-host.ts";
 import { selfHostDatabaseSchema } from "../src/implementation/database-schema.ts";
@@ -56,6 +65,17 @@ const provider = ProviderId.make("prv_desk");
 const desk = {
   name: "Desk",
   auth: { key: { type: "secrets", label: "Key", fields: { type: "object", properties: {} } } },
+};
+const mailProvider = ProviderId.make("prv_mail");
+const tokens = {
+  type: "object",
+  properties: { access_token: { type: "string" } },
+  required: ["access_token"],
+};
+const mailServer = "https://mail.example.com";
+const mail = {
+  name: "Mail",
+  auth: { oauth: { type: "oauth2", discover: mailServer, response: tokens } },
 };
 const tools = [
   { name: "find", readOnly: true },
@@ -78,6 +98,30 @@ export const everything: Policy = { kind: "all" };
 export type AppReads = (parameters: ReadonlyArray<unknown>, inCallBatch: boolean) => boolean;
 
 export type Way = "call" | "execute";
+export type Question = "input" | "approval";
+const question = {
+  mode: "form",
+  message: "Go on?",
+  requestedSchema: { type: "object", properties: {} },
+};
+export type Slots = Readonly<
+  Record<string, { readonly scope: "user" | "app"; readonly cardinality: "one" | "many" }>
+>;
+export type Accounts = Readonly<Record<string, ReadonlyArray<string>>>;
+export interface UsedAccounts {
+  readonly app: Accounts;
+  readonly user: Accounts;
+}
+const oneAccount: Slots = { service: { scope: "user", cardinality: "one" } };
+const idsOf = (scope: Readonly<Record<string, object>> | undefined): Accounts =>
+  Object.fromEntries(
+    Object.entries(scope ?? {}).map(([slot, linked]) => [
+      slot,
+      [linked].flat().flatMap((account) => ("id" in account ? [String(account.id)] : [])),
+    ]),
+  );
+type Statement = readonly [text: string, parameters: ReadonlyArray<unknown>];
+export type Change = ReadonlyArray<Statement>;
 const requestOf = (by: Way, paths: ReadonlyArray<string>) =>
   by === "call"
     ? {
@@ -91,7 +135,7 @@ const requestOf = (by: Way, paths: ReadonlyArray<string>) =>
         },
       };
 
-const answerOf = (text: string) => {
+const resultOf = (text: string) => {
   const line = text.startsWith("{")
     ? text
     : (text
@@ -99,7 +143,13 @@ const answerOf = (text: string) => {
         .filter((part) => part.startsWith("data:"))
         .map((part) => part.slice(5).trim())
         .findLast((part) => part !== "") ?? "{}");
-  const { result, error } = JSON.parse(line) as { result?: unknown; error?: unknown };
+  return JSON.parse(line) as {
+    readonly result?: { readonly structuredContent?: { readonly requestId?: string } };
+    readonly error?: unknown;
+  };
+};
+const answerOf = (text: string) => {
+  const { result, error } = resultOf(text);
   return JSON.stringify(result ?? error ?? null)
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu, "<id>")
     .replace(/[0-9a-f]{32}|call_[0-9a-z]{14}/gu, "<reference>")
@@ -123,23 +173,31 @@ const world = Effect.gen(function* () {
     open: false,
     closed: undefined,
   };
+  const between = { reads: 0, change: undefined as Change | undefined };
   const query = pg.query.bind(pg);
+  const write = (change: Change) =>
+    pg.transaction(async (changing) => {
+      for (const [text, parameters] of change) await changing.query(text, [...parameters]);
+    });
   pg.query = (async (statement: string, ...rest: ReadonlyArray<never>) => {
-    if (/^(?:begin|commit|rollback)/iu.test(statement)) {
-      callBatch.open = /^begin/iu.test(statement);
-      const answered = await query(statement, ...rest);
-      if (!callBatch.open) {
-        const closed = callBatch.closed;
-        callBatch.closed = undefined;
-        await closed?.();
-      }
-      return answered;
-    }
-    seen.statements.push(statement);
-    return /executor_apps|hosted_app_access/u.test(statement) &&
-      failing.reads(rest[0] ?? [], callBatch.open)
+    const boundary = /^(?:begin|commit|rollback)/iu.test(statement);
+    if (boundary) callBatch.open = /^begin/iu.test(statement);
+    else seen.statements.push(statement);
+    const answered = await (/executor_apps|hosted_app_access/u.test(statement) &&
+    failing.reads(rest[0] ?? [], callBatch.open)
       ? query("select 1 / 0")
-      : query(statement, ...rest);
+      : query(statement, ...rest));
+    if (boundary && !callBatch.open) {
+      const { closed } = callBatch;
+      callBatch.closed = undefined;
+      await closed?.();
+    }
+    const { change } = between;
+    if (change !== undefined && !callBatch.open && --between.reads === 0) {
+      between.change = undefined;
+      await write(change);
+    }
+    return answered;
   }) as typeof pg.query;
   const services = yield* Layer.build(
     selfHostDatabaseSchema.pipe(
@@ -169,9 +227,12 @@ const world = Effect.gen(function* () {
     yield* join(person);
   }
   yield* sql`insert into executor_providers (id, definition)
-    values (${provider}, ${JSON.stringify(desk)}::json)`;
+    values (${provider}, ${JSON.stringify(desk)}::json),
+      (${mailProvider}, ${JSON.stringify(mail)}::json)`;
 
   const ran: Array<string> = [];
+  const used: Array<UsedAccounts> = [];
+  const asking = new Map<string, Question>();
   const bodies = new Map<string, Effect.Effect<void>>();
   const runtime = yield* appRuntime({
     name: "runtime.stand-in",
@@ -179,7 +240,7 @@ const world = Effect.gen(function* () {
     build: () => Effect.die("The stand-in runtime builds nothing"),
     asset: () => Effect.succeed(undefined),
     changes: () => Stream.empty,
-    invoke: ({ app, command }) =>
+    invoke: ({ app, command, accounts, approval }, { elicit }) =>
       Effect.gen(function* () {
         if (command.operation === "inspect")
           return {
@@ -196,7 +257,24 @@ const world = Effect.gen(function* () {
         if (command.operation !== "call")
           return { ok: false, error: { _tag: "HostRequestInvalid" } };
         const exists = tools.some((tool) => tool.name === command.tool);
-        if (exists) ran.push(`${app}.${command.tool}`);
+        const asks = asking.get(command.tool);
+        if (asks === "approval" && approval === undefined)
+          return {
+            ok: false,
+            error: {
+              _tag: "HostToolApprovalRequired",
+              input: command.input,
+              elicitation: question,
+            },
+          };
+        if (exists) {
+          ran.push(`${app}.${command.tool}`);
+          used.push({ app: idsOf(accounts?.app), user: idsOf(accounts?.user) });
+        }
+        if (asks === "input") {
+          const reply = yield* Effect.promise(() => elicit?.(question) ?? Promise.resolve());
+          return { ok: true, value: { app, tool: command.tool, reply } };
+        }
         yield* bodies.get(command.tool) ?? Effect.void;
         return exists
           ? { ok: true, value: { app, tool: command.tool } }
@@ -205,9 +283,29 @@ const world = Effect.gen(function* () {
   });
   const storage = yield* run(makeExecutorStorage({ provider: "postgresql" }));
   const lifecycle = yield* run(hostedResourceLifecycle);
+  const secret = Redacted.make("0".repeat(64));
+  const renewed = { tokens: 0 };
   const today = yield* createExecutor({
     database: storage,
-    secret: Redacted.make("0".repeat(64)),
+    secret,
+    oauth: {
+      clientName: "Executor",
+      urlPolicy: {},
+      httpClient: HttpClient.make((request) =>
+        Effect.sync(() => {
+          renewed.tokens += 1;
+          return HttpClientResponse.fromWeb(
+            request,
+            Response.json({
+              access_token: `access-${renewed.tokens}`,
+              refresh_token: `refresh-${renewed.tokens}`,
+              token_type: "bearer",
+              expires_in: 1,
+            }),
+          );
+        }),
+      ),
+    },
     git: memoryRepositories(),
     markdown: markdownRefusals,
     blobs: memoryBlobStore(),
@@ -221,6 +319,7 @@ const world = Effect.gen(function* () {
         const headers = new Headers(init.headers);
         if (headers.get("mcp-method") === "tools/call") {
           ran.push(`${app}.${headers.get("mcp-name")}`);
+          used.push({ app: {}, user: { pinned: source?.pins?.accounts ?? [] } });
           seen.pins.push(source?.pins?.accounts);
         }
         return Promise.resolve(
@@ -283,9 +382,9 @@ const world = Effect.gen(function* () {
     const sequential = authenticatedMcp((access, address) =>
       serve(access, address).pipe(Effect.tap(() => remember(access))),
     );
-    return Effect.suspend(() => {
+    return Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) => {
       const access = signedIn;
-      return access === undefined
+      return access === undefined || request.headers["x-tool"] === "resume"
         ? sequential
         : rememberedMcp(
             {
@@ -343,6 +442,7 @@ const world = Effect.gen(function* () {
                 accept: "application/json, text/event-stream",
                 "mcp-protocol-version": protocol,
                 ...(session === undefined ? {} : { "mcp-session-id": session }),
+                ...("params" in body ? { "x-tool": String(Object(body.params).name) } : {}),
               },
               body: JSON.stringify({ jsonrpc: "2.0", ...body }),
             }),
@@ -356,12 +456,13 @@ const world = Effect.gen(function* () {
         origin,
         issuer: origin,
         resourceOrigins: singleResourceOrigin(origin),
-        authenticate: (headers) => {
-          const client = headers.get("authorization")?.slice("Bearer ".length);
-          return client === undefined || revoked.has(client)
-            ? Effect.fail(new McpUnauthorized())
-            : accessOf(client);
-        },
+        authenticate: (headers) =>
+          Effect.suspend(() => {
+            const client = headers.get("authorization")?.slice("Bearer ".length);
+            return client === undefined || revoked.has(client)
+              ? Effect.fail(new McpUnauthorized())
+              : accessOf(client);
+          }),
         browserGrant: () => Effect.die("unexpected browser grant"),
         describe: () => Effect.die("unexpected describe"),
       }),
@@ -372,7 +473,7 @@ const world = Effect.gen(function* () {
       Effect.withTracer(tracer),
     );
   const sessions = new Map<string, string>();
-  const ask = (client: string, by: Way, paths: ReadonlyArray<string>) =>
+  const sent = (client: string, params: object) =>
     Effect.gen(function* () {
       if (!sessions.has(client)) {
         const opened = yield* send(client, {
@@ -396,13 +497,15 @@ const world = Effect.gen(function* () {
       };
       const { text, status } = yield* send(
         client,
-        { id: 1, method: "tools/call", params: requestOf(by, paths) },
+        { id: 1, method: "tools/call", params },
         sessions.get(client),
       );
       return {
         status,
         answer: answerOf(text),
+        asked: resultOf(text).result?.structuredContent?.requestId,
         ran: ran.slice(before.ran),
+        used: used.slice(before.ran),
         statements: seen.statements.slice(before.statements),
         catalogs: seen.catalogs - before.catalogs,
         hints: seen.hints.slice(before.hints),
@@ -410,6 +513,8 @@ const world = Effect.gen(function* () {
         pins: seen.pins.slice(before.pins),
       };
     });
+  const ask = (client: string, by: Way, paths: ReadonlyArray<string>) =>
+    sent(client, requestOf(by, paths));
   const serveNew = (app: AppId) =>
     Effect.gen(function* () {
       const deployment = `dpl_new_${app}`;
@@ -422,8 +527,49 @@ const world = Effect.gen(function* () {
       yield* sql`insert into apps_host_active (app, deployment) values (${app}, ${deployment})
         on conflict do nothing`;
     });
+  const deployment = (app: AppId, slots: Slots, version: string): Change => [
+    [
+      `insert into executor_deployments
+        (id, code, owner, build, requirements, created_at, file_count)
+        values ($1, $2, $3, $4, $5::json, now(), 1) on conflict do nothing`,
+      [
+        version,
+        `code_${app}`,
+        owner,
+        `bld_${app}`,
+        JSON.stringify({
+          accounts: Object.fromEntries(
+            Object.entries(slots).map(([name, slot]) => [
+              name,
+              name === "mail"
+                ? { ...slot, provider: mailProvider, definition: mail }
+                : { ...slot, provider, definition: desk },
+            ]),
+          ),
+        }),
+      ],
+    ],
+    ["update executor_apps set active_deployment = $1 where id = $2", [version, app]],
+  ];
+  const account = (person: string) =>
+    executor.managedAccounts
+      .add({ owner, provider, method: "key", fields: Redacted.make({}) } as never)
+      .pipe(
+        Effect.map(({ id }) => id as AccountId),
+        Effect.provideService(CurrentUserId, person),
+        Effect.orDie,
+      );
+  const linkRow = (app: AppId, slot: string, id: string, at: number, shared = false): Statement => [
+    `insert into hosted_app_account_links
+      (app, requirement, subject, account, linked_by, created_at)
+      values ($1, $2, $3, $4, $5, to_timestamp($6))`,
+    [app, slot, shared ? null : caller, id, shared ? creator : caller, at],
+  ];
+  const make = (change: Change) => Effect.promise(() => write(change));
   let clients = 0;
   let apps = 0;
+  let deployments = 0;
+  let linked = 0;
   const newClient = (policy: Policy = everything) => {
     const client = `client-${++clients}`;
     policies.set(client, policy);
@@ -443,6 +589,13 @@ const world = Effect.gen(function* () {
     ask: (client: string, by: Way, ...paths: ReadonlyArray<string>) => ask(client, by, paths),
     askFresh: (client: string, by: Way, ...paths: ReadonlyArray<string>) =>
       ask(newClient(policies.get(client)), by, paths),
+    program: (client: string, code: string) =>
+      sent(client, { name: "execute", arguments: { code } }),
+    accept: (client: string, requestId: string | undefined) =>
+      sent(client, {
+        name: "resume",
+        arguments: { requestId, response: { action: "accept", content: {} } },
+      }),
     addApp: (
       slug: string,
       options: { readonly newFormat?: boolean; readonly account?: boolean } = {},
@@ -458,29 +611,80 @@ const world = Effect.gen(function* () {
           yield* serveNew(id);
           return id;
         }
-        const accounts =
-          options.account === true
-            ? { service: { scope: "user", provider, definition: desk, cardinality: "one" } }
-            : {};
-        yield* sql`insert into executor_deployments
-          (id, code, owner, build, requirements, created_at, file_count)
-          values (${version}, ${`code_${id}`}, ${owner}, ${`bld_${id}`},
-            ${JSON.stringify({ accounts })}::json, now(), 1)`;
-        yield* sql`update executor_apps set active_deployment = ${version} where id = ${id}`;
+        yield* make(deployment(id, options.account === true ? oneAccount : {}, version));
         return id;
       }).pipe(Effect.orDie),
     link: (app: AppId) =>
-      Effect.gen(function* () {
-        const account = yield* executor.managedAccounts.add({
-          owner,
-          provider,
-          method: "key",
-          fields: Redacted.make({}),
-        } as never);
-        yield* sql`insert into hosted_app_account_links (app, requirement, subject, account, linked_by)
-          values (${app}, 'service', ${caller}, ${account.id}, ${caller})`;
-        return account.id as AccountId;
-      }).pipe(Effect.provideService(CurrentUserId, caller), Effect.orDie),
+      Effect.tap(account(caller), (id) => make([linkRow(app, "service", id, ++linked)])),
+    ownAccount: account(caller),
+    sharedAccount: account(creator),
+    reconnect: (id: AccountId) =>
+      executor.managedAccounts
+        .replaceCredentials({ account: id, owner, fields: Redacted.make({}) } as never)
+        .pipe(Effect.provideService(CurrentUserId, caller), Effect.asVoid, Effect.orDie),
+    renewedTokens: () => renewed.tokens,
+    mailAccount: Effect.gen(function* () {
+      const id = yield* account(caller);
+      const db = database(storage);
+      const credentials = yield* aesGcmCredentials(secret, globalThis.crypto as Crypto);
+      const fields = { access_token: "access-0" };
+      yield* db.updateMany("accounts", {
+        where: (b) => b("id", "=", id),
+        set: {
+          provider: mailProvider,
+          method: "oauth",
+          encryptedCredentials: yield* credentials.encrypt(id, Redacted.make(fields)),
+        } as never,
+      });
+      yield* db.create("oauthGrants", {
+        id,
+        encrypted: yield* credentials.encrypt(
+          id,
+          Redacted.make({
+            server: {
+              issuer: mailServer,
+              authorization_endpoint: `${mailServer}/authorize`,
+              token_endpoint: `${mailServer}/token`,
+            },
+            client: { client_id: "client", token_endpoint_auth_method: "none" },
+            refreshToken: "refresh-0",
+            response: tokens,
+            expiresAt: 1,
+            fields,
+          }),
+        ),
+        status: "ready_seeded",
+        updatedAt: DateTime.toDateUtc(yield* DateTime.now),
+      });
+      return id;
+    }).pipe(Effect.orDie),
+    links: (app: AppId, own: Accounts, shared: Accounts = {}): Change => [
+      ["delete from hosted_app_account_links where app = $1", [app]],
+      ...[own, shared].flatMap((scope) =>
+        Object.entries(scope).flatMap(([slot, ids]) =>
+          ids.map((id, index) => linkRow(app, slot, id, index + 1, scope === shared)),
+        ),
+      ),
+    ],
+    deploy: (app: AppId, slots: Slots): Change =>
+      deployment(app, slots, `dpl_${app}_${++deployments}`),
+    make,
+    afterReads: <A extends object, E, R>(
+      reads: number,
+      change: Change,
+      work: Effect.Effect<A, E, R>,
+    ) =>
+      Effect.acquireUseRelease(
+        Effect.sync(() => {
+          between.reads = reads;
+          between.change = change;
+        }),
+        () => Effect.map(work, (result) => ({ ...result, changed: between.change === undefined })),
+        () =>
+          Effect.sync(() => {
+            between.change = undefined;
+          }),
+      ),
     rename: (app: AppId, slug: string) =>
       sql`update executor_apps set slug = ${slug}, name = ${slug} where id = ${app}`.pipe(
         Effect.orDie,
@@ -538,6 +742,12 @@ const world = Effect.gen(function* () {
         }),
         () => work,
         () => Effect.sync(() => bodies.clear()),
+      ),
+    whileAsking: <A, E, R>(tool: string, asks: Question, work: Effect.Effect<A, E, R>) =>
+      Effect.acquireUseRelease(
+        Effect.sync(() => asking.set(tool, asks)),
+        () => work,
+        () => Effect.sync(() => asking.delete(tool)),
       ),
     clear: Effect.gen(function* () {
       yield* sql`delete from hosted_app_account_links`;

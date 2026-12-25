@@ -6,6 +6,7 @@ import {
   toolCallSpan,
   ToolInputs,
   invocationAccounts,
+  type AppId,
   type ToolCallResult,
   type ToolPending,
 } from "@executor-js/sdk/core";
@@ -34,10 +35,12 @@ import {
   CurrentMcpCall,
   type McpApprovalMode,
   CurrentMcpExecution,
+  CurrentUsedAccounts,
   ExpectedAppSlug,
   ToolCallRecorded,
   type McpBackend,
   type McpCallOrigin,
+  type UsedAccounts,
 } from "../contracts/backend.ts";
 import {
   ApprovalUnavailable,
@@ -144,6 +147,7 @@ type Run = {
   readonly pending: Map<InteractionId, Pending>;
   readonly operations: Set<Operation>;
   readonly insisted: Set<string>;
+  readonly usedAccounts: Map<AppId, UsedAccounts>;
   readonly progress: ExecutionProgress;
   readonly expired: Deferred.Deferred<void>;
   remainingMs: number;
@@ -438,6 +442,7 @@ export const makeExecutions = (
         run.operations.add(operation);
         yield* Effect.scoped(work(backend, operation)).pipe(
           Effect.provideService(CurrentMcpExecution, run.id),
+          Effect.provideService(CurrentUsedAccounts, run.usedAccounts),
           Effect.ensuring(
             Effect.sync(() => run.operations.delete(operation)).pipe(Effect.andThen(wake(run))),
           ),
@@ -833,6 +838,7 @@ export const makeExecutions = (
             events: yield* Queue.unbounded<Event>(),
             pending: new Map(),
             insisted: new Set(),
+            usedAccounts: new Map(),
             operations: new Set(),
             progress: executionProgress(yield* failureReference),
             expired: yield* Deferred.make<void>(),

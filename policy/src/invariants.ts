@@ -5433,6 +5433,83 @@ export const invariants = {
       "Whether a call used the memory is not visible in its answer. The test runs the self-host MCP server and reads which path each call took from its trace.",
     imports: ["../testing/remembered-apps.ts"],
   },
+  "programs-keep-the-accounts-of-their-first-call": {
+    file: "apps/hosted/self-host/test/program-accounts.test.ts",
+    rule: "On a connection that allows an app certain accounts, at least one of them the caller's, a program's call to an app with a stored version runs with the accounts of the program's first call to that app, requirement by requirement and those linked for everyone included, or it runs nothing. That holds when pins, links, a shared account or the app's requirements change while a tool runs or while the program waits for an approval or an answer. The next request uses the accounts chosen then. A new-format app picks its linked account itself at each call, so under unchanged pins a call is not refused when an account is linked, unlinked or replaced. A connection limited to the accounts linked for everyone uses the ones linked at each call.",
+    whyNoSurface:
+      "The answer shows it only when the accounts change while one program runs. The test runs the self-host MCP server, changes them from inside a tool and while a question waits, and reads which accounts each call got.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "programs-go-on-with-the-same-accounts": {
+    file: "apps/hosted/self-host/test/program-accounts.test.ts",
+    rule: "On a pinned connection, a program that uses an app with a stored version goes on when a change leaves the app's accounts the same: another pin or link changes, the account signs in again, its token is renewed, or the app is deployed or renamed.",
+    whyNoSurface:
+      "It takes a change while one program runs. The test runs the self-host MCP server, makes the change from inside a tool and while a question waits, and answers the token renewals itself.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "calls-side-by-side-use-one-set-of-accounts": {
+    file: "apps/hosted/self-host/test/program-accounts.test.ts",
+    rule: "The accounts of a program's first call to an app are kept before that call starts. On a pinned connection, calls to an app with a stored version that a program starts side by side never run with two sets of accounts, whichever of their reads the change falls between.",
+    whyNoSurface:
+      "It takes a change between two reads of one request, which no surface can time. The test makes the change after each read in turn.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "call-requests-use-one-set-of-accounts": {
+    file: "apps/hosted/self-host/test/program-accounts.test.ts",
+    rule: "On a pinned connection, the calls of one MCP `call` request never run an app with a stored version with two sets of accounts, as in a program.",
+    whyNoSurface:
+      "It takes a change between two reads of one request, which no surface can time. The test makes the change after each read in turn.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "refused-calls-leave-the-programs-accounts": {
+    file: "apps/hosted/self-host/test/program-accounts.test.ts",
+    rule: "A call refused for other accounts does not change which accounts its program keeps: the same call is refused again, and runs once the first accounts are back.",
+    whyNoSurface:
+      "The answer shows it only when the accounts change while one program runs. The test runs the self-host MCP server and changes them while the program waits.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "one-pinned-call-binds-the-program": {
+    file: "apps/hosted/self-host/test/program-accounts.test.ts",
+    rule: "Once a program called an app with a stored version under a pin, or was refused for it, the program keeps the app's first accounts to its end, also after the connection loses its pins.",
+    whyNoSurface:
+      "It takes two changes to the connection while one program runs. The test runs the self-host MCP server and makes them while the program waits.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "unpinned-programs-use-the-linked-accounts": {
+    file: "apps/hosted/self-host/test/program-accounts.test.ts",
+    rule: "A program on a connection without pins uses the accounts linked at each call.",
+    whyNoSurface:
+      "The answer shows it only when the accounts change while one program runs. The test runs the self-host MCP server, changes them from inside a tool and while a question waits, and reads which accounts each call got.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "each-program-has-its-own-accounts": {
+    file: "apps/hosted/self-host/test/program-accounts.test.ts",
+    rule: "The accounts a program keeps are its own. Another program of the same session uses the accounts linked when it runs, also while the first one waits.",
+    whyNoSurface:
+      "The answers show it only when the accounts change while one program waits. The test runs the self-host MCP server and starts a second program in between.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "account-refusals-do-not-ask-for-a-rerun": {
+    file: "apps/hosted/self-host/test/program-accounts.test.ts",
+    rule: "The answer of a program refused for other accounts marks the calls that ran. It tells the agent to ask the user before writing with the accounts linked now, and to do what is left in a new request. It never asks for the whole program again, because earlier calls may have written.",
+    whyNoSurface:
+      "It takes a change while one program runs. The test runs the self-host MCP server, makes the change while the program waits and reads the answer.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "programs-keep-a-new-format-apps-pins": {
+    file: "apps/hosted/self-host/test/program-accounts.test.ts",
+    rule: "On a pinned connection, a program's call to a new-format app runs only while the connection allows the accounts it allowed at the program's first call to that app, in the same order. An app that changes format is called with the caller's accounts it used before, or not at all.",
+    whyNoSurface:
+      "The answer shows it only when the pins change while one program runs. The test runs the self-host MCP server and reads which accounts the app's host was offered.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "programs-are-refused-only-for-other-accounts": {
+    file: "apps/hosted/self-host/test/program-accounts.test.ts",
+    rule: "Whatever happens to a connection's pins, an app's links, its shared account and its requirements during a program, each call to an app with a stored version runs with the accounts chosen at that moment or is refused. For such an app, `AppAccountsChanged` answers only a program that called the app under a pin and would now use accounts other than its first.",
+    whyNoSurface:
+      "The answer shows it only when the accounts change while one program runs. The test runs the self-host MCP server and compares each call with the accounts the state at that moment names.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
   "search-reads-shared-between-sdks": {
     file: "packages/sdk/test/shared-search-reads.test.ts",
     rule: "Search reads one SDK made ahead for many apps serve any SDK built from the same options: it finds the tools that reading each app alone finds, and sends no statement of its own.",

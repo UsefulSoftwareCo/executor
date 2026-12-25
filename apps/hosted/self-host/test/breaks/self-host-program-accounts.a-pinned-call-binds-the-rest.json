@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If only the first call's pin counts, a program that was pinned for a while goes on with another account once the pin is gone."
+}
