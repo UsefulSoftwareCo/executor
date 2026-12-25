@@ -4563,6 +4563,23 @@ export const invariants = {
       "node:sqlite",
     ],
   },
+  "apps-mcp-calls-that-began-are-not-sent-again": {
+    file: "packages/apps/test/mcp-session.test.ts",
+    rule: "An MCP router sends a tool call on a kept upstream session again only when the server answered the call's own request with a 404, or with a 400 that names the session. Nothing that fails after the answer began sends it again. After a 401 or 403, to the call or to a reply during it, the router reports the refusal and drops the session, so the tool runs once and the next call opens another session.",
+    whyNoSurface:
+      "An answer cannot tell one run of a tool from two; only the remote MCP server counts them, and no journey has a remote that refuses a reply in the middle of a call.",
+    imports: [
+      "../src/host.ts",
+      "../src/contracts/host.ts",
+      "../src/index.ts",
+      "../src/mcp.ts",
+      "../src/implementation/mcp-session.ts",
+      "@executor-js/app-cache/contracts",
+      "@executor-js/app-cache/sqlite",
+      "node:http",
+      "node:sqlite",
+    ],
+  },
   "openapi-json-text-ascii-and-same-value": {
     file: "packages/apps/test/document-text.test.ts",
     rule: "A document collected from its decoded chunks, however its bytes were split, is JSON exactly when its own text starts with `{` after whitespace; a JSON document whose non-ASCII characters are few enough that escaping them shrinks its text below two bytes per character is collected as ASCII text that parses to exactly the value its own text parses to, and any other document is collected unchanged.",

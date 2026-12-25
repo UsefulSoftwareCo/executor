@@ -1,0 +1,41 @@
+diff --git a/packages/apps/src/implementation/mcp.ts b/packages/apps/src/implementation/mcp.ts
+index fe8b656c22..5d7d03fd42 100644
+--- a/packages/apps/src/implementation/mcp.ts
++++ b/packages/apps/src/implementation/mcp.ts
+@@ -197,6 +197,12 @@ const isExpiredSessionError = (
+   cached: CachedMcpSession,
+ ): boolean => {
+   if (cached.stateless || cached.sessionId === undefined) return false;
++  if (
++    Schema.is(ProviderError)(error) &&
++    (error.reason === "unauthorized" || error.reason === "forbidden" || error.reason === "rejected")
++  ) {
++    return responses.get(401)?.session === true || responses.get(403)?.session === true;
++  }
+   if (!Schema.is(McpError)(error) || error.status === undefined) return false;
+   const response = responses.get(error.status);
+   if (response?.session !== true) return false;
+@@ -798,7 +804,7 @@ function withClient<A, E>(
+             "http",
+             cached,
+             undefined,
+-            undefined,
++            onResponses,
+             { id, response: sent.streamed },
+             remainingMs,
+           );
+@@ -916,11 +922,9 @@ function withClient<A, E>(
+               }
+               return reusedResult.success;
+             }
+-            const { failure: refusal } = reusedResult;
+-            const expired = isExpiredSessionError(refusal, errorResponses, cached);
+-            if (expired || (Schema.is(ProviderError)(refusal) && refusesCredentials(refusal)))
+-              yield* clear(cached);
+-            if (!expired) return yield* Effect.fail(refusal);
++            if (!isExpiredSessionError(reusedResult.failure, errorResponses, cached))
++              return yield* Effect.fail(reusedResult.failure);
++            yield* clear(cached);
+           }
+           return yield* attempt("http", undefined, persist).pipe(
+             Effect.catch((error) =>
