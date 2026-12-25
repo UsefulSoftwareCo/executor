@@ -3709,6 +3709,27 @@ export const invariants = {
       "Only a very large log makes the read slow. The test makes each stored call slow to read.",
     imports: ["../testing/tool-call-log-walk.ts"],
   },
+  "tool-call-pruning-keeps-thirty-days": {
+    file: "apps/hosted/server/test/tool-call-log-prune.test.ts",
+    rule: "Clearing old tool calls deletes every call that started more than 30 days ago, with its accounts, and no newer call, however many of them started at the same moment.",
+    whyNoSurface:
+      "Calls are only ever recorded at the present time, so no surface can hold one near the 30 day limit.",
+    imports: ["../testing/tool-call-log-prune.ts"],
+  },
+  "local-tool-call-pruning-keeps-thirty-days": {
+    file: "apps/local/server/test/tool-call-log-prune.test.ts",
+    rule: "Local's clearing of old tool calls deletes every call that started more than 30 days ago, with its accounts, and no newer call, however many of them started at the same moment.",
+    whyNoSurface:
+      "Calls are only ever recorded at the present time, so no surface can hold one near the 30 day limit.",
+    imports: ["../testing/tool-call-log-prune.ts"],
+  },
+  "tool-call-pruning-lets-requests-run": {
+    file: "apps/hosted/server/test/tool-call-log-prune.test.ts",
+    rule: "Clearing old tool calls reads only about as many calls as it deletes, even in a database with no planner statistics, and a request that arrives while it runs is answered after at most one small batch.",
+    whyNoSurface:
+      "Self-host answers every request on the thread that deletes, so the wait only shows in a log of many calls older than 30 days, which no surface stores.",
+    imports: ["../testing/tool-call-log-prune.ts", "@executor-js/sdk/tool-call-log"],
+  },
   "activity-looks-on-within-limits": {
     file: "packages/ui/test/tool-call-look.test.ts",
     rule: "While an answer says how far back it looked instead of reaching the end, Activity asks for the next one from exactly there, one at a time, and keeps every answer in order; it asks for nothing more once the reader stops it, once it has found 50 more matches or once an answer arrives after two minutes, and then goes on from the same place when asked.",

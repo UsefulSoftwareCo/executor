@@ -1,0 +1,22 @@
+diff --git a/packages/sdk/src/implementation/tool-call-log-prune.ts b/packages/sdk/src/implementation/tool-call-log-prune.ts
+index 2ad2d9e388..1899c0d576 100644
+--- a/packages/sdk/src/implementation/tool-call-log-prune.ts
++++ b/packages/sdk/src/implementation/tool-call-log-prune.ts
+@@ -28,7 +28,7 @@ export const pruneToolCalls = (
+       const rows = yield* sql`with gone as (
+           delete from ${calls} where id = any(array(
+             select id from (
+-              select id, started_at from ${calls} where started_at >= ${from}::timestamptz
++              select id, started_at from ${calls} where started_at > ${from}::timestamptz
+               order by started_at limit ${toolCallPruneBatch}) oldest
+             where started_at < ${options.cutoff}))
+           returning started_at)
+@@ -37,7 +37,7 @@ export const pruneToolCalls = (
+       if (count < toolCallPruneBatch || reached === null) return;
+       pruned += count;
+       // external: Postgres skips deleted index entries cheaply only once a later scan has read them.
+-      from = previous;
++      from = reached;
+       previous = reached;
+       yield* Effect.sleep(toolCallPrunePause);
+     }
