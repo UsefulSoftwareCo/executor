@@ -4393,6 +4393,41 @@ export const invariants = {
       "The link is the same whichever plan finds it. A read of every organization shows only as load on the database they all share.",
     imports: ["../src/apps-host-accounts.ts", "@executor-js/sdk/core", "fumadb-effect/pglite"],
   },
+  "search-reads-shared-between-sdks": {
+    file: "packages/sdk/test/shared-search-reads.test.ts",
+    rule: "Search reads one SDK made ahead for many apps serve any SDK built from the same options: it finds the tools that reading each app alone finds, and sends no statement of its own.",
+    whyNoSurface:
+      "The answers are the same either way; only the statements show which SDK's reads were used. The test builds two SDKs over one database and counts what the second sends.",
+    imports: ["../testing/shared-search-reads.ts"],
+  },
+  "search-reads-only-for-what-they-were-made": {
+    file: "packages/sdk/test/shared-search-reads.test.ts",
+    rule: "A search read made ahead serves only the actor, version, accounts and owner it was made for, and only once. Any other read sends the statements, and gets the answer, that it would with nothing read ahead.",
+    whyNoSurface:
+      "The host asks for each app under the caller and target it read ahead, so no surface offers one read to another. The test offers a read made for one to each of the others.",
+    imports: ["../testing/shared-search-reads.ts"],
+  },
+  "program-search-reads-its-apps-together": {
+    file: "apps/hosted/server/test/execute-search.test.ts",
+    rule: "A search inside a program sends the statements that the search tool sends, however many apps it covers, when each step of the program has its own SDK as on Cloud. It finds the same tools in the same order.",
+    whyNoSurface:
+      "Statements show only as a slower search and load on the database every organization shares. The test runs a program over twenty or more apps through the hosted MCP handler and counts them.",
+    imports: ["../testing/execute-search.ts"],
+  },
+  "program-search-survives-a-failed-shared-read": {
+    file: "apps/hosted/server/test/execute-search.test.ts",
+    rule: "When the read that a program's search shares between its apps fails, each app is read alone and the search finds every app's tools, whether or not they were indexed before.",
+    whyNoSurface:
+      "No surface can fail one storage read and let the next ones answer. The test fails the shared access read inside the hosted MCP handler.",
+    imports: ["../testing/execute-search.ts"],
+  },
+  "program-calls-check-access-again": {
+    file: "apps/hosted/server/test/execute-search.test.ts",
+    rule: "A program cannot call an app that stopped being shared with the caller after its search read who may use it, even though that search still lists the app. It can call an app that is still shared.",
+    whyNoSurface:
+      "It takes an app unshared between two reads of one search, which no surface can time. The test unshares it as the shared access read answers.",
+    imports: ["../testing/execute-search.ts"],
+  },
 } as const satisfies Readonly<Record<string, Invariant>>;
 
 export type InvariantId = keyof typeof invariants;
