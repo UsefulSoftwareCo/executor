@@ -1,5 +1,7 @@
-import { Clock, Deferred, Effect, Exit, Fiber } from "effect";
+import { createHash } from "node:crypto";
+import { Clock, Deferred, Effect, Exit, Fiber, Layer } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
+import { Hex } from "effect/encoding";
 import { TestClock } from "effect/testing";
 import { StorageError } from "../src/contracts/shared.ts";
 import { RuntimeProtocolFailed } from "../src/contracts/runtime.ts";
@@ -15,6 +17,13 @@ const targets = {
   "another version": { app: "app_notes", version: "dpl_two" },
   "another organization": { app: "app_tasks", version: "dpl_tasks" },
 } as const;
+
+const hashWithinTheTurn = (algorithm: Digest.Algorithm, data: Uint8Array) =>
+  Effect.sync(() => new Uint8Array(createHash(algorithm.name).update(data).digest()));
+const digestWithinTheTurn = Layer.succeed(Digest.Digest, {
+  digest: hashWithinTheTurn,
+  digestHex: (algorithm, data) => Effect.map(hashWithinTheTurn(algorithm, data), Hex.encode),
+});
 
 const turns = Effect.forEach(Array.from({ length: 20 }), () => Effect.yieldNow, { discard: true });
 
@@ -74,7 +83,7 @@ export const readTogether = (input: {
       },
     } as unknown as Parameters<typeof makeSkills>[0];
     const crypto = yield* hostCrypto.pipe(
-      Effect.provide([SecureRandom.layerWebCrypto, Digest.layerWebCrypto]),
+      Effect.provide([SecureRandom.layerWebCrypto, digestWithinTheTurn]),
     );
     const cache = makeDeclarationCache();
     const loads: Array<string> = [];
