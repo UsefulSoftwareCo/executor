@@ -1,0 +1,28 @@
+import type { TestFile } from "@executor-js/test-policy";
+
+export default {
+  id: "sdk-skill-reads",
+  kind: "invariant",
+  tests: {
+    "app-and-version-in-one-statement": {
+      title:
+        "a skill read finds its app and the active version with one statement, reads the named accounts beside it, and needs one more only for a version that is not active",
+      invariant: "skill-read-finds-its-app-once",
+    },
+    "serves-the-version-asked-for": {
+      title:
+        "a skill read serves the active version unless it names an earlier one, and refuses a version of another app",
+      invariant: "skill-read-serves-the-version-asked-for",
+    },
+    "another-owners-app-is-not-found": {
+      title:
+        "a skill read for an owner that does not own the app says there is no such app, whichever version it names, without running the app",
+      invariant: "skill-read-keeps-to-its-owner",
+    },
+    "access-lost-during-a-load-is-refused": {
+      title:
+        "a reader whose access is withdrawn while a stored or shared load of the skills is running gets a refusal, not the skills",
+      invariant: "skill-read-checks-access-after-a-load",
+    },
+  },
+} as const satisfies TestFile;

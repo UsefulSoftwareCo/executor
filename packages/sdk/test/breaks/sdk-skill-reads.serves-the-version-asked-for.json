@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The row read with the app holds only the active version, so serving it for every read answers with the wrong version's skills."
+}

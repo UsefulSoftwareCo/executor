@@ -409,6 +409,34 @@ export const invariants = {
       "A client that disconnects or a Worker request that Cloudflare stops at the right moment cannot be arranged from a surface.",
     imports: ["../testing/shared-skill-loads.ts"],
   },
+  "skill-read-finds-its-app-once": {
+    file: "packages/sdk/test/skill-reads.test.ts",
+    rule: "Listing, bundling or reading an app's skills finds the app and its active version in one statement. Named accounts take one more, sent without waiting for the first, and a version that is not active takes one more after it.",
+    whyNoSurface:
+      "The answers are the same either way. Each repeated statement is a round trip between a Cloud session and Postgres that the person listing skills waits for.",
+    imports: ["../testing/skill-reads.ts"],
+  },
+  "skill-read-serves-the-version-asked-for": {
+    file: "packages/sdk/test/skill-reads.test.ts",
+    rule: "Listing, bundling or reading an app's skills serves the active version when none is named, and the named one when it is an earlier version of that app. A version of another app is VersionNotFound.",
+    whyNoSurface:
+      "Journeys read the active version's skills. Naming another app's version takes an id that no page or tool offers for this app.",
+    imports: ["../testing/skill-reads.ts"],
+  },
+  "skill-read-keeps-to-its-owner": {
+    file: "packages/sdk/test/skill-reads.test.ts",
+    rule: "A skill read that names an owner answers AppNotFound for an app another owner holds, whichever version or accounts it names, and neither checks access to that app nor runs it.",
+    whyNoSurface:
+      "A host checks the reader's access to the app first, so on a surface a missing owner filter stays hidden until that check is wrong too.",
+    imports: ["../testing/skill-reads.ts"],
+  },
+  "skill-read-checks-access-after-a-load": {
+    file: "packages/sdk/test/skill-reads.test.ts",
+    rule: "A reader that waits for a stored copy of an app's skills, or for a load another reader started, has its access to the app checked for the app's owner once that load has finished and before it gets anything. Access withdrawn meanwhile is refused.",
+    whyNoSurface:
+      "Access has to be withdrawn while one load is running, which a surface can only do by chance.",
+    imports: ["../testing/skill-reads.ts"],
+  },
   "large-skill-catalog-shared-while-read": {
     file: "packages/sdk/test/large-skill-catalog.test.ts",
     rule: "While a skill catalog too large for a Cloud isolate to retain is being read, every overlapping read of the same app, version and account selection uses one stored copy, decoded and hashed once. A reader that leaves early strands nobody, no other app's read shares it, and a caller that edits its answer changes nobody else's.",

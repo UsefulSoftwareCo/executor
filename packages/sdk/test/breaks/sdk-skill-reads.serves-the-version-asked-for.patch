@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/tools.ts
++++ b/packages/sdk/src/implementation/tools.ts
+@@ -199,7 +199,7 @@
+     const app = yield* Schema.decodeUnknownEffect(StoredApp)(row).pipe(
+       Effect.mapError(() => new StorageError()),
+     );
+-    const versionId = input.version ?? app.activeVersion;
++    const versionId = app.activeVersion;
+     if (versionId === null) return yield* new AppNotDeployed({ app: app.id });
+     const version =
+       versionId !== app.activeVersion

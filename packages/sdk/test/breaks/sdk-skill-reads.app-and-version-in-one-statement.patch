@@ -1,0 +1,17 @@
+--- a/packages/sdk/src/implementation/skills.ts
++++ b/packages/sdk/src/implementation/skills.ts
+@@ -1,4 +1,4 @@
+-import { invocationOf, ownedVersion } from "./tools.ts";
++import { ownedVersion, snapshot as invocation } from "./tools.ts";
+ import { appProviderFailure } from "./provider-error.ts";
+ import { AppSkills, ProviderError } from "apps/contracts";
+ import { AppEvaluationFailed, evaluationFailure } from "../contracts/tools.ts";
+@@ -108,7 +108,7 @@
+       const live =
+         capabilities?.skills === true
+           ? yield* Effect.gen(function* () {
+-              const state = yield* invocationOf(db, found, input.accounts);
++              const state = yield* invocation(db, { ...input, version });
+               const sources = capabilities.skillSources === true;
+               const known = input.revision;
+               const catalog = yield* declarations.read(
