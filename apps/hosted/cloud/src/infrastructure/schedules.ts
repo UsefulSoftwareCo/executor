@@ -87,7 +87,7 @@ const makePlacedScheduleCoordinator = Effect.gen(function* () {
   return Effect.gen(function* () {
     const state = yield* Cloudflare.DurableObjectState;
     const lifetime = yield* previewLifetime;
-    const database = yield* objectDatabase(Duration.zero);
+    const database = yield* objectDatabase(() => 0, Duration.zero);
     const lifecycle = yield* Semaphore.make(1);
     const alarms = yield* Semaphore.make(1);
     const restoring = yield* Semaphore.make(1);

@@ -3185,6 +3185,55 @@ export const invariants = {
       "A stored row restores only after a session object loses its memory, on eviction or deploy, and only rows written by the previous Effect release show whether the upgrade still reads them; a surface run writes its rows with the release under test.",
     imports: ["../src/infrastructure/mcp-session-store.ts", "effect/ai", "effect/http"],
   },
+  "cloud-session-connections-close-after-a-minute": {
+    file: "apps/hosted/cloud/test/session-window.test.ts",
+    rule: "A session object on Cloud with no waiting program opens one connection pool for its requests, keeps it usable for as long as a request runs, starts the 60 s again with every request, and closes it 60 s after the last one ends.",
+    whyNoSurface:
+      "Answers are the same whether the pool was kept or opened again. An open connection keeps the object in memory, which only Cloudflare's bill and the time the next request takes show.",
+    imports: ["../testing/session-object.ts"],
+  },
+  "cloud-waiting-programs-outlive-late-alarms": {
+    file: "apps/hosted/cloud/test/session-window.test.ts",
+    rule: "While a program waits, its session object keeps a database connection open past the 60 s after the last request, so the program resumes with its variables after 14 minutes when the object's alarms come 45 s late, three minutes late or never. The test plays Cloudflare, which lets a connection keep an object in memory for its first 15 minutes; the pool, the MCP server, the stores and the alarm set while a program exists are the product's.",
+    whyNoSurface:
+      "Cloudflare decides when an alarm comes and when an object leaves memory, and a surface run would have to wait 14 real minutes.",
+    imports: ["../testing/session-object.ts"],
+  },
+  "cloud-waiting-programs-hold-with-a-new-connection": {
+    file: "apps/hosted/cloud/test/session-window.test.ts",
+    rule: "The connection that keeps a waiting program's session object in memory is opened when the 60 s after the last request end, never one that requests used before. So a program that starts to wait after 20 minutes of requests on one connection resumes after 14 minutes with no alarm at all.",
+    whyNoSurface:
+      "Cloudflare stops keeping an object in memory for a connection older than 15 minutes, and a surface run would have to wait half an hour to see it.",
+    imports: ["../testing/session-object.ts"],
+  },
+  "cloud-waiting-programs-replace-a-lost-connection": {
+    file: "apps/hosted/cloud/test/session-window.test.ts",
+    rule: "When the connection of a waiting program's session object is closed from the other side, the object opens another within 30 s.",
+    whyNoSurface:
+      "No client can close that connection, and the program looks the same until an alarm is late.",
+    imports: ["../testing/session-object.ts"],
+  },
+  "cloud-session-connections-close-after-the-last-program": {
+    file: "apps/hosted/cloud/test/session-window.test.ts",
+    rule: "With several waiting programs, a session object keeps a connection until the last one ends, however it ends: answered, denied, cancelled, failed, interrupted by its client, or expired without a request. It closes the connection 60 s later.",
+    whyNoSurface:
+      "Answers are the same whether the connection closed or not. One that stays open for nothing shows only on Cloudflare's bill.",
+    imports: ["../testing/session-object.ts"],
+  },
+  "cloud-waiting-programs-hold-their-object": {
+    file: "apps/hosted/cloud/test/session-window.test.ts",
+    rule: "After each request and each alarm, a session object with a program sets an alarm at most 30 s ahead. When the database refuses connections, that alarm alone keeps the object in memory, and a program waiting for approval resumes with its variables ten minutes later. Once the program ends no further alarm is set, and the object leaves memory within 100 s. The test plays Cloudflare's eviction and delivers the alarm on time.",
+    whyNoSurface:
+      "A surface run would have to stop the database for ten real minutes, and only Cloudflare's bill shows an object that stays in memory for nothing.",
+    imports: ["../testing/session-object.ts"],
+  },
+  "cloud-sessions-continue-after-eviction": {
+    file: "apps/hosted/cloud/test/session-window.test.ts",
+    rule: "An idle session object leaves memory 70 s after its last request, the shortest time Cloudflare allows while a timer is set, and the next request with the same session id is answered by a new activation from the stored session.",
+    whyNoSurface:
+      "Cloudflare decides when an object leaves memory, and a client cannot tell a new activation from the old one.",
+    imports: ["../testing/session-object.ts"],
+  },
   "mcp-media-content-copy-on-write": {
     file: "packages/mcp/test/media-content.test.ts",
     rule: "executionResultContent returns the original object untouched without cloning when no media block is present, lifts and deduplicates valid media blocks without mutating the input, and preserves own `__proto__` properties safely.",

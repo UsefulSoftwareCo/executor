@@ -24,7 +24,7 @@ tests(declarations, {
           Effect.succeed({ connectionString: Effect.succeed(url), route }),
         );
         const session = Effect.gen(function* () {
-          const database = yield* objectDatabase(Duration.zero);
+          const database = yield* objectDatabase(() => 0, Duration.zero);
           return yield* Effect.provide(read, yield* database.sql);
         });
         yield* Effect.replicateEffect(Effect.scoped(session), sessions);

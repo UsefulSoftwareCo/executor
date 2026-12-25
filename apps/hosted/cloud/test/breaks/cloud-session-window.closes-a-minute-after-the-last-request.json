@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With a longer window every session object holds its connection, and is billed, for that much longer after each burst of requests."
+}

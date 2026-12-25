@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/mcp-program-hold.ts b/apps/hosted/cloud/src/implementation/mcp-program-hold.ts
+--- a/apps/hosted/cloud/src/implementation/mcp-program-hold.ts
++++ b/apps/hosted/cloud/src/implementation/mcp-program-hold.ts
+@@ -10,7 +10,7 @@
+   programs: () => number,
+ ) =>
+   Effect.gen(function* () {
+-    if (programs() === 0) return;
++    if (programs() >= 0) return;
+     const now = yield* Clock.currentTimeMillis;
+     const due = now + holdMillis;
+     const set = yield* storage.getAlarm();

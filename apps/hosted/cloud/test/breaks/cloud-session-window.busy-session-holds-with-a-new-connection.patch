@@ -1,0 +1,21 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/object-database.ts b/apps/hosted/cloud/src/infrastructure/object-database.ts
+index 3e6d0d787e..ef819cdbff 100644
+--- a/apps/hosted/cloud/src/infrastructure/object-database.ts
++++ b/apps/hosted/cloud/src/infrastructure/object-database.ts
+@@ -135,15 +135,7 @@ export const cloudObjectDatabase = Effect.fn(function* <E, R>(
+     // it opened. The window's connection may be older, so waiting programs get one of their own.
+     const holdForPrograms = Effect.gen(function* () {
+       if (waitingPrograms() === 0) return;
+-      const held = yield* Layer.build(
+-        cloudDatabasePool({
+-          url: yield* connection.connectionString,
+-          route: connection.route,
+-          maxConnections: 1,
+-          idleTimeout: idleWindow,
+-          applicationName,
+-        }),
+-      );
++      const held = window!.sql;
+       const sql = Context.get(held, SqlClient.SqlClient);
+       const check = sql`select 1`.pipe(
+         Effect.timeout("10 seconds"),
