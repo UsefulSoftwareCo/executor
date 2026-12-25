@@ -3968,6 +3968,13 @@ export const invariants = {
       "effect",
     ],
   },
+  "local-product-analytics-no-start-events": {
+    file: "apps/local/server/test/product-analytics.test.ts",
+    rule: "A tool call or a resumed call on Local records one analytics event: tool_execution_completed when it finishes or fails, or tool_approval_requested when it pauses for approval. It records no tool_execution_started event.",
+    whyNoSurface:
+      "Only released builds send analytics, and they send them to PostHog, so no Local surface shows them; the test records the events itself.",
+    imports: ["../src/implementation/product-analytics.ts", "@executor-js/sdk/contracts"],
+  },
   "installed-executor-apps-keep-every-operation": {
     file: "apps/hosted/cloud/test/installed-executor-app.test.ts",
     rule: "The built-in Executor app imports every operation of Cloud's and Self-host's API documents and leaves none out, and only the health check needs no sign-in, with the current apps package and with apps 0.0.1-beta.69, which installed copies still run and which drops an operation naming a sign-in other than the browserSession and oauth their settings know.",

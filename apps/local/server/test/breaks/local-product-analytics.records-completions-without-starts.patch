@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/product-analytics.ts b/apps/local/server/src/implementation/product-analytics.ts
+index fa97c2b384..ac1474864d 100644
+--- a/apps/local/server/src/implementation/product-analytics.ts
++++ b/apps/local/server/src/implementation/product-analytics.ts
+@@ -105,6 +105,7 @@ export const observeTool = <A extends ToolCallResult | ToolResumeResult, E, R>(
+ ) =>
+   Effect.gen(function* () {
+     const started = yield* Clock.currentTimeMillis;
++    yield* record("tool_execution_started", { resumed });
+     return yield* work.pipe(
+       Effect.onExit((exit) =>
+         Effect.gen(function* () {
