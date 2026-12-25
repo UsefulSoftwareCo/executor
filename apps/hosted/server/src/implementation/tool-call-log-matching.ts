@@ -11,6 +11,7 @@ export interface CallFilters {
   readonly member?: string | undefined;
   readonly app?: string | undefined;
   readonly tool?: string | undefined;
+  readonly kind?: string | undefined;
   readonly status?: string | undefined;
   readonly source?: string | undefined;
   readonly agent?: string | undefined;
@@ -114,6 +115,7 @@ export const callMatching = (
           ...equal(sql, sql`c.user_id`, match.filters.member),
           ...equal(sql, sql`c.app_id`, match.filters.app),
           ...equal(sql, sql`c.tool`, match.filters.tool),
+          ...equal(sql, sql`coalesce(c.kind, 'unrecorded')`, match.filters.kind),
           ...storedStatus(sql, match.filters.status),
           ...equal(sql, callStatus(sql, options.now), match.filters.status),
           ...equal(sql, sql`c.source`, match.filters.source),

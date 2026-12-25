@@ -112,6 +112,23 @@ for (const declaration of [filter.selfHost, filter.cloud])
       yield* web.act("see every call again", (page) => row(page, "double").waitFor());
       const cleared = yield* web.checkpoint("cleared");
       expect(cleared).toContain("hello Greeter");
+      yield* agentRuns(hosted, 'return await tools.notebook.record({ message: "Water" });');
+      yield* hosted.callsRecorded(app, ["succeeded", "succeeded"]);
+      yield* web.act("reload Activity", (page) => page.reload());
+      yield* web.act("see the new call", (page) => row(page, "record").waitFor());
+      yield* web.act("filter by calls that can make changes", async (page) => {
+        await page.getByRole("button", { name: "Filter" }).click();
+        await page.getByRole("menuitem", { name: /^Kind/u }).click();
+        await page.getByRole("menuitemradio", { name: "Can make changes" }).click();
+      });
+      yield* web.act("see only the write", async (page) => {
+        await row(page, "record").waitFor();
+        await row(page, "double").waitFor({ state: "detached" });
+      });
+      const writes = yield* web.checkpoint("by-kind");
+      expect(writes).toContain('button "record ');
+      expect(writes).not.toContain('button "double ');
+      expect(writes).not.toContain('button "hello ');
     }),
   );
 

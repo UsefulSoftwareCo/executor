@@ -109,6 +109,22 @@ journey(filter, ({ local, cli, mcp, web }) =>
     yield* web.act("see every call again", (page) => row(page, "double").waitFor());
     const cleared = yield* web.checkpoint("cleared");
     expect(cleared).toContain("count Tally");
+    yield* call(mcp, "tools.tally.add", {});
+    yield* web.act("reload Activity", (page) => page.reload());
+    yield* web.act("see the new call", (page) => row(page, "add").waitFor());
+    yield* web.act("filter by calls that can make changes", async (page) => {
+      await page.getByRole("button", { name: "Filter" }).click();
+      await page.getByRole("menuitem", { name: /^Kind/u }).click();
+      await page.getByRole("menuitemradio", { name: "Can make changes" }).click();
+    });
+    yield* web.act("see only the write", async (page) => {
+      await row(page, "add").waitFor();
+      await row(page, "double").waitFor({ state: "detached" });
+    });
+    const writes = yield* web.checkpoint("by-kind");
+    expect(writes).toContain('button "add ');
+    expect(writes).not.toContain('button "double ');
+    expect(writes).not.toContain('button "count ');
   }),
 );
 

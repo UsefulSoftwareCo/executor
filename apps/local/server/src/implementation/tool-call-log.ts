@@ -318,6 +318,7 @@ export const localToolCallReads = (
             and c.started_at >= ${since}::timestamptz
             and (${query.app ?? null}::text is null or c.app_id = ${query.app ?? null})
             and (${query.tool ?? null}::text is null or c.tool = ${query.tool ?? null})
+            and (${query.kind ?? null}::text is null or coalesce(c.kind, 'unrecorded') = ${query.kind ?? null})
             and (${query.status ?? null}::text is null or ${status} = ${query.status ?? null})
             and (${query.source ?? null}::text is null or c.source = ${query.source ?? null})
             and (${query.agent ?? null}::text is null or c.source_id = ${query.agent ?? null})

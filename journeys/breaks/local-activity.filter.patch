@@ -9,5 +9,5 @@ index 49562c7a80..64f2c55388 100644
 -            and (${query.app ?? null}::text is null or c.app_id = ${query.app ?? null})
 +            and (${query.app ?? null}::text is null or true)
              and (${query.tool ?? null}::text is null or c.tool = ${query.tool ?? null})
+             and (${query.kind ?? null}::text is null or coalesce(c.kind, 'unrecorded') = ${query.kind ?? null})
              and (${query.status ?? null}::text is null or ${status} = ${query.status ?? null})
-             and (${query.source ?? null}::text is null or c.source = ${query.source ?? null})

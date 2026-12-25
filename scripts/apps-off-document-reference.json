@@ -231,6 +231,11 @@
           "name": "searchedTo on ToolCallPage",
           "in": ["get /api/organizations/{organization}/tool-calls"],
           "why": "an optional time on a page of tool calls whose read stopped before the end of its range, and the sentence that explains it: a long search now answers with what it found and how far back it looked instead of failing. It is present whether the new format is on or off, and a client that predates it follows next as before"
+        },
+        {
+          "name": "kind on ToolCallQuery",
+          "in": ["get /api/organizations/{organization}/tool-calls"],
+          "why": "an optional filter that lists only the tool calls that read, only those that can make changes, or only those logged without a kind. It is present whether the new format is on or off, and a client that predates it leaves it out and sees every call as before"
         }
       ],
       "deleteWhileOff": "the 409 NewFormatAppsOff answer to deleting an app deployed while new-format apps were on: only an installation that had the setting on can reach it, so today's product never sees it; with them off, local and self-host keep such an app (refusingNewFormat's held check, packages/sdk/src/contracts/apps-platform.ts) and refuse its removal until they are on again. Cloud's off executor has no such check, so its document lists no such answer",
@@ -370,6 +375,11 @@
           "name": "searchedTo on ToolCallPage",
           "in": ["get /api/organizations/{organization}/tool-calls"],
           "why": "an optional time on a page of tool calls whose read stopped before the end of its range, and the sentence that explains it: a long search now answers with what it found and how far back it looked instead of failing. It is present whether the new format is on or off, and a client that predates it follows next as before"
+        },
+        {
+          "name": "kind on ToolCallQuery",
+          "in": ["get /api/organizations/{organization}/tool-calls"],
+          "why": "an optional filter that lists only the tool calls that read, only those that can make changes, or only those logged without a kind. It is present whether the new format is on or off, and a client that predates it leaves it out and sees every call as before"
         }
       ],
       "accountRoutes": "the account routes listed above no longer name NewFormatAppAccounts among their errors: a new-format app is served through the app host instead of refused, which narrows these operations toward the base; the schema stays for the MCP connection refusal",
@@ -1347,7 +1357,7 @@
         "get /api/organizations/{organization}/mcp-agents": "b95806c6cd3ca0ed5221a0ce82415342b187ae665fe8722e144634d15b4876bd",
         "post /api/organizations/{organization}/mcp-agents/{agent}/revoke": "0f47ee2fa4686bc60096f0ee578183c1b99a3115b113f648dea8e0955d230a9b",
         "post /api/organizations/{organization}/feedback": "13e57759dddfdc50dde6b16c54a8c104a8d6e75d9fe03f59b7def72e054f53c7",
-        "get /api/organizations/{organization}/tool-calls": "27a64526b25e2fcdaad258335e4a666ef1352c46c8b55035376f5332ca36db5e",
+        "get /api/organizations/{organization}/tool-calls": "00744b9e21de56e5e4d89f44b8d9ac56ed6cafd40e8332a488ca82b3cd940809",
         "get /api/organizations/{organization}/tool-calls/filters": "e889e91d7e2f938f708fac6b3804db7c7470214339d69e1ab4faaa08217a7b9c",
         "get /api/context": "521766f071bff8d0a92e48e49c8d3c007a5553f141fdf6adf549c537032d1688",
         "get /api/context/identity": "b720996343f020bf4f1df8d6a89264c18a4aa2ec077e99fb090eec453db556dc",
@@ -1622,7 +1632,7 @@
         "get /api/organizations/{organization}/mcp-agents": "b95806c6cd3ca0ed5221a0ce82415342b187ae665fe8722e144634d15b4876bd",
         "post /api/organizations/{organization}/mcp-agents/{agent}/revoke": "0f47ee2fa4686bc60096f0ee578183c1b99a3115b113f648dea8e0955d230a9b",
         "post /api/organizations/{organization}/feedback": "13e57759dddfdc50dde6b16c54a8c104a8d6e75d9fe03f59b7def72e054f53c7",
-        "get /api/organizations/{organization}/tool-calls": "27a64526b25e2fcdaad258335e4a666ef1352c46c8b55035376f5332ca36db5e",
+        "get /api/organizations/{organization}/tool-calls": "00744b9e21de56e5e4d89f44b8d9ac56ed6cafd40e8332a488ca82b3cd940809",
         "get /api/organizations/{organization}/tool-calls/filters": "e889e91d7e2f938f708fac6b3804db7c7470214339d69e1ab4faaa08217a7b9c",
         "get /api/context": "521766f071bff8d0a92e48e49c8d3c007a5553f141fdf6adf549c537032d1688",
         "get /api/context/identity": "b720996343f020bf4f1df8d6a89264c18a4aa2ec077e99fb090eec453db556dc",

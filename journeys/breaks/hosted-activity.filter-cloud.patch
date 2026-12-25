@@ -8,6 +8,6 @@ index 5a5867917f..29f173c6b5 100644
      member: key.member,
 -    app: key.app,
 +    app: undefined,
+     kind: key.kind,
      status: key.status,
      agent: key.agent,
-     connection: key.connection,

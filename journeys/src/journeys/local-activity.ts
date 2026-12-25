@@ -45,7 +45,7 @@ export const filter = {
   id: "local-activity.filter",
   feature,
   surface: "local-web",
-  title: "Filter Local's Activity by app, then clear the filter",
+  title: "Filter Local's Activity by app, clear the filter, then filter by kind",
   instance: "local",
   agent: "browser",
   proves: ["activity.tool-calls/filter-local"],
@@ -59,6 +59,11 @@ export const filter = {
       id: "cleared",
       behavior: "activity.tool-calls/filter-local",
       caption: "Clear filters lists every call again",
+    },
+    {
+      id: "by-kind",
+      behavior: "activity.tool-calls/filter-local",
+      caption: "Filtering by kind lists only the calls that can make changes",
     },
   ],
 } as const satisfies Journey;
