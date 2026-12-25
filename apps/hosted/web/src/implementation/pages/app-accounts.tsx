@@ -1,3 +1,4 @@
+import { browserPath } from "../../contracts/navigation.ts";
 import { browserSite } from "@executor-js/sdk";
 import { BrowserProfileForm } from "@executor-js/ui/dashboard/account-form";
 import { isDeployed, activeId } from "@executor-js/sdk";
@@ -110,9 +111,7 @@ export function AppAccounts({
     onUnlinked: (account) => void unused.check(account),
   });
   const browserUrl = (scope: AccountScope) =>
-    scope === "app" && canUse && deployed
-      ? "/org/" + encodeURIComponent(slug) + "/apps/" + encodeURIComponent(app.id) + "/browser"
-      : undefined;
+    scope === "app" && canUse && deployed ? browserPath(slug, app.id) : undefined;
   const scopeAccounts = (
     scope: AccountScope,
     links: readonly RequirementLink<AccountSummary>[],
@@ -329,13 +328,7 @@ function AppConnectionFields({
       <BrowserProfileForm
         site={browserSite(form.provider.definition)}
         account={account}
-        url={
-          "/org/" +
-          encodeURIComponent(organizationSlug) +
-          "/apps/" +
-          encodeURIComponent(app) +
-          "/browser"
-        }
+        url={browserPath(organizationSlug, app)}
         submit={submit}
         Failure={HostedFailure}
         onSaved={onSaved}

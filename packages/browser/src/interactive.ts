@@ -2,7 +2,7 @@ import { parseUrl } from "./url.ts";
 import { Schema } from "effect";
 import type { CDPSession, Page } from "playwright-core";
 import { bounded } from "./live-profiles.ts";
-import { pageKeys } from "./primitives.ts";
+import { namedKeys, pageKeys } from "./primitives.ts";
 import { hasWindow } from "./browse.ts";
 import { blockedNavigation } from "./runtime.ts";
 
@@ -63,22 +63,7 @@ export const isScroll = Schema.is(Scroll);
 const Move = Schema.Struct({ type: Schema.Literal("move"), x: X, y: Y });
 export const isMove = Schema.is(Move);
 const HeldKey = Schema.Union([
-  Schema.Literals([
-    "Shift",
-    "Enter",
-    "Tab",
-    "Escape",
-    "Backspace",
-    "Delete",
-    "ArrowUp",
-    "ArrowDown",
-    "ArrowLeft",
-    "ArrowRight",
-    "Home",
-    "End",
-    "PageUp",
-    "PageDown",
-  ]),
+  Schema.Literals(["Shift", ...namedKeys]),
   Schema.String.check(Schema.isPattern(/^[ -~]$/u)),
 ]);
 const Input = Schema.Union([

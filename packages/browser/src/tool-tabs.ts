@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import type { Page, Request } from "playwright-core";
+import type { Page } from "playwright-core";
 import {
   bounded,
   DeadlineExceeded,
   metadata,
+  navigates,
   ViewerEnded,
   type Args,
   type LiveProfiles,
@@ -22,30 +23,24 @@ const idleMs = 900_000;
 const responseSliceMs = 9000;
 
 const isStep = (step: unknown): step is Record<string, unknown> =>
-  typeof step === "object" &&
-  step !== null &&
-  "action" in step &&
-  typeof step.action === "string" &&
-  stepActions.has(step.action);
+  typeof step === "object" && step !== null && "action" in step && stepActions.has(step.action);
+const actionMs = new Map<unknown, number>([
+  ["network", 20000],
+  ["steps", 26000],
+  ["fetch", 12000],
+]);
 
 const trackLoading = (page: Page) => {
   let loading = true;
   const settle = () => {
     loading = false;
   };
-  const navigates = (request: Request) => {
-    try {
-      return request.isNavigationRequest() && request.frame() === page.mainFrame();
-    } catch {
-      return false;
-    }
-  };
   page.on("load", settle);
   page.on("request", (request) => {
-    if (navigates(request)) loading = true;
+    if (navigates(page, request)) loading = true;
   });
   page.on("requestfailed", (request) => {
-    if (navigates(request)) settle();
+    if (navigates(page, request)) settle();
   });
   return () => loading;
 };
@@ -181,12 +176,11 @@ export const toolTabs = (
       throw new Error("Invalid steps");
     const deadline = Math.min(tab.expires, Date.now() + 20000);
     for (const [index, step] of steps.entries()) {
-      const execute = () => primitive(tab.page, tab.origin, step);
       if (Date.now() >= deadline || !allowed(tab.page.url(), [tab.origin]))
         throw new DeadlineExceeded();
       try {
         await tab.network?.begin();
-        await execute();
+        await primitive(tab.page, tab.origin, step);
       } catch (error) {
         return { failed: index, refused: error instanceof FillRefused };
       }
@@ -270,18 +264,9 @@ export const toolTabs = (
     async act(key: string, args: Args) {
       const tab = leased(key, args.tabId);
       const tabId = tab.id;
-      const run = () => perform(tab, args);
-      const ms =
-        args.action === "network"
-          ? 20000
-          : args.action === "steps"
-            ? 26000
-            : args.action === "fetch"
-              ? 12000
-              : 10000;
-      if (typeof args.action === "string" && stepActions.has(args.action))
-        await tab.network?.begin();
-      const value = await guarded(key, tab, ms, run);
+      const ms = actionMs.get(args.action) ?? 10000;
+      if (stepActions.has(args.action)) await tab.network?.begin();
+      const value = await guarded(key, tab, ms, () => perform(tab, args));
       return { ...metadata, tabId, ok: true, value };
     },
 

@@ -10,7 +10,7 @@ import {
 } from "./browse.ts";
 import { live } from "./cookies.ts";
 import { keepHttpCache } from "./http-cache.ts";
-import { bounded } from "./live-profiles.ts";
+import { bounded, navigates } from "./live-profiles.ts";
 import { SnapshotError } from "./packed-files.ts";
 import { allowed, allowsOrigin, publicSignIn, type OriginPolicy } from "./policy.ts";
 import { startProxy } from "./proxy.ts";
@@ -81,30 +81,17 @@ const singleTabLinks = () => {
 const restrict = async (page: Page, origins: OriginPolicy) => {
   page.once("crash", () => closePage(page));
   page.on("framenavigated", (frame) => {
-    if (frame === page.mainFrame()) blockedDestinations.delete(page);
-    if (
-      frame === page.mainFrame() &&
-      frame.url() !== "about:blank" &&
-      !allowed(frame.url(), origins)
-    )
-      closePage(page);
+    if (frame !== page.mainFrame()) return;
+    blockedDestinations.delete(page);
+    if (frame.url() !== "about:blank" && !allowed(frame.url(), origins)) closePage(page);
   });
   await page.route(/.*/, async (route) => {
     const request = route.request();
-    if (!allowed(request.url(), origins)) {
-      if (request.isNavigationRequest()) {
-        try {
-          const frame = request.frame();
-          if (frame === frame.page().mainFrame() && preserveViewer(frame.page(), request.url()))
-            // external: A 204 cancels the navigation without replacing the current document.
-            return route.fulfill({ status: 204, headers: { "cache-control": "no-store" } });
-        } catch {
-          return route.abort("blockedbyclient");
-        }
-      }
-      return route.abort("blockedbyclient");
-    }
-    return route.fallback();
+    if (allowed(request.url(), origins)) return route.fallback();
+    if (navigates(page, request) && preserveViewer(page, request.url()))
+      // external: A 204 cancels the navigation without replacing the current document.
+      return route.fulfill({ status: 204, headers: { "cache-control": "no-store" } });
+    return route.abort("blockedbyclient");
   });
 };
 

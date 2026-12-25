@@ -55,11 +55,6 @@ export class BrowserError extends Schema.TaggedError<BrowserError>()("BrowserErr
   }
 }
 
-/**
- * A name reserved for the host. It never resolves: the host's outbound network answers it with
- * its managed browser and tells that browser which app is calling, which app code cannot set.
- */
-
 const managedProvider = (site: ReturnType<typeof normalizeSite>) =>
   defineProvider({
     name: "Browser profile",
@@ -573,30 +568,32 @@ export const managedBrowserSession = (options: BrowserSite) => {
   ): Promise<T> =>
     // oxlint-disable-next-line executor/authored-code-through-adapter -- runPage adapts the handler through fromPromise
     (await runPage(session, url, run)).result;
+  const settle = <T, E>(
+    { signal }: { readonly signal: AbortSignal },
+    effect: Effect.Effect<T, E>,
+  ) => Effect.runPromise(effect, { signal });
   /**
    * Send a request with the profile's cookies and no browser tab. Works while a viewer is open.
    * Follows redirects between approved hosts. Responses up to 3 MiB, untrusted.
    */
   const fetch = (session: ManagedBrowserSession, request: BrowserRequest) =>
-    Effect.runPromise(direct(session, request, BrowserResponse), { signal: session.signal });
+    settle(session, direct(session, request, BrowserResponse));
   /** `fetch`, with the body as base64 of its exact bytes. Use it for a PDF, an image or a ZIP. */
   const fetchBinary = (session: ManagedBrowserSession, request: BrowserRequest) =>
-    Effect.runPromise(direct(session, request, BrowserBinaryResponse, { binary: true }), {
-      signal: session.signal,
-    });
+    settle(session, direct(session, request, BrowserBinaryResponse, { binary: true }));
   /** `fetch`, with the body parsed and checked against `output`. */
   const fetchJson = <T>(
     session: ManagedBrowserSession,
     request: BrowserRequest,
     output: ValueSchema<T>,
   ): Promise<{ status: number; json: T }> =>
-    Effect.runPromise(
+    settle(
+      session,
       direct(session, request, BrowserResponse).pipe(
         Effect.flatMap(({ status, text }) =>
           checked("request", status, text, Schema.fromJsonString(decoderOf(output))),
         ),
       ),
-      { signal: session.signal },
     );
   /**
    * Read one `localStorage` value of the declared site, such as the token it signs requests with.
@@ -610,9 +607,7 @@ export const managedBrowserSession = (options: BrowserSite) => {
   ): Promise<string | undefined> => {
     if (!fresh) {
       // oxlint-disable-next-line executor/authored-code-through-adapter -- the managed browser service
-      const saved = await Effect.runPromise(ask(session, "browser_storage", { key }, Stored), {
-        signal: session.signal,
-      });
+      const saved = await settle(session, ask(session, "browser_storage", { key }, Stored));
       if (saved.saved) return saved.value;
     }
     // oxlint-disable-next-line executor/authored-code-through-adapter -- the managed page, with no app callback
@@ -657,7 +652,8 @@ export const managedBrowserSession = (options: BrowserSite) => {
       config: object({}),
       state: object({ executorBrowserWatcher: literal("v1") }),
       register: (ctx: Context, input: HookInput) =>
-        Effect.runPromise(
+        settle(
+          ctx,
           Effect.gen(function* () {
             const key = yield* keyOf(input.secret);
             yield* call(
@@ -671,10 +667,10 @@ export const managedBrowserSession = (options: BrowserSite) => {
             );
             return { executorBrowserWatcher: "v1" as const };
           }),
-          { signal: ctx.signal },
         ),
       unregister: (ctx: Context, input: HookInput) =>
-        Effect.runPromise(
+        settle(
+          ctx,
           call(
             input,
             "close",
@@ -684,10 +680,10 @@ export const managedBrowserSession = (options: BrowserSite) => {
               if (result.stopped !== true) throw failure("close");
             },
           ),
-          { signal: ctx.signal },
         ),
       handle: (ctx: Context, input: HookInput & { request: Request }) =>
-        Effect.runPromise(
+        settle(
+          ctx,
           Effect.gen(function* () {
             const refused = () => new Response(null, { status: 403 });
             const signature = input.request.headers.get("x-executor-watcher");
@@ -724,11 +720,11 @@ export const managedBrowserSession = (options: BrowserSite) => {
               Schema.decodeUnknownSync(WatchBatch),
             );
             const snapshot = () =>
-              Effect.runPromise(
+              settle(
+                ctx,
                 call(input, "open", "browser_observe_snapshot", args, (result) =>
                   Schema.decodeUnknownSync(Snapshot)(result.snapshot),
                 ),
-                { signal: ctx.signal },
               );
             yield* fromPromise(handler, "webhook")(ctx, {
               ...batch,
@@ -737,7 +733,6 @@ export const managedBrowserSession = (options: BrowserSite) => {
             });
             return new Response(null, { status: 204 });
           }),
-          { signal: ctx.signal },
         ),
     };
   };

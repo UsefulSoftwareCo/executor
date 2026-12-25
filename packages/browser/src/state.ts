@@ -45,6 +45,10 @@ export const restoreFiles = async (profile: string, files: StoredFiles, storage 
     await writeFile(file, data, { flag: "wx", mode: 0o600 });
   }
 };
+const absent = (error: NodeJS.ErrnoException) => {
+  if (error.code !== "ENOENT") throw error;
+  return undefined;
+};
 const mebibytes = (bytes: number) => Math.ceil(bytes / 1024 / 1024) + " MiB";
 const collectFiles = async (profile: string, storage: typeof siteStorage) => {
   const found: string[] = [];
@@ -103,17 +107,9 @@ export const snapshots = (
 ) => {
   if (!/^[0-9a-f]{64}$/u.test(masterKey)) throw new Error("Expected a 256-bit hex snapshot key");
   const key = Buffer.from(masterKey, "hex");
-  const limit = unpackedLimit;
   const versions = new Map<string, string>();
   const marker = (scope: string) => join(root, ".erased-" + scope);
-  const exists = async (path: string) =>
-    stat(path).then(
-      () => true,
-      (error: NodeJS.ErrnoException) => {
-        if (error.code === "ENOENT") return false;
-        throw error;
-      },
-    );
+  const exists = async (path: string) => (await stat(path).catch(absent)) !== undefined;
   const erasing = new Set<string>();
   const operations = new Map<Promise<unknown>, string>();
   const blocked = async (id: string) => {
@@ -178,18 +174,18 @@ export const snapshots = (
     const response = body
       ? await sendSnapshot(id, body, expected)
       : await send(id, snapshotTransferMs);
-    if (response.status === 410) {
+    const drop = async () => {
       versions.delete(id);
       await rm(pending(id), { force: true });
+    };
+    if (response.status === 410) {
+      await drop();
       throw new Conflict("Deleted browser profile");
     }
     if (body && response.status === 412) {
       const existing = await request(id);
       if (existing?.equals(body)) return existing;
-      if (existing) {
-        versions.delete(id);
-        await rm(pending(id), { force: true });
-      }
+      if (existing) await drop();
       throw new Conflict("Browser snapshot changed");
     }
     if (!body && response.status === 404) {
@@ -206,11 +202,7 @@ export const snapshots = (
   class Conflict extends SnapshotError {}
   const pending = (id: string) => join(root, id + ".pending");
   const cached = (id: string) => join(root, id + ".cache");
-  const readPending = (id: string) =>
-    readFile(pending(id)).catch((error: NodeJS.ErrnoException) => {
-      if (error.code !== "ENOENT") throw error;
-      return undefined;
-    });
+  const readPending = (id: string) => readFile(pending(id)).catch(absent);
   const flush = async (id: string, record: Buffer, recover = false) => {
     const split = record.indexOf(10);
     if (split < 1 || split > 256) throw new Error("Invalid checkpoint version");
@@ -250,7 +242,7 @@ export const snapshots = (
     }
   };
   const decrypt = (id: string, bytes: Buffer) => {
-    if (bytes.length < 28 || bytes.length > limit) throw new Error("Invalid snapshot size");
+    if (bytes.length < 28 || bytes.length > unpackedLimit) throw new Error("Invalid snapshot size");
     const cipher = createDecipheriv("aes-256-gcm", key, bytes.subarray(0, 12));
     cipher.setAAD(Buffer.from(id));
     cipher.setAuthTag(bytes.subarray(12, 28));
@@ -262,12 +254,7 @@ export const snapshots = (
       await flush(id, record, true).catch(async (error) => {
         if (!(error instanceof Conflict) || (await exists(pending(id)))) throw error;
       });
-    const bytes = remote
-      ? await request(id)
-      : await readFile(join(root, id)).catch((error: NodeJS.ErrnoException) => {
-          if (error.code !== "ENOENT") throw error;
-          return undefined;
-        });
+    const bytes = await (remote ? request(id) : readFile(join(root, id)).catch(absent));
     return bytes && decrypt(id, bytes);
   };
   const load = async (id: string): Promise<State | undefined> => {
@@ -279,9 +266,9 @@ export const snapshots = (
   const write = async (contents: Record<string, Buffer>) => {
     const items = Object.entries(contents).map(([id, content]) => {
       const bytes = encrypt(id, content);
-      if (bytes.length > limit)
+      if (bytes.length > unpackedLimit)
         throw new SnapshotError(
-          `Browser snapshot limit exceeded: ${mebibytes(bytes.length)} of ${mebibytes(limit)}`,
+          `Browser snapshot limit exceeded: ${mebibytes(bytes.length)} of ${mebibytes(unpackedLimit)}`,
         );
       return { id, bytes };
     });

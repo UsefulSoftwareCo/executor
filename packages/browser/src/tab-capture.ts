@@ -167,6 +167,13 @@ const capturePageTarget = async (
   return undefined;
 };
 
+const command = (
+  session: Awaited<ReturnType<typeof attach>>,
+  name: "start" | "stop" | "ack" | "tune" | "hold" | "keyframe",
+  ...args: readonly unknown[]
+) =>
+  session.evaluate(`executorCapture.${name}(${args.map((value) => JSON.stringify(value)).join()})`);
+
 export const captureTab = async (
   page: Page,
   extension: CaptureExtension,
@@ -188,9 +195,7 @@ export const captureTab = async (
   const close = () =>
     (closing ??= (async () => {
       page.off("close", onPageClose);
-      await session
-        ?.evaluate("executorCapture.stop(" + JSON.stringify(key) + ")")
-        .catch(() => undefined);
+      if (session) await command(session, "stop", key).catch(() => undefined);
       await session?.close();
       await cdp.detach().catch(() => undefined);
       settle();
@@ -204,10 +209,10 @@ export const captureTab = async (
     const live = session;
     let waitingKey = false;
     let nextSound = 0;
-    const keyframe = () => {
-      if (!closing)
-        void live.evaluate("executorCapture.keyframe(" + JSON.stringify(key) + ")").catch(close);
+    const tell = (name: "ack" | "tune" | "hold" | "keyframe", ...args: readonly unknown[]) => {
+      if (!closing) void command(live, name, key, ...args).catch(close);
     };
+    const keyframe = () => tell("keyframe");
     await live.bind(key, (payload) => {
       if (closing) return;
       const message = decodeMessage(payload);
@@ -218,18 +223,11 @@ export const captureTab = async (
         nextSound = Math.max(nextSound, now) + 20;
         return audio(message.pcm);
       }
-      void live
-        .evaluate("executorCapture.ack(" + JSON.stringify(key) + "," + message.seq + ")")
-        .catch(close);
+      tell("ack", message.seq);
       if (message.data.length > 8 * 1024 * 1024) return void close();
       if (waitingKey && !message.key) return;
-      const chunk: VideoChunk = {
-        key: message.key,
-        busy: message.busy,
-        page: message.page,
-        data: Buffer.from(message.data, "base64"),
-      };
-      waitingKey = video?.chunk(chunk) === false;
+      const data = Buffer.from(message.data, "base64");
+      waitingKey = video?.chunk({ ...message, data }) === false;
       if (waitingKey) keyframe();
     });
     const start: CaptureStart = {
@@ -245,23 +243,16 @@ export const captureTab = async (
         },
       }),
     };
-    const { codec } = Schema.decodeUnknownSync(Started)(
-      await live.evaluate("executorCapture.start(" + JSON.stringify(start) + ")"),
-    );
+    const { codec } = Schema.decodeUnknownSync(Started)(await command(live, "start", start));
     if (video && (!codec || !codecs.includes(codec))) throw new Error("Unexpected capture codec");
-    const tune = (rate: number) => {
-      if (!closing)
-        void live
-          .evaluate("executorCapture.tune(" + JSON.stringify(key) + "," + rate + ")")
-          .catch(close);
+    return {
+      codec,
+      keyframe,
+      hold: (on) => tell("hold", on),
+      tune: (rate) => tell("tune", rate),
+      close,
+      closed,
     };
-    const hold = (on: boolean) => {
-      if (!closing)
-        void live
-          .evaluate("executorCapture.hold(" + JSON.stringify(key) + "," + on + ")")
-          .catch(close);
-    };
-    return { codec, keyframe, hold, tune, close, closed };
   } catch (error) {
     await close();
     throw error;

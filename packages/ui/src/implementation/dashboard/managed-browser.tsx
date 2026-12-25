@@ -30,11 +30,6 @@ import {
   type WheelEvent,
 } from "react";
 
-type Frame = {
-  readonly width: number;
-  readonly height: number;
-};
-
 type Phase =
   | { readonly kind: "opening" }
   | { readonly kind: "live"; readonly lagging: boolean }
@@ -52,6 +47,18 @@ class ViewerFailure extends Error {
 const hasEnded = (error: unknown) =>
   error instanceof ViewerFailure && [401, 403, 404, 409, 410].includes(error.status);
 const isRefused = (error: unknown) => error instanceof ViewerFailure && error.status === 422;
+const endedMessage = (error: unknown) =>
+  error instanceof Error ? error.message : "This browser session has ended.";
+
+const NOT_SIGNED_IN = "You are not signed in to this Executor, or this app is not yours.";
+const REFUSALS = new Map([
+  [401, NOT_SIGNED_IN],
+  [403, NOT_SIGNED_IN],
+  [404, "This browser is unavailable. Check the linked account in App accounts."],
+  [409, "Another session or tool is using this profile. Try again when it finishes."],
+  [410, "This session ended or moved to another window. Reopen the profile to continue."],
+  [422, "The browser could not complete this request. Try opening the profile again."],
+]);
 
 const MAX_RETRIES = 5;
 const DRAG_SLOP_PX = 8;
@@ -88,53 +95,42 @@ const failureMessage = async (response: Response) => {
   const body: unknown = await response.json().catch(() => undefined);
   const message = record(body).message ?? record(body).error;
   if (typeof message === "string" && message.length > 0) return message;
-  if (response.status === 409)
-    return "Another session or tool is using this profile. Try again when it finishes.";
-  if (response.status === 410)
-    return "This session ended or moved to another window. Reopen the profile to continue.";
-  if (response.status === 422)
-    return "The browser could not complete this request. Try opening the profile again.";
-  if (response.status === 404)
-    return "This browser is unavailable. Check the linked account in App accounts.";
-  if (response.status === 401 || response.status === 403)
-    return "You are not signed in to this Executor, or this app is not yours.";
-  return `The browser host answered ${response.status}.`;
+  return REFUSALS.get(response.status) ?? `The browser host answered ${response.status}.`;
 };
 
-const endpoint = (base: string, action: "open" | "input" | "stream" | "signal" | "close") =>
-  base + "/" + action;
-
-const requestInit = (
-  profile: string | undefined,
-  body: unknown,
-  extra?: RequestInit,
-): RequestInit => ({
-  method: "POST",
-  credentials: "same-origin",
-  cache: "no-store",
-  redirect: "error",
-  headers: {
-    "content-type": "application/json",
-    "x-executor-viewer": "1",
-    ...(profile ? { "x-executor-profile": profile } : {}),
-  },
-  body: JSON.stringify(body),
-  ...extra,
-});
-
-const post = async (
-  app: string,
+const request = async (
+  base: string,
   profile: string | undefined,
   action: "open" | "input" | "stream" | "signal" | "close",
   body: unknown,
-  signal?: AbortSignal,
-): Promise<unknown> => {
-  const response = await fetch(
-    endpoint(app, action),
-    requestInit(profile, body, signal === undefined ? undefined : { signal }),
-  );
+  extra?: RequestInit,
+) => {
+  const response = await fetch(base + "/" + action, {
+    method: "POST",
+    credentials: "same-origin",
+    cache: "no-store",
+    redirect: "error",
+    headers: {
+      "content-type": "application/json",
+      "x-executor-viewer": "1",
+      ...(profile ? { "x-executor-profile": profile } : {}),
+    },
+    body: JSON.stringify(body),
+    ...extra,
+  });
   if (!response.ok) throw new ViewerFailure(await failureMessage(response), response.status);
-  return response.json().catch(() => ({}));
+  return response;
+};
+const post = async (...args: Parameters<typeof request>): Promise<unknown> =>
+  (await request(...args)).json().catch(() => ({}));
+const closeSession = (
+  base: string,
+  profile: string | undefined,
+  session: string | undefined,
+  extra?: RequestInit,
+) => {
+  if (session !== undefined)
+    void post(base, profile, "close", { session }, extra).catch(() => undefined);
 };
 
 const viewport = () => ({ width: window.innerWidth, height: window.innerHeight });
@@ -184,7 +180,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
   );
   const [attempt, setAttempt] = useState(0);
   const [phase, setPhase] = useState<Phase>({ kind: "opening" });
-  const [frame, setFrame] = useState<Frame | undefined>();
+  const [frame, setFrame] = useState<{ readonly width: number; readonly height: number }>();
   const [origin, setOrigin] = useState<string | undefined>();
   const [publicViewer, setPublicViewer] = useState(false);
   const [blockedOrigin, setBlockedOrigin] = useState("");
@@ -211,9 +207,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
 
   const end = useCallback(
     (message: string) => {
-      const id = session.current;
-      if (id !== undefined)
-        void post(base, profile, "close", { session: id }).catch(() => undefined);
+      closeSession(base, profile, session.current);
       playback.current?.close();
       session.current = undefined;
       setFrame(undefined);
@@ -249,10 +243,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
           end(error instanceof Error ? error.message : "Could not start the browser.");
         return;
       }
-      if (signal.aborted) {
-        void post(base, profile, "close", { session: id }).catch(() => undefined);
-        return;
-      }
+      if (signal.aborted) return closeSession(base, profile, id);
       session.current = id;
       inputs.current = viewerInputs(
         (event) =>
@@ -260,10 +251,9 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
         async (events) => {
           if (signal.aborted || session.current !== id) return;
           try {
-            await post(base, profile, "input", { session: id, events }, signal);
+            await post(base, profile, "input", { session: id, events }, { signal });
           } catch (error) {
-            if (hasEnded(error) && session.current === id)
-              end(error instanceof Error ? error.message : "This browser session has ended.");
+            if (hasEnded(error) && session.current === id) end(endedMessage(error));
           }
         },
         () => local,
@@ -313,7 +303,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
             setPhase({ kind: "live", lagging: false });
           },
           signal: (answer) =>
-            post(base, profile, "signal", { session: id, answer }, connection.signal),
+            post(base, profile, "signal", { session: id, answer }, { signal: connection.signal }),
         });
         playback.current = player;
         signal.addEventListener("abort", abort, { once: true });
@@ -322,31 +312,25 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
           if (!document.hidden && window.devicePixelRatio !== ratio) resize();
         }, 500);
         try {
-          const response = await fetch(
-            endpoint(base, "stream"),
-            requestInit(
-              profile,
-              {
-                session: id,
-                ...viewport(),
-                codecs,
-                pixelRatio: window.devicePixelRatio,
-                rtc: typeof RTCPeerConnection !== "undefined",
-              },
-              { signal: connection.signal },
-            ),
+          const response = await request(
+            base,
+            profile,
+            "stream",
+            {
+              session: id,
+              ...viewport(),
+              codecs,
+              pixelRatio: window.devicePixelRatio,
+              rtc: typeof RTCPeerConnection !== "undefined",
+            },
+            { signal: connection.signal },
           );
-          if (!response.ok)
-            throw new ViewerFailure(await failureMessage(response), response.status);
           if (!response.body || response.headers.get("content-type") !== viewType)
             throw new ViewerFailure("This Executor and its browser are different versions.", 410);
           await player.read(response.body, connection.signal);
         } catch (error) {
           if (signal.aborted || session.current !== id) return;
-          if (hasEnded(error) || isRefused(error)) {
-            end(error instanceof Error ? error.message : "This browser session has ended.");
-            return;
-          }
+          if (hasEnded(error) || isRefused(error)) return end(endedMessage(error));
         } finally {
           signal.removeEventListener("abort", abort);
           window.clearInterval(checkDensity);
@@ -355,10 +339,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
           if (playback.current === player) playback.current = undefined;
         }
         if (resizing || signal.aborted || session.current !== id) continue;
-        if (++retries > MAX_RETRIES) {
-          end("The browser stopped responding.");
-          return;
-        }
+        if (++retries > MAX_RETRIES) return end("The browser stopped responding.");
         setPhase({ kind: "live", lagging: true });
         await sleep(retries * 250, signal);
       }
@@ -370,10 +351,8 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
       playback.current?.close();
       controller.abort();
       inputs.current = undefined;
-      const id = session.current;
+      closeSession(base, profile, session.current);
       session.current = undefined;
-      if (id !== undefined)
-        void post(base, profile, "close", { session: id }).catch(() => undefined);
     };
   }, [base, profile, attempt, end, audio]);
 
@@ -381,14 +360,10 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
   useEffect(() => {
     const leave = () => {
       setFrame(undefined);
-      const id = session.current;
-      if (id === undefined) return;
+      if (session.current === undefined) return;
       playback.current?.close();
+      closeSession(base, profile, session.current, { keepalive: true });
       session.current = undefined;
-      void fetch(
-        endpoint(base, "close"),
-        requestInit(profile, { session: id }, { keepalive: true }),
-      ).catch(() => undefined);
     };
     const resume = (event: PageTransitionEvent) => {
       if (event.persisted) leaveDocument((here) => here.reload());
@@ -568,7 +543,10 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
 
   const live = phase.kind === "live";
   const site = origin ? new URL(origin).hostname : "Managed browser";
-  const displayWidth = frame ? `min(100vw, ${(100 * frame.width) / frame.height}dvh)` : undefined;
+  const shape = frame && {
+    width: `min(100vw, ${(100 * frame.width) / frame.height}dvh)`,
+    aspectRatio: `${frame.width} / ${frame.height}`,
+  };
   return (
     <div className="fixed inset-0 z-50 bg-background text-foreground">
       <main className="relative h-full w-full overflow-hidden">
@@ -582,10 +560,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
             <div
               ref={screen}
               className="block max-h-dvh max-w-full touch-none select-none object-contain"
-              style={{
-                width: displayWidth,
-                aspectRatio: `${frame.width} / ${frame.height}`,
-              }}
+              style={shape}
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
@@ -602,14 +577,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
             hidden
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 m-auto max-h-dvh max-w-full object-contain"
-            style={
-              frame
-                ? {
-                    width: displayWidth,
-                    aspectRatio: `${frame.width} / ${frame.height}`,
-                  }
-                : undefined
-            }
+            style={shape}
           />
           <audio ref={sound} />
           <textarea
@@ -733,7 +701,7 @@ function Overlay({
 }) {
   if (phase.kind === "live" && hasFrame) return null;
   const body =
-    phase.kind === "opening" || (phase.kind === "live" && !hasFrame) ? (
+    phase.kind !== "ended" ? (
       <>
         <Spinner className="size-6 text-muted-foreground" />
         <h1 className="text-base font-semibold">Opening browser…</h1>
@@ -752,7 +720,7 @@ function Overlay({
         />
         <h1 className="text-base font-semibold">Browser unavailable</h1>
         <p role="alert" className="text-sm text-muted-foreground">
-          {phase.kind === "ended" ? phase.message : ""}
+          {phase.message}
         </p>
         <Button variant="outline" size="sm" onClick={onRetry}>
           <HugeiconsIcon icon={ArrowReloadHorizontalIcon} aria-hidden strokeWidth={1.8} />

@@ -10,6 +10,9 @@ export const ConnectionSearch = Schema.Struct({
   client: Schema.optionalKey(ClientRecovery),
 });
 
+export const browserPath = (organization: string, app: string) =>
+  `/org/${encodeURIComponent(organization)}/apps/${encodeURIComponent(app)}/browser`;
+
 export function parseConnectionSearch(search: Record<string, unknown>): {
   readonly connection?: AccountConnectionId | undefined;
   readonly client?: typeof ClientRecovery.Type | undefined;

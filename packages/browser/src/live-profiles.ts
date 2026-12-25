@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from "playwright-core";
+import type { BrowserContext, Page, Request } from "playwright-core";
 import type { interactive } from "./interactive.ts";
 import type { record } from "./recorder.ts";
 import {
@@ -87,6 +87,14 @@ export const bounded = async <T>(promise: Promise<T>, ms: number) => {
     ]);
   } finally {
     clearTimeout(timer);
+  }
+};
+
+export const navigates = (page: Page, request: Request) => {
+  try {
+    return request.isNavigationRequest() && request.frame() === page.mainFrame();
+  } catch {
+    return false;
   }
 };
 

@@ -7,14 +7,12 @@ type Args = Readonly<Record<string, unknown>>;
 const timeout = 5000;
 const fileLimit = 512 * 1024;
 const uploadLimit = 64 * 1024;
-export const pageKeys = [
+export const namedKeys = [
   "Enter",
   "Tab",
-  "Shift+Tab",
   "Escape",
   "Backspace",
   "Delete",
-  "Space",
   "ArrowUp",
   "ArrowDown",
   "ArrowLeft",
@@ -23,8 +21,8 @@ export const pageKeys = [
   "End",
   "PageUp",
   "PageDown",
-  "ControlOrMeta+a",
 ] as const;
+export const pageKeys = [...namedKeys, "Shift+Tab", "Space", "ControlOrMeta+a"] as const;
 
 const target = (page: Page, selector: unknown) => {
   if (

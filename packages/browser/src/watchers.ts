@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Schema } from "effect";
 import type { Page } from "playwright-core";
+import { exactPath } from "./url.ts";
 
 const Sources = Schema.Struct({
   notifications: Schema.optionalKey(Schema.Boolean),
@@ -16,15 +17,8 @@ export const watcherSources = (input: unknown): Sources => {
     throw new Error("Missing watcher source");
   if (value.selector !== undefined && (!value.selector.trim() || value.selector.length > 512))
     throw new Error("Invalid watcher selector");
-  for (const path of [value.responsePath, value.socketPath]) {
-    if (
-      path !== undefined &&
-      (path.length > 512 ||
-        !/^\/(?!\/)[^?#\\\s]*$/u.test(path) ||
-        new URL(path, "https://example.org").pathname !== path)
-    )
-      throw new Error("Expected an exact path");
-  }
+  for (const path of [value.responsePath, value.socketPath])
+    if (path !== undefined && !exactPath(path)) throw new Error("Expected an exact path");
   return value;
 };
 

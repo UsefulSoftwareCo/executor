@@ -1,5 +1,5 @@
 import type { Page, Request } from "playwright-core";
-import { bounded } from "./live-profiles.ts";
+import { bounded, navigates } from "./live-profiles.ts";
 import { allowsDestination } from "./policy.ts";
 import { parseUrl } from "./url.ts";
 
@@ -24,7 +24,15 @@ const nameBefore =
   /(?<![\w$-])([a-z_$][\w$-]{0,39})(?:\\{0,3}["'`]\s?[:=]\s?(?:\\{0,3}["'`])?|\s?:\s?\\{0,3}["'`]|\s?=\s?(?:\\{0,3}["'`])?)(?:Bearer\s)?$/iu;
 const credentialValue = /^(?:xox[a-z]-|eyJ[\w-]+\.|gh[a-z]_|sk[-_]|Bearer\s)/u;
 
-export const stepActions = new Set(["click", "fill", "press", "scroll", "wait", "hover", "select"]);
+export const stepActions = new Set<unknown>([
+  "click",
+  "fill",
+  "press",
+  "scroll",
+  "wait",
+  "hover",
+  "select",
+]);
 
 type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -157,11 +165,11 @@ const shapeOf = ({ method, url, sent }: Detail) => {
   return JSON.stringify([method, url.origin, url.pathname, operation, Object.keys(value).sort()]);
 };
 
-const requestStrings = function* ({ headers, query, sent }: Detail) {
-  for (const [name, value] of Object.entries(headers)) yield [name, value] as const;
-  for (const [name, value] of Object.entries(query)) yield [name, value] as const;
-  for (const [, name, value] of leaves(sent?.value)) yield [name, value] as const;
-};
+const requestStrings = ({ headers, query, sent }: Detail) => [
+  ...Object.entries(headers),
+  ...Object.entries(query),
+  ...[...leaves(sent?.value)].map(([, name, value]) => [name, value] as const),
+];
 
 const pageStorage = () => {
   const read = (area: Storage) => Object.entries(area).filter(([, value]) => value.length < 1e6);
@@ -198,13 +206,8 @@ export const record = (page: Page, origins: readonly string[]) => {
       if (blocked.size < 60 || kinds.size) blocked.set(url.origin, kinds.add(kind));
       return;
     }
-    let main = false;
-    try {
-      main = request.isNavigationRequest() && request.frame() === page.mainFrame();
-    } catch {
+    if ((!observed.has(kind) && !navigates(page, request)) || request.method() === "OPTIONS")
       return;
-    }
-    if ((!observed.has(kind) && !main) || request.method() === "OPTIONS") return;
     if (exchanges.length >= maxRequests) return void dropped++;
     lastActivity = performance.now();
     const exchange = { step, request };
@@ -266,7 +269,7 @@ export const record = (page: Page, origins: readonly string[]) => {
       }
       const details = [...unique.values()];
       const scriptTexts = await Promise.all(
-        [...scripts].map(async ([url, text]) => [url, searchable(await text)] as const),
+        [...scripts].map(async ([url, text]) => [`script ${url}`, searchable(await text)] as const),
       );
       const areas = await bounded(page.evaluate(pageStorage), 2000).catch(() => undefined);
       const stored = Object.entries(areas ?? {}).flatMap(([area, items]) =>
@@ -317,23 +320,18 @@ export const record = (page: Page, origins: readonly string[]) => {
       const show = (value: unknown) => sample(masked(value));
       const address = (url: URL) => mask(url.origin + url.pathname);
 
+      const responses = bodies.map(
+        ([{ method, url }, source]) =>
+          [`response of ${method} ${url.origin + url.pathname}`, source] as const,
+      );
+      const places = [...stored, ...responses, ...scriptTexts];
       const credentials = [...sentCredentials].map((value) => {
-        const sources: string[] = [];
         const cookie = jar.get(value);
-        if (cookie) sources.push(`cookie ${cookie}`);
-        for (const [key, source] of stored) {
+        const sources = places.flatMap(([place, source]) => {
           const found = locate(value, source);
-          if (found) sources.push(mask(`${key}: ${found}`));
-        }
-        for (const [{ method, url }, source] of bodies) {
-          const found = locate(value, source);
-          if (found)
-            sources.push(mask(`response of ${method} ${url.origin + url.pathname}: ${found}`));
-        }
-        for (const [url, source] of scriptTexts) {
-          const found = locate(value, source);
-          if (found) sources.push(mask(`script ${url}: ${found}`));
-        }
+          return found ? [mask(`${place}: ${found}`)] : [];
+        });
+        if (cookie) sources.unshift(`cookie ${cookie}`);
         return { name: labels.get(value) ?? "", sources: sources.slice(0, 6) };
       });
 

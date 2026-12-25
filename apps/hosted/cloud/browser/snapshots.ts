@@ -58,7 +58,7 @@ const removeOldParts = async (bucket: SnapshotBucket, key: string, current: stri
   const old = objects.map((item) => item.key).filter((item) => !current.includes(item));
   if (old.length) await bucket.delete(old);
 };
-const refused = (status = 403) => new Response(null, { status });
+export const refused = (status = 403) => new Response(null, { status });
 export async function snapshotRequest(
   bucket: SnapshotBucket,
   request: Request,

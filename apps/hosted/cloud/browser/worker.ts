@@ -1,5 +1,6 @@
 import {
   eraseSnapshots,
+  refused,
   snapshotRequest,
   snapshotTarget,
   type SnapshotBucket,
@@ -88,6 +89,10 @@ const equal = async (a: string, b: string) => {
 };
 const storeToken = (env: Environment, org: string) =>
   derive(env.BROWSER_SNAPSHOT_KEY, "store:" + org);
+const fromContainer = async (request: Request, env: Environment, org: string) =>
+  equal(request.headers.get("authorization") ?? "", "Bearer " + (await storeToken(env, org)));
+const fromExecutor = (request: Request, env: Environment) =>
+  equal(request.headers.get(relaySecretHeader) ?? "", env.EXECUTOR_BROWSER_SECRET);
 const logFailure = (event: string, error: unknown) =>
   console.error(event + ": " + (error instanceof Error ? error.name : "Error"));
 
@@ -106,7 +111,6 @@ const organizationTenant = async (env: Environment, org: string): Promise<Tenant
     }
   );
 };
-const refused = (status = 403) => new Response(null, { status });
 const route = async (request: Request, env: Environment, storageOwner?: string) => {
   const url = new URL(request.url);
   if (
@@ -125,7 +129,7 @@ const route = async (request: Request, env: Environment, storageOwner?: string) 
       !org ||
       !organizationId.test(org) ||
       request.method !== "POST" ||
-      !(await equal(request.headers.get(relaySecretHeader) ?? "", env.EXECUTOR_BROWSER_SECRET))
+      !(await fromExecutor(request, env))
     )
       return refused();
     return env.BROWSERS.getByName(org).fetch(
@@ -148,7 +152,7 @@ const route = async (request: Request, env: Environment, storageOwner?: string) 
   if (
     (url.pathname !== "/mcp" && url.pathname !== "/viewer") ||
     request.method !== "POST" ||
-    !(await equal(request.headers.get(relaySecretHeader) ?? "", env.EXECUTOR_BROWSER_SECRET))
+    !(await fromExecutor(request, env))
   )
     return refused();
   const app = request.headers.get("x-executor-app-id");
@@ -178,10 +182,8 @@ const route = async (request: Request, env: Environment, storageOwner?: string) 
       return refused();
     headers.set("x-executor-viewer-action", action);
     headers.set("x-executor-viewer-owner", owner);
-    return env.BROWSERS.getByName(org).fetch(new Request(request, { headers }));
-  }
-  if (!token) return refused();
-  headers.set("authorization", "Bearer " + token);
+  } else if (token) headers.set("authorization", "Bearer " + token);
+  else return refused();
   return env.BROWSERS.getByName(org).fetch(new Request(request, { headers }));
 };
 
@@ -213,10 +215,7 @@ export class BrowserEgress extends WorkerEntrypoint<Environment> {
           request.method !== "POST" ||
           !signature ||
           !/^[a-f0-9]{64}$/u.test(signature) ||
-          !(await equal(
-            request.headers.get("authorization") ?? "",
-            "Bearer " + (await storeToken(this.env, org)),
-          ))
+          !(await fromContainer(request, this.env, org))
         )
           return refused();
         const nonce = await request.text();
@@ -234,10 +233,7 @@ export class BrowserEgress extends WorkerEntrypoint<Environment> {
         url.pathname === "/turn" &&
         this.env.BROWSER_TURN_HOST &&
         this.env.BROWSER_TURN_SECRET &&
-        (await equal(
-          request.headers.get("authorization") ?? "",
-          "Bearer " + (await storeToken(this.env, org)),
-        ))
+        (await fromContainer(request, this.env, org))
       )
         return turn(request, this.env.BROWSER_TURN_HOST, this.env.BROWSER_TURN_SECRET);
       if (!url.pathname.startsWith("/state/" + org + "/")) return refused();
@@ -393,9 +389,9 @@ export class OrganizationBrowser {
       String(saved.origins) !== String(grant.origins) ||
       saved.expiresAt < Date.now() + siteRenewalMs
     ) {
-      const { origins, expiresAt } = grant;
-      this.sites.set(siteKey, { origins, expiresAt });
-      await storage.put(siteKey, { origins, expiresAt });
+      const access = { origins: grant.origins, expiresAt: grant.expiresAt };
+      this.sites.set(siteKey, access);
+      await storage.put(siteKey, access);
     }
     const headers = new Headers(request.headers);
     headers.set(relaySecretHeader, secret);

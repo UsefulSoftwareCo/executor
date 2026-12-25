@@ -4,6 +4,9 @@ import type { AccountId, OwnerId, ProviderId } from "../contracts/shared.ts";
 import { query, type Query } from "./database.ts";
 import { browserService, type ManagedBrowser } from "./managed-browser.ts";
 
+const queue = (tx: Query, id: string, owner: OwnerId) =>
+  query(() => tx.create("browserErasures", { id, owner, retryAt: new Date(0) }));
+
 export const queueBrowserErasure = (
   tx: Query,
   account: { id: AccountId; owner: OwnerId; provider: ProviderId },
@@ -13,28 +16,14 @@ export const queueBrowserErasure = (
       tx.findFirst("providers", { where: (b) => b("id", "=", account.provider) }),
     );
     if (!provider || !Schema.is(ProviderDefinition)(provider.definition)) return;
-    const def = provider.definition;
-    if (!def.browser) return;
-    yield* query(() =>
-      tx.create("browserErasures", {
-        id: account.id,
-        owner: account.owner,
-        retryAt: new Date(0),
-      }),
-    );
+    if (provider.definition.browser) yield* queue(tx, account.id, account.owner);
   });
 
 export const queueOrganizationErasure = (tx: Query, owner: OwnerId) =>
   Effect.gen(function* () {
     if (!owner.startsWith("organization:")) return;
     yield* query(() => tx.deleteMany("browserErasures", { where: (b) => b("owner", "=", owner) }));
-    yield* query(() =>
-      tx.create("browserErasures", {
-        id: owner,
-        owner,
-        retryAt: new Date(0),
-      }),
-    );
+    yield* queue(tx, owner, owner);
   });
 
 export const browserErasures = (db: Query, browser: ManagedBrowser | undefined) => {

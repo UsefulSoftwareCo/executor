@@ -83,9 +83,8 @@ export const requestJson = async (
     /[#\\|]/u.test(path)
   )
     throw new Error("Invalid path");
-  const url = parseUrl(path, origin);
-  const rewrittenByParser = url?.href !== origin + path;
-  if (!url || url.origin !== origin || rewrittenByParser) throw new Error("Invalid path");
+  const url = origin + path;
+  if (parseUrl(url)?.href !== url) throw new Error("Invalid path");
   let body: string | null = null;
   if (json !== undefined) {
     const text: unknown = JSON.stringify(json);
@@ -104,7 +103,7 @@ export const requestJson = async (
           frameId: frameTree.frame.id,
           worldName: "executor-request",
         });
-        const input: Sent = { origin, url: url.href, method, body, limit: responseBytes, deadline };
+        const input: Sent = { origin, url, method, body, limit: responseBytes, deadline };
         return await session.send("Runtime.callFunctionOn", {
           functionDeclaration: String(fetchInIsolatedWorld),
           executionContextId: world.executionContextId,

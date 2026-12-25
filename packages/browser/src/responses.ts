@@ -3,14 +3,14 @@ import { Schema } from "effect";
 import type { Page, Request, Response } from "playwright-core";
 import { bounded, DeadlineExceeded } from "./live-profiles.ts";
 import { allowsOrigin, wildcardOrigin } from "./policy.ts";
-import { parseUrl } from "./url.ts";
+import { exactPath, parseUrl } from "./url.ts";
 
 const requestBytes = 128 * 1024;
 const responseBytes = 512 * 1024;
 const maxWaits = 16;
 
 const Match = Schema.Struct({
-  path: Schema.String.check(Schema.isMaxLength(512)),
+  path: Schema.String,
   origin: Schema.optionalKey(Schema.String),
   method: Schema.optionalKey(Schema.Literals(["GET", "POST", "PUT", "PATCH", "DELETE"])),
   fields: Schema.optionalKey(Schema.Record(Schema.String, Schema.NullOr(Schema.String))),
@@ -20,11 +20,7 @@ type Match = typeof Match.Type;
 const decodeMatch = (input: unknown, pageOrigin: string) => {
   const match = Schema.decodeUnknownSync(Match)(input, { onExcessProperty: "error" });
   const origin = match.origin ?? pageOrigin;
-  if (
-    !/^\/(?!\/)[^?#\\\s]*$/u.test(match.path) ||
-    parseUrl(match.path, pageOrigin)?.pathname !== match.path
-  )
-    throw new Error("Expected an exact path");
+  if (!exactPath(match.path)) throw new Error("Expected an exact path");
   if (!allowsOrigin([origin], origin) && !wildcardOrigin(origin)) throw new Error("Invalid origin");
   if (Object.keys(match.fields ?? {}).length > 16) throw new Error("Too many fields");
   return { ...match, origin };

@@ -1,3 +1,4 @@
+import { browserPath } from "../../contracts/navigation.ts";
 import type { HostedError } from "../../contracts/errors.ts";
 import type { AccountSubmission, OAuthSubmission } from "@executor-js/ui/contracts/credentials";
 import { RegistryContext, useAtomSet } from "@effect/atom-react";
@@ -93,7 +94,7 @@ export function ConnectionFields({
       <BrowserProfileForm<HostedError>
         site={site}
         account={connection.reconnectAccount ?? undefined}
-        url={`/org/${encodeURIComponent(organizationSlug)}/apps/${encodeURIComponent(connection.target.app)}/browser`}
+        url={browserPath(organizationSlug, connection.target.app)}
         submit={submit}
         Failure={HostedFailure}
         onPendingChange={onPendingChange}
