@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a list request starts from every app on the host instead of the caller's own, every tools/list, prompts/list and resources/list reads all customers' new-format apps, and nothing after that keeps another customer's app out of the answer."
+}

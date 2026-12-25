@@ -946,6 +946,34 @@ export const invariants = {
     whyNoSurface: "The removal has to land between two database reads inside one request.",
     imports: ["../testing/deployment-skills.ts"],
   },
+  "mcp-lists-read-only-the-callers-apps": {
+    file: "apps/hosted/self-host/test/served-apps.test.ts",
+    rule: "Answering tools/list, prompts/list or resources/list, a hosted MCP request asks the app host only about apps its caller may use that have no version in today's format, and nothing when there are none. The new-format apps it shows are exactly those of the caller's organization that the caller's groups and grant allow and the app host serves: never one with an active version in today's format, one never deployed, or another customer's.",
+    whyNoSurface:
+      "An answer never shows another customer's apps, whether or not the request read them. The test records every app the request asks about.",
+    imports: ["../testing/served-apps.ts"],
+  },
+  "mcp-list-opens-no-other-app": {
+    file: "apps/hosted/self-host/test/served-apps.test.ts",
+    rule: "A hosted MCP request that listed apps is still refused every app its caller may not use. Another customer's new-format app answers as an app that does not exist, and a colleague's that is not shared with the caller answers as forbidden.",
+    whyNoSurface:
+      "An MCP client names apps by slug, and a slug the caller may not use never becomes an app's id. The test names the ids directly.",
+    imports: ["../testing/served-apps.ts"],
+  },
+  "mcp-served-apps-failed-read-asked-again": {
+    file: "apps/hosted/self-host/test/served-apps.test.ts",
+    rule: "A read of which apps the app host serves that failed, or has not answered yet, never makes a later read in the same MCP request treat a new-format app as undeployed.",
+    whyNoSurface:
+      "No surface can make one database read of a request fail or run late and the next one succeed.",
+    imports: ["../testing/served-apps.ts"],
+  },
+  "local-mcp-lists-read-only-granted-apps": {
+    file: "apps/local/server/test/served-apps.test.ts",
+    rule: "An MCP list request on Local asks the app host only about the apps its grant allows that have no version in today's format, and shows exactly those of them the app host serves.",
+    whyNoSurface:
+      "An answer never shows an app outside the grant, whether or not the request read it. The test records every app the request asks about.",
+    imports: ["../testing/served-apps.ts"],
+  },
   "apps-host-per-member-app-keeps-server-icons": {
     file: "packages/apps-host/test/per-member-icons.test.ts",
     rule: "Activating a version stores the icons its MCP server declares, in order and with their themes, even when listing tools requires a member's account.",

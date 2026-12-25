@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a list request starts from every app on this computer instead of those the agent's grant allows, each list asks the app host about apps the agent may not see."
+}

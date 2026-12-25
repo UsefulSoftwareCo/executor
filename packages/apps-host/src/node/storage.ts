@@ -404,12 +404,12 @@ const decodeActive = Schema.decodeUnknownEffect(Schema.Array(ActiveDeployment));
 const ActiveId = Schema.Struct({ app: Schema.String, deployment: Schema.String });
 export type ActiveId = typeof ActiveId.Type;
 
-export const readActiveIds = (apps: ReadonlyArray<string> | "all") =>
+export const readActiveIds = (apps: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const rows = yield* sql`select a.app, a.deployment from apps_host_active a
       join executor_apps e on e.id = a.app and e.active_deployment is null
-      where ${apps === "all" ? sql`true` : apps.length === 0 ? sql`false` : sql`a.app in ${sql.in(apps)}`}`;
+      where a.app in ${sql.in(apps)}`;
     return yield* Schema.decodeUnknownEffect(Schema.Array(ActiveId))(rows);
   });
 

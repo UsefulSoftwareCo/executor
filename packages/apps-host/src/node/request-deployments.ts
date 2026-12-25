@@ -8,7 +8,6 @@ export const RequestDeployments = Context.Reference<
 
 export interface RequestListing {
   readonly ids: Map<string, string | undefined>;
-  all: boolean;
 }
 
 export const RequestListedIds = Context.Reference<RequestListing | undefined>(
@@ -29,7 +28,7 @@ export const withRequestLookups = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.suspend(() =>
     effect.pipe(
       Effect.provideService(RequestDeployments, new Map<string, ActiveDeployment | undefined>()),
-      Effect.provideService(RequestListedIds, { ids: new Map(), all: false }),
+      Effect.provideService(RequestListedIds, { ids: new Map() }),
       Effect.provideService(RequestPageTools, {}),
     ),
   );
