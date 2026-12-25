@@ -123,6 +123,15 @@ const platformLogs = {
   logs: { enabled: true, invocationLogs: true, persist: true },
 };
 
+// external: With invocation logs off, Cloudflare still stores a Worker's exceptions and console
+// output. A tail Worker's invocation log says "ok" even when the run threw.
+export const tailObservability = Effect.gen(function* () {
+  if ((yield* AlchemyContext).dev) return {};
+  return {
+    observability: { ...platformLogs, logs: { ...platformLogs.logs, invocationLogs: false } },
+  };
+});
+
 export const platformObservability = Effect.gen(function* () {
   if ((yield* AlchemyContext).dev) return {};
   return { observability: platformLogs };

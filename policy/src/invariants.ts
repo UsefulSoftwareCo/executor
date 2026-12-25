@@ -320,6 +320,13 @@ export const invariants = {
       "alchemy/State",
     ],
   },
+  "cloud-invocation-logs-off-only-on-the-tail-worker": {
+    file: "apps/hosted/cloud/test/invocation-logs.test.ts",
+    rule: "In the production stack only the invocation telemetry tail Worker turns its invocation logs off. Its other log settings match every other Worker's, and every other Worker that stores logs keeps its invocation logs.",
+    whyNoSurface:
+      "Workers Logs are a setting Cloudflare applies to a deployed Worker, and lab runs Cloud without Cloudflare's logging. No request can see it.",
+    imports: ["../testing/production-workers.ts"],
+  },
   "telemetry-isolate-metrics-need-a-target": {
     file: "packages/telemetry/test/metrics-export.test.ts",
     rule: "A Cloud isolate sends the metrics it updates to its metrics target. With no metrics target it sends them nowhere, and its spans and logs still leave.",

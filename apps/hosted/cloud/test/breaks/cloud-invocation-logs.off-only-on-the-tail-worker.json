@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Turning invocation logs off in the shared settings takes them from every Worker, including Edge and OAuthRenewals, whose runs the tail Worker does not record."
+}
