@@ -1,0 +1,19 @@
+diff --git a/packages/sdk/src/implementation/oauth-renewal-relay.ts b/packages/sdk/src/implementation/oauth-renewal-relay.ts
+--- a/packages/sdk/src/implementation/oauth-renewal-relay.ts
++++ b/packages/sdk/src/implementation/oauth-renewal-relay.ts
+@@ -62,6 +62,7 @@ export class OAuthRenewals extends DurableObject {
+         redirect: "manual",
+         signal: controller.signal,
+       });
++      clearTimeout(timer);
+       answer = {
+         status: response.status,
+         headers: [...response.headers],
+@@ -69,7 +70,6 @@ export class OAuthRenewals extends DurableObject {
+         answeredAt: Date.now(),
+       };
+     } finally {
+-      clearTimeout(timer);
+     }
+     const kept = crypto.randomUUID();
+     if (response.ok) {

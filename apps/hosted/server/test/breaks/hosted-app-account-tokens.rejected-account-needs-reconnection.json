@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A rejection that is not tied to the credential it was about keeps refusing the account after a person has connected it again."
+}

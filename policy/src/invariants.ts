@@ -463,6 +463,34 @@ export const invariants = {
       "No surface shows how a renewal was claimed or can take the relay away. The test does.",
     imports: ["../testing/renewal-relay.ts"],
   },
+  "oauth-renewal-stalled-answer-ends": {
+    file: "packages/sdk/test/oauth-renewal-crash.test.ts",
+    rule: "The relay's time limit covers the service's whole answer. A renewal whose service sends headers and then stalls ends at the limit, and the next renewal of that sign-in asks the service again.",
+    whyNoSurface:
+      "No surface can stall a service partway through an answer or shorten the relay's limit. The test does both.",
+    imports: ["../testing/renewal-relay.ts"],
+  },
+  "oauth-renewal-answered-relay-rests": {
+    file: "packages/sdk/test/oauth-renewal-crash.test.ts",
+    rule: "Once a service has answered, the relay holds no timer for that renewal, so its object can leave memory instead of being billed until the limit. An answer not yet saved is still replayed afterwards.",
+    whyNoSurface:
+      "No surface shows a relay's timers or when its object leaves memory. The test counts the timers and restarts the object.",
+    imports: ["../testing/renewal-relay.ts"],
+  },
+  "oauth-renewal-failed-relay-rests": {
+    file: "packages/sdk/test/oauth-renewal-crash.test.ts",
+    rule: "Once a call to a service has failed, before or partway through the answer, the relay holds no timer for that renewal, so its object can leave memory instead of being billed until the limit. The next renewal asks the service again.",
+    whyNoSurface:
+      "No surface shows a relay's timers or can hang up partway through a service's answer. The test does both.",
+    imports: ["../testing/renewal-relay.ts"],
+  },
+  "oauth-renewal-slowly-stored-answer-survives": {
+    file: "packages/sdk/test/oauth-renewal-crash.test.ts",
+    rule: "The relay's object stays in memory until a service's answer is stored, even when the caller has left and storing takes longer than the 10 seconds after which an idle object is dropped. The next renewal replays that answer, and the service is asked once.",
+    whyNoSurface:
+      "No surface can stall the relay's storage or shows when its object leaves memory. The test stalls it for 20 seconds, in which an idle object beside it is dropped.",
+    imports: ["../testing/renewal-relay.ts"],
+  },
   "skill-loads-shared-per-version-and-checked-per-reader": {
     file: "packages/sdk/test/shared-skill-loads.test.ts",
     rule: "Reads of an app's skills that overlap in one process load them from the app once, when they are for the same organization, app, exact version and account selection. Each reader still passes its own access check after the load and before it gets anything, so one refused reader learns nothing and holds up nobody.",
@@ -3828,6 +3856,111 @@ export const invariants = {
       "The host unlinks a person's accounts soon after they leave, so a surface shows an empty list either way. The test keeps the stored link and leaves the person out of the members.",
     imports: ["../testing/account-lists.ts"],
   },
+  "app-token-first-refusal-answers": {
+    file: "apps/hosted/server/test/app-account-tokens.test.ts",
+    rule: "An app's request for an account token is decided in one order: the app is deployed, it declares the account, the account is linked, the person it is linked for, or who linked it for the app, is still a member, the service has not rejected it, and it belongs to the app's owner. The first that fails is the answer, however many others would fail too, and all but the last are answered without reading the account's credential.",
+    whyNoSurface:
+      "The dashboard and the app host set these up one at a time and undo most of them together, so no surface can put an app in every combination. The test stores each combination on a hosted organization and on Local and asks the route apps ask.",
+    imports: ["../testing/app-account-tokens.ts"],
+  },
+  "app-token-pins-choose-the-account": {
+    file: "apps/hosted/server/test/app-account-tokens.test.ts",
+    rule: "When a call is pinned to accounts, a token request for its caller's account gets the first pinned account the caller has linked, or the answer that none is linked; a request naming an account outside the pins gets none. Pins say nothing about another person's account or the app's.",
+    whyNoSurface:
+      "A surface shows one connection's pins and its account, not which of several linked accounts was chosen when some pins are unlinked. The test asks with each kind of pin list at the route apps ask.",
+    imports: ["../testing/app-account-tokens.ts"],
+  },
+  "app-token-each-slot-gives-its-own-account": {
+    file: "apps/hosted/server/test/app-account-tokens.test.ts",
+    rule: "A token request names one of the accounts its app declares and gets the token of the account linked under that name, never one linked for the same holder under another name.",
+    whyNoSurface:
+      "Every surface gives an app the account it asked for; a mix-up would show only in what the app does with it. The test links accounts under two of three names and asks for each at the route apps ask.",
+    imports: ["../testing/app-account-tokens.ts"],
+  },
+  "app-token-departed-member-gets-none": {
+    file: "apps/hosted/server/test/app-account-tokens.test.ts",
+    rule: "A link for a person who is no longer a member of the organization that owns the app gives no token, though it is still stored. Their unlink hook, while it runs, is given it for ten minutes after the unlink began and never later.",
+    whyNoSurface:
+      "The host unlinks a person's accounts soon after they leave, so a surface sees no link either way, and none can move the unlink back ten minutes. The test stores the link and the times itself.",
+    imports: ["../testing/app-account-tokens.ts"],
+  },
+  "app-token-unlinked-account-serves-its-hook": {
+    file: "apps/hosted/server/test/app-account-tokens.test.ts",
+    rule: "Once an account is being unlinked, only a token request that names it gets its token, and only within 30 seconds of the start of its unlink hook.",
+    whyNoSurface:
+      "The unlink hook starts at once and ends in seconds, so no surface can ask just before it starts or after its time is up. The test starts the hook and moves its start back.",
+    imports: ["../testing/app-account-tokens.ts"],
+  },
+  "app-token-rejected-account-needs-reconnection": {
+    file: "apps/hosted/server/test/app-account-tokens.test.ts",
+    rule: "An account whose credential the service rejected answers that it needs reconnecting to everything but the app's own check of it, and works again once a person has connected it anew.",
+    whyNoSurface:
+      "The service's answer decides when an account is rejected, and the check runs inside the app host. The test stores the rejection and asks with and without the check's leave.",
+    imports: ["../testing/app-account-tokens.ts"],
+  },
+  "app-token-account-stays-with-its-owner": {
+    file: "apps/hosted/server/test/app-account-tokens.test.ts",
+    rule: "The SDK hands an app an account only when the account's owner is the app's owner, even when a link says otherwise, and hands one over to be linked only when it also is for the service the app declares.",
+    whyNoSurface:
+      "Linking refuses an account of another owner or service, so no surface can store such a link. The test stores one and asks both the route apps ask and the SDK.",
+    imports: ["../testing/app-account-tokens.ts"],
+  },
+  "app-token-link-checked-before-the-credential-is-read": {
+    file: "apps/hosted/server/test/app-account-tokens.test.ts",
+    rule: "The SDK checks that the account is linked to the app before it sends the first statement that reads the account's credential; an account unlinked after the request began is refused without that statement.",
+    whyNoSurface:
+      "The answer is the same whether or not the credential was read first; only the statements sent show it. The test unlinks the account in the middle of a request and reads the statements.",
+    imports: ["../testing/app-account-tokens.ts"],
+  },
+  "app-token-link-checked-before-the-sign-in-is-read": {
+    file: "apps/hosted/server/test/app-account-tokens.test.ts",
+    rule: "The SDK checks that a signed-in account is linked to the app before it sends the first statement that reads the account's credential or its refresh token; an account unlinked after the request began is refused without either.",
+    whyNoSurface:
+      "The answer is the same whether or not the refresh token was read first; only the statements sent show it. The test unlinks the account in the middle of a request and reads the statements.",
+    imports: ["../testing/app-account-tokens.ts"],
+  },
+  "app-token-unlinked-while-renewing": {
+    file: "apps/hosted/server/test/app-account-tokens.test.ts",
+    rule: "An account unlinked while its access token is being renewed is refused after the renewal, though its new token is ready, and the renewed sign-in is saved for the next link.",
+    whyNoSurface:
+      "It needs an unlink to land while the service is answering a renewal. The test's service unlinks the account before it answers.",
+    imports: ["../testing/app-account-tokens.ts"],
+  },
+  "app-token-unlinked-while-another-server-renews": {
+    file: "apps/hosted/server/test/app-account-tokens.test.ts",
+    rule: "A server that waited for another server to renew an account checks the link again before it answers, so an account unlinked during the wait gives no token from either server.",
+    whyNoSurface:
+      "It needs an unlink to land while one server waits for another's renewal. The test's service answers only once the second server is waiting and the account is unlinked.",
+    imports: ["../testing/app-account-tokens.ts"],
+  },
+  "app-token-late-claim-renews-nothing": {
+    file: "apps/hosted/server/test/app-account-tokens.test.ts",
+    rule: "A server that read an expired sign-in before another server claimed its renewal cannot claim it afterwards: the refresh token is sent once, and the late server answers with the renewed token.",
+    whyNoSurface:
+      "A service that accepts a refresh token once ends the sign-in when it is sent twice, but no surface can hold one server's claim back. The test holds it until the other server's refresh has reached the service.",
+    imports: ["../testing/app-account-tokens.ts"],
+  },
+  "app-token-two-servers-renew-once": {
+    file: "apps/hosted/server/test/app-account-tokens.test.ts",
+    rule: "Two servers that find the same access token expired at the same moment send its refresh token once; the other waits and answers with the renewed token.",
+    whyNoSurface:
+      "A service that accepts a refresh token once ends the sign-in when it is sent twice, but no surface can make two servers claim a renewal together. The test holds both until each is about to.",
+    imports: ["../testing/app-account-tokens.ts"],
+  },
+  "app-token-account-and-service-in-one-read": {
+    file: "apps/hosted/server/test/app-account-tokens.test.ts",
+    rule: "A token request reads the account's credential and the service it was connected to in one statement, whether the account holds a key or a sign-in.",
+    whyNoSurface:
+      "Reading them one after the other gives the same token, only later by one database answer. The test counts the statements that reach the database client.",
+    imports: ["../testing/app-account-tokens.ts"],
+  },
+  "app-token-none-without-its-record": {
+    file: "apps/hosted/server/test/app-account-tokens.test.ts",
+    rule: "A token is released only after its use is recorded; when the record cannot be written the request answers that Executor could not read its saved data.",
+    whyNoSurface:
+      "No surface can make this one write fail while every read succeeds. The test has the database refuse it.",
+    imports: ["../testing/app-account-tokens.ts"],
+  },
   "apps-host-app-account-follows-its-owners-membership": {
     file: "apps/hosted/server/test/app-account-membership.test.ts",
     rule: "On a hosted Executor, an account a member linked for everyone who uses an app is handed to the app and named in its lists while that member belongs to the app's organization, and again if they rejoin. In between the app is answered NotLinked, the dashboard shows the account as needing reconnection, and the link stays stored; its unlink hook runs without the credential when someone replaces it.",
@@ -5047,6 +5180,27 @@ export const invariants = {
     whyNoSurface:
       "The link is the same whichever plan finds it. A read of every organization shows only as load on the database they all share.",
     imports: ["../src/apps-host-accounts.ts", "@executor-js/sdk/core", "fumadb-effect/pglite"],
+  },
+  "tool-search-reads-only-its-own-listings": {
+    file: "packages/sdk/test/ranked-search.test.ts",
+    rule: "A tool search reads the tools of the listings it was given and no others. It reads no entry of the word index, which holds the words of every owner's tools, however many of them hold the searched word.",
+    whyNoSurface:
+      "The answer is the same either way. Reading other owners' tools or entries shows only as a slower search and load on the database every organization shares, so the test counts the rows and entries Postgres read.",
+    imports: ["../testing/ranked-search.ts", "../src/contracts/shared.ts"],
+  },
+  "tool-search-work-grows-with-its-tools": {
+    file: "packages/sdk/test/ranked-search.test.ts",
+    rule: "In a search over whole apps, no step handles more rows than the searched tools have words, for each searched word, when Postgres gathered its statistics before the tools were stored, or has none and the tools are spread over many apps. Searches below one address, and the first searches of a new Local database with a single app, are not covered: a step there can still compare every match with every tool.",
+    whyNoSurface:
+      "The answer is the same either way. Comparing every tool with every match shows only as a slow search over many tools, so the test counts the rows each step of the plan handled.",
+    imports: ["../testing/ranked-search.ts", "../src/contracts/shared.ts"],
+  },
+  "tool-search-ranks-like-the-plain-formula": {
+    file: "packages/sdk/test/ranked-search.test.ts",
+    rule: "A tool search returns what scoring every permitted tool of its targets with BM25 returns: tools that hold a searched word themselves or by their target's labels, best score first, ties in target and then name order, the same tool of one app once with every target that has it, and the count left after the page.",
+    whyNoSurface:
+      "Search shows an order but not the scores or targets behind it, and its few-tool examples cannot show that the statement and the formula agree for every mix of ties, labels, scopes, repeated targets and pages.",
+    imports: ["../testing/ranked-search.ts", "../src/contracts/shared.ts"],
   },
   "direct-call-hint-within-tool-catalog": {
     file: "packages/authorization/test/direct-call-hint.test.ts",

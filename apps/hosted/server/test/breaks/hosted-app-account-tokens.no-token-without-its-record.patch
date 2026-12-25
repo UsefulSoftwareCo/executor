@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/node/accounts.ts b/packages/apps-host/src/node/accounts.ts
+index 81b6a85c86..b459ef1c57 100644
+--- a/packages/apps-host/src/node/accounts.ts
++++ b/packages/apps-host/src/node/accounts.ts
+@@ -687,7 +687,7 @@ export const makeBroker = (options: {
+             order by ((claimed_caller, host_caller, host_call, pinned_by)
+               = (${caller}, ${hostCaller}, ${hostCall}, ${pinnedBy})) desc, last_at desc
+             limit 50)`,
+-      );
++      ).pipe(Effect.ignore);
+       return ok(credential);
+     }).pipe(
+       Effect.withSpan("apps-host.accounts.token", { attributes: { app, account: ref.name } }),

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the time limit, an unlinked account keeps giving the app tokens until its unlink hook is recorded as finished."
+}

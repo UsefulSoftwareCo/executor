@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A claim that does not require the sign-in to be as it was read takes over another server's renewal and sends the same refresh token again."
+}

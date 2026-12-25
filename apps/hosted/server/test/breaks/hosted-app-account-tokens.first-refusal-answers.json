@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Joining the declaration instead of reading it beside the app answers that the app is not deployed when it only declares no such account."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the second link check, an account unlinked during its renewal still hands the app the renewed token."
+}

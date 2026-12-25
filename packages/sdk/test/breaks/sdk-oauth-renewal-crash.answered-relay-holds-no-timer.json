@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the timer outlives the answer, each renewal keeps its relay object in memory, and billed, for the full minute."
+}

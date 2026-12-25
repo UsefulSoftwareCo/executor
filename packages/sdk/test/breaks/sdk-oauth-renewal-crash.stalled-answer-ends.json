@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the limit stops once headers arrive, a service that then stalls hangs that sign-in and every later renewal of it."
+}
