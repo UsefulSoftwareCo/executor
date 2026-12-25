@@ -62,9 +62,9 @@ const managedProvider = (site: ReturnType<typeof normalizeSite>) =>
     browser: site,
     auth: {
       token: secrets({
-        label: "Sign in with browser",
+        label: "Browser profile",
         guide:
-          "Create a profile and sign in. Everyone with access to this app can use the linked session.",
+          "Open the site in a browser and sign in if it needs it. Everyone with access to this app can use the saved session.",
         fields: object({
           token: string({
             title: "Browser token",

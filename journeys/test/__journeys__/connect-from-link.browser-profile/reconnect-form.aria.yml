@@ -3,7 +3,7 @@
   - heading "Connect example.com" [level=1]
   - paragraph: For Website
   - text: Tools can use this site as you. The app also connects to api.example.com.
-  - paragraph: This opens the saved browser for Work so you can sign in again. Everyone with access to this app can use the account you sign in to, including through its tools.
-  - button "Open browser and sign in"
+  - paragraph: This opens the saved browser for Work. Sign in again if the site asks. Everyone with access to this app can use this browser and any account you sign in to, including through its tools.
+  - button "Open browser"
   - paragraph: Your session is stored encrypted.
   - button "Cancel"

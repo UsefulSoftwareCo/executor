@@ -535,14 +535,14 @@ export function BrowserProfileForm<E>({
       )}
       <p className="text-sm text-muted-foreground">
         {account
-          ? `This opens the saved browser for ${account.label || "this account"} so you can sign in again.`
-          : "A browser opens so you can sign in. Executor saves the session for this app’s tools."}{" "}
-        Everyone with access to this app can use the account you sign in to, including through its
-        tools.
+          ? `This opens the saved browser for ${account.label || "this account"}. Sign in again if the site asks.`
+          : "This opens the site in a browser. Sign in if the site needs it. Executor saves the session for this app’s tools."}{" "}
+        Everyone with access to this app can use this browser and any account you sign in to,
+        including through its tools.
       </p>
       {error && <Failure cause={error} />}
       <Button type="submit" disabled={busy || !ready}>
-        {busy ? "Opening browser…" : "Open browser and sign in"}
+        {busy ? "Opening browser…" : "Open browser"}
       </Button>
     </form>
   );

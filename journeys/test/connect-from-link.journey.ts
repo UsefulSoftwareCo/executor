@@ -54,7 +54,7 @@ journey(browserProfile, ({ local, cli, web }) =>
     let profile = "";
     yield* web.act("name the account and open its browser", async (page) => {
       await page.getByRole("textbox", { name: "Account name" }).fill("Work");
-      await page.getByRole("button", { name: "Open browser and sign in" }).click();
+      await page.getByRole("button", { name: "Open browser" }).click();
       profile = await openedProfile(page, app.id);
     });
     const completed = yield* finished(link);
@@ -64,12 +64,12 @@ journey(browserProfile, ({ local, cli, web }) =>
     const again = yield* browserProfileLink(cli, app.id, profile);
     yield* web.act("open a reconnect link", (page) => page.goto(again));
     yield* web.act("see the saved profile", (page) =>
-      page.getByRole("button", { name: "Open browser and sign in" }).waitFor(),
+      page.getByRole("button", { name: "Open browser" }).waitFor(),
     );
     yield* web.checkpoint("reconnect-form");
     let reopened = "";
     yield* web.act("open the saved profile", async (page) => {
-      await page.getByRole("button", { name: "Open browser and sign in" }).click();
+      await page.getByRole("button", { name: "Open browser" }).click();
       reopened = await openedProfile(page, app.id);
     });
     expect(reopened).toBe(profile);
