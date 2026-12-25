@@ -152,10 +152,11 @@ const refuseOutsidePin = async (context: HookContext, pinned: string) => {
       return;
     }
     default: {
-      const target = Option.orElse(Schema.decodeUnknownOption(PinTarget)(context.query), () =>
-        Schema.decodeUnknownOption(PinTarget)(context.body),
+      const targets = [context.query, context.body].flatMap((input) =>
+        Option.toArray(Schema.decodeUnknownOption(PinTarget)(input)),
       );
-      if (Option.isNone(target) || target.value.organizationId !== pinned) throw outsidePin();
+      if (targets.length === 0 || targets.some((target) => target.organizationId !== pinned))
+        throw outsidePin();
     }
   }
 };

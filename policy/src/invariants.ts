@@ -3474,6 +3474,17 @@ export const invariants = {
       "../src/infrastructure/mcp-browser-grant.ts",
     ],
   },
+  "desktop-sessions-stay-in-their-organization": {
+    file: "apps/hosted/server/test/desktop-sessions.test.ts",
+    rule: "A desktop window lists, reads and manages only the organization it was signed in to, and the person's own browser session manages every organization they administer.",
+    whyNoSurface:
+      "Hosted journeys have no desktop app. The test sends real requests to the hosts' own auth options over an in-memory database.",
+    imports: [
+      "../testing/agent-sign-in.ts",
+      "../testing/auth-host.ts",
+      "../testing/desktop-sign-in.ts",
+    ],
+  },
   "hosted-approved-codes-need-membership": {
     file: "apps/hosted/server/test/approved-codes.test.ts",
     rule: "An approved authorization or device code is exchanged only for a current member of the organization.",
