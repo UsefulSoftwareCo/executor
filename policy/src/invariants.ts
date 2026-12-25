@@ -624,7 +624,7 @@ export const invariants = {
   },
   "sdk-lean-build-uses-less-memory": {
     file: "packages/sdk/test/lean-build.test.ts",
-    rule: "A lean build compiles an app to exactly the code a normal build gives, without a source map, and its compiler's memory peaks lower: esbuild's Go heap has a soft limit and the map is never made.",
+    rule: "A lean build compiles an app to exactly the code a normal build gives, without a source map, and its compiler's memory peaks lower because the map is never made. The heap has no limit of its own: near what a build needs, a limit makes it collect until the Worker's CPU time runs out.",
     whyNoSurface:
       "Cloud asks for a lean build only after a build ran out of its 128 MB Worker, a limit local workerd does not enforce, and the result is the same app either way.",
     imports: ["../testing/lean-build.ts"],
@@ -3312,14 +3312,14 @@ export const invariants = {
   },
   "cloud-build-memory-retry-is-lean": {
     file: "apps/hosted/cloud/test/lean-retry.test.ts",
-    rule: "Cloud compiles an app a second time only when the first build ran out of memory, asks that second build to use less memory, and answers with whatever it gives. No other failure is retried.",
+    rule: "Cloud compiles an app a second time only when the first build ran out of memory, asks that second build to use less memory, and answers with whatever it gives. A second build stopped by the memory or CPU limit answers with the memory failure. No other failure is retried.",
     whyNoSurface:
       "Only Cloudflare enforces the compiler Worker's memory limit, so no local surface can make a build run out.",
     imports: ["../src/implementation/lean-retry.ts"],
   },
   "cloud-lean-build-runs-alone": {
     file: "apps/hosted/cloud/test/lean-retry.test.ts",
-    rule: "A build that must use less memory runs with no other build in its compiler Worker, whichever starts first, so it has the Worker's memory to itself and its limit applies to no other build. Normal builds still run two at a time.",
+    rule: "A build that must use less memory runs with no other build in its compiler Worker, whichever starts first, so it has the Worker's memory to itself. Normal builds still run two at a time.",
     whyNoSurface:
       "The builds give the same app either way. Only the memory they use together differs, and only Cloudflare limits it.",
     imports: ["../src/implementation/build-admission.ts"],
