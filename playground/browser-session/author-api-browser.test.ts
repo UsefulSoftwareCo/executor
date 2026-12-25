@@ -1,12 +1,12 @@
 import { randomBytes } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "@effect/vitest";
 import { declaredGrant, profileGrant } from "../../packages/browser/src/policy.ts";
 import { createRuntime } from "../../packages/browser/src/runtime.ts";
 import { sessions } from "../../packages/browser/src/sessions.ts";
 import { snapshots } from "../../packages/browser/src/state.ts";
+import { workspace } from "./fixtures.ts";
 
 const url = "https://app.fixture-site.com/";
 const html = `<!doctype html><title>Author API</title>
@@ -14,9 +14,7 @@ const html = `<!doctype html><title>Author API</title>
   <label id="label" for="password">Password</label><p id="text">Text</p>`;
 
 it("loads a parked page again only when asked, and refuses a fill only for its field", async () => {
-  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
-  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN to the signed Browse executable");
-  const profileRoot = await mkdtemp(join(tmpdir(), "executor-author-"));
+  const { executablePath, profileRoot } = await workspace("author");
   const snapshotKey = randomBytes(32).toString("hex");
   const site = declaredGrant({ organization: "local", snapshotKey }, "app_author", url);
   const grant = profileGrant(site, "acc_one");

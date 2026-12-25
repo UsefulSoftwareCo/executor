@@ -169,6 +169,86 @@ it("sends page JSON as the wire's body and reports the status of an unexpected r
   });
 });
 
+it("starts every exploration call in a fresh page and records only for requests", async () => {
+  const router = nativeRouter(browserExplorationRouter(browser));
+  if (router?.kind !== "router") throw new Error("Expected declared tools");
+  const names = declaredOperations(router)
+    .map(({ name }) => name)
+    .filter((name) => name !== "profiles");
+  const opened: unknown[] = [];
+  globalThis.fetch = host(({ name, arguments: args }) => {
+    if (name === "browser_open_tab") opened.push(args);
+    return reply({});
+  });
+  expect(names).toContain("snapshot");
+  for (const name of names)
+    await run(browserExplorationRouter(browser), name, { profileId: "acc_one" }).catch(
+      () => undefined,
+    );
+  expect(opened).toEqual(
+    names.map((name) => ({
+      url,
+      fresh: true,
+      ...(["network", "observe"].includes(name) ? { observeNetwork: true } : {}),
+    })),
+  );
+});
+
+it("keeps a successful result when close fails and sends each batch only once", async () => {
+  const calls: string[] = [];
+  globalThis.fetch = host(({ name }) => {
+    calls.push(name);
+    return name === "browser_close_tab" ? refusal : reply({ value: {} });
+  });
+  const outcome = await browser.withPageResult(session, url, async (page) => {
+    await page.steps([
+      { action: "click", selector: "#submit" },
+      { action: "wait", selector: "#done" },
+    ]);
+    return { messageId: "123" };
+  });
+  expect(outcome).toEqual({ result: { messageId: "123" }, session: "unconfirmed" });
+  expect(calls).toEqual(["browser_open_tab", "browser_action", "browser_close_tab"]);
+});
+
+it("waits for a response after its trigger and reports a busy profile", async () => {
+  const calls: unknown[] = [];
+  let polls = 0;
+  let busy = false;
+  globalThis.fetch = host(({ arguments: { action, keepWarm } }) => {
+    calls.push(action ?? keepWarm ?? "open");
+    if (busy) return { ...refusal, structuredContent: { busy } };
+    if (action === "response-read") polls++;
+    const read = polls > 1 ? { status: 200, json: { name: "1", other: true } } : { pending: true };
+    return reply({
+      value: action === "response-start" ? "wait" : action === "response-read" ? read : true,
+    });
+  });
+  const load = () =>
+    browser.withPage(session, url, (page) =>
+      page.waitForResponse({ path: "/items" }, named, () => page.click("#load")),
+    );
+  expect(await load()).toEqual({ status: 200, json: { name: "1" } });
+  expect(calls).toEqual([
+    "open",
+    "response-start",
+    "click",
+    "response-read",
+    "response-read",
+    true,
+  ]);
+  calls.length = 0;
+  await expect(
+    browser.withPage(session, url, () => Promise.reject(new Error("handler"))),
+  ).rejects.toThrow("handler");
+  expect(calls).toEqual(["open", "reload"]);
+  busy = true;
+  await expect(load()).rejects.toMatchObject({
+    busy: true,
+    message: expect.stringContaining("still in use"),
+  });
+});
+
 it("reports an unreachable browser as the step that failed", async () => {
   const down = async (): Promise<Response> => {
     throw new TypeError("offline");

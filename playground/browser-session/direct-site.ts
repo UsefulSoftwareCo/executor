@@ -1,5 +1,4 @@
 import { randomBytes } from "node:crypto";
-import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer, request, type IncomingMessage, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
@@ -9,6 +8,7 @@ import { declaredGrant, profileGrant } from "../../packages/browser/src/policy.t
 import { createRuntime } from "../../packages/browser/src/runtime.ts";
 import { sessions } from "../../packages/browser/src/sessions.ts";
 import { digest, snapshots, type State } from "../../packages/browser/src/state.ts";
+import { listen } from "./fixtures.ts";
 
 export const url = "https://example.com/";
 export const cookie = (name: string, value: string, domain: string, path = "/") => ({
@@ -39,16 +39,13 @@ export const site = async (
       answer(incoming, response);
     });
   });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
-  if (!address || typeof address === "string") throw new Error("Missing server");
+  const { hostname, port } = new URL(await listen(server));
   const send: typeof sendPublic = (target, { method, headers, body }, signal) =>
     new Promise((resolve, reject) => {
       const outgoing = request(
         {
-          host: "127.0.0.1",
-          port: address.port,
+          host: hostname,
+          port,
           path: target.pathname + target.search,
           method,
           headers: { ...headers, "x-original-host": target.host },

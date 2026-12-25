@@ -33,7 +33,8 @@ const environment = {
   },
 };
 
-const cloud = (drain: () => Promise<Response>) => {
+const saved = async () => new Response(null, { status: 204 });
+const cloud = (drain = saved, booting: (events: string[]) => void = () => undefined) => {
   const stored = new Map<string, unknown>();
   const events: string[] = [];
   const container = {
@@ -52,7 +53,8 @@ const cloud = (drain: () => Promise<Response>) => {
     getTcpPort: () => ({
       fetch: async (input: Request | string) => {
         const path = new URL(typeof input === "string" ? input : input.url).pathname;
-        if (path === "/ready") return new Response(null, { status: 204 });
+        if (path === "/ready") booting(events);
+        if (path === "/ready") return saved();
         events.push(path);
         return path === "/drain" ? drain() : new Response("done");
       },
@@ -119,6 +121,26 @@ const cloud = (drain: () => Promise<Response>) => {
   return { container, stored, events, restart, update };
 };
 
+it("waits for a new container once and again only after it restarts", async () => {
+  let refusals = 2;
+  const { container, events, restart } = cloud(saved, (seen) => {
+    seen.push("/ready");
+    if (refusals-- > 0) throw new Error("Not listening");
+  });
+  const browser = restart();
+  expect(await browser.call()).toBe(200);
+  const polls = ["/ready", "/ready", "/ready", "/mcp"];
+  expect(events).toEqual(["intercept", "start", "put site", ...polls]);
+  events.length = 0;
+  expect(await browser.call()).toBe(200);
+  expect(events).toEqual(["/mcp"]);
+  container.running = false;
+  refusals = 2;
+  events.length = 0;
+  expect(await browser.call()).toBe(200);
+  expect(events).toEqual(["intercept", "start", ...polls]);
+});
+
 it("replaces a container that answers that it could not drain", async () => {
   const { events, restart, update } = cloud(async () => new Response(null, { status: 503 }));
   await restart().call();
@@ -150,7 +172,7 @@ it("keeps a container that is still saving, then gives up after a minute", async
 });
 
 it("keeps site access when the object restarts and writes it only to renew it", async () => {
-  const { events, restart, stored } = cloud(async () => new Response(null, { status: 204 }));
+  const { events, restart, stored } = cloud();
   const first = restart();
   await first.call();
   await first.call();
@@ -177,7 +199,7 @@ it("keeps site access when the object restarts and writes it only to renew it", 
 });
 
 it("forgets site access with the organization", async () => {
-  const { container, restart, stored } = cloud(async () => new Response(null, { status: 204 }));
+  const { container, restart, stored } = cloud();
   const browser = restart();
   await browser.call();
   expect(await browser.erase()).toBe(204);

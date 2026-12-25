@@ -1,6 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "@effect/vitest";
 import {
@@ -13,6 +12,7 @@ import { createRuntime } from "../../packages/browser/src/runtime.ts";
 import { sessions } from "../../packages/browser/src/sessions.ts";
 import { snapshots } from "../../packages/browser/src/state.ts";
 import { site, url } from "./direct-site.ts";
+import { workspace } from "./fixtures.ts";
 
 it("shares cookies with a browser that is already open", async () => {
   const executablePath = process.env.EXECUTOR_BROWSE_BIN;
@@ -37,9 +37,7 @@ it("shares cookies with a browser that is already open", async () => {
 });
 
 it("learns a site's requests, then sends them without its page", async () => {
-  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
-  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN to the signed Browse executable");
-  const profileRoot = await mkdtemp(join(tmpdir(), "executor-learn-"));
+  const { executablePath, profileRoot } = await workspace("learn");
   const tenant = { organization: "local", snapshotKey: randomBytes(32).toString("hex") };
   const start = "https://app.fixture-site.com/";
   const api = "https://api.fixture-site.com";

@@ -2,16 +2,15 @@ import { packets, viewType } from "../../packages/ui/src/implementation/dashboar
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { on, once } from "node:events";
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { createSocket } from "node:dgram";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { networkInterfaces, tmpdir } from "node:os";
+import { networkInterfaces } from "node:os";
 import { join } from "node:path";
 import type { Page } from "playwright";
 import { expect, it } from "@effect/vitest";
 import { vi } from "vitest";
-import { Effect } from "effect";
 import {
   allowsOrigin,
   allowsDestination,
@@ -24,20 +23,9 @@ import {
 import { startBrowserHost } from "../../packages/browser/src/host.ts";
 import { interactive } from "../../packages/browser/src/interactive.ts";
 import { createRuntime } from "../../packages/browser/src/runtime.ts";
-import { browserEndpoint } from "../../packages/browser/src/server.ts";
 import { sessions } from "../../packages/browser/src/sessions.ts";
 import { digest, snapshots } from "../../packages/browser/src/state.ts";
-
-const serve = (
-  secret: string,
-  tenant: Parameters<typeof declaredGrant>[0],
-  pool: ReturnType<typeof sessions>,
-) =>
-  browserEndpoint(
-    secret,
-    () => ({ tenant, pool, hostOrganization: tenant.organization }),
-    () => pool.close(),
-  );
+import { listen, reaches, serve, workspace } from "./fixtures.ts";
 
 const granted = (...site: Parameters<typeof declaredGrant>): Grant => ({
   ...declaredGrant(...site),
@@ -162,9 +150,7 @@ const showWindow = `function run([root]) {
 }`;
 
 it("saves the local viewer profile but not its public network access", async () => {
-  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
-  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN to the signed Browse executable");
-  const profileRoot = await mkdtemp(join(tmpdir(), "executor-signin-"));
+  const { executablePath, profileRoot } = await workspace("signin");
   const tenant = {
     organization: "local",
     snapshotKey: randomBytes(32).toString("hex"),
@@ -234,14 +220,7 @@ it("saves the local viewer profile but not its public network access", async () 
     const agent = await page.mock.results[1]!.value;
     expect(await agent.evaluate(() => localStorage.getItem("profile-marker"))).toBe("saved");
     await expectBrowserDetails(agent);
-    expect(
-      await agent.evaluate(() =>
-        fetch("https://example.org/", { mode: "no-cors" }).then(
-          () => true,
-          () => false,
-        ),
-      ),
-    ).toBe(false);
+    expect(await reaches(agent, "https://example.org/")).toBe(false);
     await pool.invoke(grant, "browser_close_tab", { tabId: tab.tabId });
   } finally {
     await pool.close();
@@ -250,9 +229,7 @@ it("saves the local viewer profile but not its public network access", async () 
 });
 
 it("runs page features in agent tabs without letting them past the allowed hosts", async () => {
-  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
-  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN to the signed Browse executable");
-  const profileRoot = await mkdtemp(join(tmpdir(), "executor-features-"));
+  const { executablePath, profileRoot } = await workspace("features");
   const runtime = createRuntime({ executablePath, profileRoot, maxContexts: 1 });
   const store = snapshots(join(profileRoot, "state"), randomBytes(32).toString("hex"));
   const listener = createSocket("udp4");
@@ -377,9 +354,7 @@ it("runs page features in agent tabs without letting them past the allowed hosts
 });
 
 it("passes mouse movement and held buttons and keys to the page", async () => {
-  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
-  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN to the signed Browse executable");
-  const profileRoot = await mkdtemp(join(tmpdir(), "executor-input-"));
+  const { executablePath, profileRoot } = await workspace("input");
   const runtime = createRuntime({ executablePath, profileRoot, maxContexts: 1 });
   const store = snapshots(join(profileRoot, "state"), randomBytes(32).toString("hex"));
   try {
@@ -442,9 +417,7 @@ it("passes mouse movement and held buttons and keys to the page", async () => {
 });
 
 it("shows a sign-in popup in the viewer and returns to the page behind it", async () => {
-  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
-  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN to the signed Browse executable");
-  const profileRoot = await mkdtemp(join(tmpdir(), "executor-popup-"));
+  const { executablePath, profileRoot } = await workspace("popup");
   const tenant = { organization: "local", snapshotKey: randomBytes(32).toString("hex") };
   const grant = granted(tenant, "app_popup", "https://example.com/");
   const options = {
@@ -463,19 +436,12 @@ it("shows a sign-in popup in the viewer and returns to the page behind it", asyn
     options,
   );
   const secret = randomBytes(32).toString("hex");
-  const server = browserEndpoint(
-    secret,
-    () => ({ tenant, pool, hostOrganization: tenant.organization }),
-    () => pool.close(),
-  );
+  const server = serve(secret, tenant, pool);
   try {
-    server.listen(0, "127.0.0.1");
-    await once(server, "listening");
-    const address = server.address();
-    if (!address || typeof address === "string") throw new Error("Missing listener");
+    const address = await listen(server);
     let session: string | undefined;
     const post = async (action: string, args: object = {}) => {
-      const response = await fetch("http://127.0.0.1:" + address.port + "/viewer", {
+      const response = await fetch(address + "/viewer", {
         method: "POST",
         headers: {
           "x-executor-browser-secret": secret,
@@ -565,10 +531,8 @@ it("shows a sign-in popup in the viewer and returns to the page behind it", asyn
   }
 });
 
-const run = async () => {
-  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
-  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN to the signed Browse executable");
-  const profileRoot = await mkdtemp(join(tmpdir(), "executor-managed-"));
+it("isolates app tabs and restores only authenticated snapshots after restart", async () => {
+  const { executablePath, profileRoot } = await workspace("managed");
   const root = join(profileRoot, "state");
   const secret = randomBytes(32).toString("hex");
   const token = randomBytes(32).toString("base64url");
@@ -608,11 +572,8 @@ const run = async () => {
     return result.value;
   };
   try {
-    server.listen(0, "127.0.0.1");
-    await once(server, "listening");
-    const address = server.address();
-    if (!address || typeof address === "string") throw new Error("Missing listener");
-    const wrong = await fetch("http://127.0.0.1:" + address.port + "/mcp", {
+    const address = await listen(server);
+    const wrong = await fetch(address + "/mcp", {
       method: "POST",
       headers: {
         authorization: "Bearer " + token,
@@ -623,7 +584,7 @@ const run = async () => {
     });
     expect(wrong.status).toBe(403);
     const viewer = (headers: Record<string, string>) =>
-      fetch("http://127.0.0.1:" + address.port + "/viewer", {
+      fetch(address + "/viewer", {
         method: "POST",
         headers: {
           "x-executor-app-id": "app_new",
@@ -639,7 +600,7 @@ const run = async () => {
     expect((await viewer({ "x-executor-browser-site": grant.url })).status).toBe(404);
     const declaration = "https://example.com/";
     const request = (organization: string, profile?: string) =>
-      fetch("http://127.0.0.1:" + address.port + "/mcp", {
+      fetch(address + "/mcp", {
         method: "POST",
         headers: {
           authorization: "Bearer " + token,
@@ -810,16 +771,10 @@ const run = async () => {
     await pool.close();
     await rm(profileRoot, { recursive: true, force: true });
   }
-};
+});
 
-it.effect("isolates app tabs and restores only authenticated snapshots after restart", () =>
-  Effect.promise(run),
-);
-
-const exercisePrimitives = async () => {
-  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
-  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN to the signed Browse executable");
-  const profileRoot = await mkdtemp(join(tmpdir(), "executor-site-"));
+it("drives an isolated page, observes metadata and calls a native WebMCP tool", async () => {
+  const { executablePath, profileRoot } = await workspace("site");
   const origin = "https://fixture.example";
   const grant = {
     app: "app_tools",
@@ -1103,16 +1058,10 @@ const exercisePrimitives = async () => {
     await pool.close();
     await rm(profileRoot, { recursive: true, force: true });
   }
-};
+});
 
-it.effect("drives an isolated page, observes metadata and calls a native WebMCP tool", () =>
-  Effect.promise(exercisePrimitives),
-);
-
-const exerciseToolCalls = async () => {
-  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
-  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN");
-  const profileRoot = await mkdtemp(join(tmpdir(), "executor-tool-calls-"));
+it("queues calls on one profile and reads only the responses a page can read", async () => {
+  const { executablePath, profileRoot } = await workspace("tool-calls");
   const origin = "https://app.fixture.example";
   const api = "https://api.fixture.example";
   const grant = {
@@ -1257,16 +1206,10 @@ const exerciseToolCalls = async () => {
     await pool.close();
     await rm(profileRoot, { recursive: true, force: true });
   }
-};
+});
 
-it.effect("queues calls on one profile and reads only the responses a page can read", () =>
-  Effect.promise(exerciseToolCalls),
-);
-
-const exerciseHttpCache = async () => {
-  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
-  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN");
-  const profileRoot = await mkdtemp(join(tmpdir(), "executor-http-cache-"));
+it("reuses an encrypted HTTP cache after a restart without weakening page policy", async () => {
+  const { executablePath, profileRoot } = await workspace("http-cache");
   const root = join(profileRoot, "state");
   const options = { profileRoot, executablePath, maxContexts: 1 };
   const secret = randomBytes(32).toString("hex");
@@ -1332,16 +1275,10 @@ const exerciseHttpCache = async () => {
   } finally {
     await rm(profileRoot, { recursive: true, force: true });
   }
-};
+});
 
-it.effect("reuses an encrypted HTTP cache after a restart without weakening page policy", () =>
-  Effect.promise(exerciseHttpCache),
-);
-
-const exerciseLargeProfile = async () => {
-  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
-  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN");
-  const profileRoot = await mkdtemp(join(tmpdir(), "executor-large-profile-"));
+it("saves a site's storage past 47 MiB and logs why a save failed", async () => {
+  const { executablePath, profileRoot } = await workspace("large-profile");
   const site = "https://example.com";
   const key = digest("account") + "." + digest("policy");
   const store = snapshots(join(profileRoot, "state"), randomBytes(32).toString("hex"));
@@ -1397,30 +1334,15 @@ const exerciseLargeProfile = async () => {
     await runtime.close();
     await rm(profileRoot, { recursive: true, force: true });
   }
-};
+});
 
-it.effect("saves a site's storage past 47 MiB and logs why a save failed", () =>
-  Effect.promise(exerciseLargeProfile),
-);
-
-const exerciseAccounts = async () => {
-  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
-  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN");
-  const profileRoot = await mkdtemp(join(tmpdir(), "executor-accounts-"));
+it("keeps accounts in one browser apart and saves each on its own", async () => {
+  const { executablePath, profileRoot } = await workspace("accounts");
   const store = snapshots(join(profileRoot, "state"), randomBytes(32).toString("hex"));
   const runtime = createRuntime({ profileRoot, executablePath, maxContexts: 2 });
   const [a, b, c] = [digest("first"), digest("second"), digest("third")];
   const first = "https://example.com",
     second = "https://example.org";
-  const reaches = (page: Page, url: string) =>
-    page.evaluate(
-      (url) =>
-        fetch(url, { mode: "no-cors" }).then(
-          () => true,
-          () => false,
-        ),
-      url,
-    );
   const stored = (page: Page) =>
     page.evaluate(() => [localStorage.getItem("profile"), document.cookie]);
   try {
@@ -1503,16 +1425,10 @@ const exerciseAccounts = async () => {
     await runtime.close();
     await rm(profileRoot, { recursive: true, force: true });
   }
-};
+});
 
-it.effect("keeps accounts in one browser apart and saves each on its own", () =>
-  Effect.promise(exerciseAccounts),
-);
-
-const exerciseOrganizations = async () => {
-  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
-  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN");
-  const stateDirectory = await mkdtemp(join(tmpdir(), "executor-organizations-"));
+it("isolates identical profile IDs across self-host organizations after restart", async () => {
+  const { executablePath, profileRoot: stateDirectory } = await workspace("organizations");
   const start = () =>
     startBrowserHost({
       executablePath,
@@ -1603,16 +1519,10 @@ const exerciseOrganizations = async () => {
     await host.close();
     await rm(stateDirectory, { recursive: true, force: true });
   }
-};
+});
 
-it.effect("isolates identical profile IDs across self-host organizations after restart", () =>
-  Effect.promise(exerciseOrganizations),
-);
-
-const exerciseStream = async () => {
-  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
-  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN");
-  const profileRoot = await mkdtemp(join(tmpdir(), "executor-viewer-stream-"));
+it("streams a page with moving and sharp pictures and sound to the current viewer", async () => {
+  const { executablePath, profileRoot } = await workspace("viewer-stream");
   const secret = randomBytes(32).toString("hex");
   const tenant = {
     organization: "org_stream",
@@ -1686,12 +1596,9 @@ const exerciseStream = async () => {
   );
   const server = serve(secret, tenant, pool);
   try {
-    server.listen(0, "127.0.0.1");
-    await once(server, "listening");
-    const address = server.address();
-    if (!address || typeof address === "string") throw new Error("Missing listener");
+    const address = await listen(server);
     const post = (action: string, args: object = {}, owner = "1") =>
-      fetch("http://127.0.0.1:" + address.port + "/viewer", {
+      fetch(address + "/viewer", {
         method: "POST",
         signal: AbortSignal.timeout(15000),
         headers: {
@@ -1794,19 +1701,14 @@ const exerciseStream = async () => {
     await pool.close();
     await rm(profileRoot, { recursive: true, force: true });
   }
-};
-const exerciseWatchers = async () => {
-  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
-  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN");
-  const profileRoot = await mkdtemp(join(tmpdir(), "executor-watcher-"));
+});
+it("watches opted-in profiles, bounds signals and yields to viewers and tools", async () => {
+  const { executablePath, profileRoot } = await workspace("watcher");
   const listener = createServer();
-  listener.listen(0, "127.0.0.1");
-  await once(listener, "listening");
-  const address = listener.address();
-  if (!address || typeof address === "string") throw new Error("Missing listener");
+  const origin = await listen(listener);
   const callbacks = on(listener, "request");
   const options = {
-    watcherTarget: { origin: "http://127.0.0.1:" + address.port },
+    watcherTarget: { origin },
     executablePath,
     profileRoot,
     organization: "watch",
@@ -1975,11 +1877,4 @@ const exerciseWatchers = async () => {
     await pool.close();
     await rm(profileRoot, { recursive: true, force: true });
   }
-};
-it.effect("watches opted-in profiles, bounds signals and yields to viewers and tools", () =>
-  Effect.promise(exerciseWatchers),
-);
-
-it.effect("streams a page with moving and sharp pictures and sound to the current viewer", () =>
-  Effect.promise(exerciseStream),
-);
+});

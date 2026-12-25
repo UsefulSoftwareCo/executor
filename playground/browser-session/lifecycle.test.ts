@@ -20,6 +20,7 @@ import type { createRuntime } from "../../packages/browser/src/runtime.ts";
 import { browserEndpoint } from "../../packages/browser/src/server.ts";
 import { sessions } from "../../packages/browser/src/sessions.ts";
 import type { snapshots } from "../../packages/browser/src/state.ts";
+import { listen } from "./fixtures.ts";
 
 vi.mock("../../packages/browser/src/sessions.ts", async (load) => {
   const actual = await load<typeof import("../../packages/browser/src/sessions.ts")>();
@@ -270,17 +271,10 @@ it("accepts larger tool calls than viewer input", async () => {
     () => ({ tenant, pool, hostOrganization: tenant.organization }),
     async () => undefined,
   );
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = await listen(server);
   try {
-    const address = server.address();
-    if (!address || typeof address === "string") throw new Error("Missing listener");
     const send = (path: string, size: number) =>
-      post(
-        "http://127.0.0.1:" + address.port + path,
-        secret,
-        tenant.organization,
-        initialize.padEnd(size),
-      );
+      post(address + path, secret, tenant.organization, initialize.padEnd(size));
     expect(await send("/mcp", 1024 * 1024)).toBe(200);
     expect(await send("/mcp", 1024 * 1024 + 1)).toBe(400);
     expect(await send("/viewer", 128 * 1024)).toBe(200);

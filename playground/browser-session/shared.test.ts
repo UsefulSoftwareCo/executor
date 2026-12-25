@@ -1,22 +1,17 @@
 import { packets, viewType } from "../../packages/ui/src/implementation/dashboard/browser-view.ts";
 import { randomBytes } from "node:crypto";
-import { once } from "node:events";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "@effect/vitest";
-import { Effect } from "effect";
 import { vi } from "vitest";
 import { declaredGrant, profileGrant } from "../../packages/browser/src/policy.ts";
 import { createRuntime } from "../../packages/browser/src/runtime.ts";
-import { browserEndpoint } from "../../packages/browser/src/server.ts";
 import { sessions } from "../../packages/browser/src/sessions.ts";
 import { snapshots } from "../../packages/browser/src/state.ts";
+import { listen, reaches as reached, serve, workspace } from "./fixtures.ts";
 
-const exerciseSharedViewer = async () => {
-  const browser = process.env.EXECUTOR_BROWSE_BIN;
-  if (!browser) throw new Error("Set EXECUTOR_BROWSE_BIN");
-  const profileRoot = await mkdtemp(join(tmpdir(), "executor-shared-"));
+it("lets a person sign in through other sites while a tool works in another account", async () => {
+  const { executablePath, profileRoot } = await workspace("shared");
   const tenant = {
     organization: "local",
     snapshotKey: randomBytes(32).toString("hex"),
@@ -30,7 +25,7 @@ const exerciseSharedViewer = async () => {
   const signing = grant("https://example.net/", "acc_signing");
   const options = {
     organization: tenant.organization,
-    executablePath: browser,
+    executablePath,
     profileRoot,
     maxContexts: 2,
     tabMs: 60000,
@@ -44,30 +39,15 @@ const exerciseSharedViewer = async () => {
     options,
   );
   const secret = randomBytes(32).toString("hex");
-  const server = browserEndpoint(
-    secret,
-    () => ({ tenant, pool, hostOrganization: tenant.organization }),
-    () => pool.close(),
-  );
+  const server = serve(secret, tenant, pool);
   const open = (target: typeof working, url = target.url) =>
     pool.invoke(target, "browser_open_tab", { url });
   const page = async (index: number) => pages.mock.results[index]!.value;
-  const reaches = async (index: number, url: string) =>
-    (await page(index)).evaluate(
-      (address: string) =>
-        fetch(address, { mode: "no-cors" }).then(
-          () => true,
-          () => false,
-        ),
-      url,
-    );
+  const reaches = async (index: number, url: string) => reached(await page(index), url);
   try {
-    server.listen(0, "127.0.0.1");
-    await once(server, "listening");
-    const address = server.address();
-    if (!address || typeof address === "string") throw new Error("Missing listener");
+    const address = await listen(server);
     const post = async (action: string, args: object = {}) => {
-      const response = await fetch("http://127.0.0.1:" + address.port + "/viewer", {
+      const response = await fetch(address + "/viewer", {
         method: "POST",
         signal: AbortSignal.timeout(20000),
         headers: {
@@ -131,7 +111,4 @@ const exerciseSharedViewer = async () => {
     await pool.close();
     await rm(profileRoot, { recursive: true, force: true });
   }
-};
-it.effect("lets a person sign in through other sites while a tool works in another account", () =>
-  Effect.promise(exerciseSharedViewer),
-);
+});

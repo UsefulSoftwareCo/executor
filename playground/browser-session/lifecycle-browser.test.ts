@@ -1,17 +1,15 @@
 import { randomBytes } from "node:crypto";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "@effect/vitest";
 import { vi } from "vitest";
 import { createRuntime } from "../../packages/browser/src/runtime.ts";
 import { snapshots } from "../../packages/browser/src/state.ts";
 import { cookie, url } from "./direct-site.ts";
+import { workspace } from "./fixtures.ts";
 
 const setup = async (maxContexts: number) => {
-  const executablePath = process.env.EXECUTOR_BROWSE_BIN;
-  if (!executablePath) throw new Error("Set EXECUTOR_BROWSE_BIN");
-  const profileRoot = await mkdtemp(join(tmpdir(), "executor-lifecycle-"));
+  const { executablePath, profileRoot } = await workspace("lifecycle");
   const runtime = createRuntime({ profileRoot, executablePath, maxContexts });
   return {
     profileRoot,

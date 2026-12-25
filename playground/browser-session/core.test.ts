@@ -1,10 +1,4 @@
 import { packets, viewType } from "../../packages/ui/src/implementation/dashboard/browser-view.ts";
-import {
-  eraseSnapshots,
-  snapshotRequest,
-  snapshotTarget,
-  type SnapshotBucket,
-} from "../../apps/hosted/cloud/browser/snapshots.ts";
 import { viewport } from "../../packages/browser/src/interactive.ts";
 import { publicAddresses } from "../../packages/browser/src/proxy.ts";
 import { adaptiveRate, videoBudget } from "../../packages/browser/src/pixels.ts";
@@ -15,17 +9,11 @@ import {
   browserExplorationRouter,
   managedBrowserSession,
 } from "../../packages/apps/src/browser.ts";
-import { AccountId } from "../../packages/apps/src/contracts/schema.ts";
-import { declaredOperations, nativeRouter } from "../../packages/apps/src/implementation/router.ts";
-import { object, string } from "../../packages/apps/src/index.ts";
 
 import { createHmac, randomBytes } from "node:crypto";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import { lookup } from "node:dns/promises";
-import { mkdir, mkdtemp, readFile, readdir, rm, truncate, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { expect, it } from "@effect/vitest";
 import { vi } from "vitest";
 import type { Page } from "playwright";
@@ -43,7 +31,6 @@ import {
 } from "../../packages/sdk/src/implementation/browser-viewer.ts";
 import { ProviderId } from "../../packages/sdk/src/contracts/shared.ts";
 import { declaredGrant } from "../../packages/browser/src/policy.ts";
-import { captureFiles, snapshots, digest } from "../../packages/browser/src/state.ts";
 import { ProfileBusy, turns } from "../../packages/browser/src/turns.ts";
 
 import {
@@ -151,231 +138,6 @@ it.effect("binds access to the site policy and linked app profile independently 
   }),
 );
 
-it.effect(
-  "recovers encrypted writes after restart and refuses stale or conflicting snapshots",
-  () =>
-    Effect.promise(async () => {
-      const dir = await mkdtemp(join(tmpdir(), "browser-checkpoint-"));
-      const key = randomBytes(32).toString("hex");
-      const id = digest("profile");
-      let mode: "offline" | "online" | "conflict" | "lost" | "deleted" = "offline";
-      const objects = new Map<string, Buffer>();
-      let writes = 0;
-      const store = () =>
-        snapshots(dir, key, {
-          url: "https://storage.invalid",
-          secret: "test",
-          send: async (request) => {
-            if (mode === "deleted") return new Response(null, { status: 410 });
-            if (request.method === "PUT") {
-              writes++;
-              if (mode === "offline") return new Response(null, { status: 503 });
-              const body = Buffer.from(await request.arrayBuffer());
-              if (mode === "conflict" || objects.get(request.url)?.equals(body))
-                return new Response(null, { status: 412 });
-              objects.set(request.url, body);
-              if (mode === "lost") throw new Error("Response lost");
-              return new Response(null, { status: 204, headers: { "x-snapshot-version": "v1" } });
-            }
-            const stored = objects.get(request.url);
-            return stored
-              ? new Response(new Uint8Array(stored), { headers: { "x-snapshot-version": "v1" } })
-              : new Response(null, { status: 404 });
-          },
-        });
-      const state = {
-        cookies: [],
-        origins: [
-          {
-            origin: "https://example.org",
-            localStorage: [{ name: "name", value: "private-value" }],
-          },
-        ],
-        nativeFiles: [],
-      };
-      try {
-        await expect(store().save(id, state)).rejects.toThrow();
-        expect(writes).toBe(6);
-        const files = await readdir(dir);
-        expect(files.sort()).toEqual([id + ".pending", id + ".session.pending"]);
-        for (const file of files)
-          expect((await readFile(join(dir, file))).includes("private-value")).toBe(false);
-        mode = "conflict";
-        await expect(store().load(id)).rejects.toThrow();
-        mode = "online";
-        expect(await store().load(id)).toEqual(state);
-        expect(await readdir(dir)).toEqual([]);
-        const active = store();
-        await active.load(id);
-        mode = "lost";
-        await active.save(id, state);
-        expect(await readdir(dir)).toEqual([]);
-        expect(await active.load(id)).toEqual(state);
-        mode = "offline";
-        await expect(active.save(id, state)).rejects.toThrow();
-        mode = "deleted";
-        await expect(store().load(id)).rejects.toThrow("Deleted");
-        expect(await readdir(dir)).toEqual([]);
-      } finally {
-        await rm(dir, { recursive: true, force: true });
-      }
-    }),
-);
-
-interface ToolCall {
-  readonly name: string;
-  readonly arguments: Readonly<Record<string, unknown>>;
-}
-const mcpHost =
-  (answer: (call: ToolCall) => object): typeof fetch =>
-  async (target, init) => {
-    const request = new Request(target, init);
-    if (request.method !== "POST") return new Response(null, { status: 405 });
-    const rpc = await request.json();
-    if (rpc.id === undefined) return new Response(null, { status: 202 });
-    const result =
-      rpc.method === "initialize"
-        ? {
-            protocolVersion: "2025-06-18",
-            capabilities: { tools: {} },
-            serverInfo: { name: "fixture", version: "1" },
-          }
-        : answer(rpc.params);
-    return Response.json({ jsonrpc: "2.0", id: rpc.id, result });
-  };
-const tabReply = (fields: object) => ({
-  content: [],
-  structuredContent: {
-    url: policy.url,
-    tabId: "tab",
-    ok: true,
-    ...fields,
-  },
-});
-const linkedSession = (browser: ReturnType<typeof managedBrowserSession>) => ({
-  account: {
-    id: AccountId.make("acc_example"),
-    method: "token" as const,
-    fields: Schema.decodeUnknownSync(browser.provider.auth.token.fields)({ token: "test" }),
-    headers: () => ({}),
-    url: String,
-  },
-  signal: new AbortController().signal,
-});
-
-it.effect("starts every exploration call in a fresh page and records only for requests", () =>
-  Effect.gen(function* () {
-    const original = globalThis.fetch;
-    const browser = managedBrowserSession(policy);
-    const { account, signal } = linkedSession(browser);
-    const router = nativeRouter(browserExplorationRouter(browser));
-    if (router?.kind !== "router") throw new Error("Expected declared tools");
-    const tools = declaredOperations(router).filter(({ name }) => name !== "profiles");
-    const opened: unknown[] = [];
-    globalThis.fetch = mcpHost((call) => {
-      if (call.name === "browser_open_tab") opened.push(call.arguments);
-      return tabReply({});
-    });
-    try {
-      expect(tools.map(({ name }) => name)).toContain("snapshot");
-      for (const { operation } of tools)
-        yield* Effect.exit(
-          operation.run({ signal, app: { accounts: { browser: [account] } } } as never, {
-            profileId: account.id,
-          }),
-        );
-      expect(opened).toEqual(
-        tools.map(({ name }) => ({
-          url: policy.url,
-          fresh: true,
-          ...(["network", "observe"].includes(name) ? { observeNetwork: true } : {}),
-        })),
-      );
-    } finally {
-      globalThis.fetch = original;
-    }
-  }),
-);
-
-it.effect("keeps a successful result when close fails and sends each batch only once", () =>
-  Effect.promise(async () => {
-    const original = globalThis.fetch;
-    const calls: string[] = [];
-    const url = policy.url;
-    const browser = managedBrowserSession(policy);
-    const session = linkedSession(browser);
-    globalThis.fetch = mcpHost((params) => {
-      calls.push(params.name);
-      if (params.name === "browser_close_tab") return { content: [], isError: true };
-      return tabReply({ value: {} });
-    });
-    try {
-      const outcome = await browser.withPageResult(session, url, async (page) => {
-        await page.steps([
-          { action: "click", selector: "#submit" },
-          { action: "wait", selector: "#done" },
-        ]);
-        return { messageId: "123" };
-      });
-      expect(outcome).toEqual({ result: { messageId: "123" }, session: "unconfirmed" });
-      expect(calls).toEqual(["browser_open_tab", "browser_action", "browser_close_tab"]);
-    } finally {
-      globalThis.fetch = original;
-    }
-  }),
-);
-
-it.effect("waits for a response after its trigger and reports a busy profile", () =>
-  Effect.promise(async () => {
-    const original = globalThis.fetch;
-    const browser = managedBrowserSession(policy);
-    const session = linkedSession(browser);
-    const calls: unknown[] = [];
-    let polls = 0;
-    let busy = false;
-    globalThis.fetch = mcpHost((params) => {
-      const { action, keepWarm } = params.arguments;
-      calls.push(action ?? keepWarm ?? "open");
-      if (busy) return { content: [], isError: true, structuredContent: { busy } };
-      if (action === "response-read") polls++;
-      const reply = polls > 1 ? { status: 200, json: { id: "1", other: true } } : { pending: true };
-      return tabReply({
-        session: "pending",
-        value: action === "response-start" ? "wait" : action === "response-read" ? reply : true,
-      });
-    });
-    const load = () =>
-      browser.withPage(session, policy.url, (page) =>
-        page.waitForResponse({ path: "/items" }, object({ id: string() }), () =>
-          page.click("#load"),
-        ),
-      );
-    try {
-      expect(await load()).toEqual({ status: 200, json: { id: "1" } });
-      expect(calls).toEqual([
-        "open",
-        "response-start",
-        "click",
-        "response-read",
-        "response-read",
-        true,
-      ]);
-      calls.length = 0;
-      await expect(
-        browser.withPage(session, policy.url, () => Promise.reject(new Error("handler"))),
-      ).rejects.toThrow("handler");
-      expect(calls).toEqual(["open", "reload"]);
-      busy = true;
-      await expect(load()).rejects.toMatchObject({
-        busy: true,
-        message: expect.stringContaining("still in use"),
-      });
-    } finally {
-      globalThis.fetch = original;
-    }
-  }),
-);
-
 it.effect("binds the viewer to the host session and discards app-supplied routing headers", () =>
   Effect.gen(function* () {
     const original = globalThis.fetch;
@@ -450,66 +212,64 @@ it.effect("binds the viewer to the host session and discards app-supplied routin
   }),
 );
 
-it.effect("keeps wheel bursts ahead of clicks and keys on both viewer transports", () =>
-  Effect.promise(async () => {
-    const scroll = { type: "scroll", x: 90, y: 70, deltaX: 0, deltaY: 8 } as const;
-    const click = { type: "click", x: 90, y: 70 } as const;
-    const key = { type: "key", key: "Enter" } as const;
-    for (const peer of [true, false]) {
-      let release!: () => void;
-      let finish!: () => void;
-      const gate = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      const done = new Promise<void>((resolve) => {
-        finish = resolve;
-      });
-      const delivered: unknown[] = [];
-      const receive = async (event: unknown) => {
-        delivered.push(event);
-        await gate;
-        if (event === key) finish();
-      };
-      let closed = false;
-      const channel = streamControls(
-        () => !closed,
-        receive,
-        receive,
-        () => {
-          closed = true;
-          finish();
-        },
-      );
-      const send = viewerInputs(
-        (event) => {
-          if (peer) channel(event);
-          return peer;
-        },
-        async (events) => {
-          for (const event of events) await receive(event);
-        },
-      );
-      for (let i = 0; i < 160; i++) send(scroll);
-      send({ ...scroll, x: 130 });
-      send(click);
-      send({ ...scroll, deltaY: -24 });
-      send(key);
-      expect(delivered).toHaveLength(peer ? 3 : 1);
-      release();
-      await done;
-      const immediate = peer ? 3 : 1;
-      expect(delivered).toEqual([
-        ...Array.from({ length: immediate }, () => scroll),
-        { ...scroll, deltaY: (160 - immediate) * 8 },
-        { ...scroll, x: 130 },
-        click,
-        { ...scroll, deltaY: -24 },
-        key,
-      ]);
-      expect(closed).toBe(false);
-    }
-  }),
-);
+it("keeps wheel bursts ahead of clicks and keys on both viewer transports", async () => {
+  const scroll = { type: "scroll", x: 90, y: 70, deltaX: 0, deltaY: 8 } as const;
+  const click = { type: "click", x: 90, y: 70 } as const;
+  const key = { type: "key", key: "Enter" } as const;
+  for (const peer of [true, false]) {
+    let release!: () => void;
+    let finish!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const done = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const delivered: unknown[] = [];
+    const receive = async (event: unknown) => {
+      delivered.push(event);
+      await gate;
+      if (event === key) finish();
+    };
+    let closed = false;
+    const channel = streamControls(
+      () => !closed,
+      receive,
+      receive,
+      () => {
+        closed = true;
+        finish();
+      },
+    );
+    const send = viewerInputs(
+      (event) => {
+        if (peer) channel(event);
+        return peer;
+      },
+      async (events) => {
+        for (const event of events) await receive(event);
+      },
+    );
+    for (let i = 0; i < 160; i++) send(scroll);
+    send({ ...scroll, x: 130 });
+    send(click);
+    send({ ...scroll, deltaY: -24 });
+    send(key);
+    expect(delivered).toHaveLength(peer ? 3 : 1);
+    release();
+    await done;
+    const immediate = peer ? 3 : 1;
+    expect(delivered).toEqual([
+      ...Array.from({ length: immediate }, () => scroll),
+      { ...scroll, deltaY: (160 - immediate) * 8 },
+      { ...scroll, x: 130 },
+      click,
+      { ...scroll, deltaY: -24 },
+      key,
+    ]);
+    expect(closed).toBe(false);
+  }
+});
 
 it("sends the whole mouse path without one request per movement", async () => {
   const move = (x: number) => ({ type: "move", x, y: 5.25 }) as const;
@@ -569,375 +329,10 @@ it("connects over IPv6 and never to a private address", async () => {
   }
 });
 
-it("packs saved site files", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "browser-format-"));
-  const id = digest("account") + "." + digest("site");
-  const data = randomBytes(300_000);
-  const file = { path: "IndexedDB/https_site_0.indexeddb.leveldb/000003.log", data };
-  const state = { cookies: [], origins: [], browserMajor: 146, nativeFiles: [file] };
-  try {
-    const store = snapshots(dir, randomBytes(32).toString("hex"));
-    await store.save(id, state);
-    expect((await readFile(join(dir, id))).length).toBeLessThan(data.length * 1.05);
-    expect(await store.load(id)).toEqual(state);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
-it("reports the size of site storage it cannot save, without naming the site", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "browser-limit-"));
-  const database = join(dir, "IndexedDB", "https_private.example_0.indexeddb.leveldb");
-  try {
-    await mkdir(database, { recursive: true });
-    await writeFile(join(database, "000003.log"), "");
-    await truncate(join(database, "000003.log"), 257 * 1024 * 1024);
-    await expect(captureFiles(dir)).rejects.toThrow(
-      /^Browser storage limit exceeded: 257 MiB of 256 MiB in 1 of 4096 files$/u,
-    );
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
-it.effect("erases every policy of one account and fences late saves across store restarts", () =>
-  Effect.promise(async () => {
-    const dir = await mkdtemp(join(tmpdir(), "browser-erase-"));
-    const key = randomBytes(32).toString("hex");
-    const account = digest("acc_first");
-    const first = account + "." + digest("site");
-    const second = account + "." + digest("new-policy");
-    const sibling = digest("acc_second") + "." + digest("other");
-    const state = { cookies: [], origins: [], nativeFiles: [] };
-    const store = snapshots(dir, key);
-    try {
-      await store.save(first, state);
-      await store.save(second, state);
-      await store.save(sibling, state);
-      const late = store.save(first, state);
-      const cleanup = snapshots(dir, key).erase(account);
-      await Promise.all([late.catch(() => undefined), cleanup]);
-      await expect(store.save(second, state)).rejects.toThrow("Deleted");
-      const fresh = snapshots(dir, key);
-      await expect(fresh.load(first)).rejects.toThrow("Deleted");
-      expect(await fresh.load(sibling)).toEqual(state);
-      expect((await readdir(dir)).filter((file) => !file.startsWith(".")).sort()).toEqual([
-        sibling,
-        sibling + ".session",
-      ]);
-      await fresh.erase();
-      await expect(store.save(sibling, state)).rejects.toThrow("Deleted");
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
-  }),
-);
-
-const memoryBucket = () => {
-  const objects = new Map<
-    string,
-    { bytes: ArrayBuffer; etag: string; customMetadata: Record<string, string> }
-  >();
-  let writes = 0;
-  const bucket: SnapshotBucket = {
-    head: async (key) => objects.get(key) ?? null,
-    get: async (key) => {
-      const found = objects.get(key);
-      const body = found && new Response(found.bytes).body;
-      return found && body ? { ...found, body } : null;
-    },
-    put: async (key, body, options) => {
-      const bytes = await new Response(body).arrayBuffer();
-      const current = objects.get(key)?.etag;
-      const only = options?.onlyIf;
-      if (only && ("etagMatches" in only ? only.etagMatches !== current : current)) return null;
-      const etag = "v" + ++writes;
-      const { customMetadata = {} } = options ?? {};
-      objects.set(key, { bytes, etag, customMetadata });
-      return { etag };
-    },
-    delete: async (keys) => {
-      for (const key of [keys].flat()) objects.delete(key);
-    },
-    list: async ({ prefix, limit }) => ({
-      objects: [...objects.keys()]
-        .filter((key) => key.startsWith(prefix))
-        .slice(0, limit)
-        .map((key) => ({ key })),
-    }),
-  };
-  return { objects, bucket };
-};
-
-const hostedStore = (bucket: SnapshotBucket, request: Request) => {
-  const target = snapshotTarget(new URL(request.url).pathname.split("/").pop() ?? "");
-  return target
-    ? snapshotRequest(bucket, request, "org", target)
-    : Promise.resolve(new Response(null, { status: 403 }));
-};
-
-it("saves a large hosted profile in parts and never exposes a half-finished upload", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "browser-parts-"));
-  const master = randomBytes(32).toString("hex");
-  const account = digest("acc_first");
-  const id = account + "." + digest("site");
-  const { objects, bucket } = memoryBucket();
-  let offline = (_name: string) => false;
-  const container = (name: string) =>
-    snapshots(join(dir, name), master, {
-      url: "https://storage.invalid/state/org",
-      secret: "secret",
-      send: async (request) => {
-        if (request.method === "PUT" && offline(request.url)) throw new Error("Offline");
-        return hostedStore(bucket, request);
-      },
-    });
-  const profile = (data: Buffer) => ({
-    cookies: [],
-    origins: [],
-    nativeFiles: [{ path: "IndexedDB/chats", data }],
-  });
-  const parts = () => [...objects.keys()].filter((key) => key.includes(".part."));
-  const same = (left: Buffer | undefined, right: Buffer) => left?.equals(right) === true;
-  const file = async (name: string) => (await container(name).load(id))?.nativeFiles[0]?.data;
-  const first = randomBytes(70 * 1024 * 1024);
-  const second = randomBytes(first.length);
-  try {
-    const active = container("active");
-    await active.save(id, profile(first));
-    expect(parts()).toHaveLength(2);
-    expect(same(await file("reader"), first)).toBe(true);
-    const stale = container("stale");
-    await stale.load(id);
-
-    await active.load(id);
-    offline = (url) => url.endsWith(".2");
-    await expect(active.save(id, profile(second))).rejects.toThrow("Offline");
-    offline = () => false;
-    expect(same(await file("during"), first)).toBe(true);
-    expect(same(await file("active"), second)).toBe(true);
-    expect(parts()).toHaveLength(2);
-
-    await expect(stale.save(id, profile(first))).rejects.toThrow("changed");
-    expect(same(await file("after-conflict"), second)).toBe(true);
-
-    const kept = parts().find((key) => objects.get(key)?.bytes.byteLength !== 64 * 1024 * 1024)!;
-    const tail = objects.get(kept)!;
-    for (const key of parts().filter((key) => key.endsWith(".2"))) objects.delete(key);
-    await expect(file("missing-part")).rejects.toThrow();
-    objects.set(kept, tail);
-
-    const last = container("last");
-    await last.load(id);
-    await last.save(id, profile(Buffer.from("small")));
-    expect([...objects.keys()].sort()).toEqual(["org/" + id, "org/" + id + ".session"]);
-    await last.load(id);
-    await last.save(id, profile(first));
-    await eraseSnapshots(bucket, "org", account);
-    expect([...objects.keys()].filter((key) => key.startsWith("org/"))).toEqual([]);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
-it.effect("restores the browser cache from hosted storage after the container disk is wiped", () =>
-  Effect.promise(async () => {
-    const dir = await mkdtemp(join(tmpdir(), "browser-cache-"));
-    const master = randomBytes(32).toString("hex");
-    const account = digest("acc_first");
-    const id = account + "." + digest("site");
-    const { objects, bucket } = memoryBucket();
-    let available = true;
-    const container = (name: string) =>
-      snapshots(join(dir, name), master, {
-        url: "https://storage.invalid/state/org",
-        secret: "secret",
-        send: async (request) => {
-          const cache = request.url.endsWith(".cache");
-          if (cache && !available) throw new Error("Offline");
-          return hostedStore(bucket, request);
-        },
-      });
-    const files = [
-      { path: "Cache/Cache_Data/index", data: Buffer.from([0, 255, 128]) },
-      { path: "Code Cache/js/empty", data: Buffer.alloc(0) },
-      { path: "Code Cache/js/script", data: Buffer.from("compiled".repeat(1000)) },
-    ];
-    const state = { cookies: [], origins: [], nativeFiles: [] };
-    try {
-      const first = container("first");
-      expect(await first.loadCache(id)).toEqual([]);
-      await first.save(id, state);
-      await first.saveCache(id, files.slice(0, 1));
-      await first.saveCache(id, files);
-      await first.settled();
-      expect([...objects.keys()].sort()).toEqual([
-        "org/" + id,
-        "org/" + id + ".cache",
-        "org/" + id + ".session",
-      ]);
-      const stored = Buffer.from(objects.get("org/" + id + ".cache")?.bytes ?? new ArrayBuffer(0));
-      expect(stored.includes("compiled")).toBe(false);
-      expect(stored.length).toBeLessThan(1000);
-
-      const second = container("second");
-      expect(await second.load(id)).toEqual(state);
-      expect(await second.loadCache(id)).toEqual(files);
-      available = false;
-      expect(await container("offline").loadCache(id)).toEqual([]);
-      await second.saveCache(id, files);
-      await second.save(id, state);
-      await second.settled();
-      expect(await second.loadCache(id)).toEqual(files);
-      available = true;
-
-      const swapped = account + "." + digest("other");
-      objects.set("org/" + swapped + ".cache", objects.get("org/" + id + ".cache")!);
-      expect(await container("swapped").loadCache(swapped)).toEqual([]);
-
-      await eraseSnapshots(bucket, "org", account);
-      await second.saveCache(id, files);
-      await second.settled();
-      expect([...objects.keys()].filter((key) => key.startsWith("org/"))).toEqual([]);
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
-  }),
-);
-
-it.effect("fences a hosted upload that finishes after the deletion sweep", () =>
-  Effect.promise(async () => {
-    const account = digest("acc_first");
-    const policyId = digest("policyId");
-    const sibling = "org/" + digest("sibling") + "." + digest("site");
-    const other = "org_two/" + account + "." + policyId;
-    const objects = new Set(["org/" + account + "." + digest("other-site"), sibling, other]);
-    const bucket: SnapshotBucket = {
-      head: async (key) => (objects.has(key) ? {} : null),
-      get: async () => null,
-      put: async (key, body) => {
-        if (typeof body !== "string") await eraseSnapshots(bucket, "org", account);
-        objects.add(key);
-        return { etag: "v1" };
-      },
-      delete: async (keys) => {
-        for (const key of [keys].flat()) objects.delete(key);
-      },
-      list: async ({ prefix, limit }) => ({
-        objects: [...objects]
-          .filter((key) => key.startsWith(prefix))
-          .slice(0, limit)
-          .map((key) => ({ key })),
-      }),
-    };
-    const upload = () =>
-      snapshotRequest(
-        bucket,
-        new Request("https://storage.invalid/", {
-          method: "PUT",
-          body: new Uint8Array(28),
-          headers: { "content-length": "28", "x-snapshot-version": "absent" },
-        }),
-        "org",
-        { scope: account, policy: policyId, sibling: undefined, part: undefined },
-      );
-    expect((await upload()).status).toBe(410);
-    expect((await upload()).status).toBe(410);
-    expect([...objects].filter((key) => key.startsWith("org/"))).toEqual([sibling]);
-    await eraseSnapshots(bucket, "org");
-    expect(objects.has(sibling)).toBe(false);
-    expect(objects.has(other)).toBe(true);
-    expect(
-      (
-        await snapshotRequest(bucket, new Request("https://storage.invalid/"), "org", {
-          scope: digest("fresh"),
-          policy: undefined,
-          sibling: undefined,
-          part: undefined,
-        })
-      ).status,
-    ).toBe(410);
-  }),
-);
-
 vi.mock("node:dns/promises", async (load) => {
   const dns = await load<typeof import("node:dns/promises")>();
   return { ...dns, lookup: vi.fn(dns.lookup) };
 });
-vi.mock("cloudflare:workers", () => ({ WorkerEntrypoint: class {} }));
-vi.mock("cloudflare:sockets", () => ({ connect: () => undefined }));
-
-it.effect("waits for a new container once and again only after it restarts", () =>
-  Effect.promise(async () => {
-    const { OrganizationBrowser } = await import("../../apps/hosted/cloud/browser/worker.ts");
-    const stored = new Map<string, unknown>();
-    const seen: string[] = [];
-    let booting = 0;
-    const container = {
-      running: false,
-      images: { browse: "image" },
-      start() {
-        container.running = true;
-        booting = 2;
-        seen.push("start");
-      },
-      interceptOutboundHttps: async () => undefined,
-      setInactivityTimeout: async () => undefined,
-      destroy: async () => undefined,
-      getTcpPort: () => ({
-        fetch: async (input: Request | string) => {
-          const path = new URL(typeof input === "string" ? input : input.url).pathname;
-          seen.push(path);
-          if (path !== "/ready") return new Response("done");
-          if (booting-- > 0) throw new Error("Not listening");
-          return new Response(null, { status: 204 });
-        },
-      }),
-    };
-    const target = { fetch: async () => new Response() };
-    const browser = new OrganizationBrowser(
-      {
-        container,
-        exports: { BrowserEgress: () => target },
-        storage: {
-          get: async (key) => stored.get(key),
-          put: async (key, value) => void stored.set(key, value),
-          delete: async (key) => stored.delete(key),
-          list: async () => new Map(),
-        },
-        blockConcurrencyWhile: (run) => run(),
-      },
-      {
-        EXECUTOR_BROWSER_SECRET: "s".repeat(32),
-        BROWSER_SNAPSHOT_KEY: "a".repeat(64),
-        BROWSER_ORIGIN: "https://browser.example.com",
-        BROWSERS: { getByName: () => target },
-        SNAPSHOTS: memoryBucket().bucket,
-      },
-    );
-    const call = async () => {
-      seen.length = 0;
-      const response = await browser.fetch(
-        new Request("https://browser.example.com/mcp", {
-          method: "POST",
-          body: "{}",
-          headers: {
-            "x-executor-organization": "org",
-            "x-executor-app-id": "app_test",
-            "x-executor-browser-site": "https://example.org/",
-          },
-        }),
-      );
-      expect(await response.text()).toBe("done");
-      return [...seen];
-    };
-    const cold = ["start", "/ready", "/ready", "/ready", "/mcp"];
-    expect(await call()).toEqual(cold);
-    expect(await call()).toEqual(["/mcp"]);
-    container.running = false;
-    expect(await call()).toEqual(cold);
-  }),
-);
 
 it.effect("reassembles split viewer packets and bounds allocations", () =>
   Effect.sync(() => {
@@ -1045,55 +440,49 @@ const watchStream = (pictures: () => Buffer, rtc = false) => {
   };
 };
 
-it.effect("saves the session of a page that never lets go", () =>
-  Effect.promise(async () => {
-    const release = vi.fn(async () => "saved" as const);
-    const profiles = liveProfiles(
-      { release } as unknown as Parameters<typeof liveProfiles>[0],
-      {} as Parameters<typeof liveProfiles>[1],
-      {} as Parameters<typeof liveProfiles>[2],
-    );
-    const controller = { close: () => new Promise<void>(() => undefined) };
-    const tab = { kind: "viewer", controller } as unknown as ViewerTab;
-    expect(await profiles.finish("profile", tab)).toBe("saved");
-    expect(release.mock.calls).toEqual([["profile", true]]);
-  }),
-);
+it("saves the session of a page that never lets go", async () => {
+  const release = vi.fn(async () => "saved" as const);
+  const profiles = liveProfiles(
+    { release } as unknown as Parameters<typeof liveProfiles>[0],
+    {} as Parameters<typeof liveProfiles>[1],
+    {} as Parameters<typeof liveProfiles>[2],
+  );
+  const controller = { close: () => new Promise<void>(() => undefined) };
+  const tab = { kind: "viewer", controller } as unknown as ViewerTab;
+  expect(await profiles.finish("profile", tab)).toBe("saved");
+  expect(release.mock.calls).toEqual([["profile", true]]);
+});
 
-it.effect("sends no pictures while the viewer is behind and catches up on its answer", () =>
-  Effect.promise(async () => {
-    const clock = vi.spyOn(performance, "now").mockReturnValue(200);
-    let version = 0;
-    const viewer = watchStream(() => Buffer.from("version " + ++version));
-    try {
-      const { probe, streamId } = await viewer.message("probe");
-      expect(await viewer.still(1)).toBe("version 1");
-      clock.mockReturnValue(2500);
-      await viewer.message("probe", 4);
-      await viewer.stream.signal({ streamId, probe: 99 });
-      expect(viewer.stills()).toBe(1);
-      await viewer.stream.signal({ streamId, probe });
-      expect(await viewer.still(2)).toBe("version 2");
-    } finally {
-      viewer.stream.close();
-      clock.mockRestore();
-    }
-  }),
-);
+it("sends no pictures while the viewer is behind and catches up on its answer", async () => {
+  const clock = vi.spyOn(performance, "now").mockReturnValue(200);
+  let version = 0;
+  const viewer = watchStream(() => Buffer.from("version " + ++version));
+  try {
+    const { probe, streamId } = await viewer.message("probe");
+    expect(await viewer.still(1)).toBe("version 1");
+    clock.mockReturnValue(2500);
+    await viewer.message("probe", 4);
+    await viewer.stream.signal({ streamId, probe: 99 });
+    expect(viewer.stills()).toBe(1);
+    await viewer.stream.signal({ streamId, probe });
+    expect(await viewer.still(2)).toBe("version 2");
+  } finally {
+    viewer.stream.close();
+    clock.mockRestore();
+  }
+});
 
-it.effect("offers WebRTC to a viewer whose stream is already full", () =>
-  Effect.promise(async () => {
-    const picture = randomBytes(1024 * 1024);
-    const viewer = watchStream(() => picture, true);
-    try {
-      await viewer.still(1);
-      expect(viewer.response.writableNeedDrain).toBe(true);
-      expect((await viewer.message("offer")).offer).toContain("a=candidate:");
-    } finally {
-      viewer.stream.close();
-    }
-  }),
-);
+it("offers WebRTC to a viewer whose stream is already full", async () => {
+  const picture = randomBytes(1024 * 1024);
+  const viewer = watchStream(() => picture, true);
+  try {
+    await viewer.still(1);
+    expect(viewer.response.writableNeedDrain).toBe(true);
+    expect((await viewer.message("offer")).offer).toContain("a=candidate:");
+  } finally {
+    viewer.stream.close();
+  }
+});
 
 it.effect("keeps a 4K viewport and bounds larger displays without stretching", () =>
   Effect.sync(() => {
