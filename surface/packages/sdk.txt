@@ -8954,6 +8954,11 @@
 @executor-js/sdk  namedOrganizationsSetting  value: "EXECUTOR_APPS_PLATFORM_ORGANIZATIONS"
 @executor-js/sdk  namedOwners  const
 @executor-js/sdk  namedOwners  signature: (named: NamedOrganizations) => ReadonlyArray<string> | undefined
+@executor-js/sdk  newBrowserProfile  const
+@executor-js/sdk  newBrowserProfile  signature: () => {1}
+@executor-js/sdk  newBrowserProfile{1}.fields: Redacted<{1}>
+@executor-js/sdk  newBrowserProfile{1}.fields{1}.token: string
+@executor-js/sdk  newBrowserProfile{1}.method: string
 @executor-js/sdk  newFormatDeployEndsOpenCalls  const
 @executor-js/sdk  newFormatDeployEndsOpenCalls  value: "For an app built with apps 2 or later, a deploy ends the app's calls still open 5 seconds after it starts. On Executor Cloud a plain HTTP client then sees such a response's body end early with no error, so a long stream should send its own end marker."
 @executor-js/sdk  newFormatDeployFacts  const

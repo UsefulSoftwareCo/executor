@@ -274,6 +274,7 @@ http cloud POST /api/organizations/:organization/app-packages/publisher/domain  
 http cloud POST /api/organizations/:organization/app-publications/unpublish  publishing.publish
 http cloud POST /api/organizations/:organization/app-sign-ins  apps.app-ui
 http cloud POST /api/organizations/:organization/apps  apps.create-app
+http cloud POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/browser-profiles  accounts.connect-from-link
 http cloud POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  accounts.connect-account
 http cloud POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/connections  accounts.connect-account
 http cloud POST /api/organizations/:organization/apps/:app/activate  apps.deploy
@@ -508,6 +509,7 @@ http local POST /_executor/api/query  apps.app-ui
 http local POST /_executor/api/subscribe  apps.app-ui
 http local POST /_executor/api/telemetry/logs  not a feature, telemetry: Browser telemetry an app's page sends.
 http local POST /_executor/api/telemetry/traces  not a feature, telemetry: Browser telemetry an app's page sends.
+http local POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  accounts.connect-from-link
 http local POST /account-connect/api/apps/:app/accounts/app/:requirement/connections  accounts.connect-from-link
 http local POST /account-connect/api/apps/:app/accounts/user/:requirement/connections  accounts.connect-from-link
 http local POST /account-connect/api/cancel  accounts.connect-from-link
@@ -743,6 +745,7 @@ http self-host POST /api/organizations/:organization/app-packages/publisher/doma
 http self-host POST /api/organizations/:organization/app-publications/unpublish  publishing.publish
 http self-host POST /api/organizations/:organization/app-sign-ins  apps.app-ui
 http self-host POST /api/organizations/:organization/apps  apps.create-app
+http self-host POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/browser-profiles  accounts.connect-from-link
 http self-host POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  accounts.connect-account
 http self-host POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/connections  accounts.connect-account
 http self-host POST /api/organizations/:organization/apps/:app/activate  apps.deploy

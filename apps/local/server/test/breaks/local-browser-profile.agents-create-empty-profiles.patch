@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/account-connections.ts b/apps/local/server/src/implementation/account-connections.ts
+--- a/apps/local/server/src/implementation/account-connections.ts
++++ b/apps/local/server/src/implementation/account-connections.ts
+@@ -138,7 +138,7 @@ export const accountConnectHandlers = (
+             Effect.gen(function* () {
+               const target = { ...params, scope: "app" as const };
+               const { definition } = yield* requireScopedRequirement(executor, target);
+-              if (!browserSite(definition))
++              if (definition.name === "")
+                 return yield* new RequirementMismatch({ ...target, reason: "browser" });
+               const { connection } = yield* requested({ target });
+               return yield* executor.accountConnections.submit({

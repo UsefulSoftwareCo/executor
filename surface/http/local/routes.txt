@@ -1,5 +1,5 @@
-# Every HTTP route the local server serves to requests for its product host: 271 routes,
-# 218 of them typed endpoints described in the API group file of the same name.
+# Every HTTP route the local server serves to requests for its product host: 272 routes,
+# 219 of them typed endpoints described in the API group file of the same name.
 # Recorded from the router table of a real in-process boot on a fresh data directory, by `bun run surface`.
 # Who gets in: each route got one request with no credentials, cookies or Origin header (`anonymous`),
 # and each GET, HEAD or any-method route also got one request as each of these callers: API key, dashboard session.
@@ -809,6 +809,9 @@ PATCH /v1/apps/:app/webhook-sources/:account  router middleware layers 1
 PATCH /v1/oauth-clients/:client  anonymous: rejected 401
 PATCH /v1/oauth-clients/:client  endpoint oauthClients.update
 PATCH /v1/oauth-clients/:client  router middleware layers 1
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  anonymous: admitted 400 RequestInvalid
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  endpoint accountConnect.appBrowserProfile
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  router middleware layers 1
 POST /account-connect/api/apps/:app/accounts/app/:requirement/connections  anonymous: admitted 400 RequestInvalid
 POST /account-connect/api/apps/:app/accounts/app/:requirement/connections  endpoint accountConnect.appConnect
 POST /account-connect/api/apps/:app/accounts/app/:requirement/connections  router middleware layers 1

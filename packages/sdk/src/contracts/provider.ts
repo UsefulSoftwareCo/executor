@@ -1,7 +1,7 @@
 import { parseUrl } from "@executor-js/utils/url";
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
 /** Provider definitions are authored in apps, not registered through SDK CRUD. */
-import { Schema } from "effect";
+import { Redacted, Schema } from "effect";
 import { ProviderId } from "./shared.ts";
 import {
   BrowserPolicy,
@@ -50,6 +50,16 @@ export const browserSite = (definition: ProviderDefinition) => {
     return undefined;
   return definition.browser && siteDeclaration(definition.browser);
 };
+
+/** The credential of a new browser profile. It is random and signs in to nothing. */
+export const newBrowserProfile = () => ({
+  method: "token",
+  fields: Redacted.make({
+    token: Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join(""),
+  }),
+});
 
 /** A provider reference with its definition, as exposed in app requirements. */
 export const Provider = Schema.Struct({

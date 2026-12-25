@@ -3,6 +3,8 @@ import { policyPins } from "@executor-js/mcp-auth";
 import { CurrentPolicy } from "../contracts/authorization.ts";
 import {
   accountNeeds,
+  browserSite,
+  newBrowserProfile,
   AccountNotFound,
   StorageError,
   StorageHost,
@@ -28,7 +30,7 @@ import { HostedExecutor } from "../contracts/executor.ts";
 import { OrganizationForbidden } from "../contracts/organization.ts";
 import { ScheduleWakeup } from "../contracts/schedules.ts";
 import { appManagerOwner, currentOwner, usableApp } from "./access.ts";
-import { connectAccount, connectionUrl } from "./accounts.ts";
+import { connectAccount, connectionUrl, submitConnection } from "./accounts.ts";
 import { accountOAuthRedirectUri } from "./account-oauth-redirect.ts";
 import { addLink, callerLinkedAccounts, lockedChange, removeLink } from "./app-accounts.ts";
 import {
@@ -476,6 +478,33 @@ export const hostedAppAccountHandlers = HttpApiBuilder.group(HostedApi, "appAcco
         }),
       )
       .handle("appConnect", ({ params, payload }) => connect(services, "app", params, payload))
+      .handle("appBrowserProfile", ({ params, payload }) =>
+        Effect.gen(function* () {
+          const target = {
+            app: params.app,
+            requirement: params.requirement,
+            scope: "app" as const,
+          };
+          const owner = yield* appManagerOwner(params.app);
+          const executor = yield* Effect.flatten(HostedExecutor);
+          const app = yield* executor.apps.get({ owner, app: params.app });
+          const accounts = app.requirements.accounts;
+          const required = Object.hasOwn(accounts, params.requirement)
+            ? accounts[params.requirement]
+            : undefined;
+          if (!required || !browserSite(required.definition))
+            return yield* new RequirementMismatch({
+              ...target,
+              reason: required ? "browser" : "requirement",
+            });
+          const connection = yield* connectAccount(owner, target);
+          return yield* submitConnection(owner, {
+            connection: connection.id,
+            ...payload,
+            ...newBrowserProfile(),
+          }).pipe(Effect.provideService(BearerAuthentication, services.api));
+        }),
+      )
       .handle("userList", ({ params }) =>
         Effect.gen(function* () {
           const owner = yield* currentOwner;

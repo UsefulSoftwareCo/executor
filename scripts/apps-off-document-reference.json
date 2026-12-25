@@ -13,7 +13,8 @@
         "PublicationIssueEncoded": "the existing publication readiness issue, now including the skill file, path or metadata budget to repair",
         "FullListingNameRequiredEncoded": "the 400 FullListingNameRequired is gone with wire revision 0: every supported client states full package names, so unpublish no longer refuses a short name",
         "BuildMemoryExceededEncoded": "its description says a build is retried with less memory and what to change; the answer's shape is the same",
-        "AppAccessDeniedEncoded": "the existing 403 AppAccessDenied answer, now including the reason that only owners and admins publish a package version"
+        "AppAccessDeniedEncoded": "the existing 403 AppAccessDenied answer, now including the reason that only owners and admins publish a package version",
+        "RequirementMismatchEncoded": "RequirementMismatch also says when a requirement does not use a browser profile."
       },
       "operations": [
         "delete /dashboard/api/apps/{app}/accounts/app/{requirement}/{account}",
@@ -68,7 +69,8 @@
         "get /v1/apps/{app}/deployment",
         "get /v1/accounts/{account}/provider",
         "get /v1/providers",
-        "get /v1/apps/{app}/webhook-sources"
+        "get /v1/apps/{app}/webhook-sources",
+        "post /account-connect/api/apps/{app}/accounts/app/{requirement}/browser-profiles"
       ],
       "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base Schedule names, copy IDs and run IDs now exclude NUL. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so.",
       "fields": [
@@ -92,7 +94,10 @@
         },
         {
           "name": "listing on a ready publication (PublicationListing)",
-          "in": ["get /api/apps/{app}/workspace", "get /api/apps/{app}/workspace/display"],
+          "in": [
+            "get /api/apps/{app}/workspace",
+            "get /api/apps/{app}/workspace/display"
+          ],
           "why": "an optional field of a ready app's publication readiness that says what its Explore listing will show (format, title, version, icon, README, screenshots, page and preview), read from the saved files for today's and new-format apps alike; it is present whether the new format is on or off, and a client that predates it ignores it"
         },
         {
@@ -120,12 +125,15 @@
         },
         {
           "name": "providerName on WebhookSourceSummary",
-          "in": ["get /v1/apps/{app}/webhook-sources"],
+          "in": [
+            "get /v1/apps/{app}/webhook-sources"
+          ],
           "why": "Each webhook configuration shows the provider alongside the account label so people can distinguish accounts. The same provider name is available with new-format apps enabled or disabled."
         }
       ],
       "deleteWhileOff": "the 409 NewFormatAppsOff answer to deleting an app deployed while new-format apps were on: only an installation that had the setting on can reach it, so today's product never sees it; with them off, local and self-host keep such an app (refusingNewFormat's held check, packages/sdk/src/contracts/apps-platform.ts) and refuse its removal until they are on again. Cloud's off executor has no such check, so its document lists no such answer",
-      "accountRoutes": "the account routes listed above no longer name NewFormatAppAccounts among their errors: a new-format app is served through the app host instead of refused, which narrows these operations toward the base; local's NewFormatAppAccountsEncoded schema is gone with it, since no local operation in the document names it now"
+      "accountRoutes": "the account routes listed above no longer name NewFormatAppAccounts among their errors: a new-format app is served through the app host instead of refused, which narrows these operations toward the base; local's NewFormatAppAccountsEncoded schema is gone with it, since no local operation in the document names it now",
+      "browserProfiles": "the browser-profiles operation creates and links an empty browser profile for an app the caller can edit, so an agent can look at a public site before anyone signs in"
     },
     "self-host": {
       "schemas": {
@@ -144,7 +152,8 @@
         "FullListingNameRequiredEncoded": "the 400 FullListingNameRequired is gone with wire revision 0: every supported client states full package names, so unpublish no longer refuses a short name",
         "AppSignInRefusedEncoded": "the 403 AppSignInRefused a native client's app sign-in answers when its request has ended, its token cannot sign in to the app page, or the sign-in cannot finish",
         "BuildMemoryExceededEncoded": "its description says a build is retried with less memory and what to change; the answer's shape is the same",
-        "AppAccessDeniedEncoded": "the existing 403 AppAccessDenied answer, now including the reason that only owners and admins publish a package version"
+        "AppAccessDeniedEncoded": "the existing 403 AppAccessDenied answer, now including the reason that only owners and admins publish a package version",
+        "RequirementMismatchEncoded": "RequirementMismatch also says when a requirement does not use a browser profile."
       },
       "operations": [
         "get /api/context/identity",
@@ -219,7 +228,8 @@
         "post /api/organizations/{organization}/apps/{app}/data/query",
         "post /api/organizations/{organization}/apps/{app}/data/mutate",
         "post /api/organizations/{organization}/apps/{app}/data/subscribe",
-        "get /api/organizations/{organization}/apps/{app}/webhook-sources"
+        "get /api/organizations/{organization}/apps/{app}/webhook-sources",
+        "post /api/organizations/{organization}/apps/{app}/accounts/app/{requirement}/browser-profiles"
       ],
       "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so.",
       "fields": [
@@ -276,19 +286,24 @@
         },
         {
           "name": "providerName on WebhookSourceSummary",
-          "in": ["get /api/organizations/{organization}/apps/{app}/webhook-sources"],
+          "in": [
+            "get /api/organizations/{organization}/apps/{app}/webhook-sources"
+          ],
           "why": "Each webhook configuration shows the provider alongside the account label so people can distinguish accounts. The same provider name is available with new-format apps enabled or disabled."
         },
         {
           "name": "searchedTo on ToolCallPage",
-          "in": ["get /api/organizations/{organization}/tool-calls"],
+          "in": [
+            "get /api/organizations/{organization}/tool-calls"
+          ],
           "why": "an optional time on a page of tool calls whose read stopped before the end of its range, and the sentence that explains it: a long search now answers with what it found and how far back it looked instead of failing. It is present whether the new format is on or off, and a client that predates it follows next as before"
         }
       ],
       "deleteWhileOff": "the 409 NewFormatAppsOff answer to deleting an app deployed while new-format apps were on: only an installation that had the setting on can reach it, so today's product never sees it; with them off, local and self-host keep such an app (refusingNewFormat's held check, packages/sdk/src/contracts/apps-platform.ts) and refuse its removal until they are on again. Cloud's off executor has no such check, so its document lists no such answer",
       "accountRoutes": "the account routes listed above no longer name NewFormatAppAccounts among their errors: a new-format app is served through the app host instead of refused, which narrows these operations toward the base; the schema stays for the MCP connection refusal",
       "mcpToolModes": "the MCP connection and connected agent operations name the optional toolMode field on a connection, its input and update, and a connected agent: a connection's agents use it, else optimized. It is unrelated to the new format and present with it on or off",
-      "browserViewer": "post /api/organizations/{organization}/apps/{app}/browser/{action} is new: the dashboard's live view of the signed-in user's managed browser. It requires a browser session, refuses API keys and impersonated sessions, and answers an empty 404 where no managed browser is configured"
+      "browserViewer": "post /api/organizations/{organization}/apps/{app}/browser/{action} is new: the dashboard's live view of the signed-in user's managed browser. It requires a browser session, refuses API keys and impersonated sessions, and answers an empty 404 where no managed browser is configured",
+      "browserProfiles": "the browser-profiles operation creates and links an empty browser profile for an app the caller can edit, so an agent can look at a public site before anyone signs in"
     },
     "cloud": {
       "schemas": {
@@ -306,7 +321,8 @@
         "FullListingNameRequiredEncoded": "the 400 FullListingNameRequired is gone with wire revision 0: every supported client states full package names, so unpublish no longer refuses a short name",
         "AppSignInRefusedEncoded": "the 403 AppSignInRefused a native client's app sign-in answers when its request has ended, its token cannot sign in to the app page, or the sign-in cannot finish",
         "BuildMemoryExceededEncoded": "its description says a build is retried with less memory and what to change; the answer's shape is the same",
-        "AppAccessDeniedEncoded": "the existing 403 AppAccessDenied answer, now including the reason that only owners and admins publish a package version"
+        "AppAccessDeniedEncoded": "the existing 403 AppAccessDenied answer, now including the reason that only owners and admins publish a package version",
+        "RequirementMismatchEncoded": "RequirementMismatch also says when a requirement does not use a browser profile."
       },
       "operations": [
         "get /api/context/identity",
@@ -384,7 +400,8 @@
         "post /api/organizations/{organization}/apps/{app}/data/query",
         "post /api/organizations/{organization}/apps/{app}/data/mutate",
         "post /api/organizations/{organization}/apps/{app}/data/subscribe",
-        "get /api/organizations/{organization}/apps/{app}/webhook-sources"
+        "get /api/organizations/{organization}/apps/{app}/webhook-sources",
+        "post /api/organizations/{organization}/apps/{app}/accounts/app/{requirement}/browser-profiles"
       ],
       "operationsWhy": "Each operation names one of the schemas above in its responses or the optional hostDeployment field (part 1). Descriptions are unchanged. Deleting a missing or removed app now declares 404 AppNotFound, as reading that app already does. Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so.",
       "fields": [
@@ -441,18 +458,23 @@
         },
         {
           "name": "providerName on WebhookSourceSummary",
-          "in": ["get /api/organizations/{organization}/apps/{app}/webhook-sources"],
+          "in": [
+            "get /api/organizations/{organization}/apps/{app}/webhook-sources"
+          ],
           "why": "Each webhook configuration shows the provider alongside the account label so people can distinguish accounts. The same provider name is available with new-format apps enabled or disabled."
         },
         {
           "name": "searchedTo on ToolCallPage",
-          "in": ["get /api/organizations/{organization}/tool-calls"],
+          "in": [
+            "get /api/organizations/{organization}/tool-calls"
+          ],
           "why": "an optional time on a page of tool calls whose read stopped before the end of its range, and the sentence that explains it: a long search now answers with what it found and how far back it looked instead of failing. It is present whether the new format is on or off, and a client that predates it follows next as before"
         }
       ],
       "accountRoutes": "the account routes listed above no longer name NewFormatAppAccounts among their errors: a new-format app is served through the app host instead of refused, which narrows these operations toward the base; the schema stays for the MCP connection refusal",
       "mcpToolModes": "the MCP connection and connected agent operations name the optional toolMode field on a connection, its input and update, and a connected agent: a connection's agents use it, else optimized. It is unrelated to the new format and present with it on or off",
-      "browserViewer": "post /api/organizations/{organization}/apps/{app}/browser/{action} is new: the dashboard's live view of the signed-in user's managed browser. It requires a browser session, refuses API keys and impersonated sessions, and answers an empty 404 where no managed browser is configured"
+      "browserViewer": "post /api/organizations/{organization}/apps/{app}/browser/{action} is new: the dashboard's live view of the signed-in user's managed browser. It requires a browser session, refuses API keys and impersonated sessions, and answers an empty 404 where no managed browser is configured",
+      "browserProfiles": "the browser-profiles operation creates and links an empty browser profile for an app the caller can edit, so an agent can look at a public site before anyone signs in"
     }
   },
   "base": {
@@ -1214,6 +1236,7 @@
         "put /dashboard/api/apps/{app}/accounts/app/{requirement}/{account}": "867e2e942a5ffda8b5038ebbb04ff462e2f6ddc51fec5f3a7a41ed2d64cbd896",
         "delete /dashboard/api/apps/{app}/accounts/app/{requirement}/{account}": "dcf37eb272cf51b1b88c69f0b22464a08ea31e3a1c3956f3e6715d2131216014",
         "post /account-connect/api/apps/{app}/accounts/app/{requirement}/connections": "2b1591a785bf9398dc7f9775215ff4fbb3c1587d7fd2ed6c1644cd9f8196c357",
+        "post /account-connect/api/apps/{app}/accounts/app/{requirement}/browser-profiles": "09cf46a69d4b772da507a4c4ee2312097b266e926ab6699716f45dad68108415",
         "get /dashboard/api/apps/{app}/accounts/user": "832a3c5bc262c007c02b48b38a875ff6de86f9b12d354cc0abc78b838628114b",
         "get /dashboard/api/apps/{app}/accounts/user/{requirement}": "ea686f8517ba3c8c375d68a9e8a04e941670b1ec8bda07097f1b0a8bb488d063",
         "put /dashboard/api/apps/{app}/accounts/user/{requirement}/{account}": "63a6f5f1463410ad2343310ddd4400efab302bb9ddf6aa9ad24a7c321f3d08cd",
@@ -1294,7 +1317,7 @@
         "CredentialsErrorEncoded": "2f2f73aad077599d03494f3ae5cc978c659aa3bdf85168ab2fb086d571924d02",
         "OAuthRenewalFailedEncoded": "e9a68a5b87e5f696c1f43ae82325b9892e942fb0849f8c02dafa305da34811d3",
         "AppProviderFailedEncoded": "cb2ab4cb85907ce0be72ae2e94bfb3db183e07702a9ace74e35894d38900c5e4",
-        "RequirementMismatchEncoded": "fb7614761fbb97d9c71cbb8be411be687dc9daa403c9fd2d9b5ec37bb9db44f8",
+        "RequirementMismatchEncoded": "14b949062464577a9562c455a86e1e967c032f121baa646a291cd921d2dd5f37",
         "AccountConnectionTargetChangedEncoded": "7a2ec4b7b9780f7664cc0334b5ae1cdfd2a68e49b21e2bb0c706862ba2816eef",
         "AccountConnectionClosedEncoded": "ccbb72184b4362c3f7cd4fc8647b7459fa54b2844c6f239101927b8a223d88c6",
         "ProviderNotFoundEncoded": "9a805fea957978b2165c59fe0c4f398f61410974d678fc1ce9b7df007eeaac96",
@@ -1302,6 +1325,8 @@
         "ConnectionLinkRejectedEncoded": "f0eb5ad76428ba6c988ccd7b899fdc915ac25022278374cce21830efc5894412",
         "AppAccountLinksBlockedEncoded": "875cd96b221964da61eea76bca225699303c9c377bda2ecbe8dd9d473d40e7ad",
         "AccountCheckRefusedEncoded": "fe235d5cba61861079b65e28cb2b8ea8801a08c2eaba9fcc7a7a9724d10911e3",
+        "AuthMethodInvalidEncoded": "535063bb051458d9d35936cffcb4ac5f1192270630868edb0d0a981c196e25b2",
+        "AccountFieldsInvalidEncoded": "43712d84722136da98023e8d38a9e23ed5181d083682f6fddbf8d40c7c29adba",
         "AccountConnectionRefusedEncoded": "9fbe3fbcef917c91f3a93c96fe4aaa9581686542c1138b8c6237f6543d15c177",
         "OAuthCompletionFailedEncoded": "dc94194b3f159358d2b408c1c871b6b8ecf20bb148d4a74c27219f762ed58c31",
         "OAuthSetupFailedEncoded": "2200646f940603b4b924f2575c5233c9c4a7f8806e2051a6eab5efb4067fd7d4",
@@ -1318,9 +1343,7 @@
         "AppSkillNotFoundEncoded": "e483d11f034cf58ce3d19d62b13f1d49f15c7c9a4bf116d2f7976fb38410b5c1",
         "NewFormatAppsOffEncoded": "23c1db4c763ca468fc9bd8be75b8d4f4aeb8144fbc9ef77fad42a126197264d4",
         "AppWorkflowsActiveEncoded": "b073d7c6d2d9eb7634416d6b8450411db4a382e6ca2c3341d70bc40335cc4d36",
-        "AppWebhooksActiveEncoded": "5a9d94876edeeb9518e5c3a5c4454e9acbdaa79f654a0203f66225964f2b5c4e",
-        "AccountFieldsInvalidEncoded": "43712d84722136da98023e8d38a9e23ed5181d083682f6fddbf8d40c7c29adba",
-        "AuthMethodInvalidEncoded": "535063bb051458d9d35936cffcb4ac5f1192270630868edb0d0a981c196e25b2"
+        "AppWebhooksActiveEncoded": "5a9d94876edeeb9518e5c3a5c4454e9acbdaa79f654a0203f66225964f2b5c4e"
       },
       "rest": "de121bf44c5f933ce69cfe6732e5cb68b4450c67d5f2d19acb28c7fe5887c45d"
     },
@@ -1331,6 +1354,7 @@
         "put /api/organizations/{organization}/apps/{app}/accounts/app/{requirement}/{account}": "5fc8d1f54609adbe3570a325b11b24fd58806a3a4c9010182a556e124032ce9f",
         "delete /api/organizations/{organization}/apps/{app}/accounts/app/{requirement}/{account}": "fbfcc68dd3f586c7144b84e0614119b21cb69a029ccb4dbf8ce9be498b2869d9",
         "post /api/organizations/{organization}/apps/{app}/accounts/app/{requirement}/connections": "bdf01068097b5a7d53fe71bfd0afb7af9459a14fcf1abe85b5ef15def75ec3a0",
+        "post /api/organizations/{organization}/apps/{app}/accounts/app/{requirement}/browser-profiles": "e1e5206319835ae3020219686fd553d917124b42a50c1de71151f42000e7b02a",
         "get /api/organizations/{organization}/apps/{app}/accounts/user": "266e14774cea36338a9c33e75ae98d3dedc9cde04f8aae53c47723b4d48338b1",
         "get /api/organizations/{organization}/apps/{app}/accounts/user/{requirement}": "496e3bf36bcfb3965fb3f527bcddd954917390def6662e45841ce97ddbdccbcf",
         "put /api/organizations/{organization}/apps/{app}/accounts/user/{requirement}/{account}": "57cc6a7696a4f1a07fb282cd4213c3915d76c67b76b68b8dac4743bbd9c2e45b",
@@ -1596,7 +1620,7 @@
         "WebhookFailedEncoded": "f0692898d0ece22d5919fe670899327c061bdd45967f0c2c8ed2dab34b6d6362",
         "WebhookConflictEncoded": "d1a5dc7767542e309d391af3f3399d14ec5902baabac2fd1e4cc0dafa3149edd",
         "WebhookNotFoundEncoded": "a41d685cb4e8b6c0dffed62fb30a5b1ccd6cf0f6dc12ebed6a8f9d94105058f5",
-        "RequirementMismatchEncoded": "fb7614761fbb97d9c71cbb8be411be687dc9daa403c9fd2d9b5ec37bb9db44f8"
+        "RequirementMismatchEncoded": "14b949062464577a9562c455a86e1e967c032f121baa646a291cd921d2dd5f37"
       },
       "rest": "f05ab1e22aa97107146564f0afcd8e6c63779788d2606ac8747d48b99fac4542"
     },
@@ -1607,6 +1631,7 @@
         "put /api/organizations/{organization}/apps/{app}/accounts/app/{requirement}/{account}": "5fc8d1f54609adbe3570a325b11b24fd58806a3a4c9010182a556e124032ce9f",
         "delete /api/organizations/{organization}/apps/{app}/accounts/app/{requirement}/{account}": "fbfcc68dd3f586c7144b84e0614119b21cb69a029ccb4dbf8ce9be498b2869d9",
         "post /api/organizations/{organization}/apps/{app}/accounts/app/{requirement}/connections": "bdf01068097b5a7d53fe71bfd0afb7af9459a14fcf1abe85b5ef15def75ec3a0",
+        "post /api/organizations/{organization}/apps/{app}/accounts/app/{requirement}/browser-profiles": "e1e5206319835ae3020219686fd553d917124b42a50c1de71151f42000e7b02a",
         "get /api/organizations/{organization}/apps/{app}/accounts/user": "266e14774cea36338a9c33e75ae98d3dedc9cde04f8aae53c47723b4d48338b1",
         "get /api/organizations/{organization}/apps/{app}/accounts/user/{requirement}": "496e3bf36bcfb3965fb3f527bcddd954917390def6662e45841ce97ddbdccbcf",
         "put /api/organizations/{organization}/apps/{app}/accounts/user/{requirement}/{account}": "57cc6a7696a4f1a07fb282cd4213c3915d76c67b76b68b8dac4743bbd9c2e45b",
@@ -1889,7 +1914,7 @@
         "WebhookFailedEncoded": "f0692898d0ece22d5919fe670899327c061bdd45967f0c2c8ed2dab34b6d6362",
         "WebhookConflictEncoded": "d1a5dc7767542e309d391af3f3399d14ec5902baabac2fd1e4cc0dafa3149edd",
         "WebhookNotFoundEncoded": "a41d685cb4e8b6c0dffed62fb30a5b1ccd6cf0f6dc12ebed6a8f9d94105058f5",
-        "RequirementMismatchEncoded": "fb7614761fbb97d9c71cbb8be411be687dc9daa403c9fd2d9b5ec37bb9db44f8"
+        "RequirementMismatchEncoded": "14b949062464577a9562c455a86e1e967c032f121baa646a291cd921d2dd5f37"
       },
       "rest": "43c0a0af832c7012c720371708a6d387578ca21a35f632693829a87780afe1c2"
     }

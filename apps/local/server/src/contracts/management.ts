@@ -60,6 +60,7 @@ const api = HttpApi.make("local-management")
       dashboard.appLink,
       dashboard.appUnlink,
       connect.appConnect,
+      connect.appBrowserProfile,
       dashboard.userList,
       dashboard.userGet,
       dashboard.userLink,

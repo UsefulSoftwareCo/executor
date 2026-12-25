@@ -36,9 +36,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - claimed self-host web routes: 33
 - claimed docs routes: 2
 - claimed marketing routes: 7
-- claimed local HTTP endpoints: 223
-- claimed Cloud HTTP endpoints: 203
-- claimed self-host HTTP endpoints: 155
+- claimed local HTTP endpoints: 224
+- claimed Cloud HTTP endpoints: 204
+- claimed self-host HTTP endpoints: 156
 - claimed CLI commands: 44
 - claimed MCP tools: 6
 - claimed IPC channels: 9
@@ -244,16 +244,19 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `local-web` 1 http: `POST /account-connect/api/read`
 - reach `local-web` 1 http: `POST /account-connect/api/submit`
 - reach `local-web` 2: Open the link › Connect account
+- reach `local-web` 2 http: `POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles`
 - reach `local-web` 2 http: `POST /account-connect/api/apps/:app/accounts/app/:requirement/connections`
 - reach `local-web` 2 http: `POST /account-connect/api/apps/:app/accounts/user/:requirement/connections`
 - reach `local-web` 2 http: `POST /account-connect/api/requests`
 - reach `cloud-web` 1: Open the link your agent sent › Connect account
 - reach `cloud-web` 1 web-route: `/org/$organizationSlug/connections/$connectionId`
 - reach `cloud-web` 1 http: `GET /api/organizations/:organization/connections/:connection`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/browser-profiles`
 - reach `cloud-web` 1 http: `POST /api/organizations/:organization/connections/:connection/submit`
 - reach `self-host-web` 1: Open the link your agent sent › Connect account
 - reach `self-host-web` 1 web-route: `/org/$organizationSlug/connections/$connectionId`
 - reach `self-host-web` 1 http: `GET /api/organizations/:organization/connections/:connection`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/browser-profiles`
 - reach `self-host-web` 1 http: `POST /api/organizations/:organization/connections/:connection/submit`
 - reach `mcp` 1: Ask your agent to connect an account › It returns a link to open
 - behavior `connect-from-link` works: Opening the link shows the account form for the app, and saving says Account connected.

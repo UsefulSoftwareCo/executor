@@ -1,6 +1,30 @@
-# The 9 typed endpoints of the accountConnect API group served by the local server on its product host.
+# The 10 typed endpoints of the accountConnect API group served by the local server on its product host.
 # Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
 # endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  200 Success
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  200 application/json.createdAt: string
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  200 application/json.description: string | null
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  200 application/json.id: string (pattern "^acc_", minLength 3)
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  200 application/json.label: string
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  200 application/json.method: string (minLength 1)
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  200 application/json.owner: string (minLength 1)
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  200 application/json.provider: string (pattern "^prv_[\\s\\S]+$")
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  200 application/json: closed object
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  api middleware executor/RequestRejection
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  body application/json.label?: string (minLength 1) | null
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  body application/json: closed object
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  description: Create an empty browser profile for one of this app's own requirements that uses a website through a managed browser, and link it. Nobody signs in: use it to look at the public site, or before you know whether the task needs a login. The returned account's id is the profileId. Read appAccounts.appGet first and reuse a linked profile. When the task needs a login, call appAccounts.appConnect with this account and give the user its url. Requirements whose accounts need credentials are refused.
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  endpoint accountConnect.appBrowserProfile
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  error 400: RequestInvalid
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  error 401: ConnectionLinkRejected | PairingUnauthorized
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  error 403: AccountConnectionRefused | AuthForbidden
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  error 404: AccountConnectionNotFound | AccountNotFound | AppNotFound | ProviderNotFound
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  error 409: AccountConnectionClosed | AccountConnectionTargetChanged
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  error 422: AccountCheckRefused | AccountFieldsInvalid | AccountSelectionInvalid | AuthMethodInvalid | RequirementMismatch
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  error 500: CredentialsError | StorageError
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  path app: string (pattern "^app_[\\s\\S]+$")
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  path requirement: string (minLength 1)
 POST /account-connect/api/apps/:app/accounts/app/:requirement/connections  200 Success
 POST /account-connect/api/apps/:app/accounts/app/:requirement/connections  200 application/json.connection: string (pattern "^con_[\\s\\S]+$")
 POST /account-connect/api/apps/:app/accounts/app/:requirement/connections  200 application/json.expiresAt: string

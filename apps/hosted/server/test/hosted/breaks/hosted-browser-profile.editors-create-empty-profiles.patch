@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/app-account-links.ts b/apps/hosted/server/src/implementation/app-account-links.ts
+--- a/apps/hosted/server/src/implementation/app-account-links.ts
++++ b/apps/hosted/server/src/implementation/app-account-links.ts
+@@ -492,7 +492,7 @@ export const hostedAppAccountHandlers = HttpApiBuilder.group(HostedApi, "appAcco
+           const required = Object.hasOwn(accounts, params.requirement)
+             ? accounts[params.requirement]
+             : undefined;
+-          if (!required || !browserSite(required.definition))
++          if (!required)
+             return yield* new RequirementMismatch({
+               ...target,
+               reason: required ? "browser" : "requirement",

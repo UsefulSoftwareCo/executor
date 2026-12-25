@@ -1,5 +1,5 @@
-# Every HTTP route the self-hosted server serves to requests for its product host: 167 routes,
-# 141 of them typed endpoints described in the API group file of the same name.
+# Every HTTP route the self-hosted server serves to requests for its product host: 168 routes,
+# 142 of them typed endpoints described in the API group file of the same name.
 # Recorded from the router table of a real in-process boot on a fresh data directory, by `bun run surface`.
 # Who gets in: each route got one request with no credentials, cookies or Origin header (`anonymous`),
 # and each GET, HEAD or any-method route also got one request as each of these callers: signed-in member, organization API key.
@@ -553,6 +553,9 @@ POST /api/organizations/:organization/app-sign-ins  router middleware layers 7
 POST /api/organizations/:organization/apps  anonymous: rejected 403 Forbidden
 POST /api/organizations/:organization/apps  endpoint appManagement.create
 POST /api/organizations/:organization/apps  router middleware layers 7
+POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/browser-profiles  anonymous: rejected 403 Forbidden
+POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/browser-profiles  endpoint appAccounts.appBrowserProfile
+POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/browser-profiles  router middleware layers 7
 POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  anonymous: rejected 403 Forbidden
 POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  endpoint appAccounts.appConnect
 POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  router middleware layers 7

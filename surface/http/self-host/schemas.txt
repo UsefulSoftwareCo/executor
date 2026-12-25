@@ -1184,7 +1184,7 @@ RequirementMismatchEncoded._tag: "RequirementMismatch"
 RequirementMismatchEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 RequirementMismatchEncoded.app: string (pattern "^app_[\\s\\S]+$")
 RequirementMismatchEncoded.message: string
-RequirementMismatchEncoded.reason: "requirement" | "provider"
+RequirementMismatchEncoded.reason: "requirement" | "provider" | "browser"
 RequirementMismatchEncoded.recovery.action: string
 RequirementMismatchEncoded.recovery.instructions: string
 RequirementMismatchEncoded.recovery: closed object

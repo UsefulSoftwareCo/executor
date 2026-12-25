@@ -2,6 +2,7 @@ import { leaveDocument } from "../hooks/settle.ts";
 import { Input } from "../components/input.tsx";
 import { useState, type ComponentType, type ReactNode } from "react";
 import { Exit, Match, Option, Redacted, type Cause } from "effect";
+import { newBrowserProfile } from "@executor-js/sdk";
 import type {
   Account,
   AccountCheckStatus,
@@ -488,13 +489,9 @@ export function BrowserProfileForm<E>({
         if (busy || !ready) return;
         setBusy(true);
         onPendingChange?.(true);
-        const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) =>
-          n.toString(16).padStart(2, "0"),
-        ).join("");
         void submit({
-          method: "token",
+          ...newBrowserProfile(),
           ...(account ? {} : { label: label.trim() }),
-          fields: Redacted.make({ token }),
         }).then((exit) => {
           setBusy(false);
           onPendingChange?.(false);

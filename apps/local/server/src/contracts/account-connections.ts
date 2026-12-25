@@ -130,6 +130,28 @@ const accountConnectApi = HttpApi.make("account-connect").add(
     .add(scopeConnect("app"))
     .add(scopeConnect("user"))
     .add(
+      HttpApiEndpoint.post(
+        "appBrowserProfile",
+        "/account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles",
+        {
+          params: { app: AppId, requirement: Schema.NonEmptyString },
+          payload: Schema.Struct({ label: Schema.optional(Schema.NonEmptyString) }),
+          success: Account,
+          error: [
+            ...issueErrors,
+            RequirementMismatch,
+            AccountConnectionRefused,
+            AccountCheckRefused,
+            AccountFieldsInvalid,
+            AuthMethodInvalid,
+          ],
+        },
+      ).annotate(
+        OpenApi.Description,
+        "Create an empty browser profile for one of this app's own requirements that uses a website through a managed browser, and link it. Nobody signs in: use it to look at the public site, or before you know whether the task needs a login. The returned account's id is the profileId. Read appAccounts.appGet first and reuse a linked profile. When the task needs a login, call appAccounts.appConnect with this account and give the user its url. Requirements whose accounts need credentials are refused.",
+      ),
+    )
+    .add(
       HttpApiEndpoint.post("read", "/account-connect/api/read", {
         payload: ConnectionGrant,
         success: AccountConnection,

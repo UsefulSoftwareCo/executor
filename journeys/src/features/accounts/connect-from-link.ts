@@ -26,6 +26,7 @@ export const feature: Feature = {
         orgRoute("/connections/$connectionId"),
         orgApi("GET", "/connections/:connection"),
         orgApi("POST", "/connections/:connection/submit"),
+        orgApi("POST", "/apps/:app/accounts/app/:requirement/browser-profiles"),
       ],
     ),
     reach("mcp", ["Ask your agent to connect an account", "It returns a link to open"]),
@@ -35,6 +36,7 @@ export const feature: Feature = {
       [
         http("POST", "/account-connect/api/apps/:app/accounts/app/:requirement/connections"),
         http("POST", "/account-connect/api/apps/:app/accounts/user/:requirement/connections"),
+        http("POST", "/account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles"),
         http("POST", "/account-connect/api/requests"),
       ],
     ),
