@@ -1,5 +1,10 @@
 import { AppId, type Cursor } from "@executor-js/sdk";
-import { ToolCallId, ToolCallRange, ToolCallStatus } from "@executor-js/sdk/tool-call-log";
+import {
+  ToolCallId,
+  ToolCallKindFilter,
+  ToolCallRange,
+  ToolCallStatus,
+} from "@executor-js/sdk/tool-call-log";
 import { Option, Schema } from "effect";
 
 export const defaultToolCallRange: ToolCallRange = "7d";
@@ -9,6 +14,7 @@ export type ToolCallSearch = {
   readonly range?: ToolCallRange | undefined;
   readonly member?: string | undefined;
   readonly app?: AppId | undefined;
+  readonly kind?: ToolCallKindFilter | undefined;
   readonly status?: ToolCallStatus | undefined;
   readonly agent?: string | undefined;
   readonly connection?: string | undefined;
@@ -32,6 +38,7 @@ export function parseToolCallSearch(search: Record<string, unknown>): ToolCallSe
     range: optional(ToolCallRange, search.range),
     member: optional(Text, search.member),
     app: optional(AppId, search.app),
+    kind: optional(ToolCallKindFilter, search.kind),
     status: optional(ToolCallStatus, search.status),
     agent: optional(Text, search.agent),
     connection: optional(Text, search.connection),
@@ -43,11 +50,21 @@ export function parseToolCallSearch(search: Record<string, unknown>): ToolCallSe
 export const searchedReference = (search: ToolCallSearch): ToolCallId | undefined =>
   optional(ToolCallId, search.q?.trim());
 
-const filterNames = ["member", "app", "status", "agent", "connection", "session", "run"] as const;
+const filterNames = [
+  "member",
+  "app",
+  "kind",
+  "status",
+  "agent",
+  "connection",
+  "session",
+  "run",
+] as const;
 export type FilterName = (typeof filterNames)[number];
 export const noFilters: Pick<ToolCallSearch, FilterName> = {
   member: undefined,
   app: undefined,
+  kind: undefined,
   status: undefined,
   agent: undefined,
   connection: undefined,
@@ -69,6 +86,7 @@ export interface ToolCallPageQuery {
   readonly range: ToolCallRange;
   readonly member: string | undefined;
   readonly app: AppId | undefined;
+  readonly kind: ToolCallKindFilter | undefined;
   readonly status: ToolCallStatus | undefined;
   readonly agent: string | undefined;
   readonly connection: string | undefined;
@@ -91,6 +109,7 @@ export const toolCallPageQuery = (
   range: search.range ?? defaultToolCallRange,
   member: search.member,
   app: search.app,
+  kind: search.kind,
   status: search.status,
   agent: search.agent,
   connection: search.connection,

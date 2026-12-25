@@ -4399,7 +4399,7 @@ export const invariants = {
   },
   "activity-list-names-only-set-filters": {
     file: "apps/hosted/server/test/tool-call-log-matching.test.ts",
-    rule: "An Activity list read's SQL names only the filters, search, cursor and own-calls restriction its request sets, each compared with a bound value: an unset one adds no predicate, no `is null` guard and no value, and the SQL text depends only on which are set, never on the values.",
+    rule: "An Activity list read's SQL names only the filters, search, cursor and own-calls restriction its request sets, each compared with a bound value: an unset one adds no predicate, no `is null` guard and no value, and the SQL text depends only on which are set, never on the values. The one exception is the kind filter for calls logged without a kind, which is `c.kind is null`.",
     whyNoSurface:
       "The list returns the same rows whichever SQL selects them; what differs is the plan Postgres caches for a statement shared by every filter combination, which shows only as timeouts on an organization with millions of calls, a size no test can build.",
     imports: ["../src/implementation/tool-call-log-matching.ts"],

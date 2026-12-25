@@ -469,10 +469,10 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `list` works: Activity lists tool calls with the tool, app, who called it, when it started, how long it took, and its status.
 - behavior `list` proof: A call made by an agent appears at the top with status Succeeded or Failed.
 - behavior `list` only on: `local-web`, `cloud-web`, `self-host-web`
-- behavior `filter` works: Filters by Member, App, Status, Agent, Connection and Time range narrow the list; Clear filters restores it.
+- behavior `filter` works: Filters by Member, App, Kind, Status, Agent, Connection and Time range narrow the list; Clear filters restores it.
 - behavior `filter` proof: Every listed call matches the chosen filters.
 - behavior `filter` only on: `cloud-web`, `self-host-web`
-- behavior `filter-local` works: On Local, filters by App, Status, Agent, Connection and Time range narrow the list; Clear filters restores it. Local has one person, so there is no Member filter.
+- behavior `filter-local` works: On Local, filters by App, Kind, Status, Agent, Connection and Time range narrow the list; Clear filters restores it. Local has one person, so there is no Member filter.
 - behavior `filter-local` proof: Every listed call matches the chosen filters.
 - behavior `filter-local` only on: `local-web`
 - behavior `statuses` works: Each call shows Succeeded, Failed, Needs approval, Denied or Expired.

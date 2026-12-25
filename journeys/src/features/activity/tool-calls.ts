@@ -46,7 +46,7 @@ export const feature: Feature = {
       id: "filter",
       outcome: "works",
       observed:
-        "Filters by Member, App, Status, Agent, Connection and Time range narrow the list; Clear filters restores it.",
+        "Filters by Member, App, Kind, Status, Agent, Connection and Time range narrow the list; Clear filters restores it.",
       proof: "Every listed call matches the chosen filters.",
       surfaces: ["cloud-web", "self-host-web"],
     },
@@ -54,7 +54,7 @@ export const feature: Feature = {
       id: "filter-local",
       outcome: "works",
       observed:
-        "On Local, filters by App, Status, Agent, Connection and Time range narrow the list; Clear filters restores it. Local has one person, so there is no Member filter.",
+        "On Local, filters by App, Kind, Status, Agent, Connection and Time range narrow the list; Clear filters restores it. Local has one person, so there is no Member filter.",
       proof: "Every listed call matches the chosen filters.",
       surfaces: ["local-web"],
     },

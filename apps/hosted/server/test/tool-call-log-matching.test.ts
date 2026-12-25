@@ -30,6 +30,7 @@ const filterKeys = [
   "member",
   "app",
   "tool",
+  "kind",
   "status",
   "source",
   "agent",
@@ -43,6 +44,7 @@ const setFilterPredicate: Record<FilterKey, RegExp> = {
   member: /c\.user_id = \$(\d+)/gu,
   app: /c\.app_id = \$(\d+)/gu,
   tool: /c\.tool = \$(\d+)/gu,
+  kind: /c\.kind = \$(\d+)/gu,
   status: /else c\.status end\) = \$(\d+)/gu,
   source: /c\.source = \$(\d+)/gu,
   agent: /c\.source_id = \$(\d+)/gu,
@@ -58,6 +60,7 @@ const Request = Schema.Struct({
   member: Schema.optional(Value),
   app: Schema.optional(Value),
   tool: Schema.optional(Value),
+  kind: Schema.optional(Schema.Literals(["query", "mutation", "unrecorded"])),
   status: Schema.optional(Value),
   source: Schema.optional(Value),
   agent: Schema.optional(Value),
@@ -73,16 +76,18 @@ type Request = typeof Request.Type;
 
 const request = Arbitrary.schema(Request);
 
+const otherKind = { query: "mutation", mutation: "query", unrecorded: "unrecorded" } as const;
 const sameShapeOtherValues = (from: Request): Request => {
   const other = (value: string) => `other ${value} '$1 is null`;
   const changed = Object.fromEntries(
     filterKeys.flatMap((key) => {
       const value = from[key];
-      return value === undefined ? [] : [[key, other(value)]];
+      return value === undefined || key === "kind" ? [] : [[key, other(value)]];
     }),
   );
   return {
     ...changed,
+    ...(from.kind === undefined ? {} : { kind: otherKind[from.kind] }),
     ...(from.own === undefined ? {} : { own: other(from.own) }),
     ...(from.reference === undefined ? {} : { reference: other(from.reference) }),
     ...(from.search === undefined
@@ -154,10 +159,17 @@ tests(declarations, {
         const { text, params } = compiled(asked);
         const fail = (message: string) =>
           new Violation({ message: `${message}\nrequest ${JSON.stringify(asked)}\nsql ${text}` });
-        if (/is null/iu.test(text)) return yield* fail("the SQL guards an unset value");
+        const filtering = asked.reference === undefined;
+        const unrecorded = filtering && asked.kind === "unrecorded";
+        const nulls = Array.from(text.matchAll(/[^(\s]+ is null/giu), ([found]) => found);
+        if (nulls.join() !== (unrecorded ? "c.kind is null" : ""))
+          return yield* fail(
+            unrecorded
+              ? "the calls without a kind are not asked for"
+              : "the SQL guards an unset value",
+          );
         if (params.some((param) => param === null || param === undefined))
           return yield* fail("the SQL binds a null value");
-        const filtering = asked.reference === undefined;
         const setCount = filterKeys.filter((key) => asked[key] !== undefined).length;
         context.count(
           !filtering
@@ -169,10 +181,14 @@ tests(declarations, {
                 : "several filters",
         );
         if (filtering && asked.search !== undefined) context.count("search");
+        if (unrecorded) context.count("filter kind, not recorded");
         if (asked.after !== undefined) context.count("cursor");
         if (asked.own !== undefined) context.count("own calls only");
         for (const key of filterKeys) {
-          const set = filtering && asked[key] !== undefined;
+          const set =
+            filtering &&
+            asked[key] !== undefined &&
+            !(key === "kind" && asked.kind === "unrecorded");
           if (set) context.count(`filter ${key}`);
           const expected = (set ? 1 : 0) + (key === "member" && asked.own !== undefined ? 1 : 0);
           const values = boundValues(text, params, setFilterPredicate[key]);

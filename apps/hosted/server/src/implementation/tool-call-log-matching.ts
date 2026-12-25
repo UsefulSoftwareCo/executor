@@ -1,3 +1,4 @@
+import type { ToolCallKindFilter } from "@executor-js/sdk/tool-call-log";
 import type { Statement } from "effect/sql";
 
 export interface CallScope {
@@ -11,6 +12,7 @@ export interface CallFilters {
   readonly member?: string | undefined;
   readonly app?: string | undefined;
   readonly tool?: string | undefined;
+  readonly kind?: ToolCallKindFilter | undefined;
   readonly status?: string | undefined;
   readonly source?: string | undefined;
   readonly agent?: string | undefined;
@@ -67,6 +69,13 @@ const equal = (
   value: string | undefined,
 ): ReadonlyArray<Statement.Fragment> => (value === undefined ? [] : [sql`${column} = ${value}`]);
 
+// external: Postgres knows how common each kind is in the column, but not in an expression over it.
+const storedKind = (
+  sql: Statement.Constructor,
+  kind: ToolCallKindFilter | undefined,
+): ReadonlyArray<Statement.Fragment> =>
+  kind === "unrecorded" ? [sql`c.kind is null`] : equal(sql, sql`c.kind`, kind);
+
 const namedAccount = (sql: Statement.Constructor, search: CallSearch): Statement.Fragment =>
   sql`a.call_id = c.id and a.owner_id = ${search.viewer}
     and a.account_name ilike ${search.ilikePattern}`;
@@ -114,6 +123,7 @@ export const callMatching = (
           ...equal(sql, sql`c.user_id`, match.filters.member),
           ...equal(sql, sql`c.app_id`, match.filters.app),
           ...equal(sql, sql`c.tool`, match.filters.tool),
+          ...storedKind(sql, match.filters.kind),
           ...storedStatus(sql, match.filters.status),
           ...equal(sql, callStatus(sql, options.now), match.filters.status),
           ...equal(sql, sql`c.source`, match.filters.source),
