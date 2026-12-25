@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the member check were ignored, an app's background work could still name the accounts of a person who has left the organization."
+}

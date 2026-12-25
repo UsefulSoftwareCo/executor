@@ -3017,6 +3017,27 @@ export const invariants = {
       "The bound shows only as how many of one app's requests are open at the host at the same moment, which no surface counts; on Executor Cloud each holds a connection of the database pool every app shares. The test runs the real app host in workerd and counts the requests its two apps have open.",
     imports: ["../testing/account-calls.ts", "../testing/stateless-host.ts"],
   },
+  "apps-host-account-list-reads-do-not-wait-for-the-link": {
+    file: "packages/apps-host/test/account-lists.test.ts",
+    rule: "Listing the accounts linked for an app's person reads the accounts and checks the person's membership without waiting for the app's dashboard link, and answers once both are read.",
+    whyNoSurface:
+      "Reading them one after the other gives the same answer, only later by one database answer; no surface shows which read waited. The test holds the link's read open and sees the member check run.",
+    imports: ["../testing/account-lists.ts"],
+  },
+  "apps-host-account-list-failed-read-is-unavailable": {
+    file: "packages/apps-host/test/account-lists.test.ts",
+    rule: "A list of an app's linked accounts answers Unavailable, saying Executor could not read its saved data, whichever of its reads fails and however many do; it never answers with an empty list.",
+    whyNoSurface:
+      "No surface can make one of the host's own database reads fail while the others succeed. The test fails each read, and the pairs that can fail together, at the route apps ask.",
+    imports: ["../testing/account-lists.ts"],
+  },
+  "apps-host-account-list-empty-for-a-departed-member": {
+    file: "packages/apps-host/test/account-lists.test.ts",
+    rule: "A list of the accounts linked for a person who is no longer a member of the organization that owns the app is empty, though the links are still stored.",
+    whyNoSurface:
+      "The host unlinks a person's accounts soon after they leave, so a surface shows an empty list either way. The test keeps the stored link and leaves the person out of the members.",
+    imports: ["../testing/account-lists.ts"],
+  },
   "apps-host-account-line-traced": {
     file: "packages/apps-host/test/account-call-burst.test.ts",
     rule: "Every account request an app makes leaves one span naming the app and the operation, with how long it waited in the app's line, how many were open and waiting, and how many were turned away since the last; a missing or malformed report leaves only those numbers out.",

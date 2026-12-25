@@ -727,9 +727,8 @@ export const makeBroker = (options: {
       );
     });
 
-  const list = (app: string, name: string, owner: AccountRef["owner"]) =>
+  const linkedAccounts = (app: string, name: string, owner: AccountRef["owner"]) =>
     Effect.gen(function* () {
-      const url = yield* options.accountsUrl(app);
       const rows = yield* storage(
         sql`select l.account, a.label, x.owner from apps_host_account_links l
           join executor_accounts a on a.id = l.account
@@ -743,13 +742,16 @@ export const makeBroker = (options: {
           ? undefined
           : yield* members(String(rows[0]["owner"]) as OwnerId, [owner.userId]);
       const kept = present === undefined || owner.kind !== "user" || present.has(owner.userId);
-      return ok({
-        accounts: kept
-          ? rows.map((row) => ({ accountId: String(row["account"]), label: String(row["label"]) }))
-          : [],
-        url,
-      });
+      return kept
+        ? rows.map((row) => ({ accountId: String(row["account"]), label: String(row["label"]) }))
+        : [];
     });
+
+  const list = (app: string, name: string, owner: AccountRef["owner"]) =>
+    Effect.map(
+      Effect.all([options.accountsUrl(app), linkedAccounts(app, name, owner)], { concurrency: 2 }),
+      ([url, accounts]) => ok({ accounts, url }),
+    );
 
   const rejected = (app: string, ref: AccountRef, reported: string) =>
     Effect.gen(function* () {
