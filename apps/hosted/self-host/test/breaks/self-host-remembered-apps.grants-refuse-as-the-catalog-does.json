@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a grant for an app's events alone may use the remembered app, its tools are refused as forbidden, where the catalog says there is no such tool."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If every stale call forgets the slug, the second one forgets the app the first one just listed, and the next request lists the apps again."
+}

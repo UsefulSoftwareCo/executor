@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If events/subscribe stays in native mode, a client with approvals in the client can list events but its subscription is refused with -32022."
+}

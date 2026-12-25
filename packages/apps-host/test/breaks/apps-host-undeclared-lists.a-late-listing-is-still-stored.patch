@@ -1,0 +1,21 @@
+diff --git a/packages/apps-host/src/node/storage.ts b/packages/apps-host/src/node/storage.ts
+--- a/packages/apps-host/src/node/storage.ts
++++ b/packages/apps-host/src/node/storage.ts
+@@ -157,7 +157,7 @@ export const readSettingsChange = (id: string) =>
+   Effect.flatMap(
+     SqlClient.SqlClient,
+     (sql) => sql<{ readonly changed: string | null }>`
+-      select description ->> 'settingsChangedAt' as changed
++      select refreshed_at::text as changed
+       from apps_host_deployments where id = ${id}`,
+   ).pipe(Effect.map((rows) => rows[0]?.changed ?? null));
+ 
+@@ -195,7 +195,7 @@ export const recordListing = (row: {
+         description = ${addedToDescription(sql, sql`${JSON.stringify({ serves: row.serves })}::jsonb`)},
+         needs_setup = null
+       where id = ${row.id} and status = 'active'
+-        and description ->> 'settingsChangedAt' is not distinct from ${row.settingsChange}
++        and refreshed_at::text is not distinct from ${row.settingsChange}
+       returning id`,
+   ).pipe(Effect.map((rows) => rows.length > 0));
+ 

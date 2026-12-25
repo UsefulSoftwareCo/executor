@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a host with new-format apps never uses the memory, every call lists the caller's apps again."
+}

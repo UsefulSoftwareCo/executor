@@ -100,12 +100,14 @@ import {
   RequestPageTools,
   type RequestListing,
 } from "./request-deployments.ts";
-import type {
-  ActiveDeployment,
-  McpTool,
-  QuestionResend,
-  StoredQuestion,
-  StoredSkill,
+import {
+  declaresNone,
+  type ActiveDeployment,
+  type McpTool,
+  type QuestionResend,
+  type Serves,
+  type StoredQuestion,
+  type StoredSkill,
 } from "./storage.ts";
 import { appListOf, appsHostPlane } from "./executor.ts";
 import { declaredEventTypes } from "./events-sink.ts";
@@ -1839,9 +1841,16 @@ export const appsHostBackend = <E extends Error>(
       return slug === undefined ? [] : [{ slug, deployment }];
     });
   });
-  const appListings = (method: string, field: string) =>
+  const appListings = (method: string, field: string, kind: keyof Serves) =>
     Effect.gen(function* () {
-      const apps = (yield* servedApps).filter(({ deployment }) => deployment.mcp_path !== null);
+      const apps: Array<{ readonly slug: string; readonly deployment: ActiveDeployment }> = [];
+      const undeclared: Array<ActiveDeployment> = [];
+      for (const served of yield* servedApps) {
+        if (served.deployment.mcp_path === null) continue;
+        if (declaresNone(served.deployment, kind)) undeclared.push(served.deployment);
+        else apps.push(served);
+      }
+      if (undeclared.length > 0) yield* plane.freshenEachLater(undeclared);
       if (apps.length === 0) return [];
       const identity = yield* options.caller;
       const via = yield* viaOf(undefined);
@@ -2101,9 +2110,9 @@ export const appsHostBackend = <E extends Error>(
       served: Effect.map(servedApps, (apps) =>
         apps.map(({ slug, deployment }) => ({ app: deployment.app, slug })),
       ),
-      resources: appListings("resources/list", "resources"),
-      resourceTemplates: appListings("resources/templates/list", "resourceTemplates"),
-      prompts: appListings("prompts/list", "prompts"),
+      resources: appListings("resources/list", "resources", "resources"),
+      resourceTemplates: appListings("resources/templates/list", "resourceTemplates", "resources"),
+      prompts: appListings("prompts/list", "prompts", "prompts"),
       readResource: ({ slug, uri }) => askServedApp(slug, "resources/read", { uri }, uri),
       getPrompt: ({ slug, name, arguments: args }) =>
         askServedApp(

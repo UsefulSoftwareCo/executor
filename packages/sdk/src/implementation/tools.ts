@@ -228,6 +228,41 @@ export const ownedVersion = (
     return { ...found, read: reads.accounts };
   });
 
+interface SearchableEntry {
+  readonly target: {
+    readonly app: AppId;
+    readonly version: VersionId;
+    readonly accounts: AppAccounts;
+  };
+  readonly actor: string | undefined;
+  readonly state: InvocationSnapshot;
+  readonly ahead: SearchableAhead;
+}
+// external: Cloud builds an SDK for each step of a program. Declared per SDK, in makeTools, this
+// class would make every step but one ignore the reads they share.
+class SearchableReads {
+  readonly entries: Map<AppId, SearchableEntry>;
+  constructor(entries: Map<AppId, SearchableEntry>) {
+    this.entries = entries;
+  }
+  take(input: {
+    readonly app: AppId;
+    readonly version?: VersionId | undefined;
+    readonly accounts?: AppAccounts | undefined;
+  }) {
+    const entry = this.entries.get(input.app);
+    if (
+      entry === undefined ||
+      input.version !== entry.target.version ||
+      input.accounts === undefined ||
+      !sameAccounts(entry.target.accounts, input.accounts)
+    )
+      return undefined;
+    this.entries.delete(input.app);
+    return entry;
+  }
+}
+
 export const invocationOf = (
   db: Query,
   {
@@ -1133,38 +1168,6 @@ export const makeTools = (
     });
     return { leaves, take };
   };
-  interface SearchableEntry {
-    readonly target: {
-      readonly app: AppId;
-      readonly version: VersionId;
-      readonly accounts: AppAccounts;
-    };
-    readonly actor: string | undefined;
-    readonly state: InvocationSnapshot;
-    readonly ahead: SearchableAhead;
-  }
-  class SearchableReads {
-    readonly entries: Map<AppId, SearchableEntry>;
-    constructor(entries: Map<AppId, SearchableEntry>) {
-      this.entries = entries;
-    }
-    take(input: {
-      readonly app: AppId;
-      readonly version?: VersionId | undefined;
-      readonly accounts?: AppAccounts | undefined;
-    }) {
-      const entry = this.entries.get(input.app);
-      if (
-        entry === undefined ||
-        input.version !== entry.target.version ||
-        input.accounts === undefined ||
-        !sameAccounts(entry.target.accounts, input.accounts)
-      )
-        return undefined;
-      this.entries.delete(input.app);
-      return entry;
-    }
-  }
   const prefetchSearchable: PrefetchHost["searchable"] = ({ owner, targets }) =>
     Effect.gen(function* () {
       const actor = yield* CurrentActor;

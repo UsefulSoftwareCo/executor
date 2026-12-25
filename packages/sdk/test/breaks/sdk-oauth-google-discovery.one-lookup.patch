@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/oauth-protocol.ts b/packages/sdk/src/implementation/oauth-protocol.ts
+index fa18aea99a..e69fcb3b52 100644
+--- a/packages/sdk/src/implementation/oauth-protocol.ts
++++ b/packages/sdk/src/implementation/oauth-protocol.ts
+@@ -1520,7 +1520,7 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
+           const resource = yield* secureUrl(method.discover);
+           // external: Google's sign-in host is an authorization server, not a protected resource. It redirects the probe and answers 404 for resource metadata, and since 24 December 2026 often takes 5 to 10 seconds for each.
+           const read =
+-            resource.href === "https://accounts.google.com/"
++            resource.href === ""
+               ? {}
+               : yield* discoverResource(resource);
+           return (yield* fromResource(method, resource, read)).settings;

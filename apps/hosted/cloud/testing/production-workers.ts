@@ -42,29 +42,59 @@ const configuration = {
   EXECUTOR_APPS_SETTINGS_KEY: "0".repeat(64),
 };
 
-const workersOf = (stack: CompiledStack) =>
-  Object.values(stack.resources)
-    .filter((resource) => resource.Type === "Cloudflare.Worker")
-    .map((resource) => {
-      const { observability, tailConsumers = [] } = resource.Props as WorkerProps;
-      return {
-        id: resource.LogicalId,
-        observability,
-        tailConsumers: tailConsumers.map((consumer) =>
-          typeof consumer === "string" ? consumer : consumer.LogicalId,
-        ),
-      };
-    });
+const workerResources = (stack: CompiledStack) =>
+  Object.values(stack.resources).filter((resource) => resource.Type === "Cloudflare.Worker");
 
-export const productionWorkers = evalStack(
-  cloudStack,
-  (stack) => Effect.sync(() => workersOf(stack)),
-  { stage: production.stage },
-).pipe(
-  Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: configuration }))),
-  provideFreshArtifactStore,
-  Effect.provide(Layer.mergeAll(layerNonInteractive(), localState())),
-  Effect.provide(AlchemyContextLive),
-  Effect.provide(NodeServices.layer),
-  Effect.ensuring(Effect.sync(() => hooks.deregister())),
-);
+const workersOf = (stack: CompiledStack) =>
+  workerResources(stack).map((resource) => {
+    const { observability, tailConsumers = [] } = resource.Props as WorkerProps;
+    return {
+      id: resource.LogicalId,
+      observability,
+      tailConsumers: tailConsumers.map((consumer) =>
+        typeof consumer === "string" ? consumer : consumer.LogicalId,
+      ),
+    };
+  });
+
+interface NamespaceBinding {
+  readonly type: string;
+  readonly className?: string;
+  readonly scriptName?: unknown;
+}
+
+const callersOf = (stack: CompiledStack, className: string) =>
+  workerResources(stack)
+    .filter(({ LogicalId }) =>
+      (stack.bindings[LogicalId] ?? [])
+        .flatMap(({ data }): ReadonlyArray<NamespaceBinding> => data.bindings ?? [])
+        .some(
+          (binding) =>
+            binding.type === "durable_object_namespace" &&
+            binding.className === className &&
+            binding.scriptName !== undefined,
+        ),
+    )
+    .map(({ LogicalId, Props }) => ({
+      id: LogicalId,
+      placement: (Props as WorkerProps).placement,
+    }));
+
+const evaluated = <A>(read: (stack: CompiledStack) => A) =>
+  evalStack(cloudStack, (stack) => Effect.sync(() => read(stack)), {
+    stage: production.stage,
+  }).pipe(
+    Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: configuration }))),
+    provideFreshArtifactStore,
+    Effect.provide(Layer.mergeAll(layerNonInteractive(), localState())),
+    Effect.provide(AlchemyContextLive),
+    Effect.provide(NodeServices.layer),
+    Effect.ensuring(Effect.sync(() => hooks.deregister())),
+  );
+
+export const productionWorkers = evaluated(workersOf);
+
+export const databaseRegion = production.configuration.CLOUD_PLACEMENT_REGION;
+
+export const productionCallersOf = (className: string) =>
+  evaluated((stack) => callersOf(stack, className));

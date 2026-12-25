@@ -1,0 +1,14 @@
+diff --git a/packages/sdk/src/implementation/tools.ts b/packages/sdk/src/implementation/tools.ts
+index c130ed610d..7839f77c6a 100644
+--- a/packages/sdk/src/implementation/tools.ts
++++ b/packages/sdk/src/implementation/tools.ts
+@@ -1225,8 +1225,7 @@ export const makeTools = (
+       const entry = prefetched.value.take(input);
+       if (
+         entry === undefined ||
+-        entry.state.app.owner !== prefetched.owner ||
+-        entry.actor !== (yield* CurrentActor)
++        entry.state.app.owner !== prefetched.owner
+       )
+         return undefined;
+       return entry;

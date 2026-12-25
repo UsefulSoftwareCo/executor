@@ -1,0 +1,11 @@
+diff --git a/packages/apps-host/src/node/storage.ts b/packages/apps-host/src/node/storage.ts
+--- a/packages/apps-host/src/node/storage.ts
++++ b/packages/apps-host/src/node/storage.ts
+@@ -195,7 +195,6 @@ export const recordListing = (row: {
+         description = ${addedToDescription(sql, sql`${JSON.stringify({ serves: row.serves })}::jsonb`)},
+         needs_setup = null
+       where id = ${row.id} and status = 'active'
+-        and description ->> 'settingsChangedAt' is not distinct from ${row.settingsChange}
+       returning id`,
+   ).pipe(Effect.map((rows) => rows.length > 0));
+ 

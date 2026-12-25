@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/tool-surface.ts b/packages/mcp/src/implementation/tool-surface.ts
+index 2ebdcff9a6..c54067374e 100644
+--- a/packages/mcp/src/implementation/tool-surface.ts
++++ b/packages/mcp/src/implementation/tool-surface.ts
+@@ -501,7 +501,7 @@ const makeReadAhead = <E extends Error>(
+       if (
+         next !== undefined &&
+         reading < surfaceLimits.directReads &&
+-        (next.needed || (next.certain && chars + charsAhead <= surfaceLimits.directPageChars))
++        (next.needed || next.certain)
+       )
+         return startChunk(next);
+       const app = apps[opens.length];

@@ -1,8 +1,8 @@
 diff --git a/packages/apps-host/src/worker/records.ts b/packages/apps-host/src/worker/records.ts
-index 8533479653..d1230b412a 100644
+index 7421869379..1d39fc1558 100644
 --- a/packages/apps-host/src/worker/records.ts
 +++ b/packages/apps-host/src/worker/records.ts
-@@ -766,7 +766,6 @@ export class Records {
+@@ -789,7 +789,6 @@ export class Records {
        this.#runningSweptTo,
        before,
      );

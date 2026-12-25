@@ -1,8 +1,8 @@
 diff --git a/packages/apps-host/src/worker/records.ts b/packages/apps-host/src/worker/records.ts
-index 8533479653..9e7a2e125a 100644
+index 7421869379..bebfc0bb22 100644
 --- a/packages/apps-host/src/worker/records.ts
 +++ b/packages/apps-host/src/worker/records.ts
-@@ -741,6 +741,8 @@ export class Records {
+@@ -762,6 +762,8 @@ export class Records {
  
    closeExpiredApprovals(now: number, lifetimeMs: number): void {
      const before = now - lifetimeMs;
@@ -11,8 +11,8 @@ index 8533479653..9e7a2e125a 100644
      this.#exec(
        `UPDATE records_invocations
           SET outcome = 'denied', error_tag = 'ApprovalExpired', error_message = ?,
-@@ -748,14 +750,15 @@ export class Records {
-        WHERE outcome = 'awaiting_approval' AND started_at >= ? AND started_at < ?`,
+@@ -770,14 +772,15 @@ export class Records {
+          AND started_at >= ? AND started_at < ?`,
        APPROVAL_EXPIRED,
        now,
 -      this.#approvalsSweptTo,
@@ -29,8 +29,8 @@ index 8533479653..9e7a2e125a 100644
      this.#exec(
        `UPDATE records_invocations
           SET outcome = 'unknown', error_tag = 'OutcomeUnknown', error_message = ?,
-@@ -763,10 +766,9 @@ export class Records {
-        WHERE outcome = 'running' AND status_code IS NULL AND started_at >= ? AND started_at < ?`,
+@@ -786,10 +789,9 @@ export class Records {
+          AND started_at >= ? AND started_at < ?`,
        OUTCOME_UNKNOWN,
        now,
 -      this.#runningSweptTo,

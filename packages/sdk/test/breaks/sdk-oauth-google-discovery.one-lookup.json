@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Asking Google for a challenge and resource metadata again makes every person who connects a Google account wait for two answers that are never used."
+}

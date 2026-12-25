@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the sweeps found open calls by a column an open call can hold, such as its trace, those calls would stay open."
+}

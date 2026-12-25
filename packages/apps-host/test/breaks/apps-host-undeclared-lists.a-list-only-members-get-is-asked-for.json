@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If only what an app declares to Executor counted, prompts that its server declares only to signed-in members would never be listed."
+}

@@ -108,6 +108,15 @@ const requirements = (shape: VersionShape) => ({
   ),
 });
 
+export const shownBy = (listed: { readonly tools: ReadonlyArray<{ readonly name: string }> }) => [
+  ...new Set(
+    listed.tools.flatMap(({ name }) => {
+      const app = /^notes_(\d+)_/u.exec(name)?.[1];
+      return app === undefined ? [] : [Number(app)];
+    }),
+  ),
+];
+
 export const outcome = <A, E, R>(work: Effect.Effect<A, E, R>) =>
   Effect.match(work, {
     onSuccess: (answered) => ({ answered }),
@@ -416,6 +425,8 @@ export const appListHost = (apps: ReadonlyArray<AppShape>) =>
       mcp,
       activate: (index: number, version: 0 | 1) =>
         executor.apps.activate({ owner, app: appId(index), version: versionId(index, version) }),
+      makePrivate: (index: number) =>
+        sql`update hosted_app_access set audience = 'private' where id = ${appId(index)}`,
       loseVersion: (index: number, version: 0 | 1, lost: "removed" | "unreadable") =>
         Effect.gen(function* () {
           const id = versionId(index, version);

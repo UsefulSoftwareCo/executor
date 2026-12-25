@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/tool-surface.ts b/packages/mcp/src/implementation/tool-surface.ts
+index bce9f9608f..5a0c8b7514 100644
+--- a/packages/mcp/src/implementation/tool-surface.ts
++++ b/packages/mcp/src/implementation/tool-surface.ts
+@@ -525,6 +525,7 @@ const makeReadAhead = <E extends Error>(
+         if (ahead !== undefined) {
+           const ended = yield* Effect.timeoutOption(Fiber.await(ahead), surfaceLimits.detailWait);
+           if (Option.isSome(ended) && Exit.isSuccess(ended.value)) return ended.value.value;
++          return undefined;
+         }
+         if (!stopped) yield* Effect.annotateCurrentSpan("executor.tools_list.read_alone", true);
+         stopped = true;

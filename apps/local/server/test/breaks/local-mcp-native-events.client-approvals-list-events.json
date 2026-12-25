@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a connection with approvals in the client answers events requests in native mode, events/list on 2026-07-28 is refused with -32022 and the client cannot see the events its apps emit."
+}

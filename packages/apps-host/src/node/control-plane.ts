@@ -93,7 +93,9 @@ import {
   readPending,
   FormatTaken,
   claimApproval,
+  declaresNone,
   readApproval,
+  readSettingsChange,
   claimQuestion,
   readQuestion,
   recordQuestion,
@@ -113,11 +115,14 @@ import {
   type StoredApproval,
   recordActivation,
   recordListing,
+  recordServesByMember,
+  recordSettingsChange,
   recordPending,
   retainPageBuilds,
   type ActiveDeployment,
   type UnavailablePart,
   type McpTool,
+  type Serves,
   type StoredSkill,
   storeIcons,
 } from "./storage.ts";
@@ -134,6 +139,8 @@ type ToolSearchStore = Parameters<typeof toolSearchIndex>[0];
 export { NEW_FORMAT_MAJOR };
 
 export const REFRESH_EVERY_MS = 60_000;
+// external: one workerd thread runs every app of a Local or self-hosted Executor, so a tool call waits behind the apps listing their tools at that moment.
+const FRESHENED_AT_ONCE = 4;
 // external: a 2026-07-28 MCP server answers tools/list with ttlMs 0 unless its author sets a cache hint, and earlier revisions send none; both mean no hint, not an already stale listing.
 export const LISTING_FRESH_FOR_MS = 5 * 60_000;
 const listingFreshForMs = (ttlMs: number | null) =>
@@ -482,6 +489,10 @@ export interface ControlPlane {
     },
     VersionBuildFailed | StorageError | AppHostUnavailable
   >;
+  readonly freshenEachLater: (known: ReadonlyArray<ActiveDeployment>) => Effect.Effect<void>;
+  readonly settingsChanged: (
+    app: string,
+  ) => Effect.Effect<void, AppsHostUnavailable | StorageError>;
   readonly remove: (app: string) => Effect.Effect<void, StorageError>;
   readonly reconcile: (app: string | "all") => Effect.Effect<void, StorageError>;
   readonly freshen: (app: string, alreadyRead?: ActiveDeployment) => Effect.Effect<boolean>;
@@ -936,6 +947,7 @@ export const makeControlPlane = (options: {
     ) => {
       let ttlMs: number | null = null;
       let serverIcons: ReadonlyArray<ListedIcon> = [];
+      let serves: Serves | null = null;
       const listing = (via: string) =>
         mcp(
           app,
@@ -943,6 +955,8 @@ export const makeControlPlane = (options: {
           caller,
           (client) => {
             serverIcons = client.serverInfo?.icons ?? [];
+            const { prompts, resources } = client.capabilities;
+            serves = { prompts: prompts !== undefined, resources: resources !== undefined };
             return Effect.map(client.listTools(), (listed) => {
               const tools = listed.filter((tool) => partMarker(tool) === undefined);
               return {
@@ -952,6 +966,7 @@ export const makeControlPlane = (options: {
                 listedIcons: tools.map((tool) => ({ tool: tool.name, icons: tool.icons ?? [] })),
                 instructions: client.instructions ?? declared,
                 unavailable: unavailableOf(listed),
+                serves,
                 tools: tools.map(storedToolOf),
               };
             });
@@ -1003,6 +1018,7 @@ export const makeControlPlane = (options: {
               listedIcons: [] as ReadonlyArray<ListedToolIcons>,
               instructions: declared,
               unavailable: null,
+              serves,
               tools: [] as ReadonlyArray<McpTool>,
               perMember: true,
             }),
@@ -1027,6 +1043,7 @@ export const makeControlPlane = (options: {
         readonly tools: ReadonlyArray<McpTool>;
         readonly instructions: string | null;
         readonly unavailable: ReadonlyArray<UnavailablePart> | null;
+        readonly serves: Serves | null;
         readonly perMember: boolean;
       },
       ListingFailed
@@ -1043,6 +1060,7 @@ export const makeControlPlane = (options: {
           tools: [] as ReadonlyArray<McpTool>,
           instructions: null,
           unavailable: null,
+          serves: null,
           perMember: false,
         });
       return listFrom(app, mcpPath, declared, undefined);
@@ -1149,6 +1167,12 @@ export const makeControlPlane = (options: {
         Effect.provideService(SqlClient.SqlClient, sql),
         Effect.mapError(() => new StorageError()),
       );
+    const withSettingsChange =
+      (deployment: string) =>
+      <A extends object, E>(listing: Effect.Effect<A, E>) =>
+        Effect.flatMap(storage(readSettingsChange(deployment)), (settingsChange) =>
+          Effect.map(listing, (listed) => ({ ...listed, settingsChange })),
+        );
     const expired = (deployment: ActiveDeployment, now: number) =>
       deployment.mcp_path !== null &&
       (deployment.needs_setup !== null ||
@@ -1174,21 +1198,24 @@ export const makeControlPlane = (options: {
           deployment.mcp_path,
           deployment.instructions,
           undefined,
-        );
+        ).pipe(withSettingsChange(deployment.id));
         const withIcons = yield* iconed(app, deployment.build, fetched);
         const listed = { ...fetched, tools: withIcons.tools };
         yield* storage(storeIcons(deployment.id, withIcons.stored, withIcons.appOrder));
         const listedAt = new Date(yield* Clock.currentTimeMillis);
-        yield* storage(
+        const recorded = yield* storage(
           recordListing({
             id: deployment.id,
+            settingsChange: listed.settingsChange,
             tools: listed.tools,
             instructions: listed.instructions,
             unavailable: listed.unavailable,
+            serves: listed.serves,
             ttlMs: listed.ttlMs,
             listedAt,
           }),
         );
+        if (!recorded) return true;
         if (listed.perMember !== deployment.per_member)
           if (listed.perMember !== deployment.per_member)
             yield* storage(
@@ -1227,21 +1254,24 @@ export const makeControlPlane = (options: {
             deployment.mcp_path,
             deployment.instructions,
             undefined,
-          );
+          ).pipe(withSettingsChange(deployment.id));
           const withIcons = yield* iconed(app, deployment.build, fetched);
           const listed = { ...fetched, tools: withIcons.tools };
           yield* storage(storeIcons(deployment.id, withIcons.stored, withIcons.appOrder));
           const listedAt = new Date(yield* Clock.currentTimeMillis);
-          yield* storage(
+          const recorded = yield* storage(
             recordListing({
               id: deployment.id,
+              settingsChange: listed.settingsChange,
               tools: listed.tools,
               instructions: listed.instructions,
               unavailable: listed.unavailable,
+              serves: listed.serves,
               ttlMs: listed.ttlMs,
               listedAt,
             }),
           );
+          if (!recorded) return (yield* storage(readActive([app])))[0];
           if (listed.perMember !== deployment.per_member)
             yield* storage(
               listed.perMember ? markPerMember(deployment.id) : unmarkPerMember(deployment.id),
@@ -1288,6 +1318,7 @@ export const makeControlPlane = (options: {
           tools: [] as ReadonlyArray<McpTool>,
           instructions: null,
           unavailable: null,
+          serves: null,
           perMember: false,
         };
         const tried =
@@ -1315,6 +1346,7 @@ export const makeControlPlane = (options: {
           tools: listed.tools,
           instructions: listed.instructions,
           unavailable: listed.unavailable,
+          serves: listed.serves,
           ttlMs: listed.ttlMs,
           listedAt: setup === null ? new Date(yield* Clock.currentTimeMillis) : null,
           needsSetup: setup,
@@ -1852,6 +1884,12 @@ export const makeControlPlane = (options: {
           caller,
         );
         const listMs = (yield* Clock.currentTimeMillis) - listStarted;
+        const { serves } = listed;
+        if (
+          (serves?.prompts === true && declaresNone(deployment, "prompts")) ||
+          (serves?.resources === true && declaresNone(deployment, "resources"))
+        )
+          yield* storage(recordServesByMember(deployment.id));
         const tools = listed.tools.slice(0, memberLimits.toolsPerList);
         const listedTotal = listed.tools.length > tools.length ? listed.tools.length : null;
         const content = memberListText({
@@ -2134,6 +2172,19 @@ export const makeControlPlane = (options: {
         read: (id) => storage(readQuestion(id)),
         claim: (id) => storage(claimQuestion(id)),
       },
+      freshenEachLater: (known) =>
+        background(
+          Effect.forEach(known, (deployment) => freshen(deployment.app, deployment), {
+            concurrency: FRESHENED_AT_ONCE,
+            discard: true,
+          }),
+        ),
+      settingsChanged: (app) =>
+        Effect.gen(function* () {
+          yield* Effect.flatMap(host, (running) => running.restart(app));
+          yield* storage(recordSettingsChange(app));
+          yield* freshen(app);
+        }),
       prune,
       active: (app) => storage(readActive([app])).pipe(Effect.map((rows) => rows[0])),
       activeAll: storage(readActive("all")),

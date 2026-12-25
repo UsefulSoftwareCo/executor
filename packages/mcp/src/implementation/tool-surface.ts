@@ -1,5 +1,15 @@
 import { CodeMode } from "@opencode-ai/codemode";
-import { Array as Arr, Effect, Option, Predicate, Result, Schema } from "effect";
+import {
+  Array as Arr,
+  Effect,
+  Exit,
+  Fiber,
+  FiberSet,
+  Option,
+  Predicate,
+  Result,
+  Schema,
+} from "effect";
 import { McpSchema } from "effect/ai";
 import { Base64Url } from "effect/encoding";
 import { AppSlug, type AppId, type Tool as AppTool } from "@executor-js/sdk/core";
@@ -29,6 +39,8 @@ export const surfaceLimits = {
   directPageTools: 2_500,
   directPageChars: 8_000_000,
   directChunk: 100,
+  directReads: 2,
+  directAppsAhead: 7,
   detailConcurrency: 8,
   instructionDetails: 40,
   detailWait: "4 seconds",
@@ -277,11 +289,18 @@ interface Chunk {
   readonly remaining: number;
 }
 
-const openApp = <E extends Error>(backend: McpBackend<E>, app: AppId) =>
+const openApp = <E extends Error>(
+  backend: McpBackend<E>,
+  app: AppId,
+  searchBatch?: ReadonlyArray<AppId>,
+) =>
   Effect.gen(function* () {
     const accounts = discoveryAccounts(yield* backend.listAccounts({ app }));
     if (accounts === undefined) return undefined;
-    const searchable = yield* backend.searchableTools({ app, accounts }, { refreshStale: false });
+    const searchable = yield* backend.searchableTools(
+      { app, accounts },
+      { refreshStale: false, ...(searchBatch === undefined ? {} : { searchBatch }) },
+    );
     return searchTargetOf(app, searchable);
   });
 
@@ -357,6 +376,193 @@ const guarded = <A, E, R>(effect: Effect.Effect<A | undefined, E, R>) =>
     Effect.orElseSucceed(() => undefined),
   );
 
+interface SizedChunk extends Chunk {
+  readonly items: ReadonlyArray<Fetched & { readonly chars: number }>;
+  readonly chars: number;
+}
+
+const readSized = <E extends Error>(
+  backend: McpBackend<E>,
+  target: SearchTarget,
+  offset: number,
+  limit: number,
+) =>
+  Effect.map(readChunk(backend, target, offset, limit), (chunk): SizedChunk => {
+    const items = chunk.items.map((item) => ({ ...item, chars: schemaChars(item.tool) }));
+    return { ...chunk, items, chars: items.reduce((sum, item) => sum + item.chars, 0) };
+  });
+
+interface PagePlace {
+  readonly app: number;
+  readonly offset: number;
+  readonly tools: number;
+  readonly chars: number;
+}
+
+interface PlannedChunk {
+  readonly target: SearchTarget;
+  readonly offset: number;
+  readonly limit: number;
+  readonly needed: boolean;
+  readonly certain: boolean;
+}
+
+const chunkKey = (target: SearchTarget, offset: number) => `${target.app}:${offset}`;
+
+const isRunning = (fiber: Fiber.Fiber<unknown, unknown> | undefined) =>
+  fiber !== undefined && fiber.pollUnsafe() === undefined;
+
+const answerOf = <A, E>(fiber: Fiber.Fiber<A, E> | undefined) => {
+  const exit = fiber?.pollUnsafe();
+  return exit !== undefined && Exit.isSuccess(exit) ? exit.value : undefined;
+};
+
+const makeReadAhead = <E extends Error>(
+  backend: McpBackend<E>,
+  read: CatalogRead,
+  apps: ReadonlyArray<AppId>,
+) =>
+  Effect.gen(function* () {
+    const fibers = yield* FiberSet.make<SearchTarget | SizedChunk | undefined, E>();
+    const run = yield* FiberSet.runtime(fibers)();
+    const opens: Array<Fiber.Fiber<SearchTarget | undefined>> = [];
+    const chunks = new Map<
+      string,
+      { readonly limit: number; readonly fiber: Fiber.Fiber<SizedChunk, E> }
+    >();
+    const ends = new Map<AppId, number>();
+    let place: PagePlace = { app: 0, offset: 0, tools: 0, chars: 0 };
+    let charsPerTool: number | undefined;
+    let stopped = false;
+    yield* Effect.addFinalizer(() => Effect.sync(() => (stopped = true)));
+
+    const startOpen = (app: AppId) => {
+      const fiber = run(
+        read(openApp(backend, app, apps).pipe(Effect.orElseSucceed(() => undefined))),
+      );
+      opens.push(fiber);
+      return fiber;
+    };
+    const startChunk = ({ target, offset, limit }: PlannedChunk) => {
+      const fiber = run(
+        Effect.tap(read(readSized(backend, target, offset, limit)), (chunk) =>
+          Effect.sync(() => {
+            ends.set(target.app, chunk.end + chunk.remaining);
+            if (chunk.items.length > 0)
+              charsPerTool = Math.max(charsPerTool ?? 0, chunk.chars / chunk.items.length);
+          }),
+        ),
+      );
+      chunks.set(chunkKey(target, offset), { limit, fiber });
+      return fiber;
+    };
+    const plan = () => {
+      let { tools, chars } = place;
+      let counted = true;
+      let next: PlannedChunk | undefined;
+      for (let at = place.app; at < opens.length; at++) {
+        const target = answerOf(opens[at]);
+        if (target === undefined) continue;
+        let offset = at === place.app ? place.offset : 0;
+        const end = ends.get(target.app) ?? offset + 1;
+        while (offset < end && tools < surfaceLimits.directPageTools) {
+          const ahead = chunks.get(chunkKey(target, offset));
+          const chunk = answerOf(ahead?.fiber);
+          if (chunk !== undefined) {
+            tools += chunk.items.length;
+            chars += chunk.chars;
+            offset = chunk.end;
+            if (chunk.remaining === 0) break;
+            continue;
+          }
+          const limit =
+            ahead?.limit ??
+            Math.min(surfaceLimits.directChunk, surfaceLimits.directPageTools - tools);
+          if (ahead === undefined)
+            next ??= {
+              target,
+              offset,
+              limit,
+              needed: at === place.app && offset === place.offset,
+              certain: counted || limit === surfaceLimits.directChunk,
+            };
+          counted = false;
+          tools += limit;
+          offset += limit;
+        }
+      }
+      return { next, tools, chars };
+    };
+    const startNext = (): Fiber.Fiber<unknown, unknown> | undefined => {
+      const { next, tools, chars } = plan();
+      const reading = [...chunks.values()].filter(({ fiber }) => isRunning(fiber)).length;
+      const charsAhead =
+        (reading + 1) * surfaceLimits.directChunk * (charsPerTool ?? Number.POSITIVE_INFINITY);
+      if (
+        next !== undefined &&
+        reading < surfaceLimits.directReads &&
+        (next.needed || (next.certain && chars + charsAhead <= surfaceLimits.directPageChars))
+      )
+        return startChunk(next);
+      const app = apps[opens.length];
+      return app !== undefined &&
+        opens.length <= place.app + surfaceLimits.directAppsAhead &&
+        tools < surfaceLimits.directPageTools &&
+        chars <= surfaceLimits.directPageChars &&
+        !isRunning(opens.at(-1))
+        ? startOpen(app)
+        : undefined;
+    };
+    const advance = () => {
+      while (!stopped) {
+        const started = startNext();
+        if (started === undefined) return;
+        started.addObserver(advance);
+      }
+    };
+    const orAlone = <A>(ahead: Fiber.Fiber<A, E> | undefined, alone: Effect.Effect<A, E>) =>
+      Effect.gen(function* () {
+        if (ahead !== undefined) {
+          const ended = yield* Effect.timeoutOption(Fiber.await(ahead), surfaceLimits.detailWait);
+          if (Option.isSome(ended) && Exit.isSuccess(ended.value)) return ended.value.value;
+        }
+        if (!stopped) yield* Effect.annotateCurrentSpan("executor.tools_list.read_alone", true);
+        stopped = true;
+        yield* FiberSet.clear(fibers);
+        chunks.clear();
+        return yield* read(guarded(alone));
+      });
+
+    return {
+      open: (app: AppId, at: PagePlace) =>
+        Effect.suspend(() => {
+          place = at;
+          advance();
+          return orAlone(opens[at.app], openApp(backend, app));
+        }),
+      chunk: (target: SearchTarget, at: PagePlace) =>
+        Effect.gen(function* () {
+          place = at;
+          advance();
+          const key = chunkKey(target, at.offset);
+          const room = surfaceLimits.directPageTools - at.tools;
+          const chunk = yield* orAlone(
+            chunks.get(key)?.fiber,
+            readSized(backend, target, at.offset, Math.min(surfaceLimits.directChunk, room)),
+          );
+          if (chunk === undefined) return undefined;
+          chunks.delete(key);
+          place = {
+            app: at.app,
+            offset: chunk.end,
+            tools: at.tools + chunk.items.length,
+            chars: at.chars + chunk.chars,
+          };
+          return chunk;
+        }),
+    };
+  });
+
 export const directPage = <E extends Error>(
   backend: McpBackend<E>,
   read: CatalogRead,
@@ -372,34 +578,40 @@ export const directPage = <E extends Error>(
       shown,
       next: encodeDirectCursor({ app: app.slug, offset }),
     });
-    for (let index = first < 0 ? apps.length : first; index < apps.length; index++) {
-      const app = apps[index];
-      if (app === undefined) continue;
+    const listed = first < 0 ? [] : apps.slice(first);
+    const ahead = yield* makeReadAhead(
+      backend,
+      read,
+      listed.map((app) => app.id),
+    );
+    for (const [index, app] of listed.entries()) {
       let offset = cursor !== undefined && app.slug === cursor.app ? cursor.offset : 0;
+      const place = (): PagePlace => ({ app: index, offset, tools: shown.length, chars });
       if (shown.length >= surfaceLimits.directPageTools) return stop(app, offset);
-      const target = yield* read(guarded(openApp(backend, app.id)));
+      const target = yield* ahead.open(app.id, place());
       if (target === undefined) continue;
       const appAmbiguous = ambiguous.has(app.id);
       for (;;) {
-        const room = surfaceLimits.directPageTools - shown.length;
-        if (room <= 0) return stop(app, offset);
-        const chunk = yield* read(
-          guarded(readChunk(backend, target, offset, Math.min(surfaceLimits.directChunk, room))),
-        );
+        const chunk = yield* ahead.chunk(target, place());
         if (chunk === undefined) break;
+        const end = chunk.end + chunk.remaining;
         for (const item of chunk.items) {
-          const size = schemaChars(item.tool);
-          if (shown.length > 0 && chars + size > surfaceLimits.directPageChars)
+          if (shown.length > 0 && chars + item.chars > surfaceLimits.directPageChars)
             return stop(app, item.position);
-          chars += size;
+          chars += item.chars;
           shown.push({ name: directName(app, item.tool, appAmbiguous), app, tool: item.tool });
+          if (shown.length >= surfaceLimits.directPageTools && item.position + 1 < end)
+            return stop(app, item.position + 1);
         }
         offset = chunk.end;
         if (chunk.remaining === 0) break;
       }
     }
     return { shown, next: undefined };
-  }).pipe(Effect.orElseSucceed((): DirectPage => ({ shown: [], next: undefined })));
+  }).pipe(
+    Effect.scoped,
+    Effect.orElseSucceed((): DirectPage => ({ shown: [], next: undefined })),
+  );
 
 const findDirect = <E extends Error>(
   backend: McpBackend<E>,

@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/control-plane.ts b/packages/apps-host/src/node/control-plane.ts
+--- a/packages/apps-host/src/node/control-plane.ts
++++ b/packages/apps-host/src/node/control-plane.ts
+@@ -1018,7 +1018,7 @@ export const makeControlPlane = (options: {
+               listedIcons: [] as ReadonlyArray<ListedToolIcons>,
+               instructions: declared,
+               unavailable: null,
+-              serves,
++              serves: null,
+               tools: [] as ReadonlyArray<McpTool>,
+               perMember: true,
+             }),

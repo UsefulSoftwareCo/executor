@@ -1,8 +1,8 @@
 diff --git a/packages/apps-host/src/worker/records.ts b/packages/apps-host/src/worker/records.ts
-index 8533479653..9edb6b70d3 100644
+index 7421869379..5f23f38aa9 100644
 --- a/packages/apps-host/src/worker/records.ts
 +++ b/packages/apps-host/src/worker/records.ts
-@@ -751,7 +751,7 @@ export class Records {
+@@ -773,7 +773,7 @@ export class Records {
        this.#approvalsSweptTo,
        before,
      );
@@ -11,7 +11,7 @@ index 8533479653..9edb6b70d3 100644
    }
  
    closeUnanswered(now: number, firstResponseCeilingMs: number): void {
-@@ -766,7 +766,7 @@ export class Records {
+@@ -789,7 +789,7 @@ export class Records {
        this.#runningSweptTo,
        before,
      );

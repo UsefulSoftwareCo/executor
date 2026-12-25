@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a call to a remembered app falls back to the remembered sign-in when signing in again fails, a revoked token still runs tools."
+}

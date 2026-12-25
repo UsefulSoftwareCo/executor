@@ -230,13 +230,14 @@ export const makeFacetSupervisor = (
     const cached = sqliteCache(state.storage);
     const store = (namespace: string, command: unknown) =>
       cached(namespace, command).pipe(
-        Effect.tap(({ replaced }) =>
-          replaced || discardsEvaluated(command)
-            ? Clock.currentTimeMillis.pipe(
-                Effect.flatMap(evaluated.changed),
-                Effect.mapError(() => new CacheError({ reason: "storage" })),
-              )
-            : Effect.void,
+        Effect.tap(({ replaced, expiredReadableUntil }) =>
+          (replaced || discardsEvaluated(command)
+            ? Clock.currentTimeMillis
+            : Effect.succeed(expiredReadableUntil)
+          ).pipe(
+            Effect.flatMap((at) => (at === null ? Effect.void : evaluated.changed(at))),
+            Effect.mapError(() => new CacheError({ reason: "storage" })),
+          ),
         ),
         Effect.map(({ reply }) => reply),
       );

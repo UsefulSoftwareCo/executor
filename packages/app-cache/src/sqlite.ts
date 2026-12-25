@@ -13,6 +13,7 @@ export interface CacheSqlStorage {
 import { Effect, Schema } from "effect";
 import { CacheCommand, CacheEntry, CacheError, cacheLimits } from "./contracts/cache.ts";
 
+const Cleared = Schema.Struct({ until: Schema.NullOr(Schema.Number) });
 const Row = Schema.Struct({
   value: Schema.NullOr(Schema.String),
   version: Schema.String,
@@ -53,6 +54,7 @@ const initialize = (storage: CacheSqlStorage) =>
 export interface SqliteCacheResult {
   readonly reply: Schema.Json;
   readonly replaced: boolean;
+  readonly expiredReadableUntil: number | null;
 }
 
 export const sqliteCache = (storage: CacheSqlStorage) => {
@@ -68,19 +70,19 @@ export const sqliteCache = (storage: CacheSqlStorage) => {
         }
         const now = Date.now();
         let replaced = false;
+        let expiredReadableUntil: number | null = null;
         const reply = storage.transactionSync((): Schema.Json => {
           const sweep = () => {
-            if (
-              !replaced &&
-              storage.sql
-                .exec(
-                  "SELECT 1 FROM executor_cache WHERE stale < ? AND lease_until < ? AND value IS NOT NULL LIMIT 1",
-                  now,
-                  now,
-                )
-                .toArray().length > 0
-            )
-              replaced = true;
+            if (!replaced)
+              expiredReadableUntil = Schema.decodeUnknownSync(Cleared)(
+                storage.sql
+                  .exec(
+                    "SELECT max(max(stale, lease_until, touched)) AS until FROM executor_cache WHERE stale < ? AND lease_until < ? AND value IS NOT NULL",
+                    now,
+                    now,
+                  )
+                  .one(),
+              ).until;
             storage.sql.exec(
               "DELETE FROM executor_cache WHERE stale < ? AND lease_until < ?",
               now,
@@ -261,7 +263,8 @@ export const sqliteCache = (storage: CacheSqlStorage) => {
             }
             case "release":
               storage.sql.exec(
-                "UPDATE executor_cache SET lease=NULL, lease_until=0 WHERE namespace=? AND key=? AND lease=?",
+                "UPDATE executor_cache SET lease=NULL, lease_until=min(lease_until, ?) WHERE namespace=? AND key=? AND lease=?",
+                now,
                 namespace,
                 command.key,
                 command.lease,
@@ -269,7 +272,7 @@ export const sqliteCache = (storage: CacheSqlStorage) => {
               return null;
           }
         });
-        return { reply, replaced };
+        return { reply, replaced, expiredReadableUntil };
       },
       catch: (error) =>
         error instanceof CacheError ? error : new CacheError({ reason: "storage" }),

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the two checks before a remembered call do not ask for the caller's own membership, a person who left the organization still runs its apps' tools."
+}

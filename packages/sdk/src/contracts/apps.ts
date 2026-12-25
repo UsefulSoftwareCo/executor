@@ -341,8 +341,8 @@ export type PlainApp = Omit<App, "hostDeployment"> & { readonly hostDeployment?:
 export type ListedApp = Pick<PlainApp, "id" | "name" | "slug" | "activeVersion">;
 
 /**
- * Host-only: an owner's apps and what their versions require, read apart so a host that needs only
- * the list does not fetch requirements. Outside the public HTTP/Promise facade.
+ * Host-only: an owner's apps without what their versions require, so a host that needs only the
+ * list does not fetch requirements. Outside the public HTTP/Promise facade.
  */
 export const AppListHost = Symbol("executor.AppListHost");
 export interface AppListHost {
@@ -351,15 +351,6 @@ export interface AppListHost {
     readonly owner?: OwnerId | undefined;
     readonly ids?: ReadonlyArray<AppId> | undefined;
   }) => Effect.Effect<ReadonlyArray<ListedApp>, StorageError>;
-  /**
-   * What each version requires, in one statement for all of them. Look an app's up by the
-   * `activeVersion` it was listed with: another read of the same app may find a later version
-   * active. A version that is gone, or whose requirements cannot be read, has no entry. Fail for
-   * it: an app read as requiring nothing would run without its accounts.
-   */
-  readonly requirements: (
-    versions: ReadonlyArray<VersionId>,
-  ) => Effect.Effect<ReadonlyMap<VersionId, AppRequirements>, StorageError>;
 }
 
 const DeployedAppFields = AppFields.mapFields((fields) => ({

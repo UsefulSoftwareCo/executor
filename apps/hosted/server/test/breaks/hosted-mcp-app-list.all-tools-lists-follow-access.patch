@@ -1,0 +1,22 @@
+diff --git a/apps/hosted/server/src/implementation/mcp-http.ts b/apps/hosted/server/src/implementation/mcp-http.ts
+index 4dad1b257f..3cac13de23 100644
+--- a/apps/hosted/server/src/implementation/mcp-http.ts
++++ b/apps/hosted/server/src/implementation/mcp-http.ts
+@@ -307,7 +307,16 @@ const requestedBackend: Effect.Effect<
+   McpBackend<RequestError>,
+   Effect.Error<typeof hostedMcpBackend>,
+   Effect.Services<typeof hostedMcpBackend>
+-> = hostedMcpBackend;
++> = Effect.suspend(() =>
++  keptBackend === undefined
++    ? Effect.tap(hostedMcpBackend, (backend) =>
++        Effect.sync(() => {
++          keptBackend = backend;
++        }),
++      )
++    : Effect.succeed(keptBackend),
++);
++let keptBackend: Effect.Success<typeof hostedMcpBackend> | undefined;
+ 
+ export const dispatchHostedMcp = <E, R>(
+   access: McpAccess,

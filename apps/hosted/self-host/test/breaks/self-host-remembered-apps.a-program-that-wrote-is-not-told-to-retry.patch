@@ -1,0 +1,11 @@
+diff --git a/packages/mcp/src/implementation/execute.ts b/packages/mcp/src/implementation/execute.ts
+--- a/packages/mcp/src/implementation/execute.ts
++++ b/packages/mcp/src/implementation/execute.ts
+@@ -2313,7 +2313,6 @@ function runProgram(
+         message: diagnostic(error, {
+           operation,
+           reference: progress.reference,
+-          othersMayHaveRun: progress.calls.some(() => true),
+         }),
+       });
+       const matchedUnread =

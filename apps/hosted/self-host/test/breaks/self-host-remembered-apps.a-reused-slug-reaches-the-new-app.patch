@@ -1,0 +1,11 @@
+diff --git a/apps/hosted/server/src/implementation/mcp-http.ts b/apps/hosted/server/src/implementation/mcp-http.ts
+--- a/apps/hosted/server/src/implementation/mcp-http.ts
++++ b/apps/hosted/server/src/implementation/mcp-http.ts
+@@ -500,7 +500,6 @@ export const dispatchHostedMcp = <E, R>(
+           !targetFailed &&
+           target.app !== undefined &&
+           Result.isSuccess(target.app) &&
+-          target.app.success.slug === expectedSlug &&
+           target.app.success.activeVersion !== null &&
+           fold !== undefined &&
+           Exit.isSuccess(fold.result) &&

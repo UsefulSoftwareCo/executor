@@ -1,5 +1,5 @@
-import { Clock, Effect, Schema } from "effect";
-import { SqlClient } from "effect/sql";
+import { Clock, Effect, Option, Schema } from "effect";
+import { SqlClient, type Statement } from "effect/sql";
 import type { StartFailure } from "../../../apps-next/src/contract.ts";
 import type { AppIconEntry } from "./icons.ts";
 
@@ -146,11 +146,44 @@ export type UnavailablePart = typeof UnavailablePart.Type;
 const unavailableJson = (parts: ReadonlyArray<UnavailablePart> | null) =>
   parts === null || parts.length === 0 ? null : JSON.stringify(parts);
 
+export const Serves = Schema.Struct({ prompts: Schema.Boolean, resources: Schema.Boolean });
+export type Serves = typeof Serves.Type;
+
+const addedToDescription = (sql: SqlClient.SqlClient, added: Statement.Fragment) =>
+  sql`case when jsonb_typeof(description) = 'object' then description || ${added}
+    else description end`;
+
+export const readSettingsChange = (id: string) =>
+  Effect.flatMap(
+    SqlClient.SqlClient,
+    (sql) => sql<{ readonly changed: string | null }>`
+      select description ->> 'settingsChangedAt' as changed
+      from apps_host_deployments where id = ${id}`,
+  ).pipe(Effect.map((rows) => rows[0]?.changed ?? null));
+
+export const recordSettingsChange = (app: string) =>
+  Effect.flatMap(
+    SqlClient.SqlClient,
+    (sql) => sql`update apps_host_deployments set refreshed_at = null, listed_at = null,
+        description = ${addedToDescription(sql, sql`jsonb_build_object('settingsChangedAt', clock_timestamp())`)}
+      where app = ${app} and status = 'active'`,
+  ).pipe(Effect.asVoid);
+
+export const recordServesByMember = (id: string) =>
+  Effect.flatMap(
+    SqlClient.SqlClient,
+    (sql) => sql`update apps_host_deployments
+      set description = ${addedToDescription(sql, sql`'{"servesByMember": true}'::jsonb`)}
+      where id = ${id} and status = 'active'`,
+  ).pipe(Effect.asVoid);
+
 export const recordListing = (row: {
   readonly id: string;
+  readonly settingsChange: string | null;
   readonly tools: ReadonlyArray<McpTool>;
   readonly instructions: string | null;
   readonly unavailable: ReadonlyArray<UnavailablePart> | null;
+  readonly serves: Serves | null;
   readonly ttlMs: number | null;
   readonly listedAt: Date;
 }) =>
@@ -159,9 +192,12 @@ export const recordListing = (row: {
     (sql) => sql`update apps_host_deployments set tools = ${JSON.stringify(row.tools)}::jsonb,
         instructions = ${row.instructions}, tools_ttl_ms = ${row.ttlMs}, listed_at = ${row.listedAt},
         unavailable = ${unavailableJson(row.unavailable)}::jsonb,
+        description = ${addedToDescription(sql, sql`${JSON.stringify({ serves: row.serves })}::jsonb`)},
         needs_setup = null
-      where id = ${row.id} and status = 'active'`,
-  ).pipe(Effect.asVoid);
+      where id = ${row.id} and status = 'active'
+        and description ->> 'settingsChangedAt' is not distinct from ${row.settingsChange}
+      returning id`,
+  ).pipe(Effect.map((rows) => rows.length > 0));
 
 export const QuestionResend = Schema.Struct({
   deployment: Schema.String,
@@ -395,6 +431,17 @@ export const ActiveDeployment = Schema.Struct({
 });
 export type ActiveDeployment = typeof ActiveDeployment.Type;
 
+const decodeServes = Schema.decodeUnknownOption(
+  Schema.Struct({ serves: Serves, servesByMember: Schema.optionalKey(Schema.Boolean) }),
+);
+
+export const declaresNone = (deployment: ActiveDeployment, kind: keyof Serves) =>
+  deployment.listed_at !== null &&
+  Option.exists(
+    decodeServes(deployment.description),
+    ({ serves, servesByMember }) => !serves[kind] && servesByMember !== true,
+  );
+
 const Json = Schema.fromJsonString(Schema.Unknown);
 const parsed = (value: unknown) =>
   typeof value === "string" ? Schema.decodeUnknownSync(Json)(value) : value;
@@ -575,6 +622,7 @@ export const recordActivation = (row: {
   readonly tools: ReadonlyArray<McpTool>;
   readonly instructions: string | null;
   readonly unavailable: ReadonlyArray<UnavailablePart> | null;
+  readonly serves: Serves | null;
   readonly ttlMs: number | null;
   readonly listedAt: Date | null;
   readonly needsSetup: StartFailure | null;
@@ -589,7 +637,8 @@ export const recordActivation = (row: {
         yield* sql`update apps_host_deployments set status = 'superseded'
           where app = ${row.app} and status = 'active' and id <> ${row.id}`;
         yield* sql`update apps_host_deployments set status = 'active',
-            description = ${JSON.stringify(row.description)}::jsonb, mcp_path = ${row.mcpPath},
+            description = ${JSON.stringify(row.description)}::jsonb
+              || ${JSON.stringify({ serves: row.serves })}::jsonb, mcp_path = ${row.mcpPath},
             tools = ${JSON.stringify(row.tools)}::jsonb, instructions = ${row.instructions},
             unavailable = ${unavailableJson(row.unavailable)}::jsonb,
             tools_ttl_ms = ${row.ttlMs}, listed_at = ${row.listedAt}, refreshed_at = null,

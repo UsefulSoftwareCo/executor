@@ -1,0 +1,14 @@
+diff --git a/packages/mcp/src/implementation/tool-surface.ts b/packages/mcp/src/implementation/tool-surface.ts
+index 2ebdcff9a6..cd60db85e5 100644
+--- a/packages/mcp/src/implementation/tool-surface.ts
++++ b/packages/mcp/src/implementation/tool-surface.ts
+@@ -508,8 +508,7 @@ const makeReadAhead = <E extends Error>(
+       return app !== undefined &&
+         opens.length <= place.app + surfaceLimits.directAppsAhead &&
+         tools < surfaceLimits.directPageTools &&
+-        chars <= surfaceLimits.directPageChars &&
+-        !isRunning(opens.at(-1))
++        chars <= surfaceLimits.directPageChars
+         ? startOpen(app)
+         : undefined;
+     };

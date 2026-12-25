@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a call did not check who may use its app, a program could call an app it found just before that app stopped being shared with the caller."
+}

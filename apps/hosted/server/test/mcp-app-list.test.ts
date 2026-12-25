@@ -6,6 +6,7 @@ import {
   appListDatabase,
   appListHost,
   outcome,
+  shownBy,
   versionId,
   type AppShape,
 } from "../testing/mcp-app-list.ts";
@@ -136,9 +137,7 @@ tests(declarations, {
           expect(yield* outcome(together.listAccounts({ app })), app).toEqual({
             answered: yield* host.accountsAlone(grant, app),
           });
-        const listed = shown.filter((app) =>
-          apps.some((shape, index) => appId(index) === app && shape.format !== "new"),
-        );
+        const listed = shown;
         const alone = yield* host.request(grant);
         const answers = yield* Effect.forEach(
           listed,
@@ -169,6 +168,10 @@ tests(declarations, {
             ),
           ),
         },
+        "new-format apps among the others": {
+          grant: "everything",
+          apps: [needing, newFormat, { ...needing, own: 2 }, newFormat],
+        },
         "a grant for one account": {
           grant: "one account",
           apps: (["one", "many"] as const).map((slot) => ({
@@ -185,6 +188,40 @@ tests(declarations, {
         },
       },
     },
+  ),
+  "all-tools-lists-follow-access": property(
+    {
+      apps: Apps,
+      grant: Schema.Literals(["everything", "even apps"]),
+      lost: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 5 })),
+    },
+    ({ apps, grant, lost }) =>
+      Effect.gen(function* () {
+        const shapes = [
+          needing,
+          { ...needing, audience: "private" as const },
+          newFormat,
+          { ...newFormat, audience: "private" as const },
+          ...apps.map((app) => ({ ...app, own: 2, shared: 2 })),
+        ];
+        const usable = [...shapes.keys()].filter((index) => {
+          const shape = shapes[index];
+          return (
+            shape?.audience === "everyone" &&
+            shape.format !== "undeployed" &&
+            (grant === "everything" || index % 2 === 0)
+          );
+        });
+        const host = yield* appListHost(shapes);
+        const mcp = yield* host.mcp(grant, "all-tools");
+        expect(shownBy(yield* mcp.send("tools/list")).toSorted()).toEqual(usable.toSorted());
+        const gone = usable[lost % usable.length] ?? 0;
+        yield* host.makePrivate(gone);
+        expect(shownBy(yield* mcp.send("tools/list")).toSorted()).toEqual(
+          usable.filter((index) => index !== gone).toSorted(),
+        );
+      }).pipe(Effect.provide(appListDatabase)),
+    { runs: 3 },
   ),
   "each-version-has-its-own-requirements": property(
     { apps: Apps },
