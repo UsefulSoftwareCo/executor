@@ -612,7 +612,7 @@ export class Records {
       `UPDATE records_invocations
          SET outcome = ?, error_tag = ?, error_message = ?,
              duration_ms = MAX(0, ? - started_at)
-       WHERE outcome = 'running' AND started_at < ?`,
+       WHERE start IS NULL AND outcome = 'running' AND started_at < ?`,
       outcome,
       clip(tag, 200),
       clip(message, WRITE_LIMITS.errorMessageChars),
@@ -669,6 +669,9 @@ export class Records {
   }
 
   #insertInvocation(row: Invocation, write: "replace" | "finish" = "replace"): void {
+    const open = row.outcome === "running" || row.outcome === "awaiting_approval";
+    // external: Cloudflare bills every row a statement reads. The sweeps find open calls in the (start, started_at) index as rows with no start, so an open call is always stored without one.
+    const start = open ? null : (row.start ?? null);
     this.#exec(
       `INSERT ${write === "replace" ? "OR REPLACE " : ""}INTO records_invocations
         (id, kind, name, via, caller_user, caller_org, reference, trace_id, version, started_at,
@@ -695,8 +698,8 @@ export class Records {
       clip(row.errorMessage, WRITE_LIMITS.errorMessageChars),
       row.bytesOut,
       row.approval ?? null,
-      row.start ?? null,
-      row.start === "cold" && row.startMs !== null && row.startMs !== undefined
+      start,
+      start === "cold" && row.startMs !== null && row.startMs !== undefined
         ? Math.max(0, Math.round(row.startMs))
         : null,
       row.page === null || row.page === undefined
@@ -763,7 +766,8 @@ export class Records {
       `UPDATE records_invocations
          SET outcome = 'denied', error_tag = 'ApprovalExpired', error_message = ?,
              duration_ms = MAX(0, ? - started_at)
-       WHERE outcome = 'awaiting_approval' AND started_at >= ? AND started_at < ?`,
+       WHERE start IS NULL AND outcome = 'awaiting_approval'
+         AND started_at >= ? AND started_at < ?`,
       APPROVAL_EXPIRED,
       now,
       this.#approvalsSweptTo,
@@ -778,7 +782,8 @@ export class Records {
       `UPDATE records_invocations
          SET outcome = 'unknown', error_tag = 'OutcomeUnknown', error_message = ?,
              duration_ms = MAX(0, ? - started_at)
-       WHERE outcome = 'running' AND status_code IS NULL AND started_at >= ? AND started_at < ?`,
+       WHERE start IS NULL AND outcome = 'running' AND status_code IS NULL
+         AND started_at >= ? AND started_at < ?`,
       OUTCOME_UNKNOWN,
       now,
       this.#runningSweptTo,

@@ -1,8 +1,8 @@
 diff --git a/packages/apps-host/src/worker/records.ts b/packages/apps-host/src/worker/records.ts
-index 8533479653..3ba6c2974a 100644
+index 7421869379..9d424d0713 100644
 --- a/packages/apps-host/src/worker/records.ts
 +++ b/packages/apps-host/src/worker/records.ts
-@@ -692,10 +692,6 @@ export class Records {
+@@ -713,10 +713,6 @@ export class Records {
        row.id,
        row.id,
      );

@@ -3384,7 +3384,7 @@ export const invariants = {
   },
   "apps-host-open-calls-close-after-restart": {
     file: "packages/apps-host/test/call-record-sweep.test.ts",
-    rule: "The first sweep after the app host's object restarts reads every call record, so a call or an approval left open before the restart is closed.",
+    rule: "The first sweep after the app host's object restarts covers every open call and approval, however old, so one left open before the restart is closed.",
     whyNoSurface:
       "No surface restarts the app host's object between two sweeps. The test runs Records in a real workerd and restarts it.",
     imports: ["../testing/prepare-records.ts"],
@@ -3402,6 +3402,34 @@ export const invariants = {
     whyNoSurface:
       "A failed storage write cannot be caused from a surface. The test runs Records in a real workerd with a trigger that refuses the write, then removes it.",
     imports: ["../testing/prepare-records.ts"],
+  },
+  "apps-host-restart-reads-open-calls": {
+    file: "packages/apps-host/test/call-record-restart.test.ts",
+    rule: "After the app host's object restarts, its sweeps read the calls that have no start, which include every open one, and never the finished calls that have one.",
+    whyNoSurface:
+      "What a sweep reads shows only as the app host's storage cost. The test runs Records in a real workerd, restarts it and counts the rows its statements read.",
+    imports: ["../testing/prepare-records.ts", "../testing/stateless-host.ts"],
+  },
+  "apps-host-restart-closes-each-open-call": {
+    file: "packages/apps-host/test/call-record-restart.test.ts",
+    rule: "A running call, a deploy's row and a waiting approval left open by a restart are each closed: by the first call after it as cut off (the approval stays), and by a sweep once their time is up as unknown or expired, with the duration counted from their start.",
+    whyNoSurface:
+      "No surface restarts the app host's object with a deploy and an approval open. The test runs Records in a real workerd, restarts it and reads the rows.",
+    imports: ["../testing/prepare-records.ts", "../testing/stateless-host.ts"],
+  },
+  "apps-host-open-calls-store-no-start": {
+    file: "packages/apps-host/test/call-record-restart.test.ts",
+    rule: "A call stored as running or as waiting for approval has no start, whoever wrote it, because the sweeps look for open calls only among the rows without one.",
+    whyNoSurface:
+      "No caller sends a start with an open call today, so no surface can. The test writes such rows to Records in a real workerd.",
+    imports: ["../testing/prepare-records.ts", "../testing/stateless-host.ts"],
+  },
+  "apps-host-sweeps-match-full-read": {
+    file: "packages/apps-host/test/call-record-restart.test.ts",
+    rule: "Whatever calls, approvals and deploys an app had and whenever its object restarted, the sweeps leave the same rows as statements that read every call record, and the two can take turns on one app, as they do across a deploy or a revert.",
+    whyNoSurface:
+      "A surface shows the rows one kind of sweep left, not what the other would have. The test runs both over generated histories in a real workerd and compares every column.",
+    imports: ["../testing/prepare-records.ts", "../testing/stateless-host.ts"],
   },
   "apps-host-finish-matches-rewrite": {
     file: "packages/apps-host/test/call-record-finish.test.ts",
