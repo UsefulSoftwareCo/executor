@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The hint made for app data lets Cloudflare create a session object anywhere in eastern North America, up to 30 ms from the database's region."
+}

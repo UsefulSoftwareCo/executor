@@ -12,10 +12,12 @@ import {
   Tracer,
   type Scope,
 } from "effect";
+import { Hex } from "effect/encoding";
 import { withKeepAlive } from "./keep-alive.ts";
 import { holdingUntilSent } from "./result-turns.ts";
 import { McpProtocol, McpServer } from "effect/ai";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { CurrentCallerSession, type McpBackend } from "../contracts/backend.ts";
 import type { ElicitationMode } from "../contracts/elicitation.ts";
 import { defaultToolMode } from "../contracts/tool-mode.ts";
 import {
@@ -192,6 +194,48 @@ const browserSessionSuffix = (session: string) => `,"browser",${JSON.stringify(s
 const browserIdentity = (product: string, session: string) =>
   JSON.stringify([product, "browser", session]);
 
+const callerSessionOf = (caller: string, session: string | undefined) =>
+  Effect.map(
+    Effect.promise(() =>
+      crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(JSON.stringify([caller, session ?? null])),
+      ),
+    ),
+    (digest) => Hex.encode(new Uint8Array(digest)),
+  );
+
+const inCallerSession = (backend: McpBackend<Error>): McpBackend<Error> => {
+  const named = <A, E, R>(
+    call: (options: { readonly callerSession?: string }) => Effect.Effect<A, E, R>,
+  ) =>
+    Effect.flatMap(CurrentCallerSession, (callerSession) =>
+      call(callerSession === undefined ? {} : { callerSession }),
+    );
+  const resumeLostQuestion = backend.resumeLostQuestion;
+  return {
+    ...backend,
+    callTool: (input, options) =>
+      named((session) => backend.callTool(input, { ...options, ...session })),
+    resumeInvocation: (request, response, options) =>
+      named((session) => backend.resumeInvocation(request, response, { ...options, ...session })),
+    ...(resumeLostQuestion === undefined
+      ? {}
+      : {
+          resumeLostQuestion: (caller, requestId) =>
+            Effect.map(resumeLostQuestion(caller, requestId), (lost) =>
+              lost?.status === "call"
+                ? {
+                    ...lost,
+                    answer: (response, options) =>
+                      named((session) => lost.answer(response, { ...options, ...session })),
+                  }
+                : lost,
+            ),
+        }),
+  };
+};
+
 const withLink = (
   result: McpExecutionResult,
   sessionId: string,
@@ -204,6 +248,9 @@ const withLink = (
     : Effect.succeed(result);
 
 export const makeMcp = (options: McpOptions) =>
+  serveMcp({ ...options, backend: inCallerSession(options.backend) });
+
+const serveMcp = (options: McpOptions) =>
   Effect.gen(function* () {
     const toolModeOf = options.toolMode ?? Effect.succeed(defaultToolMode);
     const executions = yield* makeExecutions(
@@ -547,7 +594,14 @@ export const makeMcp = (options: McpOptions) =>
             return yield* prepared.listing === undefined
               ? answered
               : Effect.provideService(answered, CurrentCatalogListing, prepared.listing);
-          }),
+          }).pipe(
+            Effect.provideServiceEffect(
+              CurrentCallerSession,
+              Effect.flatMap(options.caller, (caller) =>
+                callerSessionOf(caller, request.headers["mcp-session-id"]),
+              ),
+            ),
+          ),
         );
       }).pipe(
         Effect.updateContext((context: Context.Context<Scope.Scope>) =>

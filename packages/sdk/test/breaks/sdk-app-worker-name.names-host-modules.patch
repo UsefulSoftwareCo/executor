@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/app-runner.ts b/packages/sdk/src/implementation/app-runner.ts
+index 1f49f363f5..fbe7d8abbe 100644
+--- a/packages/sdk/src/implementation/app-runner.ts
++++ b/packages/sdk/src/implementation/app-runner.ts
+@@ -386,7 +386,7 @@ const selectedIdentity = (build: string, accounts: HostAccounts) => {
+   ]);
+   const known = identities.get(key);
+   if (known !== undefined) return Effect.succeed(known);
+-  return facetIdentity(`${build}\n${hostModulesRevision}`, slots).pipe(
++  return facetIdentity(build, slots).pipe(
+     Effect.tap((identity) =>
+       Effect.sync(() => {
+         identities.set(key, identity);

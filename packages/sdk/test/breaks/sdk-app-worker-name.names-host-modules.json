@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The name must cover the modules the host loads beside the app."
+}

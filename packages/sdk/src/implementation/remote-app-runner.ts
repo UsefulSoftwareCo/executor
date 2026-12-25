@@ -130,7 +130,9 @@ const ParsedRemoteResult = Schema.fromJsonString(
     RemoteRefusal,
   ]),
 );
-const encodedInvocation = Schema.fromJsonString(WorkerInvocation);
+const encodedInvocation = Schema.fromJsonString(
+  WorkerInvocation satisfies { readonly fields: Readonly<Record<keyof AppInvocation, unknown>> },
+);
 const encodedBuild = Schema.fromJsonString(LoadedWorkerBuild);
 export const encodeLoadedBuild = (build: LoadedWorkerBuild) =>
   asciiJson(Schema.encodeSync(encodedBuild)(build));

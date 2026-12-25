@@ -96,6 +96,13 @@ export const invariants = {
       "Web journeys run Linux Chromium and cannot choose a Mac or Windows browser. Linux shows the downloads inline and never has the Other platforms button in the dialog.",
     imports: ["./apps-dom.ts", "react", "react-dom/client"],
   },
+  "schedule-approvals-named-in-server-html": {
+    file: "packages/dashboard-start/test/schedules-ui.test.ts",
+    rule: "The server's HTML of an app's schedules names the chosen approval mode in each schedule's approvals box: before the schedule is first enabled, for each saved mode, and when the reader cannot change it.",
+    whyNoSurface:
+      "Web journeys read the page after React has filled the box in the browser. They reach the server's HTML only when a checkpoint lands before that, which depends on the machine's load.",
+    imports: ["./schedules-server.ts", "@executor-js/sdk", "jsdom", "react", "react-dom/server"],
+  },
   "dashboard-workflow-start-scoped-first-pages": {
     file: "packages/ui/test/resource-atoms.test.ts",
     rule: "Starting a workflow acknowledges the returned run on the first page of all runs and the matching workflow in the same app and organization, without changing other filters, cursors or organizations.",
@@ -284,6 +291,13 @@ export const invariants = {
       "Traces reach only the operator's trace collector; the test reads the batch the isolate sends it.",
     imports: ["../src/idle-spans.ts", "../src/isolate.ts", "../src/transport.ts"],
   },
+  "cloud-idle-waits-cost-no-log-line": {
+    file: "apps/hosted/cloud/test/invocation-phases.test.ts",
+    rule: "A Cloud Worker or Durable Object invocation logs a wait for its isolate or object only when the wait took measurable time, and logs every initialization, even one of 0 ms, because that record marks a cold start. The invocation summary reports a wait of 0 when a response was recorded without a wait, and reports no wait when there was no response.",
+    whyNoSurface:
+      "The records go to Cloudflare's log pipeline and the tail Worker, whose summary reaches only the operator's trace collector; the test runs Alchemy's own bridges and reads what they log.",
+    imports: ["../testing/invocation-phases.ts"],
+  },
   "cloud-telemetry-app-records-share-one-export": {
     file: "packages/telemetry/test/isolate-app-records.test.ts",
     rule: "Every span a Cloud isolate's app calls hand over reaches the collector once, in one export for all the calls of that second, and the export is tried again when the collector answers that it is busy.",
@@ -297,6 +311,82 @@ export const invariants = {
     whyNoSurface:
       "The record reaches only the operator's collector, where a monitor counts it; the test reads the batches the isolate sends.",
     imports: ["../src/app-forwarder.ts", "../src/isolate.ts", "../src/transport.ts"],
+  },
+  "cloud-telemetry-binding-has-no-metrics-target": {
+    file: "apps/hosted/cloud/test/telemetry-binding.test.ts",
+    rule: "The telemetry setting a deployed Cloud Worker is bound to names a traces and a logs target, each with its own dataset and the ingest token, and no metrics target.",
+    whyNoSurface:
+      "The setting is a deploy-time Worker binding, and what it exports reaches only the operator's collector; the test evaluates the binding as a deploy does.",
+    imports: [
+      "../src/infrastructure/telemetry.ts",
+      "alchemy",
+      "alchemy/AlchemyContext",
+      "alchemy/Axiom",
+      "alchemy/Output",
+      "alchemy/Stage",
+      "alchemy/State",
+    ],
+  },
+  "cloud-invocation-logs-off-only-on-the-tail-worker": {
+    file: "apps/hosted/cloud/test/invocation-logs.test.ts",
+    rule: "In the production stack only the invocation telemetry tail Worker turns its invocation logs off. Its other log settings match every other Worker's, and every other Worker that stores logs keeps its invocation logs.",
+    whyNoSurface:
+      "Workers Logs are a setting Cloudflare applies to a deployed Worker, and lab runs Cloud without Cloudflare's logging. No request can see it.",
+    imports: ["../testing/production-workers.ts"],
+  },
+  "cloud-session-callers-run-beside-the-database": {
+    file: "apps/hosted/cloud/test/session-location.test.ts",
+    rule: "In the production stack every Worker bound to another Worker's MCP session objects, Api and ApiApps among them, is placed in the database's region.",
+    whyNoSurface:
+      "Cloudflare creates a session object near the Worker that first asks for it. Placement is a setting of a deployed Worker, and lab runs Cloud on one machine.",
+    imports: ["../testing/production-workers.ts"],
+  },
+  "cloud-session-objects-take-no-location-hint": {
+    file: "apps/hosted/cloud/test/session-location.test.ts",
+    rule: "The MCP gateway asks Cloudflare for a session object, in Api's own sessions and in the twin's, without a location hint, even when its Worker has one for app data.",
+    whyNoSurface:
+      "A hint changes only where Cloudflare creates the object, and lab's workerd ignores it. The test runs the gateway and reads what it asks its session namespaces for.",
+    imports: ["../testing/session-gateway.ts"],
+  },
+  "telemetry-isolate-metrics-need-a-target": {
+    file: "packages/telemetry/test/metrics-export.test.ts",
+    rule: "A Cloud isolate sends the metrics it updates to its metrics target. With no metrics target it sends them nowhere, and its spans and logs still leave.",
+    whyNoSurface:
+      "Telemetry reaches only the operator's collector; the test reads the requests the isolate sends.",
+    imports: ["../src/isolate.ts", "../src/transport.ts"],
+  },
+  "telemetry-otlp-endpoint-exports-metrics": {
+    file: "packages/telemetry/test/metrics-export.test.ts",
+    rule: "A Self-host, local or desktop process given only OTEL_EXPORTER_OTLP_ENDPOINT exports its metrics, spans and logs to that collector, in either metrics encoding.",
+    whyNoSurface:
+      "Telemetry reaches only the collector the operator names; the test reads the requests the process sends it.",
+    imports: ["../src/config.ts", "../src/layer.ts", "../src/transport.ts"],
+  },
+  "cloud-telemetry-request-context-on-console-only": {
+    file: "packages/telemetry/test/request-context.test.ts",
+    rule: "A Cloud isolate writes the line that names each request's trace to its console and never to its logs target. Every other line goes to both, in order, and an export that would carry only that line is not sent.",
+    whyNoSurface:
+      "Logs reach only Cloudflare's console and the operator's log collector; the test reads both from the isolate's exporter.",
+    imports: ["../src/http.ts", "../src/isolate.ts", "../src/transport.ts"],
+  },
+  "telemetry-otlp-endpoint-exports-request-context": {
+    file: "packages/telemetry/test/request-context.test.ts",
+    rule: "A Self-host, local or desktop process given OTEL_EXPORTER_OTLP_ENDPOINT exports every line it logs to that collector, including the line that names each request's trace.",
+    whyNoSurface:
+      "Telemetry reaches only the collector the operator names; the test reads the requests the process sends it.",
+    imports: ["../src/config.ts", "../src/http.ts", "../src/layer.ts", "../src/transport.ts"],
+  },
+  "cloud-invocation-summary-names-its-trace": {
+    file: "apps/hosted/cloud/test/invocation-trace.test.ts",
+    rule: "The tail Worker's summary of a Cloud invocation names the trace and span of the request it served, read from the line the Worker writes to its console, and marks the trace as sampled whether or not the caller sampled it.",
+    whyNoSurface:
+      "The summary reaches only the operator's trace collector; the test hands the console lines a request writes to the tail Worker's own summary.",
+    imports: [
+      "../src/implementation/invocation-summary.ts",
+      "@executor-js/telemetry/http",
+      "@executor-js/telemetry/isolate",
+      "@executor-js/telemetry/transport",
+    ],
   },
   "mcp-optional-refusals-not-failures": {
     file: "packages/apps/test/mcp-optional-refusals.test.ts",
@@ -372,6 +462,41 @@ export const invariants = {
     whyNoSurface:
       "A client that disconnects or a Worker request that Cloudflare stops at the right moment cannot be arranged from a surface.",
     imports: ["../testing/shared-skill-loads.ts"],
+  },
+  "skill-read-finds-its-app-once": {
+    file: "packages/sdk/test/skill-reads.test.ts",
+    rule: "Listing, bundling or reading an app's skills finds the app and its active version in one statement. Named accounts take one more, sent without waiting for the first, and a version that is not active takes one more after it.",
+    whyNoSurface:
+      "The answers are the same either way. Each repeated statement is a round trip between a Cloud session and Postgres that the person listing skills waits for.",
+    imports: ["../testing/skill-reads.ts"],
+  },
+  "skill-read-serves-the-version-asked-for": {
+    file: "packages/sdk/test/skill-reads.test.ts",
+    rule: "Listing, bundling or reading an app's skills serves the active version when none is named, and the named one when it is an earlier version of that app. A version of another app is VersionNotFound.",
+    whyNoSurface:
+      "Journeys read the active version's skills. Naming another app's version takes an id that no page or tool offers for this app.",
+    imports: ["../testing/skill-reads.ts"],
+  },
+  "skill-read-keeps-to-its-owner": {
+    file: "packages/sdk/test/skill-reads.test.ts",
+    rule: "A skill read that names an owner answers AppNotFound for an app another owner holds, whichever version or accounts it names, and neither checks access to that app nor runs it.",
+    whyNoSurface:
+      "A host checks the reader's access to the app first, so on a surface a missing owner filter stays hidden until that check is wrong too.",
+    imports: ["../testing/skill-reads.ts"],
+  },
+  "skill-read-keeps-to-its-owner-when-accounts-fail": {
+    file: "packages/sdk/test/skill-reads.test.ts",
+    rule: "A skill read answers AppNotFound for an app another owner holds even when the accounts it names cannot be read. For the app's own owner the same failure is a StorageError.",
+    whyNoSurface:
+      "No request can make the read of the accounts fail while the read of the app beside it succeeds.",
+    imports: ["../testing/skill-reads.ts"],
+  },
+  "skill-read-checks-access-after-a-load": {
+    file: "packages/sdk/test/skill-reads.test.ts",
+    rule: "A reader that waits for a stored copy of an app's skills, or for a load another reader started, has its access to the app checked for the app's owner once that load has finished and before it gets anything. Access withdrawn meanwhile is refused.",
+    whyNoSurface:
+      "Access has to be withdrawn while one load is running, which a surface can only do by chance.",
+    imports: ["../testing/skill-reads.ts"],
   },
   "large-skill-catalog-shared-while-read": {
     file: "packages/sdk/test/large-skill-catalog.test.ts",
@@ -724,6 +849,37 @@ export const invariants = {
       "fumadb-effect/pglite",
     ],
   },
+  "ready-run-wakes-the-scheduler-now": {
+    file: "packages/sdk/test/scheduled-run-wake.test.ts",
+    rule: "While a run is ready to resume, the scheduler's next wake is now, whether the run's expiry is unset, past or still to come.",
+    whyNoSurface:
+      "A request cannot leave a ready run waiting: the scheduler takes it at once. The test stores the run.",
+    imports: [
+      "../src/contracts/schedules.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/database.ts",
+      "../src/implementation/host-crypto.ts",
+      "../src/implementation/schedules.ts",
+      "../src/implementation/storage.ts",
+      "fumadb-effect/pglite",
+    ],
+  },
+  "scheduler-probes-read-the-run-index": {
+    file: "packages/sdk/test/scheduled-run-wake.test.ts",
+    rule: "The statements that find the scheduler's next wake and count its running runs read scheduled runs through an index under a plan Postgres reuses for any value, however many finished runs there are and however few may run at once.",
+    whyNoSurface:
+      "Answers are the same either way. A scan of every finished run shows only in the database's CPU, and only once a connection has reused the plan.",
+    imports: [
+      "../src/contracts/schedules.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/database.ts",
+      "../src/implementation/host-crypto.ts",
+      "../src/implementation/schedules.ts",
+      "../src/implementation/storage.ts",
+      "@effect/sql-pglite",
+      "fumadb-effect/pglite",
+    ],
+  },
   "scheduled-run-pages-make-the-whole-history": {
     file: "packages/sdk/test/scheduled-run-pages.test.ts",
     rule: "Scheduled runs are listed newest first, one page at a time. Following `older` from page to page lists every run of the owner and apps asked for exactly once, and nothing of another owner or app. Only the last run of a page with more after it has `older`. Runs waiting for approval are listed in full. A cursor Executor did not issue, or a page size or cursor on that full list, is refused.",
@@ -764,6 +920,104 @@ export const invariants = {
       "../src/implementation/storage.ts",
       "fumadb-effect/pglite",
     ],
+  },
+  "background-requirements-keep-their-own-accounts": {
+    file: "packages/sdk/test/background-accounts.test.ts",
+    rule: "When an app has several requirements of the same service, app-wide or personal, a schedule or webhook runs each on the accounts linked to that requirement, in whatever order the links are read.",
+    whyNoSurface:
+      "A run on the wrong account of the right service succeeds, so no answer shows it. The test resolves the accounts directly.",
+    imports: ["../testing/background-apps.ts"],
+  },
+  "background-accounts-read-the-app-once": {
+    file: "packages/sdk/test/background-accounts.test.ts",
+    rule: "Choosing the accounts of a schedule or webhook reads the app and its active version with one database statement, a version the webhook names that is not active with one more, and the linked accounts' providers with none beyond the product's own read of the links.",
+    whyNoSurface:
+      "The run is the same however many statements chose its accounts. Every scheduled run and webhook delivery waits for each of them, which only their number shows.",
+    imports: ["../testing/background-apps.ts"],
+  },
+  "background-accounts-say-what-is-missing": {
+    file: "packages/sdk/test/background-accounts.test.ts",
+    rule: "Choosing the accounts of a schedule or webhook uses the version it names, or the active one when it names none. It answers AppNotFound for an app that does not exist, AppNotDeployed for an app without an active version when none is named, VersionNotFound for a version of another app or none, and AccountRequired with the version and slot when that version needs an account that is not linked. The links are not read before the app and the version are found.",
+    whyNoSurface:
+      "A webhook keeps the version it was registered with, and an app or version that disappears between the callback and this read cannot be arranged on a surface.",
+    imports: ["../testing/background-apps.ts"],
+  },
+  "scheduled-run-uses-accounts-chosen-after-its-claim": {
+    file: "packages/sdk/test/scheduled-run-accounts.test.ts",
+    rule: "A scheduled run chooses its accounts exactly twice: once before it is claimed, to learn whether it has to wait for an account, and once after it is claimed and authorized. It reads the app's schedule and calls the tool with the second choice, so an account linked in between is used and one unlinked in between is not.",
+    whyNoSurface:
+      "The link has to change between two steps of one run, which a surface can only do by chance.",
+    imports: [
+      "../src/contracts/apps.ts",
+      "../src/contracts/executor.ts",
+      "../src/contracts/schedules.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/host-crypto.ts",
+      "../src/implementation/schedules.ts",
+      "../testing/background-apps.ts",
+    ],
+  },
+  "hosted-background-links-carry-the-stored-provider": {
+    file: "apps/hosted/server/test/background-account-links.test.ts",
+    rule: "The app links and user links a hosted product gives background work name the provider each account was connected to, including one the app no longer requires, so a schedule or webhook runs on the accounts of the provider it requires now.",
+    whyNoSurface:
+      "The links are given to the SDK inside the server. A run that skips an outdated account does not show where its provider came from.",
+    imports: ["../testing/background-account-links.ts"],
+  },
+  "hosted-background-links-leave-out-unusable-accounts": {
+    file: "apps/hosted/server/test/background-account-links.test.ts",
+    rule: "The app links a hosted product gives background work leave out an account that was removed, one another organization owns and one whose holder is no longer a member. The user links also leave out an account another member holds.",
+    whyNoSurface:
+      "Linking refuses these accounts, and removing a member or an account removes its links. The test writes the links a race could leave behind.",
+    imports: ["../testing/background-account-links.ts"],
+  },
+  "required-accounts-as-the-full-read": {
+    file: "apps/hosted/server/test/required-accounts.test.ts",
+    rule: "For any set of versions, the scope, provider and cardinality read for each account slot are what reading each version's whole requirements gives. A version that is gone, or has a slot whose scope, provider or cardinality cannot be read, has no answer.",
+    whyNoSurface:
+      "The MCP server reads the three fields on their own so the shared database sends less, and its answers are the same either way. The test stores versions no build writes, such as one with a slot missing its provider.",
+    imports: ["../testing/required-accounts.ts"],
+  },
+  "required-accounts-unscoped-is-user": {
+    file: "apps/hosted/server/test/required-accounts.test.ts",
+    rule: "A slot stored without a scope is read as a user requirement, as it is wherever a version's whole requirements are read.",
+    whyNoSurface:
+      "Only versions deployed before scopes existed store such a slot, and no surface deploys one now. The test stores one.",
+    imports: ["../testing/required-accounts.ts"],
+  },
+  "required-accounts-malformed-fails-alone": {
+    file: "apps/hosted/server/test/required-accounts.test.ts",
+    rule: "When what a version stores for its accounts is not a set of slots, reading the accounts of many versions gives that version no answer and every other version its own.",
+    whyNoSurface: "No surface stores malformed requirements. The test writes them.",
+    imports: ["../testing/required-accounts.ts"],
+  },
+  "required-accounts-refused-text-fails-alone": {
+    file: "apps/hosted/server/test/required-accounts.test.ts",
+    rule: "When a version's requirements hold text Postgres stores as JSON but cannot take apart, a NUL or half of a surrogate pair, reading the accounts of many versions gives that version no answer and every other version its own.",
+    whyNoSurface:
+      "An app would have to declare an icon or provider name with a character no editor types. One such app must not stop its organization's other apps from being searched.",
+    imports: ["../testing/required-accounts.ts"],
+  },
+  "required-accounts-fetch-only-needed": {
+    file: "apps/hosted/server/test/required-accounts.test.ts",
+    rule: "Reading the accounts versions require fetches none of their icons or provider definitions.",
+    whyNoSurface:
+      "The answers are the same either way; the difference is gigabytes a day leaving the database every organization shares. The test reads the rows the database sends.",
+    imports: ["../testing/required-accounts.ts"],
+  },
+  "local-background-links-carry-the-stored-provider": {
+    file: "apps/local/server/test/background-account-links.test.ts",
+    rule: "The app links and user links Local gives background work name the provider each account was connected to, including one the app no longer requires, so a schedule or webhook runs on the accounts of the provider it requires now.",
+    whyNoSurface:
+      "The links are given to the SDK inside the server. A run that skips an outdated account does not show where its provider came from.",
+    imports: ["../testing/background-account-links.ts"],
+  },
+  "local-background-links-leave-out-unusable-accounts": {
+    file: "apps/local/server/test/background-account-links.test.ts",
+    rule: "The app links and user links Local gives background work leave out an account that was removed, one another owner holds and one linked for another subject.",
+    whyNoSurface:
+      "Local has one owner and one subject, so no surface can link such an account. The test writes the links.",
+    imports: ["../testing/background-account-links.ts"],
   },
   "webhook-source-reads-only-live-subscriptions": {
     file: "packages/sdk/test/managed-webhooks.test.ts",
@@ -817,12 +1071,184 @@ export const invariants = {
       "@executor-js/sdk/core",
     ],
   },
+  "apps-host-skills-of-the-version-in-hand": {
+    file: "packages/apps-host/test/deployment-skills.test.ts",
+    rule: "Listing, bundling and reading an app's skills read the packaged skills by the id of the deployment the request already holds, so a deploy that lands after that deployment was read changes neither the version nor the skills in the answer.",
+    whyNoSurface:
+      "The deploy has to land between two database reads inside one request. The test lands it there with the real gateway, control plane and storage; only the app's host process is a stand-in.",
+    imports: ["../testing/deployment-skills.ts"],
+  },
+  "apps-host-skills-retry-reads-the-new-version": {
+    file: "packages/apps-host/test/deployment-skills.test.ts",
+    rule: "When the version a skills request started with cannot serve its catalog and another version has replaced it, the answer has the new version's id, its packaged skills and its catalog's skills, and does not say the catalog is unavailable.",
+    whyNoSurface:
+      "The old version has to stop answering and be replaced within one request, which a deploy on a real host does only by chance.",
+    imports: ["../testing/deployment-skills.ts"],
+  },
+  "apps-host-tools-read-no-skills": {
+    file: "packages/apps-host/test/deployment-skills.test.ts",
+    rule: "No statement run for tools/list in any tool mode, for a search or for a tool call selects a deployment's skills, and one skills listing selects them once for each app.",
+    whyNoSurface:
+      "The answers are the same either way. Only the bytes read from the database differ, and an app's skills can be megabytes.",
+    imports: ["../testing/deployment-skills.ts"],
+  },
+  "apps-host-skills-content-and-revision": {
+    file: "packages/apps-host/test/deployment-skills.test.ts",
+    rule: "Listing, bundling and reading serve the packaged skills, less those the app's own catalog replaces, then the catalog's, and an unchanged version keeps the revision it was served with before.",
+    whyNoSurface:
+      "Journeys show that packaged skills are listed and read. A revision that changed for every app at once would still look valid to each of them; the test compares it with recorded values.",
+    imports: ["../testing/deployment-skills.ts"],
+  },
+  "apps-host-skills-of-a-removed-app-fail": {
+    file: "packages/apps-host/test/deployment-skills.test.ts",
+    rule: "A skills request whose app is removed after its deployment was read fails: with AppNotFound once the app is gone, and with a storage error while only its deployments are. It never answers that the app has no packaged skills.",
+    whyNoSurface: "The removal has to land between two database reads inside one request.",
+    imports: ["../testing/deployment-skills.ts"],
+  },
+  "mcp-lists-read-only-the-callers-apps": {
+    file: "apps/hosted/self-host/test/served-apps.test.ts",
+    rule: "Answering tools/list, prompts/list or resources/list, a hosted MCP request asks the app host only which new-format apps the caller's own organization has, and about apps the caller may use that have no version in today's format. The new-format apps it shows are exactly those of the caller's organization that the caller's groups and grant allow and the app host serves: never one with an active version in today's format, one never deployed, or another customer's.",
+    whyNoSurface:
+      "An answer never shows another customer's apps, whether or not the request read them. The test records every app the request asks about.",
+    imports: ["../testing/served-apps.ts"],
+  },
+  "mcp-lists-without-new-format-apps-read-once": {
+    file: "apps/hosted/self-host/test/served-apps.test.ts",
+    rule: "When the caller's organization has no new-format app, prompts/list, resources/list, resources/templates/list and tools/list in the default tool mode each run one statement to find that out, and never read the organization's app list or who may use its apps.",
+    whyNoSurface:
+      "The answers are the same either way. The statements show only as load on the database and a slower answer.",
+    imports: ["../testing/served-apps.ts"],
+  },
+  "mcp-first-new-format-app-shows-next-request": {
+    file: "apps/hosted/self-host/test/served-apps.test.ts",
+    rule: "That an organization has no new-format app is remembered only for the MCP request that read it. The first one it deploys shows in the next request's lists.",
+    whyNoSurface:
+      "A surface shows the first app, but a journey cannot tell a late answer from a slow deploy. The test lists in every way before the deploy, and once after it.",
+    imports: ["../testing/served-apps.ts"],
+  },
+  "mcp-list-opens-no-other-app": {
+    file: "apps/hosted/self-host/test/served-apps.test.ts",
+    rule: "A hosted MCP request that listed apps is still refused every app its caller may not use. Another customer's new-format app answers as an app that does not exist, and a colleague's that is not shared with the caller answers as forbidden.",
+    whyNoSurface:
+      "An MCP client names apps by slug, and a slug the caller may not use never becomes an app's id. The test names the ids directly.",
+    imports: ["../testing/served-apps.ts"],
+  },
+  "mcp-served-apps-failed-read-asked-again": {
+    file: "apps/hosted/self-host/test/served-apps.test.ts",
+    rule: "A read of which apps the app host serves that failed, or has not answered yet, never makes a later read in the same MCP request treat a new-format app as undeployed.",
+    whyNoSurface:
+      "No surface can make one database read of a request fail or run late and the next one succeed.",
+    imports: ["../testing/served-apps.ts"],
+  },
+  "mcp-failed-owner-read-asked-again": {
+    file: "apps/hosted/self-host/test/served-apps.test.ts",
+    rule: "When the read of which new-format apps the caller's organization has fails, the MCP request never takes the organization to have none: the next list in that request reads it again and shows them.",
+    whyNoSurface:
+      "No surface can make one database read of a request fail and the next one succeed.",
+    imports: ["../testing/served-apps.ts"],
+  },
+  "local-mcp-lists-start-from-granted-apps": {
+    file: "apps/local/server/test/served-apps.test.ts",
+    rule: "An MCP list on Local reads the apps its grant allows, asks the app host only about those with no version in today's format, and asks nothing when there are none.",
+    whyNoSurface:
+      "The answers are the same either way. The test counts the statements of each list and what it asks the app host.",
+    imports: ["../testing/served-apps.ts"],
+  },
+  "local-mcp-lists-read-only-granted-apps": {
+    file: "apps/local/server/test/served-apps.test.ts",
+    rule: "An MCP list request on Local asks the app host only about the apps its grant allows that have no version in today's format, and shows exactly those of them the app host serves.",
+    whyNoSurface:
+      "An answer never shows an app outside the grant, whether or not the request read it. The test records every app the request asks about.",
+    imports: ["../testing/served-apps.ts"],
+  },
   "apps-host-per-member-app-keeps-server-icons": {
     file: "packages/apps-host/test/per-member-icons.test.ts",
     rule: "Activating a version stores the icons its MCP server declares, in order and with their themes, even when listing tools requires a member's account.",
     whyNoSurface:
       "The shipped journey fixtures have no app whose MCP server declares themed icons during initialization and then refuses tools/list without a member.",
     imports: ["../testing/per-member-icons.ts"],
+  },
+  "apps-host-undeclared-lists-not-asked": {
+    file: "packages/apps-host/test/undeclared-lists.test.ts",
+    rule: "Listing prompts, resources or resource templates over MCP sends no request to a new-format app whose MCP server declared at its last tool listing that it serves none of them.",
+    whyNoSurface:
+      "The lists are the same either way. The requests show only as load on the app host and a slower answer.",
+    imports: ["../testing/undeclared-lists.ts"],
+  },
+  "apps-host-declared-lists-asked-as-the-caller": {
+    file: "packages/apps-host/test/undeclared-lists.test.ts",
+    rule: "A new-format app whose MCP server declares prompts or resources, or packages a skill, is asked for that list on every request, as the member who asks, so each member sees the prompts and resources the app gives them.",
+    whyNoSurface:
+      "A journey can show what a list holds, not whether the app was asked again or as whom. The test records every request the app host sends an app.",
+    imports: ["../testing/undeclared-lists.ts"],
+  },
+  "apps-host-unknown-declaration-asked": {
+    file: "packages/apps-host/test/undeclared-lists.test.ts",
+    rule: "When what a new-format app's MCP server declares is not known, because its version was stored before this was kept, the stored description cannot be read, or its tools could not be listed, the app is asked for its prompts, resources and resource templates. It is never taken to have none.",
+    whyNoSurface:
+      "A surface cannot make a version stored by an older release, or an unreadable description.",
+    imports: ["../testing/undeclared-lists.ts"],
+  },
+  "apps-host-per-member-app-keeps-its-declaration": {
+    file: "packages/apps-host/test/undeclared-lists.test.ts",
+    rule: "What the MCP server of a new-format app declares is kept when listing its tools requires a member, at deploy and at every later listing.",
+    whyNoSurface:
+      "The declaration is never shown. The test compares which lists the app is asked for.",
+    imports: ["../testing/undeclared-lists.ts"],
+  },
+  "apps-host-new-declaration-shows-with-the-tools": {
+    file: "packages/apps-host/test/undeclared-lists.test.ts",
+    rule: "Prompts or resources a new-format app starts to declare are listed once the deploy or the settings change that added them has listed its tools again, and at once while a settings change has not yet done so. Without either, the first list request after the tool list is due starts that listing and the next one shows them, whether or not anyone lists tools.",
+    whyNoSurface:
+      "A journey cannot change what a running app declares without a deploy, or hold a settings change before its listing.",
+    imports: ["../testing/undeclared-lists.ts"],
+  },
+  "apps-host-forced-relist-stores-declaration": {
+    file: "packages/apps-host/test/undeclared-lists.test.ts",
+    rule: "When a call names a tool that a new-format app's stored list lacks, the listing it starts stores what the app's MCP server declares with the tools, so the next prompts and resources lists ask the app for what it serves now and for nothing else.",
+    whyNoSurface:
+      "Which lists the app is asked for is never shown. The test records every request the app host sends an app.",
+    imports: ["../testing/undeclared-lists.ts"],
+  },
+  "apps-host-listing-keeps-description": {
+    file: "packages/apps-host/test/undeclared-lists.test.ts",
+    rule: "Listing a new-format app's tools again, or changing its settings, changes only what the listing learned in the stored description. The accounts, settings, events and public paths the version declares stay as they were deployed.",
+    whyNoSurface:
+      "A journey cannot wait the minutes until a listing is due, and the stored description is not shown whole anywhere.",
+    imports: ["../testing/undeclared-lists.ts"],
+  },
+  "apps-host-settings-change-outlasts-older-listing": {
+    file: "packages/apps-host/test/undeclared-lists.test.ts",
+    rule: "A tool listing of a new-format app that began before the app's settings changed is not stored after the change: neither its tools, what the MCP server declared, nor its search entries.",
+    whyNoSurface: "A journey cannot hold a listing open while the settings change.",
+    imports: ["../testing/undeclared-lists.ts"],
+  },
+  "apps-host-late-listing-stored": {
+    file: "packages/apps-host/test/undeclared-lists.test.ts",
+    rule: "Unless the app's settings changed or a new version went live after it began, a finished tool listing of a new-format app is stored, however long it took and whichever other listing of the app began while it ran.",
+    whyNoSurface: "A journey cannot hold a listing open while another one begins.",
+    imports: ["../testing/undeclared-lists.ts"],
+  },
+  "apps-host-skipped-apps-relisted-in-fours": {
+    file: "packages/apps-host/test/undeclared-lists.test.ts",
+    rule: "One request for prompts, resources or resource templates lists the tools of at most four of the apps it leaves out at the same time.",
+    whyNoSurface:
+      "The answer does not wait for these listings. They show only as load on the machine or Worker that runs the apps.",
+    imports: ["../testing/undeclared-lists.ts"],
+  },
+  "apps-host-member-only-lists-asked": {
+    file: "packages/apps-host/test/undeclared-lists.test.ts",
+    rule: "Once a member's own tool listing finds that a new-format app's MCP server declares prompts or resources to a member and not to Executor, every member's list requests ask that version of the app, whatever later listings without a member find.",
+    whyNoSurface:
+      "No app built with the apps package declares by member, so no journey fixture has such an app.",
+    imports: ["../testing/undeclared-lists.ts"],
+  },
+  "apps-host-lists-ask-only-reachable-apps": {
+    file: "packages/apps-host/test/undeclared-lists.test.ts",
+    rule: "Listing prompts, resources or resource templates neither asks nor shows a new-format app that is closed to the member or was removed, whatever it declared.",
+    whyNoSurface:
+      "An answer never shows such an app, whether or not the request asked it. The test records every request the app host sends an app.",
+    imports: ["../testing/undeclared-lists.ts"],
   },
   "apps-failure-script-filter": {
     file: "packages/apps/test/app-failure.test.ts",
@@ -1165,6 +1591,18 @@ export const invariants = {
       "../src/implementation/gate/watch.ts",
       "../src/implementation/gate/journey-evidence.ts",
       "../../journeys/src/journeys/index.ts",
+    ],
+  },
+  "gate-apps-2-tests-run-for-what-they-load": {
+    file: "ci/test/gate-plan.test.ts",
+    rule: "The gate runs the apps 2 tests exactly when the change touches packages/apps-next, the lockfile or patches, the source its OpenAPI copy is checked against, or code outside it that those tests load. Every repository file that packages/apps-next imports, however indirectly, counts, so a new import from another package cannot leave the tests unrun.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
+    imports: [
+      "../src/contracts/gate-paths.ts",
+      "../src/implementation/gate/plan.ts",
+      "../src/implementation/gate/steps.ts",
+      "../testing/apps-next-files.ts",
     ],
   },
   "gate-tests-are-not-product-code": {
@@ -2047,6 +2485,34 @@ export const invariants = {
       "A caller cannot delay a refusal past the next acquisition or directly observe which lease the host releases when the invocation closes.",
     imports: ["../src/index.ts"],
   },
+  "app-cache-same-size-rewrites-skip-usage": {
+    file: "packages/app-cache/test/stored-size.test.ts",
+    rule: "Rewriting a cache entry at the same byte size stores its new value and expiry with one row change and leaves the usage row alone. A new or resized entry also changes the usage row.",
+    whyNoSurface:
+      "A caller reads back the same entry however many rows its write changed. Only the database's change count shows the extra one.",
+    imports: ["../testing/node-sqlite.ts", "../../apps-host/testing/prepare-records.ts"],
+  },
+  "app-cache-same-size-rewrites-write-two-rows": {
+    file: "packages/app-cache/test/stored-size.test.ts",
+    rule: "In a Durable Object a same-size rewrite of a cache entry is billed as two written rows, the entry and its expiry index. A resize is billed as three and a new entry as four.",
+    whyNoSurface:
+      "Written rows appear on the Cloudflare bill and in the storage cursor, never in a reply. The test runs the store in a real workerd and reads the cursor's count.",
+    imports: ["../testing/node-sqlite.ts", "../../apps-host/testing/prepare-records.ts"],
+  },
+  "app-cache-usage-matches-stored-values": {
+    file: "packages/app-cache/test/stored-size.test.ts",
+    rule: "After every cache command the usage row holds the summed byte size of the stored values and the number of rows, including rows that hold only a lease and rows past their expiry.",
+    whyNoSurface:
+      "Usage decides only when a full cache refuses a write, so a caller cannot see it drift. The test compares it with the stored values after each generated command.",
+    imports: ["../testing/node-sqlite.ts", "../../apps-host/testing/prepare-records.ts"],
+  },
+  "app-cache-size-limits-refuse-growth": {
+    file: "packages/app-cache/test/stored-size.test.ts",
+    rule: "A cache at its total byte limit accepts rewrites that keep an entry's size and refuses a new or larger entry with the limit it exceeded. A refused write changes neither the entries nor their usage.",
+    whyNoSurface:
+      "A caller sees only a capacity failure, and filling an app's cache to the byte through its tools takes 128 MB of upstream responses. The test fills the store directly.",
+    imports: ["../testing/node-sqlite.ts", "../../apps-host/testing/prepare-records.ts"],
+  },
   "url-secrets-removed-from-text": {
     file: "packages/utils/test/url-policy.test.ts",
     rule: "Cleaned text keeps no URL password, user token, query or fragment, whatever the scheme, the characters around the URL or an @ in its path.",
@@ -2136,7 +2602,7 @@ export const invariants = {
   },
   "gate-a-machine-that-was-never-prepared-gives-no-verdict": {
     file: "ci/test/no-verdict.test.ts",
-    rule: "When the only planned machines (checks, tests, hosted or a journey machine) that gave no result each failed at a step before their own command started, and nothing that did run failed, the run has no verdict: it names each machine with the step that stopped it and its error, says nothing was judged and those machines have to run again, and gives no advice to reproduce or fix. A machine that started its command, whatever then failed in it (its product's build or start included), was cancelled, or has no job keeps a verdict, and so does any run where something that ran failed.",
+    rule: "When the only planned machines (checks, tests, hosted, apps 2 or a journey machine) that gave no result each failed at a step before their own command started, and nothing that did run failed, the run has no verdict: it names each machine with the step that stopped it and its error, says nothing was judged and those machines have to run again, and gives no advice to reproduce or fix. A machine that started its command, whatever then failed in it (its product's build or start included), was cancelled, or has no job keeps a verdict, and so does any run where something that ran failed.",
     whyNoSurface:
       "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
     imports: [
@@ -2469,6 +2935,46 @@ export const invariants = {
       "fumadb-effect/pglite",
     ],
   },
+  "app-worker-named-by-host-modules": {
+    file: "packages/sdk/test/app-worker-name.test.ts",
+    rule: "The name an app Worker or an app's database copy is loaded under covers the bridge and network modules the host loads beside the app. A host release that changes them loads every copy again on its next call. The app's data has a fixed name of its own and is not affected.",
+    whyNoSurface: "An app answers the same before and after it is loaded again.",
+    imports: [
+      "../src/implementation/app-runner.ts",
+      "../src/implementation/app-network.ts",
+      "../src/implementation/worker-bridge.ts",
+      "@executor-js/app-data/cloudflare",
+      "node:crypto",
+    ],
+  },
+  "remote-session-stays-with-its-client-session": {
+    file: "packages/sdk/test/app-remote-sessions.test.ts",
+    rule: "A remote MCP session that an app's code keeps between calls is used only by calls of the client session that opened it, whichever version of the apps framework the app was built with. The app holds a random handle, never the session's id. For any other call the app is told the session is unknown, as a server says it, and opens one.",
+    whyNoSurface:
+      "Which remote session a call goes on is decided inside the app's runtime and seen only by the remote server; a journey reaches one through a single client.",
+    imports: ["../src/implementation/app-network.ts"],
+  },
+  "remote-session-kept-between-turns": {
+    file: "packages/sdk/test/app-remote-sessions.test.ts",
+    rule: "Client sessions that take turns on one app each go on the remote session they opened at that address with the same account and headers, so taking turns opens no more sessions and loses nothing a server remembers.",
+    whyNoSurface:
+      "Which remote session a call goes on is decided inside the app's runtime and seen only by the remote server; a journey reaches one through a single client.",
+    imports: ["../src/implementation/app-network.ts"],
+  },
+  "remote-session-kept-per-account": {
+    file: "packages/sdk/test/app-remote-sessions.test.ts",
+    rule: "When a call holds several accounts, the account whose credential a request sends decides which remote session it goes on, and each account keeps its own.",
+    whyNoSurface:
+      "Which remote session a call goes on is decided inside the app's runtime and seen only by the remote server; a journey reaches one through a single client.",
+    imports: ["../src/implementation/app-network.ts"],
+  },
+  "uncertain-remote-session-not-used": {
+    file: "packages/sdk/test/app-remote-sessions.test.ts",
+    rule: "When the host cannot tell which account a request uses, or the request is for another server, it goes only on a remote session its own call opened. A call never ends a session of another client session.",
+    whyNoSurface:
+      "Which remote session a call goes on is decided inside the app's runtime and seen only by the remote server; a journey reaches one through a single client.",
+    imports: ["../src/implementation/app-network.ts"],
+  },
   "plain-credential-stays-with-its-origin": {
     file: "packages/sdk/test/app-fetch-redirects.test.ts",
     rule: "A credential an app holds as its plain value stays with the origin it was configured for. At another origin a redirected fetch keeps a fixed list of headers and no body; a redirect that needs the body there is returned to the app.",
@@ -2650,6 +3156,34 @@ export const invariants = {
       "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
   },
+  "mcp-calls-carry-their-client-session": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "Every tool call and approval resume Executor's MCP server hands its backend carries a client session (`callerSession`): an opaque digest of the caller and the client's MCP session, the same for every call of one MCP session and different for another MCP session of the same caller.",
+    whyNoSurface:
+      "The client session travels only inside the host, from the MCP server to the app invocation; a journey sees a tool's answer, and two client sessions of one member never meet in one journey run.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "apps-webhook-going-back-repeats-nothing": {
+    file: "packages/apps-host/test/webhook-members.test.ts",
+    rule: "Each member's claim on a webhook delivery also marks the address that builds from before members had their own claims use, as handled once that member's handler succeeds. So when an app goes back to such a build, an event some member's handler ran for is acknowledged there and not handled again.",
+    whyNoSurface:
+      "It needs an app built with an earlier framework, which no surface can build. The test asks the ledger as that build does.",
+    imports: ["../../apps-next/testing/member-deliveries.ts"],
+  },
+  "apps-webhook-event-once-per-member": {
+    file: "packages/apps-host/test/webhook-members.test.ts",
+    rule: "When several members' webhooks receive one event with the same delivery id, the app's handler runs once for each of those members, with the account whose webhook received it and that account's own token. A delivery sent again, or sent to a member's second account too, does not run it again for that member, and every one of them is acknowledged.",
+    whyNoSurface:
+      "It needs a provider that sends one event to the webhooks of several members, which no surface stands in for. The test runs an app's webhooks in the apps/testing host.",
+    imports: ["../../apps-next/testing/member-deliveries.ts"],
+  },
+  "apps-host-registry-drop-fails-one-request": {
+    file: "packages/apps-host/test/registry-proxy.test.ts",
+    rule: "When the package registry's connection drops partway through an answer, the registry proxy of a page build answers that request 502, or cuts it off if part of it was already sent, records it as refused, and goes on answering other requests. The failure never escapes into the host process.",
+    whyNoSurface:
+      "It needs a registry that drops a connection partway through an answer during a page's install, and what it broke was the whole server. The test runs the proxy against a registry that drops its answers.",
+    imports: ["../src/node/registry-proxy.ts", "../testing/dropping-registry.ts"],
+  },
   "apps-host-lists-through-host-fetch": {
     file: "packages/apps-host/test/host-fetch.test.ts",
     rule: "Every listing the control plane reads from an app (its MCP handshake and tools/list) goes through the app host's fetch for that app, never through a fetch or fetch client the surrounding runtime provides, whatever the app's MCP path.",
@@ -2769,6 +3303,55 @@ export const invariants = {
       "Cloudflare counted a facet's outbound requests over its whole life and refused those past ten thousand only on Executor Cloud; local and self-hosted workerd count none, so no surface reaches it. The test runs the real app host in workerd and has the app fetch a local server ten thousand times.",
     imports: ["../testing/stateless-host.ts"],
   },
+  "mcp-lists-read-no-requirements": {
+    file: "apps/hosted/server/test/mcp-app-list.test.ts",
+    rule: "Answering tools/list in the default tool mode, prompts/list or resources/list reads the caller's apps once and never selects what their versions require. The apps the caller may use are listed whether they run in today's format, are served by the app host or have nothing deployed.",
+    whyNoSurface:
+      "The answers are the same either way; the difference is megabytes a minute leaving the database every organization shares. The test sends the requests through the hosted MCP handler and reads the statements they make.",
+    imports: ["../testing/mcp-app-list.ts"],
+  },
+  "mcp-app-accounts-as-read-alone": {
+    file: "apps/hosted/server/test/mcp-app-list.test.ts",
+    rule: "For any mix of apps, requirements for one or many accounts, app or user scope, links and grants, the accounts an MCP request lists and searches each app with are those that reading that app and its version alone gives, and an app that reading alone refuses is refused with the same error.",
+    whyNoSurface:
+      "A surface shows one way of reading. The test keeps the one-app reads as the reference and compares both on the real storage and access tables.",
+    imports: ["../testing/mcp-app-list.ts"],
+  },
+  "mcp-requirements-by-version": {
+    file: "apps/hosted/server/test/mcp-app-list.test.ts",
+    rule: "An MCP request pairs each app with the requirements of the version it read for that app. When versions are activated after the request listed its apps, its accounts are the listed versions', and a search that takes its access and app list from another request's later read uses the later versions with their own requirements.",
+    whyNoSurface:
+      "It takes a deploy between two reads of one request while two others hold the shared read, which no surface can arrange. The test holds the shared reads and activates every app in between.",
+    imports: ["../testing/mcp-app-list.ts"],
+  },
+  "mcp-lost-version-fails-its-app": {
+    file: "apps/hosted/server/test/mcp-app-list.test.ts",
+    rule: "When the version an MCP request listed for an app is not in storage, or what it requires cannot be read, listing its accounts and searching it fail with a storage error, and are never answered as if the app needed no accounts. The caller's other apps answer as before.",
+    whyNoSurface:
+      "Storage keeps an active version while its app exists, so no surface removes one, and none stores requirements this build cannot read. The test deletes or damages the row under the app.",
+    imports: ["../testing/mcp-app-list.ts"],
+  },
+  "mcp-search-one-requirements-read": {
+    file: "apps/hosted/server/test/mcp-app-list.test.ts",
+    rule: "An MCP search reads what its apps' versions require in one statement, however many apps it covers.",
+    whyNoSurface:
+      "Statements show only as load on the database every organization shares. The test sends a search over thirty apps through the hosted MCP handler and counts them.",
+    imports: ["../testing/mcp-app-list.ts"],
+  },
+  "mcp-owner-read-replaces-one": {
+    file: "apps/hosted/server/test/mcp-app-list.test.ts",
+    rule: "An MCP list asks once which new-format apps the caller's organization has, and never again by app. That read is the only statement when there are none and the list names no apps. Otherwise it replaces the read by app, or adds one statement when no app the caller may use needed that read.",
+    whyNoSurface:
+      "The answers are the same either way. The test sends every list in every tool mode through the hosted MCP handler and compares its statements with those of a host that names no owner.",
+    imports: ["../testing/mcp-app-list.ts"],
+  },
+  "mcp-owner-read-same-lists": {
+    file: "apps/hosted/server/test/mcp-app-list.test.ts",
+    rule: "For any mix of apps and grants, in every tool mode, the MCP lists answered from the organization's new-format apps are those answered by asking about each of the caller's apps.",
+    whyNoSurface:
+      "A surface shows one way of reading. The test sends every list through the hosted MCP handler both ways and compares the answers.",
+    imports: ["../testing/mcp-app-list.ts"],
+  },
   "workflow-run-page-access-as-one-by-one": {
     file: "apps/hosted/server/test/workflow-run-access.test.ts",
     rule: "For any person, app audience and page of workflow runs, the runs a page shows are exactly those that reading each run, its app and its version one at a time and applying the same access checks would show, in the same order, and it fails with the same error when that would (when runs on the page fail in different ways, with one of those errors), including after a member has left or an account or the app is gone.",
@@ -2796,6 +3379,55 @@ export const invariants = {
     whyNoSurface:
       "The bound shows only as how many of one app's requests are open at the host at the same moment, which no surface counts; on Executor Cloud each holds a connection of the database pool every app shares. The test runs the real app host in workerd and counts the requests its two apps have open.",
     imports: ["../testing/account-calls.ts", "../testing/stateless-host.ts"],
+  },
+  "apps-host-account-list-reads-do-not-wait-for-the-link": {
+    file: "packages/apps-host/test/account-lists.test.ts",
+    rule: "Listing the accounts linked for an app's person reads the accounts and checks the person's membership without waiting for the app's dashboard link, and answers once both are read.",
+    whyNoSurface:
+      "Reading them one after the other gives the same answer, only later by one database answer; no surface shows which read waited. The test holds the link's read open and sees the member check run.",
+    imports: ["../testing/account-lists.ts"],
+  },
+  "apps-host-account-list-failed-read-is-unavailable": {
+    file: "packages/apps-host/test/account-lists.test.ts",
+    rule: "A list of an app's linked accounts answers Unavailable, saying Executor could not read its saved data, whichever of its reads fails and however many do; it never answers with an empty list.",
+    whyNoSurface:
+      "No surface can make one of the host's own database reads fail while the others succeed. The test fails each read, and the pairs that can fail together, at the route apps ask.",
+    imports: ["../testing/account-lists.ts"],
+  },
+  "apps-host-account-list-empty-for-a-departed-member": {
+    file: "packages/apps-host/test/account-lists.test.ts",
+    rule: "A list of the accounts linked for a person who is no longer a member of the organization that owns the app is empty, though the links are still stored.",
+    whyNoSurface:
+      "The host unlinks a person's accounts soon after they leave, so a surface shows an empty list either way. The test keeps the stored link and leaves the person out of the members.",
+    imports: ["../testing/account-lists.ts"],
+  },
+  "apps-host-app-account-follows-its-owners-membership": {
+    file: "apps/hosted/server/test/app-account-membership.test.ts",
+    rule: "On a hosted Executor, an account a member linked for everyone who uses an app is handed to the app and named in its lists while that member belongs to the app's organization, and again if they rejoin. In between the app is answered NotLinked, the dashboard shows the account as needing reconnection, and the link stays stored; its unlink hook runs without the credential when someone replaces it.",
+    whyNoSurface:
+      "New-format apps can be deployed only on an Executor with an app domain, which no journey or hosted test host has. The test asks at the route apps ask, with the hosted membership rules.",
+    imports: ["../testing/app-account-membership.ts"],
+  },
+  "apps-host-app-account-of-another-member-is-served": {
+    file: "apps/hosted/server/test/app-account-membership.test.ts",
+    rule: "Each account linked for everyone who uses an app is served by its own owner's membership: an app that holds several gets those whose owners are members, whichever was linked first. A host where one person owns every account checks no membership.",
+    whyNoSurface:
+      "New-format apps can be deployed only on an Executor with an app domain, which no journey or hosted test host has. The test asks at the route apps ask, with the hosted membership rules.",
+    imports: ["../testing/app-account-membership.ts"],
+  },
+  "apps-host-app-account-credential-is-read-only-for-members": {
+    file: "apps/hosted/server/test/app-account-membership.test.ts",
+    rule: "Executor reads, and so may renew, the credential of an account linked for everyone who uses an app only while the account's owner is a member. That holds for its own work too: hiding secrets in the message of a failed check, and comparing what an account was granted with what a new version of the app asks for.",
+    whyNoSurface:
+      "The work happens inside the server and its answers do not say which credentials it read. The test counts the reads.",
+    imports: ["../testing/app-account-membership.ts"],
+  },
+  "apps-host-app-account-unread-membership-is-unavailable": {
+    file: "apps/hosted/server/test/app-account-membership.test.ts",
+    rule: "When the membership of an account's owner cannot be read, the app's request for the account, its list and its owners answer Unavailable, never NotLinked or an empty list, and the link is unchanged.",
+    whyNoSurface:
+      "New-format apps can be deployed only on an Executor with an app domain, which no journey or hosted test host has. The test asks at the route apps ask, with the hosted membership rules.",
+    imports: ["../testing/app-account-membership.ts"],
   },
   "apps-host-account-line-traced": {
     file: "packages/apps-host/test/account-call-burst.test.ts",
@@ -2844,6 +3476,90 @@ export const invariants = {
     rule: "An app's transaction is rolled back once it has been open for the host's longest (20 s, below the 30 s after which Cloudflare resets the object), even while the app sends a command more often than the idle limit, and none of its writes are kept.",
     whyNoSurface:
       "A transaction held open by app code shows to a surface only as the app's own error; the reset it prevents would show as every call of the app failing. The test drives the host's AppDatabase in a real workerd with a feeder that sends a command every 400 ms and a lifetime of 1.5 s.",
+    imports: ["../testing/prepare-records.ts"],
+  },
+  "apps-host-call-sweep-reads-new-calls": {
+    file: "packages/apps-host/test/call-record-sweep.test.ts",
+    rule: "A sweep for unanswered calls and expired approvals reads only the call records that passed the cutoff since the last sweep, however many finished calls the app has kept.",
+    whyNoSurface:
+      "What a sweep reads shows only as the app host's storage cost and as the time its other calls wait. The test runs Records in a real workerd and counts the rows its statements read.",
+    imports: ["../testing/prepare-records.ts"],
+  },
+  "apps-host-open-calls-close-on-time": {
+    file: "packages/apps-host/test/call-record-sweep.test.ts",
+    rule: "A call with no answer is closed as unknown, and an approval nobody answered as denied, by the first alarm or records read after its time is up and never before, though earlier sweeps passed it over.",
+    whyNoSurface:
+      "A surface shows the outcome when it reads the records, and that read closes the call itself, so it cannot tell whether the alarm did. The test runs the real app host in workerd with a short limit and compares each closing time with the alarm's.",
+    imports: ["../testing/stateless-host.ts"],
+  },
+  "apps-host-open-calls-close-after-restart": {
+    file: "packages/apps-host/test/call-record-sweep.test.ts",
+    rule: "The first sweep after the app host's object restarts covers every open call and approval, however old, so one left open before the restart is closed.",
+    whyNoSurface:
+      "No surface restarts the app host's object between two sweeps. The test runs Records in a real workerd and restarts it.",
+    imports: ["../testing/prepare-records.ts"],
+  },
+  "apps-host-late-open-calls-close": {
+    file: "packages/apps-host/test/call-record-sweep.test.ts",
+    rule: "An open call written with a start time that sweeps have already passed (an approval noted late, a deploy's row written again as running) is closed by the next sweep.",
+    whyNoSurface:
+      "It needs a record written after a sweep passed its start time, which no surface arranges. The test writes such records to Records in a real workerd.",
+    imports: ["../testing/prepare-records.ts"],
+  },
+  "apps-host-failed-sweep-repeated": {
+    file: "packages/apps-host/test/call-record-sweep.test.ts",
+    rule: "A sweep whose write fails leaves the calls it was to close to the next sweep.",
+    whyNoSurface:
+      "A failed storage write cannot be caused from a surface. The test runs Records in a real workerd with a trigger that refuses the write, then removes it.",
+    imports: ["../testing/prepare-records.ts"],
+  },
+  "apps-host-restart-reads-open-calls": {
+    file: "packages/apps-host/test/call-record-restart.test.ts",
+    rule: "After the app host's object restarts, its sweeps read the calls that have no start, which include every open one, and never the finished calls that have one.",
+    whyNoSurface:
+      "What a sweep reads shows only as the app host's storage cost. The test runs Records in a real workerd, restarts it and counts the rows its statements read.",
+    imports: ["../testing/prepare-records.ts", "../testing/stateless-host.ts"],
+  },
+  "apps-host-restart-closes-each-open-call": {
+    file: "packages/apps-host/test/call-record-restart.test.ts",
+    rule: "A running call, a deploy's row and a waiting approval left open by a restart are each closed: by the first call after it as cut off (the approval stays), and by a sweep once their time is up as unknown or expired, with the duration counted from their start.",
+    whyNoSurface:
+      "No surface restarts the app host's object with a deploy and an approval open. The test runs Records in a real workerd, restarts it and reads the rows.",
+    imports: ["../testing/prepare-records.ts", "../testing/stateless-host.ts"],
+  },
+  "apps-host-open-calls-store-no-start": {
+    file: "packages/apps-host/test/call-record-restart.test.ts",
+    rule: "A call stored as running or as waiting for approval has no start, whoever wrote it, because the sweeps look for open calls only among the rows without one.",
+    whyNoSurface:
+      "No caller sends a start with an open call today, so no surface can. The test writes such rows to Records in a real workerd.",
+    imports: ["../testing/prepare-records.ts", "../testing/stateless-host.ts"],
+  },
+  "apps-host-sweeps-match-full-read": {
+    file: "packages/apps-host/test/call-record-restart.test.ts",
+    rule: "Whatever calls, approvals and deploys an app had and whenever its object restarted, the sweeps leave the same rows as statements that read every call record, and the two can take turns on one app, as they do across a deploy or a revert.",
+    whyNoSurface:
+      "A surface shows the rows one kind of sweep left, not what the other would have. The test runs both over generated histories in a real workerd and compares every column.",
+    imports: ["../testing/prepare-records.ts", "../testing/stateless-host.ts"],
+  },
+  "apps-host-finish-matches-rewrite": {
+    file: "packages/apps-host/test/call-record-finish.test.ts",
+    rule: "Finishing a call leaves its record, and the approval it was waiting for, with the same value in every column as writing the whole row again, whatever was written to the row or removed between the call's start and its end.",
+    whyNoSurface:
+      "A surface shows the finished record but not the row a full rewrite would have left. The test runs Records in a real workerd and compares every column of both.",
+    imports: ["../testing/prepare-records.ts"],
+  },
+  "apps-host-finish-writes-two-rows": {
+    file: "packages/apps-host/test/call-record-finish.test.ts",
+    rule: "Finishing a call writes the call's row and one index row, and leaves the other indexes alone.",
+    whyNoSurface:
+      "The rows a statement writes show only as the app host's storage cost. The test runs Records in a real workerd and counts the rows its statements write.",
+    imports: ["../testing/prepare-records.ts"],
+  },
+  "apps-host-finish-restores-removed-call": {
+    file: "packages/apps-host/test/call-record-finish.test.ts",
+    rule: "A call whose record was closed as unknown and then removed to keep the records under their size limit is recorded whole when it finishes.",
+    whyNoSurface:
+      "It needs a call that streams for longer than the sweep's limit in an app whose records are over 500 MB, which no surface arranges. The test closes and removes the record of an open call in a real workerd, then finishes it.",
     imports: ["../testing/prepare-records.ts"],
   },
   "apps-host-stopped-call-stops-the-app": {
@@ -2979,6 +3695,13 @@ export const invariants = {
       "A local stand-in has a different resource identifier. The protocol test supplies the real resource address through an in-memory HTTP client and compares the resulting sign-in URLs.",
     imports: ["../src/implementation/oauth-protocol.ts"],
   },
+  "google-sign-in-one-lookup": {
+    file: "packages/sdk/test/oauth-google-discovery.test.ts",
+    rule: "Finding out how to sign in with Google asks accounts.google.com only for its authorization server metadata, and gives the settings that the protected resource lookups before it gave too. Every other address, including one with a path on that host, still gets the full lookup.",
+    whyNoSurface:
+      "The settings are the same either way, and only Google's real address takes this path. The protocol test supplies it through an in-memory HTTP client and records what is asked.",
+    imports: ["../src/implementation/oauth-protocol.ts"],
+  },
   "account-form-distinguishes-oauth-options": {
     file: "packages/ui/test/account-form-labels.test.ts",
     rule: "The account form labels each OAuth option with its OAuth host when there are several. If methods share a host, the label names the method too. OAuth options come first and keep their method keys.",
@@ -3048,6 +3771,34 @@ export const invariants = {
     whyNoSurface: "Telemetry is not shown on any surface.",
     imports: ["../src/implementation/remote-app-runner.ts"],
   },
+  "mcp-direct-listing-same-without-output": {
+    file: "packages/mcp/test/direct-listing.test.ts",
+    rule: "In all-tools mode tools/list never shows an output schema, so the database leaves them out of the pages it is built from. The answer is the same text as when they are read: every tool, field, nested property, null and number, in the same order.",
+    whyNoSurface:
+      "A surface shows one answer. The rule compares it with the one built from whole tools, which no surface can still ask for.",
+    imports: ["../testing/direct-listing.ts"],
+  },
+  "mcp-direct-listing-reads-input-definitions": {
+    file: "packages/mcp/test/direct-listing.test.ts",
+    rule: "A tool's input and output schemas may share definitions, which are stored once beside the tools. A page read without output schemas has every definition an input schema names and none that only output schemas name, and a tool whose output schema had definitions is listed like any other.",
+    whyNoSurface:
+      "What the database sends for a page is not visible from any product surface, and a tool that cannot be put together again takes its app's tools out of tools/list without an error.",
+    imports: ["../testing/direct-listing.ts"],
+  },
+  "mcp-direct-listing-survives-unreadable-text": {
+    file: "packages/mcp/test/direct-listing.test.ts",
+    rule: "Postgres stores JSON holding an escaped NUL or half a surrogate pair but fails to take it apart. A tool with either, in any name or text, is read whole, so tools/list in all-tools mode still has it and the app's other tools.",
+    whyNoSurface:
+      "The failing read takes the app's tools out of tools/list without an error, and the shipped hosts have no app whose tools hold such text.",
+    imports: ["../testing/direct-listing.ts"],
+  },
+  "mcp-signatures-keep-output-types": {
+    file: "packages/mcp/test/direct-listing.test.ts",
+    rule: "Only tools/list pages leave output schemas out. A search, inside a program or outside, reads each tool's output schema, and the signatures a program's search, describe and execute give show the output type, whether or not input and output share definitions.",
+    whyNoSurface:
+      "The journeys' apps have no tools whose input and output share definitions, and what a search reads from the database is not visible from any product surface.",
+    imports: ["../testing/direct-listing.ts"],
+  },
   "mcp-program-holds-no-tool-definitions": {
     file: "packages/mcp/test/large-tool-lists.test.ts",
     rule: "A program or call keeps only the names, routers and read-only marks of the tools of each app it uses, not their descriptions and schemas. What needs a tool's definition reads it again, for the app version the program started with, or fails if it is gone. So a program over many or large apps does not fill the memory of its session, which on Cloud other sessions share, and every result and error stays the same.",
@@ -3081,6 +3832,57 @@ export const invariants = {
     rule: "On Cloud, an answer that at two bytes per character is over the 32 MiB Cloudflare carries is not shrunk to fit, so it is refused with a clear error. Its reader would need more memory than its process has, and running out ends every session in it.",
     whyNoSurface: "Only Cloudflare refuses messages by size, and lab does not run on Cloudflare.",
     imports: ["node:v8", "../src/implementation/remote-app-runner.ts"],
+  },
+  "apps-mcp-session-kept-per-client-session": {
+    file: "packages/apps/test/mcp-session.test.ts",
+    rule: "An MCP router keeps an upstream session between invocations only under the client session the host names for the call (`callerSession`), whatever account it uses: the app's, the caller's own or none. Each client session has a session of its own and keeps it between calls, with what a remote remembers in it.",
+    whyNoSurface:
+      "Which upstream session a call goes out on is decided inside the app's bundle and seen only by the remote MCP server, as the Mcp-Session-Id it receives; a journey reaches a real remote only through one client, so two client sessions of one member, or a cold isolate that reads the app's cache, never meet in one run.",
+    imports: [
+      "../src/host.ts",
+      "../src/contracts/host.ts",
+      "../src/index.ts",
+      "../src/mcp.ts",
+      "../src/implementation/mcp-session.ts",
+      "@executor-js/app-cache/contracts",
+      "@executor-js/app-cache/sqlite",
+      "node:http",
+      "node:sqlite",
+    ],
+  },
+  "apps-mcp-session-not-kept-without-a-client-session": {
+    file: "packages/apps/test/mcp-session.test.ts",
+    rule: "An MCP router invoked without a client session keeps no upstream session: each call opens its own and ends it.",
+    whyNoSurface:
+      "Which upstream session a call goes out on is decided inside the app's bundle and seen only by the remote MCP server, as the Mcp-Session-Id it receives; a journey reaches a real remote only through one client, so two client sessions of one member, or a cold isolate that reads the app's cache, never meet in one run.",
+    imports: [
+      "../src/host.ts",
+      "../src/contracts/host.ts",
+      "../src/index.ts",
+      "../src/mcp.ts",
+      "../src/implementation/mcp-session.ts",
+      "@executor-js/app-cache/contracts",
+      "@executor-js/app-cache/sqlite",
+      "node:http",
+      "node:sqlite",
+    ],
+  },
+  "apps-mcp-session-kept-in-the-app-cache-per-client-session": {
+    file: "packages/apps/test/mcp-session.test.ts",
+    rule: "The upstream session an MCP router keeps in the app's cache once a call has answered is stored under the client session that made the call, so a cold isolate finds it again for that client session.",
+    whyNoSurface:
+      "Which upstream session a call goes out on is decided inside the app's bundle and seen only by the remote MCP server, as the Mcp-Session-Id it receives; a journey reaches a real remote only through one client, so two client sessions of one member, or a cold isolate that reads the app's cache, never meet in one run.",
+    imports: [
+      "../src/host.ts",
+      "../src/contracts/host.ts",
+      "../src/index.ts",
+      "../src/mcp.ts",
+      "../src/implementation/mcp-session.ts",
+      "@executor-js/app-cache/contracts",
+      "@executor-js/app-cache/sqlite",
+      "node:http",
+      "node:sqlite",
+    ],
   },
   "openapi-json-text-ascii-and-same-value": {
     file: "packages/apps/test/document-text.test.ts",
@@ -3170,6 +3972,42 @@ export const invariants = {
       "../src/infrastructure/mcp-browser-grant.ts",
     ],
   },
+  "desktop-sessions-stay-in-their-organization": {
+    file: "apps/hosted/server/test/desktop-sessions.test.ts",
+    rule: "A desktop window lists, reads and manages only the organization it was signed in to, and the person's own browser session manages every organization they administer.",
+    whyNoSurface:
+      "Hosted journeys have no desktop app. The test sends real requests to the hosts' own auth options over an in-memory database.",
+    imports: [
+      "../src/implementation/session-organization.ts",
+      "../testing/agent-sign-in.ts",
+      "../testing/auth-host.ts",
+      "../testing/desktop-sign-in.ts",
+    ],
+  },
+  "desktop-sessions-grant-only-their-organization": {
+    file: "apps/hosted/server/test/desktop-sessions.test.ts",
+    rule: "A desktop window creates organization tokens and approves agents and devices only for the organization it was signed in to. The person's own browser session does so for every organization they belong to.",
+    whyNoSurface:
+      "Hosted journeys have no desktop app. The test sends real requests to the hosts' own auth options over an in-memory database.",
+    imports: [
+      "../src/implementation/session-organization.ts",
+      "../testing/agent-sign-in.ts",
+      "../testing/auth-host.ts",
+      "../testing/desktop-sign-in.ts",
+    ],
+  },
+  "sso-sessions-stay-in-their-organization": {
+    file: "apps/hosted/cloud/test/sso-sessions.test.ts",
+    rule: "A desktop window reads and changes SSO connections only of the organization it was signed in to. The person's own browser session manages those of every organization they administer.",
+    whyNoSurface:
+      "Hosted journeys have no desktop app. The test sends real requests to Cloud's own SSO plugin over an in-memory database.",
+    imports: [
+      "../../server/testing/agent-sign-in.ts",
+      "../../server/testing/auth-host.ts",
+      "../../server/testing/desktop-sign-in.ts",
+      "../src/implementation/sso.ts",
+    ],
+  },
   "hosted-approved-codes-need-membership": {
     file: "apps/hosted/server/test/approved-codes.test.ts",
     rule: "An approved authorization or device code is exchanged only for a current member of the organization.",
@@ -3239,6 +4077,27 @@ export const invariants = {
     whyNoSurface:
       "Only a very large log makes the read slow. The test makes each stored call slow to read.",
     imports: ["../testing/tool-call-log-walk.ts"],
+  },
+  "tool-call-pruning-keeps-thirty-days": {
+    file: "apps/hosted/server/test/tool-call-log-prune.test.ts",
+    rule: "Clearing old tool calls deletes every call that started more than 30 days ago, with its accounts, and no newer call, however many of them started at the same moment.",
+    whyNoSurface:
+      "Calls are only ever recorded at the present time, so no surface can hold one near the 30 day limit.",
+    imports: ["../testing/tool-call-log-prune.ts"],
+  },
+  "local-tool-call-pruning-keeps-thirty-days": {
+    file: "apps/local/server/test/tool-call-log-prune.test.ts",
+    rule: "Local's clearing of old tool calls deletes every call that started more than 30 days ago, with its accounts, and no newer call, however many of them started at the same moment.",
+    whyNoSurface:
+      "Calls are only ever recorded at the present time, so no surface can hold one near the 30 day limit.",
+    imports: ["../testing/tool-call-log-prune.ts"],
+  },
+  "tool-call-pruning-lets-requests-run": {
+    file: "apps/hosted/server/test/tool-call-log-prune.test.ts",
+    rule: "Clearing old tool calls reads only about as many calls as it deletes, even in a database with no planner statistics, and a request that arrives while it runs is answered after at most one small batch.",
+    whyNoSurface:
+      "Self-host answers every request on the thread that deletes, so the wait only shows in a log of many calls older than 30 days, which no surface stores.",
+    imports: ["../testing/tool-call-log-prune.ts", "@executor-js/sdk/tool-call-log"],
   },
   "activity-looks-on-within-limits": {
     file: "packages/ui/test/tool-call-look.test.ts",
@@ -3692,12 +4551,75 @@ export const invariants = {
       "effect",
     ],
   },
+  "local-product-analytics-no-start-events": {
+    file: "apps/local/server/test/product-analytics.test.ts",
+    rule: "A tool call or a resumed call on Local records one analytics event: tool_execution_completed when it finishes or fails, or tool_approval_requested when it pauses for approval. It records no tool_execution_started event.",
+    whyNoSurface:
+      "Only released builds send analytics, and they send them to PostHog, so no Local surface shows them; the test records the events itself.",
+    imports: ["../src/implementation/product-analytics.ts", "@executor-js/sdk/contracts"],
+  },
   "installed-executor-apps-keep-every-operation": {
     file: "apps/hosted/cloud/test/installed-executor-app.test.ts",
     rule: "The built-in Executor app imports every operation of Cloud's and Self-host's API documents and leaves none out, and only the health check needs no sign-in, with the current apps package and with apps 0.0.1-beta.69, which installed copies still run and which drops an operation naming a sign-in other than the browserSession and oauth their settings know.",
     whyNoSurface:
       "An installed copy keeps the apps version and settings it was created with, while the document it reads is the live one. Every host a test starts installs a new copy, so no surface shows an old one.",
     imports: ["../testing/installed-executor-app.ts"],
+  },
+  "app-page-link-names-the-owning-organization": {
+    file: "apps/hosted/server/test/app-page-link.test.ts",
+    rule: "The dashboard link for an app opens the app under the organization that owns it, whichever other organizations there are.",
+    whyNoSurface:
+      "An app sees the link only when one of its accounts or settings needs a person. The test reads the link for apps of two organizations from the real storage.",
+    imports: ["../src/apps-host-accounts.ts", "@executor-js/sdk/core", "fumadb-effect/pglite"],
+  },
+  "app-page-link-needs-an-owning-organization": {
+    file: "apps/hosted/server/test/app-page-link.test.ts",
+    rule: "The dashboard link for an app fails with a storage error when the app or its organization is gone, or when its owner is not an organization, even if the owner's text ends in an organization's id. It never opens another organization's page.",
+    whyNoSurface:
+      "Every app a hosted surface creates has an existing organization as its owner, so no surface can reach an app without one.",
+    imports: ["../src/apps-host-accounts.ts", "@executor-js/sdk/core", "fumadb-effect/pglite"],
+  },
+  "app-page-link-reads-one-organization": {
+    file: "apps/hosted/server/test/app-page-link.test.ts",
+    rule: "Finding an app's dashboard link reads one organization by its id under a generic plan, however many organizations there are.",
+    whyNoSurface:
+      "The link is the same whichever plan finds it. A read of every organization shows only as load on the database they all share.",
+    imports: ["../src/apps-host-accounts.ts", "@executor-js/sdk/core", "fumadb-effect/pglite"],
+  },
+  "search-reads-shared-between-sdks": {
+    file: "packages/sdk/test/shared-search-reads.test.ts",
+    rule: "Search reads one SDK made ahead for many apps serve any SDK built from the same options: it finds the tools that reading each app alone finds, and sends no statement of its own.",
+    whyNoSurface:
+      "The answers are the same either way; only the statements show which SDK's reads were used. The test builds two SDKs over one database and counts what the second sends.",
+    imports: ["../testing/shared-search-reads.ts"],
+  },
+  "search-reads-only-for-what-they-were-made": {
+    file: "packages/sdk/test/shared-search-reads.test.ts",
+    rule: "A search read made ahead serves only the actor, version, accounts and owner it was made for, and only once. Any other read sends the statements, and gets the answer, that it would with nothing read ahead.",
+    whyNoSurface:
+      "The host asks for each app under the caller and target it read ahead, so no surface offers one read to another. The test offers a read made for one to each of the others.",
+    imports: ["../testing/shared-search-reads.ts"],
+  },
+  "program-search-reads-its-apps-together": {
+    file: "apps/hosted/server/test/execute-search.test.ts",
+    rule: "A search inside a program sends the statements that the search tool sends, however many apps it covers, when each step of the program has its own SDK as on Cloud. It finds the same tools in the same order.",
+    whyNoSurface:
+      "Statements show only as a slower search and load on the database every organization shares. The test runs a program over twenty or more apps through the hosted MCP handler and counts them.",
+    imports: ["../testing/execute-search.ts"],
+  },
+  "program-search-survives-a-failed-shared-read": {
+    file: "apps/hosted/server/test/execute-search.test.ts",
+    rule: "When the read that a program's search shares between its apps fails, each app is read alone and the search finds every app's tools, whether or not they were indexed before.",
+    whyNoSurface:
+      "No surface can fail one storage read and let the next ones answer. The test fails the shared access read inside the hosted MCP handler.",
+    imports: ["../testing/execute-search.ts"],
+  },
+  "program-calls-check-access-again": {
+    file: "apps/hosted/server/test/execute-search.test.ts",
+    rule: "A program cannot call an app that stopped being shared with the caller after its search read who may use it, even though that search still lists the app. It can call an app that is still shared.",
+    whyNoSurface:
+      "It takes an app unshared between two reads of one search, which no surface can time. The test unshares it as the shared access read answers.",
+    imports: ["../testing/execute-search.ts"],
   },
 } as const satisfies Readonly<Record<string, Invariant>>;
 

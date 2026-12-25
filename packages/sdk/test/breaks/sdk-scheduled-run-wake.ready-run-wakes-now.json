@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A ready run whose expiry is unset no longer wakes the scheduler, so it waits for whatever happens to come next."
+}

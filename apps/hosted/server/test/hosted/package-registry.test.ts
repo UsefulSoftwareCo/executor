@@ -602,6 +602,37 @@ tests(declarations, {
           reason: "not-found",
         });
     }),
+  "only-admins-publish-versions": () =>
+    Effect.gen(function* () {
+      if (hostedProduct() !== "cloud") return;
+      const host = yield* hostedTestHost;
+      const member = yield* host.member;
+      const { api, organization, params, name, first } = yield* packageApp(
+        "reviewed",
+        "1.0.0",
+        undefined,
+        {
+          ...host,
+          api: member.api,
+        },
+      );
+      for (const visibility of ["public", "private"] as const) {
+        const refused = yield* api.appManagement
+          .publishVersion({ params, payload: { commit: first, visibility } })
+          .pipe(
+            Effect.match({ onSuccess: () => "published", onFailure: (error) => error.message }),
+          );
+        expect(refused, visibility).toBe(
+          "Only organization owners and admins can publish a package version. Ask one of them to publish this app.",
+        );
+      }
+      const owner = yield* host.api(HostedApi);
+      expect(yield* owner.appManagement.packages({ params: { organization } })).toEqual([]);
+
+      yield* owner.appManagement.publishVersion({ params, payload: { commit: first } });
+      const resolved = yield* getJson(host, Resolved, "/api/registry/resolve", { name });
+      expect(resolved.body.version).toBe("1.0.0");
+    }),
   "removed-organization-packages-not-found": () =>
     Effect.gen(function* () {
       if (hostedProduct() !== "cloud") return;

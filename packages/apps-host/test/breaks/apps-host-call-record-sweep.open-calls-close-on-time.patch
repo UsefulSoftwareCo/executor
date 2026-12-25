@@ -1,0 +1,22 @@
+diff --git a/packages/apps-host/src/worker/records.ts b/packages/apps-host/src/worker/records.ts
+index 7421869379..5f23f38aa9 100644
+--- a/packages/apps-host/src/worker/records.ts
++++ b/packages/apps-host/src/worker/records.ts
+@@ -773,7 +773,7 @@ export class Records {
+       this.#approvalsSweptTo,
+       before,
+     );
+-    this.#approvalsSweptTo = before;
++    this.#approvalsSweptTo = now;
+   }
+ 
+   closeUnanswered(now: number, firstResponseCeilingMs: number): void {
+@@ -789,7 +789,7 @@ export class Records {
+       this.#runningSweptTo,
+       before,
+     );
+-    this.#runningSweptTo = before;
++    this.#runningSweptTo = now;
+   }
+ 
+   usage(usage: Usage): boolean {

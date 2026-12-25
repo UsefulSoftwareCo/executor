@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A skill read that prepares its invocation from the app's id finds the app and its version a second time."
+}

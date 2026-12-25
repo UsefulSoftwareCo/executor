@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without its order, the probe for a ready run falls back to a scan of every finished run as soon as Postgres reuses its plan."
+}

@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/app-accounts.ts b/apps/hosted/server/src/implementation/app-accounts.ts
+index 1050833a22..850dc247b9 100644
+--- a/apps/hosted/server/src/implementation/app-accounts.ts
++++ b/apps/hosted/server/src/implementation/app-accounts.ts
+@@ -113,7 +113,7 @@ export const requiredAccounts = (versions: ReadonlyArray<VersionId>) =>
+     const sql = yield* policyDatabase;
+     // external: Postgres raises on a NUL or half a surrogate pair in JSON it takes apart, which fails every row.
+     const rows = yield* sql`with d as materialized (
+-        select id, case when pg_input_is_valid(requirements::text, 'jsonb')
++        select id, case when true
+           then requirements -> 'accounts' end as accounts
+         from executor_deployments where ${sql.in("id", versions)}
+       )

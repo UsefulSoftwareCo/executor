@@ -1,0 +1,361 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import { defaultMcpLimits, makeMcp, type McpBackend, type ToolMode } from "@executor-js/mcp";
+import {
+  AppId,
+  AppSkillName,
+  CurrentActor,
+  OwnerId,
+  SourceFilePath,
+  createExecutor,
+  makeExecutorStorage,
+  runtimeAdapter,
+  type App,
+  type Executor,
+} from "@executor-js/sdk/core";
+import { markdownRefusals } from "@executor-js/sdk/markdown";
+import { memoryRepositories } from "@executor-js/sdk/testing";
+import { Clock, Effect, Layer, Redacted, Schema, type Scope, Stream, Tracer } from "effect";
+import { McpProtocol, McpServer, Tool, Toolkit } from "effect/ai";
+import { HttpEffect, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { SqlClient } from "effect/sql";
+import type { AppDescription } from "../../apps-next/src/contract.ts";
+import { pgliteLayer } from "../../fumadb-effect/src/implementation/pglite.ts";
+import { appRuntime } from "../../sdk/src/implementation/app-runtime.ts";
+import { memoryBlobStore } from "../../sdk/src/implementation/memory-blobs.ts";
+import { makeControlPlane } from "../src/node/control-plane.ts";
+import { AppsHostPlane } from "../src/node/executor.ts";
+import { appsHostBackend } from "../src/node/gateway.ts";
+import type { AppsHost } from "../src/node/host-client.ts";
+import { migrateAppsHost } from "../src/node/storage-migrations.ts";
+import { recordPending, type StoredSkill } from "../src/node/storage.ts";
+
+const owner = OwnerId.make("organization:acme");
+
+const noRuntime = {
+  name: "runtime.none",
+  loadBuild: () => Effect.die(new Error("The apps host builds these apps, not the runtime")),
+  build: () => Effect.die(new Error("The apps host builds these apps, not the runtime")),
+  asset: () => Effect.succeed(undefined),
+  changes: () => Stream.empty,
+  invoke: () => Effect.die(new Error("The apps host runs these apps, not the runtime")),
+};
+
+const Greet = Tool.make("greet", {
+  description: "Greets the caller",
+  parameters: Schema.Struct({ name: Schema.String }),
+  success: Schema.String,
+}).annotate(Tool.Readonly, true);
+const Greeter = Toolkit.make(Greet);
+
+export interface Skill extends StoredSkill {
+  readonly files: { readonly "SKILL.md": string } & Readonly<Record<string, string>>;
+}
+
+export const skill = (
+  name: string,
+  description: string,
+  files: Readonly<Record<string, string>> = {},
+): Skill => ({
+  name,
+  description,
+  files: {
+    "SKILL.md": `---\nname: ${name}\ndescription: ${description}\n---\n\nFollow ${name}.\n`,
+    ...files,
+  },
+});
+
+const appServer = (served: ReadonlyArray<Skill>) =>
+  Layer.mergeAll(
+    McpServer.toolkit(Greeter),
+    ...served.map(({ name, files }) => McpServer.skill({ uri: `skill://${name}/SKILL.md`, files })),
+  ).pipe(
+    Layer.provide(Greeter.toLayer({ greet: ({ name }) => Effect.succeed(`hello ${name}`) })),
+    Layer.provide(
+      McpServer.layerHttpRequestScoped({
+        name: "manual",
+        version: "1.0.0",
+        path: "/mcp",
+        protocols: [McpProtocol.v2026_07_28],
+      }),
+    ),
+  );
+
+const description: AppDescription = {
+  contractVersion: 2,
+  appsVersion: "2.0.0-next.4",
+  effectVersion: "4.1.4",
+  mcp: { path: "/mcp", name: "manual", version: "1.0.0", instructions: null },
+  accounts: [],
+  settings: [],
+  scheduledJobs: [],
+  unknownReason: null,
+  startFailure: null,
+  publicPaths: [],
+  http: { firstResponseMs: null },
+};
+
+export interface Version {
+  readonly id: string;
+  readonly packaged: ReadonlyArray<Skill>;
+  readonly served: ReadonlyArray<Skill>;
+  readonly servesSkills?: boolean | undefined;
+}
+
+export interface SkillsApp {
+  readonly app: AppId;
+  readonly deploy: (version: Version) => Effect.Effect<void, unknown>;
+  readonly forget: Effect.Effect<void, unknown>;
+  readonly remove: Effect.Effect<void, unknown>;
+}
+
+export interface SkillsHost {
+  readonly install: (name: string) => Effect.Effect<SkillsApp, unknown>;
+  readonly afterNextRead: (work: Effect.Effect<void, unknown>) => void;
+  readonly request: () => McpBackend<Error>;
+  readonly mcp: (
+    method: string,
+    params?: Readonly<Record<string, unknown>>,
+    toolMode?: ToolMode,
+  ) => Effect.Effect<string, unknown>;
+  readonly statements: <A, E>(
+    work: Effect.Effect<A, E>,
+  ) => Effect.Effect<{ readonly value: A; readonly statements: ReadonlyArray<string> }, E>;
+}
+
+export const skillFile = (app: AppId, name: string, file = "SKILL.md") => ({
+  app,
+  name: AppSkillName.make(name),
+  file: SourceFilePath.make(file),
+});
+
+export const ways = ["listSkills", "bundleSkills", "readSkill"] as const;
+
+export const askForGuide = (
+  backend: McpBackend<Error>,
+  way: (typeof ways)[number],
+  app: AppId,
+): Effect.Effect<{ readonly version: string | null; readonly guide: string | undefined }, Error> =>
+  Effect.gen(function* () {
+    if (way === "readSkill") {
+      const { version, description } = yield* backend.readSkill(skillFile(app, "guide"));
+      return { version, guide: description };
+    }
+    const { version, skills } =
+      way === "listSkills"
+        ? yield* backend.listSkills({ app })
+        : yield* backend.bundleSkills({ app });
+    return { version, guide: skills.find((each) => each.name === "guide")?.description };
+  });
+
+export const withSkillsHost = <A, E>(
+  use: (host: SkillsHost) => Effect.Effect<A, E, Scope.Scope>,
+): Effect.Effect<A, unknown> =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const storage = yield* makeExecutorStorage({ provider: "postgresql" });
+    yield* storage.migrate;
+    yield* migrateAppsHost;
+    const runtime = yield* appRuntime(noRuntime as never);
+    const executor: Executor = yield* createExecutor({
+      database: storage,
+      secret: Redacted.make("0".repeat(64)),
+      git: memoryRepositories(),
+      markdown: markdownRefusals,
+      blobs: memoryBlobStore(),
+      runtime: runtimeAdapter(runtime as never),
+    } as never);
+
+    const builds = new Map<string, (request: Request) => Promise<Response>>();
+    const live = new Map<string, string>();
+    const servers: Array<{ readonly dispose: () => Promise<void> }> = [];
+    yield* Effect.addFinalizer(() =>
+      Effect.promise(() => Promise.all(servers.map((server) => server.dispose()))),
+    );
+    const host = {
+      fetchFor:
+        (app: string, _caller: unknown, source?: { readonly build?: string }) =>
+        (input: RequestInfo | URL, init?: RequestInit) => {
+          const running = live.get(app);
+          const answer = running === undefined ? undefined : builds.get(source?.build ?? running);
+          return answer === undefined
+            ? Promise.reject(new Error("The app is not on this host"))
+            : answer(new Request(input, init));
+        },
+      records: () => Effect.succeed({ ok: true, value: undefined }),
+      running: (app: string) => Effect.succeed({ build: live.get(app), description }),
+      deployed: () => Effect.void,
+      remove: (app: string) => Effect.sync(() => live.delete(app)),
+      pruneBuilds: () => Effect.succeed({ kept: 0, removed: 0, removedBytes: 0 }),
+    } as unknown as AppsHost;
+    const plane = yield* makeControlPlane({
+      host: Effect.succeed(host),
+      sql,
+      toolSearch: storage.toolSearch,
+      appUrl: () => Effect.succeed("https://manual.example"),
+      identity: (id) => ({ user: { id }, organization: { id: "organization" } }),
+      background: (work) => work,
+    });
+
+    let between: Effect.Effect<void, unknown> | undefined;
+    const hosted: Executor = {
+      ...executor,
+      [AppsHostPlane]: {
+        ...plane,
+        active: (id: string) =>
+          Effect.tap(plane.active(id), () =>
+            Effect.suspend(() => {
+              const work = between ?? Effect.void;
+              between = undefined;
+              return Effect.orDie(work);
+            }),
+          ),
+      },
+    } as Executor;
+    const today = {
+      listApps: (input) => executor.apps.list(input ?? {}),
+      listAccounts: () => Effect.succeed({}),
+      listTools: (input, options) => executor.tools.list(input, options),
+      searchableTools: (input, options) => executor.tools.searchable(input, options),
+      searchTools: (input) => executor.tools.search(input),
+      callTool: (input, options) => executor.tools.call(input, options),
+      listSkills: (input, options) => executor.skills.list(input, options),
+      bundleSkills: (input, options) => executor.skills.bundle(input, options),
+      readSkill: (input) => executor.skills.read(input),
+      resumeInvocation: () => Effect.die("no call in these tests waits for approval"),
+      authorizeElicitation: () => Effect.void,
+      findEventSubscription: () => Effect.succeed(null),
+      subscribeEvent: () => Effect.die("these tests subscribe to no events"),
+      unsubscribeEvent: () => Effect.die("these tests subscribe to no events"),
+    } satisfies McpBackend<Error>;
+    const request = () =>
+      appsHostBackend(hosted, today as McpBackend<Error>, {
+        restrict: (backend) => backend,
+        caller: Effect.succeed({ user: { id: "member" }, organization: { id: "organization" } }),
+      });
+
+    const install = (name: string) =>
+      Effect.gen(function* () {
+        const created: App = yield* executor.apps.create({
+          owner,
+          name,
+          files: [{ path: "src/index.ts", content: "export default {};\n" }],
+        } as never);
+        const app = AppId.make(created.id);
+        const forget = plane.remove(app);
+        return {
+          app,
+          deploy: ({ id, packaged, served, servesSkills = true }: Version) =>
+            Effect.gen(function* () {
+              const build = `bld_${id}`;
+              const web = HttpRouter.toWebHandler(appServer(served), { disableLogger: true });
+              servers.push(web);
+              builds.set(build, async (sent) => {
+                const { method } = (await sent.clone().json()) as { readonly method?: unknown };
+                return method === "skills/list" && !servesSkills
+                  ? new Response("the app is restarting", { status: 503 })
+                  : web.handler(sent);
+              });
+              yield* recordPending({
+                id,
+                app,
+                owner,
+                build,
+                sourceCommit: null,
+                skills: packaged,
+                createdAt: new Date(yield* Clock.currentTimeMillis),
+              }).pipe(Effect.provideService(SqlClient.SqlClient, sql));
+              live.set(app, build);
+              yield* plane.reconcile(app);
+            }),
+          forget,
+          remove: Effect.andThen(forget, executor.apps.remove({ app, owner })),
+        };
+      });
+
+    return yield* use({
+      install,
+      afterNextRead: (work) => {
+        between = work;
+      },
+      request,
+      mcp: (method, params = {}, toolMode = "legacy") =>
+        Effect.gen(function* () {
+          const server = yield* makeMcp({
+            backend: request(),
+            caller: Effect.succeed("member"),
+            mode: Effect.succeed("model"),
+            toolMode: Effect.succeed(toolMode),
+            instructions: "# Executor",
+            limits: defaultMcpLimits,
+            annotateSkillRead: () => Effect.void,
+          });
+          let answered = "";
+          yield* HttpEffect.toHandled(server.http, (_request, response) =>
+            Effect.gen(function* () {
+              const web = HttpServerResponse.toWeb(response, {
+                context: yield* Effect.context<never>(),
+              });
+              answered = yield* Effect.promise(() => web.text());
+            }),
+          ).pipe(
+            Effect.provideService(
+              HttpServerRequest.HttpServerRequest,
+              HttpServerRequest.fromWeb(
+                new Request("http://mcp.test/mcp", {
+                  method: "POST",
+                  headers: {
+                    "content-type": "application/json",
+                    accept: "application/json, text/event-stream",
+                    "mcp-protocol-version": "2026-07-28",
+                    "mcp-method": method,
+                    ...(typeof params["name"] === "string" ? { "mcp-name": params["name"] } : {}),
+                  },
+                  body: JSON.stringify({
+                    jsonrpc: "2.0",
+                    id: 1,
+                    method,
+                    params: {
+                      ...params,
+                      _meta: {
+                        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                        "io.modelcontextprotocol/clientInfo": { name: "test", version: "1" },
+                        "io.modelcontextprotocol/clientCapabilities": {},
+                      },
+                    },
+                  }),
+                }),
+              ),
+            ),
+          );
+          return answered;
+        }).pipe(Effect.scoped),
+      statements: (work) =>
+        Effect.gen(function* () {
+          const spans: Array<Tracer.NativeSpan> = [];
+          const value = yield* work.pipe(
+            Effect.withTracer(
+              Tracer.make({
+                span: (options) => {
+                  const span = new Tracer.NativeSpan(options);
+                  spans.push(span);
+                  return span;
+                },
+              }),
+            ),
+          );
+          return {
+            value,
+            statements: spans.flatMap((span) => {
+              const text = span.attributes.get("db.query.text");
+              return typeof text === "string" ? [text] : [];
+            }),
+          };
+        }),
+    });
+  }).pipe(
+    Effect.provideService(CurrentActor, "user_member" as never),
+    Effect.scoped,
+    Effect.provide(
+      Layer.mergeAll(pgliteLayer({}), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
+    ),
+  );

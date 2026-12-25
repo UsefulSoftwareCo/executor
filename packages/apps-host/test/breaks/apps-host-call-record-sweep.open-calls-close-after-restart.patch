@@ -1,0 +1,15 @@
+diff --git a/packages/apps-host/src/worker/records.ts b/packages/apps-host/src/worker/records.ts
+index 7421869379..1e629a5579 100644
+--- a/packages/apps-host/src/worker/records.ts
++++ b/packages/apps-host/src/worker/records.ts
+@@ -553,8 +553,8 @@ export class Records {
+     return this.#measuresUsage;
+   }
+ 
+-  #runningSweptTo = 0;
+-  #approvalsSweptTo = 0;
++  #runningSweptTo = Date.now();
++  #approvalsSweptTo = Date.now();
+ 
+   constructor(
+     storage: RecordsStorage,

@@ -21,6 +21,7 @@ import {
 } from "../contracts/host-api.ts";
 import {
   type AppOnly,
+  CurrentCallerSession,
   CurrentMcpCall,
   defaultMcpRuntimeLimits,
   ElicitationRequestId,
@@ -99,12 +100,14 @@ import {
   RequestPageTools,
   type RequestListing,
 } from "./request-deployments.ts";
-import type {
-  ActiveDeployment,
-  McpTool,
-  QuestionResend,
-  StoredQuestion,
-  StoredSkill,
+import {
+  declaresNone,
+  type ActiveDeployment,
+  type McpTool,
+  type QuestionResend,
+  type Serves,
+  type StoredQuestion,
+  type StoredSkill,
 } from "./storage.ts";
 import { appListOf, appsHostPlane } from "./executor.ts";
 import { declaredEventTypes } from "./events-sink.ts";
@@ -503,6 +506,7 @@ export const appsHostBackend = <E extends Error>(
   options: {
     readonly restrict: (backend: McpBackend<Error>) => McpBackend<Error>;
     readonly caller: Effect.Effect<CallerIdentity, Error>;
+    readonly owner?: OwnerId | undefined;
     readonly pins?: ((app: string) => Effect.Effect<CallPins | undefined, Error>) | undefined;
     readonly admit?: ((app: string) => Effect.Effect<void, Error>) | undefined;
     readonly unversioned?: ((app: string) => Effect.Effect<boolean | undefined>) | undefined;
@@ -534,7 +538,7 @@ export const appsHostBackend = <E extends Error>(
       "The gateway was given an Executor without the app host: wrap it with withAppsHost first.",
     );
   const ownLooked = new Map<string, ActiveDeployment | undefined>();
-  const ownListing: RequestListing = { ids: new Map(), all: false };
+  const ownListing: RequestListing = { ids: new Map(), owned: new Map() };
   const lookups = Effect.map(RequestDeployments, (outer) => outer ?? ownLooked);
   const listing = Effect.map(RequestListedIds, (outer) => outer ?? ownListing);
   const servedAsToday = new WeakMap<RequestListing, Set<string>>();
@@ -547,24 +551,27 @@ export const appsHostBackend = <E extends Error>(
   };
   const isServed = (listed: RequestListing, app: string) =>
     !todayIn(listed).has(app) && listed.ids.get(app) !== undefined;
-  const activeIds = (apps: ReadonlyArray<string> | "all") =>
+  const ownedIds = (owner: OwnerId) =>
+    Effect.gen(function* () {
+      const { owned } = yield* listing;
+      const known = owned.get(owner);
+      if (known !== undefined) return known;
+      const rows = yield* plane.activeIdsOwnedBy(owner);
+      owned.set(owner, rows);
+      return rows;
+    });
+  const activeIds = (apps: ReadonlyArray<string>) =>
     Effect.gen(function* () {
       const listed = yield* listing;
-      if (apps === "all") {
-        if (!listed.all) {
-          for (const row of yield* plane.activeIdsFor("all"))
-            listed.ids.set(row.app, row.deployment);
-          listed.all = true;
-        }
-        return [...listed.ids].flatMap(([app, deployment]) =>
-          deployment === undefined ? [] : [{ app, deployment }],
-        );
-      }
-      const missing = listed.all ? [] : apps.filter((app) => !listed.ids.has(app));
+      const missing = apps.filter((app) => !listed.ids.has(app));
       if (missing.length > 0) {
+        const owned = options.owner === undefined ? undefined : listed.owned.get(options.owner);
+        const rows =
+          owned === undefined
+            ? yield* plane.activeIdsFor(missing)
+            : owned.filter((row) => missing.includes(row.app));
         for (const app of missing) listed.ids.set(app, undefined);
-        for (const row of yield* plane.activeIdsFor(missing))
-          listed.ids.set(row.app, row.deployment);
+        for (const row of rows) listed.ids.set(row.app, row.deployment);
       }
       return apps.flatMap((app) => {
         const deployment = listed.ids.get(app);
@@ -681,10 +688,12 @@ export const appsHostBackend = <E extends Error>(
           (cause) => new AppAskFailed({ method, reason: "unreachable", message: String(cause) }),
         ),
       );
+      const callerSession = yield* CurrentCallerSession;
       const send = running.fetchFor(deployment.app, identity, {
         via,
         from: "gateway",
         build: deployment.build,
+        ...(callerSession === undefined ? {} : { callerSession }),
       });
       const text = yield* Effect.tryPromise({
         try: (signal) =>
@@ -943,10 +952,15 @@ export const appsHostBackend = <E extends Error>(
             ),
           )).instructions
         : deployment.instructions;
-      const catalog = yield* catalogSkills(deployment, bodies);
+      const [packaged, catalog] = yield* Effect.all(
+        [plane.skills(deployment), catalogSkills(deployment, bodies)],
+        { concurrency: 2 },
+      );
+      const app = yield* skillApp(deployment);
+      if (packaged === undefined) return yield* new StorageError();
       const { skills, replaced, shadowed } = servedSkills(
         instructions === undefined || instructions === null ? [] : [toolsSkill(instructions)],
-        deployment.skills,
+        packaged,
         catalog.skills,
       );
       for (const name of replaced) {
@@ -968,7 +982,7 @@ export const appsHostBackend = <E extends Error>(
         );
       }
       return {
-        app: yield* skillApp(deployment),
+        app,
         version: VersionId.make(deployment.id),
         revision: yield* sha256(JSON.stringify(skills)),
         skills,
@@ -1372,6 +1386,9 @@ export const appsHostBackend = <E extends Error>(
               build: deployment.build,
               ...(revision === undefined ? {} : { revision }),
               ...(pins === undefined ? {} : { pins }),
+              ...(callOptions?.callerSession === undefined
+                ? {}
+                : { callerSession: callOptions.callerSession }),
             },
           )
           .pipe(Effect.result);
@@ -1482,7 +1499,7 @@ export const appsHostBackend = <E extends Error>(
     ...(backend as unknown as McpBackend<Error>),
     listApps: (input) =>
       Effect.gen(function* () {
-        const wanted = yield* activeIds(input?.ids === undefined ? "all" : input.ids);
+        const wanted = yield* activeIds(input?.ids ?? []);
         if (wanted.length === 0) return [];
         const apps = yield* appListOf(executor)({
           ids: wanted.map((deployment) => AppId.make(deployment.app)),
@@ -1805,14 +1822,15 @@ export const appsHostBackend = <E extends Error>(
   };
   const restricted = options.restrict(hosted);
   const servedSlugs = Effect.gen(function* () {
-    const active = yield* activeIds("all");
-    if (active.length === 0) return new Map<string, string>();
-    const ids = active.map((row) => AppId.make(row.app));
-    const apps = yield* restricted.listApps({ ids });
-    const usable = new Set((yield* backend.listApps({ ids })).map((app) => app.id as string));
-    return new Map(
-      apps.flatMap((app) => (usable.has(app.id) ? [[app.id as string, app.slug as string]] : [])),
+    if (options.owner !== undefined && (yield* ownedIds(options.owner)).length === 0)
+      return new Map<string, string>();
+    const own = yield* backend.listApps();
+    const active = yield* activeIds(
+      own.filter((app) => app.activeVersion === null).map((app) => app.id),
     );
+    if (active.length === 0) return new Map<string, string>();
+    const apps = yield* restricted.listApps({ ids: active.map((row) => AppId.make(row.app)) });
+    return new Map(apps.map((app) => [app.id as string, app.slug as string]));
   });
   const servedApps = Effect.gen(function* () {
     const slugs = yield* servedSlugs;
@@ -1823,9 +1841,16 @@ export const appsHostBackend = <E extends Error>(
       return slug === undefined ? [] : [{ slug, deployment }];
     });
   });
-  const appListings = (method: string, field: string) =>
+  const appListings = (method: string, field: string, kind: keyof Serves) =>
     Effect.gen(function* () {
-      const apps = (yield* servedApps).filter(({ deployment }) => deployment.mcp_path !== null);
+      const apps: Array<{ readonly slug: string; readonly deployment: ActiveDeployment }> = [];
+      const undeclared: Array<ActiveDeployment> = [];
+      for (const served of yield* servedApps) {
+        if (served.deployment.mcp_path === null) continue;
+        if (declaresNone(served.deployment, kind)) undeclared.push(served.deployment);
+        else apps.push(served);
+      }
+      if (undeclared.length > 0) yield* plane.freshenEachLater(undeclared);
       if (apps.length === 0) return [];
       const identity = yield* options.caller;
       const via = yield* viaOf(undefined);
@@ -2085,9 +2110,9 @@ export const appsHostBackend = <E extends Error>(
       served: Effect.map(servedApps, (apps) =>
         apps.map(({ slug, deployment }) => ({ app: deployment.app, slug })),
       ),
-      resources: appListings("resources/list", "resources"),
-      resourceTemplates: appListings("resources/templates/list", "resourceTemplates"),
-      prompts: appListings("prompts/list", "prompts"),
+      resources: appListings("resources/list", "resources", "resources"),
+      resourceTemplates: appListings("resources/templates/list", "resourceTemplates", "resources"),
+      prompts: appListings("prompts/list", "prompts", "prompts"),
       readResource: ({ slug, uri }) => askServedApp(slug, "resources/read", { uri }, uri),
       getPrompt: ({ slug, name, arguments: args }) =>
         askServedApp(

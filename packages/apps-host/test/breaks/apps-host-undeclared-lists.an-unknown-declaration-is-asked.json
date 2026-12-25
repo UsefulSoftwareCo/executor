@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a missing declaration counted as declaring nothing, every app deployed before this was stored would lose its prompts and resources until its tools were listed again."
+}

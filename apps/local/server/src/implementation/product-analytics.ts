@@ -98,6 +98,35 @@ export const scheduleAnalytics = (sender: AnalyticsSender): typeof ScheduleObser
     ),
 });
 
+export const observeTool = <A extends ToolCallResult | ToolResumeResult, E, R>(
+  record: (event: string, properties: object) => Effect.Effect<void>,
+  resumed: boolean,
+  work: Effect.Effect<A, E, R>,
+) =>
+  Effect.gen(function* () {
+    const started = yield* Clock.currentTimeMillis;
+    return yield* work.pipe(
+      Effect.onExit((exit) =>
+        Effect.gen(function* () {
+          const duration_ms = Math.max(0, (yield* Clock.currentTimeMillis) - started);
+          if (Exit.isFailure(exit))
+            return yield* record("tool_execution_completed", {
+              resumed,
+              duration_ms,
+              ...failureProperties(exit.cause),
+            });
+          if (exit.value.status === "approval-required")
+            return yield* record("tool_approval_requested", { resumed, duration_ms });
+          yield* record("tool_execution_completed", {
+            resumed,
+            duration_ms,
+            ...toolCompletion(exit.value),
+          });
+        }),
+      ),
+    );
+  });
+
 export const observeLocalExecutor = (
   executor: Executor,
   sender: AnalyticsSender | undefined,
@@ -123,40 +152,12 @@ export const observeLocalExecutor = (
         ),
       );
     });
-  const tool = <A extends ToolCallResult | ToolResumeResult, E, R>(
-    resumed: boolean,
-    work: Effect.Effect<A, E, R>,
-  ) =>
-    Effect.gen(function* () {
-      const started = yield* Clock.currentTimeMillis;
-      yield* record("tool_execution_started", { resumed });
-      return yield* work.pipe(
-        Effect.onExit((exit) =>
-          Effect.gen(function* () {
-            const duration_ms = Math.max(0, (yield* Clock.currentTimeMillis) - started);
-            if (Exit.isFailure(exit))
-              return yield* record("tool_execution_completed", {
-                resumed,
-                duration_ms,
-                ...failureProperties(exit.cause),
-              });
-            if (exit.value.status === "approval-required")
-              return yield* record("tool_approval_requested", { resumed, duration_ms });
-            yield* record("tool_execution_completed", {
-              resumed,
-              duration_ms,
-              ...toolCompletion(exit.value),
-            });
-          }),
-        ),
-      );
-    });
   return {
     ...executor,
     tools: {
       ...executor.tools,
-      call: (input, options) => tool(false, executor.tools.call(input, options)),
-      resume: (input, options) => tool(true, executor.tools.resume(input, options)),
+      call: (input, options) => observeTool(record, false, executor.tools.call(input, options)),
+      resume: (input, options) => observeTool(record, true, executor.tools.resume(input, options)),
     },
     appData: {
       ...executor.appData,

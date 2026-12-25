@@ -14,6 +14,7 @@ import {
   type MachineCosts,
 } from "./machine-costs.ts";
 import {
+  appsNextTestPaths,
   harnessExcludedPeers,
   journeyHarnessPackages,
   hostedHarnessPaths,
@@ -376,6 +377,17 @@ export const planHosted = (input: {
       : []),
   ];
   return { planned: because.length > 0, because };
+};
+
+export const planAppsNext = (paths: ReadonlyArray<string>) => {
+  const changed = paths.filter((path) => matchesPath(appsNextTestPaths, path));
+  return {
+    planned: changed.length > 0,
+    because:
+      changed.length > 0
+        ? [`apps 2 or what its tests load changed: ${listed(changed)} (${changed.length} files)`]
+        : [],
+  };
 };
 
 const assigned = (items: ReadonlyArray<ShardItem>, count: number, workers: number) => {
@@ -867,6 +879,7 @@ export const makePlan = (input: {
       paths,
       productDirectories: graph.closure([...hostedProductRoots]),
     }),
+    appsNext: planAppsNext(paths),
     journeys: {
       considered: declaredJourneys.length,
       sharedReasons: shared,

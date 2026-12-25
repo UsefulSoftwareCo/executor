@@ -1,0 +1,15 @@
+diff --git a/packages/apps-host/src/node/storage.ts b/packages/apps-host/src/node/storage.ts
+--- a/packages/apps-host/src/node/storage.ts
++++ b/packages/apps-host/src/node/storage.ts
+@@ -437,9 +437,9 @@ const decodeServes = Schema.decodeUnknownOption(
+ 
+ export const declaresNone = (deployment: ActiveDeployment, kind: keyof Serves) =>
+   deployment.listed_at !== null &&
+-  Option.exists(
++  !Option.exists(
+     decodeServes(deployment.description),
+-    ({ serves, servesByMember }) => !serves[kind] && servesByMember !== true,
++    ({ serves, servesByMember }) => serves[kind] || servesByMember === true,
+   );
+ 
+ const Json = Schema.fromJsonString(Schema.Unknown);

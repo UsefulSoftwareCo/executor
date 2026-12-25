@@ -254,8 +254,8 @@ export const hostedAppsHostAccountRules = (sql: SqlClient.SqlClient) => {
   const appPage = (dashboardOrigin: string) => (app: string) =>
     sql<{
       readonly slug: string;
-    }>`select o.slug from executor_apps a join organization o on a.owner = 'organization:' || o.id
-      where a.id = ${app}`.pipe(
+    }>`select o.slug from executor_apps a join organization o on o.id = substr(a.owner, 14)
+      where a.id = ${app} and starts_with(a.owner, 'organization:')`.pipe(
       Effect.mapError(() => new StorageError()),
       Effect.flatMap((rows) =>
         rows[0] === undefined

@@ -224,6 +224,7 @@ export const cloudProductServices = Effect.fn(function* (
               recordResume: request.recordResume,
               pins: (app) => request.pins(AppId.make(app)),
               listing: "backend",
+              owner: request.owner,
               eventRelayUrl: (subscription) => eventRelayUrl(relayOrigin, subscription),
               caller,
             }) as unknown as Record<string, Method | undefined>;

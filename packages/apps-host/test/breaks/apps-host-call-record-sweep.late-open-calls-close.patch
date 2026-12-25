@@ -1,0 +1,15 @@
+diff --git a/packages/apps-host/src/worker/records.ts b/packages/apps-host/src/worker/records.ts
+index 7421869379..9d424d0713 100644
+--- a/packages/apps-host/src/worker/records.ts
++++ b/packages/apps-host/src/worker/records.ts
+@@ -713,10 +713,6 @@ export class Records {
+       row.id,
+       row.id,
+     );
+-    if (row.outcome === "running")
+-      this.#runningSweptTo = Math.min(this.#runningSweptTo, row.startedAt);
+-    if (row.outcome === "awaiting_approval")
+-      this.#approvalsSweptTo = Math.min(this.#approvalsSweptTo, row.startedAt);
+   }
+ 
+   #invocationOf(row: Record<string, unknown>): Invocation {

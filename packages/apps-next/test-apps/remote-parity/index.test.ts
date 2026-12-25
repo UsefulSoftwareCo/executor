@@ -121,10 +121,10 @@ it.effect(
       yield* rpc(test, "resources/list");
       yield* rpc(test, "resources/templates/list");
       yield* rpc(test, "resources/read", { uri: "notes://readme" }, "notes://readme");
-      yield* test.callTool("notes.echo", { text: "hi" }, { as: "u1" });
+      yield* test.callTool("notes.echo", { text: "hi" }, { as: "u1", session: "chat" });
       expect(
         remote.received.map((request) => request.rpc),
-        "one handshake for every request, then the requests themselves",
+        "one handshake for every request of one client session, then the requests themselves",
       ).toEqual([
         "initialize",
         "notifications/initialized",

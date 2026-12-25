@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the request notes that the organization has no new-format app before the read answers, one failed read hides all of them for the rest of that request."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If finishing left out a column, a call that a sweep or a close had marked first would keep that mark's error message after it finished."
+}

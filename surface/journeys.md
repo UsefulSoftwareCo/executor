@@ -8,7 +8,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | `cloud-web`     | 232       | 134            | 93      | 5       |
 | `self-host-web` | 204       | 119            | 80      | 5       |
 | `local-api`     | 36        | 19             | 7       | 10      |
-| `cloud-api`     | 46        | 22             | 8       | 16      |
+| `cloud-api`     | 47        | 22             | 8       | 17      |
 | `self-host-api` | 30        | 20             | 6       | 4       |
 | `desktop`       | 39        | 0              | 5       | 34      |
 | `cli`           | 85        | 62             | 13      | 10      |
@@ -675,6 +675,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `publishing.signed-packages/identity-changed` (refuses): blocked: needs one organization's publishing handle to pass to another organization; Cloud gives a slug to only one organization at a time and no surface hands a removed organization's slug to another, so the resolver's refusal is proven by the package registry's identity invariant instead
 - `publishing.signed-packages/invalid-domain` (refuses): none
 - `publishing.signed-packages/new-format-icon` (works): none
+- `publishing.signed-packages/only-admins-publish-versions` (refuses): none
 - `publishing.signed-packages/package-bound-to-app` (refuses): none
 - `publishing.signed-packages/private-package` (works): none
 - `publishing.signed-packages/publish-signed-version` (works): none

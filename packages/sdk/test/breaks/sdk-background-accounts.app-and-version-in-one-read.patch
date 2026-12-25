@@ -1,0 +1,23 @@
+diff --git a/packages/sdk/src/implementation/background-accounts.ts b/packages/sdk/src/implementation/background-accounts.ts
+index be3826c91a..871d30a4f8 100644
+--- a/packages/sdk/src/implementation/background-accounts.ts
++++ b/packages/sdk/src/implementation/background-accounts.ts
+@@ -4,7 +4,7 @@ import type { AccountLinkRecord, ResourceLifecycle } from "../contracts/executor
+ import type { AccountId, AppId, VersionId } from "../contracts/shared.ts";
+ import type { Query } from "./database.ts";
+ import { fittingAccounts, plainAccount } from "./linked-accounts.ts";
+-import { ownedVersion } from "./tools.ts";
++import { storedApp, storedVersion } from "./stored-apps.ts";
+ 
+ const linkedTo = (slot: string, links: ReadonlyArray<AccountLinkRecord>) =>
+   links
+@@ -22,7 +22,8 @@ export const backgroundAccounts = (
+   },
+ ) =>
+   Effect.gen(function* () {
+-    const { app, version } = yield* ownedVersion(db, { app: input.app, version: input.version });
++    const app = yield* storedApp(db, { app: input.app });
++    const version = yield* storedVersion(db, app, input.version);
+     const requirements = Object.entries(version.requirements.accounts);
+     const required = (scope: "app" | "user") =>
+       requirements.filter(([, requirement]) => requirement.scope === scope);

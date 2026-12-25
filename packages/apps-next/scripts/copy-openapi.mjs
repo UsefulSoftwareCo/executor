@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -10,7 +10,14 @@ const entries = [
   "implementation/openapi-compile.ts",
   "implementation/openapi-document.ts",
 ];
-const rewritten = { "@executor-js/telemetry": "telemetry.ts" };
+const readOnlyBodiesAppsNextShows = [
+  "          const json =\n            provider !== undefined || declares || refused ? yield* errorBody(response) : undefined;\n",
+  "          const json = provider !== undefined || declares ? yield* errorBody(response) : undefined;\n",
+];
+const rewritten = {
+  "@executor-js/telemetry": "telemetry.ts",
+  "@executor-js/utils/url": "../url.ts",
+};
 const edits = {
   "implementation/swagger-client.ts": {
     imports: "",
@@ -26,6 +33,13 @@ const edits = {
       "        const recovery = bodyRecovery(parsed.value);\n",
       "          ...(Option.isSome(recovery) ? { recovery: recovery.value.recovery } : {}),\n",
     ],
+    replaced: [
+      [
+        'import {\n  OpenapiResponseError,\n  ApiErrorResponse,\n} from "../contracts/api-response-error.ts";',
+        'import { OpenapiResponseError, ApiErrorResponse } from "../contracts/api-response-error.ts";',
+      ],
+      readOnlyBodiesAppsNextShows,
+    ],
   },
   "implementation/openapi-document.ts": {
     imports: 'import { fromSchemaOpenApi3_1 } from "../../references.ts";\n',
@@ -40,7 +54,7 @@ const visit = async (file) => {
   if (files.has(file)) return;
   const text = await readFile(file, "utf8");
   files.set(file, text);
-  for (const match of text.matchAll(/(?:from\s+|import\s*\(?\s*)"([^"]+)"/gu)) {
+  for (const match of text.matchAll(/(?:from\s+|import\s*\(?\s*)["']([^"']+)["']/gu)) {
     const specifier = match[1];
     if (!specifier.startsWith(".")) continue;
     const target = resolve(dirname(file), specifier);
@@ -66,14 +80,26 @@ for (const [file, text] of files) {
           );
         copied = copied.replace(line, "");
       }
-      if (edit.from !== undefined && !copied.includes(edit.from))
-        throw new Error(`${name} no longer contains the line the copy replaces: ${edit.from}`);
+      const replaced = [
+        ...(edit.from === undefined ? [] : [[edit.from, edit.to]]),
+        ...(edit.replaced ?? []),
+      ];
+      for (const [from] of replaced)
+        if (copied.split(from).length !== 2)
+          throw new Error(
+            `${name} no longer contains exactly once the text the copy replaces: ${from}`,
+          );
       if (edit.drop !== undefined && !copied.includes(edit.drop))
         throw new Error(`${name} no longer contains the line the copy drops: ${edit.drop}`);
       let edited = edit.drop === undefined ? copied : copied.replace(edit.drop, "");
-      if (edit.from !== undefined) edited = edited.replace(edit.from, edit.to);
+      for (const [from, to] of replaced) edited = edited.replace(from, () => to);
       copied = edit.imports + edited;
     }
+  const unresolvable = /(?:from\s+|import\s*\(?\s*)["'](@executor-js\/[^"']+)["']/u.exec(copied);
+  if (unresolvable !== null)
+    throw new Error(
+      `${relative(source, file)} imports ${unresolvable[1]}, which apps ships without; name its local module in \`rewritten\``,
+    );
   copies.set(target, copied);
 }
 
@@ -82,6 +108,10 @@ if (process.argv.includes("--check")) {
   for (const [target, text] of copies) {
     const present = await readFile(target, "utf8").catch(() => undefined);
     if (present !== text) stale.push(relative(root, target));
+  }
+  for (const entry of await readdir(out, { recursive: true, withFileTypes: true })) {
+    const present = join(entry.parentPath, entry.name);
+    if (entry.isFile() && !copies.has(present)) stale.push(relative(root, present));
   }
   if (stale.length > 0) {
     console.error(

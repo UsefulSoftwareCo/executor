@@ -120,7 +120,7 @@ AccountWorkflowsActiveEncoded.message: string
 AccountWorkflowsActiveEncoded: closed object
 AppAccessDeniedEncoded._tag: "AppAccessDenied"
 AppAccessDeniedEncoded.message: string
-AppAccessDeniedEncoded.reason: "authentication" | "forbidden"
+AppAccessDeniedEncoded.reason: "authentication" | "forbidden" | "admin-required"
 AppAccessDeniedEncoded: closed object
 AppAccountLinksBlockedEncoded description: The local server links this app's account itself each time it starts, and its tools need that link. Its account links can't be changed. Leave this app's account as it is.
 AppAccountLinksBlockedEncoded._tag: "AppAccountLinksBlocked"

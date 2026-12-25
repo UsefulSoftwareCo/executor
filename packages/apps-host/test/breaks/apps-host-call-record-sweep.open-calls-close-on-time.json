@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the mark moved to the present instead of the cutoff, a call still inside its time at one sweep would be passed over by every later one."
+}

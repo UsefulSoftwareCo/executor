@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a listing that began before a settings change were stored after it, prompts and tools the change turned on would show and then disappear for more than five minutes."
+}

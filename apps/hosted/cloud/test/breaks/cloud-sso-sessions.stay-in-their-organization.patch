@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/session-organization.ts b/apps/hosted/server/src/implementation/session-organization.ts
+index 4990dfee8a..7b1c18ef5e 100644
+--- a/apps/hosted/server/src/implementation/session-organization.ts
++++ b/apps/hosted/server/src/implementation/session-organization.ts
+@@ -27,7 +27,7 @@ export const requireSessionOrganization = (context: GenericEndpointContext, orga
+   desktopWindowOrganization(context).pipe(
+     Effect.flatMap((pinned) =>
+       Option.isSome(pinned) && pinned.value !== organization
+-        ? Effect.fail(outsideOrganization())
++        ? Effect.void
+         : Effect.void,
+     ),
+   );

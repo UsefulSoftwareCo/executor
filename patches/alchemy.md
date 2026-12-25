@@ -18,6 +18,10 @@ and the Bun TypeScript entry points (`src/`). It carries:
 - **Platform timing.** `platformSpan` records Worker and Durable Object phases
   (initialization, waits, handlers, cleanup) as native spans and
   `alchemy.phase` log records, so time before the Effect tracer exists is visible.
+  A wait (`alchemy.runtime.wait`, `alchemy.do.wait`) of 0 ms logs nothing: almost
+  every wait is 0 ms and Cloudflare bills each line. Cloud's `invocationSummary`
+  reads a response without a wait record as a wait of 0. An initialization of 0 ms
+  still logs, because the record itself marks a cold start.
 - **Local Durable Object bindings.** A local Worker declares only its own
   Durable Object namespaces, not another Worker's bindings whose script name
   is still unresolved during precreate.

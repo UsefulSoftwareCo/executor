@@ -8,9 +8,11 @@ export const commandStepOf = (job: string) =>
     ? "Gate steps"
     : job === "hosted"
       ? "Hosted tests"
-      : job.startsWith("journeys ")
-        ? "Journeys"
-        : undefined;
+      : job === "apps-next"
+        ? "Apps 2 tests"
+        : job.startsWith("journeys ")
+          ? "Journeys"
+          : undefined;
 
 export type Unprepared = {
   readonly job: string;

@@ -1,0 +1,25 @@
+diff --git a/apps/hosted/server/src/implementation/access.ts b/apps/hosted/server/src/implementation/access.ts
+index 7f39a433b2..a6079aa484 100644
+--- a/apps/hosted/server/src/implementation/access.ts
++++ b/apps/hosted/server/src/implementation/access.ts
+@@ -170,7 +170,6 @@ const usableAppWithLinks = (
+               ),
+             )
+           : yield* resourceAuthorityForLinks(organization, user, app);
+-    if (!access.canUse) return yield* new OrganizationForbidden();
+     return { app: yield* Effect.fromResult(current), linked: accounts };
+   });
+ export const selectedApp = (
+diff --git a/apps/hosted/server/src/implementation/resource-lifecycle.ts b/apps/hosted/server/src/implementation/resource-lifecycle.ts
+index ba08898977..2fb4b17686 100644
+--- a/apps/hosted/server/src/implementation/resource-lifecycle.ts
++++ b/apps/hosted/server/src/implementation/resource-lifecycle.ts
+@@ -73,7 +73,7 @@ const appsUse = (
+ ) => sql`select p.id from hosted_app_access p join member m
+       on m."organizationId" = p.organization_id and m."userId" = ${input.actor}
+       where ${sql.in("p.id", input.ids)} and p.organization_id = ${input.organization}
+-      and ((p.audience = 'private' and p.creator_id = m."userId") or p.audience = 'everyone'
++      and (p.audience = 'private' or p.audience = 'everyone'
+         or (p.audience = 'groups' and exists(select 1 from hosted_app_groups g
+           join hosted_group_members gm on gm.group_id = g.group_id
+           where g.app_id = p.id and gm.member_id = m.id)))`;

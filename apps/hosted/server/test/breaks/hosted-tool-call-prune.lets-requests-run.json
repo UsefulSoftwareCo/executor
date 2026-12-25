@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With both bounds in one scan and no planner statistics, Postgres reads and sorts every old call for each batch, and requests wait longer the more there are."
+}
