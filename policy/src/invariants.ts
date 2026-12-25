@@ -3920,6 +3920,41 @@ export const invariants = {
       "It needs a call that streams for longer than the sweep's limit in an app whose records are over 500 MB, which no surface arranges. The test closes and removes the record of an open call in a real workerd, then finishes it.",
     imports: ["../testing/prepare-records.ts"],
   },
+  "apps-host-clean-up-reads-no-kept-markers": {
+    file: "packages/apps-host/test/record-retention.test.ts",
+    rule: "Cleaning up an app's records reads only the removal markers it takes away, however many it keeps.",
+    whyNoSurface:
+      "What a clean-up reads shows only as the app host's storage cost. The test runs Records in a real workerd and counts the rows its statements read.",
+    imports: ["../testing/prepare-records.ts"],
+  },
+  "apps-host-newest-markers-stay": {
+    file: "packages/apps-host/test/record-retention.test.ts",
+    rule: "An app keeps a limited number of removal markers. Past the limit exactly the newest stay, whether the traces were removed for their age or to keep the records under their size limit.",
+    whyNoSurface:
+      "The limit is reached after 262,144 removals, which no surface arranges. The test runs Records in a real workerd with a small limit and removes traces both ways.",
+    imports: ["../testing/prepare-records.ts"],
+  },
+  "apps-host-earlier-markers-count": {
+    file: "packages/apps-host/test/record-retention.test.ts",
+    rule: "Markers written and trimmed by the version that found the oldest ones by reading every marker count toward the limit after a restart, and the two versions can take turns on one app, as they do across a deploy or a revert.",
+    whyNoSurface:
+      "No surface runs two versions of the app host on one app's records. The test writes and trims markers with the earlier statement in a real workerd, restarts it and cleans up with Records.",
+    imports: ["../testing/prepare-records.ts"],
+  },
+  "apps-host-calls-kept-for-their-period": {
+    file: "packages/apps-host/test/record-retention.test.ts",
+    rule: "A call that succeeded is removed once it is more than 30 days old, and one that failed (an error, a crash, a refusal, cut off or undelivered) once it is more than 90, and neither earlier.",
+    whyNoSurface:
+      "No surface can move the app host's clock by a month. The test runs Records in a real workerd with a clock of its own.",
+    imports: ["../testing/prepare-records.ts"],
+  },
+  "apps-host-traces-kept-for-their-period": {
+    file: "packages/apps-host/test/record-retention.test.ts",
+    rule: "A trace is removed once it is more than 30 days old, or 90 when it holds an error or its call failed, and leaves a marker with its end and removal times that is removed after 30 days more.",
+    whyNoSurface:
+      "No surface can move the app host's clock by a month. The test runs Records in a real workerd with a clock of its own.",
+    imports: ["../testing/prepare-records.ts"],
+  },
   "apps-host-stopped-call-stops-the-app": {
     file: "packages/apps-host/test/stateless-calls.test.ts",
     rule: "When the app host stops a call whose body is streaming (a deploy, a removal or a stop of the call), the body it sends ends at once with the stop's reason, the app's side of the body is cancelled, the app's invocation answers stopped() with true, and the call's record ends cut off; a stream does not run on with no database behind it.",

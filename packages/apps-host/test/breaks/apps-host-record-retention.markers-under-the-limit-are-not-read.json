@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the clean-up counted its way past the newest markers to find the oldest, it would read every marker the app keeps."
+}
