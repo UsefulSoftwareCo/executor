@@ -2835,6 +2835,13 @@ export const invariants = {
       "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
   },
+  "apps-webhook-event-once-per-member": {
+    file: "packages/apps-host/test/webhook-members.test.ts",
+    rule: "When several members' webhooks receive one event with the same delivery id, the app's handler runs once for each of those members, with the account whose webhook received it and that account's own token. A delivery sent again, or sent to a member's second account too, does not run it again for that member, and every one of them is acknowledged.",
+    whyNoSurface:
+      "It needs a provider that sends one event to the webhooks of several members, which no surface stands in for. The test runs an app's webhooks in the apps/testing host.",
+    imports: ["../../apps-next/testing/member-deliveries.ts"],
+  },
   "apps-host-lists-through-host-fetch": {
     file: "packages/apps-host/test/host-fetch.test.ts",
     rule: "Every listing the control plane reads from an app (its MCP handshake and tools/list) goes through the app host's fetch for that app, never through a fetch or fetch client the surrounding runtime provides, whatever the app's MCP path.",

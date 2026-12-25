@@ -18,7 +18,15 @@ export type Claim =
   | { readonly _tag: "Handled" }
   | { readonly _tag: "Handling" };
 
-export const claim = (path: string, id: string) =>
+/** The address one member's deliveries are claimed under. A URL path never holds a "#". */
+export const memberAddress = (path: string, userId: string | null) =>
+  userId === null ? `${path}#` : `${path}#${userId}`;
+
+/**
+ * Claims a delivery for `path`. `earlier` is the address the same deliveries were claimed under
+ * before: a claim kept there still answers, so no delivery is handled again after an upgrade.
+ */
+export const claim = (path: string, id: string, earlier?: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const now = yield* Clock.currentTimeMillis;
@@ -27,6 +35,13 @@ export const claim = (path: string, id: string) =>
       "CREATE TABLE IF NOT EXISTS apps_webhook_claims (path TEXT NOT NULL, id TEXT NOT NULL, claim TEXT NOT NULL, claimed_at INTEGER NOT NULL, handled INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (path, id))",
     ).raw;
     yield* sql`DELETE FROM apps_webhook_claims WHERE claimed_at < ${now - keptFor}`;
+    if (earlier !== undefined) {
+      const before = yield* sql<{ readonly handled: number }>`SELECT handled
+        FROM apps_webhook_claims WHERE path = ${earlier} AND id = ${id}
+        AND (handled = 1 OR claimed_at > ${now - handleFor})`;
+      if (before.length > 0)
+        return (before[0]?.handled === 1 ? { _tag: "Handled" } : { _tag: "Handling" }) as Claim;
+    }
     const taken = yield* sql`INSERT INTO apps_webhook_claims (path, id, claim, claimed_at)
       VALUES (${path}, ${id}, ${mine}, ${now}) ON CONFLICT DO NOTHING RETURNING id`;
     const resumed =
