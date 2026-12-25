@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Leaving bytes out of every rewrite keeps the old size when an entry grows or shrinks, so usage drifts from what is stored."
+}

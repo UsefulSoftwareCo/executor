@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A desktop window must manage only its own organization's SSO connections."
+}

@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/mcp.ts b/apps/local/server/src/implementation/mcp.ts
+index c3140c1671..7c893605b8 100644
+--- a/apps/local/server/src/implementation/mcp.ts
++++ b/apps/local/server/src/implementation/mcp.ts
+@@ -203,6 +203,7 @@ export const localMcpBackend = <G extends Error>(
+       ? local
+       : appsHostBackend(executor, local, {
+           ...localAppsHostCalls(current),
++          owner: localOwner,
+           recordCall,
+           recordResume,
+           ...(origin === undefined

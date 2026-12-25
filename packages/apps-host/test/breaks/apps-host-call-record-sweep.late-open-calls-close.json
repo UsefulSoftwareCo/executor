@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If writing an open call did not lower the mark, a call written with a start time sweeps had passed would stay open for as long as the object lives."
+}

@@ -1,11 +1,12 @@
 import { Clock, Deferred, Effect, Exit, Fiber } from "effect";
-import { Digest, SecureRandom } from "effect/crypto";
+import { SecureRandom } from "effect/crypto";
 import { TestClock } from "effect/testing";
 import { StorageError } from "../src/contracts/shared.ts";
 import { RuntimeProtocolFailed } from "../src/contracts/runtime.ts";
 import { makeDeclarationCache, makeDeclarations } from "../src/implementation/declarations.ts";
 import { hostCrypto } from "../src/implementation/host-crypto.ts";
 import { makeSkills } from "../src/implementation/skills.ts";
+import { digestWithinTheTurn, turns } from "./turns.ts";
 
 export type FirstLoad = "answers" | "fails" | "is cancelled" | "never ends";
 type Target = "one" | "another version" | "another organization";
@@ -15,8 +16,6 @@ const targets = {
   "another version": { app: "app_notes", version: "dpl_two" },
   "another organization": { app: "app_tasks", version: "dpl_tasks" },
 } as const;
-
-const turns = Effect.forEach(Array.from({ length: 20 }), () => Effect.yieldNow, { discard: true });
 
 export const readTogether = (input: {
   readonly first: FirstLoad;
@@ -74,7 +73,7 @@ export const readTogether = (input: {
       },
     } as unknown as Parameters<typeof makeSkills>[0];
     const crypto = yield* hostCrypto.pipe(
-      Effect.provide([SecureRandom.layerWebCrypto, Digest.layerWebCrypto]),
+      Effect.provide([SecureRandom.layerWebCrypto, digestWithinTheTurn]),
     );
     const cache = makeDeclarationCache();
     const loads: Array<string> = [];

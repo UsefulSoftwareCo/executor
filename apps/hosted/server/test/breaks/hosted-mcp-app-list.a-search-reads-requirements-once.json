@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If each app's requirements were read when that app is searched, a search would send one statement for every app the caller has."
+}

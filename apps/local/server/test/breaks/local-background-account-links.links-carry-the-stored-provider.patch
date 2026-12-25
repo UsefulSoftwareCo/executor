@@ -1,0 +1,17 @@
+diff --git a/apps/local/server/src/implementation/app-accounts.ts b/apps/local/server/src/implementation/app-accounts.ts
+index a925c44029..7974f1aff7 100644
+--- a/apps/local/server/src/implementation/app-accounts.ts
++++ b/apps/local/server/src/implementation/app-accounts.ts
+@@ -539,10 +539,10 @@ export const localResourceLifecycle = (
+       Effect.gen(function* () {
+         const sdk = yield* executor;
+         const app = yield* storage(sdk.apps.get({ app: input.app }));
+-        return (yield* linkedAccountsOf(sql, sdk, app, null)).map((link) => ({
++        return (yield* linkedAccountsOf(sql, sdk, app, null)).map((link, _, links) => ({
+           requirement: link.requirement,
+           account: link.account.id,
+-          provider: link.account.provider,
++          provider: (links[0] ?? link).account.provider,
+         }));
+       }),
+     sourceActorLost: (input) =>

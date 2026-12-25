@@ -27,6 +27,7 @@ const kinds = [
   { prefix: "checks", name: "checks", command: "Gate steps" },
   { prefix: "tests", name: "tests", command: "Gate steps" },
   { prefix: "hosted", name: "hosted", command: "Hosted tests" },
+  { prefix: "apps-next", name: "apps-next", command: "Apps 2 tests" },
   { prefix: "journeys after 3", name: "journeys after 3 self-host", command: "Journeys" },
   { prefix: "journeys after 12", name: "journeys after 12 local", command: "Journeys" },
 ] as const;

@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/app-network.ts b/packages/sdk/src/implementation/app-network.ts
+index 52711e85ef..d8aa8aabc2 100644
+--- a/packages/sdk/src/implementation/app-network.ts
++++ b/packages/sdk/src/implementation/app-network.ts
+@@ -258,7 +258,7 @@ async function fetch(input, init) {
+     const closing = apply(outgoingMethod, request, []) === "DELETE";
+     if (sessions[handle]?.owner !== asked.owner) {
+       if (closing) return new Answer(null, { status: 204 });
+-      handle = latest[asked.place];
++      handle = undefined;
+     }
+     const session = handle === undefined ? undefined : sessions[handle];
+     if (session === undefined) return new Answer(stringify({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "Session not found" } }), { status: 404, headers: { "content-type": "application/json" } });

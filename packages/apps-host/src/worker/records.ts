@@ -274,6 +274,13 @@ const MIGRATIONS: ReadonlyArray<ReadonlyArray<string>> = [
   [`ALTER TABLE records_invocations ADD COLUMN reasons TEXT`],
 ];
 
+// external: SQLite writes one more row for each index that holds a column the SET names, even when its value stays the same, and Cloudflare bills every row written. started_at, trace_id and approval never change once a call has begun, so they are left out.
+const FINISH_KEEPS_INDEXES = `ON CONFLICT (id) DO UPDATE SET
+         duration_ms = excluded.duration_ms, outcome = excluded.outcome,
+         status_code = excluded.status_code, error_tag = excluded.error_tag,
+         error_message = excluded.error_message, bytes_out = excluded.bytes_out,
+         start = excluded.start, start_ms = excluded.start_ms, defect = excluded.defect`;
+
 export type RemovalReason = "period" | "cap";
 
 const CAP_TRIM_BATCH = 50;
@@ -546,6 +553,9 @@ export class Records {
     return this.#measuresUsage;
   }
 
+  #runningSweptTo = 0;
+  #approvalsSweptTo = 0;
+
   constructor(
     storage: RecordsStorage,
     options: {
@@ -637,6 +647,16 @@ export class Records {
       if (folded.length > 0) return;
     }
     this.#insertInvocation(row);
+    this.#closeApproval(row);
+  }
+
+  finish(row: Invocation): void {
+    this.#insertInvocation(row, "finish");
+    this.#closeApproval(row);
+  }
+
+  #closeApproval(row: Invocation): void {
+    const approval = row.approval ?? null;
     if (approval !== null && row.outcome !== "awaiting_approval" && row.outcome !== "denied")
       this.#exec(
         `UPDATE records_invocations
@@ -648,15 +668,16 @@ export class Records {
       );
   }
 
-  #insertInvocation(row: Invocation): void {
+  #insertInvocation(row: Invocation, write: "replace" | "finish" = "replace"): void {
     this.#exec(
-      `INSERT OR REPLACE INTO records_invocations
+      `INSERT ${write === "replace" ? "OR REPLACE " : ""}INTO records_invocations
         (id, kind, name, via, caller_user, caller_org, reference, trace_id, version, started_at,
          duration_ms, outcome, status_code, error_tag, error_message, bytes_out, approval, start,
          start_ms, page_install_ms, page_build_ms, defect, reasons, cpu_ms, wall_ms)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
          (SELECT cpu_ms FROM records_invocations WHERE id = ?),
-         (SELECT wall_ms FROM records_invocations WHERE id = ?))`,
+         (SELECT wall_ms FROM records_invocations WHERE id = ?))
+       ${write === "finish" ? FINISH_KEEPS_INDEXES : ""}`,
       row.id,
       row.kind,
       row.name,
@@ -689,6 +710,10 @@ export class Records {
       row.id,
       row.id,
     );
+    if (row.outcome === "running")
+      this.#runningSweptTo = Math.min(this.#runningSweptTo, row.startedAt);
+    if (row.outcome === "awaiting_approval")
+      this.#approvalsSweptTo = Math.min(this.#approvalsSweptTo, row.startedAt);
   }
 
   #invocationOf(row: Record<string, unknown>): Invocation {
@@ -733,27 +758,33 @@ export class Records {
   }
 
   closeExpiredApprovals(now: number, lifetimeMs: number): void {
+    const before = now - lifetimeMs;
     this.#exec(
       `UPDATE records_invocations
          SET outcome = 'denied', error_tag = 'ApprovalExpired', error_message = ?,
              duration_ms = MAX(0, ? - started_at)
-       WHERE outcome = 'awaiting_approval' AND started_at < ?`,
+       WHERE outcome = 'awaiting_approval' AND started_at >= ? AND started_at < ?`,
       APPROVAL_EXPIRED,
       now,
-      now - lifetimeMs,
+      this.#approvalsSweptTo,
+      before,
     );
+    this.#approvalsSweptTo = before;
   }
 
   closeUnanswered(now: number, firstResponseCeilingMs: number): void {
+    const before = now - firstResponseCeilingMs;
     this.#exec(
       `UPDATE records_invocations
          SET outcome = 'unknown', error_tag = 'OutcomeUnknown', error_message = ?,
              duration_ms = MAX(0, ? - started_at)
-       WHERE outcome = 'running' AND status_code IS NULL AND started_at < ?`,
+       WHERE outcome = 'running' AND status_code IS NULL AND started_at >= ? AND started_at < ?`,
       OUTCOME_UNKNOWN,
       now,
-      now - firstResponseCeilingMs,
+      this.#runningSweptTo,
+      before,
     );
+    this.#runningSweptTo = before;
   }
 
   usage(usage: Usage): boolean {

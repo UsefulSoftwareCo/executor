@@ -1768,7 +1768,7 @@ POST /api/apps/:app/package-versions  api middleware local/AppAccess
 POST /api/apps/:app/package-versions  body application/json.commit: string (pattern "^[a-f0-9]{40}$")
 POST /api/apps/:app/package-versions  body application/json.visibility?: "public" | "private" | null
 POST /api/apps/:app/package-versions  body application/json: closed object
-POST /api/apps/:app/package-versions  description: Publish this Git commit as an immutable, signed package version. package.json supplies the name under one of the organization's handles, such as @acme.executor.community/notes or, after claiming a custom domain, @rhys.dev/notes, and a semantic version. The source is packed into a content-addressed bundle and signed with the organization's DID key; publishing the same version with different contents is refused. Private packages are only visible to this organization.
+POST /api/apps/:app/package-versions  description: Publish this Git commit as an immutable, signed package version. package.json supplies the name under one of the organization's handles, such as @acme.executor.community/notes or, after claiming a custom domain, @rhys.dev/notes, and a semantic version. The source is packed into a content-addressed bundle and signed with the organization's DID key; publishing the same version with different contents is refused. Private packages are only visible to this organization. Organization admins only.
 POST /api/apps/:app/package-versions  endpoint appManagement.publishVersion
 POST /api/apps/:app/package-versions  error 400: PackageRegistryError | RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
 POST /api/apps/:app/package-versions  error 401: DashboardUnauthorized

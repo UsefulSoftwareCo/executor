@@ -144,6 +144,43 @@
             ]
           },
           "isOptional": true
+        },
+        {
+          "name": "callerSession",
+          "type": {
+            "_tag": "String",
+            "checks": [
+              {
+                "_tag": "Filter",
+                "representation": {
+                  "id": "effect/schema/isMinLength",
+                  "payload": {
+                    "minLength": 1
+                  }
+                }
+              },
+              {
+                "_tag": "Filter",
+                "representation": {
+                  "id": "effect/schema/isMaxLength",
+                  "payload": {
+                    "maxLength": 128
+                  }
+                }
+              },
+              {
+                "_tag": "Filter",
+                "representation": {
+                  "id": "effect/schema/isPattern",
+                  "payload": {
+                    "source": "^[A-Za-z0-9_-]+$",
+                    "flags": ""
+                  }
+                }
+              }
+            ]
+          },
+          "isOptional": true
         }
       ]
     },

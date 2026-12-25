@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the mark did not move after a sweep, every sweep would read every call record older than the cutoff again."
+}

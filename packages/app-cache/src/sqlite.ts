@@ -116,12 +116,14 @@ export const sqliteCache = (storage: CacheSqlStorage) => {
             if (entry.freshUntil > entry.staleUntil) throw new CacheError({ reason: "capacity" });
             const staleUntil = Math.min(entry.staleUntil, now + cacheLimits.retentionMs);
             const freshUntil = Math.min(entry.freshUntil, staleUntil);
-            const previous = read(key)?.value ?? null;
+            const row = read(key);
+            const previous = row?.value ?? null;
             if (previous !== null && previous !== value) replaced = true;
+            const resize = row?.bytes === bytes ? "" : "bytes=excluded.bytes, ";
             storage.sql.exec(
               `INSERT INTO executor_cache VALUES (?, ?, ?, ?, ?, ?, NULL, 0, ?, ?)
             ON CONFLICT(namespace, key) DO UPDATE SET value=excluded.value, version=excluded.version,
-            fresh=excluded.fresh, stale=excluded.stale, lease=NULL, lease_until=0, bytes=excluded.bytes, touched=excluded.touched`,
+            fresh=excluded.fresh, stale=excluded.stale, lease=NULL, lease_until=0, ${resize}touched=excluded.touched`,
               namespace,
               key,
               value,

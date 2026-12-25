@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { startAppsHost } from "../src/node/host-process.ts";
-import { defaultHostLimits } from "../src/contracts/limits.ts";
+import { defaultHostLimits, type HostLimits } from "../src/contracts/limits.ts";
 import type { CapabilitiesHandler } from "../src/node/host-client.ts";
 import type { Invocation } from "../src/worker/records.ts";
 
@@ -245,6 +245,10 @@ export default class extends WorkerEntrypoint {
         });
         return json({ held: true });
       }
+      case "/wait": {
+        await pause(Number(url.searchParams.get("ms") ?? 0));
+        return json({ waited: true });
+      }
       case "/due": {
         const result = await db.exec({ sql: "SELECT id, at, done_at FROM due ORDER BY id" });
         return json(result.rows.map(([id, at, doneAt]) => ({ id, at, doneAt })));
@@ -310,6 +314,7 @@ export interface StatelessHost {
   readonly call: (method: string, route: string, body?: unknown) => Promise<Answer>;
   readonly json: <A>(method: string, route: string, body?: unknown) => Promise<A>;
   readonly records: () => Promise<ReadonlyArray<Invocation>>;
+  readonly note: (row: Invocation) => Promise<void>;
   readonly until: <A>(
     found: (records: ReadonlyArray<Invocation>) => A | undefined,
     withinMs: number,
@@ -378,7 +383,10 @@ const waitFor = async <A>(read: () => Promise<A | undefined> | A | undefined, wi
   }
 };
 
-const served = (capabilities: CapabilitiesHandler | undefined) =>
+const served = (
+  capabilities: CapabilitiesHandler | undefined,
+  hostLimits: Partial<HostLimits> | undefined,
+) =>
   Effect.gen(function* () {
     const directory = yield* Effect.acquireRelease(
       Effect.sync(() => mkdtempSync(path.join(tmpdir(), "stateless-host-"))),
@@ -388,7 +396,7 @@ const served = (capabilities: CapabilitiesHandler | undefined) =>
     const lines: Array<string> = [];
     const host = yield* startAppsHost({
       directory,
-      hostLimits: { ...defaultHostLimits, wakeSpacingMs: 0, wakesPerHour: 100_000 },
+      hostLimits: { ...defaultHostLimits, wakeSpacingMs: 0, wakesPerHour: 100_000, ...hostLimits },
       egress: { allowPrivateAppFetch: true },
       capabilities,
       onOutput: (line) => lines.push(line),
@@ -447,6 +455,12 @@ const served = (capabilities: CapabilitiesHandler | undefined) =>
         (a, b) => a.startedAt - b.startedAt,
       );
     };
+    const note = async (row: Invocation) => {
+      const answer = await Effect.runPromise(
+        host.records(app, { op: "note", row }).pipe(Effect.orDie),
+      );
+      if (!answer.ok) throw new Error(JSON.stringify(answer.error));
+    };
     const observed = (): Observed => ({
       hits: observer.state.hits,
       seen: [...observer.state.seen],
@@ -463,6 +477,7 @@ const served = (capabilities: CapabilitiesHandler | undefined) =>
         return JSON.parse(answer.text) as A;
       },
       records,
+      note,
       until: <A>(found: (records: ReadonlyArray<Invocation>) => A | undefined, withinMs: number) =>
         waitFor(async () => found(await records()), withinMs),
       observed,
@@ -497,13 +512,14 @@ const served = (capabilities: CapabilitiesHandler | undefined) =>
 
 export const statelessHostWith = (
   capabilities?: CapabilitiesHandler,
+  hostLimits?: Partial<HostLimits>,
 ): Effect.Effect<StatelessHost, never, Scope.Scope> =>
   Effect.map(
     Effect.acquireRelease(
       Effect.promise(async () => {
         const scope = await Effect.runPromise(Scope.make());
         const host = await Effect.runPromise(
-          served(capabilities).pipe(Effect.provideService(Scope.Scope, scope)),
+          served(capabilities, hostLimits).pipe(Effect.provideService(Scope.Scope, scope)),
         ).catch(async (cause: unknown) => {
           await Effect.runPromise(Scope.close(scope, Exit.void));
           throw cause;

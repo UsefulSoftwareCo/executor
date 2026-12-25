@@ -38,6 +38,11 @@ const phaseAttribute = {
   "alchemy.do.wait": "executor.do_wait_ms",
   "alchemy.do.response": "executor.do_response_ready_ms",
 };
+// external: Cloudflare bills each log line, so the Alchemy patch logs no wait of 0 ms (patches/alchemy.md).
+const waitBeforeResponse = {
+  "executor.response_ready_ms": "executor.runtime_wait_ms",
+  "executor.do_response_ready_ms": "executor.do_wait_ms",
+};
 
 export const invocationSummary = (hosts: Option.Option<CloudHosts>, input: unknown) =>
   Schema.decodeUnknownEffect(CloudInvocation)(input).pipe(
@@ -73,6 +78,8 @@ export const invocationSummary = (hosts: Option.Option<CloudHosts>, input: unkno
               attributes["executor.do_initialization_observed"] = true;
           }
         }
+      for (const [response, wait] of Object.entries(waitBeforeResponse))
+        if (attributes[response] !== undefined) attributes[wait] ??= 0;
       if (event.eventTimestamp !== null)
         attributes["cloudflare.event.timestamp_ms"] = event.eventTimestamp;
       if (event.scriptName !== null) attributes["cloudflare.script_name"] = event.scriptName;

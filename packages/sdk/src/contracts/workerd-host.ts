@@ -1,6 +1,7 @@
 /** Private host capabilities and parsed app requests for the embedded workerd runtime. */
 import { Schema } from "effect";
 import {
+  CallerSession,
   HostRequest,
   InvocationDeadline,
   HostAccounts,
@@ -36,6 +37,8 @@ export const WorkerInvocation = Schema.Struct({
   approval: Schema.optionalKey(TrustedToolApproval),
   replay: Schema.optionalKey(WorkflowReplay),
   deadline: Schema.optionalKey(InvocationDeadline),
+  /** The client session the call comes from; see `CallerSession`. */
+  callerSession: Schema.optionalKey(CallerSession),
   /** The scheduled run the invocation serves, for telemetry; see `InvocationRun`. */
   run: Schema.optionalKey(Schema.String),
   headers: Schema.Record(Schema.String, Schema.String),

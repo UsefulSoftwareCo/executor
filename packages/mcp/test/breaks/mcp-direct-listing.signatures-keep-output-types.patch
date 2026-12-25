@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/tool-search.ts b/packages/sdk/src/implementation/tool-search.ts
+index 4708c93995..4bc28f1c47 100644
+--- a/packages/sdk/src/implementation/tool-search.ts
++++ b/packages/sdk/src/implementation/tool-search.ts
+@@ -276,7 +276,7 @@ export const makeToolSearch = (options: {
+           targets,
+           offset: input.offset,
+           limit: input.limit,
+-          omitOutput: input.omitOutput === true,
++          omitOutput: true,
+         });
+         const definitions = new Map(
+           ranked.definitions.map(([listing, position, definition]) => [

@@ -1,0 +1,259 @@
+import { Deferred, Effect, Fiber, Layer, Redacted } from "effect";
+import { Digest, SecureRandom } from "effect/crypto";
+import { Statement } from "effect/sql";
+import { pgliteLayer } from "fumadb-effect/pglite";
+import { AppSlug } from "../src/contracts/app-slug.ts";
+import type { DeclarationCache } from "../src/contracts/declarations.ts";
+import type { ResourceLifecycle } from "../src/contracts/executor.ts";
+import {
+  AccountId,
+  AppCodeId,
+  AppId,
+  BuildId,
+  OwnerId,
+  ProviderId,
+  StorageError,
+  VersionId,
+} from "../src/contracts/shared.ts";
+import { createExecutor } from "../src/implementation/create.ts";
+import { database } from "../src/implementation/database.ts";
+import { makeDeclarationCache } from "../src/implementation/declarations.ts";
+import { markdownRefusals } from "../src/implementation/markdown.ts";
+import { memoryBlobStore } from "../src/implementation/memory-blobs.ts";
+import { runtimeAdapter } from "../src/implementation/runtime.ts";
+import { makeExecutorStorage } from "../src/implementation/storage.ts";
+import { writeVersionSource } from "../src/implementation/version-source.ts";
+import { memoryRepositories } from "../src/testing.ts";
+
+const owners = { acme: OwnerId.make("owner_acme"), globex: OwnerId.make("owner_globex") };
+const apps = {
+  served: { id: AppId.make("app_served"), owner: owners.acme },
+  packaged: { id: AppId.make("app_packaged"), owner: owners.acme },
+  rival: { id: AppId.make("app_rival"), owner: owners.globex },
+};
+const provider = ProviderId.make("prv_desk");
+const definition = {
+  name: "Desk",
+  auth: { token: { type: "secrets", label: "Token", fields: {} } },
+};
+const account = AccountId.make("acc_desk");
+const versionId = (app: keyof typeof apps, version: "active" | "inactive") =>
+  VersionId.make(`dpl_${app}_${version}`);
+
+const turns = Effect.forEach(Array.from({ length: 20 }), () => Effect.yieldNow, { discard: true });
+
+export const ways = ["list", "bundle", "read"] as const;
+export interface SkillRead {
+  readonly way: (typeof ways)[number];
+  readonly app: "served" | "packaged";
+  readonly version: "unnamed" | "active" | "inactive" | "of another app";
+  readonly account: boolean;
+}
+
+export const skillReads = Effect.gen(function* () {
+  const services = yield* Layer.build(
+    Layer.mergeAll(pgliteLayer(), SecureRandom.layerWebCrypto, Digest.layerWebCrypto),
+  );
+  return yield* Effect.gen(function* () {
+    const storage = yield* makeExecutorStorage({ provider: "postgresql" });
+    yield* storage.migrate;
+    const db = database(storage);
+    const blobs = memoryBlobStore();
+    yield* db.create("providers", { id: provider, definition });
+    yield* db.create("accounts", {
+      id: account,
+      owner: owners.acme,
+      provider,
+      method: "token",
+      label: "Desk",
+      encryptedCredentials: new Uint8Array(),
+      createdAt: new Date(0),
+    });
+    for (const name of ["served", "packaged", "rival"] as const) {
+      const { id, owner } = apps[name];
+      const code = AppCodeId.make(`code_${name}`);
+      for (const version of ["inactive", "active"] as const) {
+        const deployment = versionId(name, version);
+        yield* db.create("deployments", {
+          id: deployment,
+          code,
+          owner,
+          build: BuildId.make(`bld_${deployment}`),
+          requirements: {
+            accounts: { desk: { scope: "user", provider, definition, cardinality: "many" } },
+            ...(name === "packaged" ? {} : { capabilities: { skills: true } }),
+          },
+          createdAt: new Date(0),
+          sourceCommit: null,
+          fileCount: 1,
+        });
+        yield* writeVersionSource(blobs, deployment, [
+          { path: "index.ts", content: "export default {};" },
+          {
+            path: "skills/guide/SKILL.md",
+            content: `---\nname: guide\ndescription: ${deployment}\n---\n`,
+          },
+        ] as never);
+      }
+      yield* db.create("apps", {
+        id,
+        code,
+        repository: null,
+        owner,
+        name,
+        activeDeployment: versionId(name, "active"),
+        copiedFrom: null,
+        createdAt: new Date(0),
+        slug: AppSlug.make(name),
+      });
+    }
+
+    const catalog = (guide: string) => ({
+      dynamic: false,
+      skills: [
+        { name: "guide", description: guide, files: [{ path: "SKILL.md", content: guide }] },
+      ],
+    });
+
+    return (setup: { readonly held?: "stored" | "shared" } = {}) =>
+      Effect.gen(function* () {
+        const events: Array<string> = [];
+        const loading = yield* Deferred.make<void>();
+        const answer = yield* Deferred.make<void>();
+        const joining = yield* Deferred.make<void>();
+        let revoked = false;
+        let lookups = 0;
+        const memory = makeDeclarationCache();
+        const load = <A>(value: () => A) =>
+          Deferred.succeed(loading, undefined).pipe(
+            Effect.andThen(Deferred.await(answer)),
+            Effect.andThen(
+              Effect.sync(() => {
+                events.push("loaded");
+                return value();
+              }),
+            ),
+          );
+        if (setup.held === undefined) yield* Deferred.succeed(answer, undefined);
+        const executor = yield* createExecutor({
+          database: storage,
+          credentials: {
+            encrypt: () => Effect.die("unused"),
+            decrypt: () => Effect.succeed(Redacted.make({})),
+          },
+          git: memoryRepositories(),
+          markdown: markdownRefusals,
+          blobs,
+          runtime: runtimeAdapter({
+            skills: ({ build }: { readonly build: string }) =>
+              load(() => catalog(build.slice("bld_".length))),
+          } as never),
+          cache: {
+            memory: {
+              ...memory,
+              get: (key) =>
+                Effect.tap(memory.get(key), () => {
+                  lookups += 1;
+                  return lookups === 2 ? Deferred.succeed(joining, undefined) : Effect.void;
+                }),
+            } satisfies DeclarationCache,
+            ...(setup.held !== "stored"
+              ? {}
+              : {
+                  durable: {
+                    get: () =>
+                      load(() => ({
+                        at: 0,
+                        json: JSON.stringify(catalog("stored")),
+                      })),
+                    changed: () => Effect.succeed(undefined),
+                    set: () => Effect.void,
+                  },
+                }),
+          },
+          hooks: {
+            appResolving: (app, accounts) =>
+              Effect.suspend(() => {
+                events.push(`checked ${app.id} for ${app.owner}`);
+                return revoked
+                  ? Effect.fail(new StorageError())
+                  : Effect.succeed(new Set(accounts.map(({ id }) => id)));
+              }),
+          } as Partial<ResourceLifecycle>,
+        } as never).pipe(Effect.provide(services));
+
+        const read = (input: SkillRead, owner: keyof typeof owners = "acme") => {
+          const target = {
+            app: apps[input.app].id,
+            owner: owners[owner],
+            accounts: { app: {}, user: { desk: input.account ? [account] : [] } },
+            ...(input.version === "unnamed"
+              ? {}
+              : {
+                  version:
+                    input.version === "of another app"
+                      ? versionId("rival", "active")
+                      : versionId(input.app, input.version),
+                }),
+          };
+          const { skills } = executor;
+          return input.way === "read"
+            ? skills
+                .read({ ...target, name: "guide" } as never)
+                .pipe(Effect.map(({ version, description }) => ({ version, guide: description })))
+            : skills[input.way](target as never).pipe(
+                Effect.map((found) => ({
+                  version: found.version,
+                  guide: found.skills[0]?.description,
+                })),
+              );
+        };
+        return {
+          events,
+          read,
+          statements: <A, E>(work: Effect.Effect<A, E>) =>
+            Effect.gen(function* () {
+              const sent: Array<string> = [];
+              let beforeAnyAnswer = 0;
+              const value = yield* work.pipe(
+                Effect.provideService(Statement.CurrentTransformer, (statement) =>
+                  Effect.gen(function* () {
+                    if (sent.push(statement.compile()[0]) === 1) {
+                      yield* turns;
+                      beforeAnyAnswer = sent.length;
+                    }
+                    return statement;
+                  }),
+                ),
+              );
+              return { value, sent, beforeAnyAnswer };
+            }),
+          withUnreadableAccounts: <A, E>(work: Effect.Effect<A, E>) =>
+            work.pipe(
+              Effect.provideService(Statement.CurrentTransformer, (statement, sql) =>
+                Effect.succeed(
+                  statement.compile()[0].toLowerCase().includes('from "executor_accounts"')
+                    ? sql`select * from accounts_nobody_can_read`
+                    : statement,
+                ),
+              ),
+            ),
+          readWhileAccessChanges: (input: SkillRead, revokes: boolean) =>
+            Effect.gen(function* () {
+              const first = yield* Effect.forkChild(Effect.exit(read(input)));
+              yield* Deferred.await(loading);
+              const reader =
+                setup.held === "shared" ? yield* Effect.forkChild(Effect.exit(read(input))) : first;
+              if (setup.held === "shared") yield* Deferred.await(joining);
+              yield* turns;
+              events.length = 0;
+              revoked = revokes;
+              yield* Deferred.succeed(answer, undefined);
+              const outcome = yield* Fiber.join(reader);
+              yield* Fiber.join(first);
+              return outcome;
+            }),
+        };
+      });
+  }).pipe(Effect.provide(services));
+});

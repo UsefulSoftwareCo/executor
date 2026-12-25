@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a version that cannot be found were read as requiring nothing, its app would be listed and searched as needing no accounts, and would run without the ones its caller linked."
+}

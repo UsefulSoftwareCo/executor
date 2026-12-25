@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a tool holding a NUL or half a surrogate pair is taken apart, the read fails and tools/list silently loses all the app's tools."
+}

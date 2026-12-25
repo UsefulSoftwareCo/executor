@@ -2,7 +2,11 @@ import { retireMethod } from "@executor-js/app-data/worker-bundle";
 import { skillReplyLimits } from "../contracts/workerd-host.ts";
 import type { SourceFile } from "../contracts/version.ts";
 import { asciiJson } from "./ascii-json.ts";
-import { outboundGroupHeader, plainCredentialsHeader } from "./app-network.ts";
+import {
+  outboundGroupHeader,
+  plainCredentialsHeader,
+  remoteSessionsHeader,
+} from "./app-network.ts";
 
 export const serverFiles = <File extends SourceFile>(files: readonly File[]) =>
   files.filter((file) => !file.path.startsWith("ui/"));
@@ -19,14 +23,14 @@ export default {
   clock: host.isolatedClock,
   async fetch(request, env) {
     // This entry point has no public route or host bindings. Only the trusted loader calls it.
-    const { command, accounts, approval, replay, deadline, workflowRun } = await request.json();
+    const { command, accounts, approval, replay, deadline, workflowRun, callerSession } = await request.json();
     const lifetime = new AbortController();
     const delivery = env?.ELICITATION;
     const elicitation = delivery == null ? undefined : host.isolatedElicitation((prompt) => delivery(prompt), lifetime);
     try {
       return await handler(new Request("https://app.internal/dispatch", {
         method: "POST", headers: { "content-type": "application/json", traceparent: request.headers.get("traceparent") ?? "" }, body: JSON.stringify(command), signal: AbortSignal.any([request.signal, lifetime.signal])
-      }), { ...host.hostContext(accounts, approval), files, ...(env?.CACHE === undefined ? {} : { cache: env.CACHE }), ...(replay === undefined ? {} : { replay }), ...(deadline === undefined ? {} : { deadline }), ...(env?.WORKFLOW && workflowRun ? { workflow: host.isolatedWorkflowExecution(workflowRun, env.WORKFLOW, lifetime.signal) } : {}), ...(env?.WORKFLOW_CONTROLS ? { workflowControls: host.isolatedWorkflowControls(env.WORKFLOW_CONTROLS) } : {}), ...(elicitation === undefined ? {} : { elicitation }), ...(env?.STORAGE === undefined ? {} : { storage: env.STORAGE }) });
+      }), { ...host.hostContext(accounts, approval), files, ...(env?.CACHE === undefined ? {} : { cache: env.CACHE }), ...(replay === undefined ? {} : { replay }), ...(deadline === undefined ? {} : { deadline }), ...(callerSession === undefined ? {} : { callerSession }), ...(env?.WORKFLOW && workflowRun ? { workflow: host.isolatedWorkflowExecution(workflowRun, env.WORKFLOW, lifetime.signal) } : {}), ...(env?.WORKFLOW_CONTROLS ? { workflowControls: host.isolatedWorkflowControls(env.WORKFLOW_CONTROLS) } : {}), ...(elicitation === undefined ? {} : { elicitation }), ...(env?.STORAGE === undefined ? {} : { storage: env.STORAGE }) });
     } finally { lifetime.abort(); }
   }
 };`;
@@ -42,7 +46,7 @@ export const nodeAppEntry = (protocol: number) => (files: readonly SourceFile[])
   ].join("\n");
 
 export const appNetworkModuleName = "__executor_network.js";
-const networkImport = `import { holdPlainCredentials } from "./${appNetworkModuleName}";`;
+const networkImport = `import { holdPlainCredentials, withRemoteSessions } from "./${appNetworkModuleName}";`;
 
 const dispatchTiming = `const dispatched = (clock, started, value) => clock === undefined || typeof value !== "object" || value === null || Array.isArray(value) ? value : { ...value, dispatch: { elapsedMs: Number(clock() - started) / 1000000 } };`;
 
@@ -50,7 +54,7 @@ const collectGarbage = `let collected = 0;
 const collect = () => { const gc = globalThis.gc; if (typeof gc !== "function" || Date.now() - collected < 10000) return; collected = Date.now(); gc(); };`;
 
 export const appRpcBridge = (module: string, load: "module" | "call" = "module") => `
-import { holdPlainCredentials, outboundGroup } from "./${appNetworkModuleName}";
+import { holdPlainCredentials, outboundGroup, withRemoteSessions } from "./${appNetworkModuleName}";
 ${
   load === "module"
     ? `import app from ${JSON.stringify(`./${module}`)};`
@@ -90,7 +94,7 @@ class Invocation extends RpcTarget {
     // The app runs once the runner asks for its result, after this start has returned: starting is
     // the runner's own time and never overlaps the app's.
     // A call the host names a group for runs in \`outboundGroup\`, so each request it sends names it.
-    const { [${JSON.stringify(outboundGroupHeader)}]: group, [${JSON.stringify(plainCredentialsHeader)}]: plain, ...forwarded } = headers;
+    const { [${JSON.stringify(outboundGroupHeader)}]: group, [${JSON.stringify(plainCredentialsHeader)}]: plain, [${JSON.stringify(remoteSessionsHeader)}]: scope, ...forwarded } = headers;
     if (plain !== undefined) holdPlainCredentials(JSON.parse(plain));
     this.#dispatch = (skillChunk) => {
       const clock = bridge.clock;
@@ -98,7 +102,8 @@ class Invocation extends RpcTarget {
       const send = () => bridge.fetch(new Request("https://app.internal/dispatch", {
         method: "POST", headers: { ...forwarded, "content-type": "application/json" }, body, signal: this.#controller.signal
       }), { ELICITATION: delivery, WORKFLOW: execution, WORKFLOW_CONTROLS: management, CACHE: this.#cache?.cache });
-      return (typeof group === "string" ? outboundGroup.run(group, send) : send()).then(async response => {
+      const scoped = () => withRemoteSessions(scope, send);
+      return (typeof group === "string" ? outboundGroup.run(group, scoped) : scoped()).then(async response => {
         const reply = await response.json();
         if (skillChunk == null || !reply.ok) return reply;
         const skills = Array.isArray(reply.value) ? reply.value : reply.value.skills;
@@ -154,7 +159,7 @@ export class ExecutorAppData extends DurableObject {
   #calls = new Map();
   #caches = new Map();
   fetch(request) { return bridge.fetch(request, { STORAGE: this.#storage }); }
-  async invoke(id, body, { [${JSON.stringify(plainCredentialsHeader)}]: plain, ...headers }, elicitation, workflows, cache) {
+  async invoke(id, body, { [${JSON.stringify(plainCredentialsHeader)}]: plain, [${JSON.stringify(remoteSessionsHeader)}]: scope, ...headers }, elicitation, workflows, cache) {
     if (plain !== undefined) holdPlainCredentials(JSON.parse(plain));
     // The runtime disposes a stub passed to a call when the call returns, and a stale read's
     // refresh outlives the call: keep a duplicate until the call's session is over.
@@ -166,9 +171,10 @@ export class ExecutorAppData extends DurableObject {
     try {
       const clock = bridge.clock;
       const started = clock?.();
-      const response = await bridge.fetch(new Request("https://app.internal/dispatch", {
+      const send = () => bridge.fetch(new Request("https://app.internal/dispatch", {
         method: "POST", headers: { ...headers, "content-type": "application/json" }, body, signal: controller.signal
       }), { STORAGE: this.#storage, ELICITATION: elicitation, WORKFLOW_CONTROLS: workflows, CACHE: session?.cache });
+      const response = await withRemoteSessions(scope, send);
       return dispatched(clock, started, await response.json());
     } finally { this.#calls.delete(id); }
   }

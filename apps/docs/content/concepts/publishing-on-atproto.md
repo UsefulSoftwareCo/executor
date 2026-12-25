@@ -48,7 +48,7 @@ Today Explore is a directory: you browse an app and install your own copy. The s
 
 - **A permanent publisher identity.** Each organization gets a DID the first time it publishes.
 - **Domain names as scopes.** `@<slug>.executor.community/<name>`, or `@<your-domain>/<name>` once you verify a domain.
-- **Signed releases.** Every version is signed by its publisher, and Executor Cloud countersigns that a signed-in member of the organization published it from a specific commit. A changed record, or one copied into another publisher's repository, fails verification.
+- **Signed releases.** Every version is signed by its publisher, and Executor Cloud countersigns that a signed-in owner or admin of the organization published it from a specific commit. A changed record, or one copied into another publisher's repository, fails verification.
 - **Tamper-evident code.** An app's files are packed into one deterministic bundle and addressed by its hash. The same source always produces the same hash, and a downloaded bundle is checked against it.
 - **An open record.** The records, DID documents and bundles are served over standard ATProto endpoints. You do not need an Executor account to read and verify them.
 
@@ -62,7 +62,7 @@ Today Explore is a directory: you browse an app and install your own copy. The s
 | **Handle** | The readable name, such as `acme.executor.community` or a verified domain like `example.com`. A handle counts only when both directions agree: the handle names the DID, and the DID document names the handle back. |
 | **Package record** | One per app name (`sh.executor.package.record`): name, publisher, description and license. Written once. |
 | **Version record** | One per release (`sh.executor.package.version`): the version number, the parts of `package.json` that matter, the source commit, and a reference to the bundle by hash. Written once and never changed. |
-| **Attestation** | Executor Cloud's own signed statement (`sh.executor.package.attestation`) that an authenticated member of the organization published this version from this commit. |
+| **Attestation** | Executor Cloud's own signed statement (`sh.executor.package.attestation`) that a signed-in owner or admin of the organization published this version from this commit. |
 | **Label** | A signed flag on a version (`sh.executor.package.label`): `yanked`, `deprecated` or a security `advisory`. Labels are only ever added; a later label can withdraw an earlier one. |
 | **Bundle** | The app's source files, packed in a fixed order into one file and stored by its content hash. |
 
@@ -70,10 +70,12 @@ In ATProto terms, each publisher has a repository of records, Executor Cloud hos
 
 ### When you publish
 
+An organization owner or admin with edit access to the app publishes it, from the dashboard or with the CLI.
+
 1. Executor reads the files at the commit you selected and packs them into a bundle. The bundle's hash is its address.
 2. It picks a version: the `version` in `package.json` if that version has not been published yet, otherwise the next patch version.
 3. It writes a version record that points to the bundle by hash, and signs it with your organization's key. On your first publish it also creates your publisher DID and the package record.
-4. Executor Cloud signs an attestation that a member of your organization published that version from that commit.
+4. Executor Cloud signs an attestation that an owner or admin of your organization published that version from that commit.
 5. Explore lists the newest version that is not yanked.
 
 Publishing the same files again adds no new version. **Unpublish** adds a signed `yanked` label to each version instead of deleting it, so the listing leaves Explore while the history stays verifiable. Copies people already installed keep their source either way.

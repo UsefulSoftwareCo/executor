@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/worker/records.ts b/packages/apps-host/src/worker/records.ts
+index facc9a5..54b03e6 100644
+--- a/packages/apps-host/src/worker/records.ts
++++ b/packages/apps-host/src/worker/records.ts
+@@ -651,7 +651,7 @@ export class Records {
+   }
+ 
+   finish(row: Invocation): void {
+-    this.#insertInvocation(row, "finish");
++    this.#insertInvocation(row);
+     this.#closeApproval(row);
+   }
+ 

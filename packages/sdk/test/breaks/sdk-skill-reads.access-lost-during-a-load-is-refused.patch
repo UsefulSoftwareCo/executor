@@ -1,0 +1,10 @@
+--- a/packages/sdk/src/implementation/declarations.ts
++++ b/packages/sdk/src/implementation/declarations.ts
+@@ -446,7 +446,6 @@
+               });
+               return yield* loaded;
+             }
+-            yield* authorize(state);
+             yield* Effect.annotateCurrentSpan({
+               "executor.declarations.cache": stale ? "stale" : "hit",
+               "executor.declarations.age_ms": age,

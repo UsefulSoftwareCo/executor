@@ -12,7 +12,8 @@
         "RegistryErrorEncoded": "the existing registry error, now including skill listing and version record size refusals",
         "PublicationIssueEncoded": "the existing publication readiness issue, now including the skill file, path or metadata budget to repair",
         "FullListingNameRequiredEncoded": "the 400 FullListingNameRequired is gone with wire revision 0: every supported client states full package names, so unpublish no longer refuses a short name",
-        "BuildMemoryExceededEncoded": "its description says a build is retried with less memory and what to change; the answer's shape is the same"
+        "BuildMemoryExceededEncoded": "its description says a build is retried with less memory and what to change; the answer's shape is the same",
+        "AppAccessDeniedEncoded": "the existing 403 AppAccessDenied answer, now including the reason that only owners and admins publish a package version"
       },
       "operations": [
         "delete /dashboard/api/apps/{app}/accounts/app/{requirement}/{account}",
@@ -142,7 +143,8 @@
         "PublicationIssueEncoded": "the existing publication readiness issue, now including the skill file, path or metadata budget to repair",
         "FullListingNameRequiredEncoded": "the 400 FullListingNameRequired is gone with wire revision 0: every supported client states full package names, so unpublish no longer refuses a short name",
         "AppSignInRefusedEncoded": "the 403 AppSignInRefused a native client's app sign-in answers when its request has ended, its token cannot sign in to the app page, or the sign-in cannot finish",
-        "BuildMemoryExceededEncoded": "its description says a build is retried with less memory and what to change; the answer's shape is the same"
+        "BuildMemoryExceededEncoded": "its description says a build is retried with less memory and what to change; the answer's shape is the same",
+        "AppAccessDeniedEncoded": "the existing 403 AppAccessDenied answer, now including the reason that only owners and admins publish a package version"
       },
       "operations": [
         "get /api/context/identity",
@@ -303,7 +305,8 @@
         "PublicationIssueEncoded": "the existing publication readiness issue, now including the skill file, path or metadata budget to repair",
         "FullListingNameRequiredEncoded": "the 400 FullListingNameRequired is gone with wire revision 0: every supported client states full package names, so unpublish no longer refuses a short name",
         "AppSignInRefusedEncoded": "the 403 AppSignInRefused a native client's app sign-in answers when its request has ended, its token cannot sign in to the app page, or the sign-in cannot finish",
-        "BuildMemoryExceededEncoded": "its description says a build is retried with less memory and what to change; the answer's shape is the same"
+        "BuildMemoryExceededEncoded": "its description says a build is retried with less memory and what to change; the answer's shape is the same",
+        "AppAccessDeniedEncoded": "the existing 403 AppAccessDenied answer, now including the reason that only owners and admins publish a package version"
       },
       "operations": [
         "get /api/context/identity",
@@ -1228,7 +1231,7 @@
         "post /api/apps/copies": "00040ddb1d73cc7495fdce89cc700107f03f0d6bf8d13d92458db9703274aa80",
         "get /api/apps/{app}/git": "b609e4afd8735d8f9550b9792e1a5e5d65750b40f4a83c65acc81894b7114d35",
         "post /api/apps/{app}/publication": "24bbbc010be8372c1c2d3af16db21d684f0974595f8b740005c727211e715210",
-        "post /api/apps/{app}/package-versions": "da8a383c875e4213409353ed218cc73708b6c36d8686aa0cb6c2a2969d6cf7ef",
+        "post /api/apps/{app}/package-versions": "131195a1d0292ba8dc3eb2b622477615554deffb377d8896d1f45e76a3a6e9ae",
         "post /api/app-packages/labels": "99547a77b693c9841a3ffb187eb064d9d9b6fee3cb5336d9c63cfd51a49812e8",
         "get /api/app-packages/publisher": "196faf85a7c99621d8a55c3970afb7c37cae9b78c7bfa133e9edeae3ea21731d",
         "post /api/app-packages/publisher/domain": "ffa6d76ed57163d9eb135ecd714b061d73deead07e34e243dba511348071e9c7",
@@ -1264,7 +1267,7 @@
         "SourcePathConflictEncoded": "eaf488e53d5a2c7549a7a7085f426e54da973cc5ac5d27d048d7af3ca0a40399",
         "SourcePathNotUnicodeEncoded": "b9baadf6f3c6e251d4ee2a960c9e76b95c4636a4c8a2eff62a077b45109cc5d5",
         "SourceInvalidEncoded": "e9c32dc7964b276ccf75dae85f005db8372b89659cb6dda95d552204c5eca251",
-        "AppAccessDeniedEncoded": "ae98653798b74e02f63a6d41a65a982767aef2015caa3f9771a4acf104d309be",
+        "AppAccessDeniedEncoded": "ab4c78391a7f30e7464b161a4d6d7b9c9e58f7c5974ec5e6b24031e0c12cecb4",
         "SourceProtectedEncoded": "e9c32dc7964b276ccf75dae85f005db8372b89659cb6dda95d552204c5eca251",
         "AccountNotFoundEncoded": "28f58b1c46cb10d48c819021e733c240f1af47ff473af403fb3879883e7abece",
         "VersionNotFoundEncoded": "d63ecea33b4bc2f64aaa041e3f7b7762d2cc875737f8f48cf9f8f63e9d0f7f57",
@@ -1442,7 +1445,7 @@
         "post /api/organizations/{organization}/apps/copies": "00286fa8266562b401bad0c82de0948326274a3cc234313df3ef3b2e2faff35d",
         "get /api/organizations/{organization}/apps/{app}/git": "4b4e15f26ac1511cd65e444ff957f7838a6cb789c82f346ad2f1a6a5ff70e8f1",
         "post /api/organizations/{organization}/apps/{app}/publication": "d262061edda4729b1b7497e5ce0e04e30661dcc20d0e8a659180647ad49fff64",
-        "post /api/organizations/{organization}/apps/{app}/package-versions": "c08e366c69bc3f7f3dfc7ae804ffb9151b611766e3d4623b29bf39c1d6f40c54",
+        "post /api/organizations/{organization}/apps/{app}/package-versions": "0fb75941df706a1adb6da77f8466424050607bf595592359f1cf03836e67198b",
         "post /api/organizations/{organization}/app-packages/labels": "0049564aeadd9b842cf383a76f9c3a95640e617feeb2e56bdbc068526840b65e",
         "get /api/organizations/{organization}/app-packages/publisher": "065eff6b424ade87919333dd853f95cc1c29ba6aa393556db4ee99a6251dae14",
         "post /api/organizations/{organization}/app-packages/publisher/domain": "42df7f1d22c5113bebdb179aabde3cc576e10af4cd13478b9d371a1355e18c4e",
@@ -1487,7 +1490,7 @@
         "SourcePathConflictEncoded": "eaf488e53d5a2c7549a7a7085f426e54da973cc5ac5d27d048d7af3ca0a40399",
         "SourcePathNotUnicodeEncoded": "b9baadf6f3c6e251d4ee2a960c9e76b95c4636a4c8a2eff62a077b45109cc5d5",
         "SourceInvalidEncoded": "e9c32dc7964b276ccf75dae85f005db8372b89659cb6dda95d552204c5eca251",
-        "AppAccessDeniedEncoded": "ae98653798b74e02f63a6d41a65a982767aef2015caa3f9771a4acf104d309be",
+        "AppAccessDeniedEncoded": "ab4c78391a7f30e7464b161a4d6d7b9c9e58f7c5974ec5e6b24031e0c12cecb4",
         "SourceProtectedEncoded": "e9c32dc7964b276ccf75dae85f005db8372b89659cb6dda95d552204c5eca251",
         "AccountNotFoundEncoded": "28f58b1c46cb10d48c819021e733c240f1af47ff473af403fb3879883e7abece",
         "SourceMissingEncoded": "e9c32dc7964b276ccf75dae85f005db8372b89659cb6dda95d552204c5eca251",
@@ -1718,7 +1721,7 @@
         "post /api/organizations/{organization}/apps/copies": "00286fa8266562b401bad0c82de0948326274a3cc234313df3ef3b2e2faff35d",
         "get /api/organizations/{organization}/apps/{app}/git": "4b4e15f26ac1511cd65e444ff957f7838a6cb789c82f346ad2f1a6a5ff70e8f1",
         "post /api/organizations/{organization}/apps/{app}/publication": "d262061edda4729b1b7497e5ce0e04e30661dcc20d0e8a659180647ad49fff64",
-        "post /api/organizations/{organization}/apps/{app}/package-versions": "c08e366c69bc3f7f3dfc7ae804ffb9151b611766e3d4623b29bf39c1d6f40c54",
+        "post /api/organizations/{organization}/apps/{app}/package-versions": "0fb75941df706a1adb6da77f8466424050607bf595592359f1cf03836e67198b",
         "post /api/organizations/{organization}/app-packages/labels": "0049564aeadd9b842cf383a76f9c3a95640e617feeb2e56bdbc068526840b65e",
         "get /api/organizations/{organization}/app-packages/publisher": "065eff6b424ade87919333dd853f95cc1c29ba6aa393556db4ee99a6251dae14",
         "post /api/organizations/{organization}/app-packages/publisher/domain": "42df7f1d22c5113bebdb179aabde3cc576e10af4cd13478b9d371a1355e18c4e",
@@ -1785,7 +1788,7 @@
         "SourcePathConflictEncoded": "eaf488e53d5a2c7549a7a7085f426e54da973cc5ac5d27d048d7af3ca0a40399",
         "SourcePathNotUnicodeEncoded": "b9baadf6f3c6e251d4ee2a960c9e76b95c4636a4c8a2eff62a077b45109cc5d5",
         "SourceInvalidEncoded": "e9c32dc7964b276ccf75dae85f005db8372b89659cb6dda95d552204c5eca251",
-        "AppAccessDeniedEncoded": "ae98653798b74e02f63a6d41a65a982767aef2015caa3f9771a4acf104d309be",
+        "AppAccessDeniedEncoded": "ab4c78391a7f30e7464b161a4d6d7b9c9e58f7c5974ec5e6b24031e0c12cecb4",
         "SourceProtectedEncoded": "e9c32dc7964b276ccf75dae85f005db8372b89659cb6dda95d552204c5eca251",
         "AccountNotFoundEncoded": "28f58b1c46cb10d48c819021e733c240f1af47ff473af403fb3879883e7abece",
         "SourceMissingEncoded": "e9c32dc7964b276ccf75dae85f005db8372b89659cb6dda95d552204c5eca251",

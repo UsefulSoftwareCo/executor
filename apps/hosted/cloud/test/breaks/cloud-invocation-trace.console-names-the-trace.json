@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the line is logged below the level a Worker prints, the tail Worker never sees it and the invocation loses its trace."
+}

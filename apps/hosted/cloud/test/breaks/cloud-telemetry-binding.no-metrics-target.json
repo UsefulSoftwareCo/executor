@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the binding names a metrics target again, every Cloud isolate sends its metrics to Axiom, where nothing reads them and they undercount."
+}

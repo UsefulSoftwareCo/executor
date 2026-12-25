@@ -361,6 +361,7 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
       readonly terms: ReadonlyArray<string>;
       readonly offset: number;
       readonly limit: number;
+      readonly omitOutput: boolean;
     }) =>
       Effect.gen(function* () {
         if (input.targets.length === 0)
@@ -368,6 +369,23 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
         const { values, permitted } = targets(input.targets);
         const terms = input.terms.join(" ");
         const listings = [...new Set(input.targets.map((target) => target.listing))];
+        // external: Postgres fails to take apart json holding an escaped NUL or half a surrogate pair
+        const unreadable = sql`strpos(s.tool::text, '\\u') > 0`;
+        const kept = input.omitOutput
+          ? sql`case when ${unreadable} then s.tool else
+                (select json_object_agg(f.key, case f.key when 'shared' then
+                    (select coalesce(json_agg(k.key), '[]'::json)
+                      from json_array_elements_text(f.value) as k(key) where k.key <> 'outputSchema')
+                    else f.value end order by f.at)
+                  from json_each(s.tool) with ordinality as f(key, value, at)
+                  where f.key <> 'outputSchema') end as tool,
+              case when ${unreadable} then s.definitions else
+                (select coalesce(json_agg(d.value), '[]'::json)
+                  from json_to_record(s.tool) as f("inputSchema" json),
+                    json_to_record(f."inputSchema") as i("$defs" json),
+                    json_each(case json_typeof(i."$defs") when 'object' then i."$defs" end) as d)
+                end as definitions`
+          : sql`s.tool, s.definitions`;
         const scored =
           input.terms.length === 0
             ? sql`scored as (select ordinal, id, name, signature, 0::float8 as score from scope)`
@@ -435,7 +453,7 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
             order by score desc, target, name collate "C"
             offset ${input.offset} limit ${input.limit}),
           shown as (
-            select page.rank, page.target, page.ordinals, s.listing, s.tool, s.definitions,
+            select page.rank, page.target, page.ordinals, s.listing, ${kept},
               l.routers
             from page
             join executor_tool_search s on s.id = page.id

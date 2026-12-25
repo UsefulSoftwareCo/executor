@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/node/gateway.ts
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -951,7 +951,7 @@ export const appsHostBackend = <E extends Error>(
+       if (packaged === undefined) return yield* new StorageError();
+       const { skills, replaced, shadowed } = servedSkills(
+         instructions === undefined || instructions === null ? [] : [toolsSkill(instructions)],
+-        packaged,
++        bodies ? packaged : packaged.map((skill) => ({ ...skill, files: {} })),
+         catalog.skills,
+       );
+       for (const name of replaced) {

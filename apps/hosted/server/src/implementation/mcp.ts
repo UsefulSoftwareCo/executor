@@ -1,5 +1,5 @@
 import { CurrentCallerReads } from "./shared-reads.ts";
-import { appListOf, declaredEventTypes } from "@executor-js/apps-host/portable";
+import { declaredEventTypes } from "@executor-js/apps-host/portable";
 import { CurrentPolicy } from "../contracts/authorization.ts";
 import {
   CurrentUsage,
@@ -22,6 +22,7 @@ import {
 import { CurrentMcpExecution, ToolCallRecorded, type McpBackend } from "@executor-js/mcp";
 import {
   AccountRequired,
+  AppListHost,
   AppNotFound,
   ElicitationFailed,
   EventNotFound,
@@ -29,10 +30,13 @@ import {
   linkedRequirements,
   PrefetchHost,
   SearchablePrefetch,
+  StorageError,
   AccountId,
   type AppId,
+  type ListedApp,
   type ToolCallResult,
   type ToolInvocationOptions,
+  type VersionId,
 } from "@executor-js/sdk/core";
 import { Array as Arr, Context, Effect, Exit, Option, Result, Schema } from "effect";
 import {
@@ -128,7 +132,9 @@ export const hostedMcpBackend = Effect.gen(function* () {
   const { share } = yield* CurrentCallerReads;
   const sharedApps = (name: string, ids: typeof appIds) => {
     const read = Effect.flatMap(sdk, (executor) =>
-      appListOf(executor)({ ids, owner: organization.owner }).pipe(Effect.flatMap(visibleApps)),
+      executor[AppListHost]
+        .list({ ids, owner: organization.owner })
+        .pipe(Effect.flatMap(visibleApps)),
     ).pipe(Effect.provideContext(context));
     return { read, cached: Effect.cached(share(name, read, read)) };
   };
@@ -137,6 +143,39 @@ export const hostedMcpBackend = Effect.gen(function* () {
   const discoveryToolApps = sameAppIds
     ? discoveryApps
     : yield* sharedApps("discoveryToolApps", toolAppIds).cached;
+  type RequirementsRead = ReturnType<AppListHost["requirements"]>;
+  const requirementsByVersion = new Map<VersionId, RequirementsRead>();
+  const requirementsOf = (app: ListedApp, listed: ReadonlyArray<ListedApp>) =>
+    Effect.gen(function* () {
+      const version = app.activeVersion;
+      if (version === null) return { accounts: {} };
+      if (!requirementsByVersion.has(version)) {
+        const asked = new Set<VersionId>();
+        const read: RequirementsRead = yield* Effect.cached(
+          Effect.flatMap(sdk, (executor) => executor[AppListHost].requirements([...asked])).pipe(
+            Effect.provideContext(context),
+          ),
+        );
+        for (const { activeVersion } of listed)
+          if (activeVersion !== null && !requirementsByVersion.has(activeVersion)) {
+            asked.add(activeVersion);
+            requirementsByVersion.set(activeVersion, read);
+          }
+      }
+      const requirements = (yield* requirementsByVersion.get(version) ?? new StorageError()).get(
+        version,
+      );
+      return requirements ?? (yield* new StorageError());
+    });
+  const activeRequirements = (input: Parameters<McpBackend<Error>["listAccounts"]>[0]) =>
+    Effect.gen(function* () {
+      const apps = yield* discoveryApps;
+      const app = apps.find((app) => app.id === input.app);
+      return app === undefined ||
+        (input.version !== undefined && input.version !== app.activeVersion)
+        ? undefined
+        : yield* requirementsOf(app, apps);
+    });
   const accountsOf = (apps: typeof readApps) =>
     Effect.flatMap(apps, (apps) => callerLinkedAccounts(apps.map((app) => app.id))).pipe(
       Effect.provideContext(context),
@@ -174,10 +213,12 @@ export const hostedMcpBackend = Effect.gen(function* () {
           (app) =>
             Effect.map(
               Effect.exit(
-                selectedAppFrom(
-                  app,
-                  read.access.find((policy) => policy.app === app.id),
-                  read.links,
+                Effect.flatMap(requirementsOf(app, read.apps), (requirements) =>
+                  selectedAppFrom(
+                    { ...app, requirements },
+                    read.access.find((policy) => policy.app === app.id),
+                    read.links,
+                  ),
                 ),
               ),
               (selected) => [app.id, selected] as const,
@@ -390,15 +431,17 @@ export const hostedMcpBackend = Effect.gen(function* () {
     listAccounts: (input) =>
       Effect.gen(function* () {
         yield* authorizeApp(input.app);
+        yield* Effect.forkChild(Effect.ignore(activeRequirements(input)));
         const discovered = yield* accessFromDiscovery(input.app);
         if (discovered === undefined) yield* requireAppAccess(input.app, "use");
         else if (discovered.access === undefined || !discovered.access.canUse)
           return yield* new OrganizationForbidden();
-        const app = (yield* discoveryApps).find((app) => app.id === input.app);
+        const apps = yield* discoveryApps;
+        const app = apps.find((app) => app.id === input.app);
         if (app === undefined) return yield* new AppNotFound({ app: input.app });
         const requirements =
           input.version === undefined || input.version === app.activeVersion
-            ? app.requirements
+            ? yield* requirementsOf(app, apps)
             : (yield* (yield* sdk).apps.version({
                 owner: organization.owner,
                 app: app.id,
@@ -457,6 +500,7 @@ export const hostedMcpBackend = Effect.gen(function* () {
   if (extension === undefined) return backend;
   return extension(backend, {
     executor: sdk,
+    owner: organization.owner,
     pins: (app) => Effect.succeed(policyPins(policy, grant ?? "", app)),
     caller: Effect.gen(function* () {
       if (user === undefined) return yield* new OrganizationForbidden();

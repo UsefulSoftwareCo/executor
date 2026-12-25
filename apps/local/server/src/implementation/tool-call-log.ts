@@ -21,6 +21,7 @@ import {
   ToolCallId,
   toolCallNameLength as nameLength,
   toolCallPage,
+  pruneToolCalls,
   toolCallRetentionDays,
   ToolCallSource,
   ToolCallStatus,
@@ -176,7 +177,7 @@ export const localToolCallLog = (sql: SqlClient.SqlClient, agents: AgentLookup) 
       loggedToolResume(store, requestId, work),
     prune: Effect.gen(function* () {
       const kept = timestamp((yield* Clock.currentTimeMillis) - retentionMillis);
-      yield* sql`delete from local_tool_calls where started_at < ${kept}::timestamptz`;
+      yield* pruneToolCalls(sql, { table: "local_tool_calls", cutoff: sql`${kept}::timestamptz` });
     }).pipe(Effect.withSpan("product.tool_call_log.prune")),
   };
 };

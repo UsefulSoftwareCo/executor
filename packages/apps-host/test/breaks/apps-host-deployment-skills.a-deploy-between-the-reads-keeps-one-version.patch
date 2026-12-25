@@ -1,0 +1,15 @@
+diff --git a/packages/apps-host/src/node/control-plane.ts b/packages/apps-host/src/node/control-plane.ts
+--- a/packages/apps-host/src/node/control-plane.ts
++++ b/packages/apps-host/src/node/control-plane.ts
+@@ -2142,7 +2142,10 @@ export const makeControlPlane = (options: {
+       activeIdsOwnedBy: (owner) => storage(readActiveIdsOwnedBy(owner)),
+       tools: (deployment) => storage(readListedTools(deployment.id)),
+       tool: (deployment, name) => storage(readListedTool(deployment.id, name)),
+-      skills: (deployment) => storage(readSkills(deployment.id)),
++      skills: (deployment) =>
++        Effect.flatMap(storage(readActiveIds([deployment.app])), ([now]) =>
++          storage(readSkills(now?.deployment ?? deployment.id)),
++        ),
+       pageTools: (apps) =>
+         apps !== "all" && apps.length === 0
+           ? Effect.succeed([])

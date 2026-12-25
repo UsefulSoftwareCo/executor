@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/background-accounts.ts b/packages/sdk/src/implementation/background-accounts.ts
+index be3826c91a..220a130e94 100644
+--- a/packages/sdk/src/implementation/background-accounts.ts
++++ b/packages/sdk/src/implementation/background-accounts.ts
+@@ -22,7 +22,7 @@ export const backgroundAccounts = (
+   },
+ ) =>
+   Effect.gen(function* () {
+-    const { app, version } = yield* ownedVersion(db, { app: input.app, version: input.version });
++    const { app, version } = yield* ownedVersion(db, { app: input.app });
+     const requirements = Object.entries(version.requirements.accounts);
+     const required = (scope: "app" | "user") =>
+       requirements.filter(([, requirement]) => requirement.scope === scope);

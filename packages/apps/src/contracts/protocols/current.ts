@@ -287,6 +287,17 @@ export type TrustedToolApproval = typeof TrustedToolApproval.Type;
 export const InvocationDeadline = Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0));
 
 /**
+ * An opaque name the host gives the client session that made an invocation, such as one MCP
+ * client session of one member. State a bundle keeps for a caller between invocations, such as an
+ * upstream MCP session, is kept only under it, so two client sessions never share it.
+ */
+export const CallerSession = Schema.String.check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(128),
+  Schema.isPattern(/^[A-Za-z0-9_-]+$/),
+);
+
+/**
  * Serializable live tool metadata; executable callbacks never cross this boundary. `name` is the
  * tool's full dotted path. `router` is the path of the router that owns it, omitted at the root.
  * `readOnly` marks a query; a tool without it is a mutation. `kindConfirmed` marks a kind that the
@@ -606,6 +617,7 @@ export const HostInvocation = Schema.Struct({
   replay: Schema.optionalKey(WorkflowReplay),
   deadline: Schema.optionalKey(InvocationDeadline),
   workflowRun: Schema.optionalKey(WorkflowRunId),
+  callerSession: Schema.optionalKey(CallerSession),
 });
 export type HostInvocation = typeof HostInvocation.Type;
 

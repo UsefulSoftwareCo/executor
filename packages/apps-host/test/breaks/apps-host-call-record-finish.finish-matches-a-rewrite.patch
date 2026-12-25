@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/worker/records.ts b/packages/apps-host/src/worker/records.ts
+index facc9a5..5fcc0ad 100644
+--- a/packages/apps-host/src/worker/records.ts
++++ b/packages/apps-host/src/worker/records.ts
+@@ -278,7 +278,7 @@ const MIGRATIONS: ReadonlyArray<ReadonlyArray<string>> = [
+ const FINISH_KEEPS_INDEXES = `ON CONFLICT (id) DO UPDATE SET
+          duration_ms = excluded.duration_ms, outcome = excluded.outcome,
+          status_code = excluded.status_code, error_tag = excluded.error_tag,
+-         error_message = excluded.error_message, bytes_out = excluded.bytes_out,
++         bytes_out = excluded.bytes_out,
+          start = excluded.start, start_ms = excluded.start_ms, defect = excluded.defect`;
+ 
+ export type RemovalReason = "period" | "cap";

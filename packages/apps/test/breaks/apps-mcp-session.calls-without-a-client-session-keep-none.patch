@@ -1,0 +1,14 @@
+diff --git a/packages/apps/src/implementation/mcp-session.ts b/packages/apps/src/implementation/mcp-session.ts
+index b3c41a9228..d354434404 100644
+--- a/packages/apps/src/implementation/mcp-session.ts
++++ b/packages/apps/src/implementation/mcp-session.ts
+@@ -131,8 +131,7 @@ export const keptSessionDigest = (
+   accountId?: string,
+ ): Effect.Effect<string | undefined> =>
+   Effect.gen(function* () {
+-    const caller = yield* CallerSession;
+-    if (caller === undefined) return undefined;
++    const caller = (yield* CallerSession) ?? "";
+     const generations = yield* AccountGenerations;
+     const generation = accountId === undefined ? undefined : generations.get(accountId);
+     const normalizeSealed = accountId !== undefined && generation !== undefined;

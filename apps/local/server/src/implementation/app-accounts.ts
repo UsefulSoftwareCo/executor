@@ -532,6 +532,7 @@ export const localResourceLifecycle = (
         return (yield* linkedAccountsOf(sql, sdk, app, localActor)).map((link) => ({
           requirement: link.requirement,
           account: link.account.id,
+          provider: link.account.provider,
         }));
       }),
     appLinks: (input) =>
@@ -541,6 +542,7 @@ export const localResourceLifecycle = (
         return (yield* linkedAccountsOf(sql, sdk, app, null)).map((link) => ({
           requirement: link.requirement,
           account: link.account.id,
+          provider: link.account.provider,
         }));
       }),
     sourceActorLost: (input) =>

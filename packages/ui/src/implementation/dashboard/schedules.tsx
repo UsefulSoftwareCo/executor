@@ -373,15 +373,7 @@ function DeclarationRow<E>({
         <div className="flex max-w-full flex-wrap items-center gap-2">
           {scope === "user" && (
             <DisabledTooltip reason={reason}>
-              <Select value={copy?.approvalMode ?? "automatic"} disabled>
-                <SelectTrigger aria-label={`Approvals for ${name}`} className="w-44">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="automatic">Skip approvals</SelectItem>
-                  <SelectItem value="browser">Browser approvals</SelectItem>
-                </SelectContent>
-              </Select>
+              <ApprovalSelect name={name} value={copy?.approvalMode ?? "automatic"} disabled />
             </DisabledTooltip>
           )}
           <Button size="sm" variant="outline" disabledReason={reason}>
@@ -584,6 +576,11 @@ function CopyActions<E>({
   );
 }
 
+const approvalLabels: Readonly<Record<ApprovalMode, string>> = {
+  automatic: "Skip approvals",
+  browser: "Browser approvals",
+};
+
 function ApprovalSelect({
   name,
   value,
@@ -593,22 +590,27 @@ function ApprovalSelect({
   readonly name: string;
   readonly value: ApprovalMode;
   readonly disabled: boolean;
-  readonly onChange: (value: ApprovalMode) => void;
+  readonly onChange?: (value: ApprovalMode) => void;
 }) {
   return (
     <Select
       value={value}
       disabled={disabled}
       onValueChange={(next) => {
-        if (Schema.is(ScheduleApprovalMode)(next)) onChange(next);
+        if (Schema.is(ScheduleApprovalMode)(next)) onChange?.(next);
       }}
     >
       <SelectTrigger aria-label={`Approvals for ${name}`} className="w-44">
-        <SelectValue />
+        {/* external: without a child, Radix fills the trigger from the chosen item through a portal,
+            which only a browser has, so the server's HTML would show an empty box. */}
+        <SelectValue>{approvalLabels[value]}</SelectValue>
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value="automatic">Skip approvals</SelectItem>
-        <SelectItem value="browser">Browser approvals</SelectItem>
+        {ScheduleApprovalMode.literals.map((mode) => (
+          <SelectItem key={mode} value={mode}>
+            {approvalLabels[mode]}
+          </SelectItem>
+        ))}
       </SelectContent>
     </Select>
   );

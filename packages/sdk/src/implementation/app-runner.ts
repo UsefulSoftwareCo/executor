@@ -16,7 +16,9 @@ import {
   type HostRequest,
   type HostAccounts,
   scopedSlots,
+  type CallerSession,
   type InvocationDeadline,
+  type ResolvedAccount,
   type ResolvedAccounts,
   type TrustedToolApproval,
   type WorkflowExecution,
@@ -52,7 +54,13 @@ import {
   type CachePrefetchHint,
 } from "../contracts/cache-prefetch.ts";
 import { appFacetBridge, appNetworkModuleName, appRpcBridge } from "./worker-bridge.ts";
-import { appNetworkModule, outboundGroupHeader, plainCredentialsHeader } from "./app-network.ts";
+import {
+  appNetworkModule,
+  outboundGroupHeader,
+  plainCredentialsHeader,
+  type RemoteSessionScope,
+  remoteSessionsHeader,
+} from "./app-network.ts";
 import { plainCredentials, sealAccounts, unsealedAccounts } from "./credential-handles.ts";
 import { AppRpcEntrypoint, AppRpcInvocation } from "./worker-elicitation.ts";
 import { invocationWorkflow } from "./worker-workflow-rpc.ts";
@@ -96,6 +104,7 @@ export interface AppInvocation {
   readonly approval?: typeof TrustedToolApproval.Type;
   readonly replay?: typeof WorkflowReplay.Type;
   readonly deadline?: typeof InvocationDeadline.Type;
+  readonly callerSession?: typeof CallerSession.Type;
   readonly run?: string;
   readonly headers: Readonly<Record<string, string>>;
   readonly outboundGroup?: string;
@@ -362,6 +371,8 @@ class ColdStartFailed extends Schema.TaggedError<ColdStartFailed>()("ColdStartFa
 const identities = new Map<string, string>();
 const identityLimit = 4096;
 
+export const hostModulesRevision = "795520a80fe4";
+
 const selectedIdentity = (build: string, accounts: HostAccounts) => {
   const slots = Object.fromEntries(scopedSlots(accounts));
   const key = JSON.stringify([
@@ -375,7 +386,7 @@ const selectedIdentity = (build: string, accounts: HostAccounts) => {
   ]);
   const known = identities.get(key);
   if (known !== undefined) return Effect.succeed(known);
-  return facetIdentity(build, slots).pipe(
+  return facetIdentity(`${build}\n${hostModulesRevision}`, slots).pipe(
     Effect.tap((identity) =>
       Effect.sync(() => {
         identities.set(key, identity);
@@ -421,6 +432,27 @@ const bundleAccounts = (
     return sealAccounts(accounts, { app, key }).pipe(Effect.map(protocol.accounts));
   const unsealed = unsealedAccounts(accounts);
   return unsealed === undefined ? failed("managed") : Effect.succeed(protocol.accounts(unsealed));
+};
+
+const credentialMarks = (account: ResolvedAccount) =>
+  Array.from(JSON.stringify(account.fields).matchAll(/exsec2?_[0-9a-f]{24}/gu), ([mark]) => mark);
+
+const remoteSessionScope = (
+  accounts: ResolvedAccounts,
+  { callerSession }: Pick<AppInvocation, "callerSession">,
+  { workflow }: Pick<AppCapabilities, "workflow">,
+): RemoteSessionScope => {
+  const call = crypto.randomUUID();
+  return {
+    call,
+    caller: workflow === undefined ? (callerSession ?? call) : call,
+    accounts: scopedSlots(accounts)
+      .flatMap(([, selected]) => ("id" in selected ? [selected] : selected))
+      .map((account) => ({
+        id: JSON.stringify([account.id, account.generation]),
+        marks: credentialMarks(account),
+      })),
+  };
 };
 
 const boundWorkflow = (
@@ -796,6 +828,9 @@ export const makeAppRunner = (host: AppRunnerHost) => {
           headers: {
             ...invocation.headers,
             ...(plain.length > 0 && { [plainCredentialsHeader]: JSON.stringify(plain) }),
+            [remoteSessionsHeader]: JSON.stringify(
+              remoteSessionScope(accounts, invocation, capabilities),
+            ),
           },
         };
         const body = protocol.invocation({
@@ -804,6 +839,9 @@ export const makeAppRunner = (host: AppRunnerHost) => {
           ...(invocation.approval === undefined ? {} : { approval: invocation.approval }),
           ...(invocation.replay === undefined ? {} : { replay: invocation.replay }),
           ...(invocation.deadline === undefined ? {} : { deadline: invocation.deadline }),
+          ...(invocation.callerSession === undefined
+            ? {}
+            : { callerSession: invocation.callerSession }),
           ...(capabilities.workflow === undefined
             ? {}
             : { workflowRun: capabilities.workflow.runId }),

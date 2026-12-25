@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the check that the owner is an organization, a person's id that ends in an organization's id opens that organization's page."
+}

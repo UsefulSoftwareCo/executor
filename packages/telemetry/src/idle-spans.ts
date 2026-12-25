@@ -20,6 +20,7 @@ export const idleSpanNames: ReadonlySet<string> = new Set([
   "sdk.invocation.snapshot",
   "sdk.tools.kind",
   "sdk.tools.listing",
+  "sdk.tools.listing.kept",
   "sdk.tools.searchable",
 ]);
 
