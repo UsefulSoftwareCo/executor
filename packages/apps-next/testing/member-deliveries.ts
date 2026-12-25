@@ -1,11 +1,13 @@
 import { Effect, Redacted, Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
+import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 import { createHmac } from "node:crypto";
 import * as Accounts from "../src/Accounts.ts";
 import * as Provider from "../src/Provider.ts";
 import * as Testing from "../src/testing.ts";
 import * as Webhooks from "../src/Webhooks.ts";
+import * as Ledger from "../src/internal/delivery-ledger.ts";
 
 export interface Sent {
   readonly account: string;
@@ -24,9 +26,10 @@ const accountsOf = Accounts.declare({ user: { hooks: Provider.many(Hooks) } });
 const hooks = new Map<string, { readonly path: string; readonly secret: string }>();
 const handled: Array<Handled> = [];
 
+const path = "/webhooks/repository";
 const app = Webhooks.make({
   account: accountsOf.user.hooks,
-  path: "/webhooks/repository",
+  path,
   state: Schema.Struct({}),
   signature: Webhooks.hmacSha256({ header: "x-signature" }),
   id: ({ headers }) => headers["x-delivery"] ?? "",
@@ -53,7 +56,8 @@ const app = Webhooks.make({
 
 /**
  * Links each account (`<member>/<name>`) to an app whose webhooks all cover one repository, sends
- * it the deliveries in order, and returns what the app's handler was run with and each answer.
+ * it the deliveries in order, and returns what the app's handler was run with, each answer, and what
+ * a build from before members had their own claims would find for each event.
  */
 export const deliverToMembers = (accounts: ReadonlyArray<string>, sent: ReadonlyArray<Sent>) => {
   hooks.clear();
@@ -95,7 +99,11 @@ export const deliverToMembers = (accounts: ReadonlyArray<string>, sent: Readonly
           (response) => response.status,
         );
       });
-      return { handled: [...handled], answers };
+      const events = [...new Set(sent.map(({ event }) => event))];
+      const earlierBuild = yield* Effect.forEach(events, (event) =>
+        Effect.map(Ledger.claim(path, event), (claimed) => claimed._tag),
+      ).pipe(Effect.provideService(SqlClient.SqlClient, viewer.sql));
+      return { handled: [...handled], answers, earlierBuild };
     }).pipe(Effect.scoped, Effect.provide(TestClock.layer())),
   );
 };

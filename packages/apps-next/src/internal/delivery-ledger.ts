@@ -11,6 +11,7 @@ export type Claim =
   | {
       readonly _tag: "Claimed";
       readonly path: string;
+      readonly earlier: string | undefined;
       readonly id: string;
       readonly claim: string;
       readonly until: number;
@@ -22,9 +23,13 @@ export type Claim =
 export const memberAddress = (path: string, userId: string | null) =>
   userId === null ? `${path}#` : `${path}#${userId}`;
 
+const byMembers = "members";
+
 /**
- * Claims a delivery for `path`. `earlier` is the address the same deliveries were claimed under
- * before: a claim kept there still answers, so no delivery is handled again after an upgrade.
+ * Claims a delivery for `path`. `earlier` is the address a build from before members had their own
+ * claims uses for the same deliveries. A claim such a build made there still answers, so an upgrade
+ * handles nothing again. Each claim made here also marks that address, so going back to such a
+ * build handles nothing again either; the mark is not a claim to this code.
  */
 export const claim = (path: string, id: string, earlier?: string) =>
   Effect.gen(function* () {
@@ -37,7 +42,7 @@ export const claim = (path: string, id: string, earlier?: string) =>
     yield* sql`DELETE FROM apps_webhook_claims WHERE claimed_at < ${now - keptFor}`;
     if (earlier !== undefined) {
       const before = yield* sql<{ readonly handled: number }>`SELECT handled
-        FROM apps_webhook_claims WHERE path = ${earlier} AND id = ${id}
+        FROM apps_webhook_claims WHERE path = ${earlier} AND id = ${id} AND claim <> ${byMembers}
         AND (handled = 1 OR claimed_at > ${now - handleFor})`;
       if (before.length > 0)
         return (before[0]?.handled === 1 ? { _tag: "Handled" } : { _tag: "Handling" }) as Claim;
@@ -54,7 +59,18 @@ export const claim = (path: string, id: string, earlier?: string) =>
       yield* sql`DELETE FROM apps_webhook_claims WHERE rowid IN (
         SELECT rowid FROM apps_webhook_claims WHERE path = ${path} AND handled = 1
         ORDER BY claimed_at LIMIT max(0, (SELECT count(*) FROM apps_webhook_claims WHERE path = ${path}) - ${kept}))`;
-      return { _tag: "Claimed", path, id, claim: mine, until: now + handleFor } as Claim;
+      if (earlier !== undefined) {
+        yield* sql`INSERT INTO apps_webhook_claims (path, id, claim, claimed_at)
+          VALUES (${earlier}, ${id}, ${byMembers}, ${now})
+          ON CONFLICT (path, id) DO UPDATE SET claim = ${byMembers}, claimed_at = ${now}`;
+        yield* sql`DELETE FROM apps_webhook_claims WHERE rowid IN (
+          SELECT rowid FROM apps_webhook_claims
+          WHERE path = ${earlier} AND claim = ${byMembers}
+          AND (handled = 1 OR claimed_at <= ${now - handleFor})
+          ORDER BY claimed_at LIMIT max(0, (SELECT count(*) FROM apps_webhook_claims
+            WHERE path = ${earlier} AND claim = ${byMembers}) - ${kept}))`;
+      }
+      return { _tag: "Claimed", path, earlier, id, claim: mine, until: now + handleFor } as Claim;
     }
     const rows = yield* sql<{ readonly handled: number }>`SELECT handled
       FROM apps_webhook_claims WHERE path = ${path} AND id = ${id}`;
@@ -79,10 +95,15 @@ export const within = <A, E, R>(claimed: Claim | undefined, handling: Effect.Eff
 export const settle = (claimed: Claim | undefined, handled: boolean) =>
   claimed?._tag !== "Claimed"
     ? Effect.void
-    : Effect.flatMap(SqlClient.SqlClient, (sql) =>
-        handled
-          ? sql`UPDATE apps_webhook_claims SET handled = 1
-              WHERE path = ${claimed.path} AND id = ${claimed.id} AND claim = ${claimed.claim}`
-          : sql`DELETE FROM apps_webhook_claims
-              WHERE path = ${claimed.path} AND id = ${claimed.id} AND claim = ${claimed.claim}`,
-      ).pipe(Effect.asVoid, Effect.orDie);
+    : Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        if (!handled)
+          return yield* sql`DELETE FROM apps_webhook_claims
+            WHERE path = ${claimed.path} AND id = ${claimed.id} AND claim = ${claimed.claim}`;
+        const settled = yield* sql`UPDATE apps_webhook_claims SET handled = 1
+          WHERE path = ${claimed.path} AND id = ${claimed.id} AND claim = ${claimed.claim}
+          RETURNING id`;
+        if (settled.length === 1 && claimed.earlier !== undefined)
+          yield* sql`UPDATE apps_webhook_claims SET handled = 1
+            WHERE path = ${claimed.earlier} AND id = ${claimed.id} AND claim = ${byMembers}`;
+      }).pipe(Effect.asVoid, Effect.orDie);

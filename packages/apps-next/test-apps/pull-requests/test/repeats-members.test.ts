@@ -4,6 +4,8 @@ import * as Testing from "apps/testing";
 import { Deferred, Effect, Fiber, Redacted, Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { createHmac } from "node:crypto";
+import { SqlClient } from "effect/sql";
+import * as Ledger from "../../../src/internal/delivery-ledger.ts";
 import { GitHub } from "../providers.ts";
 
 const accounts = Accounts.declare({ user: { github: Provider.many(GitHub) } });
@@ -143,5 +145,58 @@ it.effect(
       yield* viewer.advance("601 seconds");
       expect(yield* deliver("acc-1", "event-5"), "its ten minutes ended").toBe(204);
       expect(handled).toEqual([first]);
+    }).pipe(Effect.scoped),
+);
+
+it.effect(
+  "going back to a build from before members had their own claims does not handle an event again",
+  () =>
+    Effect.gen(function* () {
+      const { deliver, viewer } = yield* setUp;
+      const earlierBuild = (id: string) =>
+        Effect.map(
+          Ledger.claim("/webhooks/repository", id).pipe(
+            Effect.provideService(SqlClient.SqlClient, viewer.sql),
+          ),
+          (claimed) => claimed._tag,
+        );
+      expect(yield* deliver("acc-1", "event-6")).toBe(204);
+      expect(yield* earlierBuild("event-6"), "handled for one member").toBe("Handled");
+      expect(yield* deliver("acc-2", "event-6"), "the mark is not a claim here").toBe(204);
+      expect(handled).toEqual([first, second]);
+
+      const held = yield* Deferred.make<void>();
+      gate = held;
+      const running = yield* Effect.forkChild(deliver("acc-1", "event-7"));
+      while (handled.length < 3) yield* Effect.yieldNow;
+      expect(yield* earlierBuild("event-7"), "still being handled").toBe("Handling");
+      yield* Deferred.succeed(held, undefined);
+      expect(yield* Fiber.join(running)).toBe(204);
+      expect(yield* earlierBuild("event-7")).toBe("Handled");
+      expect(yield* earlierBuild("event-8"), "an event no one handled").toBe("Claimed");
+    }).pipe(Effect.scoped),
+);
+
+it.effect(
+  "marks for older builds are kept to 1000, failed ones too, and never push out a claim such a build made",
+  () =>
+    Effect.gen(function* () {
+      const { deliver, viewer } = yield* setUp;
+      yield* deliver("acc-1", "creates the table");
+      yield* viewer.sql`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 999)
+        INSERT INTO apps_webhook_claims (path, id, claim, claimed_at, handled)
+        SELECT '/webhooks/repository', 'older-' || i, 'earlier',
+          (SELECT max(claimed_at) FROM apps_webhook_claims) - 1000 + i, 1 FROM n`;
+      yield* viewer.sql`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 1499)
+        INSERT INTO apps_webhook_claims (path, id, claim, claimed_at, handled)
+        SELECT '/webhooks/repository', 'mark-' || i, 'members',
+          (SELECT max(claimed_at) FROM apps_webhook_claims) - 700000 + i, i % 2 FROM n`;
+      expect(yield* deliver("acc-1", "event-9")).toBe(204);
+      handled.length = 0;
+      expect(yield* deliver("acc-1", "older-0"), "the oldest claim still answers").toBe(204);
+      expect(handled).toEqual([]);
+      const kept = yield* viewer.sql<{ readonly marks: number }>`SELECT count(*) AS marks
+        FROM apps_webhook_claims WHERE path = '/webhooks/repository' AND claim = 'members'`;
+      expect(kept[0]?.marks).toBe(1000);
     }).pipe(Effect.scoped),
 );

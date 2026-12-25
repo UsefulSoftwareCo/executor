@@ -2868,6 +2868,13 @@ export const invariants = {
       "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
   },
+  "apps-webhook-going-back-repeats-nothing": {
+    file: "packages/apps-host/test/webhook-members.test.ts",
+    rule: "Each member's claim on a webhook delivery also marks the address that builds from before members had their own claims use, as handled once that member's handler succeeds. So when an app goes back to such a build, an event some member's handler ran for is acknowledged there and not handled again.",
+    whyNoSurface:
+      "It needs an app built with an earlier framework, which no surface can build. The test asks the ledger as that build does.",
+    imports: ["../../apps-next/testing/member-deliveries.ts"],
+  },
   "apps-webhook-event-once-per-member": {
     file: "packages/apps-host/test/webhook-members.test.ts",
     rule: "When several members' webhooks receive one event with the same delivery id, the app's handler runs once for each of those members, with the account whose webhook received it and that account's own token. A delivery sent again, or sent to a member's second account too, does not run it again for that member, and every one of them is acknowledged.",

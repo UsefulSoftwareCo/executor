@@ -38,4 +38,14 @@ tests(declarations, {
       },
     },
   ),
+  "going-back-repeats-nothing": property(
+    { sent: Schema.Array(Sent).check(Schema.isBetweenLength(1, 12)) },
+    ({ sent }) =>
+      Effect.gen(function* () {
+        const { earlierBuild } = yield* Effect.promise(() => deliverToMembers(accounts, sent));
+        expect(earlierBuild.length).toBe(new Set(sent.map(({ event }) => event)).size);
+        expect(new Set(earlierBuild)).toEqual(new Set(["Handled"]));
+      }),
+    { runs: 5 },
+  ),
 });
