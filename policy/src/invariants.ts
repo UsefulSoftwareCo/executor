@@ -124,6 +124,13 @@ export const invariants = {
       "Only the generated release formula controls what Homebrew sees during relocation. The macOS release job also runs brew test against the installed keg.",
     imports: ["../src/implementation/publication.ts", "node:path"],
   },
+  "release-ships-apps-framework": {
+    file: "ci/test/shipped-framework.test.ts",
+    rule: "A staged release holds the apps framework it was built with: apps/runtime.json resolves from the release, and the package.json beside it names the framework's version and lists only files that are there, runtime.json among them. The local server reads it there, so its first start needs no npm registry.",
+    whyNoSurface:
+      "Development and the journeys run from the source tree, where the whole framework is present; only a packaged release can miss it.",
+    imports: ["../src/implementation/recipes/runtime.ts", "@effect/platform-node", "node:module"],
+  },
   "cloud-dashboard-render-ends-cleanly": {
     file: "apps/hosted/cloud/test/document-transfer.test.ts",
     rule: "Upgraded Dashboard and Api Workers exchange plain response metadata and stream the body through the Api's writable stream. Even with slow readers, workerd records the render as complete (cloudflare/workerd#8674). During rollout or rollback, either Worker can still exchange a complete document with its previous counterpart using the Response protocol.",
