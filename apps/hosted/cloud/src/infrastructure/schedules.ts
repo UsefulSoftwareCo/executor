@@ -77,14 +77,17 @@ const makePlacedScheduleCoordinator = Effect.gen(function* () {
   const analytics = yield* cloudAnalytics;
   const report = yield* cloudSentry;
   const resources = yield* cloudProduct(yield* appDataSupervisors, yield* cloudArtifactsTokensLive);
-  const objectDatabase = yield* cloudObjectDatabase(cloudDirectDatabaseConnection);
+  const objectDatabase = yield* cloudObjectDatabase(
+    cloudDirectDatabaseConnection,
+    "executor schedules",
+  );
   const retired = yield* ScheduleCoordinator;
   const activity = yield* previewActivity;
   const environment = yield* Cloudflare.WorkerEnvironment;
   return Effect.gen(function* () {
     const state = yield* Cloudflare.DurableObjectState;
     const lifetime = yield* previewLifetime;
-    const database = yield* objectDatabase("schedules", Duration.zero);
+    const database = yield* objectDatabase(Duration.zero);
     const lifecycle = yield* Semaphore.make(1);
     const alarms = yield* Semaphore.make(1);
     const restoring = yield* Semaphore.make(1);

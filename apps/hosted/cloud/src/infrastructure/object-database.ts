@@ -15,6 +15,7 @@ import type { SqlClient } from "effect/sql";
 import {
   ConnectionReservations,
   type OpenedConnections,
+  cloudApplicationName,
   type cloudDatabaseConnection,
   cloudDatabasePool,
   type cloudDirectDatabaseConnection,
@@ -50,13 +51,16 @@ export class ObjectDatabase extends Context.Service<ObjectDatabase, ObjectDataba
   "executor/cloud/ObjectDatabase",
 ) {}
 
-const applicationName = (owner: string) => `executor ${owner}`.slice(0, 63);
+type ObjectConnection = Effect.Success<
+  typeof cloudDatabaseConnection | typeof cloudDirectDatabaseConnection
+>;
 
-export const cloudObjectDatabase = Effect.fn(function* (
-  route: typeof cloudDatabaseConnection | typeof cloudDirectDatabaseConnection,
+export const cloudObjectDatabase = Effect.fn(function* <E, R>(
+  route: Effect.Effect<ObjectConnection, E, R>,
+  applicationName: string = cloudApplicationName,
 ) {
   const connection = yield* route;
-  return Effect.fn(function* (owner: string, linger: Duration.Duration = idleWindow) {
+  return Effect.fn(function* (linger: Duration.Duration = idleWindow) {
     const root = Scope.makeUnsafe();
     const lock = yield* Semaphore.make(1);
     let window: ActiveWindow | undefined;
@@ -95,7 +99,7 @@ export const cloudObjectDatabase = Effect.fn(function* (
             route: connection.route,
             maxConnections: objectConnectionLimit,
             idleTimeout: idleWindow,
-            applicationName: applicationName(owner),
+            applicationName,
             statementGroups: true,
           }),
           scope,

@@ -3022,6 +3022,18 @@ export const invariants = {
       "../testing/recording-postgres.ts",
     ],
   },
+  "sessions-and-events-connect-under-one-name": {
+    file: "apps/hosted/cloud/test/database-connection-name.test.ts",
+    rule: "Every MCP session object and every Worker event opens its Cloud database connections with the same startup parameters, the application name among them.",
+    whyNoSurface:
+      "Answers are the same either way. When a pooled server connection passes between clients whose names differ, PgBouncer sends Postgres a SET application_name before the next transaction, which only the database's statement counts show.",
+    imports: [
+      "../src/infrastructure/database.ts",
+      "../src/infrastructure/invocation-database.ts",
+      "../src/infrastructure/object-database.ts",
+      "../testing/recording-postgres.ts",
+    ],
+  },
   "traced-statements-keep-their-text": {
     file: "apps/hosted/cloud/test/sql-tracing.test.ts",
     rule: "Where query plans are reused, SQL tracing sends a statement to Postgres with the same text in every trace; elsewhere each sampled statement carries its own trace comment.",

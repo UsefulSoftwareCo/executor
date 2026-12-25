@@ -131,7 +131,7 @@ export const makeMcpSession = Effect.fn(function* ({
     const state = yield* Cloudflare.DurableObjectState;
     const colo = () =>
       coloOf((lookup) => state.raw.waitUntil(Effect.runPromise(lookup)), environment);
-    const database = yield* objectDatabase(`mcp ${state.id.toString()}`);
+    const database = yield* objectDatabase();
     const activation = yield* Effect.sync(() => crypto.randomUUID());
     const answer = makeAnswer(() => {
       const kept = isolateDeclarations.usage();
