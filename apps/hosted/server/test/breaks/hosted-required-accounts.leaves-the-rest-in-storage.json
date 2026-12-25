@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the read sent each slot's provider definition as well, the answers would be the same and the shared database would send several times as much."
+}

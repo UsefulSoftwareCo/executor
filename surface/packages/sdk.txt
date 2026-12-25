@@ -598,7 +598,6 @@
 @executor-js/sdk  AppListHost.list: (input: {1}) => Effect<ReadonlyArray<ListedApp>, StorageError, never>
 @executor-js/sdk  AppListHost.list{1}.ids?: ReadonlyArray<string & Brand<"app">> | undefined
 @executor-js/sdk  AppListHost.list{1}.owner?: string & Brand<"OwnerId"> | undefined
-@executor-js/sdk  AppListHost.requirements: (versions: ReadonlyArray<string & Brand<"dpl">>) => Effect<ReadonlyMap<string & Brand<"dpl">, AppRequirements>, StorageError, never>
 @executor-js/sdk  AppName  const
 @executor-js/sdk  AppName  value: String
 @executor-js/sdk  AppNameTaken  const, type

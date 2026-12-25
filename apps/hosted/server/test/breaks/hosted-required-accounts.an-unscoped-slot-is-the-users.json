@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a slot's missing scope were sent as null, every app deployed before scopes existed would fail to list its accounts or be searched."
+}

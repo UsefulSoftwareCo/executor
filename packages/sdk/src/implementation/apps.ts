@@ -2,7 +2,7 @@ import type { AppBeforeWrite, ResourceLifecycle } from "../contracts/executor.ts
 import { AppWorkflowsActive, type AppListHost, type PlainApp } from "../contracts/apps.ts";
 import { AppWebhooksActive } from "../contracts/apps.ts";
 import { appSlug } from "../contracts/app-slug.ts";
-import { Clock, Effect, Option, Schema, Struct } from "effect";
+import { Clock, Effect, Schema, Struct } from "effect";
 import type { HostCrypto } from "./host-crypto.ts";
 import {
   App,
@@ -177,8 +177,6 @@ const webhookSourcesPending = (db: Query, app: AppId) =>
     );
   });
 
-const ListedRequirements = Schema.Struct({ id: VersionId, requirements: AppRequirements });
-
 export const makeAppList = (db: Query): AppListHost => ({
   list: (input) =>
     query(() =>
@@ -199,22 +197,6 @@ export const makeAppList = (db: Query): AppListHost => ({
       ),
       Effect.withSpan("sdk.apps.listed"),
     ),
-  requirements: (versions) =>
-    Effect.gen(function* () {
-      const found = new Map<VersionId, AppRequirements>();
-      if (versions.length === 0) return found;
-      const rows = yield* query(() =>
-        db.findMany("deployments", {
-          select: ["id", "requirements"],
-          where: (b) => b("id", "in", versions),
-        }),
-      );
-      for (const row of rows) {
-        const read = yield* Effect.option(Schema.decodeUnknownEffect(ListedRequirements)(row));
-        if (Option.isSome(read)) found.set(read.value.id, read.value.requirements);
-      }
-      return found;
-    }).pipe(Effect.withSpan("sdk.apps.requirements")),
 });
 
 export const makeApps = (

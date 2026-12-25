@@ -334,6 +334,20 @@ export const invariants = {
       "Workers Logs are a setting Cloudflare applies to a deployed Worker, and lab runs Cloud without Cloudflare's logging. No request can see it.",
     imports: ["../testing/production-workers.ts"],
   },
+  "cloud-session-callers-run-beside-the-database": {
+    file: "apps/hosted/cloud/test/session-location.test.ts",
+    rule: "In the production stack every Worker bound to another Worker's MCP session objects, Api and ApiApps among them, is placed in the database's region.",
+    whyNoSurface:
+      "Cloudflare creates a session object near the Worker that first asks for it. Placement is a setting of a deployed Worker, and lab runs Cloud on one machine.",
+    imports: ["../testing/production-workers.ts"],
+  },
+  "cloud-session-objects-take-no-location-hint": {
+    file: "apps/hosted/cloud/test/session-location.test.ts",
+    rule: "The MCP gateway asks Cloudflare for a session object, in Api's own sessions and in the twin's, without a location hint, even when its Worker has one for app data.",
+    whyNoSurface:
+      "A hint changes only where Cloudflare creates the object, and lab's workerd ignores it. The test runs the gateway and reads what it asks its session namespaces for.",
+    imports: ["../testing/session-gateway.ts"],
+  },
   "telemetry-isolate-metrics-need-a-target": {
     file: "packages/telemetry/test/metrics-export.test.ts",
     rule: "A Cloud isolate sends the metrics it updates to its metrics target. With no metrics target it sends them nowhere, and its spans and logs still leave.",
@@ -956,6 +970,40 @@ export const invariants = {
     whyNoSurface:
       "Linking refuses these accounts, and removing a member or an account removes its links. The test writes the links a race could leave behind.",
     imports: ["../testing/background-account-links.ts"],
+  },
+  "required-accounts-as-the-full-read": {
+    file: "apps/hosted/server/test/required-accounts.test.ts",
+    rule: "For any set of versions, the scope, provider and cardinality read for each account slot are what reading each version's whole requirements gives. A version that is gone, or has a slot whose scope, provider or cardinality cannot be read, has no answer.",
+    whyNoSurface:
+      "The MCP server reads the three fields on their own so the shared database sends less, and its answers are the same either way. The test stores versions no build writes, such as one with a slot missing its provider.",
+    imports: ["../testing/required-accounts.ts"],
+  },
+  "required-accounts-unscoped-is-user": {
+    file: "apps/hosted/server/test/required-accounts.test.ts",
+    rule: "A slot stored without a scope is read as a user requirement, as it is wherever a version's whole requirements are read.",
+    whyNoSurface:
+      "Only versions deployed before scopes existed store such a slot, and no surface deploys one now. The test stores one.",
+    imports: ["../testing/required-accounts.ts"],
+  },
+  "required-accounts-malformed-fails-alone": {
+    file: "apps/hosted/server/test/required-accounts.test.ts",
+    rule: "When what a version stores for its accounts is not a set of slots, reading the accounts of many versions gives that version no answer and every other version its own.",
+    whyNoSurface: "No surface stores malformed requirements. The test writes them.",
+    imports: ["../testing/required-accounts.ts"],
+  },
+  "required-accounts-refused-text-fails-alone": {
+    file: "apps/hosted/server/test/required-accounts.test.ts",
+    rule: "When a version's requirements hold text Postgres stores as JSON but cannot take apart, a NUL or half of a surrogate pair, reading the accounts of many versions gives that version no answer and every other version its own.",
+    whyNoSurface:
+      "An app would have to declare an icon or provider name with a character no editor types. One such app must not stop its organization's other apps from being searched.",
+    imports: ["../testing/required-accounts.ts"],
+  },
+  "required-accounts-fetch-only-needed": {
+    file: "apps/hosted/server/test/required-accounts.test.ts",
+    rule: "Reading the accounts versions require fetches none of their icons or provider definitions.",
+    whyNoSurface:
+      "The answers are the same either way; the difference is gigabytes a day leaving the database every organization shares. The test reads the rows the database sends.",
+    imports: ["../testing/required-accounts.ts"],
   },
   "local-background-links-carry-the-stored-provider": {
     file: "apps/local/server/test/background-account-links.test.ts",
