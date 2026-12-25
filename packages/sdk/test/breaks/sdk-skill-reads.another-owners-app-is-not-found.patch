@@ -1,11 +1,11 @@
 --- a/packages/sdk/src/implementation/tools.ts
 +++ b/packages/sdk/src/implementation/tools.ts
-@@ -223,7 +223,7 @@
+@@ -224,7 +224,7 @@
  ) =>
    Effect.gen(function* () {
      const ids = input.accounts === undefined ? [] : namedAccounts(input.accounts);
--    const reads = yield* readBeside(db, readApp(db, input.app, input.owner), ids);
-+    const reads = yield* readBeside(db, readApp(db, input.app), ids);
+-    const reads = ahead ?? (yield* readBeside(db, readApp(db, input.app, input.owner), ids));
++    const reads = ahead ?? (yield* readBeside(db, readApp(db, input.app), ids));
      const found = yield* versionOf(db, input, yield* Effect.fromResult(reads.app));
      return { ...found, read: reads.accounts };
    });

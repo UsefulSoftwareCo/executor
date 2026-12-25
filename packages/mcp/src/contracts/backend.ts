@@ -43,6 +43,10 @@ export interface AppOnly {
 export interface SkillsUnavailable {
   readonly unavailable?: { readonly reason: string } | undefined;
 }
+
+export interface SkillBundleOptions extends CatalogReadOptions {
+  readonly listedTogether?: ReadonlyArray<AppId>;
+}
 import type { ElicitationRequestId } from "./interactions.ts";
 
 export type McpEventKey = Omit<EventSubscriptionKey, "principal">;
@@ -142,7 +146,7 @@ export interface McpBackend<E extends Error> {
   ) => Effect.Effect<AppSkillCatalog & SkillsUnavailable, E>;
   readonly bundleSkills: (
     input: Parameters<Executor["skills"]["bundle"]>[0],
-    options?: CatalogReadOptions,
+    options?: SkillBundleOptions,
   ) => Effect.Effect<AppSkillBundle, E>;
   readonly readSkill: (
     input: Parameters<Executor["skills"]["read"]>[0],
@@ -155,7 +159,9 @@ export interface McpBackend<E extends Error> {
       readonly toolsOnly?: boolean;
     },
   ) => Effect.Effect<ReadonlyArray<Pick<App, "id" | "name" | "slug" | "activeVersion">>, E>;
-  readonly listAccounts: (input: McpTargetInput) => Effect.Effect<McpAppAccounts, E>;
+  readonly listAccounts: (
+    input: McpTargetInput & { readonly accessCheckedNext?: boolean | undefined },
+  ) => Effect.Effect<McpAppAccounts, E>;
   readonly listTools: (
     input: Parameters<Executor["tools"]["list"]>[0],
     options?: ToolListOptions,

@@ -5601,6 +5601,14 @@
 @executor-js/sdk  PrefetchHost.searchable{1}.targets{1}.accounts: AppAccounts
 @executor-js/sdk  PrefetchHost.searchable{1}.targets{1}.app: string & Brand<"app">
 @executor-js/sdk  PrefetchHost.searchable{1}.targets{1}.version: string & Brand<"dpl">
+@executor-js/sdk  PrefetchHost.skills: (input: {1}) => Effect<SkillsPrefetched, StorageError, never>
+@executor-js/sdk  PrefetchHost.skills{1}.allowed: (apps: ReadonlyArray<string & Brand<"app">>, running: ReadonlyArray<string & Brand<"app">>) => Effect<ReadonlySet<string & Brand<"app">>, StorageError, never>
+@executor-js/sdk  PrefetchHost.skills{1}.owner: string & Brand<"OwnerId">
+@executor-js/sdk  PrefetchHost.skills{1}.targets: ReadonlyArray<{1}>
+@executor-js/sdk  PrefetchHost.skills{1}.targets{1}.accounts: AppAccounts
+@executor-js/sdk  PrefetchHost.skills{1}.targets{1}.app: string & Brand<"app">
+@executor-js/sdk  PrefetchHost.skills{1}.targets{1}.version: string & Brand<"dpl">
+@executor-js/sdk  PrefetchHost.skills{1}.triesMillis: ReadonlyArray<number>
 @executor-js/sdk  PrefetchedInvocation  interface
 @executor-js/sdk  PrefetchedInvocation.app: Failure<PlainApp, AppNotFound | StorageError> | Success<PlainApp, AppNotFound | StorageError> | undefined
 @executor-js/sdk  PrefetchedInvocation.failed: boolean
@@ -7232,6 +7240,12 @@
 @executor-js/sdk  SkillSelection  value: object
 @executor-js/sdk  SkillSelection.accounts  declared in packages/sdk/src/contracts/skills.ts
 @executor-js/sdk  SkillSelection.accounts  value: optional<typeof AppAccounts>
+@executor-js/sdk  SkillsPrefetch  const
+@executor-js/sdk  SkillsPrefetch  value: Reference<SkillsPrefetched | undefined>
+@executor-js/sdk  SkillsPrefetched  interface
+@executor-js/sdk  SkillsPrefetched.owner: string & Brand<"OwnerId">
+@executor-js/sdk  SkillsPrefetched.refused: ReadonlySet<string & Brand<"app">>
+@executor-js/sdk  SkillsPrefetched.value: unknown
 @executor-js/sdk  SourceBinaryFile  const, type
 @executor-js/sdk  SourceBinaryFile  type: (typeof SourceBinaryFile)["Type"]
 @executor-js/sdk  SourceBinaryFile  value: Struct<{1}>

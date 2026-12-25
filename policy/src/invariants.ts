@@ -3443,6 +3443,146 @@ export const invariants = {
       "A surface shows one way of reading. The test sends every list through the hosted MCP handler both ways and compares the answers.",
     imports: ["../testing/mcp-app-list.ts"],
   },
+  "mcp-skill-listing-reads-together": {
+    file: "apps/hosted/server/test/mcp-skill-listing.test.ts",
+    rule: "An MCP skills/list reads which apps the caller has, their versions, access and accounts once, each in one statement however many apps there are. After skills load, the apps whose loads finish together are checked again in shared statements, so fifty apps whose skills are kept cost fewer than one statement for every two apps. An app whose own code runs costs one more, made just before it runs. The connection is checked once a second. It is also checked, with whether the credentials were replaced, for the apps whose code is about to run, in statements they share.",
+    whyNoSurface:
+      "A caller gets the same skills either way. Statements show only as time spent waiting and as load on the database every organization shares. The test sends skills/list through the hosted MCP handler, with one SDK per request as on Cloud, and counts them.",
+    imports: ["../testing/mcp-skill-listing.ts"],
+  },
+  "mcp-skill-listing-as-read-alone": {
+    file: "apps/hosted/server/test/mcp-skill-listing.test.ts",
+    rule: "For any mix of roles, groups, audiences, linked accounts, account requirements and grants, an MCP skills/list gives each app the skills that reading that app's skills alone gives, run with the same accounts, and leaves out an app that reading alone refuses, for the same reason.",
+    whyNoSurface:
+      "A surface shows one way of reading. The test keeps the one-app read as the reference and compares both on the real storage and access tables.",
+    imports: ["../testing/mcp-skill-listing.ts"],
+  },
+  "mcp-skill-listing-checks-after-each-load": {
+    file: "apps/hosted/server/test/mcp-skill-listing.test.ts",
+    rule: "An MCP skills/list checks the caller's access to an app again after that app's skills load and before it returns them, whether they came from the app's own code, a kept copy or the app's package. When access was lost meanwhile the app is left out, and the other apps, checked in the same statements, are listed.",
+    whyNoSurface:
+      "Access has to change between two reads of one request while one app's load is held open, which no surface can arrange. The test holds the load and withdraws access.",
+    imports: ["../testing/mcp-skill-listing.ts"],
+  },
+  "mcp-skill-listing-current-accounts": {
+    file: "apps/hosted/server/test/mcp-skill-listing.test.ts",
+    rule: "When a personal or app-wide account linked to an app is replaced while an MCP skills/list loads that app's skills, the skills loaded with the old account are dropped, and the list answers with those loaded with the account linked now.",
+    whyNoSurface:
+      "The account has to change while one app's load is held open, which no surface can arrange. The test holds the load and replaces the link.",
+    imports: ["../testing/mcp-skill-listing.ts"],
+  },
+  "mcp-skill-listing-as-read-now": {
+    file: "apps/hosted/server/test/mcp-skill-listing.test.ts",
+    rule: "Whatever happens to access, groups and linked accounts while overlapping MCP skills/list requests run, every app a list shows was usable, with the account it was loaded with, at some moment between the end of its load and the answer. An app that stayed usable is never missing, also when its account changed. An app's code never starts with an account that was replaced before its checks.",
+    whyNoSurface:
+      "The changes have to fall at chosen moments between a list's statements, which no surface can arrange. The test replays generated changes on a clock it controls, against the real storage and access tables.",
+    imports: ["../testing/mcp-skill-listing.ts", "../testing/skill-listing-histories.ts"],
+  },
+  "mcp-skill-listing-lost-read": {
+    file: "apps/hosted/server/test/mcp-skill-listing.test.ts",
+    rule: "An MCP skills/list reads its apps, their versions, access and accounts once for all of them. A statement that fails or takes a second is tried once more, for half a second. When that is lost too, the list reads each app alone, with that app's own checks, and still lists every app within its five seconds. An app withdrawn or relinked before its turn is refused or loaded with its new account.",
+    whyNoSurface:
+      "It takes one failed or hanging database statement and a change at a chosen moment of the same request, which no surface can arrange.",
+    imports: ["../testing/mcp-skill-listing.ts", "../testing/skill-listing-histories.ts"],
+  },
+  "mcp-skill-listing-lost-once": {
+    file: "apps/hosted/server/test/mcp-skill-listing.test.ts",
+    rule: "A statement that an MCP skills/list makes once for all of its apps, and that fails or hangs once, is made once more. The list then goes on reading its apps together, so it costs at most four statements more than when nothing is lost.",
+    whyNoSurface:
+      "The skills shown are the same either way. The difference is the number of statements, which the test counts.",
+    imports: ["../testing/mcp-skill-listing.ts", "../testing/skill-listing-histories.ts"],
+  },
+  "mcp-skill-listing-slow-database": {
+    file: "apps/hosted/server/test/mcp-skill-listing.test.ts",
+    rule: "When every statement takes equally long, 0.4, 0.6 or 0.8 seconds, an MCP skills/list of one, three or eleven apps lists at least as many of them as a list that reads each app by itself, both when the skills are kept and when every app's code has to run.",
+    whyNoSurface:
+      "It takes a database that is slow for every statement of a list, which no surface can arrange. The test runs the hosted MCP handler on a clock it controls, with four connections.",
+    imports: ["../testing/mcp-skill-listing.ts", "../testing/skill-listing-histories.ts"],
+  },
+  "mcp-skill-listing-current-credentials": {
+    file: "apps/hosted/server/test/mcp-skill-listing.test.ts",
+    rule: "When an account keeps its id but gets new credentials while an MCP skills/list runs, an app that is checked after that, just before its code runs, uses the new ones and is listed, also when it has a second account that did not change. While checks are shared, code starts at most a second after its check.",
+    whyNoSurface:
+      "The credentials have to be replaced while the first eight apps of a list are held loading, which no surface can arrange. The test records which credentials each app's code started with.",
+    imports: ["../testing/mcp-skill-listing.ts", "../testing/skill-listing-histories.ts"],
+  },
+  "mcp-skill-listing-lost-check": {
+    file: "apps/hosted/server/test/mcp-skill-listing.test.ts",
+    rule: "A statement that checks several loaded apps of an MCP skills/list together may fail or hang, once or every time. The apps are then checked alone, so no app is left out for it, and an app that was refused meanwhile is still not shown. A lost statement that only one app needs leaves out that app.",
+    whyNoSurface:
+      "It takes one failed or hanging database statement at a chosen position of a request, which no surface can arrange.",
+    imports: ["../testing/mcp-skill-listing.ts", "../testing/skill-listing-histories.ts"],
+  },
+  "mcp-skill-listing-lost-connection": {
+    file: "apps/hosted/server/test/mcp-skill-listing.test.ts",
+    rule: "An MCP skills/list checks its connection again just before any app's code runs, so once the connection is revoked or limited no more app code starts for it, before or after the list has answered. Skills that need no app code are added on a check at most a second old.",
+    whyNoSurface:
+      "The connection has to change at a chosen moment while a list runs, and code that starts after the answer shows nowhere. The test records when each app's code starts.",
+    imports: ["../testing/mcp-skill-listing.ts", "../testing/skill-listing-histories.ts"],
+  },
+  "mcp-skill-listing-connection-check-age": {
+    file: "apps/hosted/server/test/mcp-skill-listing.test.ts",
+    rule: "The connection check that lets an MCP skills/list add skills that need no app code is a second old one second after it was asked, however long its answer took.",
+    whyNoSurface:
+      "The connection has to be revoked just after a slow check of it began, which no surface can arrange.",
+    imports: ["../testing/mcp-skill-listing.ts", "../testing/skill-listing-histories.ts"],
+  },
+  "mcp-skill-listing-shares-without-access": {
+    file: "apps/hosted/server/test/mcp-skill-listing.test.ts",
+    rule: "Overlapping MCP skills/list requests of one connection share an app's running load also while the read of the caller's access and accounts fails or hangs, so a struggling database is not asked for every app once per list.",
+    whyNoSurface:
+      "It takes a database that keeps failing one statement while several lists overlap. The test counts how often each app's skills load.",
+    imports: ["../testing/mcp-skill-listing.ts", "../testing/skill-listing-histories.ts"],
+  },
+  "mcp-skill-listing-refuses-one": {
+    file: "apps/hosted/server/test/mcp-skill-listing.test.ts",
+    rule: "When a check refuses one app of an MCP skills/list, only that app is read again. The apps checked in the same statement are listed without another read. When the connection changed but still allows the apps, those that had already loaded are not loaded again.",
+    whyNoSurface:
+      "The skills shown are the same either way. The difference is the number of statements and loads, which the test counts.",
+    imports: ["../testing/mcp-skill-listing.ts", "../testing/skill-listing-histories.ts"],
+  },
+  "mcp-skill-listing-shares-one-selection": {
+    file: "apps/hosted/server/test/mcp-skill-listing.test.ts",
+    rule: "MCP skills/list requests from one connection share an app's running load only while the connection's permissions are the same for both. When a linked account is replaced during that load, the load is made again for all of them, so a request that starts after either changed never answers with the older skills.",
+    whyNoSurface:
+      "Two requests have to overlap while one app's load is held open and an account or the connection's permissions change between them, which no surface can arrange.",
+    imports: ["../testing/mcp-skill-listing.ts"],
+  },
+  "mcp-skill-listing-slow-apps": {
+    file: "apps/hosted/server/test/mcp-skill-listing.test.ts",
+    rule: "Each MCP skills/list waits at most five seconds for its apps' skills, counted from when it has read which apps there are, however many other lists wait for the same slow app. An app slower than that is left out of that answer alone, every other app is listed, and the listing's trace says how many apps it asked for and how many were still loading when it answered.",
+    whyNoSurface:
+      "Lists have to overlap at chosen moments around the five-second limit, and the count is only in telemetry. The test runs the hosted MCP handler on a clock it controls, with a round trip for every statement and four connections.",
+    imports: ["../testing/mcp-skill-listing.ts"],
+  },
+  "mcp-skill-listing-burst": {
+    file: "apps/hosted/server/test/mcp-skill-listing.test.ts",
+    rule: "Twenty MCP skills/list requests within a second for an organization with 56 apps, over four database connections with 50 ms round trips, each list every app, both when the skills are kept and when each app's code has to run.",
+    whyNoSurface:
+      "Whether a list is cut depends on how long its statements queue, which a surface on a fast local database never shows. The test runs the hosted MCP handler on a clock it controls.",
+    imports: ["../testing/mcp-skill-listing.ts"],
+  },
+  "skill-prefetch-missing-check-refuses": {
+    file: "packages/sdk/test/skill-prefetch.test.ts",
+    rule: "After an app's skills load, they are served only when the shared check has an answer for that app and the answer allows it. An app the check has no answer for is refused.",
+    whyNoSurface:
+      "Today the shared check answers for every app it is asked about, so no surface can make an answer go missing. The test leaves some out.",
+    imports: ["../testing/skill-prefetch-checks.ts"],
+  },
+  "gathered-checks-own-fresh-answers": {
+    file: "packages/sdk/test/gathered.test.ts",
+    rule: "Checks that share a statement run one round at a time. Each gets the answer for its own item, from a round that began after it asked. When the check running a round is cancelled, the others in the round run it again instead of waiting for ever.",
+    whyNoSurface:
+      "It takes a cancelled check at a chosen moment among overlapping ones, which no surface can arrange.",
+    imports: ["../testing/gathered-checks.ts"],
+  },
+  "gathered-checks-survive-lost-rounds": {
+    file: "packages/sdk/test/gathered.test.ts",
+    rule: "A statement that several checks share is tried once more when it fails or takes too long. When the second try is lost too, each check asks alone, and so does every later one. A check waits for at most the tries of the round before its own and of its own, also when the database takes a second to stop a statement that was given up.",
+    whyNoSurface:
+      "It takes a failed or hanging statement at a chosen moment among overlapping checks, which no surface can arrange.",
+    imports: ["../testing/gathered-checks.ts"],
+  },
   "workflow-run-page-access-as-one-by-one": {
     file: "apps/hosted/server/test/workflow-run-access.test.ts",
     rule: "For any person, app audience and page of workflow runs, the runs a page shows are exactly those that reading each run, its app and its version one at a time and applying the same access checks would show, in the same order, and it fails with the same error when that would (when runs on the page fail in different ways, with one of those errors), including after a member has left or an account or the app is gone.",

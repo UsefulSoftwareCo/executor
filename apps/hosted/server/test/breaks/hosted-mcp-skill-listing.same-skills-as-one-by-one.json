@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the list resolves only the caller's own accounts, an app that uses an account linked for everyone is run without it or left out, while reading it alone works."
+}

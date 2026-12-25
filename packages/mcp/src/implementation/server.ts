@@ -528,7 +528,9 @@ const serveMcp = (options: McpOptions) =>
           toolkit,
           surfaceSource(options.backend, dispatch),
           McpServer.events(eventsHandler(options.backend)),
-          McpServer.skillCatalog(skillCatalog(options.backend, options.caller)),
+          McpServer.skillCatalog(
+            skillCatalog(options.backend, options.caller, options.permissions),
+          ),
           nativeLayer,
         ).pipe(
           Layer.provide(

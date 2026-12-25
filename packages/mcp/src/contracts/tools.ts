@@ -50,6 +50,7 @@ export interface McpOptions {
   readonly beforeExecute?: Effect.Effect<void, ExecutionRejected>;
   readonly browser?: BrowserDelivery;
   readonly caller: Effect.Effect<string>;
+  readonly permissions?: Effect.Effect<string>;
   readonly mode: Effect.Effect<ElicitationMode>;
   readonly toolMode?: Effect.Effect<ToolMode>;
   readonly instructions: string;

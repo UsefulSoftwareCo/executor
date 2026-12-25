@@ -54,11 +54,13 @@ export const skillAccounts = <E extends Error>(
   backend: McpBackend<E>,
   app: ListedApp,
   version: ListedApp["activeVersion"],
+  accessCheckedNext?: boolean,
 ) =>
   backend
     .listAccounts({
       app: app.id,
       ...(version === null || version === app.activeVersion ? {} : { version }),
+      accessCheckedNext,
     })
     .pipe(
       Effect.flatMap((linked) =>

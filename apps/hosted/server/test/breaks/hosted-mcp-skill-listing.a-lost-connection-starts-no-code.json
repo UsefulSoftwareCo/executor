@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If only the check of the last second counts, a list goes on starting apps' code after the connection was revoked."
+}

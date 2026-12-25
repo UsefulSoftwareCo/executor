@@ -17,6 +17,7 @@ import { readVersionSource } from "./version-source.ts";
 import type { Handoff } from "./handoff.ts";
 import { copyJson } from "./json-copy.ts";
 import { joinWork } from "./shared-work.ts";
+import { skillsReadAhead } from "./skill-prefetch.ts";
 import { prepareAppSkills } from "./skill-source.ts";
 
 const Catalog = Schema.Struct({
@@ -71,7 +72,8 @@ export const makeSkills = (
 ) => {
   const snapshot = (input: typeof AppSkillInputs.list.Type, read: CatalogReadOptions = {}) =>
     Effect.gen(function* () {
-      const found = yield* ownedVersion(db, input);
+      const ahead = yield* skillsReadAhead(input);
+      const found = yield* ownedVersion(db, input, ahead?.reads);
       const { app, version: retained } = found;
       const version = retained.id;
       const decode = (value: unknown) =>
@@ -138,6 +140,7 @@ export const makeSkills = (
                   ...(read.refreshStale === undefined ? {} : { refreshStale: read.refreshStale }),
                   shareDecoded: true,
                   shareLoads: true,
+                  ...(ahead === undefined ? {} : { beforeRun: ahead.check() }),
                   retain: (value) => Schema.is(Reusable)(value),
                   revalidate: (value) => known === undefined && Schema.is(Published)(value),
                   current: (value) =>
@@ -149,6 +152,7 @@ export const makeSkills = (
                         ),
                 },
               );
+              yield* ahead?.check(state) ?? Effect.void;
               return yield* prepare(catalog);
             })
           : yield* readVersionSource(blobs, retained.id).pipe(
@@ -157,6 +161,7 @@ export const makeSkills = (
               Effect.flatMap((skills) =>
                 Effect.map(catalogRevision(crypto, skills), (revision) => ({ skills, revision })),
               ),
+              Effect.tap(() => ahead?.check({ app, selections: [] }) ?? Effect.void),
             );
       const { skills, revision } = live;
       if (input.revision !== undefined && input.revision !== revision)

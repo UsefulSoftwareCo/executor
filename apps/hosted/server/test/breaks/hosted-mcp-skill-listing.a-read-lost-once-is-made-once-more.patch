@@ -1,0 +1,11 @@
+--- a/apps/hosted/server/src/implementation/mcp.ts
++++ b/apps/hosted/server/src/implementation/mcp.ts
+@@ -283,7 +283,7 @@
+       accessOf(Effect.map(discoveryApps, (listed) => listed.filter((app) => apps.has(app.id)))),
+     );
+   const listedSkills = skillListings({
+-    targetsAsListed: (apps) => Effect.catch(targetsFor(apps), () => targetsNow(apps)),
++    targetsAsListed: targetsFor,
+     targetsNow,
+     prefetch: (input) =>
+       Effect.flatMap(sdk, (executor) =>

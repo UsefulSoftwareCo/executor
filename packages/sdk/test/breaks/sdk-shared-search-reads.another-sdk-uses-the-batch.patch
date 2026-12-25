@@ -1,17 +1,11 @@
-diff --git a/packages/sdk/src/implementation/tools.ts b/packages/sdk/src/implementation/tools.ts
-index c130ed610d..f1eb7fcf81 100644
 --- a/packages/sdk/src/implementation/tools.ts
 +++ b/packages/sdk/src/implementation/tools.ts
-@@ -228,41 +228,6 @@ export const ownedVersion = (
+@@ -260,37 +260,6 @@
      return { ...found, read: reads.accounts };
    });
  
 -interface SearchableEntry {
--  readonly target: {
--    readonly app: AppId;
--    readonly version: VersionId;
--    readonly accounts: AppAccounts;
--  };
+-  readonly target: PrefetchTarget;
 -  readonly actor: string | undefined;
 -  readonly state: InvocationSnapshot;
 -  readonly ahead: SearchableAhead;
@@ -44,16 +38,12 @@ index c130ed610d..f1eb7fcf81 100644
  export const invocationOf = (
    db: Query,
    {
-@@ -1168,6 +1133,38 @@ export const makeTools = (
+@@ -1196,6 +1165,34 @@
      });
      return { leaves, take };
    };
 +  interface SearchableEntry {
-+    readonly target: {
-+      readonly app: AppId;
-+      readonly version: VersionId;
-+      readonly accounts: AppAccounts;
-+    };
++    readonly target: PrefetchTarget;
 +    readonly actor: string | undefined;
 +    readonly state: InvocationSnapshot;
 +    readonly ahead: SearchableAhead;

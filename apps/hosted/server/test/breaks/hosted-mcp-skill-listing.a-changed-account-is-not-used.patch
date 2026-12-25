@@ -1,0 +1,11 @@
+--- a/apps/hosted/server/src/implementation/skill-listings.ts
++++ b/apps/hosted/server/src/implementation/skill-listings.ts
+@@ -49,7 +49,7 @@
+           const now = yield* from.targetsNow(new Set(linked.map(({ app }) => app)));
+           for (const { app, accounts } of linked) {
+             const live = now.find((target) => target.app === app);
+-            if (live === undefined || !sameAccounts(live.accounts, accounts)) still.delete(app);
++            if (live === undefined) still.delete(app);
+           }
+           return still;
+         });

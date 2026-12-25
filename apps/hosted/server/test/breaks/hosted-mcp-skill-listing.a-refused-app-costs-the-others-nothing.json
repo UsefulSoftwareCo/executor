@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If one refused app fails the whole shared check, every app checked with it is read again on its own."
+}

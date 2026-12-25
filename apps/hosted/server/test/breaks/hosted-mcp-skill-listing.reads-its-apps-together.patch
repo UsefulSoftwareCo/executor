@@ -1,0 +1,11 @@
+--- a/packages/mcp/src/implementation/skill-catalog.ts
++++ b/packages/mcp/src/implementation/skill-catalog.ts
+@@ -108,7 +108,7 @@
+       };
+       const load = turns
+         .withPermits(1)(
+-          bundle(app, { refreshStale: false, listedTogether }).pipe(
++          bundle(app, { refreshStale: false }).pipe(
+             Effect.flatMap(({ skills }) =>
+               Effect.forEach(skills, (skill) => McpServer.checkSkill(toOptions(app, skill))),
+             ),

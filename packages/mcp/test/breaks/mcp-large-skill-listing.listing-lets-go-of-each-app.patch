@@ -1,8 +1,8 @@
 --- a/packages/mcp/src/implementation/skill-catalog.ts
 +++ b/packages/mcp/src/implementation/skill-catalog.ts
-@@ -96,9 +96,8 @@
+@@ -110,9 +110,8 @@
          .withPermits(1)(
-           bundle(app, { refreshStale: false }).pipe(
+           bundle(app, { refreshStale: false, listedTogether }).pipe(
              Effect.flatMap(({ skills }) =>
 -              Effect.forEach(skills, (skill) => McpServer.checkSkill(toOptions(app, skill))),
 +              Effect.succeed(skills.map((skill) => toOptions(app, skill)) as never),
