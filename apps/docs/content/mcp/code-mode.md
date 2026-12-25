@@ -68,6 +68,24 @@ Multiple entries run concurrently. A completed response puts the outcome (or an 
 
 `execute` runs a JavaScript snippet inside Executor's interpreter where authorized app tools are async functions at the exact paths returned by `search` (for example, `tools.executor.appManagement.list` or `tools["app-with-hyphens"].router.tool`).
 
+### Run a script saved in a skill
+
+A skill can keep programs you run often in its `scripts/` folder. Over MCP, pass `script` instead of `code`, with the `revision` the `skills` tool returned, and an optional JSON `input`:
+
+```json
+{
+  "script": {
+    "app": "reports",
+    "skill": "weekly",
+    "file": "scripts/open-issues.js",
+    "revision": "<revision from skills>"
+  },
+  "input": { "days": 7 }
+}
+```
+
+The script reads the value as `input`, which is `{}` when you pass none. It runs like any other program: with the caller's own access, the same limits and the same approvals. If the app's skills changed since that revision, the call is refused and nothing runs. See [Skills](/docs/skills) for adding files to a skill.
+
 ### How accounts are chosen
 
 Every call inside `call` or `execute` uses the accounts linked to the app:

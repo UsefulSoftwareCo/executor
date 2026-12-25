@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/skill-scripts.ts b/packages/mcp/src/implementation/skill-scripts.ts
+--- a/packages/mcp/src/implementation/skill-scripts.ts
++++ b/packages/mcp/src/implementation/skill-scripts.ts
+@@ -15,7 +15,7 @@
+ const readScript = <E extends Error>(backend: McpBackend<E>, script: SkillScript) =>
+   Effect.gen(function* () {
+     const { app, skill, file, revision } = script;
+-    const read = yield* skills({ app, name: skill, file, revision }, backend).pipe(
++    const read = yield* skills({ app, name: skill, file }, backend).pipe(
+       Effect.mapError(({ message }) => new ExecutionRejected({ message })),
+     );
+     if (!("content" in read)) return yield* Effect.die("A named skill file read as a listing");

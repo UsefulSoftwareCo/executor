@@ -36,7 +36,8 @@ import {
 } from "../contracts/execute.ts";
 import { makeExecutions } from "./executions.ts";
 import { executeNative } from "./native-elicitation.ts";
-import { callTools, describeCatalog, executeProgram, searchCatalog } from "./execute.ts";
+import { callTools, describeCatalog, searchCatalog } from "./execute.ts";
+import { requestedProgram } from "./skill-scripts.ts";
 import { decodeSkillsInput, skills } from "./skills.ts";
 import { skillCatalog } from "./skill-catalog.ts";
 import { eventsHandler } from "./events.ts";
@@ -418,10 +419,10 @@ const serveMcp = (options: McpOptions) =>
             ? McpServer.toolkit(NativeMcpToolkit, { describe: indexed }).pipe(
                 Layer.provide(
                   NativeMcpToolkit.toLayer({
-                    execute: ({ code }) =>
-                      caller.pipe(
-                        Effect.flatMap(({ id }) =>
-                          executeNative(executions, id, options.backend, executeProgram(code)),
+                    execute: (input) =>
+                      Effect.all([caller, requestedProgram(options.backend, input)]).pipe(
+                        Effect.flatMap(([{ id }, program]) =>
+                          executeNative(executions, id, options.backend, program),
                         ),
                         observeExecution("mcp.execute"),
                       ),
@@ -436,17 +437,11 @@ const serveMcp = (options: McpOptions) =>
               ? McpServer.toolkit(BrowserMcpToolkit, { describe: indexed }).pipe(
                   Layer.provide(
                     BrowserMcpToolkit.toLayer({
-                      execute: ({ code }) =>
-                        caller.pipe(
-                          Effect.flatMap(({ id, sessionId }) =>
+                      execute: (input) =>
+                        Effect.all([caller, requestedProgram(options.backend, input)]).pipe(
+                          Effect.flatMap(([{ id, sessionId }, program]) =>
                             executions
-                              .execute(
-                                id,
-                                options.backend,
-                                executeProgram(code),
-                                "result",
-                                approval,
-                              )
+                              .execute(id, options.backend, program, "result", approval)
                               .pipe(
                                 Effect.flatMap((result) => withLink(result, sessionId, delivery)),
                               ),
@@ -488,16 +483,10 @@ const serveMcp = (options: McpOptions) =>
               : McpServer.toolkit(McpToolkit, { describe: indexed }).pipe(
                   Layer.provide(
                     McpToolkit.toLayer({
-                      execute: ({ code }) =>
-                        caller.pipe(
-                          Effect.flatMap(({ id }) =>
-                            executions.execute(
-                              id,
-                              options.backend,
-                              executeProgram(code),
-                              "result",
-                              approval,
-                            ),
+                      execute: (input) =>
+                        Effect.all([caller, requestedProgram(options.backend, input)]).pipe(
+                          Effect.flatMap(([{ id }, program]) =>
+                            executions.execute(id, options.backend, program, "result", approval),
                           ),
                           observeExecution("mcp.execute"),
                         ),

@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "A script that never receives the caller's input does not do what it was asked."
+}

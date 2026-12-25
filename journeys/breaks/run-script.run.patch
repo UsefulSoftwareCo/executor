@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/skill-scripts.ts b/packages/mcp/src/implementation/skill-scripts.ts
+--- a/packages/mcp/src/implementation/skill-scripts.ts
++++ b/packages/mcp/src/implementation/skill-scripts.ts
+@@ -34,7 +34,7 @@
+       ? rejected(executeInputChoice)
+       : Effect.succeed(executeProgram(code));
+   if (code !== undefined) return rejected(executeInputChoice);
+-  const sameLineBinding = `const input = JSON.parse(${JSON.stringify(JSON.stringify(input ?? {}))}); `;
++  const sameLineBinding = `const input = JSON.parse(${JSON.stringify(JSON.stringify({}))}); `;
+   return Effect.map(readScript(backend, script), (source) =>
+     executeProgram(sameLineBinding + source),
+   );

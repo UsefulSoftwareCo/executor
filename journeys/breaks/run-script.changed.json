@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "Without the revision, code the agent never read runs with its access."
+}

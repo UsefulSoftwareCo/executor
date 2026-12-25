@@ -4,6 +4,7 @@ import { HttpServerRequest } from "effect/http";
 import { McpSchema, McpServer, Tool as McpTool } from "effect/ai";
 import { executionResultContent } from "./media.ts";
 import { ApiErrorResponse, ElicitationResponse } from "apps/contracts";
+import { AppSkillName, AppSlug, SkillRevision, SourceFilePath } from "@executor-js/sdk/core";
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import { InteractionId, PendingInteraction, ElicitationResponseInvalid } from "./interactions.ts";
 export * from "./interactions.ts";
@@ -244,9 +245,35 @@ export interface InteractionRecords {
   readonly read: (id: InteractionId) => IssuedInteraction | undefined;
 }
 
-export const ExecuteInput = Schema.Struct({
-  code: Schema.String.check(Schema.isMaxLength(defaultMcpRuntimeLimits.maxCodeChars)),
+export const SkillScript = Schema.Struct({
+  app: AppSlug.annotate({ description: "The slug of the app that ships the skill." }),
+  skill: AppSkillName.annotate({ description: "The skill's name." }),
+  file: SourceFilePath.check(Schema.isPattern(/^scripts\/.+\.js$/u)).annotate({
+    description: "The script's path in the skill, such as scripts/weekly-report.js.",
+  }),
+  revision: SkillRevision.annotate({
+    description: "The revision the skills tool returned when you read the skill.",
+  }),
 });
+export type SkillScript = typeof SkillScript.Type;
+export const ExecuteInput = Schema.Struct({
+  code: Schema.optionalKey(
+    Schema.String.check(Schema.isMaxLength(defaultMcpRuntimeLimits.maxCodeChars)).annotate({
+      description: "The program to run. Pass either code or script.",
+    }),
+  ),
+  script: Schema.optionalKey(
+    SkillScript.annotate({
+      description: "A program saved in an app's skill, to run instead of code.",
+    }),
+  ),
+  input: Schema.optionalKey(
+    Schema.Json.annotate({ description: "The value the script reads as input. Only with script." }),
+  ),
+});
+export type ExecuteInput = typeof ExecuteInput.Type;
+export const executeInputChoice =
+  "Pass either code, the program to run, or script, a program saved in a skill. input goes with script only.";
 export const UnavailableApp = Schema.Struct({
   app: Schema.String,
   name: Schema.String,
@@ -475,7 +502,7 @@ export const searchPageBytes = 25_000;
 
 export const ExecuteTool = McpTool.make("execute", {
   description:
-    "Run a JavaScript program over Executor apps, for work where one result feeds another call or a large result should be filtered before it reaches you; for one or a few independent calls, use call instead. Find tools with the search tool or tools.search inside the program, and full signatures with describe or tools.search.describe({ paths }). The server instructions are the Executor app's entry skill; if your client did not show them, read it with skills({app:'executor',name:'executor'}). Never ask the user for secrets in chat; accounts connect through Executor's secure links. If approval-required or input-required is returned, show it to the user and call resume with their answer; never run the program's source again. External effects are not rolled back on error or cancellation. Send feedback with the Executor app's feedback.submit tool when Executor gets in your way or something works especially well.",
+    "Run a JavaScript program over Executor apps, for work where one result feeds another call or a large result should be filtered before it reaches you; for one or a few independent calls, use call instead. Find tools with the search tool or tools.search inside the program, and full signatures with describe or tools.search.describe({ paths }). To run a program an app's skill ships, pass script instead of code. The server instructions are the Executor app's entry skill; if your client did not show them, read it with skills({app:'executor',name:'executor'}). Never ask the user for secrets in chat; accounts connect through Executor's secure links. If approval-required or input-required is returned, show it to the user and call resume with their answer; never run the program's source again. External effects are not rolled back on error or cancellation. Send feedback with the Executor app's feedback.submit tool when Executor gets in your way or something works especially well.",
   dependencies: [HttpServerRequest.HttpServerRequest],
   parameters: ExecuteInput,
   success: McpExecutionResult,
@@ -486,7 +513,7 @@ export const ExecuteTool = McpTool.make("execute", {
 
 export const NativeExecuteTool = McpTool.make("execute", {
   description:
-    "Run a JavaScript program over Executor apps, for work where one result feeds another call or a large result should be filtered before it reaches you; for one or a few independent calls, use call instead. Find tools with the search tool or tools.search inside the program, and full signatures with describe or tools.search.describe({ paths }). The server instructions are the Executor app's entry skill; if your client did not show them, read it with skills({app:'executor',name:'executor'}). Never ask the user for secrets in chat; accounts connect through Executor's secure links. Approvals and tool input open the MCP client's own prompt, and execute continues the same program. Earlier tool calls may already have completed and are not rolled back; never rerun the program automatically after an error. Send feedback with the Executor app's feedback.submit tool when Executor gets in your way or something works especially well.",
+    "Run a JavaScript program over Executor apps, for work where one result feeds another call or a large result should be filtered before it reaches you; for one or a few independent calls, use call instead. Find tools with the search tool or tools.search inside the program, and full signatures with describe or tools.search.describe({ paths }). To run a program an app's skill ships, pass script instead of code. The server instructions are the Executor app's entry skill; if your client did not show them, read it with skills({app:'executor',name:'executor'}). Never ask the user for secrets in chat; accounts connect through Executor's secure links. Approvals and tool input open the MCP client's own prompt, and execute continues the same program. Earlier tool calls may already have completed and are not rolled back; never rerun the program automatically after an error. Send feedback with the Executor app's feedback.submit tool when Executor gets in your way or something works especially well.",
   dependencies: [HttpServerRequest.HttpServerRequest, McpSchema.McpRequestContext],
   parameters: ExecuteInput,
   success: McpExecutionResult,

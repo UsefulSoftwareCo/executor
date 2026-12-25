@@ -1,0 +1,66 @@
+→ initialize
+← {"name":"Executor","version":"0.1.0"}
+
+→ tools/call skills
+  {
+    "app": "shortcuts",
+    "name": "tallying"
+  }
+← ok
+  {
+    "name": "tallying",
+    "description": "Add marks to the tally and confirm them.",
+    "revision": "<id:11>",
+    "app": {
+      "id": "<id:6>",
+      "name": "Shortcuts",
+      "slug": "shortcuts"
+    },
+    "version": "<id:8>",
+    "deployment": "<id:8>",
+    "file": "SKILL.md",
+    "content": "---\nname: tallying\ndescription: Add marks to the tally and confirm them.\n---\n\nRun scripts/tally.js with { marks }, the number of marks to add.\n",
+    "files": [
+      "scripts/tally.js",
+      "SKILL.md"
+    ]
+  }
+
+→ tools/call execute
+  {
+    "script": {
+      "app": "shortcuts",
+      "skill": "tallying",
+      "file": "scripts/tally.js",
+      "revision": "<id:11>"
+    },
+    "input": {
+      "marks": 1
+    }
+  }
+← error
+  [
+    "The app's skills changed since the requested revision. List the skills again and read the current revision."
+  ]
+
+→ tools/call execute
+  {
+    "code": "return (await tools.tally.count({})).total;"
+  }
+← ok
+  {
+    "status": "completed",
+    "execution": {
+      "ok": true,
+      "value": 0,
+      "toolCalls": [
+        {
+          "name": "tally.count",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        }
+      ]
+    },
+    "unavailableApps": []
+  }
+
