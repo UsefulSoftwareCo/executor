@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Leaving bytes out of every rewrite hides an entry's new size from the total, so a full cache refuses room it has and accepts growth past its limit."
+}

@@ -105,7 +105,8 @@ export interface AppVersion {
   readonly version: VersionId | null;
   readonly requirements: AppRequirements;
 }
-export const activeVersion = (app: App): AppVersion => ({
+export type SelectableApp = Pick<App, "id" | "activeVersion" | "requirements">;
+export const activeVersion = (app: SelectableApp): AppVersion => ({
   app: app.id,
   version: app.activeVersion,
   requirements: app.requirements,
@@ -154,7 +155,7 @@ export const stillLinked = (used: AppAccounts, current: AppAccounts) => {
     ids.every((id) => now.get(slot)?.includes(id)),
   );
 };
-export const callerAccounts = (app: App, links?: CallerLinks) =>
+export const callerAccounts = (app: SelectableApp, links?: CallerLinks) =>
   versionAccounts(activeVersion(app), links);
 
 export type WebhookSources = Pick<Executor["webhooks"], "link" | "unlink">;

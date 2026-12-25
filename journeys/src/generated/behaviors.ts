@@ -334,6 +334,7 @@ export const behaviorIds = [
   "publishing.signed-packages/invalid-domain",
   "publishing.signed-packages/new-format-icon",
   "publishing.signed-packages/no-package-registry",
+  "publishing.signed-packages/only-admins-publish-versions",
   "publishing.signed-packages/package-bound-to-app",
   "publishing.signed-packages/private-package",
   "publishing.signed-packages/publish-signed-version",

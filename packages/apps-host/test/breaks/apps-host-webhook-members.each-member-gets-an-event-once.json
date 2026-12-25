@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With delivery ids claimed once for the whole address, the first member's webhook takes an event for everyone, and the other members' handlers never run for it."
+}

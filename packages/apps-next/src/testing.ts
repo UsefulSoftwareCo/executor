@@ -51,6 +51,7 @@ import path from "node:path";
 import {
   type AccountCheckKind,
   type AccountProfile,
+  CALL_HEADER,
   type CallerIdentity,
   IDENTITY_HEADER,
 } from "./contract.ts";
@@ -251,6 +252,12 @@ export interface TestApp {
     options?: CallOptions & {
       readonly answers?: Readonly<Record<string, unknown>> | undefined;
       readonly requestState?: string | undefined;
+      /**
+       * The agent's client session the call comes from, as Executor's gateway names it for the
+       * app (`callerSession`). A part keeps a remote server's session only within one. Default:
+       * one session for each member.
+       */
+      readonly session?: string | undefined;
     },
   ) => Effect.Effect<ToolCall>;
   /** Move the clock forward and run everything that came due, until the app is quiet. */
@@ -745,6 +752,12 @@ export const make = (
                 "mcp-protocol-version": "2026-07-28",
                 "mcp-method": "tools/call",
                 "mcp-name": name,
+                [CALL_HEADER]: JSON.stringify({
+                  kind: "tool",
+                  via: "call",
+                  name,
+                  callerSession: callOptions?.session ?? `session-${callOptions?.as ?? "nobody"}`,
+                }),
               },
               body: mcpBody("tools/call", params),
             }),

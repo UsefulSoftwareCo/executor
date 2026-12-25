@@ -1,9 +1,7 @@
-import { storedApp, storedVersion } from "./stored-apps.ts";
-import { snapshot as invocation } from "./tools.ts";
+import { invocationOf, ownedVersion } from "./tools.ts";
 import { appProviderFailure } from "./provider-error.ts";
 import { AppSkills, ProviderError } from "apps/contracts";
 import { AppEvaluationFailed, evaluationFailure } from "../contracts/tools.ts";
-import { AppNotDeployed } from "../contracts/apps.ts";
 import { Effect, Schema } from "effect";
 import type { HostCrypto } from "./host-crypto.ts";
 import { Digest } from "effect/crypto";
@@ -73,10 +71,9 @@ export const makeSkills = (
 ) => {
   const snapshot = (input: typeof AppSkillInputs.list.Type, read: CatalogReadOptions = {}) =>
     Effect.gen(function* () {
-      const app = yield* storedApp(db, input);
-      const version = input.version ?? app.activeVersion;
-      if (version === null) return yield* new AppNotDeployed({ app: app.id });
-      const retained = yield* storedVersion(db, app, version);
+      const found = yield* ownedVersion(db, input);
+      const { app, version: retained } = found;
+      const version = retained.id;
       const decode = (value: unknown) =>
         Schema.decodeUnknownEffect(AppSkills)(value).pipe(
           Effect.map(sorted),
@@ -111,7 +108,7 @@ export const makeSkills = (
       const live =
         capabilities?.skills === true
           ? yield* Effect.gen(function* () {
-              const state = yield* invocation(db, { ...input, version });
+              const state = yield* invocationOf(db, found, input.accounts);
               const sources = capabilities.skillSources === true;
               const known = input.revision;
               const catalog = yield* declarations.read(

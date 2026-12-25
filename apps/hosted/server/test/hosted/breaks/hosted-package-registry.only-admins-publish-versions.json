@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Leaving signed versions out of the admin operations lets every member publish for the organization."
+}

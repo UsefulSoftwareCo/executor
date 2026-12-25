@@ -1,0 +1,15 @@
+diff --git a/apps/hosted/server/src/implementation/mcp.ts b/apps/hosted/server/src/implementation/mcp.ts
+index 32e76ec5aa..f63abe3886 100644
+--- a/apps/hosted/server/src/implementation/mcp.ts
++++ b/apps/hosted/server/src/implementation/mcp.ts
+@@ -132,9 +132,7 @@ export const hostedMcpBackend = Effect.gen(function* () {
+   const { share } = yield* CurrentCallerReads;
+   const sharedApps = (name: string, ids: typeof appIds) => {
+     const read = Effect.flatMap(sdk, (executor) =>
+-      executor[AppListHost]
+-        .list({ ids, owner: organization.owner })
+-        .pipe(Effect.flatMap(visibleApps)),
++      executor.apps.list({ ids, owner: organization.owner }).pipe(Effect.flatMap(visibleApps)),
+     ).pipe(Effect.provideContext(context));
+     return { read, cached: Effect.cached(share(name, read, read)) };
+   };

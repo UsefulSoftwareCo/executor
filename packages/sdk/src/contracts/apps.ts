@@ -334,6 +334,34 @@ export const ActivatedApp = Schema.Struct({
  */
 export type PlainApp = Omit<App, "hostDeployment"> & { readonly hostDeployment?: never };
 
+/**
+ * An app as a list that reads no requirements returns it. Like {@link PlainApp}, it never names an
+ * app host's deployment.
+ */
+export type ListedApp = Pick<PlainApp, "id" | "name" | "slug" | "activeVersion">;
+
+/**
+ * Host-only: an owner's apps and what their versions require, read apart so a host that needs only
+ * the list does not fetch requirements. Outside the public HTTP/Promise facade.
+ */
+export const AppListHost = Symbol("executor.AppListHost");
+export interface AppListHost {
+  /** The apps `apps.list` would return, in its order, without reading their versions. */
+  readonly list: (input: {
+    readonly owner?: OwnerId | undefined;
+    readonly ids?: ReadonlyArray<AppId> | undefined;
+  }) => Effect.Effect<ReadonlyArray<ListedApp>, StorageError>;
+  /**
+   * What each version requires, in one statement for all of them. Look an app's up by the
+   * `activeVersion` it was listed with: another read of the same app may find a later version
+   * active. A version that is gone, or whose requirements cannot be read, has no entry. Fail for
+   * it: an app read as requiring nothing would run without its accounts.
+   */
+  readonly requirements: (
+    versions: ReadonlyArray<VersionId>,
+  ) => Effect.Effect<ReadonlyMap<VersionId, AppRequirements>, StorageError>;
+}
+
 const DeployedAppFields = AppFields.mapFields((fields) => ({
   ...fields,
   activeVersion: VersionId,

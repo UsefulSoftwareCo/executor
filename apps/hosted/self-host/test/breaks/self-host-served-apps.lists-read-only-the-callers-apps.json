@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a list request starts from every app on the host instead of those the caller may use, a colleague's new-format app that is not shared with the caller shows in the caller's lists, because nothing after that checks access."
+}

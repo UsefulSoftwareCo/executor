@@ -1,0 +1,13 @@
+diff --git a/packages/telemetry/src/http.ts b/packages/telemetry/src/http.ts
+index 069b51c80c..d0ea96e4ea 100644
+--- a/packages/telemetry/src/http.ts
++++ b/packages/telemetry/src/http.ts
+@@ -21,7 +21,7 @@ export const requestTiming = <E, R>(
+     const request = yield* HttpServerRequest.HttpServerRequest;
+     const span = yield* Effect.currentSpan.pipe(Effect.option);
+     if (Option.isSome(span))
+-      yield* Effect.logInfo("executor.request.context").pipe(
++      yield* Effect.sync(() => console.error("executor.request.context")).pipe(
+         Effect.annotateLogs({
+           "executor.trace_id": span.value.traceId,
+           "executor.span_id": span.value.spanId,

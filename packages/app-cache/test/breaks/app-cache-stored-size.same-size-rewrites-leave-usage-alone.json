@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Setting bytes on every rewrite fires the usage trigger even when the size is equal, so each unchanged entry costs an extra row change."
+}

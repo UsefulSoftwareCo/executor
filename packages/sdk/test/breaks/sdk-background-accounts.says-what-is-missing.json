@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the version a webhook names, the active one answers for it: a version of another app is accepted, and missing accounts are reported for the wrong version."
+}

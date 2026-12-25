@@ -570,7 +570,7 @@ index 9852684451c12099b69d55c6d86a76e566d6f1dd..c43196ba69953a2a65486a1cb75e8f76
 +export declare const platformSpan: <A>(name: string, run: () => Promise<A>) => Promise<A>;
 \ No newline at end of file
 diff --git a/lib/Cloudflare/Workers/cloudflare_workers.js b/lib/Cloudflare/Workers/cloudflare_workers.js
-index a9ec2cb5cf000f5af377af80e3833146101ba9da..08d72a08c1a70b604d8bcaf41b4abdf0c5d517c0 100644
+index a9ec2cb5cf000f5af377af80e3833146101ba9da..452848fd69a20ea1feab35506a14f59df29a19f5 100644
 --- a/lib/Cloudflare/Workers/cloudflare_workers.js
 +++ b/lib/Cloudflare/Workers/cloudflare_workers.js
 @@ -9,7 +9,8 @@ import * as Effect from "effect/Effect";
@@ -583,7 +583,7 @@ index a9ec2cb5cf000f5af377af80e3833146101ba9da..08d72a08c1a70b604d8bcaf41b4abdf0
      env: {},
      DurableObject: class {
      },
-@@ -20,3 +21,18 @@ const modulePromise = moduleImport.catch(() => ({
+@@ -20,3 +21,17 @@ const modulePromise = moduleImport.catch(() => ({
  const cloudflare_workers = Effect.promise(() => modulePromise);
  export default cloudflare_workers;
 -//# sourceMappingURL=cloudflare_workers.js.map
@@ -595,11 +595,10 @@ index a9ec2cb5cf000f5af377af80e3833146101ba9da..08d72a08c1a70b604d8bcaf41b4abdf0
 +  const measured = () => {
 +    const started = performance.now();
 +    return Promise.resolve().then(run).finally(() => {
-+      if (name !== "alchemy.handler") console.log({
-+        type: "alchemy.phase",
-+        name,
-+        durationMs: Math.max(0, performance.now() - started),
-+      });
++      const durationMs = Math.max(0, performance.now() - started);
++      // Cloudflare bills each line and nearly every wait is 0 ms. The invocation summary restores the 0.
++      if (durationMs === 0 && (name === "alchemy.runtime.wait" || name === "alchemy.do.wait")) return;
++      if (name !== "alchemy.handler") console.log({ type: "alchemy.phase", name, durationMs });
 +    });
 +  };
 +  return tracing?.enterSpan === undefined ? measured() : tracing.enterSpan(name, measured);
@@ -1391,7 +1390,7 @@ index 362b4bd..3270839 100644
        throw error;
      }));
 diff --git a/src/Cloudflare/Workers/cloudflare_workers.ts b/src/Cloudflare/Workers/cloudflare_workers.ts
-index 635467ae7ce4d7667c384f8713f7d46ee5aad967..6a3ebd75d58ce2ee2ab903f4b6a5a9115b887852 100644
+index 635467ae7ce4d7667c384f8713f7d46ee5aad967..b58a5542cbabf0011ce560b260117fa04a6c0940 100644
 --- a/src/Cloudflare/Workers/cloudflare_workers.ts
 +++ b/src/Cloudflare/Workers/cloudflare_workers.ts
 @@ -11,8 +11,9 @@ import * as Effect from "effect/Effect";
@@ -1405,7 +1404,7 @@ index 635467ae7ce4d7667c384f8713f7d46ee5aad967..6a3ebd75d58ce2ee2ab903f4b6a5a911
      () =>
        ({
          env: {},
-@@ -27,3 +28,20 @@ const cloudflare_workers: Effect.Effect<typeof import("cloudflare:workers")> =
+@@ -27,3 +28,19 @@ const cloudflare_workers: Effect.Effect<typeof import("cloudflare:workers")> =
    Effect.promise(() => modulePromise);
  
  export default cloudflare_workers;
@@ -1417,11 +1416,10 @@ index 635467ae7ce4d7667c384f8713f7d46ee5aad967..6a3ebd75d58ce2ee2ab903f4b6a5a911
 +  const measured = () => {
 +    const started = performance.now();
 +    return Promise.resolve().then(run).finally(() => {
-+      if (name !== "alchemy.handler") console.log({
-+        type: "alchemy.phase",
-+        name,
-+        durationMs: Math.max(0, performance.now() - started),
-+      });
++      const durationMs = Math.max(0, performance.now() - started);
++      // Cloudflare bills each line and nearly every wait is 0 ms. The invocation summary restores the 0.
++      if (durationMs === 0 && (name === "alchemy.runtime.wait" || name === "alchemy.do.wait")) return;
++      if (name !== "alchemy.handler") console.log({ type: "alchemy.phase", name, durationMs });
 +    });
 +  };
 +  return tracing?.enterSpan === undefined ? measured() : tracing.enterSpan(name, measured);

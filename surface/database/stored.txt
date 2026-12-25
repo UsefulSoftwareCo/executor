@@ -48,6 +48,7 @@ executor_apps.copied_from  json: decoded as DeployedApp (the whole row)
 executor_apps.copied_from  json: decoded as StoredApp (the whole row)
 executor_deployments.requirements  json in cloud:cloud, local:executor, self-host:hosted
 executor_deployments.requirements  json: decoded as DeployedIcons (the whole row)
+executor_deployments.requirements  json: decoded as ListedRequirements (the whole row)
 executor_deployments.requirements  json: decoded as RetainedVersion (the whole row)
 executor_deployments.requirements  json: decoded as StoredVersion (the whole row)
 executor_deployments.requirements  json: decoded as StoredVersionRequirements (the whole row)
@@ -415,6 +416,10 @@ record  InvocationSlots  value: $Record<String, Union<readonly [typeof Invocatio
 record  LegacyEncoded  declared in packages/utils/src/legacy-keys.ts
 record  LegacyEncoded  type: Omit<S["Encoded"], keyof M> & {} & {}
 record  LegacyEncoded type parameters: <S extends Struct<Fields>, M extends Mapping<S>>
+record  ListedRequirements  const
+record  ListedRequirements  value: Struct<{1}>
+record  ListedRequirements  value{1}.id: brand<String, "dpl">
+record  ListedRequirements  value{1}.requirements: typeof AppRequirements
 record  ManualWebhookDescriptor  declared in packages/apps/src/contracts/webhook-protocol.ts
 record  ManualWebhookDescriptor  value: Struct<{1}>
 record  ManualWebhookDescriptor  value{1}.instructions: NonEmptyString

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Leaving the text to Radix gives a reloaded Schedules page an empty approvals box until React has taken it over."
+}

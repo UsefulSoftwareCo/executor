@@ -87,8 +87,14 @@ export const app = Layer.mergeAll(PullRequests);
   `handle` succeeded is answered 204 without `handle`; one sent while `handle` is still running is
   answered 409, for the provider to retry. `handle` has ten minutes: past them it is stopped and
   answered 500, and the provider's retry may run it again. When `handle` fails the id is released,
-  so the retry runs `handle` again. With `route`, the id covers the delivery for every account it
-  reaches. The last 1000 ids for an address are kept, for at most seven days.
+  so the retry runs `handle` again. The last 1000 ids for each member are kept, for at most seven
+  days.
+  - **Two members, one event:** GitHub sends an event to every hook that covers the repository,
+    all with the same id. Each member's `handle` runs once for it, with their own account. A member
+    whose two accounts both cover the repository gets it once, through the account whose delivery
+    came first.
+  - **With `route`,** the id covers the delivery for every account it reaches, and the last 1000
+    ids are the address's.
   - **What "once" does not cover:** if the app stops after the claim and before it answers, a
     retry after those ten minutes runs `handle` again. Writes to the app's own database can share
     a transaction with the work; anything outside it (a message sent, a call to another service)

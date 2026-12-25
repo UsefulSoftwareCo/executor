@@ -166,7 +166,7 @@ export const appsHostDashboard = (
 
   const view = (executor: Executor): AppView => {
     const shown = appsHostAppView({ ...executor, [AppsHostPlane]: plane } as WithAppsHost);
-    const gateway = appsHostBackend(executor, executorBackend(executor), {
+    const gateway: DashboardBackend = appsHostBackend(executor, executorBackend(executor), {
       restrict: (backend) => backend,
       caller: options.caller,
     });

@@ -1,0 +1,18 @@
+diff --git a/packages/apps/src/implementation/mcp-catalog.ts b/packages/apps/src/implementation/mcp-catalog.ts
+index 0a0555dd46..54ce522b95 100644
+--- a/packages/apps/src/implementation/mcp-catalog.ts
++++ b/packages/apps/src/implementation/mcp-catalog.ts
+@@ -70,12 +70,7 @@ export const mcpCatalog = (options: McpCatalogOptions, kinds: OperationKinds) =>
+      * A kept session's key in the app cache. Its digest names the caller session, which only the
+      * invocation knows, so it is derived when a tool resolves, never while the router is built.
+      */
+-    const sessionCacheKey = (digest: string): JsonValue => [
+-      "mcp-catalog-v3",
+-      id,
+-      "session",
+-      digest,
+-    ];
++    const sessionCacheKey = (_digest: string): JsonValue => ["mcp-catalog-v3", id, "session"];
+     /** The kept session to read along with the next resolve, when the isolate has none. */
+     let prefetching: string | undefined;
+     let prefetched: { readonly digest: string; readonly session: CachedMcpSession } | undefined;

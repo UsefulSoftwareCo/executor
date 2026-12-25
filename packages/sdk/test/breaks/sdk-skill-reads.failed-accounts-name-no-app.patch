@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/tools.ts b/packages/sdk/src/implementation/tools.ts
+index f1eb7fcf81..160c6f662e 100644
+--- a/packages/sdk/src/implementation/tools.ts
++++ b/packages/sdk/src/implementation/tools.ts
+@@ -224,6 +224,7 @@ export const ownedVersion = (
+   Effect.gen(function* () {
+     const ids = input.accounts === undefined ? [] : namedAccounts(input.accounts);
+     const reads = yield* readBeside(db, readApp(db, input.app, input.owner), ids);
++    yield* Effect.fromResult(reads.accounts.rows);
+     const found = yield* versionOf(db, input, yield* Effect.fromResult(reads.app));
+     return { ...found, read: reads.accounts };
+   });

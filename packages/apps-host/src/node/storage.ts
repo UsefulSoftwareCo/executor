@@ -376,7 +376,6 @@ export const ActiveDeployment = Schema.Struct({
   source_commit: Schema.NullOr(Schema.String),
   instructions: Schema.NullOr(Schema.String),
   unavailable: Schema.NullOr(Schema.Array(UnavailablePart)),
-  skills: Schema.Array(StoredSkill),
   mcp_path: Schema.NullOr(Schema.String),
   public_paths: Schema.Array(Schema.String),
   tools_ttl_ms: Schema.NullOr(Schema.Number),
@@ -405,12 +404,21 @@ const decodeActive = Schema.decodeUnknownEffect(Schema.Array(ActiveDeployment));
 const ActiveId = Schema.Struct({ app: Schema.String, deployment: Schema.String });
 export type ActiveId = typeof ActiveId.Type;
 
-export const readActiveIds = (apps: ReadonlyArray<string> | "all") =>
+export const readActiveIds = (apps: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const rows = yield* sql`select a.app, a.deployment from apps_host_active a
       join executor_apps e on e.id = a.app and e.active_deployment is null
-      where ${apps === "all" ? sql`true` : apps.length === 0 ? sql`false` : sql`a.app in ${sql.in(apps)}`}`;
+      where a.app in ${sql.in(apps)}`;
+    return yield* Schema.decodeUnknownEffect(Schema.Array(ActiveId))(rows);
+  });
+
+export const readActiveIdsOwnedBy = (owner: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql`select a.app, a.deployment from apps_host_active a
+      join executor_apps e on e.id = a.app and e.active_deployment is null
+      where e.owner = ${owner}`;
     return yield* Schema.decodeUnknownEffect(Schema.Array(ActiveId))(rows);
   });
 
@@ -418,7 +426,7 @@ export const readActive = (apps: ReadonlyArray<string> | "all") =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const rows = yield* sql`select d.app, d.id, d.owner, d.build, d.source_commit,
-        d.instructions, d.unavailable, d.skills, d.mcp_path,
+        d.instructions, d.unavailable, d.mcp_path,
         coalesce(d.description -> 'publicPaths', '[]'::jsonb) as public_paths, d.created_at,
         d.tools_ttl_ms, d.listed_at, d.refreshed_at, d.needs_setup, d.description,
         exists (select 1 from apps_host_per_member p where p.deployment = d.id) as per_member,
@@ -431,7 +439,6 @@ export const readActive = (apps: ReadonlyArray<string> | "all") =>
       rows.map((row) => ({
         ...row,
         unavailable: row.unavailable === null ? null : parsed(row.unavailable),
-        skills: parsed(row.skills),
         public_paths: parsed(row.public_paths),
         needs_setup: row.needs_setup === null ? null : parsed(row.needs_setup),
         description: row.description === null ? null : parsed(row.description),
@@ -478,6 +485,17 @@ export const readListedTool = (deployment: string, name: string) =>
     return tool === undefined || tool === null
       ? undefined
       : ((yield* decodeTool(parsed(tool))) ?? undefined);
+  });
+
+const decodeSkills = Schema.decodeUnknownEffect(Schema.Array(StoredSkill));
+
+export const readSkills = (deployment: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql`select d.skills from apps_host_deployments d
+      where d.id = ${deployment}`;
+    const row = rows[0];
+    return row === undefined ? undefined : yield* decodeSkills(parsed(row.skills));
   });
 
 const PageTools = Schema.Struct({

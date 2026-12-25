@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/tool-search-store.ts b/packages/sdk/src/implementation/tool-search-store.ts
+index 4eb13db3ff..daed9db17e 100644
+--- a/packages/sdk/src/implementation/tool-search-store.ts
++++ b/packages/sdk/src/implementation/tool-search-store.ts
+@@ -370,7 +370,7 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
+         const terms = input.terms.join(" ");
+         const listings = [...new Set(input.targets.map((target) => target.listing))];
+         // external: Postgres fails to take apart json holding an escaped NUL or half a surrogate pair
+-        const unreadable = sql`strpos(s.tool::text, '\\u') > 0`;
++        const unreadable = sql`false`;
+         const kept = input.omitOutput
+           ? sql`case when ${unreadable} then s.tool else
+                 (select json_object_agg(f.key, case f.key when 'shared' then

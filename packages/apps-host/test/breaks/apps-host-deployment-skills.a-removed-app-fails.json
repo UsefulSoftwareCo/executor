@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a missing deployment read as no packaged skills, a request caught by the app's removal would be told the app has none, as if that were its answer."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a request takes the organization's new-format apps as read but answers that the caller's own are not among them, they lose their tools in every mode that names apps, and their prompts and resources."
+}

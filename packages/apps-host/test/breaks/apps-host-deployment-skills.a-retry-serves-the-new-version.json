@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a request kept the packaged skills it read for an app, the retry after a deploy would list the old version's packaged skills under the new version's id, and leave out a skill the new version added."
+}

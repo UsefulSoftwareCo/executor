@@ -1121,7 +1121,7 @@ export const appsCommand = <E = never, R = never>(
         visibility,
       }).pipe(
         Command.withDescription(
-          "Publish a commit as an immutable, signed package version under the organization's DID. package.json supplies the name, under the organization's executor.community handle or its claimed custom domain (@<domain>/<name>), and a semantic version; publish a new version for every change. Prints the resolved version: its DID, record CID and sha256 integrity, which pin it",
+          "Publish a commit as an immutable, signed package version under the organization's DID. package.json supplies the name, under the organization's executor.community handle or its claimed custom domain (@<domain>/<name>), and a semantic version; publish a new version for every change. Prints the resolved version: its DID, record CID and sha256 integrity, which pin it. Organization admins only",
         ),
         Command.withHandler((args) =>
           withHost(args.host, (host) =>

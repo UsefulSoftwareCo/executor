@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 422
+- behaviors: 423
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -2470,6 +2470,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `package-bound-to-app` refuses: Publishing a version of a package from an app other than the one it was first published from says the caller may not publish under this package name, and labeling it as someone who cannot edit that app says the caller cannot access the app.
 - behavior `package-bound-to-app` proof: No version or label is added; the package's latest version is unchanged.
 - behavior `package-bound-to-app` only on: `cloud-api`
+- behavior `only-admins-publish-versions` refuses: Members who are not owners or admins, including an app's creator, are told that only organization owners and admins can publish a package version, and to ask one of them.
+- behavior `only-admins-publish-versions` proof: No package version is created, publicly or privately, and an owner publishes the same commit.
+- behavior `only-admins-publish-versions` only on: `cloud-api`
 - behavior `removed-organization` refuses: After an organization is deleted, its packages are not found by name or by DID and integrity, and its publisher DID document, ATProto records, repository, bundles and handle are not found.
 - behavior `removed-organization` proof: Every public registry and ATProto read of the organization's packages answers not found.
 - behavior `removed-organization` only on: `cloud-api`

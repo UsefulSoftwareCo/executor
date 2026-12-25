@@ -12,7 +12,7 @@ const challenge = createHash("sha256").update(verifier).digest("base64url");
 export const resource = `${origin}/mcp`;
 export const json = async (response: Response): Promise<Record<string, string>> => response.json();
 
-export const approveCode = async (host: AuthHost, agent: Browser, member: Browser) => {
+export const answerConsent = async (agent: Browser, member: Browser, organization: string) => {
   const registered = await json(
     await agent.send("POST", "/oauth2/register", {
       client_name: "Agent",
@@ -39,8 +39,42 @@ export const approveCode = async (host: AuthHost, agent: Browser, member: Browse
     "POST",
     "/oauth2/consent",
     { accept: true, oauth_query: page.searchParams.toString() },
-    { "x-executor-organization": host.team },
+    { "x-executor-organization": organization },
   );
+  return { client, consent };
+};
+
+const deviceGrant = "urn:ietf:params:oauth:grant-type:device_code";
+export const answerDevice = async (agent: Browser, member: Browser, organization: string) => {
+  const registered = await json(
+    await agent.send("POST", "/oauth2/register", {
+      client_name: "Device",
+      token_endpoint_auth_method: "none",
+      grant_types: [deviceGrant, "refresh_token"],
+      scope: "mcp offline_access",
+    }),
+  );
+  const started = await json(
+    await agent.send(
+      "POST",
+      "/oauth2/device-authorization",
+      new URLSearchParams({
+        client_id: registered["client_id"] ?? "",
+        scope: "mcp offline_access",
+        resource,
+      }),
+    ),
+  );
+  return member.send(
+    "POST",
+    "/device/decide",
+    { accept: true, user_code: started["user_code"] },
+    { "x-executor-organization": organization },
+  );
+};
+
+export const approveCode = async (host: AuthHost, agent: Browser, member: Browser) => {
+  const { client, consent } = await answerConsent(agent, member, host.team);
   expect(consent.status, await consent.clone().text()).toBe(200);
   const answered = await json(consent);
   const code = new URL(answered["url"] ?? "").searchParams.get("code") ?? "";

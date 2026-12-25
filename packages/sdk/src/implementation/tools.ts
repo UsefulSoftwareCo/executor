@@ -140,11 +140,11 @@ import type { Listings, SearchableAhead, ToolListing } from "./listings.ts";
 import { pageStart, pageTools } from "./tool-pages.ts";
 import { ownsDatabase } from "../contracts/apps.ts";
 
-const readApp = (db: Query, app: AppId) =>
+const readApp = (db: Query, app: AppId, owner?: OwnerId) =>
   query(() =>
     db.findFirst("apps", {
       join: (b) => b.deployment(),
-      where: (b) => b("id", "=", app),
+      where: (b) => b.and(b("id", "=", app), owner === undefined ? true : b("owner", "=", owner)),
     }),
   );
 
@@ -163,6 +163,15 @@ interface SnapshotReads {
   readonly accounts: SelectionAccountsRead;
 }
 
+const readBeside = (
+  db: Query,
+  app: ReturnType<typeof readApp>,
+  ids: readonly AccountId[],
+): Effect.Effect<SnapshotReads> =>
+  Effect.all([Effect.result(app), Effect.result(readSelectionAccounts(db, ids))], {
+    concurrency: "unbounded",
+  }).pipe(Effect.map(([app, rows]) => ({ app, accounts: { ids, rows } })));
+
 const snapshotReads = (
   db: Query,
   input: {
@@ -177,15 +186,71 @@ const snapshotReads = (
       : input.accounts === undefined
         ? []
         : namedAccounts(input.accounts);
-  return ids.length === 0
-    ? Effect.succeed(undefined)
-    : Effect.all(
-        [Effect.result(readApp(db, input.app)), Effect.result(readSelectionAccounts(db, ids))],
-        {
-          concurrency: "unbounded",
-        },
-      ).pipe(Effect.map(([app, rows]): SnapshotReads => ({ app, accounts: { ids, rows } })));
+  return ids.length === 0 ? Effect.succeed(undefined) : readBeside(db, readApp(db, input.app), ids);
 };
+
+const versionOf = (
+  db: Query,
+  input: { readonly app: AppId; readonly version?: VersionId | undefined },
+  row: Effect.Success<ReturnType<typeof readApp>>,
+) =>
+  Effect.gen(function* () {
+    if (row === null) return yield* new AppNotFound({ app: input.app });
+    const app = yield* Schema.decodeUnknownEffect(StoredApp)(row).pipe(
+      Effect.mapError(() => new StorageError()),
+    );
+    const versionId = input.version ?? app.activeVersion;
+    if (versionId === null) return yield* new AppNotDeployed({ app: app.id });
+    const version =
+      versionId !== app.activeVersion
+        ? yield* storedVersion(db, app, versionId)
+        : row.deployment === null
+          ? yield* new VersionNotFound({ app: app.id, version: versionId })
+          : yield* Schema.decodeUnknownEffect(StoredVersion)(row.deployment).pipe(
+              Effect.mapError(() => new StorageError()),
+            );
+    return { app, version };
+  });
+
+export const ownedVersion = (
+  db: Query,
+  input: {
+    readonly app: AppId;
+    readonly owner?: OwnerId | undefined;
+    readonly version?: VersionId | undefined;
+    readonly accounts?: AppAccounts | undefined;
+  },
+) =>
+  Effect.gen(function* () {
+    const ids = input.accounts === undefined ? [] : namedAccounts(input.accounts);
+    const reads = yield* readBeside(db, readApp(db, input.app, input.owner), ids);
+    const found = yield* versionOf(db, input, yield* Effect.fromResult(reads.app));
+    return { ...found, read: reads.accounts };
+  });
+
+export const invocationOf = (
+  db: Query,
+  {
+    app,
+    version,
+    read,
+  }: {
+    readonly app: StoredApp;
+    readonly version: StoredVersion;
+    readonly read: SelectionAccountsRead | undefined;
+  },
+  chosen: AppAccounts | undefined,
+) =>
+  Effect.gen(function* () {
+    const { scope, accounts, selections } = yield* chooseAccounts(
+      db,
+      app.id,
+      version,
+      chosen,
+      read,
+    );
+    return { app, version, scope, selections, accounts, actor: yield* CurrentActor };
+  });
 
 export function snapshot(
   db: Query,
@@ -203,34 +268,18 @@ export function snapshot(
       ahead !== undefined && answered(ahead.app)
         ? yield* Effect.fromResult(ahead.app)
         : yield* readApp(db, input.app);
-    if (row === null) return yield* new AppNotFound({ app: input.app });
-    const app = yield* Schema.decodeUnknownEffect(StoredApp)(row).pipe(
-      Effect.mapError(() => new StorageError()),
-    );
-    const versionId = input.version ?? app.activeVersion;
-    if (versionId === null) return yield* new AppNotDeployed({ app: app.id });
-    const version =
-      versionId !== app.activeVersion
-        ? yield* storedVersion(db, app, versionId)
-        : row.deployment === null
-          ? yield* new VersionNotFound({ app: app.id, version: versionId })
-          : yield* Schema.decodeUnknownEffect(StoredVersion)(row.deployment).pipe(
-              Effect.mapError(() => new StorageError()),
-            );
-    const { scope, accounts, selections } = yield* chooseAccounts(
+    const found = yield* versionOf(db, input, row);
+    return yield* invocationOf(
       db,
-      app.id,
-      version,
+      { ...found, read: ahead?.accounts },
       input.captured === undefined
         ? input.accounts
         : scopedSelection(
-            version.requirements.accounts,
+            found.version.requirements.accounts,
             input.captured.accounts,
             input.captured.scope,
           ),
-      ahead?.accounts,
     );
-    return { app, version, scope, selections, accounts, actor: yield* CurrentActor };
   });
 }
 
@@ -1574,6 +1623,9 @@ export const makeTools = (
                   ...(options?.elicitation === undefined
                     ? {}
                     : { elicitation: options.elicitation }),
+                  ...(options?.callerSession === undefined
+                    ? {}
+                    : { callerSession: options.callerSession }),
                 })
                 .pipe(Effect.provideService(CachePrefetchCalls, prefetchCall()));
             }).pipe(
@@ -1758,6 +1810,9 @@ export const makeTools = (
                           ...(options?.elicitation === undefined
                             ? {}
                             : { elicitation: options.elicitation }),
+                          ...(options?.callerSession === undefined
+                            ? {}
+                            : { callerSession: options.callerSession }),
                         });
                       }).pipe(
                         Effect.provideService(ToolResultObservation, {

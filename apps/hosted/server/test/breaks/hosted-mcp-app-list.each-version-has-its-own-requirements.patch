@@ -1,0 +1,26 @@
+diff --git a/apps/hosted/server/src/implementation/mcp.ts b/apps/hosted/server/src/implementation/mcp.ts
+index 32e76ec5aa..65e0bf89f4 100644
+--- a/apps/hosted/server/src/implementation/mcp.ts
++++ b/apps/hosted/server/src/implementation/mcp.ts
+@@ -213,12 +213,16 @@ export const hostedMcpBackend = Effect.gen(function* () {
+           (app) =>
+             Effect.map(
+               Effect.exit(
+-                Effect.flatMap(requirementsOf(app, read.apps), (requirements) =>
+-                  selectedAppFrom(
+-                    { ...app, requirements },
+-                    read.access.find((policy) => policy.app === app.id),
+-                    read.links,
++                Effect.flatMap(
++                  Effect.flatMap(discoveryApps, (apps) =>
++                    requirementsOf(apps.find((mine) => mine.id === app.id) ?? app, apps),
+                   ),
++                  (requirements) =>
++                    selectedAppFrom(
++                      { ...app, requirements },
++                      read.access.find((policy) => policy.app === app.id),
++                      read.links,
++                    ),
+                 ),
+               ),
+               (selected) => [app.id, selected] as const,

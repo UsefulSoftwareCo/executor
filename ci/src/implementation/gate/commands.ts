@@ -511,9 +511,12 @@ export const mergeReports = (reports: ReadonlyArray<GateReport>, plan: GatePlan 
       if (existing === undefined || (stepPassed(existing) && !stepPassed(step)))
         byId.set(step.id, step);
     }
-  const missing = ["checks", "tests", ...(plan?.hosted.planned === true ? ["hosted"] : [])].filter(
-    (group) => !reports.some((report) => report.group === group),
-  );
+  const missing = [
+    "checks",
+    "tests",
+    ...(plan?.hosted.planned === true ? ["hosted"] : []),
+    ...(plan?.appsNext?.planned === true ? ["apps-next"] : []),
+  ].filter((group) => !reports.some((report) => report.group === group));
   const silentMachines: Array<{ readonly id: string; readonly shard: number }> = [];
   for (const { index: shard } of plan?.journeys.shards ?? []) {
     const id = journeyStepId(shard);

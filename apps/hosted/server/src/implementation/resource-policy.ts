@@ -478,7 +478,7 @@ export const visibleAccountsAs = (actor: ResourceAuthority, accounts: readonly A
     );
     return accounts.filter((account) => owned.has(account.id));
   });
-export const visibleApps = (apps: readonly App[]) =>
+export const visibleApps = <A extends Pick<App, "id">>(apps: readonly A[]) =>
   Effect.gen(function* () {
     const { access } = yield* resourceAuthorityForApps(
       (yield* CurrentOrganization).organization,

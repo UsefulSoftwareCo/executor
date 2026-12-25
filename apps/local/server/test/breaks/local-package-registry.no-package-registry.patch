@@ -1,10 +1,14 @@
 diff --git a/packages/app-management/src/http.ts b/packages/app-management/src/http.ts
+index 9a23910a4e..61b7a16afa 100644
 --- a/packages/app-management/src/http.ts
 +++ b/packages/app-management/src/http.ts
-@@ -457,10 +457,10 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
+@@ -433,13 +433,13 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
+       )
        .handle("publishVersion", ({ params, payload }) =>
          Effect.gen(function* () {
 -          const registry = yield* packageRegistry;
+           if (!(yield* AppIdentity).canPublishVersions)
+             return yield* new AppAccessDenied({ reason: "admin-required" });
            yield* editIdentity(params.app);
            const identity = yield* publishingIdentity;
            const host = yield* Effect.flatten(AppManagementHost);

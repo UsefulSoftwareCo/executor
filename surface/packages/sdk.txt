@@ -192,6 +192,7 @@
 @executor-js/sdk  AccountInputs.update  value{1}.owner: optional<brand<NonEmptyString, "OwnerId">>
 @executor-js/sdk  AccountLinkRecord  interface
 @executor-js/sdk  AccountLinkRecord.account: string & Brand<"acc">
+@executor-js/sdk  AccountLinkRecord.provider: string & Brand<"prv">
 @executor-js/sdk  AccountLinkRecord.requirement: string
 @executor-js/sdk  AccountNeed  interface
 @executor-js/sdk  AccountNeed.cardinality: "many" | "one"
@@ -592,6 +593,12 @@
 @executor-js/sdk  AppInputs.workspace  value: Struct<{1}>
 @executor-js/sdk  AppInputs.workspace  value{1}.app: brand<String, "app">
 @executor-js/sdk  AppInputs.workspace  value{1}.owner: optional<brand<NonEmptyString, "OwnerId">>
+@executor-js/sdk  AppListHost  const, interface
+@executor-js/sdk  AppListHost  value: typeof AppListHost
+@executor-js/sdk  AppListHost.list: (input: {1}) => Effect<ReadonlyArray<ListedApp>, StorageError, never>
+@executor-js/sdk  AppListHost.list{1}.ids?: ReadonlyArray<string & Brand<"app">> | undefined
+@executor-js/sdk  AppListHost.list{1}.owner?: string & Brand<"OwnerId"> | undefined
+@executor-js/sdk  AppListHost.requirements: (versions: ReadonlyArray<string & Brand<"dpl">>) => Effect<ReadonlyMap<string & Brand<"dpl">, AppRequirements>, StorageError, never>
 @executor-js/sdk  AppName  const
 @executor-js/sdk  AppName  value: String
 @executor-js/sdk  AppNameTaken  const, type
@@ -2470,6 +2477,7 @@
 @executor-js/sdk  Executor.tools.call{1}.kind?: "mutation" | "query" | undefined
 @executor-js/sdk  Executor.tools.call{1}.tool: string & Brand<"ToolName">
 @executor-js/sdk  Executor.tools.call{1}.version?: string & Brand<"dpl"> | undefined
+@executor-js/sdk  Executor.tools.call{2}.callerSession?: string | undefined
 @executor-js/sdk  Executor.tools.call{2}.elicitation?: (...args: [FormElicitation, AbortSignal]) => Promise<ElicitationResponse> | undefined
 @executor-js/sdk  Executor.tools.call{2}.issuer?: string & Brand<"ToolApprovalIssuer"> | undefined
 @executor-js/sdk  Executor.tools.get: (...args: [{1}]) => Promise<Tool>
@@ -2515,6 +2523,7 @@
 @executor-js/sdk  Executor.tools.resume{1}.response{1}|2{1}._meta?{1}[string]: ReadonlyArray<(recursive)> | null | number | string | {1} | boolean
 @executor-js/sdk  Executor.tools.resume{1}.response{1}|2{1}._meta?{1}[string]{1}[string]: (recursive)
 @executor-js/sdk  Executor.tools.resume{1}.response{1}|2{1}.action: "cancel" | "decline"
+@executor-js/sdk  Executor.tools.resume{2}.callerSession?: string | undefined
 @executor-js/sdk  Executor.tools.resume{2}.elicitation?: (...args: [FormElicitation, AbortSignal]) => Promise<ElicitationResponse> | undefined
 @executor-js/sdk  Executor.tools.resume{2}.issuer?: string & Brand<"ToolApprovalIssuer"> | undefined
 @executor-js/sdk  Executor.tools: object
@@ -2602,6 +2611,7 @@
 @executor-js/sdk  Executor.webhooks: object
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  declared in packages/sdk/src/contracts/executor.ts, not exported
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type: Omit<FlatExecutor, "appWorkflowRuns" | "appWorkflows" | "apps" | "publications" | "tools"> & {1}
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[AppListHost]: AppListHost
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[PrefetchHost]: PrefetchHost
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[PublicListingIconsHost]: PublicListingIcons
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[RepositoryHost]: RepositoryHost
@@ -2907,13 +2917,14 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{2}.approval: (input: {1}) => Effect<ToolApproval, StorageError | ToolApprovalNotFound, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{2}.approval{1}.owner?: string & Brand<"OwnerId"> | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{2}.approval{1}.requestId: string & Brand<"apr">
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{2}.search: (input: ToolSearchInput) => Effect<ToolSearchPage, StorageError, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{2}.search: (input: ToolSearchInput & {1}) => Effect<ToolSearchPage, StorageError, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{2}.searchable: (input: Omit<{1}, "cursor" | "limit">, options?: ToolListOptions | undefined) => Effect<SearchableTools, AccountChoiceUnsupported | AccountNotFound | AccountRequired | AccountSelectionInvalid | AppEvaluationFailed | AppNotDeployed | AppNotFound | AppProviderFailed | CredentialsError | OAuthReconnectRequired | OAuthRenewalFailed | StorageError | ToolListingTimedOut | ToolSearchUnavailable | VersionNotFound, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{2}.searchable{1}.accounts?: AppAccounts | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{2}.searchable{1}.app: string & Brand<"app">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{2}.searchable{1}.cursor?: string & Brand<"Cursor"> | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{2}.searchable{1}.limit?: number | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{2}.searchable{1}.version?: string & Brand<"dpl"> | undefined
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{2}.search{1}.omitOutput?: undefined | boolean
 @executor-js/sdk  ExecutorApi  const, type
 @executor-js/sdk  ExecutorApi  type: HttpApi<"executor", {1}>
 @executor-js/sdk  ExecutorApi  type{1}|"accountConnections": HttpApiGroup<"accountConnections", {1}, false>
@@ -3781,6 +3792,7 @@
 @executor-js/sdk  ExecutorDatabase.toolSearch.page: (input: {1}) => Effect<{2}, {3} & UserFacingError, never>
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{1}.limit: number
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{1}.offset: number
+@executor-js/sdk  ExecutorDatabase.toolSearch.page{1}.omitOutput: boolean
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{1}.targets: ReadonlyArray<RankedTarget>
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{1}.terms: ReadonlyArray<string>
 @executor-js/sdk  ExecutorDatabase.toolSearch.page{2}.definitions: ReadonlyArray<readonly [string, number, Json]>
@@ -4371,6 +4383,7 @@
 @executor-js/sdk  HostContext.approval?{1}.input: Json
 @executor-js/sdk  HostContext.approval?{1}.tool: string
 @executor-js/sdk  HostContext.cache?: HostCache | undefined
+@executor-js/sdk  HostContext.callerSession?: string | undefined
 @executor-js/sdk  HostContext.deadline?: number | undefined
 @executor-js/sdk  HostContext.elicitation?: ElicitationHandler | undefined
 @executor-js/sdk  HostContext.files?: ReadonlyArray<{1}> | undefined
@@ -4646,6 +4659,11 @@
 @executor-js/sdk  ListWorkflowRuns  value{1}.key: optional<NonEmptyString>
 @executor-js/sdk  ListWorkflowRuns  value{1}.limit: optional<NumberFromString>
 @executor-js/sdk  ListWorkflowRuns  value{1}.workflow: optional<NonEmptyString>
+@executor-js/sdk  ListedApp  type
+@executor-js/sdk  ListedApp.activeVersion: null | string & Brand<"dpl">
+@executor-js/sdk  ListedApp.id: string & Brand<"app">
+@executor-js/sdk  ListedApp.name: string
+@executor-js/sdk  ListedApp.slug: string & Brand<"AppSlug">
 @executor-js/sdk  ListedScheduledRun  const, type
 @executor-js/sdk  ListedScheduledRun  type: (typeof ListedScheduledRun)["Type"]
 @executor-js/sdk  ListedScheduledRun  value: Struct<{1}>
@@ -7453,6 +7471,16 @@
 @executor-js/sdk  StoredEventId  const, type
 @executor-js/sdk  StoredEventId  type: (typeof StoredEventId)["Type"]
 @executor-js/sdk  StoredEventId  value: brand<String, "evr">
+@executor-js/sdk  StoredListedApp  const
+@executor-js/sdk  StoredListedApp  value: decodeTo<Struct<{1}>, Struct<{2}>, never, never>
+@executor-js/sdk  StoredListedApp  value{1}.activeVersion: NullOr<brand<String, "dpl">>
+@executor-js/sdk  StoredListedApp  value{1}.id: brand<String, "app">
+@executor-js/sdk  StoredListedApp  value{1}.name: NonEmptyString
+@executor-js/sdk  StoredListedApp  value{1}.slug: brand<String, "AppSlug">
+@executor-js/sdk  StoredListedApp  value{2}.activeDeployment: toEncoded<NullOr<brand<String, "dpl">>>
+@executor-js/sdk  StoredListedApp  value{2}.id: toEncoded<brand<String, "app">>
+@executor-js/sdk  StoredListedApp  value{2}.name: toEncoded<NonEmptyString>
+@executor-js/sdk  StoredListedApp  value{2}.slug: toEncoded<brand<String, "AppSlug">>
 @executor-js/sdk  StoredPublication  const, type
 @executor-js/sdk  StoredPublication  type: (typeof StoredPublication)["Type"]
 @executor-js/sdk  StoredPublication  value: Struct<{1}>
@@ -7707,6 +7735,7 @@
 @executor-js/sdk  ToolInvocationFields  value{1}.tool: brand<NonEmptyString, "ToolName">
 @executor-js/sdk  ToolInvocationFields  value{1}.version: brand<String, "dpl">
 @executor-js/sdk  ToolInvocationOptions  interface
+@executor-js/sdk  ToolInvocationOptions.callerSession?: string | undefined
 @executor-js/sdk  ToolInvocationOptions.elicitation?: ElicitationHandler | undefined
 @executor-js/sdk  ToolInvocationOptions.issuer?: string & Brand<"ToolApprovalIssuer"> | undefined
 @executor-js/sdk  ToolKind  const, type

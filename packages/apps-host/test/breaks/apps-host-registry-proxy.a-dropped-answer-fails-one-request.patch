@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/registry-proxy.ts b/packages/apps-host/src/node/registry-proxy.ts
+index d939dbda5b..a4a114dad9 100644
+--- a/packages/apps-host/src/node/registry-proxy.ts
++++ b/packages/apps-host/src/node/registry-proxy.ts
+@@ -178,7 +178,6 @@ const forward = (
+     },
+     () => refuse(502, "The package registry did not answer in time."),
+   );
+-  forwarding.catch(unfinished);
+ };
+ 
+ export const registryProxy = (registry: string) => {

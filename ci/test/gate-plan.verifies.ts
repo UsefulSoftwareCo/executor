@@ -29,6 +29,11 @@ export default {
         "a test file or a break patch under a product's directory plans neither every journey nor the hosted tests; a hosted test file still plans the hosted tests",
       invariant: "gate-tests-are-not-product-code",
     },
+    "apps-2-tests-run-for-what-they-load": {
+      title:
+        "the apps 2 tests are planned exactly when a file of packages/apps-next or one its tests load from outside it changed, and every such outside file is in that list",
+      invariant: "gate-apps-2-tests-run-for-what-they-load",
+    },
     "late-verdict-names-its-cause": {
       title:
         "a verdict past its limit names the last job it waited for and that job's step most over what the same step takes on the other machines of its kind",

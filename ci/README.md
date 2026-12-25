@@ -11,6 +11,8 @@ A pull request has one required result: the `gate` check. For the pushed commit 
 
 - **checks**: every step of `bun run check`, from the one list in `ci/src/contracts/checks.ts`;
 - **tests**: `bun run test`, and `bun run test:hosted` for the hosted tests;
+- **apps 2 tests**: `bun run apps-next:test`, on a machine of their own, when `packages/apps-next` or code its tests
+  load changed (`appsNextTestPaths` in `src/contracts/gate-paths.ts`);
 - **journeys**: the journeys the change reaches, on the change (the **head**), in a pinned browser
   image. A failing journey fails the gate.
 

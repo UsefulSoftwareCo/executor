@@ -43,6 +43,7 @@ import {
   appAccountReads,
   appLinkedAccounts,
   callerAccounts,
+  type SelectableApp,
   versionAccounts,
 } from "./app-accounts.ts";
 import {
@@ -202,7 +203,7 @@ export const selectedVersion = (
     );
   });
 export const pinnedActiveVersion = (
-  selected: { readonly app: App; readonly accounts: AppAccounts },
+  selected: { readonly app: SelectableApp; readonly accounts: AppAccounts },
   version: VersionId | undefined,
 ) =>
   Effect.gen(function* () {
@@ -222,7 +223,7 @@ export const selectedActiveVersion = (
     pinnedActiveVersion(selected, input.version),
   );
 export const selectedAppFrom = (
-  app: App,
+  app: SelectableApp,
   access: typeof AppAccess.Type | undefined,
   links: AppAccountReads,
 ) =>

@@ -1,0 +1,17 @@
+diff --git a/packages/sdk/src/implementation/tool-search-store.ts b/packages/sdk/src/implementation/tool-search-store.ts
+index 4eb13db3ff..c43c676aef 100644
+--- a/packages/sdk/src/implementation/tool-search-store.ts
++++ b/packages/sdk/src/implementation/tool-search-store.ts
+@@ -373,10 +373,10 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
+         const unreadable = sql`strpos(s.tool::text, '\\u') > 0`;
+         const kept = input.omitOutput
+           ? sql`case when ${unreadable} then s.tool else
+-                (select json_object_agg(f.key, case f.key when 'shared' then
++                (select jsonb_object_agg(f.key, case f.key when 'shared' then
+                     (select coalesce(json_agg(k.key), '[]'::json)
+                       from json_array_elements_text(f.value) as k(key) where k.key <> 'outputSchema')
+-                    else f.value end order by f.at)
++                    else f.value end order by f.at)::json
+                   from json_each(s.tool) with ordinality as f(key, value, at)
+                   where f.key <> 'outputSchema') end as tool,
+               case when ${unreadable} then s.definitions else

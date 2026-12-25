@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a request that listed apps takes every app it did not see for a new-format one and runs it without asking whether the caller may use it, naming another customer's app reaches the app host."
+}
