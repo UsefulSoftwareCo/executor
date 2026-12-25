@@ -83,7 +83,7 @@ export const appAccountReads = (
     return read;
   }).pipe(Effect.catchTags(sqlFailures));
 
-const permittedLinks = (linked: ReadonlyArray<LinkedAccount>) =>
+export const permittedLinks = (linked: ReadonlyArray<LinkedAccount>) =>
   Effect.map(CurrentPolicy, (policy) =>
     linked.filter((account) => {
       const targets = permittedTargets(policy.tools, account.app);

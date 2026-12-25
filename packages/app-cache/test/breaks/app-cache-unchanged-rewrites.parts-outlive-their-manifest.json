@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Skipping entries that expire before the request stops refreshes from extending the parts, so they expire while the manifest still names them."
+}

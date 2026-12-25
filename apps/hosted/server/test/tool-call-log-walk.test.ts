@@ -12,6 +12,7 @@ const Call = Schema.Struct({
   app: Schema.Literals(["app_one", "app_two"]),
   appName: Schema.Literals(["Ledger", "Books", "Notes"]),
   tool: Schema.NullOr(Schema.Literals(["list", "read", "write"])),
+  kind: Schema.NullOr(Schema.Literals(["query", "mutation"])),
   source: Schema.NullOr(Schema.Literals(["src_one", "src_two"])),
   sourceName: Schema.Literals(["Claude", "Cursor"]),
   session: Schema.NullOr(Schema.Literals(["ses_one"])),
@@ -27,6 +28,7 @@ const Asked = Schema.Struct({
   filters: Schema.Struct({
     app: Schema.optionalKey(Schema.Literals(["app_one", "app_two"])),
     tool: Schema.optionalKey(Schema.Literals(["list", "write"])),
+    kind: Schema.optionalKey(Schema.Literals(["query", "mutation", "unrecorded"])),
     agent: Schema.optionalKey(Schema.Literals(["src_one"])),
     member: Schema.optionalKey(Schema.Literals(["ada"])),
     session: Schema.optionalKey(Schema.Literals(["ses_one"])),
@@ -72,6 +74,7 @@ tests(declarations, {
                 app: "app_one" as const,
                 appName,
                 tool: round % 2 === 0 ? ("list" as const) : ("write" as const),
+                kind: ([null, "query", "mutation"] as const)[round % 3] ?? null,
                 source: "src_one" as const,
                 sourceName: "Claude" as const,
                 session: "ses_one" as const,
@@ -81,8 +84,15 @@ tests(declarations, {
               },
             ]),
           ),
-          asked: ([1, 2, 3, 7] as const).flatMap((step) =>
-            ([null, "ledger", "work", "nothing"] as const).flatMap((search) => [
+          asked: ([1, 2, 3, 7] as const).flatMap((step) => [
+            ...(["query", "mutation", "unrecorded"] as const).map((kind) => ({
+              own: false,
+              search: null,
+              filters: { kind },
+              limit: 2 as const,
+              step,
+            })),
+            ...([null, "ledger", "work", "nothing"] as const).flatMap((search) => [
               { own: false, search, filters: {}, limit: 5 as const, step },
               {
                 own: true,
@@ -92,7 +102,7 @@ tests(declarations, {
                 step,
               },
             ]),
-          ),
+          ]),
         },
       },
     },
@@ -109,6 +119,7 @@ tests(declarations, {
             app: "app_one",
             appName: "Ledger",
             tool: second === 29 ? "write" : "read",
+            kind: "query",
             source: null,
             sourceName: "Claude",
             session: null,

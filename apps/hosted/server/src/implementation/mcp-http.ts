@@ -42,7 +42,7 @@ import {
 
 type NativeAppsOf = NonNullable<McpBackend<Error>["nativeApps"]>;
 import { annotateSkillRead, executorIntro } from "@executor-js/app-templates/executor";
-import { Cause, Context, Effect, Exit, Option, Ref, Result, Schema } from "effect";
+import { Cause, Clock, Context, Effect, Exit, Option, Ref, Result, Schema } from "effect";
 import {
   CacheHintBook,
   CachePrefetcher,
@@ -78,6 +78,13 @@ import {
   statementGroup,
   type CallState,
 } from "../contracts/executor.ts";
+import {
+  connectionCheckMaxAgeMillis,
+  CurrentListedConnection,
+  type ListedConnection,
+  sharedReadTriesMillis,
+} from "../contracts/skills.ts";
+import { within } from "@executor-js/utils/within";
 import { FoldReadAhead, readSelection, SelectionReadAhead } from "./access.ts";
 import { callerAccounts } from "./app-accounts.ts";
 import { resourceAuthorityForLinks } from "./resource-policy.ts";
@@ -116,6 +123,9 @@ const requestCaller = Effect.flatMap(RequestCaller, (caller) =>
     ? Effect.die("MCP request has no authenticated caller")
     : Effect.succeed(caller),
 );
+const RequestPolicy = Context.Reference<unknown>("hosted/McpRequestPolicy", {
+  defaultValue: () => undefined,
+});
 const RequestBackend = Context.Reference<McpBackend<RequestError>>("hosted/McpRequestBackend", {
   defaultValue: () => ({
     listSkills: unavailable,
@@ -272,6 +282,7 @@ export const makeHostedMcp = (
     ...(interactions === undefined ? {} : { interactions }),
     ...(maxSessions === undefined ? {} : { maxSessions }),
     caller: requestCaller,
+    permissions: Effect.map(RequestPolicy, (policy) => JSON.stringify(policy)),
     mode: requestMode,
     toolMode: requestToolMode,
     ...(appsHost ? { partition: requestPartition } : {}),
@@ -317,6 +328,7 @@ export const dispatchHostedMcp = <E, R>(
   appsHost: boolean,
 ) =>
   Effect.gen(function* () {
+    const began = yield* Clock.currentTimeMillis;
     const authentication = yield* McpAuthentication;
     const speculation = yield* CurrentSpeculation;
     const request = yield* HttpServerRequest.HttpServerRequest;
@@ -371,13 +383,15 @@ export const dispatchHostedMcp = <E, R>(
     const caller = callerSpanAttributes(access.access.organization, access.userId);
     yield* Effect.annotateCurrentSpan(caller);
     const named = namedSettings(new URL(request.url, authentication.origin));
-    const authenticate = Effect.annotateCurrentSpan(caller).pipe(
+    const authenticated = Effect.annotateCurrentSpan(caller).pipe(
       Effect.andThen(
         (
           speculation?.authenticate ??
           authentication.authenticate(headers, named, access.access.organization)
         ).pipe(Effect.annotateSpans(caller)),
       ),
+    );
+    const authenticate = authenticated.pipe(
       Effect.flatMap(scoped),
       Effect.provideContext(services),
     );
@@ -387,6 +401,31 @@ export const dispatchHostedMcp = <E, R>(
     const current = Effect.flatMap(Ref.getAndSet(firstUse, undefined), (fresh) =>
       fresh === undefined ? authenticate : Effect.succeed(fresh),
     );
+    let checked: { readonly at: number; readonly unchanged: Effect.Effect<boolean | undefined> } = {
+      at: began,
+      unchanged: Effect.succeed(true),
+    };
+    const unchangedNow = Effect.gen(function* () {
+      const at = yield* Clock.currentTimeMillis;
+      const unchanged = yield* Effect.match(authenticated, {
+        onSuccess: (fresh) => sameAccess(fresh, access),
+        onFailure: () => false,
+      });
+      checked = { at, unchanged: Effect.succeed(unchanged) };
+      return unchanged;
+    });
+    const listed: ListedConnection = {
+      unchangedNow,
+      unchangedLately: Effect.gen(function* () {
+        const at = yield* Clock.currentTimeMillis;
+        if (at - checked.at >= connectionCheckMaxAgeMillis)
+          checked = {
+            at,
+            unchanged: yield* Effect.cached(within(unchangedNow, sharedReadTriesMillis)),
+          };
+        return (yield* checked.unchanged) === true;
+      }),
+    };
     const gate =
       speculation === undefined
         ? undefined
@@ -621,7 +660,14 @@ export const dispatchHostedMcp = <E, R>(
       listSkills: (input, options) =>
         current.pipe(Effect.flatMap((fresh) => fresh.listSkills(input, options))),
       bundleSkills: (input, options) =>
-        current.pipe(Effect.flatMap((fresh) => fresh.bundleSkills(input, options))),
+        options?.listedTogether === undefined || speculation !== undefined
+          ? current.pipe(Effect.flatMap((fresh) => fresh.bundleSkills(input, options)))
+          : backend.bundleSkills(input, options).pipe(
+              Effect.provideService(CurrentListedConnection, listed),
+              Effect.catchTag("ReadSkillsAlone", () =>
+                Effect.flatMap(authenticate, (fresh) => fresh.bundleSkills(input, options)),
+              ),
+            ),
       readSkill: (input) => current.pipe(Effect.flatMap((fresh) => fresh.readSkill(input))),
 
       authorizeElicitation: (input) =>
@@ -667,6 +713,7 @@ export const dispatchHostedMcp = <E, R>(
         return url.toString();
       }),
       Effect.provideService(RequestCaller, mcpSessionKey(access)),
+      Effect.provideService(RequestPolicy, access.grant.policy),
       Effect.provideService(RequestPartition, access.access.organization),
       Effect.provideService(
         RequestMode,

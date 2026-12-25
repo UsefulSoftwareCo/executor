@@ -1,0 +1,13 @@
+diff --git a/packages/app-cache/src/sqlite.ts b/packages/app-cache/src/sqlite.ts
+index 4575b81934..4f2dafcbf1 100644
+--- a/packages/app-cache/src/sqlite.ts
++++ b/packages/app-cache/src/sqlite.ts
+@@ -123,7 +123,7 @@
+             const row = read(key);
+             const covers = (kept: number, asked: number) => kept >= asked && kept <= asked + extra;
+             if (
+-              extra > 0 &&
++              extra < 0 &&
+               row !== undefined &&
+               row.value === value &&
+               row.lease === null &&

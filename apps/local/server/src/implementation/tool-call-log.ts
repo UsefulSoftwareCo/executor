@@ -311,6 +311,12 @@ export const localToolCallReads = (
       const kept = timestamp(now - retentionMillis);
       const pattern = reference === null && search !== "" ? containing(search) : null;
       const scope: Statement.Fragment = sql`c.started_at >= ${kept}::timestamptz`;
+      const storedKind: Statement.Fragment =
+        query.kind === undefined
+          ? sql`true`
+          : query.kind === "unrecorded"
+            ? sql`c.kind is null`
+            : sql`c.kind = ${query.kind}`;
       const matching: Statement.Fragment =
         reference !== null
           ? sql`${scope} and c.id = ${reference}`
@@ -318,6 +324,7 @@ export const localToolCallReads = (
             and c.started_at >= ${since}::timestamptz
             and (${query.app ?? null}::text is null or c.app_id = ${query.app ?? null})
             and (${query.tool ?? null}::text is null or c.tool = ${query.tool ?? null})
+            and ${storedKind}
             and (${query.status ?? null}::text is null or ${status} = ${query.status ?? null})
             and (${query.source ?? null}::text is null or c.source = ${query.source ?? null})
             and (${query.agent ?? null}::text is null or c.source_id = ${query.agent ?? null})

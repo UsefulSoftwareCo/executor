@@ -16,6 +16,7 @@ import {
   VersionId,
   linkedRequirements,
   makeExecutorStorage,
+  type AppAccounts,
   type Executor,
 } from "@executor-js/sdk/core";
 import { Context, Effect, Fiber, Layer, Redacted, Schema, type Scope, Tracer } from "effect";
@@ -67,14 +68,26 @@ export interface AppShape {
   readonly own: number;
   readonly shared: number;
 }
-export type GrantShape = "everything" | "even apps" | "one account";
+export type GrantShape = "everything" | "even apps" | "one account" | "an account each";
+export type Person = "ada" | "ben";
+export interface LinkShape {
+  readonly app: number;
+  readonly slot: "mine" | "team";
+  readonly subject: Person | null;
+  readonly account: AccountId;
+}
 
 const owner = OwnerId.make("organization:org_here");
 const origin = "https://executor.example";
 export const appId = (index: number) => AppId.make(`app_${index}`);
+export const tool = ToolName.make("sync");
 export const versionId = (index: number, version: 0 | 1 | "new") =>
   VersionId.make(`dpl_${index}_${version}`);
-const account = (person: "ada" | "ben", index: number) => AccountId.make(`acc_${person}_${index}`);
+export const account = (person: Person, index: number) => AccountId.make(`acc_${person}_${index}`);
+export const outsideAccounts = [
+  { id: AccountId.make("acc_departed"), organization: "org_here", person: "cyd" },
+  { id: AccountId.make("acc_elsewhere"), organization: "org_elsewhere", person: "ada" },
+] as const;
 const pageTool = {
   name: "open",
   description: "Opens the app's page",
@@ -167,6 +180,23 @@ export const appListHost = (apps: ReadonlyArray<AppShape>) =>
       start: () => Effect.die(new Error("Listing apps started the app host")),
       appUrl: () => Effect.succeed(origin),
     } as unknown as AppsHostOptions)(executor);
+    yield* sql`insert into organization values ('org_elsewhere')`;
+    yield* sql`insert into "user" values ('cyd')`;
+    yield* sql`insert into member values ('mem_elsewhere', 'org_elsewhere', 'ada', 'owner')`;
+    for (const { id, organization, person } of outsideAccounts) {
+      yield* sql`insert into executor_accounts
+        (id, owner, provider, method, label, encrypted_credentials, created_at)
+        values (${id}, ${`organization:${organization}`}, 'prv_any', 'key', ${id}, ''::bytea, now())`;
+      yield* sql`insert into hosted_account_access
+        (account_id, organization_id, kind, personal_user_id)
+        values (${id}, ${organization}, 'personal', ${person})`;
+    }
+    const link = ({ app, slot, subject, account }: LinkShape) =>
+      sql`insert into hosted_app_account_links (app, requirement, subject, account, linked_by)
+        values (${appId(app)}, ${slot}, ${subject}, ${account}, 'ben') on conflict do nothing`;
+    const unlink = ({ app, slot, subject, account }: LinkShape) =>
+      sql`delete from hosted_app_account_links where app = ${appId(app)} and requirement = ${slot}
+        and subject is not distinct from ${subject} and account = ${account}`;
     for (const [index, shape] of apps.entries()) {
       const id = appId(index);
       const code = `code_${index}`;
@@ -197,6 +227,7 @@ export const appListHost = (apps: ReadonlyArray<AppShape>) =>
             values (${id}, ${slot}, null, ${account("ben", linked)}, 'ben')`;
       }
     }
+    const calledWith: Array<AppAccounts | undefined> = [];
     const served = {
       ...wrapped,
       tools: {
@@ -224,6 +255,11 @@ export const appListHost = (apps: ReadonlyArray<AppShape>) =>
             })),
             remaining: 0,
             missing: [],
+          }),
+        call: ({ accounts }: Parameters<Executor["tools"]["call"]>[0]) =>
+          Effect.sync(() => {
+            calledWith.push(accounts);
+            return { status: "completed" as const, value: null };
           }),
       },
     } satisfies Executor;
@@ -253,9 +289,9 @@ export const appListHost = (apps: ReadonlyArray<AppShape>) =>
           nativeApps: appsHostNativeApps(Effect.succeed({ ...extended })),
         };
       };
-    const access = (grant: GrantShape, toolMode: ToolMode = "legacy") =>
+    const access = (grant: GrantShape, toolMode: ToolMode = "legacy", person: Person = "ada") =>
       Schema.decodeUnknownSync(McpAccess)({
-        userId: "ada",
+        userId: person,
         clientId: "client",
         access: { organization: "org_here", owner, role: "member" },
         grant: {
@@ -274,14 +310,17 @@ export const appListHost = (apps: ReadonlyArray<AppShape>) =>
                           {
                             app: appId(index),
                             tools: { kind: "all" },
-                            ...(grant === "one account"
-                              ? {
+                            ...(grant === "even apps"
+                              ? {}
+                              : {
                                   targets: [
                                     { kind: "app" },
-                                    { kind: "account", id: account("ada", 0) },
+                                    {
+                                      kind: "account",
+                                      id: account("ada", grant === "one account" ? 0 : index % 2),
+                                    },
                                   ],
-                                }
-                              : {}),
+                                }),
                           },
                         ],
                   ),
@@ -294,18 +333,18 @@ export const appListHost = (apps: ReadonlyArray<AppShape>) =>
         Context.add(McpBackendExtension, extensionFor(namesOwner)),
       );
     const services = servicesFor(true);
-    const caller = (grant: GrantShape) =>
+    const caller = (grant: GrantShape, person?: Person) =>
       Context.make(CurrentOrganization, access(grant).access).pipe(
         Context.add(CurrentPolicy, grantAuthorization(access(grant).grant.policy)),
-        Context.add(CurrentUserId, "ada"),
+        Context.add(CurrentUserId, access(grant, undefined, person).userId),
         Context.merge(services),
       );
-    const request = (grant: GrantShape, reads?: CallerReads) =>
-      hostedMcpBackend.pipe(Effect.provideContext(caller(grant)), (backend) =>
+    const request = (grant: GrantShape, reads?: CallerReads, person?: Person) =>
+      hostedMcpBackend.pipe(Effect.provideContext(caller(grant, person)), (backend) =>
         reads === undefined ? backend : Effect.provideService(backend, CurrentCallerReads, reads),
       );
 
-    const accountsAlone = (grant: GrantShape, app: AppId) =>
+    const accountsAlone = (grant: GrantShape, app: AppId, person?: Person) =>
       Effect.gen(function* () {
         const found = yield* served.apps.get({ owner, app });
         return linkedRequirements(
@@ -316,11 +355,16 @@ export const appListHost = (apps: ReadonlyArray<AppShape>) =>
             account: link,
           })),
         );
-      }).pipe(Effect.provideContext(caller(grant)));
+      }).pipe(Effect.provideContext(caller(grant, person)));
 
-    const sharedReads = Effect.gen(function* () {
-      const reads = callerReads(makeSharedReads(), access("everything"), { mode: "model" });
-      const busy = yield* Effect.forEach([0, 1], () =>
+    const sharedReadsOf = Effect.fn(function* (
+      callers: ReadonlyArray<{ readonly grant: GrantShape; readonly person?: Person }>,
+    ) {
+      const shared = makeSharedReads();
+      const readsOf = callers.map(({ grant, person }) =>
+        callerReads(shared, access(grant, undefined, person), { mode: "model" }),
+      );
+      const busy = yield* Effect.forEach([...readsOf, ...readsOf], (reads) =>
         Effect.forkChild(reads.share("discoveryAccess", Effect.never, Effect.never), {
           startImmediately: true,
         }),
@@ -333,8 +377,12 @@ export const appListHost = (apps: ReadonlyArray<AppShape>) =>
           yield* Effect.forEach(busy, Fiber.interrupt, { discard: true });
           return yield* Effect.forEach(waiting, Fiber.join);
         });
-      return { reads, waitTogether };
+      return { readsOf, waitTogether };
     });
+    const sharedReads = Effect.map(
+      sharedReadsOf([{ grant: "everything" }]),
+      ({ readsOf: [reads], waitTogether }) => ({ reads, waitTogether }),
+    );
 
     const recorded = <A, E, R>(work: Effect.Effect<A, E, R>) =>
       Effect.gen(function* () {
@@ -421,6 +469,21 @@ export const appListHost = (apps: ReadonlyArray<AppShape>) =>
       request,
       accountsAlone,
       sharedReads,
+      sharedReadsOf,
+      calledWith,
+      link,
+      unlink,
+      linkUnreadableAccount: (index: number) =>
+        Effect.gen(function* () {
+          yield* sql`insert into executor_accounts
+            (id, owner, provider, method, label, encrypted_credentials, created_at)
+            values ('unreadable', ${owner}, 'prv_any', 'key', 'unreadable', ''::bytea, now())`;
+          yield* sql`insert into hosted_account_access
+            (account_id, organization_id, kind, personal_user_id)
+            values ('unreadable', 'org_here', 'personal', 'ben')`;
+          yield* sql`insert into hosted_app_account_links (app, requirement, subject, account, linked_by)
+            values (${appId(index)}, 'team', null, 'unreadable', 'ben')`;
+        }),
       recorded,
       mcp,
       activate: (index: number, version: 0 | 1) =>

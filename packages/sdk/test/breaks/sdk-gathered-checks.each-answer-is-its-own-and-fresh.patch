@@ -1,0 +1,10 @@
+--- a/packages/sdk/src/implementation/gathered.ts
++++ b/packages/sdk/src/implementation/gathered.ts
+@@ -20,7 +20,6 @@
+         const round = (open ??= { items: [], answers: undefined });
+         const index = round.items.push(item) - 1;
+         const answered = Effect.gen(function* () {
+-          if (open === round) open = undefined;
+           if (round.answers === undefined && together) {
+             round.answers = yield* within(answer(round.items), triesMillis);
+             together = round.answers !== undefined;

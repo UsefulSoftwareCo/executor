@@ -11,16 +11,18 @@ import {
   Semaphore,
   Tracer,
 } from "effect";
-import type { SqlClient } from "effect/sql";
+import { SqlClient } from "effect/sql";
 import {
   ConnectionReservations,
   type OpenedConnections,
+  cloudApplicationName,
   type cloudDatabaseConnection,
   cloudDatabasePool,
   type cloudDirectDatabaseConnection,
 } from "./database.ts";
 
-const idleWindow = Duration.seconds(120);
+const idleWindow = Duration.seconds(60);
+const heldCheckSeconds = 30;
 
 export const objectConnectionLimit = 4;
 
@@ -50,13 +52,19 @@ export class ObjectDatabase extends Context.Service<ObjectDatabase, ObjectDataba
   "executor/cloud/ObjectDatabase",
 ) {}
 
-const applicationName = (owner: string) => `executor ${owner}`.slice(0, 63);
+type ObjectConnection = Effect.Success<
+  typeof cloudDatabaseConnection | typeof cloudDirectDatabaseConnection
+>;
 
-export const cloudObjectDatabase = Effect.fn(function* (
-  route: typeof cloudDatabaseConnection | typeof cloudDirectDatabaseConnection,
+export const cloudObjectDatabase = Effect.fn(function* <E, R>(
+  route: Effect.Effect<ObjectConnection, E, R>,
+  applicationName: string = cloudApplicationName,
 ) {
   const connection = yield* route;
-  return Effect.fn(function* (owner: string, linger: Duration.Duration = idleWindow) {
+  return Effect.fn(function* (
+    waitingPrograms: () => number,
+    linger: Duration.Duration = idleWindow,
+  ) {
     const root = Scope.makeUnsafe();
     const lock = yield* Semaphore.make(1);
     let window: ActiveWindow | undefined;
@@ -95,7 +103,7 @@ export const cloudObjectDatabase = Effect.fn(function* (
             route: connection.route,
             maxConnections: objectConnectionLimit,
             idleTimeout: idleWindow,
-            applicationName: applicationName(owner),
+            applicationName,
             statementGroups: true,
           }),
           scope,
@@ -123,6 +131,36 @@ export const cloudObjectDatabase = Effect.fn(function* (
         return Scope.close(expired.scope, Exit.void);
       });
 
+    // external: Cloudflare lets a connection keep its object in memory only for the 15 minutes after
+    // it opened. The window's connection may be older, so waiting programs get one of their own.
+    const holdForPrograms = Effect.gen(function* () {
+      if (waitingPrograms() === 0) return;
+      const held = yield* Layer.build(
+        cloudDatabasePool({
+          url: yield* connection.connectionString,
+          route: connection.route,
+          maxConnections: 1,
+          idleTimeout: idleWindow,
+          applicationName,
+        }),
+      );
+      const sql = Context.get(held, SqlClient.SqlClient);
+      const check = sql`select 1`.pipe(
+        Effect.timeout("10 seconds"),
+        Effect.ignore({ log: "Warn", message: "A waiting program has no database connection" }),
+      );
+      let idleSeconds = 0;
+      for (let second = 0; idleSeconds < Duration.toSeconds(linger); second += 1) {
+        if (second % heldCheckSeconds === 0) yield* check;
+        yield* Effect.sleep("1 second");
+        idleSeconds = waitingPrograms() > 0 ? 0 : idleSeconds + 1;
+      }
+    }).pipe(
+      Effect.scoped,
+      Effect.withTracerEnabled(false),
+      Effect.ignoreCause({ log: "Warn", message: "The hold for waiting programs ended early" }),
+    );
+
     const release = ([leased, caller]: readonly [ActiveWindow, Caller]) =>
       lock.withPermits(1)(
         Effect.gen(function* () {
@@ -132,6 +170,7 @@ export const cloudObjectDatabase = Effect.fn(function* (
           if (window !== leased) return yield* Scope.close(leased.scope, Exit.void);
           if (Duration.isZero(linger)) return yield* close(leased);
           leased.idle = yield* Effect.sleep(linger).pipe(
+            Effect.andThen(holdForPrograms),
             Effect.andThen(lock.withPermits(1)(close(leased))),
             Effect.forkIn(root),
           );
@@ -147,7 +186,7 @@ export const cloudObjectDatabase = Effect.fn(function* (
           callers.push(caller);
           const idle = current.idle;
           current.idle = undefined;
-          if (idle !== undefined) yield* Fiber.interrupt(idle);
+          if (idle !== undefined) yield* Effect.forkIn(Fiber.interrupt(idle), root);
           return [current, caller] as const;
         }),
       ),

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Skipping an unchanged write while a loader holds the entry leaves its lease in place, so the loader still publishes over the write."
+}

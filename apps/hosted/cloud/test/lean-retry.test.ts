@@ -3,7 +3,7 @@ import { property, tests } from "@executor-js/lab";
 import { BuildMemoryExceeded } from "@executor-js/sdk/contracts";
 import { Effect, Schema } from "effect";
 import { makeBuildAdmission } from "../src/implementation/build-admission.ts";
-import { leanAfterMemory } from "../src/implementation/lean-retry.ts";
+import { leanAfterMemory, stoppedForMemory } from "../src/implementation/lean-retry.ts";
 import declarations from "./lean-retry.verifies.ts";
 
 const turns = (count: number) =>
@@ -14,7 +14,12 @@ const Build = Schema.Struct({
   runsFor: Schema.Literals([1, 2, 3, 4]),
 });
 
-const Outcome = Schema.Literals(["built", "memory", "refused"]);
+const Outcome = Schema.Literals([
+  "built",
+  "Worker exceeded memory limit.",
+  "Worker exceeded CPU time limit.",
+  "Network connection lost.",
+]);
 
 tests(declarations, {
   "memory-only-once": property({ first: Outcome, second: Outcome }, ({ first, second }) =>
@@ -23,12 +28,22 @@ tests(declarations, {
       const answer = yield* leanAfterMemory((lean) => {
         builds.push(lean);
         const outcome = lean ? second : first;
-        return outcome === "built"
-          ? Effect.succeed("built")
-          : Effect.fail(outcome === "memory" ? new BuildMemoryExceeded() : "refused");
-      }).pipe(Effect.catch((error) => Effect.succeed(error === "refused" ? "refused" : "memory")));
-      expect(builds).toEqual(first === "memory" ? [false, true] : [false]);
-      expect(answer).toBe(first === "memory" ? second : first);
+        if (outcome === "built") return Effect.succeed("built");
+        return Effect.fail(
+          stoppedForMemory(outcome, lean) ? new BuildMemoryExceeded() : new Error(outcome),
+        );
+      }).pipe(
+        Effect.catch((error) =>
+          Effect.succeed(error instanceof BuildMemoryExceeded ? "memory" : error.message),
+        ),
+      );
+      const outOfMemory = first === "Worker exceeded memory limit.";
+      expect(builds).toEqual(outOfMemory ? [false, true] : [false]);
+      const stoppedAgain = [
+        "Worker exceeded memory limit.",
+        "Worker exceeded CPU time limit.",
+      ].includes(second);
+      expect(answer).toBe(outOfMemory ? (stoppedAgain ? "memory" : second) : first);
     }),
   ),
   "lean-runs-alone": property({ builds: Schema.Array(Build) }, ({ builds }) =>

@@ -45,7 +45,7 @@ export const filter = onBoth({
   name: "filter",
   selfHostBuildsApps: true,
   feature,
-  title: (product) => `Filter ${product}'s Activity by app, then clear the filter`,
+  title: (product) => `Filter ${product}'s Activity by app, clear the filter, then filter by kind`,
   proves: ["activity.tool-calls/filter"],
   checkpoints: [
     {
@@ -57,6 +57,21 @@ export const filter = onBoth({
       id: "cleared",
       behavior: "activity.tool-calls/filter",
       caption: "Clear filters lists every call again",
+    },
+    {
+      id: "by-kind",
+      behavior: "activity.tool-calls/filter",
+      caption: "Filtering by kind lists only the calls that can make changes",
+    },
+    {
+      id: "reads-only",
+      behavior: "activity.tool-calls/filter",
+      caption: "Choosing Reads only lists only the calls that read",
+    },
+    {
+      id: "not-recorded",
+      behavior: "activity.tool-calls/filter",
+      caption: "Choosing Not recorded lists only the call logged without a kind",
     },
   ],
 });

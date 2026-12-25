@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/invocation-summary.ts b/apps/hosted/cloud/src/implementation/invocation-summary.ts
+index 2063d86386..1e4cc8f820 100644
+--- a/apps/hosted/cloud/src/implementation/invocation-summary.ts
++++ b/apps/hosted/cloud/src/implementation/invocation-summary.ts
+@@ -142,6 +142,7 @@ export const recordInvocations = (
+           ),
+         ),
+         Effect.flatMap((event) => invocationSummary(hosts, event)),
++        Effect.tap((attributes) => Effect.logInfo("Recorded an invocation", attributes)),
+         Effect.flatMap((attributes) =>
+           Effect.withSpan(Effect.void, "cloudflare.invocation", {
+             root: true,

@@ -209,6 +209,8 @@ export const cloudDirectDatabaseConnection = Effect.gen(function* () {
 
 const connectAttemptTimeout = Duration.millis(2500);
 
+export const cloudApplicationName = "executor";
+
 export const cloudDatabasePool = (options: {
   readonly url: Redacted.Redacted;
   readonly route: DatabaseRoute;

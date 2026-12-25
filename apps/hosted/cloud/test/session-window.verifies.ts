@@ -1,0 +1,42 @@
+import type { TestFile } from "@executor-js/test-policy";
+
+export default {
+  id: "cloud-session-window",
+  kind: "invariant",
+  tests: {
+    "closes-a-minute-after-the-last-request": {
+      title:
+        "a session object keeps its database connection while a request runs and for 60 s after the last one, then closes it",
+      invariant: "cloud-session-connections-close-after-a-minute",
+    },
+    "waiting-program-outlives-late-alarms": {
+      title:
+        "a program waiting for approval keeps a database connection open, and can be resumed after 14 minutes with alarms that come 45 s late, three minutes late or never",
+      invariant: "cloud-waiting-programs-outlive-late-alarms",
+    },
+    "busy-session-holds-with-a-new-connection": {
+      title:
+        "a program that starts to wait after 20 minutes of requests on one connection can be resumed after 14 minutes with no alarm at all",
+      invariant: "cloud-waiting-programs-hold-with-a-new-connection",
+    },
+    "lost-connection-is-opened-again": {
+      title: "a waiting program's session object opens a connection again within 30 s of losing it",
+      invariant: "cloud-waiting-programs-replace-a-lost-connection",
+    },
+    "window-starts-again-after-the-last-program": {
+      title:
+        "a session object keeps its connection while any program waits, and closes it 60 s after the last one is answered, denied, cancelled, failed, interrupted or expired",
+      invariant: "cloud-session-connections-close-after-the-last-program",
+    },
+    "waiting-program-is-held-by-its-alarm": {
+      title:
+        "with a database that refuses connections, a program waiting for approval is not failed and can be resumed ten minutes later, and its object leaves memory once the program ended",
+      invariant: "cloud-waiting-programs-hold-their-object",
+    },
+    "session-continues-after-eviction": {
+      title:
+        "an idle session object leaves memory 70 s after its last request, and the next request continues the same session",
+      invariant: "cloud-sessions-continue-after-eviction",
+    },
+  },
+} as const satisfies TestFile;

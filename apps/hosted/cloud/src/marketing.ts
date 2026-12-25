@@ -15,7 +15,7 @@ import { AppCards } from "./infrastructure/app-cards-worker.ts";
 import { Marketing } from "./infrastructure/marketing-worker.ts";
 import { cloudSite } from "./infrastructure/site.ts";
 import { cloudApiOrigin, productionStage, stageName } from "./infrastructure/stage.ts";
-import { cloudObservability } from "./infrastructure/telemetry.ts";
+import { sampledCloudObservability } from "./infrastructure/telemetry.ts";
 import { workerBuild } from "./infrastructure/worker-build.ts";
 import { identityBindings } from "./infrastructure/release.ts";
 import { workerCode } from "./infrastructure/deploy-bundles.ts";
@@ -45,7 +45,7 @@ export default Marketing.make(
         ...(yield* identityBindings("Marketing")),
         EXECUTOR_API_ORIGIN: yield* cloudApiOrigin.pipe(Effect.orDie),
       },
-      ...(yield* cloudObservability),
+      ...(yield* sampledCloudObservability),
       compatibility: { date: "2026-09-08", flags: ["nodejs_compat", "no_brotli_content_encoding"] },
       assets: {
         directory: site.outdir,

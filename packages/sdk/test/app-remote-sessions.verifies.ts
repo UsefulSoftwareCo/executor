@@ -24,5 +24,15 @@ export default {
         "a call whose account or server is not certain goes on a remote session of its own, and no call ends another client session's",
       invariant: "uncertain-remote-session-not-used",
     },
+    "running-calls": {
+      title:
+        "a remote session an app closes while other calls are on it is ended only once the last of them has its answer",
+      invariant: "remote-session-in-use-not-ended",
+    },
+    "unused-session": {
+      title:
+        "a remote session an app closes is ended once no other call is on it, however the last of them went",
+      invariant: "closed-remote-session-ended",
+    },
   },
 } as const satisfies TestFile;

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without its own connection, a waiting program depends on its alarm. If that comes 45 s late, the object has left memory and the program is lost."
+}

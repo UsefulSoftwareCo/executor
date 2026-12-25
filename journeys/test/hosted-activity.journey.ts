@@ -3,7 +3,12 @@ import { Effect } from "effect";
 import { journey, type HostedPerson } from "../src/implementation/harness.ts";
 import { empty, filter, loadMore, statuses } from "../src/journeys/hosted-activity.ts";
 import { appsPath, openAppTab, openSignedIn } from "./support/hosted.ts";
-import { callRow as row, toolCalls as calls } from "./support/hosted-pages.ts";
+import {
+  callRow as row,
+  chooseKind,
+  toolCalls as calls,
+  unknownTool,
+} from "./support/hosted-pages.ts";
 import { agentRuns, createGreeter, createNotebook } from "./support/hosted-apps.ts";
 
 const activityPath = (hosted: HostedPerson) => appsPath(hosted).replace(/\/apps$/u, "/activity");
@@ -112,6 +117,46 @@ for (const declaration of [filter.selfHost, filter.cloud])
       yield* web.act("see every call again", (page) => row(page, "double").waitFor());
       const cleared = yield* web.checkpoint("cleared");
       expect(cleared).toContain("hello Greeter");
+      yield* agentRuns(hosted, 'return await tools.notebook.record({ message: "Water" });');
+      yield* agentRuns(hosted, "return await tools.notebook.missing({});");
+      yield* hosted.callsRecorded(app, ["succeeded", "succeeded", "failed"]);
+      yield* web.act("reload Activity", (page) => page.reload());
+      yield* web.act("see the new calls", async (page) => {
+        await row(page, "record").waitFor();
+        await row(page, unknownTool).waitFor();
+      });
+      yield* web.act("filter by calls that can make changes", (page) =>
+        chooseKind(page, "Can make changes"),
+      );
+      yield* web.act("see only the write", async (page) => {
+        await row(page, "record").waitFor();
+        await row(page, "double").waitFor({ state: "detached" });
+      });
+      const writes = yield* web.checkpoint("by-kind");
+      expect(writes).toContain('button "record ');
+      expect(writes).not.toContain('button "double ');
+      expect(writes).not.toContain('button "hello ');
+      expect(writes).not.toContain(unknownTool);
+      yield* web.act("filter by calls that only read", (page) => chooseKind(page, "Reads only"));
+      yield* web.act("see only the reads", async (page) => {
+        await row(page, "double").waitFor();
+        await row(page, "record").waitFor({ state: "detached" });
+      });
+      const reads = yield* web.checkpoint("reads-only");
+      expect(reads).toContain('button "double ');
+      expect(reads).toContain('button "hello ');
+      expect(reads).not.toContain('button "record ');
+      expect(reads).not.toContain(unknownTool);
+      yield* web.act("filter by calls without a kind", (page) => chooseKind(page, "Not recorded"));
+      yield* web.act("see only the call without a kind", async (page) => {
+        await row(page, unknownTool).waitFor();
+        await row(page, "double").waitFor({ state: "detached" });
+      });
+      const unrecorded = yield* web.checkpoint("not-recorded");
+      expect(unrecorded).toContain(unknownTool);
+      expect(unrecorded).not.toContain('button "record ');
+      expect(unrecorded).not.toContain('button "double ');
+      expect(unrecorded).not.toContain('button "hello ');
     }),
   );
 

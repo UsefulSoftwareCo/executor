@@ -35,6 +35,7 @@ import { Api } from "./infrastructure/api-worker.ts";
 import {
   cloudObservability,
   cloudTelemetry,
+  sampledCloudObservability,
   telemetryBindings,
 } from "./infrastructure/telemetry.ts";
 
@@ -164,7 +165,7 @@ export const appPagesProps = (worker: "app-pages" | "app-pages-apps") =>
             worker === "app-pages" && (yield* frontsBuildAppsPlatform.pipe(Effect.orDie)),
         }),
       )),
-      ...(yield* cloudObservability),
+      ...(yield* worker === "app-pages" ? sampledCloudObservability : cloudObservability),
       env: {
         ...(yield* postHogBindings(id)).env,
         AppWorkflows: Cloudflare.Workflow("AppWorkflows", {

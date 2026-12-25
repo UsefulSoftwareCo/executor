@@ -1,0 +1,13 @@
+diff --git a/packages/app-cache/src/sqlite.ts b/packages/app-cache/src/sqlite.ts
+index 4575b81934..d8ecb7e0dd 100644
+--- a/packages/app-cache/src/sqlite.ts
++++ b/packages/app-cache/src/sqlite.ts
+@@ -24,7 +24,7 @@
+ });
+ const Usage = Schema.Struct({ bytes: Schema.Number, count: Schema.Number });
+ const expiryHeadroomMs = 60 * 60 * 1_000;
+-const shortestRetentionWithHeadroomMs = 24 * 60 * 60 * 1_000;
++const shortestRetentionWithHeadroomMs = 60 * 1_000;
+ 
+ const initialize = (storage: CacheSqlStorage) =>
+   storage.transactionSync(() => {

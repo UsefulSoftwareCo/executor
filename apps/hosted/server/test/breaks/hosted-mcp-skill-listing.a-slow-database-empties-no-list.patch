@@ -1,0 +1,11 @@
+--- a/apps/hosted/server/src/contracts/skills.ts
++++ b/apps/hosted/server/src/contracts/skills.ts
+@@ -15,7 +15,7 @@
+ } from "@executor-js/sdk/core";
+ import { OrganizationReference, RequireOrganization } from "./organization.ts";
+ 
+-export const sharedReadTriesMillis = [1_000, 500];
++export const sharedReadTriesMillis = [500, 1_000];
+ export const connectionCheckMaxAgeMillis = 1_000;
+ 
+ export class ReadSkillsAlone extends Schema.TaggedError<ReadSkillsAlone>()("ReadSkillsAlone", {}) {}

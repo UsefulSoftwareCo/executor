@@ -30,5 +30,11 @@ export const nodeSqliteCache = Effect.gen(function* () {
   return {
     execute,
     get: (query: string) => db.prepare(query).get(),
+    moveStoredTimesBack: (ms: number) =>
+      db
+        .prepare(
+          "UPDATE executor_cache SET fresh = fresh - ?, stale = stale - ?, lease_until = lease_until - ?, touched = touched - ?",
+        )
+        .run(ms, ms, ms, ms),
   };
 });

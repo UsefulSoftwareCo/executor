@@ -1200,9 +1200,9 @@ export class Records {
       trimmed("traces", traces.length);
       trimmed("runs", runs.length);
     }
+    // external: Cloudflare bills every row a statement reads, so this finds the cut from the newest rowid instead of walking the rows it keeps. SQLite numbers each new row one above the highest, so rowids here follow the order of removal.
     this.#exec(
-      `DELETE FROM records_removed WHERE rowid IN (SELECT rowid FROM records_removed
-         ORDER BY removed_at DESC LIMIT -1 OFFSET ?)`,
+      "DELETE FROM records_removed WHERE rowid <= (SELECT max(rowid) FROM records_removed) - ?",
       this.#tombstoneLimit,
     );
     return { deleted: budget - left, more: left <= 0 };
