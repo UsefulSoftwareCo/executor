@@ -1,19 +1,61 @@
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
 import { Effect } from "effect";
-import { json } from "../testing/agent-sign-in.ts";
+import { answerConsent, answerDevice, json } from "../testing/agent-sign-in.ts";
 import { startAuthHost } from "../testing/auth-host.ts";
 import { openDesktopWindow } from "../testing/desktop-sign-in.ts";
+import { outsideOrganizationCode } from "../src/implementation/session-organization.ts";
 import declarations from "./desktop-sessions.verifies.ts";
 
-const staysInItsOrganization = async (host: Effect.Success<ReturnType<typeof startAuthHost>>) => {
-  const { owner, team } = host;
-  const created = await owner.send("POST", "/organization/create", {
+type AuthHost = Effect.Success<ReturnType<typeof startAuthHost>>;
+
+const anotherOrganization = async (host: AuthHost) => {
+  const created = await host.owner.send("POST", "/organization/create", {
     name: "Other",
     slug: "other",
     keepCurrentActiveOrganization: true,
   });
-  const other = (await json(created))["id"] ?? "";
+  return (await json(created))["id"] ?? "";
+};
+
+const grantsOnlyItsOrganization = async (host: AuthHost) => {
+  const { owner, team } = host;
+  const other = await anotherOrganization(host);
+  const agent = host.browser();
+  const window = await openDesktopWindow(host, owner, team);
+  const access = () => structuredClone([host.tables["apikey"], host.tables["mcpGrant"]]);
+  const answers = async (person: typeof window, organization: string) => [
+    await person.send("POST", "/api-key/create", { name: "token", metadata: { organization } }),
+    (await answerConsent(agent, person, organization)).consent,
+    await answerDevice(agent, person, organization),
+  ];
+  const statuses = (responses: ReadonlyArray<Response>) =>
+    responses.map((response) => response.status);
+
+  const before = access();
+  const refused = await answers(window, other);
+  expect(statuses(refused)).toEqual([403, 403, 403]);
+  for (const response of refused)
+    expect(await response.json()).toMatchObject({ code: outsideOrganizationCode });
+  expect(access()).toEqual(before);
+
+  expect(statuses(await answers(window, team))).toEqual([200, 200, 200]);
+  const account = await window.send("POST", "/api-key/create", { name: "full account" });
+  expect(account.status).toBe(200);
+  for (const organization of [team, other])
+    expect(statuses(await answers(owner, organization))).toEqual([200, 200, 200]);
+  expect(
+    (
+      await openDesktopWindow(host, owner, other).then((opened) =>
+        opened.send("GET", "/get-session"),
+      )
+    ).status,
+  ).toBe(200);
+};
+
+const staysInItsOrganization = async (host: AuthHost) => {
+  const { owner, team } = host;
+  const other = await anotherOrganization(host);
   const colleague = await host.person("colleague");
   const joined = async (organizationId: string): Promise<string> => {
     const row: { id: string } = await host.context.adapter.create({
@@ -89,6 +131,15 @@ tests(declarations, {
       Effect.gen(function* () {
         const host = yield* startAuthHost("off");
         yield* Effect.promise(() => staysInItsOrganization(host));
+      }),
+    { runs: 1 },
+  ),
+  "grant-only-their-organization": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const host = yield* startAuthHost("off");
+        yield* Effect.promise(() => grantsOnlyItsOrganization(host));
       }),
     { runs: 1 },
   ),

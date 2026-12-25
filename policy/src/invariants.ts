@@ -3520,9 +3520,34 @@ export const invariants = {
     whyNoSurface:
       "Hosted journeys have no desktop app. The test sends real requests to the hosts' own auth options over an in-memory database.",
     imports: [
+      "../src/implementation/session-organization.ts",
       "../testing/agent-sign-in.ts",
       "../testing/auth-host.ts",
       "../testing/desktop-sign-in.ts",
+    ],
+  },
+  "desktop-sessions-grant-only-their-organization": {
+    file: "apps/hosted/server/test/desktop-sessions.test.ts",
+    rule: "A desktop window creates organization tokens and approves agents and devices only for the organization it was signed in to. The person's own browser session does so for every organization they belong to.",
+    whyNoSurface:
+      "Hosted journeys have no desktop app. The test sends real requests to the hosts' own auth options over an in-memory database.",
+    imports: [
+      "../src/implementation/session-organization.ts",
+      "../testing/agent-sign-in.ts",
+      "../testing/auth-host.ts",
+      "../testing/desktop-sign-in.ts",
+    ],
+  },
+  "sso-sessions-stay-in-their-organization": {
+    file: "apps/hosted/cloud/test/sso-sessions.test.ts",
+    rule: "A desktop window reads and changes SSO connections only of the organization it was signed in to. The person's own browser session manages those of every organization they administer.",
+    whyNoSurface:
+      "Hosted journeys have no desktop app. The test sends real requests to Cloud's own SSO plugin over an in-memory database.",
+    imports: [
+      "../../server/testing/agent-sign-in.ts",
+      "../../server/testing/auth-host.ts",
+      "../../server/testing/desktop-sign-in.ts",
+      "../src/implementation/sso.ts",
     ],
   },
   "hosted-approved-codes-need-membership": {

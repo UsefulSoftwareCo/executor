@@ -58,6 +58,8 @@ export const mcpForbiddenMessage = (code: string | undefined) => {
   switch (code) {
     case "MCP_ORGANIZATION_ACCESS_DENIED":
       return "You no longer have access to this organization. Choose another one.";
+    case "SESSION_ORGANIZATION_ONLY":
+      return "This window is signed in to one organization. Open this page in your browser to approve it for another.";
     case "VIEWER_CHANGED":
       return "The active account changed. Reload this page to continue.";
     case "MCP_BROWSER_REQUEST_REJECTED":

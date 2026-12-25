@@ -1,13 +1,13 @@
 diff --git a/apps/hosted/server/src/implementation/organization-auth.ts b/apps/hosted/server/src/implementation/organization-auth.ts
-index 5e412c6da6..b92456521f 100644
+index 6f6a404b5d..3c476bbbf0 100644
 --- a/apps/hosted/server/src/implementation/organization-auth.ts
 +++ b/apps/hosted/server/src/implementation/organization-auth.ts
-@@ -155,7 +155,7 @@ const refuseOutsidePin = async (context: HookContext, pinned: string) => {
+@@ -142,7 +142,7 @@ const refuseOutsidePin = async (context: HookContext, pinned: string) => {
        const targets = [context.query, context.body].flatMap((input) =>
          Option.toArray(Schema.decodeUnknownOption(PinTarget)(input)),
        );
 -      if (targets.length === 0 || targets.some((target) => target.organizationId !== pinned))
 +      if (targets.length === 0 || targets[0]?.organizationId !== pinned)
-         throw outsidePin();
+         throw outsideOrganization();
      }
    }
