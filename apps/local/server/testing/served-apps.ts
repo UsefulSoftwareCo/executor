@@ -23,7 +23,7 @@ const grantOf = (apps: ReadonlyArray<string> | "every app"): Grant => ({
   target: { kind: "mcp", mode: "model" },
 });
 
-export const localServedApps = (apps: ReadonlyArray<string> | "every app") =>
+const localBackend = (apps: ReadonlyArray<string> | "every app") =>
   Effect.gen(function* () {
     const host = yield* servedAppsHost;
     for (const name of ["one", "two"])
@@ -36,7 +36,13 @@ export const localServedApps = (apps: ReadonlyArray<string> | "every app") =>
       Effect.succeed(grantOf(apps)),
     );
     const native = yield* Effect.fromNullishOr(backend.nativeApps);
-    const { value, asked } = yield* host.askedDuring(
+    return { ...host, backend, native };
+  });
+
+export const localServedApps = (apps: ReadonlyArray<string> | "every app") =>
+  Effect.gen(function* () {
+    const { backend, native, askedDuring } = yield* localBackend(apps);
+    const { value, asked } = yield* askedDuring(
       withRequestLookups(
         Effect.gen(function* () {
           yield* backend.listApps({ toolsOnly: true });
@@ -51,4 +57,21 @@ export const localServedApps = (apps: ReadonlyArray<string> | "every app") =>
       served: value.map(({ app }) => app).toSorted(),
       asked: [...new Set(asked.flat())].toSorted(),
     };
+  }).pipe(Effect.scoped, Effect.provide(servedAppsDatabase));
+
+export const localListReads = (apps: ReadonlyArray<string> | "every app") =>
+  Effect.gen(function* () {
+    const { native, askedDuring } = yield* localBackend(apps);
+    const lists: ReadonlyArray<Effect.Effect<unknown, Error>> = [
+      native.declared,
+      native.prompts,
+      native.resources,
+      native.resourceTemplates,
+    ];
+    return yield* Effect.forEach(lists, (list) =>
+      Effect.map(askedDuring(withRequestLookups(list)), ({ asked, statements }) => ({
+        asked,
+        statements: statements.length,
+      })),
+    );
   }).pipe(Effect.scoped, Effect.provide(servedAppsDatabase));

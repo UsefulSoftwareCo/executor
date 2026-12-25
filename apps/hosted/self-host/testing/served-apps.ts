@@ -7,6 +7,7 @@ import {
   formats,
   servedAppsDatabase,
   servedAppsHost,
+  type Format,
 } from "../../../../packages/apps-host/testing/served-apps.ts";
 import { CurrentPolicy } from "../../server/src/contracts/authorization.ts";
 import { HostedExecutor } from "../../server/src/contracts/executor.ts";
@@ -35,6 +36,8 @@ const shapes = {
 } as const;
 type Organization = keyof typeof shapes;
 
+export const ownerOf = (organization: string) => OwnerId.make(`organization:${organization}`);
+
 const world = Effect.gen(function* () {
   const host = yield* servedAppsHost;
   const { sql } = host;
@@ -47,6 +50,22 @@ const world = Effect.gen(function* () {
   yield* migrateAppAccountLinks;
   yield* migratePersonalAccounts;
   yield* sql`insert into "user" (id) values ('caller'), ('colleague')`;
+  const share = (
+    organization: string,
+    name: string,
+    format: Format,
+    { audience, creator }: (typeof audiences)[keyof typeof audiences],
+  ) =>
+    Effect.gen(function* () {
+      const id = `app_${organization}_${name}_${format}`;
+      yield* host.save({ id, owner: ownerOf(organization), format });
+      yield* sql`insert into hosted_app_access (id, organization_id, creator_id, audience)
+        values (${id}, ${organization}, ${creator}, ${audience})`;
+      if (audience === "groups")
+        yield* sql`insert into hosted_app_groups
+          values (${organization}, ${id}, ${`grp_${name}_${organization}`})`;
+      return id;
+    });
   for (const [organization, everyFormat] of Object.entries(shapes)) {
     yield* sql`insert into organization values (${organization})`;
     yield* sql`insert into member values
@@ -60,23 +79,15 @@ const world = Effect.gen(function* () {
     if (organization !== "elsewhere")
       yield* sql`insert into hosted_group_members
         values (${`grp_team_${organization}`}, ${`mem_caller_${organization}`})`;
-    for (const [name, { audience, creator }] of Object.entries(audiences))
-      for (const format of everyFormat) {
-        const id = `app_${organization}_${name}_${format}`;
-        yield* host.save({ id, owner: `organization:${organization}`, format });
-        yield* sql`insert into hosted_app_access (id, organization_id, creator_id, audience)
-          values (${id}, ${organization}, ${creator}, ${audience})`;
-        if (audience === "groups")
-          yield* sql`insert into hosted_app_groups
-            values (${organization}, ${id}, ${`grp_${name}_${organization}`})`;
-      }
+    for (const [name, access] of Object.entries(audiences))
+      for (const format of everyFormat) yield* share(organization, name, format, access);
   }
 
   const connect = (organization: Organization, policy: GrantPolicy) =>
     hostedMcpBackend.pipe(
       Effect.provideService(CurrentOrganization, {
         organization: OrganizationId.make(organization),
-        owner: OwnerId.make(`organization:${organization}`),
+        owner: ownerOf(organization),
         role: "member",
       }),
       Effect.provideService(CurrentActor, "caller"),
@@ -86,7 +97,12 @@ const world = Effect.gen(function* () {
       Effect.provideService(CurrentPolicy, grantAuthorization(policy)),
       Effect.map((backend): McpBackend<Error> => backend),
     );
-  return { ...host, connect };
+  return {
+    ...host,
+    connect,
+    deployFirst: (organization: Organization) =>
+      share(organization, "first", "new", audiences.everyone),
+  };
 });
 
 export const everything: GrantPolicy = { kind: "all" };
@@ -112,7 +128,6 @@ export const lists = {
   "tools/list": (backend: McpBackend<Error>) =>
     Effect.gen(function* () {
       const native = yield* nativeApps(backend);
-      yield* backend.listApps({ toolsOnly: true });
       yield* native.declared;
       yield* native.visible;
     }),
@@ -120,6 +135,20 @@ export const lists = {
     Effect.flatMap(nativeApps(backend), ({ prompts }) => prompts),
   "resources/list": (backend: McpBackend<Error>) =>
     Effect.flatMap(nativeApps(backend), ({ resources }) => resources),
+  "resources/templates/list": (backend: McpBackend<Error>) =>
+    Effect.flatMap(nativeApps(backend), ({ resourceTemplates }) => resourceTemplates),
+};
+
+export const listsAndIndexes = {
+  ...lists,
+  "tools/list that names the caller's apps": (backend: McpBackend<Error>) =>
+    Effect.gen(function* () {
+      const native = yield* nativeApps(backend);
+      yield* native.declared;
+      yield* backend.listApps({ toolsOnly: true });
+      yield* native.visible;
+    }),
+  search: (backend: McpBackend<Error>) => backend.listApps({ toolsOnly: true }),
 };
 
 export const opens: Readonly<

@@ -1,14 +1,18 @@
 diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/node/gateway.ts
-index b1443ea881..167cdbab56 100644
+index 0eb7fedb57..363f77d88a 100644
 --- a/packages/apps-host/src/node/gateway.ts
 +++ b/packages/apps-host/src/node/gateway.ts
-@@ -552,8 +552,8 @@ export const appsHostBackend = <E extends Error>(
+@@ -562,12 +562,12 @@ export const appsHostBackend = <E extends Error>(
        const listed = yield* listing;
        const missing = apps.filter((app) => !listed.ids.has(app));
        if (missing.length > 0) {
--        const rows = yield* plane.activeIdsFor(missing);
-         for (const app of missing) listed.ids.set(app, undefined);
-+        const rows = yield* plane.activeIdsFor(missing);
++        for (const app of missing) listed.ids.set(app, undefined);
+         const owned = options.owner === undefined ? undefined : listed.owned.get(options.owner);
+         const rows =
+           owned === undefined
+             ? yield* plane.activeIdsFor(missing)
+             : owned.filter((row) => missing.includes(row.app));
+-        for (const app of missing) listed.ids.set(app, undefined);
          for (const row of rows) listed.ids.set(row.app, row.deployment);
        }
        return apps.flatMap((app) => {

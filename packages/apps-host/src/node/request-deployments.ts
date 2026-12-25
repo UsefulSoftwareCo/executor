@@ -1,6 +1,6 @@
 import { Context, Effect } from "effect";
 import type { NativeApp } from "@executor-js/mcp";
-import type { ActiveDeployment } from "./storage.ts";
+import type { ActiveDeployment, ActiveId } from "./storage.ts";
 
 export const RequestDeployments = Context.Reference<
   Map<string, ActiveDeployment | undefined> | undefined
@@ -8,6 +8,7 @@ export const RequestDeployments = Context.Reference<
 
 export interface RequestListing {
   readonly ids: Map<string, string | undefined>;
+  readonly owned: Map<string, ReadonlyArray<ActiveId>>;
 }
 
 export const RequestListedIds = Context.Reference<RequestListing | undefined>(
@@ -28,7 +29,7 @@ export const withRequestLookups = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.suspend(() =>
     effect.pipe(
       Effect.provideService(RequestDeployments, new Map<string, ActiveDeployment | undefined>()),
-      Effect.provideService(RequestListedIds, { ids: new Map() }),
+      Effect.provideService(RequestListedIds, { ids: new Map(), owned: new Map() }),
       Effect.provideService(RequestPageTools, {}),
     ),
   );

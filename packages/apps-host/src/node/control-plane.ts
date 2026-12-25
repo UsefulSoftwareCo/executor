@@ -81,6 +81,7 @@ import {
   forgetApp,
   readActive,
   readActiveIds,
+  readActiveIdsOwnedBy,
   readListedTool,
   readListedTools,
   readPageTools,
@@ -451,6 +452,9 @@ export interface ControlPlane {
   ) => Effect.Effect<ReadonlyArray<ActiveDeployment>, StorageError>;
   readonly activeIdsFor: (
     apps: ReadonlyArray<string>,
+  ) => Effect.Effect<ReadonlyArray<ActiveId>, StorageError>;
+  readonly activeIdsOwnedBy: (
+    owner: string,
   ) => Effect.Effect<ReadonlyArray<ActiveId>, StorageError>;
   readonly tools: (
     deployment: ActiveDeployment,
@@ -2137,6 +2141,7 @@ export const makeControlPlane = (options: {
         apps.length === 0 ? Effect.succeed([]) : storage(readActive([...apps])),
       activeIdsFor: (apps) =>
         apps.length === 0 ? Effect.succeed([]) : storage(readActiveIds([...apps])),
+      activeIdsOwnedBy: (owner) => storage(readActiveIdsOwnedBy(owner)),
       tools: (deployment) => storage(readListedTools(deployment.id)),
       tool: (deployment, name) => storage(readListedTool(deployment.id, name)),
       skills: (deployment) => storage(readSkills(deployment.id)),

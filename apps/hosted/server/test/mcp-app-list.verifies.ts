@@ -28,5 +28,15 @@ export default {
       title: "a search over many apps reads what they all require in one statement",
       invariant: "mcp-search-one-requirements-read",
     },
+    "the-owner-read-replaces-one": {
+      title:
+        "asking which new-format apps an organization has replaces a read for one that has some, and every other read for one that has none",
+      invariant: "mcp-owner-read-replaces-one",
+    },
+    "every-tool-mode-lists-the-same": {
+      title:
+        "asking for the organization's new-format apps first leaves every list the same, in every tool mode",
+      invariant: "mcp-owner-read-same-lists",
+    },
   },
 } as const satisfies TestFile;

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a request still asks about the caller's apps one by one after reading the organization's new-format apps, the new read is added to every list instead of replacing one."
+}

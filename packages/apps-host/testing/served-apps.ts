@@ -8,7 +8,7 @@ import {
 } from "@executor-js/sdk/core";
 import { markdownRefusals } from "@executor-js/sdk/markdown";
 import { memoryRepositories } from "@executor-js/sdk/testing";
-import { Effect, Layer, Redacted } from "effect";
+import { Effect, Layer, Redacted, Tracer } from "effect";
 import { SqlClient } from "effect/sql";
 import { pgliteLayer } from "../../fumadb-effect/src/implementation/pglite.ts";
 import { memoryBlobStore } from "../../sdk/src/implementation/memory-blobs.ts";
@@ -61,6 +61,7 @@ export const servedAppsHost = Effect.gen(function* () {
       activeAll: ask("every app", () => plane.activeAll),
       activeFor: (apps) => ask(apps, plane.activeFor),
       activeIdsFor: (apps) => ask(apps, plane.activeIdsFor),
+      activeIdsOwnedBy: (owner) => ask(owner, plane.activeIdsOwnedBy),
       pageTools: (apps) => ask(apps, plane.pageTools),
     } satisfies ControlPlane,
   };
@@ -96,7 +97,19 @@ export const servedAppsHost = Effect.gen(function* () {
     askedDuring: <A, E, R>(work: Effect.Effect<A, E, R>) =>
       Effect.suspend(() => {
         asked.length = 0;
-        return Effect.map(work, (value) => ({ value, asked: [...asked] }));
+        const statements: Array<Tracer.Span> = [];
+        const tracer = Tracer.make({
+          span: (options) => {
+            const span = new Tracer.NativeSpan(options);
+            if (options.kind === "client") statements.push(span);
+            return span;
+          },
+        });
+        return Effect.map(Effect.withTracer(work, tracer), (value) => ({
+          value,
+          asked: [...asked],
+          statements: statements.map((span) => String(span.attributes.get("db.query.text"))),
+        }));
       }),
   };
 });

@@ -7,7 +7,9 @@ import {
   inOneRequest,
   limitedTo,
   lists,
+  listsAndIndexes,
   opens,
+  ownerOf,
   servedTo,
   withServedApps,
 } from "../testing/served-apps.ts";
@@ -23,6 +25,7 @@ tests(declarations, {
         Effect.gen(function* () {
           const callers = [
             {
+              owner: ownerOf("here"),
               backend: connect("here", everything),
               served: usable.map((audience) => `app_here_${audience}_new`),
               mayAsk: usable.flatMap((audience) => [
@@ -31,6 +34,7 @@ tests(declarations, {
               ]),
             },
             {
+              owner: ownerOf("here"),
               backend: connect(
                 "here",
                 limitedTo(
@@ -46,14 +50,26 @@ tests(declarations, {
               mayAsk: ["app_here_mine_new", "app_here_mine_undeployed"],
             },
             {
+              owner: ownerOf("here"),
               backend: connect("here", eventsOnly("app_here_mine_new")),
               served: ["app_here_mine_new"],
               mayAsk: ["app_here_mine_new"],
             },
-            { backend: connect("settled", everything), served: [], mayAsk: [] },
+            {
+              owner: ownerOf("here"),
+              backend: connect("here", limitedTo("app_here_mine_today", "app_here_mine_both")),
+              served: [],
+              mayAsk: [],
+            },
+            {
+              owner: ownerOf("settled"),
+              backend: connect("settled", everything),
+              served: [],
+              mayAsk: [],
+            },
           ];
-          for (const { backend, served, mayAsk } of callers)
-            for (const list of Object.values(lists)) {
+          for (const { owner, backend, served, mayAsk } of callers)
+            for (const list of Object.values(listsAndIndexes)) {
               const { value, asked } = yield* askedDuring(
                 inOneRequest(
                   Effect.flatMap(backend, (backend) =>
@@ -62,9 +78,44 @@ tests(declarations, {
                 ),
               );
               expect(value).toEqual(served);
-              expect(asked.flat().filter((app) => !mayAsk.includes(app))).toEqual([]);
-              if (mayAsk.length === 0) expect(asked).toEqual([]);
+              expect(asked.flat().filter((app) => ![owner, ...mayAsk].includes(app))).toEqual([]);
+              if (mayAsk.length === 0) expect(asked).toEqual([[owner]]);
             }
+        }),
+      ),
+    { runs: 1 },
+  ),
+  "no-new-format-apps-lists-no-apps": property(
+    {},
+    () =>
+      withServedApps(({ connect, askedDuring }) =>
+        Effect.gen(function* () {
+          for (const [method, list] of Object.entries(lists)) {
+            const { asked, statements } = yield* askedDuring(
+              inOneRequest(Effect.flatMap(connect("settled", everything), list)),
+            );
+            expect(asked, method).toEqual([[ownerOf("settled")]]);
+            expect(statements, method).toHaveLength(1);
+          }
+        }),
+      ),
+    { runs: 1 },
+  ),
+  "a-first-deploy-shows-in-the-next-request": property(
+    {},
+    () =>
+      withServedApps(({ connect, deployFirst }) =>
+        Effect.gen(function* () {
+          const everyList = Effect.forEach(Object.values(listsAndIndexes), (list) =>
+            inOneRequest(
+              Effect.flatMap(connect("settled", everything), (backend) =>
+                Effect.andThen(list(backend), servedTo(backend)),
+              ),
+            ),
+          );
+          expect((yield* everyList).flat()).toEqual([]);
+          const app = yield* deployFirst("settled");
+          for (const served of yield* everyList) expect(served).toEqual([app]);
         }),
       ),
     { runs: 1 },
@@ -82,7 +133,7 @@ tests(declarations, {
           };
           const grants = [everything, limitedTo("app_here_mine_new", ...Object.keys(others))];
           for (const grant of grants)
-            for (const list of Object.values(lists))
+            for (const list of Object.values(listsAndIndexes))
               for (const [name, open] of Object.entries(opens))
                 for (const [app, refusal] of Object.entries(others)) {
                   const opened = inOneRequest(
@@ -107,7 +158,7 @@ tests(declarations, {
       withServedApps(({ connect, refuseReads }) =>
         Effect.gen(function* () {
           const served = usable.map((audience) => `app_here_${audience}_new`);
-          for (const list of Object.values(lists)) {
+          for (const list of Object.values(listsAndIndexes)) {
             const afterAFailure = Effect.gen(function* () {
               const backend = yield* connect("here", everything);
               refuseReads(1);
@@ -123,6 +174,29 @@ tests(declarations, {
             });
             const [first, , last] = yield* inOneRequest(atOnce);
             expect([first, last]).toEqual([served, served]);
+          }
+        }),
+      ),
+    { runs: 1 },
+  ),
+  "a-failed-owner-read-is-asked-again": property(
+    {},
+    () =>
+      withServedApps(({ connect, refuseReads, askedDuring }) =>
+        Effect.gen(function* () {
+          for (const [method, list] of Object.entries(lists)) {
+            const { value, asked } = yield* askedDuring(
+              inOneRequest(
+                Effect.gen(function* () {
+                  const backend = yield* connect("here", everything);
+                  refuseReads(1);
+                  yield* Effect.exit(list(backend));
+                  return yield* servedTo(backend);
+                }),
+              ),
+            );
+            expect(value, method).toEqual(usable.map((audience) => `app_here_${audience}_new`));
+            expect(asked.slice(0, 2), method).toEqual([[ownerOf("here")], [ownerOf("here")]]);
           }
         }),
       ),

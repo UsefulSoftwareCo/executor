@@ -981,9 +981,23 @@ export const invariants = {
   },
   "mcp-lists-read-only-the-callers-apps": {
     file: "apps/hosted/self-host/test/served-apps.test.ts",
-    rule: "Answering tools/list, prompts/list or resources/list, a hosted MCP request asks the app host only about apps its caller may use that have no version in today's format, and nothing when there are none. The new-format apps it shows are exactly those of the caller's organization that the caller's groups and grant allow and the app host serves: never one with an active version in today's format, one never deployed, or another customer's.",
+    rule: "Answering tools/list, prompts/list or resources/list, a hosted MCP request asks the app host only which new-format apps the caller's own organization has, and about apps the caller may use that have no version in today's format. The new-format apps it shows are exactly those of the caller's organization that the caller's groups and grant allow and the app host serves: never one with an active version in today's format, one never deployed, or another customer's.",
     whyNoSurface:
       "An answer never shows another customer's apps, whether or not the request read them. The test records every app the request asks about.",
+    imports: ["../testing/served-apps.ts"],
+  },
+  "mcp-lists-without-new-format-apps-read-once": {
+    file: "apps/hosted/self-host/test/served-apps.test.ts",
+    rule: "When the caller's organization has no new-format app, prompts/list, resources/list, resources/templates/list and tools/list in the default tool mode each run one statement to find that out, and never read the organization's app list or who may use its apps.",
+    whyNoSurface:
+      "The answers are the same either way. The statements show only as load on the database and a slower answer.",
+    imports: ["../testing/served-apps.ts"],
+  },
+  "mcp-first-new-format-app-shows-next-request": {
+    file: "apps/hosted/self-host/test/served-apps.test.ts",
+    rule: "That an organization has no new-format app is remembered only for the MCP request that read it. The first one it deploys shows in the next request's lists.",
+    whyNoSurface:
+      "A surface shows the first app, but a journey cannot tell a late answer from a slow deploy. The test lists in every way before the deploy, and once after it.",
     imports: ["../testing/served-apps.ts"],
   },
   "mcp-list-opens-no-other-app": {
@@ -998,6 +1012,20 @@ export const invariants = {
     rule: "A read of which apps the app host serves that failed, or has not answered yet, never makes a later read in the same MCP request treat a new-format app as undeployed.",
     whyNoSurface:
       "No surface can make one database read of a request fail or run late and the next one succeed.",
+    imports: ["../testing/served-apps.ts"],
+  },
+  "mcp-failed-owner-read-asked-again": {
+    file: "apps/hosted/self-host/test/served-apps.test.ts",
+    rule: "When the read of which new-format apps the caller's organization has fails, the MCP request never takes the organization to have none: the next list in that request reads it again and shows them.",
+    whyNoSurface:
+      "No surface can make one database read of a request fail and the next one succeed.",
+    imports: ["../testing/served-apps.ts"],
+  },
+  "local-mcp-lists-start-from-granted-apps": {
+    file: "apps/local/server/test/served-apps.test.ts",
+    rule: "An MCP list on Local reads the apps its grant allows, asks the app host only about those with no version in today's format, and asks nothing when there are none.",
+    whyNoSurface:
+      "The answers are the same either way. The test counts the statements of each list and what it asks the app host.",
     imports: ["../testing/served-apps.ts"],
   },
   "local-mcp-lists-read-only-granted-apps": {
@@ -3053,6 +3081,20 @@ export const invariants = {
     rule: "An MCP search reads what its apps' versions require in one statement, however many apps it covers.",
     whyNoSurface:
       "Statements show only as load on the database every organization shares. The test sends a search over thirty apps through the hosted MCP handler and counts them.",
+    imports: ["../testing/mcp-app-list.ts"],
+  },
+  "mcp-owner-read-replaces-one": {
+    file: "apps/hosted/server/test/mcp-app-list.test.ts",
+    rule: "An MCP list asks once which new-format apps the caller's organization has, and never again by app. That read is the only statement when there are none and the list names no apps. Otherwise it replaces the read by app, or adds one statement when no app the caller may use needed that read.",
+    whyNoSurface:
+      "The answers are the same either way. The test sends every list in every tool mode through the hosted MCP handler and compares its statements with those of a host that names no owner.",
+    imports: ["../testing/mcp-app-list.ts"],
+  },
+  "mcp-owner-read-same-lists": {
+    file: "apps/hosted/server/test/mcp-app-list.test.ts",
+    rule: "For any mix of apps and grants, in every tool mode, the MCP lists answered from the organization's new-format apps are those answered by asking about each of the caller's apps.",
+    whyNoSurface:
+      "A surface shows one way of reading. The test sends every list through the hosted MCP handler both ways and compares the answers.",
     imports: ["../testing/mcp-app-list.ts"],
   },
   "workflow-run-page-access-as-one-by-one": {

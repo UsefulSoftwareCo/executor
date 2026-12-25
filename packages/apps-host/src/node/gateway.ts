@@ -503,6 +503,7 @@ export const appsHostBackend = <E extends Error>(
   options: {
     readonly restrict: (backend: McpBackend<Error>) => McpBackend<Error>;
     readonly caller: Effect.Effect<CallerIdentity, Error>;
+    readonly owner?: OwnerId | undefined;
     readonly pins?: ((app: string) => Effect.Effect<CallPins | undefined, Error>) | undefined;
     readonly admit?: ((app: string) => Effect.Effect<void, Error>) | undefined;
     readonly unversioned?: ((app: string) => Effect.Effect<boolean | undefined>) | undefined;
@@ -534,7 +535,7 @@ export const appsHostBackend = <E extends Error>(
       "The gateway was given an Executor without the app host: wrap it with withAppsHost first.",
     );
   const ownLooked = new Map<string, ActiveDeployment | undefined>();
-  const ownListing: RequestListing = { ids: new Map() };
+  const ownListing: RequestListing = { ids: new Map(), owned: new Map() };
   const lookups = Effect.map(RequestDeployments, (outer) => outer ?? ownLooked);
   const listing = Effect.map(RequestListedIds, (outer) => outer ?? ownListing);
   const servedAsToday = new WeakMap<RequestListing, Set<string>>();
@@ -547,12 +548,25 @@ export const appsHostBackend = <E extends Error>(
   };
   const isServed = (listed: RequestListing, app: string) =>
     !todayIn(listed).has(app) && listed.ids.get(app) !== undefined;
+  const ownedIds = (owner: OwnerId) =>
+    Effect.gen(function* () {
+      const { owned } = yield* listing;
+      const known = owned.get(owner);
+      if (known !== undefined) return known;
+      const rows = yield* plane.activeIdsOwnedBy(owner);
+      owned.set(owner, rows);
+      return rows;
+    });
   const activeIds = (apps: ReadonlyArray<string>) =>
     Effect.gen(function* () {
       const listed = yield* listing;
       const missing = apps.filter((app) => !listed.ids.has(app));
       if (missing.length > 0) {
-        const rows = yield* plane.activeIdsFor(missing);
+        const owned = options.owner === undefined ? undefined : listed.owned.get(options.owner);
+        const rows =
+          owned === undefined
+            ? yield* plane.activeIdsFor(missing)
+            : owned.filter((row) => missing.includes(row.app));
         for (const app of missing) listed.ids.set(app, undefined);
         for (const row of rows) listed.ids.set(row.app, row.deployment);
       }
@@ -1800,6 +1814,8 @@ export const appsHostBackend = <E extends Error>(
   };
   const restricted = options.restrict(hosted);
   const servedSlugs = Effect.gen(function* () {
+    if (options.owner !== undefined && (yield* ownedIds(options.owner)).length === 0)
+      return new Map<string, string>();
     const own = yield* backend.listApps();
     const active = yield* activeIds(
       own.filter((app) => app.activeVersion === null).map((app) => app.id),

@@ -413,6 +413,15 @@ export const readActiveIds = (apps: ReadonlyArray<string>) =>
     return yield* Schema.decodeUnknownEffect(Schema.Array(ActiveId))(rows);
   });
 
+export const readActiveIdsOwnedBy = (owner: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql`select a.app, a.deployment from apps_host_active a
+      join executor_apps e on e.id = a.app and e.active_deployment is null
+      where e.owner = ${owner}`;
+    return yield* Schema.decodeUnknownEffect(Schema.Array(ActiveId))(rows);
+  });
+
 export const readActive = (apps: ReadonlyArray<string> | "all") =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;

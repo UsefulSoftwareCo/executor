@@ -24,7 +24,7 @@ const App = Schema.Struct({
 const Apps = Schema.Array(App).check(Schema.isBetweenLength(1, 6));
 const Grant = Schema.Literals(["everything", "even apps", "one account"]);
 
-const needing: AppShape = {
+const needing: typeof App.Type = {
   versions: [
     { mine: "one", team: "none", swapped: false },
     { mine: "none", team: "many", swapped: true },
@@ -34,6 +34,47 @@ const needing: AppShape = {
   own: 1,
   shared: 1,
 };
+const ToolModes = Schema.Literals(["legacy", "optimized", "per-app", "all-tools"]);
+const listMethods = ["tools/list", "prompts/list", "resources/list", "resources/templates/list"];
+const newFormat: typeof App.Type = { ...needing, format: "new" };
+const neverDeployed: typeof App.Type = { ...needing, format: "undeployed" };
+const listCases = {
+  "no new-format app": { apps: [needing], grant: "everything", toolMode: "legacy" },
+  "none, and tools named by app": {
+    apps: [needing, neverDeployed],
+    grant: "everything",
+    toolMode: "optimized",
+  },
+  "one new-format app": { apps: [needing, newFormat], grant: "everything", toolMode: "legacy" },
+  "one, and tools named by app": {
+    apps: [needing, newFormat, neverDeployed],
+    grant: "everything",
+    toolMode: "optimized",
+  },
+  "one the caller may not use": {
+    apps: [needing, { ...newFormat, audience: "private" }],
+    grant: "everything",
+    toolMode: "optimized",
+  },
+} as const;
+const eachWay = (
+  apps: ReadonlyArray<AppShape>,
+  grant: typeof Grant.Type,
+  toolMode: typeof ToolModes.Type,
+) =>
+  Effect.gen(function* () {
+    const host = yield* appListHost(apps);
+    const byOwner = yield* host.mcp(grant, toolMode);
+    const byApp = yield* host.mcp(grant, toolMode, false);
+    return yield* Effect.forEach(listMethods, (method) =>
+      Effect.gen(function* () {
+        const now = yield* host.recorded(byOwner.send(method));
+        const before = yield* host.recorded(byApp.send(method));
+        return { method, now, before };
+      }),
+    );
+  }).pipe(Effect.provide(appListDatabase));
+const askingWhichAreNew = (statement: string) => statement.includes("a.app, a.deployment");
 const requiring = (statement: string) => statement.includes("requirements");
 const listing = (statement: string) =>
   statement.includes('"executor_apps"."owner" = ') &&
@@ -256,5 +297,31 @@ tests(declarations, {
         expect(reads).toHaveLength(1);
       }).pipe(Effect.provide(appListDatabase)),
     { runs: 1 },
+  ),
+  "the-owner-read-replaces-one": property(
+    { apps: Apps, grant: Grant, toolMode: ToolModes },
+    ({ apps, grant, toolMode }) =>
+      Effect.gen(function* () {
+        for (const { method, now, before } of yield* eachWay(apps, grant, toolMode)) {
+          const readsNoApps =
+            !apps.some((app) => app.format === "new") &&
+            (method !== "tools/list" || toolMode === "legacy");
+          const others = before.statements.filter((statement) => !askingWhichAreNew(statement));
+          expect(now.statements.filter(askingWhichAreNew), method).toHaveLength(1);
+          expect(now.statements, method).toHaveLength(readsNoApps ? 1 : 1 + others.length);
+        }
+      }),
+    { runs: 3, regressions: listCases },
+  ),
+  "every-tool-mode-lists-the-same": property(
+    { apps: Apps, grant: Grant, toolMode: ToolModes },
+    ({ apps, grant, toolMode }) =>
+      Effect.gen(function* () {
+        for (const { method, now, before } of yield* eachWay(apps, grant, toolMode)) {
+          expect(before.value, method).toBeDefined();
+          expect(now.value, method).toEqual(before.value);
+        }
+      }),
+    { runs: 3, regressions: listCases },
   ),
 });

@@ -5,11 +5,13 @@ import {
   type AppsHostOptions,
 } from "@executor-js/apps-host/portable";
 import { grantAuthorization } from "@executor-js/mcp-auth";
+import type { ToolMode } from "@executor-js/mcp/tool-mode";
 import {
   AccountId,
   AppId,
   OwnerId,
   StorageError,
+  ToolName,
   ToolSearchListing,
   VersionId,
   linkedRequirements,
@@ -73,6 +75,13 @@ export const appId = (index: number) => AppId.make(`app_${index}`);
 export const versionId = (index: number, version: 0 | 1 | "new") =>
   VersionId.make(`dpl_${index}_${version}`);
 const account = (person: "ada" | "ben", index: number) => AccountId.make(`acc_${person}_${index}`);
+const pageTool = {
+  name: "open",
+  description: "Opens the app's page",
+  inputSchema: { type: "object" },
+  readOnly: true,
+  ui: { resourceUri: "ui://page" },
+};
 const icon = `data:image/svg+xml;base64,${"PHN2Zy8+".repeat(200)}`;
 
 const requirements = (shape: VersionShape) => ({
@@ -162,9 +171,9 @@ export const appListHost = (apps: ReadonlyArray<AppShape>) =>
           ${shape.format === "today" ? versionId(index, 0) : null}, now())`;
       if (shape.format === "new") {
         yield* sql`insert into apps_host_deployments
-          (id, app, owner, build, description, tools, skills)
+          (id, app, owner, build, description, tools, skills, listed_at, refreshed_at)
           values (${versionId(index, "new")}, ${id}, ${owner}, 'bld_any', '{}'::jsonb,
-            '[]'::jsonb, '[]'::jsonb)`;
+            ${JSON.stringify([pageTool])}::jsonb, '[]'::jsonb, now(), now())`;
         yield* sql`insert into apps_host_active (app, deployment)
           values (${id}, ${versionId(index, "new")})`;
       }
@@ -192,40 +201,57 @@ export const appListHost = (apps: ReadonlyArray<AppShape>) =>
                 accounts,
                 routers: [],
               }),
-        search: () => Effect.succeed({ items: [], remaining: 0, missing: [] }),
+        search: ({ targets }: Parameters<Executor["tools"]["search"]>[0]) =>
+          Effect.succeed({
+            items: targets.map(({ app }, target) => ({
+              target,
+              also: [],
+              tool: {
+                ...pageTool,
+                name: ToolName.make(pageTool.name),
+                app,
+                version: VersionId.make("dpl_any"),
+              },
+            })),
+            remaining: 0,
+            missing: [],
+          }),
       },
     } satisfies Executor;
-    const extension: McpBackendExtender = (backend, request) => {
-      const extended = appsHostBackend(served, backend, {
-        restrict: (hosted) => hosted,
-        admit: (app) => request.admit(AppId.make(app)),
-        unversioned: (app) => request.unversioned(AppId.make(app)),
-        authorizeCall: (app, tool) => request.authorizeCall(AppId.make(app), tool),
-        recordCall: request.recordCall,
-        recordResume: request.recordResume,
-        pins: (app) => request.pins(AppId.make(app)),
-        listing: "backend",
-        eventRelayUrl: () => origin,
-        caller: Effect.succeed({
-          user: { id: "ada" },
-          organization: { id: "org_here" },
-          role: "member",
-        }),
-      });
-      return {
-        ...backend,
-        ...extended,
-        nativeApps: appsHostNativeApps(Effect.succeed({ ...extended })),
+    const extensionFor =
+      (namesOwner: boolean): McpBackendExtender =>
+      (backend, request) => {
+        const extended = appsHostBackend(served, backend, {
+          restrict: (hosted) => hosted,
+          admit: (app) => request.admit(AppId.make(app)),
+          unversioned: (app) => request.unversioned(AppId.make(app)),
+          authorizeCall: (app, tool) => request.authorizeCall(AppId.make(app), tool),
+          recordCall: request.recordCall,
+          recordResume: request.recordResume,
+          pins: (app) => request.pins(AppId.make(app)),
+          listing: "backend",
+          ...(namesOwner ? { owner: request.owner } : {}),
+          eventRelayUrl: () => origin,
+          caller: Effect.succeed({
+            user: { id: "ada" },
+            organization: { id: "org_here" },
+            role: "member",
+          }),
+        });
+        return {
+          ...backend,
+          ...extended,
+          nativeApps: appsHostNativeApps(Effect.succeed({ ...extended })),
+        };
       };
-    };
-    const access = (grant: GrantShape) =>
+    const access = (grant: GrantShape, toolMode: ToolMode = "legacy") =>
       Schema.decodeUnknownSync(McpAccess)({
         userId: "ada",
         clientId: "client",
         access: { organization: "org_here", owner, role: "member" },
         grant: {
           id: "grant",
-          target: { kind: "mcp", mode: "model" },
+          target: { kind: "mcp", mode: "model", toolMode },
           policy:
             grant === "everything"
               ? { kind: "all" }
@@ -253,10 +279,12 @@ export const appListHost = (apps: ReadonlyArray<AppShape>) =>
                 },
         },
       });
-    const services = Context.make(HostedExecutor, Effect.succeed(served)).pipe(
-      Context.add(GroupDatabase, Effect.succeed(sql)),
-      Context.add(McpBackendExtension, extension),
-    );
+    const servicesFor = (namesOwner: boolean) =>
+      Context.make(HostedExecutor, Effect.succeed(served)).pipe(
+        Context.add(GroupDatabase, Effect.succeed(sql)),
+        Context.add(McpBackendExtension, extensionFor(namesOwner)),
+      );
+    const services = servicesFor(true);
     const caller = (grant: GrantShape) =>
       Context.make(CurrentOrganization, access(grant).access).pipe(
         Context.add(CurrentPolicy, grantAuthorization(access(grant).grant.policy)),
@@ -319,7 +347,7 @@ export const appListHost = (apps: ReadonlyArray<AppShape>) =>
         };
       });
 
-    const mcp = (grant: GrantShape) =>
+    const mcp = (grant: GrantShape, toolMode?: ToolMode, namesOwner = true) =>
       Effect.gen(function* () {
         const handler = yield* makeHostedMcp(true).pipe(Effect.provide(HttpServer.layerServices));
         let session: string | undefined;
@@ -330,12 +358,17 @@ export const appListHost = (apps: ReadonlyArray<AppShape>) =>
               never,
               HttpServerRequest.HttpServerRequest | Scope.Scope
             >(yield* Effect.context<never>())(
-              dispatchHostedMcp(access(grant), { mode: "model" }, handler.http, true).pipe(
-                Effect.provideContext(services),
+              dispatchHostedMcp(
+                access(grant, toolMode),
+                { mode: "model" },
+                handler.http,
+                true,
+              ).pipe(
+                Effect.provideContext(servicesFor(namesOwner)),
                 Effect.provideService(CurrentUserId, "ada"),
                 Effect.provideService(McpAuthentication, {
                   origin,
-                  authenticate: () => Effect.succeed(access(grant)),
+                  authenticate: () => Effect.succeed(access(grant, toolMode)),
                 } as never),
               ),
             );
