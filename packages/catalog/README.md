@@ -66,6 +66,8 @@ read-only [sweep of public servers](../../playground/catalog/sweep.ts) with
   first `custom` call.
 - `src/implementation/source.ts`: the official app feed.
 - `src/implementation/overrides.ts`: custom MCP URL defaults, including PostHog's tool mode.
+- `src/implementation/google-workspace.ts`: sign-in for Google Workspace's MCP servers, which list
+  tools without credentials but refuse to run them.
 - `src/contracts/detection.ts`: detected outcomes and their signals.
 - `src/implementation/detection.ts`: the MCP connection check.
 - `src/implementation/mcp.ts`: outcome reasons and source generation.

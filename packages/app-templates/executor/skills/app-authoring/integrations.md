@@ -155,6 +155,9 @@ a key sent as `Authorization: "Bearer " + ...`; confirm the header in the
 service's documentation. A 403 web page means a firewall refused Executor's
 check, not that a key is needed. A public server that also offers OAuth is
 added without an account; its `provider.ts` keeps the discovered OAuth.
+Google Workspace's MCP servers, such as `https://gmailmcp.googleapis.com/mcp/v1`,
+also list tools without credentials but refuse to run them, so quick add makes
+apps with Google sign-in for them.
 The factory runs with the caller's linked accounts, so different accounts can
 expose different catalogs. Do not keep a global authenticated catalog.
 

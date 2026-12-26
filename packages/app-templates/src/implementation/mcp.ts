@@ -26,6 +26,8 @@ export type McpSourceAccess =
   | {
       readonly kind: "oauth";
       readonly discover: string;
+      readonly scopes?: ReadonlyArray<string>;
+      readonly clientGuide?: string;
       readonly accounts?: AccountScope;
     }
   | { readonly kind: "public"; readonly offersOAuth?: { readonly discover: string } }
@@ -54,7 +56,14 @@ export const generateMcpSource = (
       options.tools !== undefined
     )
       return yield* mcpAppSource({ name, url, methods: {}, ...options });
-    const oauth = access.kind === "oauth" ? { discover: access.discover } : access.offersOAuth;
+    const oauth =
+      access.kind === "oauth"
+        ? {
+            discover: access.discover,
+            ...(access.scopes === undefined ? {} : { scopes: access.scopes }),
+            ...(access.clientGuide === undefined ? {} : { clientGuide: access.clientGuide }),
+          }
+        : access.offersOAuth;
     const serialize = (value: unknown) => JSON.stringify(value, null, 2);
     const approvalRule = `
     // Ask before running tools the server marks destructive. Edit this rule to change which tools need approval.
