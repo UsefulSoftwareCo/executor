@@ -671,6 +671,17 @@ const serveMcp = (options: McpOptions) =>
       holdingUntilSent,
     );
     const approvals: BrowserApprovals = {
+      pending: (product) => {
+        const prefix = browserIdentity(product, "").slice(0, -2);
+        return executions.browserPending((caller) => caller.startsWith(prefix)).pipe(
+          Effect.map((open) =>
+            open.map(({ caller, request }) => ({
+              sessionId: String((JSON.parse(caller) as ReadonlyArray<unknown>)[2]),
+              request,
+            })),
+          ),
+        );
+      },
       get: (product, address) =>
         executions.browserView(browserIdentity(product, address.sessionId), address.requestId),
       askedAccounts: (product, address) =>
