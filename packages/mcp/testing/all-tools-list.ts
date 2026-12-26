@@ -86,6 +86,7 @@ export const allToolsCatalog = (shapes: ReadonlyArray<AppShape>, timing: Timing 
     );
   const seen = {
     batches: [] as Array<ReadonlyArray<AppId> | undefined>,
+    waitBounds: new Set<number | undefined>(),
     reads: [] as Array<readonly [app: string, offset: number, limit: number]>,
     chars: 0,
     opening: { now: 0, peak: 0 },
@@ -140,6 +141,7 @@ export const allToolsCatalog = (shapes: ReadonlyArray<AppShape>, timing: Timing 
         Effect.gen(function* () {
           const { shape } = yield* found(app);
           seen.batches.push(options?.searchBatch);
+          seen.waitBounds.add(options?.reportRunningAfterMillis);
           if (shape.newFormat !== true) yield* stateOf(options?.searchBatch);
           if (shape.evaluateMs !== undefined) yield* evaluate(app, shape.evaluateMs);
           if (shape.refuses === true)

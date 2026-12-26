@@ -38,5 +38,10 @@ export default {
         "an All tools list reads its apps' state in one batch and its tools two reads at a time, and reads little that its page does not show",
       invariant: "mcp-all-tools-list-reads-shared-and-bounded",
     },
+    "failing-apps-are-loaded-live": {
+      title:
+        "an All tools list never asks for an app's remembered failure, so a client that keeps the list is not left without an app that works again",
+      invariant: "mcp-all-tools-list-loads-failing-apps-live",
+    },
   },
 } as const satisfies TestFile;

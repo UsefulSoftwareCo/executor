@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a failure were reported however old it is, someone who repaired an app would come back an hour later and their agent would still say it is unavailable."
+}

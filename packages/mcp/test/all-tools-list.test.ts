@@ -407,4 +407,23 @@ tests(declarations, {
       },
     },
   ),
+  "failing-apps-are-loaded-live": property(
+    {
+      apps: Schema.Array(Schema.Literals(["opens", "refuses"])).check(Schema.isBetweenLength(1, 6)),
+      named: Schema.Boolean,
+    },
+    ({ apps, named }) =>
+      Effect.gen(function* () {
+        const shapes = apps.map((opens, index) => ({
+          slug: slugAt(index),
+          tools: 3,
+          refuses: opens === "refuses",
+        }));
+        const { list, resolve, seen } = allToolsCatalog(shapes);
+        if (named) yield* resolve(`${slugAt(0)}_x1`);
+        else yield* list();
+        expect(seen.waitBounds).toEqual(new Set([undefined]));
+      }),
+    { runs: 10, regressions: { "a failing app": { apps: ["refuses", "opens"], named: false } } },
+  ),
 });

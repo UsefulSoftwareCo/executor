@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/accounts.ts
++++ b/packages/sdk/src/implementation/accounts.ts
+@@ -237,7 +237,7 @@ export const makeAccounts = (
+         yield* query(() =>
+           tx.updateMany("accounts", {
+             where: (b) => b("id", "=", account.id),
+-            set: { encryptedCredentials, credentialGeneration: account.credentialGeneration + 1 },
++            set: { encryptedCredentials, credentialGeneration: account.credentialGeneration },
+           }),
+         );
+         yield* resumeWaitingSources(tx, account.id);

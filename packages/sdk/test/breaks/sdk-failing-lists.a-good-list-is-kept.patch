@@ -1,0 +1,16 @@
+--- a/packages/sdk/src/implementation/listings.ts
++++ b/packages/sdk/src/implementation/listings.ts
+@@ -248,13 +248,6 @@ export const makeListings = (options: {
+             outcome.error._tag !== "ToolListingTimedOut" &&
+             outcome.at - load.started < policy.slowFailureMillis;
+           if (passing(outcome.error, quick)) return;
+-          const current = yield* cache.get(id);
+-          if (
+-            current?.kind === "value" &&
+-            current.value instanceof Listed &&
+-            outcome.at - current.at < policy.maxStaleMillis
+-          )
+-            return;
+           yield* cache.set(id, {
+             kind: "value",
+             app: state.app.id,
