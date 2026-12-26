@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/shared-reads.ts b/apps/hosted/server/src/implementation/shared-reads.ts
+index 967272db42..18737462e3 100644
+--- a/apps/hosted/server/src/implementation/shared-reads.ts
++++ b/apps/hosted/server/src/implementation/shared-reads.ts
+@@ -112,7 +112,7 @@ export const makeSharedReads = ({
+             Effect.flatMap(endOf(joined, triesMillis[misses]), (ended) => {
+               if (ended.kind === "read")
+                 return Effect.as(Effect.annotateCurrentSpan(noted, true), ended.value as A);
+-              if (ended.kind === "left") return enter(key, alone, together, misses);
++              if (ended.kind === "left") return Effect.die("The call that read is gone");
+               return Effect.andThen(
+                 missing(ended.kind),
+                 misses + 1 < triesMillis.length

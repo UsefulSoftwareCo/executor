@@ -5499,6 +5499,55 @@ export const invariants = {
       "Whether a call used the memory is not visible in its answer. The test runs the self-host MCP server and reads which path each call took from its trace.",
     imports: ["../testing/remembered-apps.ts"],
   },
+  "waiting-calls-of-a-chat-share-one-read": {
+    file: "apps/hosted/self-host/test/shared-call-reads.test.ts",
+    rule: "Tool calls of one Cloud MCP session that wait for a database connection for the same reads send them once: the app and its version, the accounts, the caller's access and links, the account grants and the caller's OAuth token. Each call still checks its sign-in, authorizes its tool, resolves its credentials, runs the app and writes its own call record. A call that does not wait sends the statements it sent before calls could share.",
+    whyNoSurface:
+      "The answers are the same with and without sharing. The test counts the statements and batches the database gets and reads the call records.",
+    imports: ["../testing/shared-call-reads.ts"],
+  },
+  "calls-share-reads-only-with-the-same-caller": {
+    file: "apps/hosted/self-host/test/shared-call-reads.test.ts",
+    rule: "Tool calls share a read only when everything that decides it is the same: MCP session, user, client, organization, role, grant, its policy with the order of its pins, its target, the address, the app, and the accounts and grants to read in their order.",
+    whyNoSurface:
+      "Whether two calls shared a read is not visible in their answers. The test holds every caller in one line and counts the batches.",
+    imports: ["../testing/shared-call-reads.ts"],
+  },
+  "shared-reads-begin-after-their-calls-arrived": {
+    file: "apps/hosted/self-host/test/shared-call-reads.test.ts",
+    rule: "A shared read begins after every call that uses it arrived. When a person leaves, an app is hidden, a connection ends or loses the app, an account is unlinked or a pin moves while a read runs, the calls that arrived during it read again and run no app code.",
+    whyNoSurface:
+      "It takes a change between two reads of one session, which no surface can time. The test makes it when the first shared read has ended and before anyone uses it.",
+    imports: ["../testing/shared-call-reads.ts"],
+  },
+  "shared-reads-fail-or-end-for-one-call-alone": {
+    file: "apps/hosted/self-host/test/shared-call-reads.test.ts",
+    rule: "When a waiting call is cancelled, the others go on. When the call that reads for the others is cancelled, one of them reads. When the read fails or its connection is lost, the calls that waited for it get in line once more and succeed. Each is marked on its own span.",
+    whyNoSurface:
+      "It takes a cancelled request or a database failure during one read. The test causes them inside the session.",
+    imports: ["../testing/shared-call-reads.ts"],
+  },
+  "personal-access-tokens-are-read-for-each-call": {
+    file: "apps/hosted/self-host/test/shared-call-reads.test.ts",
+    rule: "Calls with a personal access token share nothing and never wait in line. Each sends the statements it sent before calls could share, its own read of the token among them, which also records when the token was last used. Once the token is deleted, the next calls run nothing.",
+    whyNoSurface:
+      "The answers are the same with and without sharing. The test compares the statements the database gets, and deletes the token while a program runs.",
+    imports: ["../testing/shared-call-reads.ts"],
+  },
+  "shared-reads-wait-only-for-a-connection": {
+    file: "apps/hosted/self-host/test/shared-call-reads.test.ts",
+    rule: "A session's tool calls start their own read at once while fewer reads run than the session has connections. Beyond that they wait in one line: calls for the same read together, each group in its turn. A call whose shared read fails or takes over a second gets in line once more, and is marked on its own span. Only when that read also fails, or takes over five seconds, it reads alone. Until then no more reads run than there are connections. No read answers a call that arrived after it began.",
+    whyNoSurface:
+      "Pure scheduling. The test drives the line on a test clock with arrivals, departures, failures and reads that never end.",
+    imports: ["../testing/shared-call-reads.ts"],
+  },
+  "sharing-reads-changes-no-answer": {
+    file: "apps/hosted/self-host/test/shared-call-reads.test.ts",
+    rule: "Whatever changes between the calls of a program, its answer, the calls that ran and the accounts they used are the same with and without shared reads.",
+    whyNoSurface:
+      "It compares two ways of reading. The test runs the same program and changes on a session that shares reads and on one that does not.",
+    imports: ["../testing/shared-call-reads.ts"],
+  },
   "programs-keep-the-accounts-of-their-first-call": {
     file: "apps/hosted/self-host/test/program-accounts.test.ts",
     rule: "On a connection that allows an app certain accounts, at least one of them the caller's, a program's call to an app with a stored version runs with the accounts of the program's first call to that app, requirement by requirement and those linked for everyone included, or it runs nothing. That holds when pins, links, a shared account or the app's requirements change while a tool runs or while the program waits for an approval or an answer. The next request uses the accounts chosen then. A new-format app picks its linked account itself at each call, so under unchanged pins the program's next call is not refused when an account is linked, unlinked or replaced. A connection limited to the accounts linked for everyone uses the ones linked at each call.",

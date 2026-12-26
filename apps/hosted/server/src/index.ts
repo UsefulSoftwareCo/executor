@@ -57,7 +57,9 @@ export {
 } from "./contracts/executor.ts";
 export {
   callerReads,
+  callLine,
   makeSharedReads,
+  SharedCallReads,
   SharedListReads,
   sharingServedApps,
   type SharedReads,

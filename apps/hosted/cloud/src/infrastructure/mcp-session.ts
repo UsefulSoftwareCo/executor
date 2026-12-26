@@ -2,7 +2,9 @@ import {
   CallStateCache,
   type CallState,
   ConcurrentStatements,
+  SharedCallReads,
   SharedListReads,
+  callLine,
   makeSharedReads,
   SlugHintCache,
   type SlugHint,
@@ -60,7 +62,7 @@ import type { cloudServingProduct } from "./serving-product.ts";
 import { isolateDeclarations } from "./isolate-memory.ts";
 import { cloudDatabaseConnection } from "./database.ts";
 import { coloOf } from "./colo.ts";
-import { cloudObjectDatabase, ObjectDatabase } from "./object-database.ts";
+import { cloudObjectDatabase, ObjectDatabase, objectConnectionLimit } from "./object-database.ts";
 import { ObjectRequests, objectRequest } from "./served-request.ts";
 import { mcpInteractionStore } from "./mcp-interaction-store.ts";
 import { mcpSessionStore } from "./mcp-session-store.ts";
@@ -150,6 +152,7 @@ export const makeMcpSession = Effect.fn(function* ({
     });
     const listing = makeListingQueue();
     const listReads = makeSharedReads();
+    const callReads = makeSharedReads(callLine(objectConnectionLimit));
     const callState = new Map<string, CallState>();
     const slugHints = new Map<string, SlugHint>();
     const accessHints = new Map<string, McpAccess>();
@@ -216,6 +219,7 @@ export const makeMcpSession = Effect.fn(function* ({
               }),
             ),
           ),
+          Effect.provideService(SharedCallReads, callReads),
           Effect.provideService(CallStateCache, callState),
           Effect.provideService(SlugHintCache, slugHints),
           Effect.provideService(CacheHintBook, cacheHints),

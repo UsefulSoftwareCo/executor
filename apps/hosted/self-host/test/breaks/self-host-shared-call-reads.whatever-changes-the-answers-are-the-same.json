@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a call that shares a read keeps the sign-in its request began with, it uses the pins the connection had then."
+}

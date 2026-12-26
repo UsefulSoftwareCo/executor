@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the calls that share a read also share the object a call uses up, only one of them uses the read and the others send every statement again."
+}

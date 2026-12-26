@@ -1,12 +1,13 @@
 diff --git a/apps/hosted/server/src/implementation/mcp-http.ts b/apps/hosted/server/src/implementation/mcp-http.ts
+index b417de27f9..b3427bd86e 100644
 --- a/apps/hosted/server/src/implementation/mcp-http.ts
 +++ b/apps/hosted/server/src/implementation/mcp-http.ts
-@@ -488,7 +488,7 @@ export const dispatchHostedMcp = <E, R>(
-               );
-         let read = yield* round(known, true);
+@@ -575,7 +575,7 @@ export const dispatchHostedMcp = <E, R>(
+         const { fold, recheck, ...checks } = yield* round(known, true);
+         let { read } = checks;
          let rounds = 1;
 -        const authorized = yield* recheck;
 +        const authorized = Exit.isSuccess(recheck) ? recheck.value : backend;
-         const foldUnread =
-           fold !== undefined &&
-           Exit.isFailure(fold.result) &&
+         const foldUnread = unreadFold(fold);
+         const failed = read.failed || foldUnread;
+         const hasValidSlug = (target: typeof read, targetFailed: boolean) =>
