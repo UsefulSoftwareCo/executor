@@ -230,6 +230,8 @@ export const journeys: ReadonlyArray<Journey> = [
   agentApprovals.answerCli,
   browseAccounts.list,
   execute.chainedMcp,
+  execute.dataKeysCli,
+  execute.dataKeysMcp,
   execute.chainedCli,
   execute.errorMcp,
   execute.errorCli,

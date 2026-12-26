@@ -4,6 +4,8 @@ import { journey } from "../src/implementation/harness.ts";
 import {
   chainedCli,
   chainedMcp,
+  dataKeysCli,
+  dataKeysMcp,
   errorCli,
   errorMcp,
   limitsCli,
@@ -11,6 +13,7 @@ import {
   pauseCli,
   pauseMcp,
 } from "../src/journeys/execute.ts";
+import { addGlossary } from "./support/glossary.ts";
 import { addNotebook, addTally } from "./support/notebook.ts";
 
 const Completed = Schema.Struct({
@@ -29,6 +32,37 @@ const Paused = Schema.Struct({
 
 const chained =
   "const first = await tools.notebook.double({ value: 3 }); const second = await tools.notebook.double({ value: first.value }); return second.value;";
+const collecting = `const { meanings } = await tools.glossary.read({});
+const lengths = {};
+for (const [word, meaning] of Object.entries(meanings)) lengths[word] = meaning.length;
+const { constructor: builder, ...others } = meanings;
+return { meanings, lengths, builder, others, parsed: JSON.parse(JSON.stringify(meanings)) };`;
+const meanings = [
+  ["constructor", "A builder"],
+  ["prototype", "A first version"],
+  ["__proto__", "Greek for first"],
+  ["draft", "An early text"],
+] as const;
+const Collected = Schema.Struct({
+  execution: Schema.Struct({
+    value: Schema.Struct({
+      meanings: Schema.Unknown,
+      lengths: Schema.Unknown,
+      builder: Schema.optionalKey(Schema.Unknown),
+      others: Schema.Unknown,
+      parsed: Schema.Unknown,
+    }),
+  }),
+});
+const expectEveryKey = (raw: unknown) => {
+  const { value } = Schema.decodeUnknownSync(Collected)(raw).execution;
+  const entries = (part: unknown) => Object.entries(part as Record<string, unknown>);
+  expect(entries(value.meanings)).toEqual(meanings);
+  expect(entries(value.lengths)).toEqual(meanings.map(([word, text]) => [word, text.length]));
+  expect(value.builder).toBe("A builder");
+  expect(entries(value.others)).toEqual(meanings.slice(1));
+  expect(entries(value.parsed)).toEqual(meanings);
+};
 const throwing = "await tools.tally.add({}); throw new Error('The tally ran out of paper.');";
 const pausing =
   "await tools.tally.add({}); const confirmed = await tools.tally.confirm({}); return confirmed;";
@@ -64,6 +98,20 @@ journey(chainedCli, ({ cli }) =>
     );
     expect(ran.execution.value).toBe(12);
     expect(ran.execution.toolCalls.length).toBe(2);
+  }),
+);
+
+journey(dataKeysMcp, ({ cli, mcp }) =>
+  Effect.gen(function* () {
+    yield* addGlossary(cli);
+    expectEveryKey((yield* mcp.call("execute", { code: collecting })).raw);
+  }),
+);
+
+journey(dataKeysCli, ({ cli }) =>
+  Effect.gen(function* () {
+    yield* addGlossary(cli);
+    expectEveryKey(yield* cli.json(yield* cli.run(["execute", "--code", collecting])));
   }),
 );
 

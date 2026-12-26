@@ -394,6 +394,7 @@ export const behaviorIds = [
   "tools.browse-tools/list-tools",
   "tools.browse-tools/no-tools",
   "tools.browse-tools/tools-per-account",
+  "tools.execute/any-data-key",
   "tools.execute/chained-calls",
   "tools.execute/limits",
   "tools.execute/pauses-for-approval",
