@@ -21,6 +21,7 @@ import {
 } from "../contracts/host-api.ts";
 import {
   type AppOnly,
+  AskedAccounts,
   CurrentCallerSession,
   CurrentMcpCall,
   defaultMcpRuntimeLimits,
@@ -57,8 +58,10 @@ import {
   type AppSkillCatalog,
   type AppSkillDocument,
   type Executor,
+  invocationAccounts,
   type Tool,
   type ToolCallResult,
+  type ToolPending,
   type ToolResumeResult,
   type ToolInvocationOptions,
   type ToolSearchListing,
@@ -251,6 +254,8 @@ type McpCallResult = {
 
 type Form = Parameters<NonNullable<ToolInvocationOptions["elicitation"]>>[0];
 
+type LinkedPins = CallPins & { readonly links: ReadonlyArray<string> };
+
 const pinsKey = (pins: unknown) => {
   const read = objectOf(pins);
   const accounts = Array.isArray(read?.["accounts"])
@@ -258,7 +263,7 @@ const pinsKey = (pins: unknown) => {
     : [];
   return accounts.length === 0
     ? ""
-    : JSON.stringify([String(read?.["by"] ?? ""), [...accounts].sort()]);
+    : JSON.stringify([String(read?.["by"] ?? ""), accounts, read?.["links"] ?? null]);
 };
 
 const formOf = (params: unknown): Form | undefined => {
@@ -577,6 +582,21 @@ export const appsHostBackend = <E extends Error>(
         const deployment = listed.ids.get(app);
         return deployment === undefined ? [] : [{ app, deployment }];
       });
+    });
+  const linkedPins = (app: string) =>
+    Effect.gen(function* () {
+      const pins = options.pins === undefined ? undefined : yield* options.pins(app);
+      if (pins === undefined) return undefined;
+      const { user } = yield* options.caller;
+      const links = (yield* plane.links(app, user.id)).filter(
+        ({ account, shared }) => shared || pins.accounts.includes(account),
+      );
+      const linked: LinkedPins = {
+        by: pins.by,
+        accounts: pins.accounts,
+        links: links.map(({ name, account }) => `${name}=${account}`),
+      };
+      return linked;
     });
   const lostQuestions = new Map<string, StoredQuestion | undefined>();
   const backend = withRequestDeployments(given, ownLooked);
@@ -1000,12 +1020,14 @@ export const appsHostBackend = <E extends Error>(
     input: unknown,
     identity: CallerIdentity,
     issuer: string | undefined,
-    pins: CallPins | undefined,
+    pins: LinkedPins | undefined,
     revision: string | undefined,
   ) =>
     Effect.gen(function* () {
       const requestId = ApprovalRequestId.make(`apr_${crypto.randomUUID()}`);
       const expiresAt = (yield* Clock.currentTimeMillis) + defaultToolApprovalLimits.ttlMs;
+      const call = yield* CurrentMcpCall;
+      call?.askedWith(requestId, pinsKey(pins));
       yield* plane.approvals.record({
         id: requestId,
         app: deployment.app,
@@ -1014,7 +1036,7 @@ export const appsHostBackend = <E extends Error>(
         input,
         caller: pins === undefined ? identity : { ...identity, pins },
         issuer,
-        origin: (yield* CurrentMcpCall)?.origin,
+        origin: call?.origin,
         ...(revision === undefined ? {} : { revision }),
         expiresAt: new Date(expiresAt),
       });
@@ -1038,8 +1060,14 @@ export const appsHostBackend = <E extends Error>(
     readonly identity: CallerIdentity;
     readonly callOptions: ToolInvocationOptions | undefined;
     readonly failed: (reason: string) => ToolCallFailed;
-    readonly pins: CallPins | undefined;
+    readonly pins: LinkedPins | undefined;
   };
+  const keptPins = (failed: Asking["failed"], asked: unknown, now: LinkedPins | undefined) =>
+    pinsKey(asked) === pinsKey(now)
+      ? Effect.void
+      : failed(
+          "The accounts this connection may use the app with changed while the question waited, so the call was not sent again.",
+        );
   const askAll = (
     asking: Asking,
     requestState: string | null,
@@ -1065,6 +1093,7 @@ export const appsHostBackend = <E extends Error>(
           continue;
         }
         const id = ElicitationRequestId.make(`elc_${crypto.randomUUID()}`);
+        call.askedWith(id, pinsKey(asking.pins));
         const resend: QuestionResend | null =
           call.origin === "call"
             ? {
@@ -1103,6 +1132,8 @@ export const appsHostBackend = <E extends Error>(
           ),
         );
       }
+      if (questions.length > 0 && asking.pins !== undefined)
+        yield* keptPins(asking.failed, asking.pins, yield* linkedPins(asking.deployment.app));
       return answers;
     });
   const resumedRound = (
@@ -1112,7 +1143,7 @@ export const appsHostBackend = <E extends Error>(
     input: Parameters<McpBackend<Error>["callTool"]>[0],
     identity: CallerIdentity,
     callOptions: ToolInvocationOptions | undefined,
-    pins: CallPins | undefined,
+    pins: LinkedPins | undefined,
   ) =>
     Effect.gen(function* () {
       const failed = (reason: string) =>
@@ -1140,10 +1171,7 @@ export const appsHostBackend = <E extends Error>(
         return yield* failed(
           "The app was deployed again while the question waited, so the call was not sent again.",
         );
-      if (pinsKey(resend.pins) !== pinsKey(pins))
-        return yield* failed(
-          "The connection's pinned accounts changed while the question waited, so the call was not sent again.",
-        );
+      yield* keptPins(failed, resend.pins, pins);
       const answers = yield* askAll(
         { deployment, tool, input: resend.input, identity, callOptions, failed, pins },
         resend.requestState,
@@ -1320,7 +1348,7 @@ export const appsHostBackend = <E extends Error>(
           readOnly: tool.readOnly,
         });
       const identity = yield* options.caller;
-      const pins = options.pins === undefined ? undefined : yield* options.pins(input.app);
+      const pins = yield* linkedPins(input.app);
       const asked =
         !approved && resuming === undefined && tool.approval === "per-call"
           ? yield* approvalOf(deployment, tool.name, input.input ?? {}, identity, via)
@@ -1390,7 +1418,7 @@ export const appsHostBackend = <E extends Error>(
               ...(approval === undefined ? {} : { approval }),
               build: deployment.build,
               ...(revision === undefined ? {} : { revision }),
-              ...(pins === undefined ? {} : { pins }),
+              ...(pins === undefined ? {} : { pins: { by: pins.by, accounts: pins.accounts } }),
               ...(callOptions?.callerSession === undefined
                 ? {}
                 : { callerSession: callOptions.callerSession }),
@@ -1681,8 +1709,7 @@ export const appsHostBackend = <E extends Error>(
         if (
           JSON.stringify(caller.user.id) !==
             JSON.stringify(objectOf(objectOf(stored.caller)?.user)?.id) ||
-          pinsKey(objectOf(stored.caller)?.["pins"]) !==
-            pinsKey(options.pins === undefined ? undefined : yield* options.pins(stored.app))
+          pinsKey(objectOf(stored.caller)?.["pins"]) !== pinsKey(yield* linkedPins(stored.app))
         )
           return {
             status: "failed" as const,
@@ -2042,6 +2069,13 @@ export const appsHostBackend = <E extends Error>(
         ),
       );
     });
+  const savedUnderPins = ({ requestId, invocation }: typeof ToolPending.Type) =>
+    Effect.gen(function* () {
+      const named = Object.values(invocationAccounts(invocation).user ?? {}).flat();
+      if (named.length > 0 || options.pins === undefined) return false;
+      if ((yield* options.pins(invocation.app)) === undefined) return false;
+      return (yield* plane.approvals.read(requestId))?.app === invocation.app;
+    });
   return {
     ...backend,
     hostPicksAccounts: (app) => hostedUnlessVersioned(app).pipe(Effect.orElseSucceed(() => false)),
@@ -2319,22 +2353,34 @@ export const appsHostBackend = <E extends Error>(
                   })
                   .pipe(Effect.mapError(forbidden));
               }
+              const asked = yield* AskedAccounts;
+              if (asked === undefined) return;
+              const now = yield* linkedPins(input.app).pipe(
+                Effect.mapError(() => new ElicitationFailed({ reason: "transport" })),
+              );
+              if (asked !== pinsKey(now))
+                return yield* new ElicitationFailed({ reason: "unavailable" });
             }),
         ),
       ),
     resumeInvocation: (request, response, resumeOptions) =>
       markedApprovalWhenHosted(request.invocation.app)(
-        dispatch(
-          request.invocation.app,
-          () => {
+        Effect.gen(function* () {
+          const newFormat = () => {
             const work = restricted.resumeInvocation(request, response, resumeOptions);
             return options.recordResume === undefined
               ? work
               : options.recordResume(request.requestId, work);
-          },
-          () => backend.resumeInvocation(request, response, resumeOptions),
-          (error) => tagOf(error) === "ToolApprovalNotFound",
-        ),
+          };
+          if (yield* savedUnderPins(request))
+            return yield* newFormatUnderAdmit(request.invocation.app, newFormat);
+          return yield* dispatch(
+            request.invocation.app,
+            newFormat,
+            () => backend.resumeInvocation(request, response, resumeOptions),
+            (error) => tagOf(error) === "ToolApprovalNotFound",
+          );
+        }),
       ),
   };
 };

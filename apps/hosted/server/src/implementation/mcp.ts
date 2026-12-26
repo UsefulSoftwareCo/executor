@@ -14,6 +14,7 @@ import {
   userAccountIds,
 } from "./authorization.ts";
 import {
+  callerAccounts,
   callerLinkedAccounts,
   linkedAccounts,
   permittedLinks,
@@ -61,9 +62,10 @@ import { Array as Arr, Context, Effect, Exit, Option, Result, Schema } from "eff
 import {
   checkedToolCall,
   currentOwner,
-  selectedActiveVersion,
+  pinnedActiveVersion,
   checkInvocationAccounts,
   selectedAppFrom,
+  usableAppWithLinks,
   FoldReadAhead,
   SelectionReadAhead,
 } from "./access.ts";
@@ -449,13 +451,14 @@ export const hostedMcpBackend = Effect.gen(function* () {
       Effect.gen(function* () {
         const owner = yield* currentOwner;
         const executor = yield* sdk;
-        const { version, accounts } = yield* selectedActiveVersion(executor, owner, input).pipe(
-          Effect.tapErrorTag("OrganizationForbidden", () =>
+        const { app, linked } = yield* usableAppWithLinks(executor, owner, input.app).pipe(
+          Effect.tapErrorTag(["OrganizationForbidden", "AppNotFound"], () =>
             Effect.sync(() => refusedElicitations.add(input.app)),
           ),
-          Effect.tapErrorTag("AppNotFound", () =>
-            Effect.sync(() => refusedElicitations.add(input.app)),
-          ),
+        );
+        const { version, accounts } = yield* pinnedActiveVersion(
+          { app, accounts: yield* callerAccounts(app, linked) },
+          undefined,
         );
         yield* authorizeTool({ ...input, version, accounts }).pipe(
           Effect.mapError(() => new ElicitationFailed({ reason: "forbidden" })),

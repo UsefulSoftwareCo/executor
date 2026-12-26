@@ -673,6 +673,8 @@ const serveMcp = (options: McpOptions) =>
     const approvals: BrowserApprovals = {
       get: (product, address) =>
         executions.browserView(browserIdentity(product, address.sessionId), address.requestId),
+      askedAccounts: (product, address) =>
+        executions.askedAccounts(browserIdentity(product, address.sessionId), address.requestId),
       answer: (product, address, response) =>
         executions.answerInBrowser(
           browserIdentity(product, address.sessionId),

@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/mcp-approvals.ts b/apps/hosted/server/src/implementation/mcp-approvals.ts
+--- a/apps/hosted/server/src/implementation/mcp-approvals.ts
++++ b/apps/hosted/server/src/implementation/mcp-approvals.ts
+@@ -108,7 +108,7 @@ export const hostedMcpApproval = (
+               }
+             : view.request.tool,
+         )
+-        .pipe(Effect.provideService(AskedAccounts, asked));
++        .pipe(Effect.provideService(AskedAccounts, asked === "" ? asked : undefined));
+       if (view.request.status === "approval-required")
+         yield* checkInvocationAccounts(
+           yield* Effect.flatten(HostedExecutor),

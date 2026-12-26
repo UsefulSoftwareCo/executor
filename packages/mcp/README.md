@@ -109,6 +109,8 @@ of them the caller's, the hosted backend refuses a later call to an app with a s
 would use others with `AppAccountsChanged`, and runs nothing. Two cases differ:
 
 - A new-format app picks its linked account itself at each call. A call is refused when the accounts
-  the connection allows for the app, or their order, change. It is not refused when one of them is
-  linked, unlinked or replaced.
+  the connection allows for the app, or their order, change. The next call is not refused when one of
+  them is linked, unlinked or replaced. A call that waited for an approval or an answer is: it runs
+  only with the accounts it was asked for. Until then the approval page offers it only while
+  they are the same.
 - A connection limited to the accounts linked for everyone uses the ones linked at each call.

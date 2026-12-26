@@ -1,6 +1,10 @@
 import { PGlite } from "@electric-sql/pglite";
 import { PgliteClient } from "@effect/sql-pglite";
-import { withAppsHost, type AppsHost } from "@executor-js/apps-host/portable";
+import {
+  makeNewFormatAccounts,
+  withAppsHost,
+  type AppsHost,
+} from "@executor-js/apps-host/portable";
 import { migrateAppsHost } from "@executor-js/apps-host/storage-migrations";
 import {
   CallStateCache,
@@ -22,6 +26,7 @@ import {
 } from "@executor-js/hosted-server";
 import { CurrentUserId } from "@executor-js/hosted-server/auth";
 import { GroupDatabase } from "@executor-js/hosted-server/groups";
+import { hostedAppsHostAccountRules } from "@executor-js/hosted-server/apps-host-accounts";
 import { hostedResourceLifecycle } from "@executor-js/hosted-server/resource-lifecycle";
 import {
   AppId,
@@ -34,7 +39,17 @@ import {
 } from "@executor-js/sdk/core";
 import { markdownRefusals } from "@executor-js/sdk/markdown";
 import { memoryRepositories } from "@executor-js/sdk/testing";
-import { ConfigProvider, DateTime, Effect, Layer, Redacted, Schema, Stream, Tracer } from "effect";
+import {
+  ConfigProvider,
+  DateTime,
+  Effect,
+  Layer,
+  Redacted,
+  Schema,
+  Scope,
+  Stream,
+  Tracer,
+} from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import {
   HttpClient,
@@ -45,6 +60,7 @@ import {
   HttpServerResponse,
 } from "effect/http";
 import { SqlClient } from "effect/sql";
+import { accountCapabilitiesFetch } from "../../../../packages/apps-host/src/node/account-capabilities.ts";
 import { memoryBlobStore } from "../../../../packages/sdk/src/implementation/memory-blobs.ts";
 import { appRuntime } from "../../../../packages/sdk/src/implementation/app-runtime.ts";
 import { aesGcmCredentials } from "../../../../packages/sdk/src/implementation/credentials.ts";
@@ -64,8 +80,18 @@ const group = "grp_desk";
 const provider = ProviderId.make("prv_desk");
 const desk = {
   name: "Desk",
-  auth: { key: { type: "secrets", label: "Key", fields: { type: "object", properties: {} } } },
+  auth: {
+    key: {
+      type: "secrets",
+      label: "Key",
+      fields: { type: "object", properties: { key: { type: "string" } } },
+    },
+  },
 };
+const newFormatAccounts = [
+  { name: "service", owner: "user", many: true, provider: desk },
+  { name: "team", owner: "app", provider: desk },
+];
 const mailProvider = ProviderId.make("prv_mail");
 const tokens = {
   type: "object",
@@ -111,6 +137,13 @@ export type Accounts = Readonly<Record<string, ReadonlyArray<string>>>;
 export interface UsedAccounts {
   readonly app: Accounts;
   readonly user: Accounts;
+}
+export interface Round {
+  readonly app: string;
+  readonly tool: string;
+  readonly answered: boolean;
+  readonly service: string;
+  readonly team: string;
 }
 const oneAccount: Slots = { service: { scope: "user", cardinality: "one" } };
 const idsOf = (scope: Readonly<Record<string, object>> | undefined): Accounts =>
@@ -283,6 +316,17 @@ const world = Effect.gen(function* () {
   });
   const storage = yield* run(makeExecutorStorage({ provider: "postgresql" }));
   const lifecycle = yield* run(hostedResourceLifecycle);
+  const rules = hostedAppsHostAccountRules(sql);
+  const newFormatLinks = yield* makeNewFormatAccounts({
+    sql,
+    subject: rules.subject,
+    authorize: rules.authorizeLink,
+    doorbell: {
+      ring: () => Effect.void,
+      connect: () => Effect.void,
+      background: () => Effect.void,
+    },
+  }).pipe(Effect.provide(crypto));
   const secret = Redacted.make("0".repeat(64));
   const renewed = { tokens: 0 };
   const today = yield* createExecutor({
@@ -310,26 +354,90 @@ const world = Effect.gen(function* () {
     markdown: markdownRefusals,
     blobs: memoryBlobStore(),
     runtime: runtimeAdapter(runtime),
-    hooks: lifecycle.hooks,
+    hooks: { ...lifecycle.hooks, newFormatAccounts: newFormatLinks },
   } as never).pipe(Effect.provide(crypto));
+  const rounds: Array<Round> = [];
+  const linkedNew = new Set<string>();
+  const keys = new Map<string, string>();
+  const capabilities = accountCapabilitiesFetch({
+    sql,
+    executor: today,
+    encryptionKey: secret,
+    accountsUrl: rules.appPage(origin),
+    members: rules.members,
+    mayUse: rules.mayUse,
+  });
+  const accountFor = async (
+    app: string,
+    person: string,
+    name: string,
+    accountOwner: { readonly kind: "app" } | { readonly kind: "user"; readonly userId: string },
+    pins: unknown,
+  ) => {
+    const answered = await capabilities(
+      new Request(`http://control.internal/apps/${app}/accounts/token`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          account: { name, owner: accountOwner },
+          use: { caller: person, hostCaller: person, pins },
+        }),
+      }),
+    );
+    if (answered === undefined) return "unknown";
+    const { ok, value, error } = (await answered.json()) as {
+      readonly ok: boolean;
+      readonly value?: { readonly token: string };
+      readonly error?: { readonly reason: string };
+    };
+    return ok ? (keys.get(value?.token ?? "") ?? "unknown") : (error?.reason ?? "unknown");
+  };
   const host = {
     fetchFor:
-      (app: string, _caller: unknown, source?: Parameters<AppsHost["fetchFor"]>[2]) =>
-      (_url: string, init: RequestInit) => {
+      (
+        app: string,
+        person: Parameters<AppsHost["fetchFor"]>[1],
+        source?: Parameters<AppsHost["fetchFor"]>[2],
+      ) =>
+      async (_url: string, init: RequestInit) => {
         const headers = new Headers(init.headers);
-        if (headers.get("mcp-method") === "tools/call") {
-          ran.push(`${app}.${headers.get("mcp-name")}`);
-          used.push({ app: {}, user: { pinned: source?.pins?.accounts ?? [] } });
-          seen.pins.push(source?.pins?.accounts);
+        const answer = (result: object) => Response.json({ jsonrpc: "2.0", id: 1, result });
+        const done = { resultType: "complete", structuredContent: { app }, content: [] };
+        if (headers.get("mcp-method") !== "tools/call") return answer(done);
+        const tool = headers.get("mcp-name") ?? "";
+        ran.push(`${app}.${tool}`);
+        used.push({ app: {}, user: { pinned: source?.pins?.accounts ?? [] } });
+        seen.pins.push(source?.pins?.accounts);
+        const { params } = JSON.parse(await new Response(init.body).text()) as {
+          readonly params: { readonly inputResponses?: unknown };
+        };
+        const answered = params.inputResponses !== undefined;
+        if (linkedNew.has(app) && person !== undefined) {
+          const { id } = person.user;
+          rounds.push({
+            app,
+            tool,
+            answered,
+            service: await accountFor(
+              app,
+              id,
+              "service",
+              { kind: "user", userId: id },
+              source?.pins,
+            ),
+            team: await accountFor(app, id, "team", { kind: "app" }, source?.pins),
+          });
         }
-        return Promise.resolve(
-          Response.json({
-            jsonrpc: "2.0",
-            id: 1,
-            result: { resultType: "complete", structuredContent: { app }, content: [] },
-          }),
+        return answer(
+          asking.get(tool) === "input" && !answered
+            ? {
+                resultType: "input_required",
+                inputRequests: { go: { method: "elicitation/create", params: question } },
+              }
+            : done,
         );
       },
+    records: () => Effect.succeed({ ok: true, value: true }),
   } as unknown as AppsHost;
   const executor = yield* withAppsHost({
     startup: "request",
@@ -355,12 +463,14 @@ const world = Effect.gen(function* () {
       return span;
     },
   });
-  const mcp = yield* selfHostMcp.pipe(
+  const selfHostSession = selfHostMcp.pipe(
     Effect.provide(HttpServer.layerServices),
     Effect.provide(settings),
     Effect.provide(crypto),
     Effect.withTracer(tracer),
   );
+  const lifetime = yield* Effect.scope;
+  let mcp = yield* selfHostSession;
   const cloudSession = Effect.gen(function* () {
     const handler = yield* makeHostedMcp(true);
     const calls = new Map<string, CallState>();
@@ -407,6 +517,7 @@ const world = Effect.gen(function* () {
   );
   const cloudSessions = new Map<string, Effect.Success<typeof cloudSession>>();
   const revoked = new Set<string>();
+  const browsers = new Set<string>();
   const accessOf = (client: string) =>
     Schema.decodeUnknownEffect(McpAccess)({
       userId: caller,
@@ -415,13 +526,18 @@ const world = Effect.gen(function* () {
       grant: {
         id: "grant",
         policy: policies.get(client) ?? everything,
-        target: { kind: "mcp", mode: "model" },
+        target: { kind: "mcp", mode: browsers.has(client) ? "browser" : "model" },
       },
     }).pipe(Effect.orDie);
-  const send = (client: string, body: object, session?: string) =>
+  const signedIn = (client: string) =>
+    Effect.suspend(() =>
+      revoked.has(client) ? Effect.fail(new McpUnauthorized()) : accessOf(client),
+    );
+  const handled = (client: string, request: Request, page = false) =>
     Effect.gen(function* () {
       const answered = { session: "", text: "", status: 0 };
-      yield* HttpEffect.toHandled(cloudSessions.get(client) ?? mcp.http, (_request, response) =>
+      const served = page ? mcp.approvals : (cloudSessions.get(client) ?? mcp.http);
+      yield* HttpEffect.toHandled(served, (_request, response) =>
         Effect.gen(function* () {
           const web = HttpServerResponse.toWeb(response, {
             context: yield* Effect.context<never>(),
@@ -433,20 +549,7 @@ const world = Effect.gen(function* () {
       ).pipe(
         Effect.provideService(
           HttpServerRequest.HttpServerRequest,
-          HttpServerRequest.fromWeb(
-            new Request(`${origin}/mcp`, {
-              method: "POST",
-              headers: {
-                authorization: `Bearer ${client}`,
-                "content-type": "application/json",
-                accept: "application/json, text/event-stream",
-                "mcp-protocol-version": protocol,
-                ...(session === undefined ? {} : { "mcp-session-id": session }),
-                ...("params" in body ? { "x-tool": String(Object(body.params).name) } : {}),
-              },
-              body: JSON.stringify({ jsonrpc: "2.0", ...body }),
-            }),
-          ),
+          HttpServerRequest.fromWeb(request),
         ),
       );
       return answered;
@@ -457,13 +560,8 @@ const world = Effect.gen(function* () {
         issuer: origin,
         resourceOrigins: singleResourceOrigin(origin),
         authenticate: (headers) =>
-          Effect.suspend(() => {
-            const client = headers.get("authorization")?.slice("Bearer ".length);
-            return client === undefined || revoked.has(client)
-              ? Effect.fail(new McpUnauthorized())
-              : accessOf(client);
-          }),
-        browserGrant: () => Effect.die("unexpected browser grant"),
+          signedIn(headers.get("authorization")?.slice("Bearer ".length) ?? ""),
+        browserGrant: () => signedIn(client),
         describe: () => Effect.die("unexpected describe"),
       }),
       Effect.provideService(HostedExecutor, Effect.succeed(executor)),
@@ -471,6 +569,22 @@ const world = Effect.gen(function* () {
       Effect.provideService(McpBackendExtension, selfHostMcpExtension(sql, origin)),
       Effect.provide(crypto),
       Effect.withTracer(tracer),
+    );
+  const send = (client: string, body: object, session?: string) =>
+    handled(
+      client,
+      new Request(`${origin}/mcp`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${client}`,
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          "mcp-protocol-version": protocol,
+          ...(session === undefined ? {} : { "mcp-session-id": session }),
+          ...("params" in body ? { "x-tool": String(Object(body.params).name) } : {}),
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", ...body }),
+      }),
     );
   const sessions = new Map<string, string>();
   const sent = (client: string, params: object) =>
@@ -494,6 +608,7 @@ const world = Effect.gen(function* () {
         signIns: seen.signIns.length,
         pins: seen.pins.length,
         ran: ran.length,
+        rounds: rounds.length,
       };
       const { text, status } = yield* send(
         client,
@@ -506,6 +621,7 @@ const world = Effect.gen(function* () {
         asked: resultOf(text).result?.structuredContent?.requestId,
         ran: ran.slice(before.ran),
         used: used.slice(before.ran),
+        rounds: rounds.slice(before.rounds),
         statements: seen.statements.slice(before.statements),
         catalogs: seen.catalogs - before.catalogs,
         hints: seen.hints.slice(before.hints),
@@ -521,7 +637,7 @@ const world = Effect.gen(function* () {
       yield* sql`insert into apps_host_deployments
         (id, app, owner, build, description, mcp_path, tools, skills, listed_at, refreshed_at)
         values (${deployment}, ${app}, ${owner}, ${`bld_${app}`},
-          '{"accounts":[],"settings":[],"publicPaths":[]}'::jsonb, '/mcp',
+          ${JSON.stringify({ accounts: newFormatAccounts, settings: [], publicPaths: [] })}::jsonb, '/mcp',
           ${JSON.stringify(tools.map((tool) => ({ ...tool, description: "", inputSchema: { type: "object" } })))}::jsonb,
           '[]'::jsonb, now(), now()) on conflict do nothing`;
       yield* sql`insert into apps_host_active (app, deployment) values (${app}, ${deployment})
@@ -552,18 +668,32 @@ const world = Effect.gen(function* () {
     ["update executor_apps set active_deployment = $1 where id = $2", [version, app]],
   ];
   const account = (person: string) =>
-    executor.managedAccounts
-      .add({ owner, provider, method: "key", fields: Redacted.make({}) } as never)
-      .pipe(
-        Effect.map(({ id }) => id as AccountId),
-        Effect.provideService(CurrentUserId, person),
-        Effect.orDie,
-      );
+    Effect.suspend(() => {
+      const key = `key-${keys.size}`;
+      return executor.managedAccounts
+        .add({ owner, provider, method: "key", fields: Redacted.make({ key }) } as never)
+        .pipe(
+          Effect.map(({ id }) => {
+            keys.set(key, id);
+            return id as AccountId;
+          }),
+          Effect.provideService(CurrentUserId, person),
+          Effect.orDie,
+        );
+    });
   const linkRow = (app: AppId, slot: string, id: string, at: number, shared = false): Statement => [
     `insert into hosted_app_account_links
       (app, requirement, subject, account, linked_by, created_at)
       values ($1, $2, $3, $4, $5, to_timestamp($6))`,
     [app, slot, shared ? null : caller, id, shared ? creator : caller, at],
+  ];
+  const newLinkRow = (app: AppId, slot: string, id: string, at: number): Statement => [
+    `insert into apps_host_account_links
+      (app, name, owner_kind, user_id, account, linked_by, created_at)
+      values ($1, $2, $3, $4, $5, $6, to_timestamp($7))`,
+    slot === "team"
+      ? [app, slot, "app", null, id, creator, at]
+      : [app, slot, "user", caller, id, caller, at],
   ];
   const make = (change: Change) => Effect.promise(() => write(change));
   let clients = 0;
@@ -576,6 +706,13 @@ const world = Effect.gen(function* () {
     return client;
   };
 
+  const pageOf = (client: string, requestId: string | undefined) => {
+    const page = new URL(`${origin}/mcp/approve/${requestId}`);
+    page.searchParams.set("sessionId", sessions.get(client) ?? "");
+    page.searchParams.set("grantId", "grant");
+    return page;
+  };
+
   return {
     newClient,
     newCloudClient: (policy?: Policy) =>
@@ -584,11 +721,33 @@ const world = Effect.gen(function* () {
         cloudSessions.set(client, yield* cloudSession);
         return client;
       }),
+    newBrowserClient: (policy: Policy) => {
+      const client = newClient(policy);
+      browsers.add(client);
+      return client;
+    },
+    approveOnPage: (client: string, requestId: string | undefined) => {
+      return handled(
+        client,
+        new Request(pageOf(client, requestId), {
+          method: "POST",
+          headers: { origin, "content-type": "application/json" },
+          body: JSON.stringify({ response: { action: "accept", content: {} } }),
+        }),
+        true,
+      );
+    },
+    openPage: (client: string, requestId: string | undefined) =>
+      handled(client, new Request(pageOf(client, requestId)), true),
+    collect: (client: string, requestId: string | undefined) =>
+      sent(client, { name: "resume", arguments: { requestId } }),
     revoke: (client: string) => revoked.add(client),
     regrant: (client: string, policy: Policy) => policies.set(client, policy),
     ask: (client: string, by: Way, ...paths: ReadonlyArray<string>) => ask(client, by, paths),
     askFresh: (client: string, by: Way, ...paths: ReadonlyArray<string>) =>
       ask(newClient(policies.get(client)), by, paths),
+    askOne: (client: string, path: string) =>
+      sent(client, { name: "call", arguments: { calls: { path: `tools.${path}`, input: {} } } }),
     program: (client: string, code: string) =>
       sent(client, { name: "execute", arguments: { code } }),
     accept: (client: string, requestId: string | undefined) =>
@@ -666,6 +825,21 @@ const world = Effect.gen(function* () {
         ),
       ),
     ],
+    newLinks: (app: AppId, linked: Accounts): Change => {
+      linkedNew.add(app);
+      return [
+        ["delete from apps_host_account_links where app = $1", [app]],
+        ...Object.entries(linked).flatMap(([slot, ids]) =>
+          ids.map((id, index) => newLinkRow(app, slot, id, index + 1)),
+        ),
+      ];
+    },
+    restart: (client: string) =>
+      Effect.gen(function* () {
+        sessions.delete(client);
+        if (cloudSessions.has(client)) cloudSessions.set(client, yield* cloudSession);
+        else mcp = yield* Scope.provide(selfHostSession, lifetime);
+      }),
     deploy: (app: AppId, slots: Slots): Change =>
       deployment(app, slots, `dpl_${app}_${++deployments}`),
     make,

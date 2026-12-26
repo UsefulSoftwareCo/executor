@@ -5452,7 +5452,7 @@ export const invariants = {
   },
   "programs-keep-the-accounts-of-their-first-call": {
     file: "apps/hosted/self-host/test/program-accounts.test.ts",
-    rule: "On a connection that allows an app certain accounts, at least one of them the caller's, a program's call to an app with a stored version runs with the accounts of the program's first call to that app, requirement by requirement and those linked for everyone included, or it runs nothing. That holds when pins, links, a shared account or the app's requirements change while a tool runs or while the program waits for an approval or an answer. The next request uses the accounts chosen then. A new-format app picks its linked account itself at each call, so under unchanged pins a call is not refused when an account is linked, unlinked or replaced. A connection limited to the accounts linked for everyone uses the ones linked at each call.",
+    rule: "On a connection that allows an app certain accounts, at least one of them the caller's, a program's call to an app with a stored version runs with the accounts of the program's first call to that app, requirement by requirement and those linked for everyone included, or it runs nothing. That holds when pins, links, a shared account or the app's requirements change while a tool runs or while the program waits for an approval or an answer. The next request uses the accounts chosen then. A new-format app picks its linked account itself at each call, so under unchanged pins the program's next call is not refused when an account is linked, unlinked or replaced. A connection limited to the accounts linked for everyone uses the ones linked at each call.",
     whyNoSurface:
       "The answer shows it only when the accounts change while one program runs. The test runs the self-host MCP server, changes them from inside a tool and while a question waits, and reads which accounts each call got.",
     imports: ["../testing/remembered-apps.ts"],
@@ -5525,6 +5525,69 @@ export const invariants = {
     rule: "Whatever happens to a connection's pins, an app's links, its shared account and its requirements during a program, each call to an app with a stored version runs with the accounts chosen at that moment or is refused. For such an app, `AppAccountsChanged` answers only a program that called the app under a pin and would now use accounts other than its first.",
     whyNoSurface:
       "The answer shows it only when the accounts change while one program runs. The test runs the self-host MCP server and compares each call with the accounts the state at that moment names.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "approved-new-format-calls-run-under-pins": {
+    file: "apps/hosted/self-host/test/answered-calls.test.ts",
+    rule: "On a pinned connection whose pins and linked accounts stay the same, an approved call to a new-format app runs, with the account it was asked for. That holds however it was approved, in the client or on the approval page, and also when the connection does not allow a call without an account.",
+    whyNoSurface:
+      "The answer shows it only when the connection or its links change while one call waits. The test runs the self-host MCP server, changes them in between and reads which account the app's host was handed.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "answered-new-format-questions-go-on-under-pins": {
+    file: "apps/hosted/self-host/test/answered-calls.test.ts",
+    rule: "On a pinned connection whose pins and linked accounts stay the same, a new-format app's call goes on once its question is answered, with the account it used before. That holds in the client, on the approval page and for a single call answered after a restart.",
+    whyNoSurface:
+      "The answer shows it only when the connection or its links change while one call waits. The test runs the self-host MCP server, changes them in between and reads which account the app's host was handed.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "answered-calls-keep-their-pins": {
+    file: "apps/hosted/self-host/test/answered-calls.test.ts",
+    rule: "A new-format app's call that waited for an approval or an answer runs nothing when the connection allows other accounts for the app by then, the same ones in another order, none any more, or its first ones.",
+    whyNoSurface:
+      "The answer shows it only when the connection or its links change while one call waits. The test runs the self-host MCP server, changes them in between and reads which account the app's host was handed.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "restarts-keep-the-order-of-pins": {
+    file: "apps/hosted/self-host/test/answered-calls.test.ts",
+    rule: "A single call whose question is answered after the server restarted is sent again only if the connection still lists the same accounts for the app in the same order.",
+    whyNoSurface:
+      "The answer shows it only when the connection or its links change while one call waits. The test runs the self-host MCP server, changes them in between and reads which account the app's host was handed.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "answered-calls-keep-their-linked-accounts": {
+    file: "apps/hosted/self-host/test/answered-calls.test.ts",
+    rule: "On a pinned connection, a new-format app's call that waited runs nothing when a pinned account of the caller, or one linked for everyone, was linked, unlinked or replaced for the app in between. A pinned account that was unlinked is never replaced by the next one.",
+    whyNoSurface:
+      "The answer shows it only when the connection or its links change while one call waits. The test runs the self-host MCP server, changes them in between and reads which account the app's host was handed.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "approval-pages-offer-only-what-can-run": {
+    file: "apps/hosted/self-host/test/answered-calls.test.ts",
+    rule: "The approval page of a new-format app's request answers that the request is unavailable while the connection's pins, their order or the accounts linked under them differ from those it was asked with. It names no reason and does not use the request up: once they are back, the page offers it again and the approved call runs.",
+    whyNoSurface:
+      "It takes a change to the connection or its links while one request waits. The test runs the self-host MCP server, makes the change and reads what the page is answered.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "answered-calls-check-access-again": {
+    file: "apps/hosted/self-host/test/answered-calls.test.ts",
+    rule: "An answered call to a new-format app runs nothing for a person who can no longer use the app or left the organization, with or without pins, also after a restart.",
+    whyNoSurface:
+      "The answer shows it only when the connection or its links change while one call waits. The test runs the self-host MCP server, changes them in between and reads which account the app's host was handed.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "answered-calls-without-pins-use-the-linked-accounts": {
+    file: "apps/hosted/self-host/test/answered-calls.test.ts",
+    rule: "On a connection without pins, an answered call to a new-format app uses the accounts linked at that moment. On a pinned connection, an answered call to an app with a stored version runs with the account saved with it.",
+    whyNoSurface:
+      "The answer shows it only when the connection or its links change while one call waits. The test runs the self-host MCP server, changes them in between and reads which account the app's host was handed.",
+    imports: ["../testing/remembered-apps.ts"],
+  },
+  "answered-calls-run-only-as-asked": {
+    file: "apps/hosted/self-host/test/answered-calls.test.ts",
+    rule: "Whatever happens to a connection's pins and an app's links while a new-format app's call waits, a pinned call runs with the account it was asked for or runs nothing.",
+    whyNoSurface:
+      "The answer shows it only when the connection or its links change while one call waits. The test runs the self-host MCP server, changes them in between and reads which account the app's host was handed.",
     imports: ["../testing/remembered-apps.ts"],
   },
   "search-reads-shared-between-sdks": {

@@ -136,7 +136,7 @@ export const readSelection = (executor: Executor, owner: OwnerId, app: AppId) =>
     app,
     current,
   }));
-const usableAppWithLinks = (
+export const usableAppWithLinks = (
   executor: Executor,
   owner: OwnerId,
   app: AppId,

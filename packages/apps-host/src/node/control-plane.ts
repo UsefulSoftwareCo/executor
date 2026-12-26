@@ -507,6 +507,10 @@ export interface ControlPlane {
     caller: CallerIdentity,
     name: string,
   ) => Effect.Effect<McpTool | undefined, StorageError>;
+  readonly links: (
+    app: string,
+    user: string,
+  ) => Effect.Effect<Effect.Success<ReturnType<typeof memberLinks>>, StorageError>;
   readonly callTool: (
     app: string,
     path: string,
@@ -2161,6 +2165,7 @@ export const makeControlPlane = (options: {
       relist,
       memberList,
       memberTool,
+      links: (app, user) => storage(memberLinks(app, user)),
       callTool,
       approvals: {
         record: (row) => storage(recordApproval(row)),

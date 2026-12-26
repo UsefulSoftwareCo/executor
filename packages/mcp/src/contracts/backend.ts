@@ -224,6 +224,7 @@ export interface McpCall {
   readonly path: string;
   readonly stopping: () => boolean;
   readonly insist: (requestId: string) => void;
+  readonly askedWith: (requestId: string, accounts: string) => void;
   readonly ask: (
     requestId: typeof ElicitationRequestId.Type,
     form: Parameters<ElicitationHandler>[0],
@@ -276,6 +277,10 @@ export const CurrentUsedAccounts = Context.Reference<Map<AppId, UsedAccounts> | 
   "executor/mcp/CurrentUsedAccounts",
   { defaultValue: () => undefined },
 );
+
+export const AskedAccounts = Context.Reference<string | undefined>("executor/mcp/AskedAccounts", {
+  defaultValue: () => undefined,
+});
 
 export const ToolCallRecorded = Context.Reference<((reference: string) => void) | undefined>(
   "executor/mcp/ToolCallRecorded",
