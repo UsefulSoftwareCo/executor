@@ -235,11 +235,10 @@ tests(declarations, {
     {
       links: ["node_modules", "packages", "playground/browser-session/vitest.config.ts"],
       copies: [
-        "playground/browser-session/core.test.ts",
-        "playground/browser-session/direct.test.ts",
+        "playground/browser-session/snapshots.test.ts",
         "playground/browser-session/direct-site.ts",
+        "playground/browser-session/fixtures.ts",
         "apps/hosted/cloud/browser/snapshots.ts",
-        "apps/hosted/cloud/browser/turn.ts",
         "apps/hosted/cloud/browser/worker.ts",
       ],
       edits: {
