@@ -265,17 +265,27 @@ export const catalogCache = <A extends { readonly name: string }, S>(
     const refresh = (context: CacheLoadContext) =>
       Effect.gen(function* () {
         const prior = yield* Effect.cached(published(context.cache));
+        let incomplete = false;
         const kept = prior.pipe(
           Effect.map((manifest) =>
             manifest === undefined
               ? undefined
               : {
                   header: manifest.header,
-                  tools: storedTools(context.cache, manifest).pipe(Effect.flatMap(requireParts)),
+                  tools: storedTools(context.cache, manifest).pipe(
+                    Effect.tap((tools) =>
+                      Effect.sync(() => {
+                        if (tools === undefined) incomplete = true;
+                      }),
+                    ),
+                    Effect.flatMap(requireParts),
+                  ),
                 },
           ),
         );
-        const { tools, header } = yield* options.load(context, kept);
+        const { tools, header } = yield* options
+          .load(context, kept)
+          .pipe(Effect.catch((error) => (incomplete ? options.load(context) : Effect.fail(error))));
         const serialized = JSON.stringify({ tools, header: header ?? null });
         const chunks = options.chunked ? yield* compressCatalog(serialized) : undefined;
         // oxlint-disable-next-line executor/authored-code-through-adapter -- Web Crypto
@@ -515,13 +525,33 @@ export const catalogCache = <A extends { readonly name: string }, S>(
           selected = latest;
         }
       });
+    /**
+     * A full cache removes its oldest entries, which can be parts of a catalog whose manifest is
+     * kept. Load that catalog again, and use the load itself when the cache cannot hold it whole.
+     */
+    const complete = <B>(
+      cache: AppCache,
+      lookup: (revision: Manifest) => Effect.Effect<B | undefined, unknown>,
+      loaded: (tools: readonly A[]) => B,
+    ) =>
+      Effect.gen(function* () {
+        const stored = yield* readParts(cache, yield* current(), lookup);
+        if (stored !== undefined) return stored;
+        const reloaded = yield* fromPromise(method(cache, "revalidate"), "cache")(getOptions);
+        const restored = yield* readParts(cache, reloaded, lookup);
+        return restored ?? loaded((yield* local).tools);
+      });
     const metadata = () =>
       Effect.gen(function* () {
         if (cache === undefined) return (yield* local).tools;
-        return yield* readParts(cache, yield* current(), (manifest) =>
-          storedTools(cache, manifest),
-        ).pipe(Effect.flatMap(requireParts));
+        return yield* complete(
+          cache,
+          (manifest) => storedTools(cache, manifest),
+          (tools) => tools,
+        );
       });
+    const named = (name: string) =>
+      metadata().pipe(Effect.map((tools) => tools.find((tool) => tool.name === name)));
 
     return {
       list: metadata,
@@ -534,13 +564,22 @@ export const catalogCache = <A extends { readonly name: string }, S>(
         Effect.gen(function* () {
           if (cache === undefined || options.chunked)
             return (yield* metadata()).map((tool) => options.summary.of(tool));
-          return yield* readParts(cache, yield* current(), (manifest) =>
-            pages(cache, manifest.revision, "summary", manifest.summaries, options.summary.schema),
-          ).pipe(Effect.flatMap(requireParts));
+          return yield* complete(
+            cache,
+            (manifest) =>
+              pages(
+                cache,
+                manifest.revision,
+                "summary",
+                manifest.summaries,
+                options.summary.schema,
+              ),
+            (tools) => tools.map((tool) => options.summary.of(tool)),
+          );
         }),
       resolve: (name: string) =>
         cache === undefined || options.chunked
-          ? metadata().pipe(Effect.map((tools) => tools.find((tool) => tool.name === name)))
+          ? named(name)
           : read(name).pipe(
               Effect.flatMap(({ manifest, part: found }) => {
                 const separately = readParts(cache, manifest, ({ revision }) =>
@@ -548,9 +587,13 @@ export const catalogCache = <A extends { readonly name: string }, S>(
                     part(revision, "tool", name),
                     schema(options.schema),
                   ),
+                ).pipe(
+                  Effect.flatMap((tool) =>
+                    tool === undefined ? named(name) : Effect.succeed(tool),
+                  ),
                 );
                 if (found === undefined) return separately;
-                if (found.value === undefined) return Effect.succeed(undefined);
+                if (found.value === undefined) return named(name);
                 return Schema.decodeUnknownEffect(options.schema)(found.value).pipe(
                   Effect.catch(() => separately),
                 );

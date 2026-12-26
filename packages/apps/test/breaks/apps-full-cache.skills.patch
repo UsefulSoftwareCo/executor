@@ -1,0 +1,12 @@
+diff --git a/packages/apps/src/implementation/catalog-cache.ts b/packages/apps/src/implementation/catalog-cache.ts
+--- a/packages/apps/src/implementation/catalog-cache.ts
++++ b/packages/apps/src/implementation/catalog-cache.ts
+@@ -275,7 +275,7 @@ export const catalogCache = <A extends { readonly name: string }, S>(
+                   tools: storedTools(context.cache, manifest).pipe(
+                     Effect.tap((tools) =>
+                       Effect.sync(() => {
+-                        if (tools === undefined) incomplete = true;
++                        if (tools === undefined) incomplete = false;
+                       }),
+                     ),
+                     Effect.flatMap(requireParts),

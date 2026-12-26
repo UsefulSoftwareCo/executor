@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A refresh that reuses the kept skills fails on every read once one of their chunks is gone."
+}

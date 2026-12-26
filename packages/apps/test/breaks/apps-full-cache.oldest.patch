@@ -1,0 +1,13 @@
+diff --git a/packages/app-cache/src/sqlite.ts b/packages/app-cache/src/sqlite.ts
+index 20accc269..597e06be0 100644
+--- a/packages/app-cache/src/sqlite.ts
++++ b/packages/app-cache/src/sqlite.ts
+@@ -173,7 +173,7 @@ export const sqliteCache = (storage: CacheSqlStorage) => {
+                   SELECT rowid FROM (
+                     SELECT rowid, sum(bytes) OVER oldest - bytes AS freed, row_number() OVER oldest AS place
+                     FROM executor_cache WHERE touched < ? AND lease_until <= ?
+-                    WINDOW oldest AS (ORDER BY touched, rowid)
++                    WINDOW oldest AS (ORDER BY touched DESC, rowid)
+                   ) WHERE freed < ? OR place <= ?
+                 ) RETURNING 1`,
+                 now,
