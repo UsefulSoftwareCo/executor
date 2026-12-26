@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an app without a stored version counts as lost to the caller because the connection does not allow a call without an account, its answered question is refused."
+}

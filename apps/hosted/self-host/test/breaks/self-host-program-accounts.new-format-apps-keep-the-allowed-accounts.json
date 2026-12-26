@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a new-format app's pins are not compared, a program that waited goes on with the account the pin moved to."
+}

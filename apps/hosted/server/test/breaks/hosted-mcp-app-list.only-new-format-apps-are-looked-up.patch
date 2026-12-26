@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/node/gateway.ts
+index ab77466efe..ea0bfbb650 100644
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -625,7 +625,7 @@ export const appsHostBackend = <E extends Error>(
+         todayIn(listed).has(app) || (listed.ids.has(app) && listed.ids.get(app) === undefined);
+       const missing = batch
+         .map((app) => String(app))
+-        .filter((app) => !looked.has(app) && !listedUnserved(app));
++        .filter((app) => !looked.has(app));
+       const read =
+         missing.length === 0
+           ? Effect.void

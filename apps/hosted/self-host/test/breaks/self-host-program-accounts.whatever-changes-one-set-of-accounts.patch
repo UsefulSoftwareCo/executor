@@ -1,0 +1,14 @@
+diff --git a/apps/hosted/server/src/implementation/mcp.ts b/apps/hosted/server/src/implementation/mcp.ts
+--- a/apps/hosted/server/src/implementation/mcp.ts
++++ b/apps/hosted/server/src/implementation/mcp.ts
+@@ -366,7 +366,9 @@ export const hostedMcpBackend = Effect.gen(function* () {
+       if (policyPins(policy, "", app) === undefined) yield* authorizeApp(app);
+       if (!fold.result.value.access.canUse) return yield* new AppNotFound({ app });
+     });
+-  const keepAccounts = (app: AppId, accounts: AppAccounts, same = sameAccounts) =>
++  const sharesOwn = (left: AppAccounts, right: AppAccounts) =>
++    sameAccounts({ ...left, app: {} }, { ...right, app: {} });
++  const keepAccounts = (app: AppId, accounts: AppAccounts, same = sharesOwn) =>
+     Effect.gen(function* () {
+       const used = yield* CurrentUsedAccounts;
+       const first = used?.get(app) ?? { accounts, pinned: false };

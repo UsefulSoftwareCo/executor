@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If only the number of linked accounts is compared, replacing one pinned account with another goes unnoticed."
+}

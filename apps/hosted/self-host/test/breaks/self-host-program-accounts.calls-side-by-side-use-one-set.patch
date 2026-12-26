@@ -1,0 +1,19 @@
+diff --git a/apps/hosted/server/src/implementation/mcp.ts b/apps/hosted/server/src/implementation/mcp.ts
+--- a/apps/hosted/server/src/implementation/mcp.ts
++++ b/apps/hosted/server/src/implementation/mcp.ts
+@@ -389,12 +389,13 @@ export const hostedMcpBackend = Effect.gen(function* () {
+         (selected, described) => authorizeTool({ ...input, ...selected }, described),
+         read,
+       );
+-      yield* keepAccounts(input.app, accounts);
+       yield* recordCallDetails({ version, accounts, ...(kind === undefined ? {} : { kind }) });
+       const call = executor.tools.call({ ...input, version, accounts, kind }, options);
+-      return yield* (yield* ConcurrentStatements) !== undefined
++      const result = yield* (yield* ConcurrentStatements) !== undefined
+         ? call.pipe(Effect.provideService(InvocationSelection, { app: input.app, owner, accounts }))
+         : call;
++      yield* keepAccounts(input.app, accounts);
++      return result;
+     });
+   const recordedCall = <E, R>(
+     input: Parameters<McpBackend<Error>["callTool"]>[0],

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the programs of a session shared the accounts they keep, a new program would be refused for what an earlier one used."
+}

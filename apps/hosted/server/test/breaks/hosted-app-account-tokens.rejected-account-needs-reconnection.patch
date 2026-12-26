@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/accounts.ts b/packages/apps-host/src/node/accounts.ts
+index 81b6a85c86..b594b00078 100644
+--- a/packages/apps-host/src/node/accounts.ts
++++ b/packages/apps-host/src/node/accounts.ts
+@@ -500,7 +500,6 @@ export const makeBroker = (options: {
+           join executor_accounts a on a.id = apps_host_account_links.account
+           left join apps_host_account_checks c on c.app = apps_host_account_links.app
+             and c.account = apps_host_account_links.account
+-            and c.generation = a.credential_generation
+           where apps_host_account_links.app = ${app} and apps_host_account_links.name = ${ref.name}
+           and apps_host_account_links.owner_kind = ${ref.owner.kind}
+           and coalesce(apps_host_account_links.user_id, '') = ${ownerKey(ref.owner) ?? ""}

@@ -6,6 +6,7 @@ import {
   toolCallSpan,
   ToolInputs,
   invocationAccounts,
+  type AppId,
   type ToolCallResult,
   type ToolPending,
 } from "@executor-js/sdk/core";
@@ -34,10 +35,12 @@ import {
   CurrentMcpCall,
   type McpApprovalMode,
   CurrentMcpExecution,
+  CurrentUsedAccounts,
   ExpectedAppSlug,
   ToolCallRecorded,
   type McpBackend,
   type McpCallOrigin,
+  type UsedAccounts,
 } from "../contracts/backend.ts";
 import {
   ApprovalUnavailable,
@@ -144,6 +147,8 @@ type Run = {
   readonly pending: Map<InteractionId, Pending>;
   readonly operations: Set<Operation>;
   readonly insisted: Set<string>;
+  readonly askedAccounts: Map<string, string>;
+  readonly usedAccounts: Map<AppId, UsedAccounts>;
   readonly progress: ExecutionProgress;
   readonly expired: Deferred.Deferred<void>;
   remainingMs: number;
@@ -438,6 +443,7 @@ export const makeExecutions = (
         run.operations.add(operation);
         yield* Effect.scoped(work(backend, operation)).pipe(
           Effect.provideService(CurrentMcpExecution, run.id),
+          Effect.provideService(CurrentUsedAccounts, run.usedAccounts),
           Effect.ensuring(
             Effect.sync(() => run.operations.delete(operation)).pipe(Effect.andThen(wake(run))),
           ),
@@ -605,6 +611,9 @@ export const makeExecutions = (
                       insist: (requestId) => {
                         run.insisted.add(requestId);
                       },
+                      askedWith: (requestId, accounts) => {
+                        run.askedAccounts.set(requestId, accounts);
+                      },
                       path: (call === undefined ? undefined : run.progress.calls[call]?.name) ?? "",
                       ask: (requestId, form, signal) =>
                         elicitation(
@@ -771,6 +780,8 @@ export const makeExecutions = (
             ? { status: "answered" }
             : { status: "pending", request: pending.request };
         }),
+      askedAccounts: (caller: string, id: InteractionId) =>
+        Effect.map(current(caller, id), (pending) => pending?.run.askedAccounts.get(id)),
       answerInBrowser: (
         caller: string,
         id: InteractionId,
@@ -828,11 +839,13 @@ export const makeExecutions = (
             origin,
             audience,
             caller,
+            askedAccounts: new Map(),
             scheduling: programScheduler(scheduler),
             scope: yield* Scope.make(),
             events: yield* Queue.unbounded<Event>(),
             pending: new Map(),
             insisted: new Set(),
+            usedAccounts: new Map(),
             operations: new Set(),
             progress: executionProgress(yield* failureReference),
             expired: yield* Deferred.make<void>(),
@@ -1004,6 +1017,9 @@ export const makeExecutions = (
                       insist: (requestId) => {
                         run.insisted.add(requestId);
                       },
+                      askedWith: (requestId, accounts) => {
+                        run.askedAccounts.set(requestId, accounts);
+                      },
                       path:
                         (pending.call === undefined
                           ? undefined
@@ -1076,6 +1092,7 @@ export const makeExecutions = (
             ),
             Match.when({ kind: "input" }, (pending) =>
               backend.authorizeElicitation(pending.request.tool).pipe(
+                Effect.provideService(CurrentUsedAccounts, run.usedAccounts),
                 Effect.matchEffect({
                   onSuccess: () => Deferred.succeed(pending.response, response),
                   onFailure: (error) => Deferred.fail(pending.response, error),

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Ignoring a failed record releases a token that the account's list of uses never shows."
+}

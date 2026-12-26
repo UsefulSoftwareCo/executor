@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If registration could be stopped, a client that leaves during tools/list could leave the server showing other clients a tool whose page it does not have."
+}

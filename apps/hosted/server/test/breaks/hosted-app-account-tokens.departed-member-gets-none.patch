@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/node/accounts.ts b/packages/apps-host/src/node/accounts.ts
+index 35c66c2b5d..584e8fb889 100644
+--- a/packages/apps-host/src/node/accounts.ts
++++ b/packages/apps-host/src/node/accounts.ts
+@@ -604,7 +604,7 @@ export const makeBroker = (options: {
+           : pinned.filter((account) => ref.accountId === undefined || ref.accountId === account);
+       if (candidates !== undefined && candidates.length === 0) return yield* notLinked(app, ref);
+       const rows = yield* preparedLinks(app, ref, candidates);
+-      const held = yield* heldByMembers(owner, rows);
++      const held = rows;
+       const first = (links: ReadonlyArray<PreparedLink>) =>
+         pinned === undefined ? links[0] : firstInPinnedOrder(links, candidates ?? []);
+       const link = first(held) ?? first(rows);

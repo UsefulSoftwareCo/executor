@@ -6,10 +6,14 @@ import {
   renewSteadyTokens,
   renewThroughCrash,
   renewAfterRelayCut,
+  renewAfterStalledAnswer,
   renewWithoutRelay,
   renewWithRelayOff,
   renewWithStalledRelayStorage,
+  restAfterAnswer,
+  restAfterFailure,
   settleEarlierAnswer,
+  storeSlowlyWithoutCaller,
 } from "../testing/renewal-relay.ts";
 import declarations from "./oauth-renewal-crash.verifies.ts";
 
@@ -154,6 +158,63 @@ tests(declarations, {
         expect(yield* Effect.promise(killDuringDirectFallback)).toEqual({
           result: { status: "ready", access: "steady", refresh: "refresh-0" },
           requests: 2,
+        });
+      }),
+    { runs: 1 },
+  ),
+  "stalled-answer-ends": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        expect(yield* Effect.promise(renewAfterStalledAnswer)).toEqual({
+          stalled: "failed",
+          next: "answered",
+          sent: 2,
+        });
+      }),
+    { runs: 1 },
+  ),
+  "answered-relay-holds-no-timer": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        expect(yield* Effect.promise(restAfterAnswer)).toEqual({
+          timers: 0,
+          sameInstance: false,
+          replayed: [false, true],
+          sameAnswer: true,
+          sent: 1,
+        });
+      }),
+    { runs: 1 },
+  ),
+  "failed-relay-holds-no-timer": property(
+    { hangsUp: Schema.Literals(["before answering", "partway"]) },
+    ({ hangsUp }) =>
+      Effect.gen(function* () {
+        expect(yield* Effect.promise(() => restAfterFailure(hangsUp))).toEqual({
+          cut: "failed",
+          timers: 0,
+          next: "answered",
+          sent: 2,
+        });
+      }),
+    {
+      runs: 1,
+      regressions: {
+        "before answering": { hangsUp: "before answering" },
+        partway: { hangsUp: "partway" },
+      },
+    },
+  ),
+  "slowly-stored-answer-survives": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        expect(yield* Effect.promise(storeSlowlyWithoutCaller)).toEqual({
+          idleLeft: true,
+          replayed: true,
+          sent: 1,
         });
       }),
     { runs: 1 },

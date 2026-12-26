@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/native-apps.ts b/packages/mcp/src/implementation/native-apps.ts
+index ecc0aa4..a36b8e3 100644
+--- a/packages/mcp/src/implementation/native-apps.ts
++++ b/packages/mcp/src/implementation/native-apps.ts
+@@ -194,7 +194,7 @@ export const makeNativeApps = <E extends Error>(options: {
+       });
+     const register = options.native.declared.pipe(
+       Effect.flatMap((apps) =>
+-        Effect.uninterruptible(
++        Effect.interruptible(
+           Effect.forEach(
+             apps.flatMap((app) => app.tools.map((tool) => [app, tool] as const)),
+             ([app, tool]) => registerTool(app, tool),

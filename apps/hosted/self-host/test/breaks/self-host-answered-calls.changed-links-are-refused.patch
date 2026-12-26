@@ -1,0 +1,8 @@
+diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/node/gateway.ts
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -265,3 +265,3 @@ const pinsKey = (pins: unknown) => {
+     ? ""
+-    : JSON.stringify([String(read?.["by"] ?? ""), accounts, read?.["links"] ?? null]);
++    : JSON.stringify([String(read?.["by"] ?? ""), accounts]);
+ };

@@ -194,10 +194,12 @@ export const makeNativeApps = <E extends Error>(options: {
       });
     const register = options.native.declared.pipe(
       Effect.flatMap((apps) =>
-        Effect.forEach(
-          apps.flatMap((app) => app.tools.map((tool) => [app, tool] as const)),
-          ([app, tool]) => registerTool(app, tool),
-          { discard: true },
+        Effect.uninterruptible(
+          Effect.forEach(
+            apps.flatMap((app) => app.tools.map((tool) => [app, tool] as const)),
+            ([app, tool]) => registerTool(app, tool),
+            { discard: true },
+          ),
         ),
       ),
       Effect.orElseSucceed(() => undefined),

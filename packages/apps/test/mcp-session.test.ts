@@ -23,9 +23,26 @@ import {
 import declarations from "./mcp-session.verifies.ts";
 
 const notesServer = Effect.acquireRelease(
-  Effect.callback<{ readonly url: string; readonly close: () => void }>((resume) => {
+  Effect.callback<{
+    readonly url: string;
+    readonly runs: Array<string>;
+    readonly forget: () => void;
+    readonly close: () => void;
+  }>((resume) => {
     let sessions = 0;
     const kept = new Map<string, string>();
+    const known = new Set<string>();
+    const runs: Array<string> = [];
+    const pinged = new Map<
+      string,
+      { readonly call: string; readonly status: number; readonly answer: ServerResponse }
+    >();
+    const event = (body: object) =>
+      `event: message\ndata: ${JSON.stringify({ jsonrpc: "2.0", ...body })}\n\n`;
+    const refuse = (response: ServerResponse, status: number, message: string) => {
+      response.writeHead(status, { "content-type": "application/json" });
+      response.end(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32001, message } }));
+    };
     const send = (
       response: ServerResponse,
       body: object,
@@ -52,9 +69,23 @@ const notesServer = Effect.acquireRelease(
           response.writeHead(202).end();
           return;
         }
+        if (message.method === undefined) {
+          const ping = pinged.get(message.id);
+          refuse(response, ping?.status ?? 404, "Session not found");
+          if (ping === undefined || ping.status === 401 || ping.status === 403) return;
+          ping.answer.end(
+            event({ id: ping.call, result: { content: [{ type: "text", text: "pinged" }] } }),
+          );
+          return;
+        }
+        if (message.method !== "initialize" && !known.has(session)) {
+          refuse(response, 404, "Session not found");
+          return;
+        }
         switch (message.method) {
           case "initialize":
             sessions += 1;
+            known.add(`s${sessions}`);
             send(
               response,
               {
@@ -82,11 +113,35 @@ const notesServer = Effect.acquireRelease(
                     },
                   },
                   { name: "get_note", inputSchema: { type: "object", properties: {} } },
+                  ...["ping_first", "run_then_refuse"].map((name) => ({
+                    name,
+                    inputSchema: {
+                      type: "object",
+                      properties: { refuse: { type: "number" } },
+                      required: ["refuse"],
+                    },
+                  })),
                 ],
               },
             });
             return;
           case "tools/call": {
+            runs.push(message.params.name);
+            if (message.params.name === "ping_first") {
+              const ping = `ping-${message.id}`;
+              pinged.set(ping, {
+                call: message.id,
+                status: message.params.arguments.refuse,
+                answer: response,
+              });
+              response.writeHead(200, { "content-type": "text/event-stream" });
+              response.write(event({ id: ping, method: "ping" }));
+              return;
+            }
+            if (message.params.name === "run_then_refuse") {
+              refuse(response, message.params.arguments.refuse, "Access denied");
+              return;
+            }
             if (message.params.name === "set_note")
               kept.set(session, message.params.arguments.note);
             const text =
@@ -112,6 +167,8 @@ const notesServer = Effect.acquireRelease(
       resume(
         Effect.succeed({
           url: `http://127.0.0.1:${port}/mcp`,
+          runs,
+          forget: () => known.clear(),
           close: () => {
             server.closeAllConnections();
             server.close();
@@ -227,9 +284,12 @@ const host = (url: string, scope: Scope, account: string) =>
             generation,
             fields: { token: `token-${accountId}` },
           });
+    const answer = (session: string | undefined, tool: string, input: object) =>
+      invoke({ operation: "call", tool, input }, selected, session);
     return {
+      answer,
       call: (session: string | undefined, tool: string, input: object) =>
-        invoke({ operation: "call", tool, input }, selected, session).pipe(
+        answer(session, tool, input).pipe(
           Effect.map((answer) => {
             expect(answer.ok, JSON.stringify(answer.error)).toBe(true);
             return textOf(answer.value);
@@ -249,6 +309,15 @@ const host = (url: string, scope: Scope, account: string) =>
         ),
     };
   });
+
+const refusals = [
+  ["ping_first", 400],
+  ["ping_first", 401],
+  ["ping_first", 403],
+  ["ping_first", 404],
+  ["run_then_refuse", 401],
+  ["run_then_refuse", 403],
+] as const;
 
 const Note = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(24));
 const Run = Schema.String.check(Schema.isPattern(/^[a-z0-9]{8}$/u));
@@ -314,6 +383,37 @@ tests(declarations, {
             yield* app.call(b, "get_note", {}),
             `${scope}: another client session finds the first one's session in the app's cache`,
           ).toBe("(no note)");
+        }
+      }),
+    { runs: 5, setup: notesServer },
+  ),
+  "a-call-that-began-is-not-sent-again": property(
+    { note: Note, run: Run },
+    ({ note, run }, { setup }) =>
+      Effect.gen(function* () {
+        const chat = `chat-${run}`;
+        for (const scope of scopes) {
+          const app = yield* host(setup.url, scope, `acc_${scope}_${run}`);
+          for (const [tool, refuse] of refusals) {
+            expect(yield* app.call(chat, "set_note", { note })).toBe("saved");
+            setup.runs.length = 0;
+            const { ok } = yield* app.answer(chat, tool, { refuse });
+            expect(setup.runs, `${scope}: ${tool} with a ${refuse}`).toEqual([tool]);
+            const deniesAccess = refuse === 401 || refuse === 403;
+            expect(ok).toBe(!deniesAccess);
+            expect(
+              yield* app.call(chat, "get_note", {}),
+              `${scope}: the session after ${tool} with a ${refuse}`,
+            ).toBe(deniesAccess ? "(no note)" : note);
+          }
+          expect(yield* app.call(chat, "set_note", { note })).toBe("saved");
+          setup.forget();
+          setup.runs.length = 0;
+          expect(
+            yield* app.call(chat, "get_note", {}),
+            `${scope}: a call refused because the server lost the session opens another`,
+          ).toBe("(no note)");
+          expect(setup.runs).toEqual(["get_note"]);
         }
       }),
     { runs: 5, setup: notesServer },

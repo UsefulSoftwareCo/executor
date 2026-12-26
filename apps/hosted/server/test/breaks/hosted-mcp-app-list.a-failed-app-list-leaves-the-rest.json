@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a failed app list ended the step that reads both, the client would get an error instead of the tools that belong to no app."
+}

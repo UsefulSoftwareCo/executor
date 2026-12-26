@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+index fb5126e1c1..4aed05b9ac 100644
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -3252,7 +3252,6 @@ export const makeOAuth = (
+         resolution,
+         rejected === undefined ? undefined : { fields: Redacted.value(rejected), windowed: true },
+       );
+-      if (resolution.contested) yield* linked;
+       const held = {
+         account: account.id,
+         provider: account.provider,
