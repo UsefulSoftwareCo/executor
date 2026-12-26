@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/workerd-flags.ts b/packages/sdk/src/implementation/workerd-flags.ts
+index 17a0e01316..a67c6f798b 100644
+--- a/packages/sdk/src/implementation/workerd-flags.ts
++++ b/packages/sdk/src/implementation/workerd-flags.ts
+@@ -27,7 +27,7 @@ export const withMemoryFlags = <A, E, R>(start: Effect.Effect<A, E, R>, flags =
+         return start;
+       });
+     return startWith(flags).pipe(
+-      Effect.catchIf(flagRefused, () =>
++      Effect.catchIf(() => false, () =>
+         Effect.logWarning(
+           "The app runtime refused a V8 flag, so it starts without the flags that save memory",
+         ).pipe(Effect.andThen(startWith([]))),

@@ -744,6 +744,20 @@ export const invariants = {
     whyNoSurface: "Traces reach only the operator's trace collector.",
     imports: ["../src/implementation/mcp-request-method.ts"],
   },
+  "app-runtime-optimizes-a-module-on-one-thread": {
+    file: "packages/sdk/test/workerd-flags.test.ts",
+    rule: "The workerd that runs apps on Local starts with V8 flags that save memory: one thread at a time optimizes a WebAssembly module, baseline WebAssembly code is kept, and the app bridge can ask for a collection. The optimizing compiler stays on, and a flag the environment gives wins.",
+    whyNoSurface:
+      "An app builds and runs the same with any of these flags. Only the memory of the process differs, and it depends on the machine's processors. The test starts the pinned workerd and reads the flags its V8 then holds.",
+    imports: ["../testing/workerd-flags.ts"],
+  },
+  "app-runtime-starts-without-a-refused-flag": {
+    file: "packages/sdk/test/workerd-flags.test.ts",
+    rule: "workerd refuses to start with a flag its V8 does not know. The app runtime then starts again without the flags that save memory and logs a warning, so a workerd release that drops one never stops the server.",
+    whyNoSurface:
+      "The pinned workerd knows every flag, so no surface can meet a refused one. The test adds a flag it does not know and starts it for real.",
+    imports: ["../testing/workerd-flags.ts"],
+  },
   "app-worker-idle-unload-ends-cleanly": {
     file: "packages/sdk/test/app-worker-retirement.test.ts",
     rule: "The app Worker stays loaded during a call. After five idle minutes its retirement RPC completes without a workerd error, and a call of the same name immediately loads a new Worker.",
@@ -1168,6 +1182,90 @@ export const invariants = {
     whyNoSurface: "The removal has to land between two database reads inside one request.",
     imports: ["../testing/deployment-skills.ts"],
   },
+  "apps-host-calls-before-search-relists": {
+    file: "packages/apps-host/test/search-relists.test.ts",
+    rule: "On a host that runs its apps in one process, the apps whose tool lists a search finds stale do not start listing until no tool call has run for two seconds, or a listing has waited five.",
+    whyNoSurface:
+      "The answers are the same either way. Only the time the call takes differs, and it depends on how many apps start and how busy the machine is.",
+    imports: ["../src/node/relist-turns.ts", "../testing/search-relists.ts"],
+  },
+  "apps-host-calls-before-connect-relists": {
+    file: "packages/apps-host/test/search-relists.test.ts",
+    rule: "On a host that runs its apps in one process, the apps whose tool lists a request for prompts, resources or resource templates finds stale list their tools one at a time, and none starts until no tool call has run for two seconds, or it has waited five.",
+    whyNoSurface:
+      "The answers are the same either way. Only the time the call takes differs, and it depends on how many apps start and how busy the machine is.",
+    imports: ["../src/node/relist-turns.ts", "../testing/search-relists.ts"],
+  },
+  "apps-host-relists-share-one-line": {
+    file: "packages/apps-host/test/search-relists.test.ts",
+    rule: "On a host that runs its apps in one process, an app waits for its turn to list its tools at most once, however many searches and requests for prompts, resources or resource templates find it stale meanwhile.",
+    whyNoSurface:
+      "An app that waited twice would still list its tools once. The second turn only delays the apps behind it, by up to two seconds.",
+    imports: ["../src/node/relist-turns.ts", "../testing/search-relists.ts"],
+  },
+  "apps-host-search-relists-take-turns": {
+    file: "packages/apps-host/test/search-relists.test.ts",
+    rule: "On a host that runs its apps in one process, the apps that searches found stale list their tools one at a time, and an app several searches found stale lists them once.",
+    whyNoSurface:
+      "No answer shows how many apps list their tools at a time. The test counts the listings with the real gateway, control plane and storage; only the app's host process is a stand-in.",
+    imports: ["../src/node/relist-turns.ts", "../testing/search-relists.ts"],
+  },
+  "apps-host-member-relists-take-turns": {
+    file: "packages/apps-host/test/search-relists.test.ts",
+    rule: "On a host that runs its apps in one process, the lists kept for each member that a search finds stale are listed again one at a time and after the same pause as the lists kept for everyone.",
+    whyNoSurface:
+      "No answer shows how many apps list their tools at a time. The test counts the listings with the real gateway, control plane and storage; only the app's host process is a stand-in.",
+    imports: ["../src/node/relist-turns.ts", "../testing/search-relists.ts"],
+  },
+  "apps-host-search-relists-never-stall": {
+    file: "packages/apps-host/test/search-relists.test.ts",
+    rule: "An app that does not finish listing its tools gives up its turn after two seconds, and tool calls hold an app back for at most five seconds after it joined the line, so every other app a search found stale is still listed.",
+    whyNoSurface:
+      "It takes an app that never answers, a call that never ends and a clock the test moves. A journey can control none of them on a real host.",
+    imports: ["../src/node/relist-turns.ts", "../testing/search-relists.ts"],
+  },
+  "apps-host-relists-start-in-time": {
+    file: "packages/apps-host/test/relist-line.test.ts",
+    rule: "On a host that runs its apps in one process, an app that waits for its turn to list its tools starts at most seven seconds after it joined the line, plus two seconds for each app ahead of it, whatever tool calls and the other listings do.",
+    whyNoSurface:
+      "It takes hundreds of apps, tool calls that never pause and a clock the test moves. A journey can control none of them on a real host.",
+    imports: ["../src/node/relist-turns.ts", "../testing/relist-line.ts"],
+  },
+  "apps-host-relist-line-keeps-its-rules": {
+    file: "packages/apps-host/test/relist-line.test.ts",
+    rule: "Apps list their tools again in the order they joined the line, one turn at a time. A turn starts as soon as no tool call has run for two seconds or its app has waited five, and not before. It ends when the app has listed its tools, or after two seconds. A cancelled or failed call, a listing that fails or never ends, a changed system clock and a server that stops change none of this.",
+    whyNoSurface:
+      "No answer shows when an app lists its tools. The rule covers every order of events, which only a generated sequence with a clock the test moves can reach.",
+    imports: ["../src/node/relist-turns.ts", "../testing/relist-line.ts"],
+  },
+  "apps-host-used-apps-relist-at-once": {
+    file: "packages/apps-host/test/search-relists.test.ts",
+    rule: "Describing or calling a tool of an app whose tool list is stale starts a new listing of that app at once, even while other apps wait for their turn after a search.",
+    whyNoSurface:
+      "A new tool shows a few seconds earlier or later either way. The order in which apps list their tools shows in no answer.",
+    imports: ["../src/node/relist-turns.ts", "../testing/search-relists.ts"],
+  },
+  "apps-host-replaced-apps-leave-the-line": {
+    file: "packages/apps-host/test/search-relists.test.ts",
+    rule: "An app that is deployed again or removed while it waits for its turn does not list the tools of the deployment a search found stale, neither for everyone nor for a member, and the apps behind it still list theirs.",
+    whyNoSurface:
+      "The new deployment has its own list, so no answer shows the needless one. It would only start the app and store a list nobody reads.",
+    imports: ["../src/node/relist-turns.ts", "../testing/search-relists.ts"],
+  },
+  "apps-host-relists-outlast-a-restart": {
+    file: "packages/apps-host/test/search-relists.test.ts",
+    rule: "On a host that runs its apps in one process, an app whose turn comes while that process restarts waits up to ten seconds for it to answer before it lists its tools.",
+    whyNoSurface:
+      "The process restarts only when it crashes or runs out of memory, for a second or two. The next search would list the apps in any case.",
+    imports: ["../src/node/relist-turns.ts", "../testing/search-relists.ts"],
+  },
+  "apps-host-relists-reach-every-app": {
+    file: "packages/apps-host/test/search-relists.test.ts",
+    rule: "Whatever searches, connects, tool calls, cancelled calls, deploys and removals happen in whatever order on a host that runs its apps in one process, every app a search finds stale ends with a fresh list of its latest deployment, and no cancelled call keeps later turns waiting.",
+    whyNoSurface:
+      "It takes a call cancelled at a chosen point and a clock the test moves. The test reads the stored lists and the listings each app was asked for, with the real gateway, control plane and storage.",
+    imports: ["../src/node/relist-turns.ts", "../testing/search-relists.ts"],
+  },
   "mcp-lists-read-only-the-callers-apps": {
     file: "apps/hosted/self-host/test/served-apps.test.ts",
     rule: "Answering tools/list, prompts/list or resources/list, a hosted MCP request asks the app host only which new-format apps the caller's own organization has, and about apps the caller may use that have no version in today's format. The new-format apps it shows are exactly those of the caller's organization that the caller's groups and grant allow and the app host serves: never one with an active version in today's format, one never deployed, or another customer's.",
@@ -1294,7 +1392,7 @@ export const invariants = {
   },
   "apps-host-skipped-apps-relisted-in-fours": {
     file: "packages/apps-host/test/undeclared-lists.test.ts",
-    rule: "One request for prompts, resources or resource templates lists the tools of at most four of the apps it leaves out at the same time.",
+    rule: "On a host made for each request, one request for prompts, resources or resource templates lists the tools of at most four of the apps it leaves out at the same time.",
     whyNoSurface:
       "The answer does not wait for these listings. They show only as load on the machine or Worker that runs the apps.",
     imports: ["../testing/undeclared-lists.ts"],

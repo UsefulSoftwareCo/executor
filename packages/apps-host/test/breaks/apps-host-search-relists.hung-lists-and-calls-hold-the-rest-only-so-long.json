@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an app kept its turn until its listing ended, one app that never answers would leave every other app's tool list stale until the server restarts."
+}

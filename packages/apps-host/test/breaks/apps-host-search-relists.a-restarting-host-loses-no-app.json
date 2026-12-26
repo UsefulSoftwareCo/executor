@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a turn did not wait for the process that runs the apps, one crash with a full line would make every waiting app fail within a second and keep its old list until a later search."
+}

@@ -1589,9 +1589,11 @@ export const appsHostBackend = <E extends Error>(
         if (deployment.deploying) return yield* notServingFailure(deployment, deployingState);
         if (deployment.needs_setup !== null)
           return yield* notServingFailure(deployment, deployment.needs_setup);
-        yield* plane.freshenLater(input.app, deployment);
+        yield* plane.freshenInTurn(input.app, deployment);
         const member = deployment.per_member
-          ? yield* toolsFor(deployment).pipe(
+          ? yield* Effect.flatMap(options.caller, (caller) =>
+              plane.memberList(deployment, caller, "in turn"),
+            ).pipe(
               Effect.catch((error) =>
                 Effect.fail(
                   error instanceof MemberListTooLarge
