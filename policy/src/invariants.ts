@@ -506,6 +506,20 @@ export const invariants = {
       "@executor-js/telemetry/transport",
     ],
   },
+  "mcp-form-call-asks-the-person": {
+    file: "packages/apps/test/mcp-form-call.test.ts",
+    rule: "When an MCP server refuses a call because the request did not say its client can show forms (-32021), the app calls again over MCP 2026-07-28, shows each form the server returns, and sends the person's own answer back with the server's state.",
+    whyNoSurface:
+      "The servers that ask this way act on a real person's mail and files, and which requests reach them shows on no surface. The test stands in for one and reads each request.",
+    imports: ["../src/contracts/elicitation.ts", "../src/implementation/mcp.ts"],
+  },
+  "mcp-form-call-needs-forms": {
+    file: "packages/apps/test/mcp-form-call.test.ts",
+    rule: "When an MCP server refuses a call because the request did not say its client can show forms (-32021) and the caller cannot show forms, the app returns that refusal and calls nothing again.",
+    whyNoSurface:
+      "The servers that ask this way act on a real person's mail and files, and which requests reach them shows on no surface. The test stands in for one and reads each request.",
+    imports: ["../src/contracts/elicitation.ts", "../src/implementation/mcp.ts"],
+  },
   "mcp-optional-refusals-not-failures": {
     file: "packages/apps/test/mcp-optional-refusals.test.ts",
     rule: "When an MCP server refuses the optional event stream GET and the session-ending DELETE with 405, as the Streamable HTTP spec allows, a discovery that lists every tool records each refused request with its 405 response status and no error.",

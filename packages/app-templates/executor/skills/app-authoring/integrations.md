@@ -220,7 +220,9 @@ remote tool failures are results, while transport failures reject the call.
 A tool's output type describes that whole result, with the server's output schema
 under `structuredContent`, and every result is checked against it. Read typed
 fields from `result.structuredContent` after checking `result.isError`.
-Calls are never automatically retried. Upstream form elicitation automatically
+Calls are never automatically retried, except that a server's refusal for want of form
+support (`-32021`) is answered by calling over MCP 2026-07-28, which offers forms.
+Upstream form elicitation automatically
 uses the running tool context; preserve that context when wrapping generated tools.
 Request and response metadata, including approval persistence choices, pass through.
 Show approval terms from request metadata to the user. Return a persistence choice

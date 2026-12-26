@@ -1,0 +1,11 @@
+--- a/packages/apps/src/implementation/mcp.ts
++++ b/packages/apps/src/implementation/mcp.ts
+@@ -1031,7 +1031,7 @@ export const mcpClientEffect = (input: McpToolsOptions, changed?: Effect.Effect<
+           { name, input, answer: mcpToolResult },
+         ).pipe(
+           Effect.catchIf(needsFormsPerRequest, (error) =>
+-            context.elicit === undefined
++            false
+               ? Effect.fail(error)
+               : formCall(connection, name, input, context),
+           ),

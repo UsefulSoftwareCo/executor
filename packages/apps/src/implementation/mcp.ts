@@ -46,6 +46,7 @@ import {
   McpHealthInput,
   mcpHealthReserveMs,
   McpToolsOptions,
+  type McpToolContext,
   type McpConnection,
   type McpHealthCheck,
   type McpHealthOptions,
@@ -60,6 +61,7 @@ import {
 } from "../contracts/network.ts";
 import { answeredError, mcpClient, mcpJsonSchemaValidator, type McpClient } from "./mcp-client.ts";
 import { mcpCall, mcpToolResult } from "./mcp-call.ts";
+import { mcpFormCall, needsFormsPerRequest } from "./mcp-form-call.ts";
 import type { JsonObject } from "../contracts/schema.ts";
 import {
   type CachedMcpSession,
@@ -942,6 +944,51 @@ function withClient<A, E>(
   );
 }
 
+/** Call again over MCP 2026-07-28 when the server refused, unrun, a call that did not offer forms. */
+const formCall = (
+  connection: McpConnection,
+  name: string,
+  input: JsonObject,
+  context: McpToolContext,
+) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const telemetry = yield* captureTelemetry;
+      const rejected = yield* Deferred.make<never, ProviderError | NetworkRefused>();
+      const answered = yield* Ref.make<ErrorResponses>(new Map());
+      const fetch = fetchWithinOrigin(
+        transportFetch(connection, telemetry, rejected, answered, "http", "call"),
+      );
+      return yield* mcpFormCall(
+        connection,
+        (headers, body) =>
+          // oxlint-disable-next-line executor/authored-code-through-adapter -- MCP Streamable HTTP POST
+          Effect.tryPromise({
+            try: (signal) => fetch(connection.url, { method: "POST", headers, body, signal }),
+            catch: (error) => failure("call", error),
+          }).pipe(
+            Effect.filterOrElse(
+              (response) => response.ok,
+              (response) =>
+                cancelBody(response).pipe(
+                  Effect.andThen(
+                    Effect.fail(
+                      failure(
+                        "call",
+                        new StreamableHTTPError(response.status, "Error POSTing to endpoint"),
+                      ),
+                    ),
+                  ),
+                ),
+            ),
+          ),
+        name,
+        input,
+        context,
+      ).pipe(Effect.raceFirst(Deferred.await(rejected)), Effect.catch(explained("call", answered)));
+    }),
+  );
+
 /** Discover and call with a fresh selected-account transport for each operation. */
 export const mcpClientEffect = (input: McpToolsOptions, changed?: Effect.Effect<void, unknown>) =>
   Effect.gen(function* () {
@@ -982,6 +1029,12 @@ export const mcpClientEffect = (input: McpToolsOptions, changed?: Effect.Effect<
           sessionStore,
           options.accountId,
           { name, input, answer: mcpToolResult },
+        ).pipe(
+          Effect.catchIf(needsFormsPerRequest, (error) =>
+            context.elicit === undefined
+              ? Effect.fail(error)
+              : formCall(connection, name, input, context),
+          ),
         ),
       ).pipe(owned("upstream", "provider.mcp.call", { attributes: { "mcp.tool.name": name } }));
     return { ...shared, call };
