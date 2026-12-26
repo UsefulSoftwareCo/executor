@@ -177,6 +177,7 @@ interface SharedBrowser {
 
 // external: Chromium can write to a closed profile's directory a little later, so a name rests before its next use.
 const restingProfiles = 100;
+const lateWriteMs = 5000;
 const storageBytes = 2 * 1024 * 1024;
 const maxPopups = 4;
 
@@ -272,12 +273,16 @@ export const createRuntime = (options: RuntimeOptions) => {
     entry.users++;
     let path = "";
     let reusable = true;
+    const removeAgain = () =>
+      removeDirectory(path).then(
+        () => reusable && entry.free.push(name),
+        () => undefined,
+      );
     const leave = async () => {
-      if (path)
-        await removeDirectory(path).then(
-          () => reusable && entry.free.push(name),
-          () => undefined,
-        );
+      if (path) {
+        await removeDirectory(path).catch(() => undefined);
+        setTimeout(() => void removeAgain(), lateWriteMs).unref();
+      }
       await leaveShared(entry);
     };
     try {

@@ -1,4 +1,6 @@
 import { randomBytes } from "node:crypto";
+import { on } from "node:events";
+import { watch } from "node:fs";
 import { mkdir, open, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "@effect/vitest";
@@ -20,6 +22,21 @@ const setup = async (maxContexts: number) => {
       await rm(profileRoot, { recursive: true, force: true });
     },
   };
+};
+
+const onlyFirstProfile = async (profileRoot: string) => {
+  const [name = ""] = await readdir(profileRoot);
+  const directory = join(profileRoot, name);
+  const accounts = async () =>
+    (await readdir(directory)).filter((entry) => entry.startsWith("account-"));
+  const watcher = watch(directory);
+  try {
+    const changes = on(watcher, "change", { signal: AbortSignal.timeout(20_000) });
+    if ((await accounts()).length === 1) return;
+    for await (const _change of changes) if ((await accounts()).length === 1) return;
+  } finally {
+    watcher.close();
+  }
 };
 
 it("keeps every profile slot after a failed open or save", async () => {
@@ -45,11 +62,25 @@ it("keeps every profile slot after a failed open or save", async () => {
     expect(log.mock.calls).toEqual(
       Array.from({ length: 3 }, () => ["Browser profile save failed (cookies): Error"]),
     );
-    const [directory = ""] = await readdir(profileRoot);
-    const profiles = await readdir(join(profileRoot, directory));
-    expect(profiles.filter((name) => name.startsWith("account-"))).toEqual(["account-0"]);
+    await onlyFirstProfile(profileRoot);
   } finally {
     log.mockRestore();
+    await close();
+  }
+});
+
+it("removes a closed profile's folder again when Chromium writes to it late", async () => {
+  const { profileRoot, runtime, store, close } = await setup(1);
+  try {
+    await runtime.open("a", ["https://example.com"], store);
+    await runtime.open("b", ["https://example.com"], store);
+    const [directory = ""] = await readdir(profileRoot);
+    const folder = join(profileRoot, directory, "account-1");
+    expect(await readdir(folder)).toContain("Preferences");
+    await runtime.release("b", false);
+    await mkdir(join(folder, "Late"), { recursive: true });
+    await onlyFirstProfile(profileRoot);
+  } finally {
     await close();
   }
 });
