@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If every call whose shared read hangs or fails reads alone at once, one lost connection brings back the queue that sharing removed."
+}

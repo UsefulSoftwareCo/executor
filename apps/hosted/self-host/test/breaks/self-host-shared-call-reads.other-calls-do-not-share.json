@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If calls are told apart by person, client and grant alone, two MCP sessions of one connection share a read."
+}

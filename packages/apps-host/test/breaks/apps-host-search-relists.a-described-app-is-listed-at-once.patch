@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/node/gateway.ts
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -1557,7 +1557,7 @@ export const appsHostBackend = <E extends Error>(
+         if (found === undefined) return yield* new StorageError();
+         const stored = found.listed_at !== null && found.needs_setup === null;
+         const deployment = stored ? found : ((yield* freshened(input.app, "5 seconds")) ?? found);
+-        if (stored) yield* plane.freshenLater(input.app, deployment);
++        if (stored) yield* plane.freshenInTurn(input.app, deployment);
+         if (deployment.deploying) return yield* notServingFailure(deployment, deployingState);
+         if (deployment.needs_setup !== null)
+           return yield* notServingFailure(deployment, deployment.needs_setup);

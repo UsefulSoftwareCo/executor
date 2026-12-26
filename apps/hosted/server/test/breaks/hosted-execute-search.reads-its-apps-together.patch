@@ -39,8 +39,8 @@
    db: Query,
    {
 @@ -1196,6 +1165,34 @@
-     });
-     return { leaves, take };
+     const key = JSON.stringify([selection.app, selection.owner, known?.accounts ?? null, grants]);
+     return { key, leaves, take };
    };
 +  interface SearchableEntry {
 +    readonly target: PrefetchTarget;

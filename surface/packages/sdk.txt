@@ -5594,6 +5594,7 @@
 @executor-js/sdk  PrefetchHost.invocation{1}.known?{1}.accounts: AppAccounts
 @executor-js/sdk  PrefetchHost.invocation{1}.known?{1}.hint: unknown
 @executor-js/sdk  PrefetchHost.invocation{1}.owner: string & Brand<"OwnerId">
+@executor-js/sdk  PrefetchHost.invocation{2}.key: string
 @executor-js/sdk  PrefetchHost.invocation{2}.leaves: ReadonlyArray<Effect<void, never, never>>
 @executor-js/sdk  PrefetchHost.invocation{2}.take: Effect<PrefetchedInvocation, never, never>
 @executor-js/sdk  PrefetchHost.searchable: (input: {1}) => Effect<SearchablePrefetched, never, never>

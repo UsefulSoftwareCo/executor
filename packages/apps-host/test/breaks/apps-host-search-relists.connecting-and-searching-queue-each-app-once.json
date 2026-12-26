@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an app waited once for each request that found it stale, a client that connects and then searches would put every app in line four times. Each needless turn can hold the next app back for two seconds."
+}

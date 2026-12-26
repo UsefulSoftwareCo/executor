@@ -1,0 +1,15 @@
+diff --git a/packages/apps-host/src/node/control-plane.ts b/packages/apps-host/src/node/control-plane.ts
+--- a/packages/apps-host/src/node/control-plane.ts
++++ b/packages/apps-host/src/node/control-plane.ts
+@@ -2045,11 +2045,6 @@ export const makeControlPlane = (options: {
+     ) => {
+       const line = refresh === undefined ? undefined : relists;
+       const work = Effect.gen(function* () {
+-        if (
+-          line !== undefined &&
+-          (yield* storage(readActive([deployment.app])))[0]?.id !== deployment.id
+-        )
+-          return;
+         if (!(yield* storage(claimMemberRefresh(deployment.id, member, memberRefreshMs)))) return;
+         yield* listMember(deployment, caller, member);
+       }).pipe(

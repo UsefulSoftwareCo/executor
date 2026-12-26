@@ -1,0 +1,15 @@
+diff --git a/apps/hosted/server/src/implementation/mcp-http.ts b/apps/hosted/server/src/implementation/mcp-http.ts
+index b417de27f9..9cb2c77223 100644
+--- a/apps/hosted/server/src/implementation/mcp-http.ts
++++ b/apps/hosted/server/src/implementation/mcp-http.ts
+@@ -525,9 +525,7 @@ export const dispatchHostedMcp = <E, R>(
+                 ? Effect.succeed(sent)
+                 : Effect.gen(function* () {
+                     const recheck = first
+-                      ? yield* Effect.exit(checkedAgain).pipe(
+-                          Effect.provideService(SharedOAuthRows, sent.rows),
+-                        )
++                      ? Exit.succeed(backend)
+                       : sent.recheck;
+                     return { ...sent, recheck, read: yield* sent.sdk.take };
+                   }),

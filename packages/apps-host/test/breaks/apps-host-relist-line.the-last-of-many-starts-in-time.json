@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If every app waited five seconds for tool calls to pause once its turn came, however long it had waited in line already, a changed tool would stay unseen for 17 minutes or more with 200 apps and an agent that never pauses."
+}

@@ -1,0 +1,15 @@
+diff --git a/packages/apps-host/src/node/relist-turns.ts b/packages/apps-host/src/node/relist-turns.ts
+--- a/packages/apps-host/src/node/relist-turns.ts
++++ b/packages/apps-host/src/node/relist-turns.ts
+@@ -55,9 +55,9 @@ export const makeRelistTurns = (
+             calls += 1;
+           }),
+           () => call,
+-          () =>
++          (_, exit) =>
+             Effect.map(active, () => {
+-              calls -= 1;
++              if (exit._tag === "Success") calls -= 1;
+             }),
+         ),
+       inTurn: (app: string, relist: Effect.Effect<unknown>): Effect.Effect<void> =>

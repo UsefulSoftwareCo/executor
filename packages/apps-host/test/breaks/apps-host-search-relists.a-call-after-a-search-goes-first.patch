@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/node/gateway.ts
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -1589,7 +1589,7 @@ export const appsHostBackend = <E extends Error>(
+         if (deployment.deploying) return yield* notServingFailure(deployment, deployingState);
+         if (deployment.needs_setup !== null)
+           return yield* notServingFailure(deployment, deployment.needs_setup);
+-        yield* plane.freshenInTurn(input.app, deployment);
++        yield* plane.freshenLater(input.app, deployment);
+         const member = deployment.per_member
+           ? yield* Effect.flatMap(options.caller, (caller) =>
+               plane.memberList(deployment, caller, "in turn"),

@@ -126,6 +126,7 @@ import {
   type StoredSkill,
   storeIcons,
 } from "./storage.ts";
+import { makeRelistTurns, type RelistTurnLimits } from "./relist-turns.ts";
 import {
   droppedIconFields,
   keptIcons,
@@ -139,7 +140,6 @@ type ToolSearchStore = Parameters<typeof toolSearchIndex>[0];
 export { NEW_FORMAT_MAJOR };
 
 export const REFRESH_EVERY_MS = 60_000;
-// external: one workerd thread runs every app of a Local or self-hosted Executor, so a tool call waits behind the apps listing their tools at that moment.
 const FRESHENED_AT_ONCE = 4;
 // external: a 2026-07-28 MCP server answers tools/list with ttlMs 0 unless its author sets a cache hint, and earlier revisions send none; both mean no hint, not an already stale listing.
 export const LISTING_FRESH_FOR_MS = 5 * 60_000;
@@ -498,10 +498,12 @@ export interface ControlPlane {
   readonly reconcile: (app: string | "all") => Effect.Effect<void, StorageError>;
   readonly freshen: (app: string, alreadyRead?: ActiveDeployment) => Effect.Effect<boolean>;
   readonly freshenLater: (app: string, known?: ActiveDeployment) => Effect.Effect<void>;
+  readonly freshenInTurn: (app: string, known: ActiveDeployment) => Effect.Effect<void>;
   readonly relist: (app: string) => Effect.Effect<ActiveDeployment | undefined, ListingFailed>;
   readonly memberList: (
     deployment: ActiveDeployment,
     caller: CallerIdentity,
+    refresh?: "in turn",
   ) => Effect.Effect<MemberList, ListingFailed | MemberListTooLarge | StorageError>;
   readonly memberTool: (
     deployment: ActiveDeployment,
@@ -640,6 +642,7 @@ export const makeControlPlane = (options: {
   readonly hostLimits?: HostLimits | undefined;
   readonly background?: ((work: Effect.Effect<void>) => Effect.Effect<void>) | undefined;
   readonly backgroundOutlivesRequests?: boolean | undefined;
+  readonly relistTurns?: RelistTurnLimits | undefined;
   readonly storeGraceMs?: number | undefined;
   readonly accountsUrl?: ((app: string) => Effect.Effect<string, StorageError>) | undefined;
   readonly memberListLimits?: MemberListLimits | undefined;
@@ -1184,20 +1187,18 @@ export const makeControlPlane = (options: {
         deployment.unavailable !== null ||
         deployment.listed_at === null ||
         now >= deployment.listed_at.getTime() + listingFreshForMs(deployment.tools_ttl_ms));
+    const leaseMs = options.refreshEveryMs ?? REFRESH_EVERY_MS;
+    const due = (deployment: ActiveDeployment, now: number) =>
+      expired(deployment, now) &&
+      (deployment.refreshed_at === null || now >= deployment.refreshed_at.getTime() + leaseMs);
     const freshen = (app: string, known?: ActiveDeployment) =>
       Effect.gen(function* () {
         const deployment =
           known ?? (yield* storage(readActive([app])).pipe(Effect.map((rows) => rows[0])));
         const now = yield* Clock.currentTimeMillis;
-        if (deployment === undefined || deployment.mcp_path === null || !expired(deployment, now))
+        if (deployment === undefined || deployment.mcp_path === null || !due(deployment, now))
           return false;
-        const leaseMs = options.refreshEveryMs ?? REFRESH_EVERY_MS;
-        if (deployment.refreshed_at !== null && now < deployment.refreshed_at.getTime() + leaseMs)
-          return false;
-        if (
-          !(yield* storage(claimRefresh(deployment.id, options.refreshEveryMs ?? REFRESH_EVERY_MS)))
-        )
-          return false;
+        if (!(yield* storage(claimRefresh(deployment.id, leaseMs)))) return false;
         const fetched = yield* listFrom(
           app,
           deployment.mcp_path,
@@ -2040,20 +2041,32 @@ export const makeControlPlane = (options: {
       deployment: ActiveDeployment,
       caller: CallerIdentity,
       member: string,
-    ) =>
-      background(
-        Effect.gen(function* () {
-          if (!(yield* storage(claimMemberRefresh(deployment.id, member, memberRefreshMs)))) return;
-          yield* listMember(deployment, caller, member);
-        }).pipe(
-          Effect.catch((error) =>
-            Effect.logWarning("A member's tool list could not be refreshed", {
-              app: deployment.app,
-              error: String(error),
-            }),
-          ),
+      refresh?: "in turn",
+    ) => {
+      const line = refresh === undefined ? undefined : relists;
+      const work = Effect.gen(function* () {
+        if (
+          line !== undefined &&
+          (yield* storage(readActive([deployment.app])))[0]?.id !== deployment.id
+        )
+          return;
+        if (!(yield* storage(claimMemberRefresh(deployment.id, member, memberRefreshMs)))) return;
+        yield* listMember(deployment, caller, member);
+      }).pipe(
+        Effect.catch((error) =>
+          Effect.logWarning("A member's tool list could not be refreshed", {
+            app: deployment.app,
+            error: String(error),
+          }),
         ),
       );
+      return line === undefined
+        ? background(work)
+        : line.inTurn(
+            `${deployment.id}\u0000${member}`,
+            Effect.andThen(hostAnswers(deployment.app), work),
+          );
+    };
     const touchInBackground = (deployment: ActiveDeployment, member: string, digest: string) =>
       background(
         storage(touchMemberList(deployment.id, member, digest)).pipe(
@@ -2066,7 +2079,7 @@ export const makeControlPlane = (options: {
           ),
         ),
       );
-    const memberList: ControlPlane["memberList"] = (deployment, caller) =>
+    const memberList: ControlPlane["memberList"] = (deployment, caller, refresh) =>
       Effect.gen(function* () {
         const member = memberOf(caller);
         const stored = yield* storage(readMemberList(deployment.id, member));
@@ -2081,7 +2094,7 @@ export const makeControlPlane = (options: {
           const ttl = stored.ttl_ms ?? 0;
           const current = now < stored.listed_at.getTime() + listingFreshForMs(stored.ttl_ms);
           if (ttl <= 0 || current) {
-            if (!current) yield* refreshInBackground(deployment, caller, member);
+            if (!current) yield* refreshInBackground(deployment, caller, member, refresh);
             return {
               digest: stored.digest,
               listing: yield* memberListing(deployment.id, stored.digest),
@@ -2121,6 +2134,26 @@ export const makeControlPlane = (options: {
       options.background ??
       ((work: Effect.Effect<void>) =>
         Effect.asVoid(Effect.forkIn(Effect.setContext(work, built), scope)));
+    const freshenLater: ControlPlane["freshenLater"] = (app, known) =>
+      background(Effect.asVoid(freshen(app, known)));
+    // external: workerd restarts in a second or two after it runs out of memory, and a listing sent meanwhile fails at once, so the whole line would fail with it.
+    const hostAnswers = (app: string) =>
+      Effect.flatMap(host, (running) => running.running(app)).pipe(
+        Effect.retry({ schedule: Schedule.spaced("250 millis"), times: 40 }),
+        Effect.ignore,
+      );
+    const relists =
+      options.relistTurns === undefined
+        ? undefined
+        : yield* makeRelistTurns(options.relistTurns, background);
+    const freshenInTurn: ControlPlane["freshenInTurn"] = (app, known) =>
+      relists === undefined
+        ? freshenLater(app, known)
+        : Effect.flatMap(Clock.currentTimeMillis, (now) =>
+            due(known, now)
+              ? relists.inTurn(app, Effect.andThen(hostAnswers(app), freshen(app)))
+              : Effect.void,
+          );
     const sweep = (vendorSets: boolean) =>
       Effect.gen(function* () {
         const running = yield* host;
@@ -2162,12 +2195,14 @@ export const makeControlPlane = (options: {
       host,
       reconcile,
       freshen,
-      freshenLater: (app, known) => background(Effect.asVoid(freshen(app, known))),
+      freshenLater,
+      freshenInTurn,
       relist,
       memberList,
       memberTool,
       links: (app, user) => storage(memberLinks(app, user)),
-      callTool,
+      callTool:
+        relists === undefined ? callTool : (...input) => relists.duringCall(callTool(...input)),
       approvals: {
         record: (row) => storage(recordApproval(row)),
         claim: (id) => storage(claimApproval(id)),
@@ -2179,12 +2214,16 @@ export const makeControlPlane = (options: {
         claim: (id) => storage(claimQuestion(id)),
       },
       freshenEachLater: (known) =>
-        background(
-          Effect.forEach(known, (deployment) => freshen(deployment.app, deployment), {
-            concurrency: FRESHENED_AT_ONCE,
-            discard: true,
-          }),
-        ),
+        relists === undefined
+          ? background(
+              Effect.forEach(known, (deployment) => freshen(deployment.app, deployment), {
+                concurrency: FRESHENED_AT_ONCE,
+                discard: true,
+              }),
+            )
+          : Effect.forEach(known, (deployment) => freshenInTurn(deployment.app, deployment), {
+              discard: true,
+            }),
       settingsChanged: (app) =>
         Effect.gen(function* () {
           yield* Effect.flatMap(host, (running) => running.restart(app));
