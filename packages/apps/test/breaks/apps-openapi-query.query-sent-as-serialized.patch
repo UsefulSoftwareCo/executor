@@ -1,12 +1,13 @@
 diff --git a/packages/apps/src/implementation/openapi-request.ts b/packages/apps/src/implementation/openapi-request.ts
+index 66da684ab..0abc09b8f 100644
 --- a/packages/apps/src/implementation/openapi-request.ts
 +++ b/packages/apps/src/implementation/openapi-request.ts
-@@ -397,7 +397,7 @@
-                 headers: prepared.headers,
-                 ...(prepared.body === undefined ? {} : { body: prepared.body }),
-               }),
--            ).pipe(HttpClientRequest.setUrl(url.href + query));
-+            ).pipe(HttpClientRequest.setUrl(new URL(url.href + query)));
-           },
-           catch: () => new OpenapiError({ reason: "invalid_input", operation }),
-         });
+@@ -463,7 +463,7 @@ export function createRequest(config: {
+                   headers: sending.headers,
+                   ...(sending.body === undefined ? {} : { body: sending.body }),
+                 }),
+-              ).pipe(HttpClientRequest.setUrl(url.href + query));
++              ).pipe(HttpClientRequest.setUrl(new URL(url.href + query)));
+             },
+             catch: () => new OpenapiError({ reason: "invalid_input", operation }),
+           }).pipe(

@@ -169,6 +169,79 @@ function operationPath(op: OpenapiOperation): RegExp {
     pattern = pattern.replaceAll(expansion.token, expansion.pattern);
   return new RegExp("^" + pattern + "$");
 }
+/** A request as sent, which a redirect may send again elsewhere. */
+interface SentRequest {
+  readonly url: URL;
+  readonly method: string;
+  readonly headers: Headers;
+  readonly body?: string | Blob | FormData | undefined;
+}
+const redirectStatuses: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
+/** The headers a redirect carries to another origin, where the account's credential does not go. */
+const crossOriginHeaders: ReadonlySet<string> = new Set([
+  "accept",
+  "accept-language",
+  "if-modified-since",
+  "if-none-match",
+  "if-range",
+  "range",
+  "user-agent",
+]);
+/**
+ * Whether a redirect is followed to another origin. `apps-next` parts keep every request on
+ * `allowedOrigin`, and their copy of this file sets this to false.
+ */
+const followsOtherOrigins: boolean = true;
+const decoded = (text: string) => {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+};
+/** Whether an address holds one of the account's secrets, plain or percent-encoded. */
+const holdsSecret = (address: string, secrets: readonly string[]) => {
+  const readings = [address, decoded(address), decoded(address.replaceAll("+", " "))];
+  return secrets.some((secret) => readings.some((reading) => reading.includes(secret)));
+};
+/**
+ * The request a redirect asks for, as `fetch` would send it, or undefined when Executor does not
+ * follow it. On its own origin the request keeps its headers, credential and body. Another origin
+ * receives only plain headers that hold no secret, and no body; a redirect there is not followed
+ * when it would carry a body or its address holds one of the account's secrets.
+ */
+function redirectedRequest(
+  sent: SentRequest,
+  status: number,
+  location: string,
+  secrets: readonly string[],
+): SentRequest | undefined {
+  let url: URL;
+  try {
+    url = new URL(location, sent.url);
+  } catch {
+    return undefined;
+  }
+  if ((url.protocol !== "https:" && url.protocol !== "http:") || url.username || url.password)
+    return undefined;
+  const asGet =
+    (status === 303 && sent.method !== "HEAD") ||
+    ((status === 301 || status === 302) && sent.method === "POST");
+  const method = asGet ? "GET" : sent.method;
+  const body = asGet ? undefined : sent.body;
+  if (url.origin === sent.url.origin) {
+    const headers = new Headers(sent.headers);
+    if (asGet) for (const name of ["content-type", "content-length"]) headers.delete(name);
+    return { url, method, headers, ...(body === undefined ? {} : { body }) };
+  }
+  if (!followsOtherOrigins || body !== undefined || holdsSecret(url.href, secrets))
+    return undefined;
+  const headers = new Headers();
+  for (const [name, value] of sent.headers)
+    if (crossOriginHeaders.has(name) && !secrets.some((secret) => value.includes(secret)))
+      headers.set(name, value);
+  return { url, method, headers };
+}
 const bytes = (value: unknown) =>
   Uint8Array.from(atob(scalar(value)), (char) => char.charCodeAt(0));
 /**
@@ -241,6 +314,17 @@ export function createRequest(config: {
     return keys === undefined
       ? undefined
       : Object.fromEntries(keys.map((key) => [key, authorized[key]]));
+  }
+  /** The account values a request may carry, which a redirect to another origin must not. */
+  function accountSecrets(account: OpenapiAccount | undefined): string[] {
+    if (account === undefined) return [];
+    const fields = oauth.includes(account.method)
+      ? ["access_token"]
+      : (methods[account.method] ?? []).map((binding) => binding.field);
+    return fields.flatMap((field) => {
+      const value = account.fields[field];
+      return typeof value === "string" && value.trim() !== "" ? [value.trim()] : [];
+    });
   }
   const call = (
     op: OpenapiOperation,
@@ -364,26 +448,44 @@ export function createRequest(config: {
           catch: () => new OpenapiError({ reason: "invalid_input", operation }),
         });
         const client = yield* HttpClient.HttpClient;
-        const request = yield* Effect.try({
-          try: () => {
-            const url = new URL(prepared.url);
-            const query = url.search.replace(
-              /%(?![0-9A-Fa-f]{2})|[[\]{}|^`\\]/g,
-              encodeURIComponent,
-            );
-            url.search = "";
-            return HttpClientRequest.fromWeb(
-              new Request(url, {
-                method: prepared.method,
-                headers: prepared.headers,
-                ...(prepared.body === undefined ? {} : { body: prepared.body }),
-              }),
-            ).pipe(HttpClientRequest.setUrl(url.href + query));
-          },
-          catch: () => new OpenapiError({ reason: "invalid_input", operation }),
-        });
-        const response = yield* HttpClient.withScope(client).execute(request);
-        yield* failOnNetworkRefusal(response);
+        const send = (sending: SentRequest) =>
+          Effect.try({
+            try: () => {
+              const url = new URL(sending.url);
+              const query = url.search.replace(
+                /%(?![0-9A-Fa-f]{2})|[[\]{}|^`\\]/g,
+                encodeURIComponent,
+              );
+              url.search = "";
+              return HttpClientRequest.fromWeb(
+                new Request(url, {
+                  method: sending.method,
+                  headers: sending.headers,
+                  ...(sending.body === undefined ? {} : { body: sending.body }),
+                }),
+              ).pipe(HttpClientRequest.setUrl(url.href + query));
+            },
+            catch: () => new OpenapiError({ reason: "invalid_input", operation }),
+          }).pipe(
+            Effect.flatMap((request) => HttpClient.withScope(client).execute(request)),
+            Effect.tap(failOnNetworkRefusal),
+          );
+        let sent: SentRequest = prepared;
+        let response = yield* send(sent);
+        for (let hops = 0; ; hops++) {
+          const location = response.headers["location"];
+          if (!redirectStatuses.has(response.status) || location === undefined) break;
+          const next = redirectedRequest(sent, response.status, location, accountSecrets(account));
+          if (next === undefined || hops === defaultOpenapiResponseLimits.maxRedirects)
+            return yield* new OpenapiError({
+              reason: "request",
+              operation,
+              ...responseShape(response),
+              redirect: next === undefined ? "not_followed" : "limit",
+            });
+          sent = next;
+          response = yield* send(sent);
+        }
         if (response.status < 200 || response.status >= 300) {
           const provider = httpProviderError(response.status, response.headers);
           const declares = errors.some((error) => error.status === response.status);
@@ -423,7 +525,7 @@ export function createRequest(config: {
               })
           );
         }
-        if (response.status === 204 || prepared.method === "HEAD") return null;
+        if (response.status === 204 || sent.method === "HEAD") return null;
         const unreadable = new OpenapiError({
           reason: "request",
           operation,
