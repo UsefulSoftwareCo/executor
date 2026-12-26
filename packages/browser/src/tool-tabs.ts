@@ -23,6 +23,7 @@ const idleMs = 900_000;
 const warmDelayMs = 1000;
 const responseSliceMs = 9000;
 const explainMs = 2000;
+const lastStepMs = 5500;
 
 const isStep = (step: unknown): step is Record<string, unknown> =>
   typeof step === "object" && step !== null && "action" in step && stepActions.has(step.action);
@@ -209,7 +210,8 @@ export const toolTabs = (
       throw new Error("Invalid steps");
     const { page, origin } = tab;
     const deadline = Math.min(tab.expires, Date.now() + 20000);
-    const log = compare === true ? await changeLog(page, origin, deadline) : undefined;
+    const log =
+      compare === true ? await changeLog(page, origin, deadline, steps.length) : undefined;
     const changes: Awaited<ReturnType<NonNullable<typeof log>["next"]>>[] = [];
     try {
       for (const [index, step] of steps.entries()) {
@@ -221,8 +223,16 @@ export const toolTabs = (
           const refused = error instanceof FillRefused;
           const problem = refused
             ? undefined
-            : await bounded(explain(page, origin, step), explainMs).catch(() => undefined);
-          return { failed: index, refused, ...(problem ? { problem } : {}) };
+            : await bounded(
+                explain(page, origin, step),
+                Math.min(explainMs, deadline + lastStepMs - Date.now()),
+              ).catch(() => undefined);
+          return {
+            failed: index,
+            refused,
+            ...(problem ? { problem } : {}),
+            ...(log ? { changes } : {}),
+          };
         }
         if (log) changes.push(await log.next());
       }

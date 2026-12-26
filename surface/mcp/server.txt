@@ -51,7 +51,7 @@ instructions 032: catalog or From an MCP server. On Cloud and Self-host only, us
 instructions 033: `organization.catalog({ query: { search: "gmail", limit: "20" } })`, then `apps.install` a match or
 instructions 034: `apps.importCustom` a remote MCP URL. With a shell, use the `executor apps` CLI, else `execute`; read
 instructions 035: the `app-authoring` skill first, and `app-publishing` before you polish or publish an app for Explore.
-instructions 036: If a service has no API the user can sign in to today, build from its website (its `browser.md`).
+instructions 036: If a service has no API the user can sign in to today, read `browser.md` in `app-authoring`.
 instructions 037: 
 instructions 038: ## Send feedback
 instructions 039: 

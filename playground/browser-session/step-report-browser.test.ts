@@ -19,7 +19,23 @@ const html = `<!doctype html><title>Steps</title>
   <input id="secret" value="typed-secret">
   <button id="load">Load</button><p id="status">Empty</p>
   <button id="next">Next</button>
+  <button aria-label="Title">T</button>
+  <x-shadow class="odd"></x-shadow>
+  <button id="busy">Busy</button>
+  <button id="many">Many</button><div id="list"></div>
   <script>
+    const long = document.createElement("x-" + "a".repeat(5000));
+    long.className = "odd";
+    document.body.append(long);
+    const shadow = document.querySelector("x-shadow").attachShadow({ mode: "open" });
+    shadow.innerHTML = '<button class="odd">Inside</button>';
+    document.querySelector("#busy").onclick = () => {
+      setInterval(() => document.body.toggleAttribute("data-tick"), 50);
+    };
+    document.querySelector("#many").onclick = () => {
+      for (let i = 0; i < 300; i++) document.querySelector("#list").append(document.createElement("p"));
+      document.querySelector("#list").after(Object.assign(document.createElement("h2"), { textContent: "Last" }));
+    };
     document.querySelector("#load").onclick = async () => {
       const { name } = await (await fetch("/item")).json();
       document.querySelector("#status").textContent = name;
@@ -88,11 +104,50 @@ it("says why a step could not use its selector and what it may have meant", asyn
     expect(await click(".cancelButton")).toEqual(because("none", 0, ["Cancel"]));
     expect(await click(".avatar")).toEqual(because("none", 0, []));
     expect(await click(":root > :nth-child(9)")).toEqual(because("none", 0, []));
+    expect(await click('[aria-label="Title"] b')).toEqual(because("none", 0, ["Title"]));
+    const odd = (role: string) => ({ role, name: "", selector: expect.any(String) });
+    expect(await click(".odd")).toEqual({
+      ...because("several", 3, []),
+      problem: {
+        cause: "several",
+        matches: 3,
+        closest: [odd("x-shadow"), odd("x-" + "a".repeat(62))],
+      },
+    });
     expect(await click(".btn")).toEqual(because("several", 2, ["Save", "Cancel"]));
     expect(await click("#gone")).toEqual(because("hidden", 1, []));
     expect(await click("#off")).toEqual(because("disabled", 1, []));
     expect(await click("#under")).toEqual(because("blocked", 1, []));
     expect(await click("[")).toEqual({ failed: 0, refused: false });
+  } finally {
+    await close();
+  }
+});
+
+it("compares large pages and keeps enough time for every step on a page that never settles", async () => {
+  const { steps, close } = await setup();
+  try {
+    const wait = { action: "scroll", deltaY: 1 };
+    const result = await steps(
+      [
+        { action: "click", selector: "#many" },
+        { action: "click", selector: "#busy" },
+        { action: "click", selector: "#many" },
+        ...Array.from({ length: 12 }, () => wait),
+        { action: "click", selector: "#missing" },
+      ],
+      { changes: true },
+    );
+    expect(result).toEqual({
+      failed: 15,
+      refused: false,
+      problem: { cause: "none", matches: 0, closest: [] },
+      changes: Array.from({ length: 15 }, () => expect.anything()),
+    });
+    const { changes } = result as { changes: { added: object[]; removed: object[] }[] };
+    expect(changes[0]?.removed).toEqual([]);
+    expect(changes[0]?.added).toHaveLength(60);
+    expect(changes[3]).toEqual({ added: [], removed: [], truncated: false });
   } finally {
     await close();
   }

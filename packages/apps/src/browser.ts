@@ -179,6 +179,7 @@ const StepChange = Schema.Struct({
   url: Schema.optionalKey(Schema.String),
   added: Schema.Array(SnapshotNode),
   removed: Schema.Array(Schema.Struct(PageElement)),
+  /** The page or its changes were too large to compare in full, so both lists can be incomplete or wrong. */
   truncated: Schema.Boolean,
 });
 /** What one step added to and removed from the page. An element with a new name is in both. */
@@ -218,8 +219,9 @@ export interface ManagedBrowserPage {
   /**
    * Run up to 25 ordered interactions once. Stops at the first failure and returns that step's
    * number, starting at 1, in `failed`. `refused` means a fill matched a field it does not support,
-   * and `problem` says why the step could not use its selector. With `changes: true`, returns what
-   * each step changed once the page has settled, for up to three seconds a step.
+   * and `problem` says why the step could not use its selector. With `changes: true`, also returns
+   * what each finished step changed. Each step waits up to three seconds for the page to settle,
+   * within the 20 seconds the whole call has.
    */
   readonly steps: (
     steps: readonly import("./implementation/browser-exploration.ts").BrowserStep[],

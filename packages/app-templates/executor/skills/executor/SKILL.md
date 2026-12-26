@@ -38,7 +38,7 @@ catalog or From an MCP server. On Cloud and Self-host only, use
 `organization.catalog({ query: { search: "gmail", limit: "20" } })`, then `apps.install` a match or
 `apps.importCustom` a remote MCP URL. With a shell, use the `executor apps` CLI, else `execute`; read
 the `app-authoring` skill first, and `app-publishing` before you polish or publish an app for Explore.
-If a service has no API the user can sign in to today, build from its website (its `browser.md`).
+If a service has no API the user can sign in to today, read `browser.md` in `app-authoring`.
 
 ## Send feedback
 

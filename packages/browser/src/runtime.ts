@@ -273,16 +273,17 @@ export const createRuntime = (options: RuntimeOptions) => {
     entry.users++;
     let path = "";
     let reusable = true;
-    const removeAgain = () =>
+    let opened = false;
+    const free = () =>
       removeDirectory(path).then(
         () => reusable && entry.free.push(name),
         () => undefined,
       );
     const leave = async () => {
-      if (path) {
+      if (opened) {
         await removeDirectory(path).catch(() => undefined);
-        setTimeout(() => void removeAgain(), lateWriteMs).unref();
-      }
+        setTimeout(() => void free(), lateWriteMs).unref();
+      } else if (path) await free();
       await leaveShared(entry);
     };
     try {
@@ -292,6 +293,7 @@ export const createRuntime = (options: RuntimeOptions) => {
       const browse = await entry.browse;
       // external: Chromium can still open this directory after a failed attempt, so another account must not get its name.
       reusable = false;
+      opened = true;
       const page = await browse.open(name);
       const close = async () => {
         if (entry.users === 1) return stopShared(entry);

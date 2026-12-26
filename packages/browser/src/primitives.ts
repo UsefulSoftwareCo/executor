@@ -41,9 +41,13 @@ export interface SnapshotNode {
   selector: string;
 }
 
-export const snapshot = (page: Page, origin: string, wanted: readonly string[] = []) =>
+export const snapshot = (
+  page: Page,
+  origin: string,
+  { wanted = [], limit = 200 }: { wanted?: readonly string[]; limit?: number } = {},
+) =>
   page.evaluate(
-    ({ origin, wanted }) => {
+    ({ origin, wanted, limit }) => {
       if (location.origin !== origin) throw new Error("Unexpected origin");
       const nodes: SnapshotNode[] = [];
       const scores: { node: SnapshotNode; score: number }[] = [];
@@ -168,7 +172,7 @@ export const snapshot = (page: Page, origin: string, wanted: readonly string[] =
         return name.slice(0, 256).replace(/\s+/g, " ").trim();
       };
 
-      let remaining = 5000;
+      let remaining = limit * 25;
       let truncated = false;
       const visit = (element: Element, selector: string) => {
         if (!(element instanceof HTMLElement) || element.matches(hidden)) return;
@@ -190,7 +194,7 @@ export const snapshot = (page: Page, origin: string, wanted: readonly string[] =
         if (element.isContentEditable || element.matches(privateText)) return;
         let index = 0;
         for (let child = element.firstElementChild; child; child = child.nextElementSibling) {
-          if (--remaining < 0 || nodes.length >= 200) {
+          if (--remaining < 0 || nodes.length >= limit) {
             truncated = true;
             return;
           }
@@ -201,7 +205,7 @@ export const snapshot = (page: Page, origin: string, wanted: readonly string[] =
       const closest = scores.sort((a, b) => b.score - a.score).slice(0, 3);
       return { nodes, truncated, closest: closest.map(({ node }) => node) };
     },
-    { origin, wanted },
+    { origin, wanted, limit },
   );
 
 const screenshot = async (page: Page) => {

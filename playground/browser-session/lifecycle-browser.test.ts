@@ -27,13 +27,15 @@ const setup = async (maxContexts: number) => {
 const onlyFirstProfile = async (profileRoot: string) => {
   const [name = ""] = await readdir(profileRoot);
   const directory = join(profileRoot, name);
-  const accounts = async () =>
-    (await readdir(directory)).filter((entry) => entry.startsWith("account-"));
+  const alone = async () => {
+    const accounts = (await readdir(directory)).filter((entry) => entry.startsWith("account-"));
+    return accounts.length === 1 && accounts[0] === "account-0";
+  };
   const watcher = watch(directory);
   try {
     const changes = on(watcher, "change", { signal: AbortSignal.timeout(20_000) });
-    if ((await accounts()).length === 1) return;
-    for await (const _change of changes) if ((await accounts()).length === 1) return;
+    if (await alone()) return;
+    for await (const _change of changes) if (await alone()) return;
   } finally {
     watcher.close();
   }
@@ -45,7 +47,7 @@ it("keeps every profile slot after a failed open or save", async () => {
   const broken = { ...store, load: () => Promise.reject(new Error("Unreadable profile")) };
   try {
     await runtime.open("a", ["https://example.com"], store);
-    for (const _attempt of [1, 2, 3])
+    for (const _attempt of Array.from({ length: 150 }))
       await expect(runtime.open("b", ["https://example.com"], broken)).rejects.toThrow(
         "Unreadable profile",
       );

@@ -26,13 +26,15 @@ const causes: Record<BrowserStepProblem["cause"], string | undefined> = {
   blocked: "its element was covered, moving or not there in time",
   other: undefined,
 };
+const maxRole = 64;
 const maxName = 80;
 const maxSelector = 400;
 const explained = ({ cause, matches, closest }: BrowserStepProblem) => {
   const elements = closest
     .filter(({ selector }) => selector.length <= maxSelector)
     .map(
-      ({ role, name, selector }) => `${role} ${JSON.stringify(name.slice(0, maxName))} ${selector}`,
+      ({ role, name, selector }) =>
+        `${role.slice(0, maxRole)} ${JSON.stringify(name.slice(0, maxName))} ${selector}`,
     );
   return [
     ...(causes[cause] ? [`: ${causes[cause]}`] : []),
@@ -249,7 +251,7 @@ export const browserExplorationRouter = <Slot extends string = "browser">(
       ),
       changes: tool(
         "Explore what steps change",
-        "what each step added to and removed from the page, with roles, names and selectors, and the new address if it changed",
+        "what each step added to and removed from the page, with roles, names and selectors, and the new address if it changed. truncated means the page was too large to compare in full",
         async (_page, changes) => ({
           changes: changes.map((change, index) => ({ step: index + 1, ...change })),
         }),
