@@ -1,0 +1,11 @@
+- main:
+  - text: executor
+  - heading "Connect example.com" [level=1]
+  - paragraph: For Website
+  - text: Tools can use this site as you. The app also connects to api.example.com. Account name
+  - textbox "Account name":
+    - /placeholder: Work
+  - paragraph: This opens the site in a browser. Sign in if the site needs it. Executor saves the session for this app’s tools. Everyone with access to this app can use this browser and any account you sign in to, including through its tools.
+  - button "Open browser" [disabled]
+  - paragraph: Your session is stored encrypted.
+  - button "Cancel"

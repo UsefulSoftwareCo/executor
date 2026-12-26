@@ -1,4 +1,5 @@
 export * from "./skills.ts";
+export { BrowserPolicy, managedBrowserHost, siteDeclaration } from "./browser.ts";
 import { type SkillFile } from "./skills.ts";
 import { ProviderError } from "./provider-error.ts";
 import { OpenapiResponseError } from "./api-response-error.ts";
@@ -179,6 +180,8 @@ export type ResolvedAccountsInput = typeof ResolvedAccounts.Encoded;
  */
 export const HostAccount = Schema.Struct({
   ...ResolvedAccount.fields,
+  /** Trusted app owner for managed browser routing. Removed before entering app code. */
+  browserOwner: Schema.optionalKey(Schema.String),
   managed: Schema.optionalKey(Schema.Literal(true)),
 });
 export type HostAccount = typeof HostAccount.Type;

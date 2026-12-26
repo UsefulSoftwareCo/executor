@@ -1,4 +1,4 @@
-# HTTP routes Executor Cloud's API Worker mounts for the dashboard origin, which also answers any host no role claims: 245 routes.
+# HTTP routes Executor Cloud's API Worker mounts for the dashboard origin, which also answers any host no role claims: 247 routes.
 # Read from the source of apps/hosted/cloud/src/main.ts with the TypeScript checker, following each route layer
 # into the modules that define it; lists of pages computed at load time are read by importing their module.
 # Typed endpoints of ExecutorCloudApi are described in the API group files of http/cloud. The Worker cannot be
@@ -201,9 +201,11 @@ POST /api/organizations/:organization/app-packages/publisher/domain  endpoint ap
 POST /api/organizations/:organization/app-publications/unpublish  endpoint appManagement.unpublish (ExecutorCloudApi)
 POST /api/organizations/:organization/app-sign-ins  endpoint appUi.signIn (ExecutorCloudApi)
 POST /api/organizations/:organization/apps  endpoint appManagement.create (ExecutorCloudApi)
+POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/browser-profiles  endpoint appAccounts.appBrowserProfile (ExecutorCloudApi)
 POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  endpoint appAccounts.appConnect (ExecutorCloudApi)
 POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/connections  endpoint appAccounts.userConnect (ExecutorCloudApi)
 POST /api/organizations/:organization/apps/:app/activate  endpoint apps.activate (ExecutorCloudApi)
+POST /api/organizations/:organization/apps/:app/browser/:action  endpoint appUi.browser (ExecutorCloudApi)
 POST /api/organizations/:organization/apps/:app/commits  endpoint appManagement.commit (ExecutorCloudApi)
 POST /api/organizations/:organization/apps/:app/credential-checks  endpoint accounts.checkCredentials (ExecutorCloudApi)
 POST /api/organizations/:organization/apps/:app/data/mutate  endpoint appData.mutate (ExecutorCloudApi)

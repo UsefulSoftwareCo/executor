@@ -1,8 +1,15 @@
+import { parseUrl } from "@executor-js/utils/url";
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
 /** Provider definitions are authored in apps, not registered through SDK CRUD. */
-import { Schema } from "effect";
+import { Redacted, Schema } from "effect";
 import { ProviderId } from "./shared.ts";
-import { CredentialHost, DeclaredAuthMethod } from "apps/contracts";
+import {
+  BrowserPolicy,
+  managedBrowserHost,
+  siteDeclaration,
+  CredentialHost,
+  DeclaredAuthMethod,
+} from "apps/contracts";
 
 /** An author-chosen method name such as apiKey or oauth. */
 export const AuthMethodName = Schema.NonEmptyString;
@@ -19,6 +26,7 @@ export type ProviderAuthMethod = typeof ProviderAuthMethod.Type;
  * normalization and hash implementation derive the reference; OAuth client resolution remains deferred.
  */
 export const ProviderDefinition = Schema.Struct({
+  browser: Schema.optionalKey(BrowserPolicy),
   name: Schema.NonEmptyString,
   auth: Schema.Record(AuthMethodName, ProviderAuthMethod),
   /** Where the declaring app sends credentials. Not part of the identity; see grantedHosts. */
@@ -26,6 +34,32 @@ export const ProviderDefinition = Schema.Struct({
 });
 
 export type ProviderDefinition = typeof ProviderDefinition.Type;
+
+export const providerDisplayName = (definition: ProviderDefinition) => {
+  const host = definition.browser && parseUrl(definition.browser.url)?.host;
+  return host ? host.replace(/^www\./u, "") : definition.name;
+};
+
+export const browserSite = (definition: ProviderDefinition) => {
+  const method = definition.auth.token;
+  if (
+    definition.hosts?.length !== 1 ||
+    definition.hosts[0] !== managedBrowserHost ||
+    method?.type !== "secrets"
+  )
+    return undefined;
+  return definition.browser && siteDeclaration(definition.browser);
+};
+
+/** The credential of a new browser profile. It is random and signs in to nothing. */
+export const newBrowserProfile = () => ({
+  method: "token",
+  fields: Redacted.make({
+    token: Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join(""),
+  }),
+});
 
 /** A provider reference with its definition, as exposed in app requirements. */
 export const Provider = Schema.Struct({
@@ -67,3 +101,5 @@ export const AuthMethodInvalid = UserFacingError.define({
 });
 /** Parsed AuthMethodInvalid failure. */
 export type AuthMethodInvalid = typeof AuthMethodInvalid.Type;
+
+export const BrowserViewerAction = Schema.Literals(["open", "input", "stream", "signal", "close"]);

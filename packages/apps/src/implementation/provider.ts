@@ -69,6 +69,7 @@ export interface ProviderOptions<Auth extends AuthMethods> {
    * account sends only to hosts it was connected for until it is connected again.
    */
   readonly hosts?: readonly string[];
+  readonly browser?: import("../contracts/browser.ts").BrowserPolicy;
   /** Verify a connected account with a safe read, optionally reporting its upstream identity. */
   readonly health?: PromiseMethod<AccountCheck<Auth>["run"]>;
 }

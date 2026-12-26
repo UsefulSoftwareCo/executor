@@ -112,7 +112,15 @@ const methodWithoutHelp = (method: DeclaredAuthMethod): DeclaredAuthMethod => {
 /** A provider without its setup help, which account matching and provider identity ignore. */
 export const withoutHelp = (provider: DeclaredProvider): DeclaredProvider => ({
   ...provider,
+  ...(provider.browser ? { name: "Browser profile" } : {}),
   auth: Object.fromEntries(
-    Object.entries(provider.auth).map(([name, method]) => [name, methodWithoutHelp(method)]),
+    Object.entries(provider.auth).map(([name, method]) => [
+      name,
+      methodWithoutHelp(
+        provider.browser && name === "token" && method.type === "secrets"
+          ? { ...method, label: "Browser access" }
+          : method,
+      ),
+    ]),
   ),
 });

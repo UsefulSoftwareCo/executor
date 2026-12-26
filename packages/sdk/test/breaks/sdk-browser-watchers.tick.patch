@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/create.ts b/packages/sdk/src/implementation/create.ts
+--- a/packages/sdk/src/implementation/create.ts
++++ b/packages/sdk/src/implementation/create.ts
+@@ -59,7 +59,7 @@
+       );
+     const onePass = (work: Effect.Effect<void>) => {
+       const running = Semaphore.makeUnsafe(1);
+-      return running.withPermitsIfAvailable(1)(work).pipe(Effect.asVoid);
++      return work;
+     };
+     const blobs = withTracedPuts(options.blobs);
+     const sources = gitSourceStorage(options.git);

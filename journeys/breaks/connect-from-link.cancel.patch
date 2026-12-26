@@ -1,9 +1,8 @@
 diff --git a/apps/local/web/src/implementation/pages/connect-account.tsx b/apps/local/web/src/implementation/pages/connect-account.tsx
-index 0b6846253c..de8e04fc9a 100644
 --- a/apps/local/web/src/implementation/pages/connect-account.tsx
 +++ b/apps/local/web/src/implementation/pages/connect-account.tsx
-@@ -101,7 +101,7 @@ function ConnectionForm({
-             ? `${state.account.label} · ${connection.provider.definition.name}`
+@@ -104,7 +104,7 @@
+             ? `${state.account.label} · ${provider}`
              : state.status === "expired"
                ? "Ask your agent for a new connection link."
 -              : "No credentials were saved."}

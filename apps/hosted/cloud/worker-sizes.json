@@ -5,9 +5,9 @@
     "why": "Signed packages: redirect-checked DID fetches, organization liveness and purge, owner-serialized package writes, app-bound publishing and private bundle URLs. Since the last record: about 48.5 KB from changes already on main, and 2.7 KB for renewing sign-ins through the relay"
   },
   "api-apps": {
-    "bytes": 5817513,
-    "staticBytes": 4326351,
-    "why": "About 48.4 KB from changes merged since the last record, then 1.7 KB for reading Activity's filters through its indexes, which takes them from 5 seconds or a 503 to under 0.7 seconds in large organizations"
+    "bytes": 5870098,
+    "staticBytes": 4376334,
+    "why": "Changes already on v2 since the last record, together with browser profiles, their Watchers and direct requests to a site"
   },
   "app-cards": {
     "bytes": 713080,
@@ -30,9 +30,9 @@
     "why": "About 49.8 KB from changes merged since the last record, then 0.6 KB for checking who may see a page of workflow runs together, which takes 6 database statements for a page of 100 instead of about 300"
   },
   "authoring": {
-    "bytes": 888562,
-    "staticBytes": 888562,
-    "why": "Serves authoring reference including the new-format framework reference (executor-authoring-apps.json), measured as production deploys it"
+    "bytes": 967261,
+    "staticBytes": 967261,
+    "why": "About 42.3 KB from changes already on v2 since the last record, then 36.4 KB for browser apps: the types authors compile against and the website-to-app guide agents read"
   },
   "compiler": {
     "bytes": 1578832,

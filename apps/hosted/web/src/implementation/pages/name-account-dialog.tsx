@@ -1,7 +1,7 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { useEffect, useState } from "react";
 import { Exit } from "effect";
-import type { Account, AccountId } from "@executor-js/sdk";
+import { providerDisplayName, type Account, type AccountId } from "@executor-js/sdk";
 import { DetailSkeleton } from "@executor-js/ui/dashboard/loading";
 import { QueryResult, useQuery } from "@executor-js/ui/dashboard/context";
 import {
@@ -39,7 +39,7 @@ export function NameAccountDialog() {
           <NameAccountHeader provider={pending.saved.provider} />
           <HostedNameAccount
             account={{ id: pending.account, label: pending.saved.account.label }}
-            providerName={pending.saved.provider.definition.name}
+            providerName={providerDisplayName(pending.saved.provider.definition)}
             onPendingChange={setBusy}
             onDone={close}
           />
@@ -79,7 +79,7 @@ function LoadedNameAccount({
           <NameAccountHeader provider={provider} />
           <HostedNameAccount
             account={account}
-            providerName={provider.definition.name}
+            providerName={providerDisplayName(provider.definition)}
             onPendingChange={onPendingChange}
             onDone={onDone}
           />

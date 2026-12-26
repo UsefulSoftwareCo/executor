@@ -824,6 +824,10 @@ DeclaredAccounts.declared[].definition.auth.*|5.tokenUrl: string
 DeclaredAccounts.declared[].definition.auth.*|5.type: "oauth2"
 DeclaredAccounts.declared[].definition.auth.*|5: closed object
 DeclaredAccounts.declared[].definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+DeclaredAccounts.declared[].definition.browser?.hosts?: Array<string>
+DeclaredAccounts.declared[].definition.browser?.url: string
+DeclaredAccounts.declared[].definition.browser?.watchers: boolean
+DeclaredAccounts.declared[].definition.browser?: closed object
 DeclaredAccounts.declared[].definition.hosts?: Array<string | string>
 DeclaredAccounts.declared[].definition.name: string (minLength 1)
 DeclaredAccounts.declared[].definition: closed object
@@ -1180,7 +1184,7 @@ RequirementMismatchEncoded._tag: "RequirementMismatch"
 RequirementMismatchEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 RequirementMismatchEncoded.app: string (pattern "^app_[\\s\\S]+$")
 RequirementMismatchEncoded.message: string
-RequirementMismatchEncoded.reason: "requirement" | "provider"
+RequirementMismatchEncoded.reason: "requirement" | "provider" | "browser"
 RequirementMismatchEncoded.recovery.action: string
 RequirementMismatchEncoded.recovery.instructions: string
 RequirementMismatchEncoded.recovery: closed object

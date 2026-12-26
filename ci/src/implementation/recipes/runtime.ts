@@ -26,6 +26,7 @@ const Exports = Schema.Struct({
 });
 
 export const installedPackages = [
+  "playwright-core",
   "ws",
   "@electric-sql/pglite",
   "workerd",
@@ -447,6 +448,7 @@ export const stageRuntime = (inputs: StageInputs) =>
       path.join(root, "packages/mcp"),
     );
     for (const [name, owner] of [
+      ["playwright-core", path.join(root, "packages/browser")],
       ["ws", sdk],
       ["workerd", alchemy],
       ["sharp", alchemy],

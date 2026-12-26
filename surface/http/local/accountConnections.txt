@@ -221,6 +221,10 @@ GET /v1/account-connections/:connection  200 application/json.provider.definitio
 GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.type: "oauth2"
 GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5: closed object
 GET /v1/account-connections/:connection  200 application/json.provider.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+GET /v1/account-connections/:connection  200 application/json.provider.definition.browser?.hosts?: Array<string>
+GET /v1/account-connections/:connection  200 application/json.provider.definition.browser?.url: string
+GET /v1/account-connections/:connection  200 application/json.provider.definition.browser?.watchers: boolean
+GET /v1/account-connections/:connection  200 application/json.provider.definition.browser?: closed object
 GET /v1/account-connections/:connection  200 application/json.provider.definition.hosts?: Array<string | string>
 GET /v1/account-connections/:connection  200 application/json.provider.definition.name: string (minLength 1)
 GET /v1/account-connections/:connection  200 application/json.provider.definition: closed object
@@ -493,6 +497,10 @@ POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.
 POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.type: "oauth2"
 POST /v1/account-connections  200 application/json.provider.definition.auth.*|5: closed object
 POST /v1/account-connections  200 application/json.provider.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+POST /v1/account-connections  200 application/json.provider.definition.browser?.hosts?: Array<string>
+POST /v1/account-connections  200 application/json.provider.definition.browser?.url: string
+POST /v1/account-connections  200 application/json.provider.definition.browser?.watchers: boolean
+POST /v1/account-connections  200 application/json.provider.definition.browser?: closed object
 POST /v1/account-connections  200 application/json.provider.definition.hosts?: Array<string | string>
 POST /v1/account-connections  200 application/json.provider.definition.name: string (minLength 1)
 POST /v1/account-connections  200 application/json.provider.definition: closed object
@@ -771,6 +779,10 @@ POST /v1/account-connections/:connection/cancel  200 application/json.provider.d
 POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.type: "oauth2"
 POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5: closed object
 POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.browser?.hosts?: Array<string>
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.browser?.url: string
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.browser?.watchers: boolean
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.browser?: closed object
 POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.hosts?: Array<string | string>
 POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.name: string (minLength 1)
 POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition: closed object
@@ -1063,6 +1075,10 @@ POST /v1/account-connections/oauth/find  200 application/json.provider.definitio
 POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.type: "oauth2"
 POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5: closed object
 POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.browser?.hosts?: Array<string>
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.browser?.url: string
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.browser?.watchers: boolean
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.browser?: closed object
 POST /v1/account-connections/oauth/find  200 application/json.provider.definition.hosts?: Array<string | string>
 POST /v1/account-connections/oauth/find  200 application/json.provider.definition.name: string (minLength 1)
 POST /v1/account-connections/oauth/find  200 application/json.provider.definition: closed object

@@ -57,9 +57,10 @@
       - navigation "Skill files":
         - group "app-authoring":
           - button "app-authoring Read-only" [expanded]
-          - text: 3,517 lines · ~43K tokens
+          - text: 3,729 lines · ~46.1K tokens
           - button "Instructions"
           - button "accounts.md"
+          - button "browser.md"
           - button "deploy.md"
           - button "events.md"
           - button "integrations.md"
@@ -81,10 +82,10 @@
           - button "Instructions"
         - group "executor":
           - button "executor Read-only" [expanded]
-          - text: 77 lines · ~996 tokens
+          - text: 77 lines · ~1K tokens
           - button "Instructions"
           - button "feedback.md"
-    - text: executor Instructions 48 lines · ~618 tokens
+    - text: executor Instructions 48 lines · ~643 tokens
     - paragraph: This skill is read-only. Ask your agent to update it.
     - heading "Executor" [level=1]
     - heading "What Executor is" [level=2]
@@ -154,7 +155,9 @@
       - code: app-authoring
       - text: skill first, and
       - code: app-publishing
-      - text: before you polish or publish an app for Explore.
+      - text: before you polish or publish an app for Explore. If a service has no API the user can sign in to today, build from its website (its
+      - code: browser.md
+      - text: ).
     - heading "Send feedback" [level=2]
     - paragraph:
       - text: Send feedback with the Executor app's

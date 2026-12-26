@@ -14,6 +14,19 @@ export const feature: Feature = {
   title: "Open app",
   summary: "Open an app's own page in the browser, signing in to it through Executor.",
   reaches: [
+    reach(
+      "local-web",
+      ["An app", "App accounts", "Open browser", "Close the window"],
+      [
+        route("/apps/$appId/browser"),
+        http("GET", "/apps/:app/browser"),
+        http("POST", "/api/managed-browser/:app/:action"),
+      ],
+    ),
+    ...hosted(
+      ["An app", "App accounts", "Open browser", "Close the window"],
+      [orgRoute("/apps/$appId/browser"), orgApi("POST", "/apps/:app/browser/:action")],
+    ),
     reach("local-web", ["An app", "Open app"], [route("/apps/$appId"), route("/app-auth")]),
     ...hosted(
       ["An app", "Open app"],
@@ -73,6 +86,15 @@ export const feature: Feature = {
     ),
   ],
   behaviors: [
+    {
+      id: "managed-viewer",
+      outcome: "works",
+      observed:
+        "Open browser on an account linked to an app shows that profile's website in a new tab, where you can use the site and sign in.",
+      proof:
+        "After the tab closes, the app's tools use the site with that session, and opening the profile again shows the same session.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
     {
       id: "open-page",
       outcome: "works",

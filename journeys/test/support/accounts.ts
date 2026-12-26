@@ -36,12 +36,24 @@ const Link = Schema.Struct({
 });
 
 export const connectionLink = (cli: CliDriver, app: string) =>
+  openLink(cli, "userConnect", app, "notebook");
+
+export const browserProfileLink = (cli: CliDriver, app: string, account?: string) =>
+  openLink(cli, "appConnect", app, "browser", account);
+
+const openLink = (
+  cli: CliDriver,
+  tool: "userConnect" | "appConnect",
+  app: string,
+  requirement: string,
+  account?: string,
+) =>
   cli
     .run([
       "call",
-      "tools.executor.appAccounts.userConnect",
+      `tools.executor.appAccounts.${tool}`,
       "--input",
-      JSON.stringify({ path: { app, requirement: "notebook" }, body: {} }),
+      JSON.stringify({ path: { app, requirement }, body: account ? { account } : {} }),
     ])
     .pipe(
       Effect.flatMap((result) =>

@@ -1,0 +1,12 @@
+diff --git a/apps/local/web/src/implementation/pages/connect-account.tsx b/apps/local/web/src/implementation/pages/connect-account.tsx
+--- a/apps/local/web/src/implementation/pages/connect-account.tsx
++++ b/apps/local/web/src/implementation/pages/connect-account.tsx
+@@ -83,7 +83,7 @@
+   const submit = useSettled(useAtomSet(submitConnectionAtom, { mode: "promiseExit" }));
+   const cancel = useSettled(useAtomSet(cancelConnectionAtom, { mode: "promiseExit" }));
+   const refresh = useAtomRefresh(connectionDetailsAtom);
+-  const site = browserSite(connection.provider.definition);
++  const site: string | undefined = undefined;
+   const provider = providerDisplayName(connection.provider.definition);
+   if (state.status !== "pending")
+     return (

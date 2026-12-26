@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/browser-service.ts b/packages/sdk/src/implementation/browser-service.ts
+--- a/packages/sdk/src/implementation/browser-service.ts
++++ b/packages/sdk/src/implementation/browser-service.ts
+@@ -94,7 +94,7 @@
+   if (response.status !== 204) throw new Error("Browser erasure unavailable");
+ };
+ 
+-const forwardedHeaders = ["authorization", "content-type"];
++const forwardedHeaders = ["authorization", "content-type", "x-executor-browser-profile"];
+ 
+ const answer = (status: number, headers: Record<string, string> = {}) =>
+   new Response(null, { status, headers });

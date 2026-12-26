@@ -129,7 +129,10 @@ const mainEdits = [
     `import { servedRequest } from "./infrastructure/served-request.ts";\n`,
     `import { servedRequest } from "./infrastructure/served-request.ts";\nimport { appsHostAccountsRpc } from "./infrastructure/cloud-apps-capabilities.ts";\nimport { withMemberDeparture } from "./infrastructure/cloud-member-departure.ts";\nimport { withOverdueAccountEvents } from "./infrastructure/cloud-account-events-sweep.ts";\nimport { appsHostDashboardView, withAppsHostDashboardView } from "./implementation/api-apps.ts";\nimport { cloudAppsHostUi } from "./infrastructure/app-ui-apps-host.ts";\n`,
   ],
-  [`      appDomains.status,\n`, `      appDomains.status,\n      cloudAppsHostUi,\n`],
+  [
+    `      appDomains.status,\n      undefined,\n`,
+    `      appDomains.status,\n      cloudAppsHostUi,\n`,
+  ],
   [
     `    return {\n      ...mcpBrowserGrantRpc(auth.mcpBrowserGrant),\n`,
     `    return {\n      ...appsHostAccountsRpc(executor, memoMap),\n      ...mcpBrowserGrantRpc(auth.mcpBrowserGrant),\n`,

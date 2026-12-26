@@ -15,6 +15,7 @@
     "isolatedModules": true,
     "paths": {
       "apps": ["../src/index.ts"],
+      "apps/graphql": ["../src/graphql/index.ts"],
       "apps/page": ["../src/page/index.ts"],
       "apps/desktop": ["../src/desktop/index.ts"],
       "apps/preview": ["../src/preview/index.ts"],

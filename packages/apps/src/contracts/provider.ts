@@ -289,6 +289,7 @@ export class Provider<Auth extends AuthMethods> extends Data.Class<{
    * code as handles that the outbound network replaces only on requests to these hosts.
    */
   readonly hosts?: readonly string[];
+  readonly browser?: import("./browser.ts").BrowserPolicy;
   /**
    * Stored without its method types so a specific provider still fills a general slot. The host
    * binds the account against this provider's methods before running it.

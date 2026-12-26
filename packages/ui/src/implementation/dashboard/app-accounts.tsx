@@ -15,8 +15,9 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { AsyncResult, type Atom } from "effect/reactivity";
 import { Exit, Option, type Cause } from "effect";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowUpRight01Icon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
 import { RadioGroup } from "radix-ui";
+import { providerDisplayName, browserSite } from "@executor-js/sdk";
 import type { Account, AccountScope, App, AccountId, AccountRequirement } from "@executor-js/sdk";
 import {
   requirementChoices,
@@ -187,7 +188,7 @@ function DeleteUnusedAccount<E, A>({
   const run = useSettled(useAtomSet(remove, { mode: "promiseExit" }));
   const result = useAtomValue(remove);
   const pending = AsyncResult.isWaiting(result);
-  const provider = data.provider.definition.name;
+  const provider = providerDisplayName(data.provider.definition);
   return (
     <Dialog
       open
@@ -198,7 +199,10 @@ function DeleteUnusedAccount<E, A>({
       <DialogContent className="sm:max-w-[440px]">
         <DialogTitle>Delete unused account?</DialogTitle>
         <div className="flex min-w-0 items-center gap-2.5 text-sm font-medium">
-          <ProviderIcon name={provider} url={providerDisplayUrl(data.provider.definition)} />
+          <ProviderIcon
+            name={data.provider.definition.name}
+            url={providerDisplayUrl(data.provider.definition)}
+          />
           <span className="min-w-0 break-words">
             {data.account.label || "Unnamed account"} · {provider}
           </span>
@@ -344,7 +348,38 @@ export interface LinkEditing<E> {
   readonly onUnlinked?: ((account: AccountId) => void) | undefined;
 }
 
+function OpenBrowser({
+  url,
+  account,
+  requirement,
+}: {
+  url: string | undefined;
+  account: AccountSummary;
+  requirement: AccountRequirement;
+}) {
+  if (
+    !url ||
+    account.provider !== requirement.provider ||
+    requirement.cardinality !== "many" ||
+    !browserSite(requirement.definition)
+  )
+    return null;
+  return (
+    <Button asChild variant="outline" size="sm">
+      <a
+        href={url + "#profile=" + encodeURIComponent(account.id)}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={"Open browser for " + accountName(account)}
+      >
+        Open browser <HugeiconsIcon icon={ArrowUpRight01Icon} className="size-3.5" />
+      </a>
+    </Button>
+  );
+}
+
 export interface ScopeAccounts<E> {
+  readonly browserUrl?: string | undefined;
   readonly links: readonly RequirementLink<AccountSummary>[];
   readonly edit?: LinkEditing<E> | undefined;
   readonly readOnly?: string | undefined;
@@ -549,12 +584,15 @@ function LinkScope<E>({
               )}
               label={
                 all.length > 1
-                  ? `${requirement.definition.name} (${slot})`
-                  : requirement.definition.name
+                  ? `${providerDisplayName(requirement.definition)} (${slot})`
+                  : providerDisplayName(requirement.definition)
               }
               showSlot={
-                all.filter((other) => other.definition.name === requirement.definition.name)
-                  .length > 1
+                all.filter(
+                  (other) =>
+                    providerDisplayName(other.definition) ===
+                    providerDisplayName(requirement.definition),
+                ).length > 1
               }
             />
           ))}
@@ -597,7 +635,7 @@ function RequirementView<E>({
       <div className="flex min-h-8 min-w-0 items-center gap-3 text-sm [&_.provider-icon]:size-14 [&_.provider-icon]:rounded-xl">
         <AppProviderIcon app={props.app} provider={requirement.definition} large />
         <div className="min-w-0">
-          <p className="truncate font-medium">{requirement.definition.name}</p>
+          <p className="truncate font-medium">{providerDisplayName(requirement.definition)}</p>
           <p className="text-pretty text-xs leading-4.5 text-muted-foreground">
             {showSlot && `${slot} · `}
             {requirementNote(requirement, linked.length)}
@@ -664,12 +702,13 @@ function ReadOnlyChoices<E>({
       <AccountAvatar info={account.health?.info} className="size-5" />
       <span className="min-w-0 flex-1 break-words">{accountName(account)}</span>
       <AccountStatus app={app} account={account} requirement={requirement} />
+      <OpenBrowser url={data.browserUrl} account={account} requirement={requirement} />
       {data.accountMenu?.(account, slot, requirement, true)}
     </li>
   ));
   const list = (
     <ul
-      aria-label={`${requirement.definition.name} accounts`}
+      aria-label={`${providerDisplayName(requirement.definition)} accounts`}
       className="divide-y divide-border/50 text-[13px]"
     >
       {rows}
@@ -679,7 +718,7 @@ function ReadOnlyChoices<E>({
     <RadioGroup.Root
       value={linked.at(-1)?.id ?? ""}
       disabled
-      aria-label={`${requirement.definition.name} account`}
+      aria-label={`${providerDisplayName(requirement.definition)} account`}
     >
       {list}
     </RadioGroup.Root>
@@ -742,7 +781,7 @@ function EditableChoices<E>({
   ));
   const list = (
     <ul
-      aria-label={`${requirement.definition.name} accounts`}
+      aria-label={`${providerDisplayName(requirement.definition)} accounts`}
       className="divide-y divide-border/50 text-[13px]"
     >
       {rows}
@@ -759,7 +798,7 @@ function EditableChoices<E>({
         (plain ? (
           <RadioGroup.Root
             value={choices.find((choice) => choice.linked)?.account.id ?? ""}
-            aria-label={`${requirement.definition.name} account`}
+            aria-label={`${providerDisplayName(requirement.definition)} account`}
           >
             {list}
           </RadioGroup.Root>
@@ -854,6 +893,9 @@ function ChoiceRow<E>({
         requirement={requirement}
         reconnect={data.reconnectAction?.(account, slot, requirement)}
       />
+      {linked && !pending && (
+        <OpenBrowser url={data.browserUrl} account={account} requirement={requirement} />
+      )}
       {data.accountMenu?.(account, slot, requirement, linked)}
       {error && (
         <div className="basis-full text-xs">

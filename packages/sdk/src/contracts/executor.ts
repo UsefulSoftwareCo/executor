@@ -306,6 +306,10 @@ export interface HostApi {
 export interface ExecutorInputs {
   /** Executor tables, app data and the catalog live here. Migrated by the host before use. */
   readonly database: ExecutorDatabase;
+  /** Trusted host connection for deleting browser credentials after permanent removal. */
+  readonly managedBrowser?:
+    | import("../implementation/managed-browser.ts").ManagedBrowser
+    | undefined;
   /** Public origin: the address of a stored catalog, and of webhook callbacks by default. */
   readonly origin?: string;
   /**
@@ -321,6 +325,12 @@ export interface ExecutorInputs {
    * answer, and so does the deploy.
    */
   readonly markdown: MarkdownReader;
+  /**
+   * Names the first browser site host the managed browser would refuse, checked at deploys. A host
+   * that deploys apps passes `refusedBrowserHost` from `@executor-js/sdk/browser-hosts`, which
+   * carries the public suffix list.
+   */
+  readonly refusedBrowserHost?: (hosts: readonly string[]) => Effect.Effect<string | undefined>;
   readonly blobs: BlobStorage;
   readonly runtime: AppRuntime;
   readonly oauth?: OAuthOptions;

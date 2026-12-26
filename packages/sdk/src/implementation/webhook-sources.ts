@@ -1,4 +1,5 @@
 import { AppProviderFailed } from "../contracts/tools.ts";
+import { ProviderDefinition, providerDisplayName } from "../contracts/provider.ts";
 import { Cause, Clock, Effect, Exit, Option, Result, Schema } from "effect";
 import type { HostCrypto } from "./host-crypto.ts";
 import { Digest } from "effect/crypto";
@@ -53,9 +54,7 @@ const StoredSource = Schema.Struct({
 }).pipe(Schema.encodeKeys({ reconciledVersion: "reconciledDeployment" }));
 type StoredSource = typeof StoredSource.Type;
 
-const providerName = Schema.decodeUnknownOption(
-  Schema.Struct({ definition: Schema.Struct({ name: Schema.String }) }),
-);
+const providerName = Schema.decodeUnknownOption(Schema.Struct({ definition: ProviderDefinition }));
 
 const retryDelay = (retries: number) => Math.min(30_000 * 2 ** (retries - 1), 3_600_000);
 
@@ -430,7 +429,9 @@ export const makeWebhookSources = (
             return {
               ...row,
               label: account?.label,
-              ...(Option.isSome(provider) ? { providerName: provider.value.definition.name } : {}),
+              ...(Option.isSome(provider)
+                ? { providerName: providerDisplayName(provider.value.definition) }
+                : {}),
             };
           }),
         ).pipe(Effect.mapError(() => new StorageError()));

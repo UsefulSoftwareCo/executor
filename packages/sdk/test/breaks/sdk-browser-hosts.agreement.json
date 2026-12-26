@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Accepting a wildcard on a public suffix deploys an app whose every browser call fails."
+}

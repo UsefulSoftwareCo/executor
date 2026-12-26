@@ -321,9 +321,17 @@ tests(declarations, {
         const storage = yield* makeExecutorStorage({ provider: "postgresql" });
         yield* storage.migrate;
         expect(yield* storage.version).toBe(storageSchemas.at(-1)?.version);
+        expect(yield* storage.orm("4.0.22").findMany("browserErasures", {})).toEqual([]);
         expect(yield* leftovers).toEqual({ triggers: [], functions: [], tables: [] });
       }).pipe(Effect.provide(pgliteLayer())),
-    { runs: 6, regressions: { production: { start: "4.0.17" }, fresh: { start: "fresh" } } },
+    {
+      runs: 6,
+      regressions: {
+        previous: { start: "4.0.21" },
+        production: { start: "4.0.17" },
+        fresh: { start: "fresh" },
+      },
+    },
   ),
   "upgrades-drop-legacy-tables-keep-retired-columns": property(
     { start: Schema.Literals(["fresh", ...shippedVersions]) },
@@ -398,9 +406,13 @@ tests(declarations, {
         );
         const previous = ormAt4019();
         yield* storedOAuthClientsRoundTrip(previous, "4019");
-        yield* storedOAuthClientsRoundTrip(storage.orm("4.0.21"), "4020");
+        yield* storedOAuthClientsRoundTrip(storage.orm("4.0.22"), "4022");
         const seeded = collides;
-        for (const db of [previous, storage.orm("4.0.21")]) {
+        const readers: Array<Omit<ReturnType<typeof ormAt4019>, "schema">> = [
+          previous,
+          storage.orm("4.0.22"),
+        ];
+        for (const db of readers) {
           expect(yield* db.findMany("workflowRuns", {})).toHaveLength(
             seeded ? collidingRuns.length : 0,
           );

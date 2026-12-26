@@ -1,0 +1,734 @@
+import { parseUrl } from "@executor-js/utils/url";
+import { viewerCodecs } from "./browser-pixels.ts";
+import {
+  browserStream,
+  maxText,
+  textInputs,
+  viewerAudio,
+  viewerInputs,
+  whenSettled,
+  type BrowserInput,
+} from "./browser-stream.ts";
+import { viewType } from "./browser-view.ts";
+import { leaveDocument } from "../hooks/settle.ts";
+import { Alert02Icon, ArrowReloadHorizontalIcon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Button } from "@executor-js/ui/components/button";
+import { Spinner } from "@executor-js/ui/components/spinner";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type CompositionEvent,
+  type FormEvent,
+  type KeyboardEvent,
+  type PointerEvent,
+  type WheelEvent,
+} from "react";
+
+type Phase =
+  | { readonly kind: "opening" }
+  | { readonly kind: "live"; readonly lagging: boolean }
+  | { readonly kind: "ended"; readonly message: string };
+
+class ViewerFailure extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+const hasEnded = (error: unknown) =>
+  error instanceof ViewerFailure && [401, 403, 404, 409, 410].includes(error.status);
+const isRefused = (error: unknown) => error instanceof ViewerFailure && error.status === 422;
+const endedMessage = (error: unknown) =>
+  error instanceof Error ? error.message : "This browser session has ended.";
+
+const NOT_SIGNED_IN = "You are not signed in to this Executor, or this app is not yours.";
+const REFUSALS = new Map([
+  [401, NOT_SIGNED_IN],
+  [403, NOT_SIGNED_IN],
+  [404, "This browser is unavailable. Check the linked account in App accounts."],
+  [409, "Another session or tool is using this profile. Try again when it finishes."],
+  [410, "This session ended or moved to another window. Reopen the profile to continue."],
+  [422, "The browser could not complete this request. Try opening the profile again."],
+]);
+
+const MAX_RETRIES = 5;
+const DRAG_SLOP_PX = 8;
+const REPEAT_CLICK_MS = 500;
+
+const NAMED_KEYS = new Set([
+  "Enter",
+  "Backspace",
+  "Delete",
+  "Tab",
+  "Escape",
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "Home",
+  "End",
+  "PageUp",
+  "PageDown",
+]);
+
+const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "CapsLock", "Fn", "OS"]);
+
+const record = (value: unknown): Record<string, unknown> =>
+  typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value)) : {};
+
+const text = (value: unknown, field: string) => {
+  const found = record(value)[field];
+  if (typeof found !== "string") throw new ViewerFailure(`The viewer response had no ${field}.`, 0);
+  return found;
+};
+
+const failureMessage = async (response: Response) => {
+  const body: unknown = await response.json().catch(() => undefined);
+  const message = record(body).message ?? record(body).error;
+  if (typeof message === "string" && message.length > 0) return message;
+  return REFUSALS.get(response.status) ?? `The browser host answered ${response.status}.`;
+};
+
+const request = async (
+  base: string,
+  profile: string | undefined,
+  action: "open" | "input" | "stream" | "signal" | "close",
+  body: unknown,
+  extra?: RequestInit,
+) => {
+  const response = await fetch(base + "/" + action, {
+    method: "POST",
+    credentials: "same-origin",
+    cache: "no-store",
+    redirect: "error",
+    headers: {
+      "content-type": "application/json",
+      "x-executor-viewer": "1",
+      ...(profile ? { "x-executor-profile": profile } : {}),
+    },
+    body: JSON.stringify(body),
+    ...extra,
+  });
+  if (!response.ok) throw new ViewerFailure(await failureMessage(response), response.status);
+  return response;
+};
+const post = async (...args: Parameters<typeof request>): Promise<unknown> =>
+  (await request(...args)).json().catch(() => ({}));
+const closeSession = (
+  base: string,
+  profile: string | undefined,
+  session: string | undefined,
+  extra?: RequestInit,
+) => {
+  if (session !== undefined)
+    void post(base, profile, "close", { session }, extra).catch(() => undefined);
+};
+
+const viewport = () => ({ width: window.innerWidth, height: window.innerHeight });
+
+const sleep = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    if (signal.aborted) return resolve();
+    const timer = setTimeout(done, ms);
+    function done() {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", done);
+      resolve();
+    }
+    signal.addEventListener("abort", done, { once: true });
+  });
+
+const pressedKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+  if (event.nativeEvent.isComposing || event.key === "Process" || event.key === "Dead") return;
+  if (MODIFIER_KEYS.has(event.key)) return;
+  if (event.altKey || (event.ctrlKey && event.metaKey)) return;
+  if (event.metaKey || event.ctrlKey) {
+    if (event.code === "KeyA" && !event.shiftKey) return "ControlOrMeta+a";
+    if (event.code === "KeyZ") return event.shiftKey ? "ControlOrMeta+Shift+z" : "ControlOrMeta+z";
+    if (event.key === "Backspace" && !event.shiftKey)
+      return event.metaKey ? "Meta+Backspace" : "Control+Backspace";
+    if (event.metaKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+      const edge = event.key === "ArrowLeft" ? "Home" : "End";
+      return event.shiftKey ? "Shift+" + edge : edge;
+    }
+    return;
+  }
+};
+
+const heldKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+  // external: Input methods report key code 229 while they compose, before isComposing becomes true.
+  if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  if (event.key === "Shift" || NAMED_KEYS.has(event.key) || /^[ -~]$/u.test(event.key))
+    return event.key;
+};
+
+export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }) {
+  const [profile] = useState(() =>
+    typeof window === "undefined"
+      ? undefined
+      : (new URLSearchParams(window.location.hash.slice(1)).get("profile") ?? undefined),
+  );
+  const [attempt, setAttempt] = useState(0);
+  const [phase, setPhase] = useState<Phase>({ kind: "opening" });
+  const [frame, setFrame] = useState<{ readonly width: number; readonly height: number }>();
+  const [origin, setOrigin] = useState<string | undefined>();
+  const [publicViewer, setPublicViewer] = useState(false);
+  const [blockedOrigin, setBlockedOrigin] = useState("");
+  const [popup, setPopup] = useState(false);
+  const [cut, setCut] = useState(false);
+  const [caret, setCaret] = useState({ left: 0, top: 0 });
+  const [audio] = useState(viewerAudio);
+  const keyboardHelp = useId();
+
+  const session = useRef<string | undefined>(undefined);
+  const inputs = useRef<ReturnType<typeof viewerInputs> | undefined>(undefined);
+  const playback = useRef<ReturnType<typeof browserStream> | undefined>(undefined);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const screen = useRef<HTMLDivElement>(null);
+  const keyboard = useRef<HTMLTextAreaElement>(null);
+  const pointer = useRef<
+    | { id: number; x: number; y: number; lastX: number; lastY: number; dragging: boolean }
+    | undefined
+  >(undefined);
+  const press = useRef({ x: 0, y: 0, clicks: 0, at: 0, down: false });
+  const keysDown = useRef(new Map<string, string>());
+  const frameSize = useRef({ width: 0, height: 0 });
+
+  const end = useCallback(
+    (message: string) => {
+      closeSession(base, profile, session.current);
+      playback.current?.close();
+      session.current = undefined;
+      setFrame(undefined);
+      setPhase({ kind: "ended", message });
+    },
+    [base, profile],
+  );
+
+  useEffect(() => () => audio.close(), [audio]);
+
+  useEffect(() => {
+    if (import.meta.env.SSR) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    const run = async () => {
+      let id: string;
+      let openedOrigin: string;
+      let local = false;
+      try {
+        // external: an aborted fetch can still start a browser on the server; only its session id lets this page close it.
+        const opened = await post(base, profile, "open", {
+          ...viewport(),
+          screen: { width: window.screen.width, height: window.screen.height },
+          pixelRatio: window.devicePixelRatio,
+        });
+        id = text(opened, "session");
+        openedOrigin = text(opened, "origin");
+        local = record(opened).anyPublicSite === true;
+        if (!signal.aborted) setPublicViewer(local);
+      } catch (error) {
+        if (!signal.aborted)
+          end(error instanceof Error ? error.message : "Could not start the browser.");
+        return;
+      }
+      if (signal.aborted) return closeSession(base, profile, id);
+      session.current = id;
+      inputs.current = viewerInputs(
+        async (events) => {
+          if (signal.aborted || session.current !== id) return;
+          try {
+            await post(base, profile, "input", { session: id, events }, { signal });
+          } catch (error) {
+            if (hasEnded(error) && session.current === id) end(endedMessage(error));
+          }
+        },
+        () => local,
+      );
+      const showOrigin = (value: string) => {
+        if (signal.aborted || session.current !== id) return;
+        const url = parseUrl(value);
+        if (url?.protocol !== "https:") return;
+        setOrigin(url.origin);
+        document.title = url.hostname;
+      };
+      showOrigin(openedOrigin);
+      setPhase({ kind: "live", lagging: false });
+
+      let retries = 0;
+      let fit: (() => Promise<void>) | undefined;
+      const resize = whenSettled(async () => fit?.(), 150);
+      window.addEventListener("resize", resize, { signal });
+      const codecs = await viewerCodecs();
+      while (canvas.current && !signal.aborted && session.current === id) {
+        const connection = new AbortController();
+        const abort = () => connection.abort();
+        let resizing = false;
+        let ratio = window.devicePixelRatio;
+        fit = async () => {
+          ratio = window.devicePixelRatio;
+          const sent = await player.resize({ ...viewport(), pixelRatio: ratio }).catch(() => false);
+          if (sent) return;
+          resizing = true;
+          abort();
+        };
+        const player = browserStream({
+          origin: showOrigin,
+          blocked: setBlockedOrigin,
+          popup: setPopup,
+          switched() {
+            resizing = true;
+          },
+          audio,
+          canvas: canvas.current,
+          displayed(width, height) {
+            if (connection.signal.aborted || session.current !== id) return;
+            retries = 0;
+            frameSize.current = { width, height };
+            setFrame({ width, height });
+            setPhase({ kind: "live", lagging: false });
+          },
+          signal: (answer) =>
+            post(base, profile, "signal", { session: id, answer }, { signal: connection.signal }),
+        });
+        playback.current = player;
+        signal.addEventListener("abort", abort, { once: true });
+        // external: Chromium can change devicePixelRatio without a resize event.
+        const checkDensity = window.setInterval(() => {
+          if (!document.hidden && window.devicePixelRatio !== ratio) resize();
+        }, 500);
+        try {
+          const response = await request(
+            base,
+            profile,
+            "stream",
+            {
+              session: id,
+              ...viewport(),
+              codecs,
+              pixelRatio: window.devicePixelRatio,
+            },
+            { signal: connection.signal },
+          );
+          if (!response.body || response.headers.get("content-type") !== viewType)
+            throw new ViewerFailure("This Executor and its browser are different versions.", 410);
+          await player.read(response.body, connection.signal);
+        } catch (error) {
+          if (signal.aborted || session.current !== id) return;
+          if (hasEnded(error) || isRefused(error)) return end(endedMessage(error));
+        } finally {
+          signal.removeEventListener("abort", abort);
+          window.clearInterval(checkDensity);
+          abort();
+          player.close();
+          if (playback.current === player) playback.current = undefined;
+        }
+        if (resizing || signal.aborted || session.current !== id) continue;
+        if (++retries > MAX_RETRIES) return end("The browser stopped responding.");
+        setPhase({ kind: "live", lagging: true });
+        await sleep(retries * 250, signal);
+      }
+    };
+    const start = window.setTimeout(() => void run(), 0);
+
+    return () => {
+      window.clearTimeout(start);
+      playback.current?.close();
+      controller.abort();
+      inputs.current = undefined;
+      closeSession(base, profile, session.current);
+      session.current = undefined;
+    };
+  }, [base, profile, attempt, end, audio]);
+
+  // external: sendBeacon cannot set x-executor-viewer, and only keepalive fetches outlive pagehide.
+  useEffect(() => {
+    const leave = () => {
+      setFrame(undefined);
+      if (session.current === undefined) return;
+      playback.current?.close();
+      closeSession(base, profile, session.current, { keepalive: true });
+      session.current = undefined;
+    };
+    const resume = (event: PageTransitionEvent) => {
+      if (event.persisted) leaveDocument((here) => here.reload());
+    };
+    window.addEventListener("pagehide", leave);
+    window.addEventListener("pageshow", resume);
+    return () => {
+      window.removeEventListener("pagehide", leave);
+      window.removeEventListener("pageshow", resume);
+    };
+  }, [base, profile]);
+
+  // external: An autofocus in the remote page cannot focus this document's keyboard sink.
+  useLayoutEffect(() => {
+    if (phase.kind === "live") keyboard.current?.focus({ preventScroll: true });
+  }, [phase.kind]);
+
+  const send = (event: BrowserInput) => {
+    if (session.current) inputs.current?.(event);
+  };
+
+  const sendText = (value: string) => {
+    const typed = textInputs(value);
+    typed.events.forEach(send);
+    if (typed.events.length) setCut(typed.cut);
+  };
+
+  const toPage = (clientX: number, clientY: number) => {
+    const element = screen.current;
+    const { width, height } = frameSize.current;
+    if (element === null || width === 0) return;
+    const box = element.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) return;
+    const x = ((clientX - box.left) / box.width) * width;
+    const y = ((clientY - box.top) / box.height) * height;
+    if (x < 0 || y < 0 || x > width || y > height) return;
+    return { x: Math.min(width - 1, x), y: Math.min(height - 1, y) };
+  };
+
+  const focusKeyboard = (clientX?: number, clientY?: number) => {
+    const surface = keyboard.current?.parentElement?.getBoundingClientRect();
+    if (surface !== undefined && clientX !== undefined && clientY !== undefined)
+      setCaret({ left: clientX - surface.left, top: clientY - surface.top });
+    keyboard.current?.focus({ preventScroll: true });
+  };
+
+  const queueScroll = (clientX: number, clientY: number, deltaX: number, deltaY: number) => {
+    const point = toPage(clientX, clientY);
+    if (point === undefined) return;
+    const scale = frameSize.current.width / (screen.current?.getBoundingClientRect().width || 1);
+    const scaleDelta = (n: number) => Math.max(-4000, Math.min(4000, n * scale));
+    send({ type: "scroll", ...point, deltaX: scaleDelta(deltaX), deltaY: scaleDelta(deltaY) });
+  };
+
+  const onWheel = (event: WheelEvent<HTMLDivElement>) => {
+    const lines = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1;
+    queueScroll(event.clientX, event.clientY, event.deltaX * lines, event.deltaY * lines);
+  };
+
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    audio.unlock();
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    if (event.pointerType === "mouse") {
+      const point = toPage(event.clientX, event.clientY);
+      if (point === undefined) return;
+      const last = press.current;
+      const repeated =
+        event.timeStamp - last.at < REPEAT_CLICK_MS &&
+        Math.hypot(point.x - last.x, point.y - last.y) < DRAG_SLOP_PX;
+      const clicks = repeated ? (last.clicks % 3) + 1 : 1;
+      press.current = { ...point, clicks, at: event.timeStamp, down: true };
+      send({ type: "press", ...point, clicks });
+      return;
+    }
+    pointer.current = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      lastX: event.clientX,
+      lastY: event.clientY,
+      dragging: false,
+    };
+  };
+
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "mouse") {
+      // external: Browsers merge the positions of one display frame into a single event.
+      const path = event.nativeEvent.getCoalescedEvents?.() ?? [];
+      for (const { clientX, clientY } of path.length ? path : [event]) {
+        const point = toPage(clientX, clientY);
+        if (point !== undefined) send({ type: "move", ...point });
+      }
+      return;
+    }
+    const touch = pointer.current;
+    if (touch === undefined || touch.id !== event.pointerId) return;
+    const moved = Math.hypot(event.clientX - touch.x, event.clientY - touch.y);
+    if (!touch.dragging && moved < DRAG_SLOP_PX) return;
+    touch.dragging = true;
+    queueScroll(touch.x, touch.y, touch.lastX - event.clientX, touch.lastY - event.clientY);
+    touch.lastX = event.clientX;
+    touch.lastY = event.clientY;
+  };
+
+  const releaseMouse = (event: PointerEvent<HTMLDivElement>) => {
+    const { x, y, clicks, down } = press.current;
+    if (!down) return;
+    press.current.down = false;
+    send({ type: "release", ...(toPage(event.clientX, event.clientY) ?? { x, y }), clicks });
+  };
+
+  const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "mouse") {
+      if (event.button !== 0 || !press.current.down) return;
+      releaseMouse(event);
+      focusKeyboard(event.clientX, event.clientY);
+      return;
+    }
+    const touch = pointer.current;
+    pointer.current = undefined;
+    if (touch === undefined || touch.id !== event.pointerId || touch.dragging) return;
+    const point = toPage(event.clientX, event.clientY);
+    if (point !== undefined) send({ type: "click", ...point });
+    focusKeyboard(event.clientX, event.clientY);
+  };
+
+  const releaseKeys = () => {
+    for (const key of keysDown.current.values()) send({ type: "key-up", key });
+    keysDown.current.clear();
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    audio.unlock();
+    if (event.key === "F6") return event.currentTarget.blur();
+    const held = heldKey(event);
+    if (held !== undefined) {
+      event.preventDefault();
+      keysDown.current.set(event.code, held);
+      send({ type: "key-down", key: held });
+      return;
+    }
+    // external: macOS reports no release for keys that are down together with Command.
+    if (event.metaKey || event.ctrlKey) releaseKeys();
+    const key = pressedKey(event);
+    if (key === undefined) return;
+    event.preventDefault();
+    send({ type: "key", key });
+  };
+
+  const onKeyUp = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    const key = keysDown.current.get(event.code);
+    if (key === undefined) return;
+    keysDown.current.delete(event.code);
+    send({ type: "key-up", key });
+  };
+
+  const onInput = (event: FormEvent<HTMLTextAreaElement>) => {
+    const field = event.currentTarget;
+    const native = event.nativeEvent;
+    if ("isComposing" in native && native.isComposing === true) return;
+    sendText(field.value);
+    field.value = "";
+  };
+
+  const onCompositionEnd = (event: CompositionEvent<HTMLTextAreaElement>) => {
+    const field = event.currentTarget;
+    sendText(field.value || event.data);
+    field.value = "";
+  };
+
+  const onPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    event.preventDefault();
+    sendText(event.clipboardData.getData("text/plain"));
+  };
+
+  const live = phase.kind === "live";
+  const site = origin ? new URL(origin).hostname : "Managed browser";
+  const shape = frame && {
+    width: `min(100vw, ${(100 * frame.width) / frame.height}dvh)`,
+    aspectRatio: `${frame.width} / ${frame.height}`,
+  };
+  return (
+    <div className="fixed inset-0 z-50 bg-background text-foreground">
+      <main className="relative h-full w-full overflow-hidden">
+        <div
+          role="application"
+          aria-label={`Live view of the browser for ${site}`}
+          aria-describedby={keyboardHelp}
+          className="grid h-full w-full place-items-center"
+        >
+          {frame !== undefined && live && (
+            <div
+              ref={screen}
+              className="block max-h-dvh max-w-full touch-none select-none object-contain"
+              style={shape}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={(event) => {
+                pointer.current = undefined;
+                releaseMouse(event);
+              }}
+              onWheel={onWheel}
+              onContextMenu={(event) => event.preventDefault()}
+            />
+          )}
+          <canvas
+            ref={canvas}
+            hidden
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 m-auto max-h-dvh max-w-full object-contain"
+            style={shape}
+          />
+          <textarea
+            ref={keyboard}
+            aria-label={`Keyboard input for ${site}`}
+            aria-describedby={keyboardHelp}
+            autoCapitalize="off"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            disabled={!live}
+            className="pointer-events-none absolute h-6 w-px resize-none border-0 bg-transparent p-0 text-transparent caret-transparent opacity-0 outline-none"
+            style={{ left: caret.left, top: caret.top }}
+            onKeyDown={onKeyDown}
+            onKeyUp={onKeyUp}
+            onBlur={releaseKeys}
+            onInput={onInput}
+            onCompositionEnd={onCompositionEnd}
+            onPaste={onPaste}
+          />
+        </div>
+        <p id={keyboardHelp} hidden>
+          Keys go to the page. Press F6 and then Tab to leave it.
+        </p>
+        {live && (
+          <div className="absolute inset-x-4 top-4 z-50 mx-auto grid max-w-xl gap-2">
+            {blockedOrigin && (
+              <Notice
+                title={`Navigation blocked: ${blockedOrigin}`}
+                onDismiss={() => {
+                  setBlockedOrigin("");
+                  focusKeyboard();
+                }}
+              >
+                {publicViewer
+                  ? "Only public HTTPS destinations on port 443 are available. Your current page is still open."
+                  : "Executor kept this page open. If you trust the destination, ask the app editor to add this origin and review the updated permissions before signing in again."}
+              </Notice>
+            )}
+            {cut && (
+              <Notice
+                title="Text shortened"
+                onDismiss={() => {
+                  setCut(false);
+                  focusKeyboard();
+                }}
+              >
+                {`The page received the first ${maxText.toLocaleString()} characters.`}
+              </Notice>
+            )}
+          </div>
+        )}
+        {live && popup && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="absolute right-4 bottom-4 z-40 bg-background shadow-lg"
+            onClick={() => {
+              send({ type: "close-popup" });
+              focusKeyboard();
+            }}
+          >
+            Close popup
+          </Button>
+        )}
+        {live && phase.lagging && (
+          <p
+            role="status"
+            className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-md bg-foreground px-3 py-2 text-sm text-background shadow"
+          >
+            Reconnecting…
+          </p>
+        )}
+        <Overlay
+          phase={phase}
+          hasFrame={frame !== undefined}
+          onRetry={() => {
+            setPhase({ kind: "opening" });
+            setFrame(undefined);
+            setAttempt((value) => value + 1);
+          }}
+        />
+      </main>
+    </div>
+  );
+}
+
+function Notice({
+  title,
+  children,
+  onDismiss,
+}: {
+  readonly title: string;
+  readonly children: string;
+  readonly onDismiss: () => void;
+}) {
+  return (
+    <aside
+      role="alert"
+      className="flex items-start gap-4 rounded-lg border bg-background p-4 text-sm text-foreground shadow-lg"
+    >
+      <div className="min-w-0 flex-1 break-all">
+        <strong>{title}</strong>
+        <p className="mt-1 break-normal">{children}</p>
+      </div>
+      <Button variant="outline" size="sm" onClick={onDismiss}>
+        Dismiss
+      </Button>
+    </aside>
+  );
+}
+
+function Overlay({
+  phase,
+  hasFrame,
+  onRetry,
+}: {
+  readonly phase: Phase;
+  readonly hasFrame: boolean;
+  readonly onRetry: () => void;
+}) {
+  if (phase.kind === "live" && hasFrame) return null;
+  const body =
+    phase.kind !== "ended" ? (
+      <>
+        <Spinner className="size-6 text-muted-foreground" />
+        <h1 className="text-base font-semibold">Opening browser…</h1>
+        <p className="text-sm text-muted-foreground">
+          Close this window when you’re done to let tools use this profile.
+        </p>
+      </>
+    ) : (
+      <>
+        <HugeiconsIcon
+          icon={Alert02Icon}
+          aria-hidden
+          size={28}
+          strokeWidth={1.6}
+          className="text-destructive"
+        />
+        <h1 className="text-base font-semibold">Browser unavailable</h1>
+        <p role="alert" className="text-sm text-muted-foreground">
+          {phase.message}
+        </p>
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          <HugeiconsIcon icon={ArrowReloadHorizontalIcon} aria-hidden strokeWidth={1.8} />
+          Try again
+        </Button>
+      </>
+    );
+  return (
+    <div
+      className={`absolute inset-0 grid place-items-center p-6 ${hasFrame ? "bg-background/70 backdrop-blur-sm" : ""}`}
+    >
+      <div className="flex max-w-sm flex-col items-center gap-3 rounded-lg border bg-background px-6 py-7 text-center shadow-sm">
+        {body}
+      </div>
+    </div>
+  );
+}

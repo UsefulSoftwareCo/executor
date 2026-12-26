@@ -49,6 +49,14 @@ export const feature: Feature = {
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {
+      id: "multiple-tabs",
+      outcome: "works",
+      observed: "Opening more app overviews in other tabs keeps the local dashboard responsive.",
+      proof:
+        "With three app overviews open in one browser, each shows its tools and a fourth tab can open Accounts.",
+      surfaces: ["local-web"],
+    },
+    {
       id: "no-version-yet",
       outcome: "works",
       observed:

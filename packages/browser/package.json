@@ -1,0 +1,18 @@
+{
+  "name": "@executor-js/browser",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/host.ts",
+    "./policy": "./src/policy.ts"
+  },
+  "scripts": {
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "effect": "4.2.1",
+    "ipaddr.js": "2.5.0",
+    "playwright-core": "1.63.0",
+    "tldts": "7.4.13"
+  }
+}

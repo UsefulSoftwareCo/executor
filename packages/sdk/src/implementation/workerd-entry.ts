@@ -10,7 +10,7 @@ import type {
   WebSocket as NativeWebSocket,
 } from "@cloudflare/workers-types";
 import { RpcTarget, newWorkersRpcResponse, type RpcStub } from "capnweb";
-import { Cause, Effect, Redacted, Schema } from "effect";
+import { Cause, Effect, Redacted, Result, Schema } from "effect";
 import {
   DeclaredRequirements,
   HostRequirementsError,
@@ -35,6 +35,11 @@ import { EvaluatedCommandJson, EvaluatedReplyJson } from "@executor-js/app-data/
 import { makeAppRunner } from "./app-runner.ts";
 import { runnerReply } from "./remote-app-runner.ts";
 import { credentialFetch, credentialKey } from "./credential-handles.ts";
+import {
+  managedBrowserSecretHeader,
+  managedBrowserSettings,
+  type ManagedBrowser,
+} from "./managed-browser.ts";
 import {
   defaultAppWorkerLimit,
   defaultAppWorkerIdleSeconds,
@@ -115,6 +120,9 @@ interface Environment {
   readonly PUBLIC_FETCH: HttpService;
   readonly SELF_ORIGIN: string;
   readonly SELF?: HttpService;
+  readonly MANAGED_BROWSER?: ManagedBrowser | null;
+  readonly MANAGED_BROWSER_URL?: string;
+  readonly MANAGED_BROWSER_SECRET?: string;
   readonly NPM_REGISTRY: string;
   readonly APPS_FRAMEWORK: string;
   readonly LOADER: WorkerLoader;
@@ -176,12 +184,28 @@ export class AppOutbound extends WorkerEntrypoint<Environment> {
   async fetch(request: Request): Promise<Response> {
     const self = this.env.SELF === undefined ? undefined : parseUrl(this.env.SELF_ORIGIN)?.origin;
     const props = Schema.decodeUnknownSync(OutboundProps)(this.ctx.props);
+    const browser =
+      this.env.MANAGED_BROWSER ??
+      Result.getOrUndefined(
+        managedBrowserSettings(
+          this.env.MANAGED_BROWSER_URL || undefined,
+          this.env.MANAGED_BROWSER_SECRET || undefined,
+          { allowLoopbackHttp: true },
+        ),
+      );
     return credentialFetch(request, {
       app: props.app,
       ...(props.hostApi === undefined ? {} : { hostApi: props.hostApi }),
       key: await Effect.runPromise(credentials(this.env)),
       egress: { refusePrivateAddresses: !this.env.APPS_PRIVATE_FETCH, selfOrigin: self },
+      ...(browser ? { browser } : {}),
       send: (request) => {
+        if (
+          browser &&
+          request.url === browser.url &&
+          request.headers.get(managedBrowserSecretHeader) === browser.secret
+        )
+          return fetch(request);
         if (this.env.SELF !== undefined && new URL(request.url).origin === self)
           return this.env.SELF.fetch(request);
         return this.env.APPS_PRIVATE_FETCH ? fetch(request) : this.env.PUBLIC_FETCH.fetch(request);

@@ -1,7 +1,9 @@
+import { browserPath } from "../../contracts/navigation.ts";
 import type { HostedError } from "../../contracts/errors.ts";
 import type { AccountSubmission, OAuthSubmission } from "@executor-js/ui/contracts/credentials";
 import { RegistryContext, useAtomSet } from "@effect/atom-react";
 import {
+  browserSite,
   OAuthClientInput,
   OAuthClientNotFound,
   oauthClientEntryReasons,
@@ -24,7 +26,7 @@ import { Cause, Effect, Match, Option, Exit, Schema } from "effect";
 import { Button } from "@executor-js/ui/components/button";
 import { OAuthFields, OAuthSetup } from "@executor-js/ui/dashboard/oauth-fields";
 import { HostedFailure } from "../components/dashboard-bindings.tsx";
-import { AccountForm } from "@executor-js/ui/dashboard/account-form";
+import { AccountForm, BrowserProfileForm } from "@executor-js/ui/dashboard/account-form";
 import { accountToNameAtom, checkCredentialsAtom } from "../../contracts/accounts.ts";
 import {
   oauthSetupAtom,
@@ -85,6 +87,18 @@ export function ConnectionFields({
           </Link>
         </Button>
       </>
+    );
+  const site = browserSite(connection.provider.definition);
+  if (site)
+    return (
+      <BrowserProfileForm<HostedError>
+        site={site}
+        account={connection.reconnectAccount ?? undefined}
+        url={browserPath(organizationSlug, connection.target.app)}
+        submit={submit}
+        Failure={HostedFailure}
+        onPendingChange={onPendingChange}
+      />
     );
   return (
     <HostedAccountForm

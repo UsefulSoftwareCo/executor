@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/webhooks.ts b/packages/sdk/src/implementation/webhooks.ts
+--- a/packages/sdk/src/implementation/webhooks.ts
++++ b/packages/sdk/src/implementation/webhooks.ts
+@@ -550,7 +550,7 @@
+             const manual =
+               remove && (row.status === "disabled" || (yield* decrypt(row)).setup !== undefined);
+             if (
+-              (row.status !== "active" || row.revision.startsWith("renew:")) &&
++              row.status !== "active" &&
+               row.leaseUntil.getTime() > now
+             )
+               return yield* new WebhookConflict();

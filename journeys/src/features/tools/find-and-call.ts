@@ -33,6 +33,23 @@ export const feature: Feature = {
   ],
   behaviors: [
     {
+      id: "managed-browser-session",
+      outcome: "works",
+      observed:
+        "A tool uses a website through a linked browser profile, on a page or by sending the site's own requests without opening one.",
+      proof:
+        "The tool returns that profile's data after a restart, and cannot reach another profile or another app's session.",
+      surfaces: ["local-api", "cloud-api", "self-host-api"],
+    },
+    {
+      id: "browser-watcher",
+      outcome: "works",
+      observed: "An app is called when something changes on a website it watches.",
+      proof:
+        "A change on the page reaches the app once without a schedule, and a missed change is reported as a gap.",
+      surfaces: ["local-api", "cloud-api", "self-host-api"],
+    },
+    {
       id: "local-stdio",
       outcome: "works",
       observed: "A local app can list and call the tools of a command it starts over MCP stdio.",

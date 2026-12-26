@@ -63,6 +63,7 @@ import {
 import { workerdHostModules } from "./workerd-bundle.ts";
 import { withMemoryFlags } from "./workerd-flags.ts";
 import { appWorkerIdleSeconds, appWorkerLimit } from "./app-worker-residency.ts";
+import type { ManagedBrowser } from "./managed-browser.ts";
 
 const frameworkPath = "/framework";
 
@@ -134,6 +135,7 @@ export const workerdApps = (options: {
   readonly executor: Effect.Effect<Executor>;
   readonly allowPrivateAppFetch?: boolean;
   readonly selfOrigin?: { readonly origin: string; readonly address: string };
+  readonly managedBrowser?: ManagedBrowser;
   readonly npmRegistry?: string;
   readonly framework?: {
     readonly version: string;
@@ -270,6 +272,7 @@ export const workerdApps = (options: {
           ),
           publicEgressBinding,
           JsonBinding.local("SELF_ORIGIN", options.selfOrigin?.origin ?? ""),
+          JsonBinding.local("MANAGED_BROWSER", options.managedBrowser ?? null),
           JsonBinding.local("NPM_REGISTRY", options.npmRegistry ?? ""),
           JsonBinding.local("APPS_FRAMEWORK", framework?.version ?? ""),
           ...(options.selfOrigin === undefined ? [] : [selfOriginBinding]),

@@ -2,6 +2,9 @@ import { RequiredAction } from "./authorization.ts";
 import {
   Account,
   AccountCheckRefused,
+  AccountConnectionClosed,
+  AccountConnectionRefused,
+  AccountFieldsInvalid,
   AccountHealth,
   AccountConnectionNotFound,
   AccountConnectionTargetChanged,
@@ -12,13 +15,16 @@ import {
   AccountSelectionInvalid,
   AppId,
   AppNotFound,
+  AuthMethodInvalid,
+  CredentialsError,
   ProviderNotFound,
   StorageError,
 } from "@executor-js/sdk/core";
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
-import { BrowserAccountConnection } from "./accounts.ts";
+import { AuthenticationUnavailable } from "./auth.ts";
+import { BrowserAccountConnection, ExecutorKeyRefused } from "./accounts.ts";
 import {
   OrganizationReference,
   OrganizationForbidden,
@@ -43,6 +49,11 @@ const mismatch = {
     action: () =>
       "Link an account from the provider this requirement names, or connect one for it.",
   },
+  browser: {
+    title: "This requirement doesn't use a browser profile",
+    description: () => "Its accounts need credentials, so a person has to connect them.",
+    action: () => "Connect an account for this requirement instead.",
+  },
 } as const;
 export const RequirementMismatch = UserFacingError.define({
   tag: "RequirementMismatch",
@@ -51,7 +62,7 @@ export const RequirementMismatch = UserFacingError.define({
     app: AppId,
     requirement: Schema.String,
     scope: AccountScope,
-    reason: Schema.Literals(["requirement", "provider"]),
+    reason: Schema.Literals(["requirement", "provider", "browser"]),
   },
   recorded: ({ scope, reason }) =>
     `The account cannot be linked to this ${scope} requirement: ${reason}`,
@@ -195,6 +206,31 @@ const scopeEndpoints = <const S extends AccountScope>(scope: S) => {
 };
 
 const [appList, appGet, appLink, appUnlink, appConnect] = scopeEndpoints("app");
+const appBrowserProfile = HttpApiEndpoint.post(
+  "appBrowserProfile",
+  `${prefix}/app/:requirement/browser-profiles`,
+  {
+    params: requirement,
+    payload: Schema.Struct({ label: Schema.optional(Schema.NonEmptyString) }),
+    success: Account,
+    error: [
+      ...connectErrors,
+      AccountConnectionClosed,
+      AccountConnectionRefused,
+      AccountCheckRefused,
+      AccountFieldsInvalid,
+      AuthMethodInvalid,
+      AuthenticationUnavailable,
+      CredentialsError,
+      ExecutorKeyRefused,
+    ],
+  },
+)
+  .annotate(RequiredAction, "manage")
+  .annotate(
+    OpenApi.Description,
+    "Create an empty browser profile for one of this app's own requirements that uses a website through a managed browser, and link it. Nobody signs in: use it to look at the public site, or before you know whether the task needs a login. The returned account's id is the profileId. Read appAccounts.appGet first and reuse a linked profile. When the task needs a login, call appAccounts.appConnect with this account and give the user its url. Requirements whose accounts need credentials are refused. Needs edit access to the app.",
+  );
 const [userList, userGet, userLink, userUnlink, userConnect] = scopeEndpoints("user");
 export const HostedAppAccounts = HttpApiGroup.make("appAccounts")
   .add(appList)
@@ -202,6 +238,7 @@ export const HostedAppAccounts = HttpApiGroup.make("appAccounts")
   .add(appLink)
   .add(appUnlink)
   .add(appConnect)
+  .add(appBrowserProfile)
   .add(userList)
   .add(userGet)
   .add(userLink)

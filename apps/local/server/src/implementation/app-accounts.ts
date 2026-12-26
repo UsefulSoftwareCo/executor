@@ -74,7 +74,7 @@ const linkRows = (
     order by l.created_at, l.account`,
   ).pipe(Effect.flatMap(decode(LinkRow)));
 
-const linkedAccountsOf = (
+export const linkedAccountsOf = (
   sql: SqlClient.SqlClient,
   executor: Executor,
   app: App,

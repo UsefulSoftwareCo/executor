@@ -13,7 +13,9 @@ import { binaryFacts, bundledGit, bunRuntime } from "./natives.ts";
 import { stageRuntime, stampTemplatesManifest } from "./runtime.ts";
 
 const recipeFile = "ci/src/implementation/recipes/cli.ts";
+const browserCheck = "scripts/releases/check-browser.mjs";
 const shared = [
+  browserCheck,
   recipeFile,
   "ci/src/implementation/targets.ts",
   "ci/src/implementation/binaries.ts",
@@ -111,6 +113,11 @@ const stageRecipe = (target: Target): Recipe => ({
         return yield* context.fail(
           `The ${target.name} stage holds other platforms' binaries: ${scan.foreign.slice(0, 20).join(", ")}`,
         );
+      if (runsHere(target))
+        yield* context.run("node", [
+          path.join(context.root, browserCheck),
+          path.join(context.files, "stage"),
+        ]);
       return { "native binaries": String(scan.natives), formats: JSON.stringify(scan.byFormat) };
     }).pipe(failure(context)),
 });
@@ -377,6 +384,8 @@ const archiveRecipe = (target: Target): Recipe => ({
       const required = [
         target.executable,
         "runtime/release.json",
+        "runtime/node_modules/playwright/package.json",
+        "runtime/node_modules/playwright-core/package.json",
         "runtime/git",
         `packages/telemetry/dist/collector/executor-collector${target.platform === "win32" ? ".exe" : ""}`,
         "packages/telemetry/dist/viewer/index.html",
@@ -392,6 +401,7 @@ const archiveRecipe = (target: Target): Recipe => ({
         formats: JSON.stringify(scan.byFormat),
       };
       if (!runsHere(target)) return { ...facts, run: "not run: another platform" };
+      yield* context.run("node", [path.join(context.root, browserCheck), install]);
       const reported = yield* runInstalled(context, install, target, ["--version"]);
       if (reported !== `executor v${version}`)
         return yield* context.fail(`The unpacked executable reported ${JSON.stringify(reported)}`);

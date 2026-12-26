@@ -12,12 +12,11 @@ the framework. An app's installed name is separate from its source definition.
 
 ## Choose how to work
 
-With a shell, prefer the **local CLI path** in [deploy.md](deploy.md): keep the
-source in a directory, edit it with your file tools, and deploy with
-`executor apps` (npm `executor@beta`). The pinned `apps` package from npm
-supplies types and `framework-reference.json`, so writing code needs no MCP.
-Use MCP only to connect accounts and call the deployed app. Without a shell,
-build through `execute`; source then travels as data inside tool calls.
+With a shell, prefer the **local CLI path** in [deploy.md](deploy.md): keep the source in a
+directory, edit it with your file tools, and deploy with `executor apps` (npm `executor@beta`).
+The pinned `apps` package from npm supplies types and `framework-reference.json`, so writing code
+needs no MCP. Use MCP only to connect accounts and call the deployed app. Without a shell, build
+through `execute`; source then travels as data inside tool calls.
 
 ## Read only the topics needed
 
@@ -30,6 +29,7 @@ build through `execute`; source then travels as data inside tool calls.
 | Store, query or modify app data                              | [storage.md](storage.md)                               |
 | Connect provider accounts and check they work                | [accounts.md](accounts.md)                             |
 | Add a service: MCP, OpenAPI, GraphQL or another API          | [integrations.md](integrations.md)                     |
+| Build an app from a website that has no usable API           | [browser.md](browser.md)                               |
 | Handle webhooks                                              | [webhooks.md](webhooks.md)                             |
 | Emit events that MCP clients such as ChatGPT subscribe to    | [events.md](events.md)                                 |
 | Run workflows or scheduled mutations                         | [workflows.md](workflows.md)                           |

@@ -5,6 +5,7 @@ import {
   AccountRequired,
   AccountSelectionInvalid,
   accountProblems,
+  providerDisplayName,
   invocationEntries,
   type AppAccounts,
   OAuthReconnectRequired,
@@ -290,7 +291,9 @@ export const appUi = (
           if (requirement === undefined) return yield* failed();
           return {
             app: app.name,
-            problems: [{ provider: requirement.definition.name, reason: "missing" as const }],
+            problems: [
+              { provider: providerDisplayName(requirement.definition), reason: "missing" as const },
+            ],
             fix: fix.href,
           };
         }

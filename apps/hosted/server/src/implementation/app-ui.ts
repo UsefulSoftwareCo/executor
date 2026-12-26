@@ -3,9 +3,12 @@ import { NewFormatReturnPath } from "@executor-js/apps-host/contracts/return-pat
 import { CurrentUsage, recordUsage } from "../contracts/product-analytics.ts";
 import { fullAuthority } from "@executor-js/authorization";
 import { GroupDatabase } from "../contracts/groups.ts";
-import { requireAppAccess, requireAppUse } from "./resource-policy.ts";
+import { policyDatabase, requireAppAccess, requireAppUse } from "./resource-policy.ts";
 import { recordAuthFailure, recordCaller, recordCredential, refuse } from "./auth-telemetry.ts";
 import {
+  viewerRequest,
+  viewerProfile,
+  type ManagedBrowser,
   AccountRequired,
   AccountNotFound,
   AccountSelectionInvalid,
@@ -15,6 +18,7 @@ import {
   AppAccounts,
   AppNotFound,
   accountProblems,
+  providerDisplayName,
   VersionId,
   VersionNotFound,
   invocationEntries,
@@ -74,6 +78,7 @@ import {
   type AppUiTarget,
 } from "../contracts/app-ui.ts";
 import {
+  CurrentPrincipal,
   BearerAuthentication,
   SessionAuthentication,
   CurrentUserId,
@@ -88,8 +93,8 @@ import {
   type OrganizationId,
   type OrganizationSlug,
 } from "../contracts/organization.ts";
-import { callerAccounts, stillLinked } from "./app-accounts.ts";
 import { hasSwitchedAccounts } from "./device-account-cookie.ts";
+import { appAccountReads, callerAccounts, stillLinked } from "./app-accounts.ts";
 import type { appAddresses } from "./app-addresses.ts";
 
 class CurrentAppUi extends Context.Service<
@@ -153,6 +158,7 @@ export const hostedAppUi = <R = never>(
   ) => Effect.Effect<"ready" | "pending" | "failed", UiFailed | AppUiAddressInvalid, R> = () =>
     Effect.succeed("ready"),
   appsHost?: HostedAppsHostUi,
+  viewerSettings?: () => ManagedBrowser | undefined,
 ) => {
   const requestOrigin = Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
@@ -453,6 +459,50 @@ export const hostedAppUi = <R = never>(
           return yield* (appsHost === undefined ? todays : appsHost.icon(todays))(app);
         }),
       )
+      .handleRaw("browser", ({ params }) =>
+        Effect.gen(function* () {
+          const principal = yield* CurrentPrincipal;
+          const access = yield* CurrentOrganization;
+          const request = yield* HttpServerRequest.HttpServerRequest;
+          const browser = viewerSettings?.();
+          if (
+            principal.impersonatedBy ||
+            request.headers.authorization ||
+            request.headers.origin !== addresses.dashboardOrigin ||
+            request.headers["x-executor-viewer"] !== "1" ||
+            principal.userId !== (yield* CurrentUserId)
+          )
+            return yield* new OrganizationForbidden();
+          yield* requireAppAccess(params.app, "use");
+          if (!browser)
+            return HttpServerResponse.empty({ status: 404, headers: appPrivateHeaders });
+          const executor = yield* Effect.flatten(HostedExecutor);
+          const app = yield* executor.apps.get({ owner: access.owner, app: params.app });
+          if (!isDeployed(app) || isNewFormat(app))
+            return yield* new AppNotDeployed({ app: app.id });
+          const profile = request.headers["x-executor-profile"];
+          const links = profile
+            ? (yield* appAccountReads(yield* policyDatabase, {
+                subject: principal.userId,
+                app: app.id,
+              })).app
+            : [];
+          const selected = viewerProfile(app.requirements.accounts, profile, links);
+          if (!selected) return yield* new OrganizationForbidden();
+          return yield* viewerRequest(
+            browser,
+            {
+              app: app.id,
+              organization: access.organization,
+              user: principal.userId,
+              ...selected,
+            },
+            params.action,
+            principal.sessionId,
+            request,
+          );
+        }),
+      )
       .handle("signIn", ({ payload }) =>
         Effect.gen(function* () {
           const request = yield* HttpServerRequest.HttpServerRequest;
@@ -719,7 +769,12 @@ export const hostedAppUi = <R = never>(
             accounts: undefined,
             notice: {
               app: current.app.name,
-              problems: [{ provider: requirement.definition.name, reason: "missing" as const }],
+              problems: [
+                {
+                  provider: providerDisplayName(requirement.definition),
+                  reason: "missing" as const,
+                },
+              ],
               fix: fix.href,
             },
           };

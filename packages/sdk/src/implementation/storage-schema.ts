@@ -731,3 +731,12 @@ export const ownedReadIndexes = [
 export const ownedReadIndexStatements = ownedReadIndexes.map(
   ({ name, table, definition }) => `CREATE INDEX IF NOT EXISTS ${name} ON ${table} ${definition}`,
 );
+
+export const version4022Tables = {
+  ...version4019Tables,
+  browserErasures: table("executor_browser_erasures", {
+    id: idColumn("id", Schema.String, { type: "varchar(255)" }),
+    owner: column("owner", OwnerId, { type: "varchar(255)" }),
+    retryAt: column("retry_at", Schema.Date),
+  }),
+};

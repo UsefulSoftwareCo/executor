@@ -11,6 +11,8 @@ import { HttpApiBuilder } from "effect/http-api";
 import {
   type Executor,
   CredentialsError,
+  browserSite,
+  newBrowserProfile,
   type AccountId,
   type AccountScope,
   type AppId,
@@ -22,6 +24,7 @@ import {
   type ConnectionGrant,
 } from "../contracts/account-connections.ts";
 import { AuthForbidden, PairingUnauthorized } from "../contracts/auth.ts";
+import { RequirementMismatch } from "../contracts/requirement-mismatch.ts";
 import { OAuthCallbackPath } from "../contracts/dashboard.ts";
 import type { ServerConfig } from "../contracts/config.ts";
 import { localBearer, localRequest, requestOrigin } from "./auth.ts";
@@ -80,7 +83,7 @@ export const accountConnectHandlers = (
           if (!valid) return yield* new ConnectionLinkRejected();
           return request;
         });
-      const issue = (payload: Omit<typeof CreateAccountConnection.Type, "owner">) =>
+      const requested = (payload: Omit<typeof CreateAccountConnection.Type, "owner">) =>
         Effect.gen(function* () {
           const request = yield* localRequest(config.port, config.browserOrigin);
           if (request.headers.origin !== undefined) return yield* new AuthForbidden();
@@ -88,7 +91,11 @@ export const accountConnectHandlers = (
             return yield* new PairingUnauthorized();
           if (payload.account === managed.account || payload.target.app === managed.app)
             return yield* new ConnectionLinkRejected();
-          const connection = yield* connectForApp(executor, managed.app, payload);
+          return { request, connection: yield* connectForApp(executor, managed.app, payload) };
+        });
+      const issue = (payload: Omit<typeof CreateAccountConnection.Type, "owner">) =>
+        Effect.gen(function* () {
+          const { request, connection } = yield* requested(payload);
           const url = yield* connectionUrl(
             crypto,
             key,
@@ -127,6 +134,20 @@ export const accountConnectHandlers = (
           .handle("issue", ({ payload }) => issue(payload))
           .handle("appConnect", scopeConnect("app"))
           .handle("userConnect", scopeConnect("user"))
+          .handle("appBrowserProfile", ({ params, payload }) =>
+            Effect.gen(function* () {
+              const target = { ...params, scope: "app" as const };
+              const { definition } = yield* requireScopedRequirement(executor, target);
+              if (!browserSite(definition))
+                return yield* new RequirementMismatch({ ...target, reason: "browser" });
+              const { connection } = yield* requested({ target });
+              return yield* executor.accountConnections.submit({
+                connection: connection.id,
+                ...payload,
+                ...newBrowserProfile(),
+              });
+            }),
+          )
           .handle("read", ({ payload }) =>
             authorize(payload).pipe(Effect.andThen(executor.accountConnections.get(payload))),
           )

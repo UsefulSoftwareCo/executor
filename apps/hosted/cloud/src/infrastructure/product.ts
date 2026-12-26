@@ -25,6 +25,8 @@ import { AppDomainDatabase } from "../implementation/app-domain-records.ts";
 import { RemovedOrganizations } from "../implementation/organization-removal.ts";
 import { UiFailed } from "apps/ui/contracts";
 import type { ArtifactsTokens } from "@executor-js/app-source/cloudflare";
+import { refusedBrowserHost } from "@executor-js/sdk/browser-hosts";
+import { BrowserHostCheck } from "./managed-browser.ts";
 import { cloudMarkdownReader } from "./markdown-reader.ts";
 import { cloudProductServices } from "./product-services.ts";
 import { cloudAppSources } from "./source.ts";
@@ -47,7 +49,7 @@ export const cloudProduct = Effect.fn(function* (
           storage: makeAtprotoRegistryStorage(packageRegistry, git),
         })),
       ),
-  );
+  ).pipe(Effect.provideService(BrowserHostCheck, refusedBrowserHost));
   const hosts = yield* cloudHosts.pipe(Effect.orDie);
   const apiOrigin = hosts.resourceOrigins.api[0];
   const access = yield* makeExecutionMemo(

@@ -14,6 +14,7 @@ MCP server, use [`mcpHealth`](#check-an-mcp-account). Look up exact helper optio
 | Remote MCP server           | `mcpRouter` from `apps/mcp`                               |
 | OpenAPI or Swagger document | `liveOpenapiRouter` from `apps/openapi`                   |
 | GraphQL endpoint            | `graphqlRouter` from `apps/graphql`                       |
+| Website with no usable API  | `managedBrowserSession` ([browser.md](browser.md))        |
 | Anything else               | Queries and mutations with `fetch` ([tools.md](tools.md)) |
 
 Reach MCP servers over HTTP with `mcpRouter`. Apps cannot start local processes,

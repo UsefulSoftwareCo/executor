@@ -21,6 +21,7 @@ import {
 } from "apps/contracts";
 import { isLoopbackHostname, isPrivateHostname } from "@executor-js/utils/url-policy";
 import { parseUrl } from "@executor-js/utils/url";
+import { browserSite } from "../contracts/provider.ts";
 import type { HostApiCheck } from "../contracts/host-api.ts";
 import { containsValue } from "./redirect-secrets.ts";
 import { executorUserAgent } from "./user-agent.ts";
@@ -33,6 +34,12 @@ import {
   networkUnreachableResponse,
   networkUnreachableStatus,
 } from "./app-network.ts";
+import {
+  browserService,
+  forManagedBrowser,
+  managedBrowserSecretHeader,
+  type ManagedBrowser,
+} from "./managed-browser.ts";
 
 const handleLifetime = 60 * 60 * 1000;
 export const credentialBodyLimit = 1024 * 1024;
@@ -51,6 +58,8 @@ const Sealed = Schema.Struct({
   field: Schema.optionalKey(Schema.String),
   exposed: Schema.optionalKey(Schema.Array(Schema.String)),
   managed: Schema.optionalKey(Schema.Literal(true)),
+  browserOwner: Schema.optionalKey(Schema.String),
+  site: Schema.optionalKey(Schema.String),
 });
 type Sealed = typeof Sealed.Type;
 
@@ -146,10 +155,16 @@ const sealValue = (
 };
 
 const sealAccount = (
-  { managed, ...account }: HostAccount,
-  context: { readonly app: string; readonly key: CryptoKey; readonly expires: number },
+  { managed, browserOwner, ...account }: HostAccount,
+  context: {
+    readonly app: string;
+    readonly key: CryptoKey;
+    readonly expires: number;
+    readonly shared?: boolean;
+  },
 ): Effect.Effect<ResolvedAccount> =>
   Effect.gen(function* () {
+    const site = browserSite(account.provider);
     const hosts = account.provider.hosts;
     if (hosts === undefined && managed === undefined) return account;
     const method = Object.hasOwn(account.provider.auth, account.method)
@@ -164,6 +179,7 @@ const sealAccount = (
         app: context.app,
         account: account.id,
         provider: account.provider.name,
+        ...(context.shared && site && browserOwner ? { site, browserOwner } : {}),
         hosts: hosts ?? [],
         expires: context.expires,
         value,
@@ -242,16 +258,21 @@ export const sealAccounts = (
       key: yield* context.key,
       expires: (yield* Clock.currentTimeMillis) + handleLifetime,
     };
-    const sealSlot = (selected: Selected): Effect.Effect<ResolvedAccountSlots[string]> =>
+    const sealSlot = (
+      selected: Selected,
+      shared: boolean,
+    ): Effect.Effect<ResolvedAccountSlots[string]> =>
       isMany(selected)
-        ? Effect.forEach(selected, (account) => sealAccount(account, bound))
+        ? Effect.forEach(selected, (account) => sealAccount(account, { ...bound, shared }))
         : sealAccount(selected, bound);
-    const sealScope = (slots: HostAccountSlots) =>
+    const sealScope = (slots: HostAccountSlots, shared: boolean) =>
       Effect.forEach(Object.entries(slots), ([slot, selected]) =>
-        sealSlot(selected).pipe(Effect.map((sealed) => [slot, sealed] as const)),
+        sealSlot(selected, shared).pipe(Effect.map((sealed) => [slot, sealed] as const)),
       ).pipe(Effect.map(Object.fromEntries<ResolvedAccountSlots[string]>));
-    const app = yield* sealScope(accounts.app);
-    return accounts.user === undefined ? { app } : { app, user: yield* sealScope(accounts.user) };
+    const app = yield* sealScope(accounts.app, true);
+    return accounts.user === undefined
+      ? { app }
+      : { app, user: yield* sealScope(accounts.user, false) };
   });
 
 export const credentialHostMatches = (pattern: string, url: URL) => {
@@ -599,6 +620,7 @@ export interface CredentialOutbound {
   readonly egress: AppEgress;
   readonly send: (request: Request) => Promise<Response>;
   readonly hostApi?: HostApiCheck;
+  readonly browser?: ManagedBrowser;
 }
 
 export const credentialFetch = (request: Request, outbound: CredentialOutbound) =>
@@ -666,6 +688,12 @@ const scrubbed = (error: unknown, values: ReadonlyMap<string, string>) => {
 const forward = async (request: Request, outbound: CredentialOutbound): Promise<Response> => {
   const url = new URL(request.url);
   const send = (sent: Request) => outbound.send(sent).catch(sendFailed(request.signal));
+  const browser = forManagedBrowser(url) ? outbound.browser : undefined;
+  const unrelayed = () =>
+    networkRefusalResponse(
+      new NetworkRefused({ host: url.host, refusal: { reason: "private_address" } }),
+    );
+  if (forManagedBrowser(url) && browser === undefined) return unrelayed();
   const blocked = egressRefusal(url, outbound.egress);
   if (blocked !== undefined) return networkRefusalResponse(blocked);
   const requestHeaders = new Headers(request.headers);
@@ -679,6 +707,7 @@ const forward = async (request: Request, outbound: CredentialOutbound): Promise<
     ...[...requestHeaders].flatMap(([, value]) => handlesWithin(value)),
     ...(body?.complete === true ? handlesIn(body.text) : []),
   ]);
+  if (browser !== undefined && found.size === 0) return unrelayed();
   if (found.size === 0)
     return send(
       new Request(
@@ -734,6 +763,24 @@ const forward = async (request: Request, outbound: CredentialOutbound): Promise<
     values.set(handle, value);
     opened.set(handle, sealed.value);
   }
+  if (browser !== undefined) {
+    const notPlaced = [...opened.values()].find(
+      (sealed) => sealed.request === undefined || sealed.managed !== undefined,
+    );
+    if (notPlaced !== undefined)
+      return networkRefusalResponse(
+        new NetworkRefused({
+          host: url.host,
+          refusal: {
+            reason: "credential_placement",
+            provider: notPlaced.provider,
+            location: "request to the managed browser",
+          },
+        }),
+      );
+    const grant = handlesWithin(requestHeaders.get("authorization") ?? "");
+    if (!grant.some((handle) => opened.has(handle))) return unrelayed();
+  }
 
   try {
     const searched = body?.complete === true ? body.text : undefined;
@@ -764,22 +811,40 @@ const forward = async (request: Request, outbound: CredentialOutbound): Promise<
         ? replaceAll(body.text, encoded(anywhere, encodings[kind ?? "text"]))
         : undefined;
     if (text !== undefined) headers.delete("content-length");
-    const response = await send(
-      new Request(replaceAll(placed.success.href, encoded(anywhere, encodings.url)), {
+    const substituted = new Request(
+      replaceAll(placed.success.href, encoded(anywhere, encodings.url)),
+      {
         method: request.method,
         headers,
         body: text ?? (body?.complete === false ? body.stream : request.body),
         redirect: "manual",
         signal: request.signal,
         ...(text === undefined && request.body !== null ? { duplex: "half" } : {}),
-      }),
+      },
     );
+    const relay = async (settings: NonNullable<typeof browser>) => {
+      const handle = handlesWithin(requestHeaders.get("authorization") ?? "")[0];
+      const account = handle === undefined ? undefined : opened.get(handle);
+      return (await browserService()).relayManagedBrowser(substituted, {
+        ...(account?.site && account.browserOwner && account.field === "token"
+          ? { profile: account.account, site: account.site, owner: account.browserOwner }
+          : {}),
+        app: outbound.app,
+        browser: settings,
+        send,
+      });
+    };
+    const response = browser === undefined ? await send(substituted) : await relay(browser);
     const refusal = redirectRefusal(response, url, opened);
     if (refusal !== undefined) {
       await response.body?.cancel();
       return networkRefusalResponse(refusal);
     }
-    return redactResponse(response, values);
+    if (browser === undefined) return redactResponse(response, values);
+    return redactResponse(
+      response,
+      new Map([...values, [managedBrowserSecretHeader, browser.secret]]),
+    );
   } catch (error) {
     throw scrubbed(error, values);
   }

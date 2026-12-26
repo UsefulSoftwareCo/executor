@@ -1,3 +1,6 @@
+import { browserPath } from "../../contracts/navigation.ts";
+import { browserSite } from "@executor-js/sdk";
+import { BrowserProfileForm } from "@executor-js/ui/dashboard/account-form";
 import { isDeployed, activeId } from "@executor-js/sdk";
 import { use, useContext, useState } from "react";
 import { RegistryContext, useAtomSet, useAtomMount } from "@effect/atom-react";
@@ -58,7 +61,7 @@ export function AppAccounts({
   readonly accounts: readonly AccountSummary[];
   readonly redirectUri: string;
 }) {
-  const { organization } = useOrganizationRoute();
+  const { organization, slug } = useOrganizationRoute();
   const { data } = useQuery(appAccessAtom({ organization, app: app.id }));
   const canUse = Option.isSome(data) && data.value.canUse;
   const deployed = isDeployed(app);
@@ -107,6 +110,8 @@ export function AppAccounts({
     connecting,
     onUnlinked: (account) => void unused.check(account),
   });
+  const browserUrl = (scope: AccountScope) =>
+    scope === "app" && canUse && deployed ? browserPath(slug, app.id) : undefined;
   const scopeAccounts = (
     scope: AccountScope,
     links: readonly RequirementLink<AccountSummary>[],
@@ -116,6 +121,7 @@ export function AppAccounts({
     editable
       ? {
           links,
+          browserUrl: browserUrl(scope),
           edit: editing(scope),
           revalidate,
           accountMenu: (account, slot, requirement, linked) =>
@@ -135,7 +141,7 @@ export function AppAccounts({
                     Edit details
                   </DropdownMenuItem>
                 )}
-                {usable(account) && (
+                {usable(account) && !browserSite(requirement.definition) && (
                   <DropdownMenuItem
                     disabled={connecting}
                     onSelect={() => reconnect(scope, slot, account)}
@@ -159,7 +165,7 @@ export function AppAccounts({
               </Button>
             ),
         }
-      : { links, readOnly };
+      : { links, readOnly, browserUrl: browserUrl(scope) };
   const notDeployed = "Deploy this app to link accounts.";
   return (
     <>
@@ -317,6 +323,18 @@ function AppConnectionFields({
   useAtomMount(atoms.request);
   const submit = useSettled(useAtomSet(atoms.submit, { mode: "promiseExit" }));
   const start = useSettled(useAtomSet(atoms.startOAuth, { mode: "promiseExit" }));
+  if (scope === "app" && browserSite(form.provider.definition))
+    return (
+      <BrowserProfileForm
+        site={browserSite(form.provider.definition)}
+        account={account}
+        url={browserPath(organizationSlug, app)}
+        submit={submit}
+        Failure={HostedFailure}
+        onSaved={onSaved}
+        onPendingChange={onPendingChange}
+      />
+    );
   return (
     <HostedAccountForm<HostedOAuthSignIn & { readonly connection: AccountConnectionId }>
       provider={form.provider}

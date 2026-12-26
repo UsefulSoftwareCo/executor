@@ -20,6 +20,11 @@ const mismatch = {
     action: () =>
       "Link an account from the provider this requirement names, or connect one for it.",
   },
+  browser: {
+    title: "This requirement doesn't use a browser profile",
+    description: () => "Its accounts need credentials, so a person has to connect them.",
+    action: () => "Connect an account for this requirement instead.",
+  },
 } as const;
 export const RequirementMismatch = UserFacingError.define({
   tag: "RequirementMismatch",
@@ -28,7 +33,7 @@ export const RequirementMismatch = UserFacingError.define({
     app: AppId,
     requirement: Schema.String,
     scope: AccountScope,
-    reason: Schema.Literals(["requirement", "provider"]),
+    reason: Schema.Literals(["requirement", "provider", "browser"]),
   },
   recorded: ({ scope, reason }) =>
     `The account cannot be linked to this ${scope} requirement: ${reason}`,

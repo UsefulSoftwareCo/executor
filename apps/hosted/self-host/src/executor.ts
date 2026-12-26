@@ -4,7 +4,12 @@ import type { HostEgress } from "@executor-js/utils/url-policy";
 import { McpBackendExtension } from "@executor-js/hosted-server";
 import { Config, Effect, Layer, Option, Path } from "effect";
 import { SqlClient } from "effect/sql";
-import { allowPrivateAppFetch, dataDirectory, npmRegistry } from "./contracts/config.ts";
+import {
+  allowPrivateAppFetch,
+  dataDirectory,
+  npmRegistry,
+  selfHostBrowser,
+} from "./contracts/config.ts";
 import { selfHostExecutorServices } from "./implementation/executor-services.ts";
 import { selfHostMcpExtension } from "./implementation/apps-host.ts";
 import { selfHostAppsHostOnBun } from "./implementation/apps-host-bun.ts";
@@ -20,7 +25,9 @@ const acquire =
       const port = yield* Config.Number("PORT").pipe(Config.withDefault(4400));
       const listener = hostname === "0.0.0.0" || hostname === "::" ? "127.0.0.1" : hostname;
       const blobs = filesystemBlobStore({ directory: path.resolve(directory, "builds") });
+      const browser = yield* selfHostBrowser;
       const host = yield* workerdApps({
+        ...(browser ? { managedBrowser: browser } : {}),
         directory: path.resolve(directory, "workerd"),
         blobs,
         executor,

@@ -48,6 +48,7 @@ import { Route as OrgOrganizationSlugSetupAssistantRouteImport } from './routes/
 import { Route as OrgOrganizationSlugAppsAppIdSetupRouteImport } from './routes/org.$organizationSlug.apps.$appId_.setup'
 import { Route as OrgOrganizationSlugAppsAddIndexRouteImport } from './routes/org.$organizationSlug.apps.add.index'
 import { Route as OrgOrganizationSlugWebhooksAppIdSubscriptionIdRouteImport } from './routes/org.$organizationSlug.webhooks.$appId.$subscriptionId'
+import { Route as OrgOrganizationSlugAppsAppIdBrowserRouteImport } from './routes/org.$organizationSlug_.apps.$appId.browser'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -266,6 +267,12 @@ const OrgOrganizationSlugWebhooksAppIdSubscriptionIdRoute =
     path: '/webhooks/$appId/$subscriptionId',
     getParentRoute: () => OrgOrganizationSlugRoute,
   } as any)
+const OrgOrganizationSlugAppsAppIdBrowserRoute =
+  OrgOrganizationSlugAppsAppIdBrowserRouteImport.update({
+    id: '/org/$organizationSlug_/apps/$appId/browser',
+    path: '/org/$organizationSlug/apps/$appId/browser',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -306,6 +313,7 @@ export interface FileRoutesByFullPath {
   '/org/$organizationSlug/setup/': typeof OrgOrganizationSlugSetupIndexRoute
   '/org/$organizationSlug/apps/$appId/setup': typeof OrgOrganizationSlugAppsAppIdSetupRoute
   '/org/$organizationSlug/webhooks/$appId/$subscriptionId': typeof OrgOrganizationSlugWebhooksAppIdSubscriptionIdRoute
+  '/org/$organizationSlug/apps/$appId/browser': typeof OrgOrganizationSlugAppsAppIdBrowserRoute
   '/org/$organizationSlug/apps/add/': typeof OrgOrganizationSlugAppsAddIndexRoute
 }
 export interface FileRoutesByTo {
@@ -344,6 +352,7 @@ export interface FileRoutesByTo {
   '/org/$organizationSlug/setup': typeof OrgOrganizationSlugSetupIndexRoute
   '/org/$organizationSlug/apps/$appId/setup': typeof OrgOrganizationSlugAppsAppIdSetupRoute
   '/org/$organizationSlug/webhooks/$appId/$subscriptionId': typeof OrgOrganizationSlugWebhooksAppIdSubscriptionIdRoute
+  '/org/$organizationSlug/apps/$appId/browser': typeof OrgOrganizationSlugAppsAppIdBrowserRoute
   '/org/$organizationSlug/apps/add': typeof OrgOrganizationSlugAppsAddIndexRoute
 }
 export interface FileRoutesById {
@@ -386,6 +395,7 @@ export interface FileRoutesById {
   '/org/$organizationSlug_/setup/': typeof OrgOrganizationSlugSetupIndexRoute
   '/org/$organizationSlug/apps/$appId_/setup': typeof OrgOrganizationSlugAppsAppIdSetupRoute
   '/org/$organizationSlug/webhooks/$appId/$subscriptionId': typeof OrgOrganizationSlugWebhooksAppIdSubscriptionIdRoute
+  '/org/$organizationSlug_/apps/$appId/browser': typeof OrgOrganizationSlugAppsAppIdBrowserRoute
   '/org/$organizationSlug/apps/add/': typeof OrgOrganizationSlugAppsAddIndexRoute
 }
 export interface FileRouteTypes {
@@ -429,6 +439,7 @@ export interface FileRouteTypes {
     | '/org/$organizationSlug/setup/'
     | '/org/$organizationSlug/apps/$appId/setup'
     | '/org/$organizationSlug/webhooks/$appId/$subscriptionId'
+    | '/org/$organizationSlug/apps/$appId/browser'
     | '/org/$organizationSlug/apps/add/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -467,6 +478,7 @@ export interface FileRouteTypes {
     | '/org/$organizationSlug/setup'
     | '/org/$organizationSlug/apps/$appId/setup'
     | '/org/$organizationSlug/webhooks/$appId/$subscriptionId'
+    | '/org/$organizationSlug/apps/$appId/browser'
     | '/org/$organizationSlug/apps/add'
   id:
     | '__root__'
@@ -508,6 +520,7 @@ export interface FileRouteTypes {
     | '/org/$organizationSlug_/setup/'
     | '/org/$organizationSlug/apps/$appId_/setup'
     | '/org/$organizationSlug/webhooks/$appId/$subscriptionId'
+    | '/org/$organizationSlug_/apps/$appId/browser'
     | '/org/$organizationSlug/apps/add/'
   fileRoutesById: FileRoutesById
 }
@@ -526,6 +539,7 @@ export interface RootRouteChildren {
   OrgOrganizationSlugRoute: typeof OrgOrganizationSlugRouteWithChildren
   McpApproveRequestIdRoute: typeof McpApproveRequestIdRoute
   OrgOrganizationSlugSetupRoute: typeof OrgOrganizationSlugSetupRouteWithChildren
+  OrgOrganizationSlugAppsAppIdBrowserRoute: typeof OrgOrganizationSlugAppsAppIdBrowserRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -803,6 +817,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrgOrganizationSlugWebhooksAppIdSubscriptionIdRouteImport
       parentRoute: typeof OrgOrganizationSlugRoute
     }
+    '/org/$organizationSlug_/apps/$appId/browser': {
+      id: '/org/$organizationSlug_/apps/$appId/browser'
+      path: '/org/$organizationSlug/apps/$appId/browser'
+      fullPath: '/org/$organizationSlug/apps/$appId/browser'
+      preLoaderRoute: typeof OrgOrganizationSlugAppsAppIdBrowserRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -909,6 +930,8 @@ const rootRouteChildren: RootRouteChildren = {
   OrgOrganizationSlugRoute: OrgOrganizationSlugRouteWithChildren,
   McpApproveRequestIdRoute: McpApproveRequestIdRoute,
   OrgOrganizationSlugSetupRoute: OrgOrganizationSlugSetupRouteWithChildren,
+  OrgOrganizationSlugAppsAppIdBrowserRoute:
+    OrgOrganizationSlugAppsAppIdBrowserRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

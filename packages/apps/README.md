@@ -27,10 +27,12 @@ export default defineApp({}, async ({ signal }) => ({
 
 | Import         | Helper                   | App dependency              |
 | -------------- | ------------------------ | --------------------------- |
+| `apps/browser` | `managedBrowserSession`  | None                        |
 | `apps/mcp`     | `mcpRouter`, `mcpHealth` | `@modelcontextprotocol/sdk` |
 | `apps/graphql` | `graphqlRouter`          | `graphql`                   |
 | `apps/openapi` | `liveOpenapiRouter`      | None                        |
 
+`apps/browser` needs a host with a [managed browser](../browser/README.md).
 MCP and GraphQL are optional peers. Subpath imports isolate their module graphs;
 optional peers keep unused libraries out of the dependency installation. Apps
 reach MCP servers over HTTP; they cannot start local processes.

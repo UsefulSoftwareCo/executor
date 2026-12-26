@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Ignoring the query accepts a request for something other than the managed endpoint."
+}

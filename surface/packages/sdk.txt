@@ -1111,6 +1111,14 @@
 @executor-js/sdk  BrokeredRenewal  type{1}|2: {1}
 @executor-js/sdk  BrokeredRenewal  type{1}|2{1}.outcome: "deferred"
 @executor-js/sdk  BrokeredRenewal  type{1}|2{1}.retryAfterMs: number
+@executor-js/sdk  BrowserPolicy  declared in packages/apps/src/contracts/browser.ts, not exported
+@executor-js/sdk  BrowserPolicy  type: (typeof BrowserPolicy)["Type"]
+@executor-js/sdk  BrowserPolicy  value: Struct<{1}>
+@executor-js/sdk  BrowserPolicy  value{1}.hosts: optionalKey<$Array<String>>
+@executor-js/sdk  BrowserPolicy  value{1}.url: String
+@executor-js/sdk  BrowserPolicy  value{1}.watchers: Boolean
+@executor-js/sdk  BrowserViewerAction  const
+@executor-js/sdk  BrowserViewerAction  value: Literals<readonly ["open", "input", "stream", "signal", "close"]>
 @executor-js/sdk  BuildId  const, type
 @executor-js/sdk  BuildId  type: (typeof BuildId)["Type"]
 @executor-js/sdk  BuildId  value: brand<String, "bld">
@@ -1588,6 +1596,7 @@
 @executor-js/sdk  DeclaredProvider  type: (typeof DeclaredProvider)["Type"]
 @executor-js/sdk  DeclaredProvider  value: Struct<{1}>
 @executor-js/sdk  DeclaredProvider  value{1}.auth: $Record<NonEmptyString, typeof ProviderAuthMethod>
+@executor-js/sdk  DeclaredProvider  value{1}.browser: optionalKey<typeof BrowserPolicy>
 @executor-js/sdk  DeclaredProvider  value{1}.hosts: optionalKey<$Array<Union<readonly [String, String]>>>
 @executor-js/sdk  DeclaredProvider  value{1}.name: NonEmptyString
 @executor-js/sdk  DeclaredRequirements  declared in packages/apps/src/contracts/protocols/current.ts, not exported
@@ -3745,15 +3754,11 @@
 @executor-js/sdk  ExecutorDatabase.checkMigration: Effect<undefined, StorageMigrationFailed, never>
 @executor-js/sdk  ExecutorDatabase.migrate: Effect<void, StorageMigrationFailed, never>
 @executor-js/sdk  ExecutorDatabase.migrateTables: Effect<void, StorageMigrationFailed, never>
-@executor-js/sdk  ExecutorDatabase.orm: (_version: "4.0.21") => Orm<Schema<"4.0.21", CreateSchemaTables<CreateSchemaTables<typeof version4019Tables, {1}>, RelationsMap<CreateSchemaTables<typeof version4019Tables, {2}>>>>, never>
-@executor-js/sdk  ExecutorDatabase.orm{1}.accounts: (__0: RelationBuilder<typeof version4019Tables, "accounts">) => {1}
-@executor-js/sdk  ExecutorDatabase.orm{1}.accounts{1}.providerDefinition: ExplicitRelationInit<"one", typeof version4019Tables, "providers">
-@executor-js/sdk  ExecutorDatabase.orm{1}.apps: (__0: RelationBuilder<typeof version4019Tables, "apps">) => {1}
-@executor-js/sdk  ExecutorDatabase.orm{1}.apps{1}.deployment: ExplicitRelationInit<"one", typeof version4019Tables, "deployments">
-@executor-js/sdk  ExecutorDatabase.orm{2}.accounts: (__0: RelationBuilder<typeof version4019Tables, "accounts">) => {1}
-@executor-js/sdk  ExecutorDatabase.orm{2}.accounts{1}.providerDefinition: ExplicitRelationInit<"one", typeof version4019Tables, "providers">
-@executor-js/sdk  ExecutorDatabase.orm{2}.apps: (__0: RelationBuilder<typeof version4019Tables, "apps">) => {1}
-@executor-js/sdk  ExecutorDatabase.orm{2}.apps{1}.deployment: ExplicitRelationInit<"one", typeof version4019Tables, "deployments">
+@executor-js/sdk  ExecutorDatabase.orm: (_version: "4.0.22") => Orm<Schema<"4.0.22", CreateSchemaTables<typeof version4022Tables, {1}>>, never>
+@executor-js/sdk  ExecutorDatabase.orm{1}.accounts: (__0: RelationBuilder<typeof version4022Tables, "accounts">) => {1}
+@executor-js/sdk  ExecutorDatabase.orm{1}.accounts{1}.providerDefinition: ExplicitRelationInit<"one", typeof version4022Tables, "providers">
+@executor-js/sdk  ExecutorDatabase.orm{1}.apps: (__0: RelationBuilder<typeof version4022Tables, "apps">) => {1}
+@executor-js/sdk  ExecutorDatabase.orm{1}.apps{1}.deployment: ExplicitRelationInit<"one", typeof version4022Tables, "deployments">
 @executor-js/sdk  ExecutorDatabase.reactivity: ReactiveStore
 @executor-js/sdk  ExecutorDatabase.toolSearch.dropListings: (listings: ReadonlyArray<string & Brand<"ToolSearchListing">>) => Effect<void, {1} & UserFacingError, never>
 @executor-js/sdk  ExecutorDatabase.toolSearch.dropListings{1}._tag: "StorageError"
@@ -3873,6 +3878,7 @@
 @executor-js/sdk  ExecutorInputs.git: RepositoryBackend
 @executor-js/sdk  ExecutorInputs.hooks?: ResourceLifecycle | undefined
 @executor-js/sdk  ExecutorInputs.hostApi?: HostApi | undefined
+@executor-js/sdk  ExecutorInputs.managedBrowser?: ManagedBrowser | undefined
 @executor-js/sdk  ExecutorInputs.markdown: MarkdownReader
 @executor-js/sdk  ExecutorInputs.oauth?: OAuthOptions | undefined
 @executor-js/sdk  ExecutorInputs.origin?: string | undefined
@@ -3901,6 +3907,7 @@
 @executor-js/sdk  ExecutorInputs.ownerRevocationBudget?{1} | number
 @executor-js/sdk  ExecutorInputs.ownerRevocationBudget?{1} | readonly [number, number]
 @executor-js/sdk  ExecutorInputs.ownerRevocationBudget?{1} | undefined
+@executor-js/sdk  ExecutorInputs.refusedBrowserHost?: (hosts: ReadonlyArray<string>) => Effect<string | undefined, never, never> | undefined
 @executor-js/sdk  ExecutorInputs.registry?: Registry | undefined | {1}
 @executor-js/sdk  ExecutorInputs.registry?{1}.storage: RegistryStorage
 @executor-js/sdk  ExecutorInputs.runtime: AppRuntime
@@ -4365,6 +4372,7 @@
 @executor-js/sdk  HostContext.accounts{1}.app: object
 @executor-js/sdk  HostContext.accounts{1}.app[string]: {1}
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1: ReadonlyArray<{1}>
+@executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.browserOwner?: string | undefined
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.fields: JsonObject
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.generation?: number | undefined
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.id: string & Brand<"acc">
@@ -4372,6 +4380,10 @@
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.method: string
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.provider.auth: object
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.provider.auth[string]: ProviderAuthMethod
+@executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.provider.browser?: undefined | {1}
+@executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.provider.browser?{1}.hosts?: ReadonlyArray<string> | undefined
+@executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.provider.browser?{1}.url: string
+@executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.provider.browser?{1}.watchers: boolean
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.provider.hosts?: ReadonlyArray<string> | undefined
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.provider.name: string
 @executor-js/sdk  HostContext.accounts{1}.app[string]{1}|1{1}.provider: object
@@ -4725,6 +4737,9 @@
 @executor-js/sdk  ManagedAccounts.replaceCredentials{1}.account: string & Brand<"acc">
 @executor-js/sdk  ManagedAccounts.replaceCredentials{1}.fields: Redacted<JsonObject>
 @executor-js/sdk  ManagedAccounts.replaceCredentials{1}.owner?: string & Brand<"OwnerId"> | undefined
+@executor-js/sdk  ManagedBrowser  declared in packages/sdk/src/implementation/managed-browser.ts, not exported
+@executor-js/sdk  ManagedBrowser.secret: string
+@executor-js/sdk  ManagedBrowser.url: string
 @executor-js/sdk  ManagedPlacement  const, type
 @executor-js/sdk  ManagedPlacement  type: (typeof ManagedPlacement)["Type"]
 @executor-js/sdk  ManagedPlacement  value: Struct<{1}>
@@ -5722,6 +5737,7 @@
 @executor-js/sdk  ProviderDefinition  type: (typeof ProviderDefinition)["Type"]
 @executor-js/sdk  ProviderDefinition  value: Struct<{1}>
 @executor-js/sdk  ProviderDefinition  value{1}.auth: $Record<NonEmptyString, typeof ProviderAuthMethod>
+@executor-js/sdk  ProviderDefinition  value{1}.browser: optionalKey<typeof BrowserPolicy>
 @executor-js/sdk  ProviderDefinition  value{1}.hosts: optionalKey<$Array<Union<readonly [String, String]>>>
 @executor-js/sdk  ProviderDefinition  value{1}.name: NonEmptyString
 @executor-js/sdk  ProviderError  declared in packages/apps/src/contracts/provider-error.ts, not exported
@@ -6264,6 +6280,10 @@
 @executor-js/sdk  ResolvedAppRuntime.call{1}.accounts.app[string]{1}|1{1}.provider.auth[string]{1}|5{1}.raw?: ReadonlyArray<string> | undefined
 @executor-js/sdk  ResolvedAppRuntime.call{1}.accounts.app[string]{1}|1{1}.provider.auth[string]{1}|5{1}.request?: ReadonlyArray<(recursive) | (recursive)> | undefined
 @executor-js/sdk  ResolvedAppRuntime.call{1}.accounts.app[string]{1}|1{1}.provider.auth[string]{1}|5{1}.type: "secrets"
+@executor-js/sdk  ResolvedAppRuntime.call{1}.accounts.app[string]{1}|1{1}.provider.browser?: undefined | {1}
+@executor-js/sdk  ResolvedAppRuntime.call{1}.accounts.app[string]{1}|1{1}.provider.browser?{1}.hosts?: ReadonlyArray<string> | undefined
+@executor-js/sdk  ResolvedAppRuntime.call{1}.accounts.app[string]{1}|1{1}.provider.browser?{1}.url: string
+@executor-js/sdk  ResolvedAppRuntime.call{1}.accounts.app[string]{1}|1{1}.provider.browser?{1}.watchers: boolean
 @executor-js/sdk  ResolvedAppRuntime.call{1}.accounts.app[string]{1}|1{1}.provider.hosts?: ReadonlyArray<string> | undefined
 @executor-js/sdk  ResolvedAppRuntime.call{1}.accounts.app[string]{1}|1{1}.provider.name: string
 @executor-js/sdk  ResolvedAppRuntime.call{1}.accounts.app[string]{1}|1{1}.provider: object
@@ -8202,6 +8222,7 @@
 @executor-js/sdk  WebhookSourceConfig  const
 @executor-js/sdk  WebhookSourceConfig  value: $Record<NonEmptyString, Codec<Json, Json, never, never>>
 @executor-js/sdk  WebhookSourceDispatcher  interface
+@executor-js/sdk  WebhookSourceDispatcher.nextWake: Effect<Date | null, StorageError, never>
 @executor-js/sdk  WebhookSourceDispatcher.tick: (limit: number) => Effect<boolean, StorageError, never>
 @executor-js/sdk  WebhookSourceFields  const
 @executor-js/sdk  WebhookSourceFields  value: Struct<{1}>
@@ -8627,6 +8648,8 @@
 @executor-js/sdk  appsPlatformSetting  value: "EXECUTOR_APPS_PLATFORM"
 @executor-js/sdk  boundBuildMessage  const
 @executor-js/sdk  boundBuildMessage  signature: (message: string) => string
+@executor-js/sdk  browserSite  const
+@executor-js/sdk  browserSite  signature: (definition: ProviderDefinition) => string | undefined
 @executor-js/sdk  builtPageSourcePrefix  const
 @executor-js/sdk  builtPageSourcePrefix  value: "ui/dist/"
 @executor-js/sdk  callFailurePresentation  const
@@ -8951,6 +8974,11 @@
 @executor-js/sdk  namedOrganizationsSetting  value: "EXECUTOR_APPS_PLATFORM_ORGANIZATIONS"
 @executor-js/sdk  namedOwners  const
 @executor-js/sdk  namedOwners  signature: (named: NamedOrganizations) => ReadonlyArray<string> | undefined
+@executor-js/sdk  newBrowserProfile  const
+@executor-js/sdk  newBrowserProfile  signature: () => {1}
+@executor-js/sdk  newBrowserProfile{1}.fields: Redacted<{1}>
+@executor-js/sdk  newBrowserProfile{1}.fields{1}.token: string
+@executor-js/sdk  newBrowserProfile{1}.method: string
 @executor-js/sdk  newFormatDeployEndsOpenCalls  const
 @executor-js/sdk  newFormatDeployEndsOpenCalls  value: "For an app built with apps 2 or later, a deploy ends the app's calls still open 5 seconds after it starts. On Executor Cloud a plain HTTP client then sees such a response's body end early with no error, so a long stream should send its own end marker."
 @executor-js/sdk  newFormatDeployFacts  const
@@ -9089,6 +9117,8 @@
 @executor-js/sdk  profileAppCopies  value{1}.status: Column<String, false>
 @executor-js/sdk  profileAppCopies  value{1}.subject: Column<String, false>
 @executor-js/sdk  profileAppCopies  value{1}.webhookConfig: Column<Codec<Json, Json, never, never>, false>
+@executor-js/sdk  providerDisplayName  const
+@executor-js/sdk  providerDisplayName  signature: (definition: ProviderDefinition) => string
 @executor-js/sdk  publicFileContentType  const
 @executor-js/sdk  publicFileContentType  signature: (path: string, fallback?: string) => string
 @executor-js/sdk  publicFileFolder  const
@@ -9373,7 +9403,7 @@
 @executor-js/sdk  splitSource{1}.code: Array<SourceTextFile>
 @executor-js/sdk  splitSource{1}.public: Array<SourceFile>
 @executor-js/sdk  storageSchemas  declared in packages/sdk/src/implementation/storage-migrations.ts, not exported
-@executor-js/sdk  storageSchemas  value: readonly [Schema<"4.0.0", CreateSchemaTables<typeof version4Tables, {1}>>, Schema<"4.0.1", CreateSchemaTables<typeof version4Tables, {2}>>, Schema<"4.0.2", CreateSchemaTables<typeof version402Tables, {3}>>, Schema<"4.0.3", CreateSchemaTables<typeof version403Tables, {4}>>, Schema<"4.0.4", CreateSchemaTables<typeof version404Tables, {5}>>, Schema<"4.0.5", CreateSchemaTables<typeof version405Tables, {6}>>, Schema<"4.0.6", CreateSchemaTables<typeof version406Tables, {7}>>, Schema<"4.0.7", CreateSchemaTables<typeof version407Tables, {8}>>, typeof version408Schema, typeof version409Schema, typeof version4010Schema, Schema<"4.0.11", CreateSchemaTables<CreateSchemaTables<typeof version4010Tables, {9}>, RelationsMap<CreateSchemaTables<typeof version4010Tables, {10}>>>>, typeof version4012Schema, Schema<"4.0.13", CreateSchemaTables<typeof version4013Tables, {11}>>, Schema<"4.0.14", CreateSchemaTables<typeof version4014Tables, {12}>>, typeof version4015Schema, Schema<"4.0.16", CreateSchemaTables<CreateSchemaTables<typeof version4015Tables, {13}>, RelationsMap<CreateSchemaTables<typeof version4015Tables, {14}>>>>, Schema<"4.0.17", CreateSchemaTables<typeof version4017Tables, {15}>>, Schema<"4.0.18", CreateSchemaTables<typeof version4018Tables, {16}>>, Schema<"4.0.19", CreateSchemaTables<typeof version4019Tables, {17}>>, typeof version4020Schema, Schema<"4.0.21", CreateSchemaTables<CreateSchemaTables<typeof version4019Tables, {18}>, RelationsMap<CreateSchemaTables<typeof version4019Tables, {19}>>>>]
+@executor-js/sdk  storageSchemas  value: readonly [Schema<"4.0.0", CreateSchemaTables<typeof version4Tables, {1}>>, Schema<"4.0.1", CreateSchemaTables<typeof version4Tables, {2}>>, Schema<"4.0.2", CreateSchemaTables<typeof version402Tables, {3}>>, Schema<"4.0.3", CreateSchemaTables<typeof version403Tables, {4}>>, Schema<"4.0.4", CreateSchemaTables<typeof version404Tables, {5}>>, Schema<"4.0.5", CreateSchemaTables<typeof version405Tables, {6}>>, Schema<"4.0.6", CreateSchemaTables<typeof version406Tables, {7}>>, Schema<"4.0.7", CreateSchemaTables<typeof version407Tables, {8}>>, typeof version408Schema, typeof version409Schema, typeof version4010Schema, Schema<"4.0.11", CreateSchemaTables<CreateSchemaTables<typeof version4010Tables, {9}>, RelationsMap<CreateSchemaTables<typeof version4010Tables, {10}>>>>, typeof version4012Schema, Schema<"4.0.13", CreateSchemaTables<typeof version4013Tables, {11}>>, Schema<"4.0.14", CreateSchemaTables<typeof version4014Tables, {12}>>, typeof version4015Schema, Schema<"4.0.16", CreateSchemaTables<CreateSchemaTables<typeof version4015Tables, {13}>, RelationsMap<CreateSchemaTables<typeof version4015Tables, {14}>>>>, Schema<"4.0.17", CreateSchemaTables<typeof version4017Tables, {15}>>, Schema<"4.0.18", CreateSchemaTables<typeof version4018Tables, {16}>>, Schema<"4.0.19", CreateSchemaTables<typeof version4019Tables, {17}>>, typeof version4020Schema, Schema<"4.0.21", CreateSchemaTables<CreateSchemaTables<typeof version4019Tables, {18}>, RelationsMap<CreateSchemaTables<typeof version4019Tables, {19}>>>>, Schema<"4.0.22", CreateSchemaTables<typeof version4022Tables, {20}>>]
 @executor-js/sdk  storageSchemas  value{10}.accounts: (__0: RelationBuilder<typeof version4010Tables, "accounts">) => {1}
 @executor-js/sdk  storageSchemas  value{10}.accounts{1}.providerDefinition: ExplicitRelationInit<"one", typeof version4010Tables, "providers">
 @executor-js/sdk  storageSchemas  value{10}.apps: (__0: RelationBuilder<typeof version4010Tables, "apps">) => {1}
@@ -9418,6 +9448,10 @@
 @executor-js/sdk  storageSchemas  value{1}.accounts{1}.providerDefinition: ExplicitRelationInit<"one", typeof version4Tables, "providers">
 @executor-js/sdk  storageSchemas  value{1}.apps: (__0: RelationBuilder<typeof version4Tables, "apps">) => {1}
 @executor-js/sdk  storageSchemas  value{1}.apps{1}.deployment: ExplicitRelationInit<"one", typeof version4Tables, "deployments">
+@executor-js/sdk  storageSchemas  value{20}.accounts: (__0: RelationBuilder<typeof version4022Tables, "accounts">) => {1}
+@executor-js/sdk  storageSchemas  value{20}.accounts{1}.providerDefinition: ExplicitRelationInit<"one", typeof version4022Tables, "providers">
+@executor-js/sdk  storageSchemas  value{20}.apps: (__0: RelationBuilder<typeof version4022Tables, "apps">) => {1}
+@executor-js/sdk  storageSchemas  value{20}.apps{1}.deployment: ExplicitRelationInit<"one", typeof version4022Tables, "deployments">
 @executor-js/sdk  storageSchemas  value{2}.accounts: (__0: RelationBuilder<typeof version4Tables, "accounts">) => {1}
 @executor-js/sdk  storageSchemas  value{2}.accounts{1}.providerDefinition: ExplicitRelationInit<"one", typeof version4Tables, "providers">
 @executor-js/sdk  storageSchemas  value{2}.apps: (__0: RelationBuilder<typeof version4Tables, "apps">) => {1}
@@ -9907,6 +9941,38 @@
 @executor-js/sdk  version4020Schema  value{1}.accounts{1}.providerDefinition: ExplicitRelationInit<"one", typeof version4019Tables, "providers">
 @executor-js/sdk  version4020Schema  value{1}.apps: (__0: RelationBuilder<typeof version4019Tables, "apps">) => {1}
 @executor-js/sdk  version4020Schema  value{1}.apps{1}.deployment: ExplicitRelationInit<"one", typeof version4019Tables, "deployments">
+@executor-js/sdk  version4022Tables  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
+@executor-js/sdk  version4022Tables  value.accountChecks: typeof explainedAccountChecks
+@executor-js/sdk  version4022Tables  value.accountConnections: typeof targetedConnections
+@executor-js/sdk  version4022Tables  value.accounts: typeof grantedAccounts
+@executor-js/sdk  version4022Tables  value.apps: typeof version4Tables.apps
+@executor-js/sdk  version4022Tables  value.browserErasures: typeof version4022Tables.browserErasures
+@executor-js/sdk  version4022Tables  value.deployments: typeof version4Tables.deployments
+@executor-js/sdk  version4022Tables  value.eventDeliveries: typeof eventDeliveries
+@executor-js/sdk  version4022Tables  value.eventSubscriptions: typeof selectingEventSubscriptions
+@executor-js/sdk  version4022Tables  value.events: typeof events
+@executor-js/sdk  version4022Tables  value.oauthAttempts: typeof version4Tables.oauthAttempts
+@executor-js/sdk  version4022Tables  value.oauthGrants: typeof version4Tables.oauthGrants
+@executor-js/sdk  version4022Tables  value.providers: typeof version4Tables.providers
+@executor-js/sdk  version4022Tables  value.scheduledRuns: typeof version4019Tables.scheduledRuns
+@executor-js/sdk  version4022Tables  value.schedules: typeof version4019Tables.schedules
+@executor-js/sdk  version4022Tables  value.storedOAuthClientCredentials: typeof version4019Tables.storedOAuthClientCredentials
+@executor-js/sdk  version4022Tables  value.storedOAuthClients: typeof version4019Tables.storedOAuthClients
+@executor-js/sdk  version4022Tables  value.toolApprovals: typeof version4Tables.toolApprovals
+@executor-js/sdk  version4022Tables  value.toolSearch: typeof toolSearch
+@executor-js/sdk  version4022Tables  value.toolSearchDefinitions: typeof toolSearchDefinitions
+@executor-js/sdk  version4022Tables  value.toolSearchListings: typeof version4019Tables.toolSearchListings
+@executor-js/sdk  version4022Tables  value.webhookAccounts: typeof version4Tables.webhookAccounts
+@executor-js/sdk  version4022Tables  value.webhookSources: typeof retriedWebhookSources
+@executor-js/sdk  version4022Tables  value.webhooks: typeof version4019Tables.webhooks
+@executor-js/sdk  version4022Tables  value.workflowAccounts: typeof version4Tables.workflowAccounts
+@executor-js/sdk  version4022Tables  value.workflowRuns: typeof version4019Tables.workflowRuns
+@executor-js/sdk  version4022Tables  value: object
+@executor-js/sdk  version4022Tables.browserErasures  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
+@executor-js/sdk  version4022Tables.browserErasures  value: Table@packages/fumadb-effect/src/contracts/schema/table.ts<{1}, {}>
+@executor-js/sdk  version4022Tables.browserErasures  value{1}.id: IdColumn<String, false>
+@executor-js/sdk  version4022Tables.browserErasures  value{1}.owner: Column<brand<NonEmptyString, "OwnerId">, false>
+@executor-js/sdk  version4022Tables.browserErasures  value{1}.retryAt: Column<Date, false>
 @executor-js/sdk  version402Tables  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
 @executor-js/sdk  version402Tables  value.accountConnections: typeof version4Tables.accountConnections
 @executor-js/sdk  version402Tables  value.accounts: typeof accounts

@@ -91,6 +91,7 @@ executor_profile_app_copies.webhook_config  in no host's database
 executor_profile_app_copies.webhook_config  json: no decoding schema found on its read path
 executor_providers.definition  json in cloud:cloud, local:executor, self-host:hosted
 executor_providers.definition  json: decoded as Provider (the whole row)
+executor_providers.definition  json: decoded as ProviderDefinition
 executor_schedules.timing  json in cloud:cloud, local:executor, self-host:hosted
 executor_schedules.timing  json: decoded as ScheduleSettings (the whole row)
 executor_schedules.timing  json: decoded as ScheduleTiming
@@ -230,6 +231,12 @@ record  ApprovalPayload  value: Struct<{1}>
 record  ApprovalPayload  value{1}.invocation: typeof ToolInvocation
 record  ApprovalPayload  value{1}.issuer: optional<brand<NonEmptyString, "ToolApprovalIssuer">>
 record  ApprovalPayload  value{1}.originalInput: Codec<Json, Json, never, never>
+record  BrowserPolicy  declared in packages/apps/src/contracts/browser.ts
+record  BrowserPolicy  type: (typeof BrowserPolicy)["Type"]
+record  BrowserPolicy  value: Struct<{1}>
+record  BrowserPolicy  value{1}.hosts: optionalKey<$Array<String>>
+record  BrowserPolicy  value{1}.url: String
+record  BrowserPolicy  value{1}.watchers: Boolean
 record  CalendarSchedule  declared in packages/apps/src/contracts/schedules.ts
 record  CalendarSchedule  value: Struct<{1}>
 record  CalendarSchedule  value{1}.expression: NonEmptyString
@@ -568,10 +575,11 @@ record  Provider  type: (typeof Provider)["Type"]
 record  Provider  value: Struct<{1}>
 record  Provider  value{1}.definition: typeof ProviderDefinition
 record  Provider  value{1}.id: brand<String, "prv">
-record  ProviderDefinition  declared in packages/sdk/src/contracts/provider.ts
+record  ProviderDefinition  const, type
 record  ProviderDefinition  type: (typeof ProviderDefinition)["Type"]
 record  ProviderDefinition  value: Struct<{1}>
 record  ProviderDefinition  value{1}.auth: $Record<NonEmptyString, typeof DeclaredAuthMethod>
+record  ProviderDefinition  value{1}.browser: optionalKey<typeof BrowserPolicy>
 record  ProviderDefinition  value{1}.hosts: optionalKey<$Array<Union<readonly [String, String]>>>
 record  ProviderDefinition  value{1}.name: NonEmptyString
 record  RetainedVersion  const, type

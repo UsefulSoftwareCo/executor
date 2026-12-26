@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the check that the requirement uses a website, an agent can link an account with made-up credentials to a requirement that needs real ones."
+}

@@ -2,8 +2,9 @@ import { expect } from "@effect/vitest";
 import { Effect } from "effect";
 import { journey } from "../src/implementation/harness.ts";
 import { agentConnectionLink } from "./support/agent-link.ts";
-import { cancel, connect, connectMcp } from "../src/journeys/connect-from-link.ts";
-import { connectionLink } from "./support/accounts.ts";
+import { browserProfile, cancel, connect, connectMcp } from "../src/journeys/connect-from-link.ts";
+import { browserProfileLink, connectionLink } from "./support/accounts.ts";
+import { addWebsite, openedProfile } from "./support/browser-profile.ts";
 import { addNotebook } from "./support/notebook.ts";
 
 journey(connect, ({ local, cli, web }) =>
@@ -27,6 +28,54 @@ journey(connect, ({ local, cli, web }) =>
     yield* web.checkpoint("connected");
     const tools = yield* cli.run(["call", "tools.ledger.double", "--input", '{"value":2}']);
     expect(tools.rawStdout).toContain('"value": 4');
+  }),
+);
+
+journey(browserProfile, ({ local, cli, web }) =>
+  Effect.gen(function* () {
+    const app = yield* addWebsite(cli, "Website");
+    const link = yield* browserProfileLink(cli, app.id);
+    const finished = (url: string) =>
+      cli.run([
+        "call",
+        "tools.executor.accountConnections.get",
+        "--input",
+        JSON.stringify({ path: { connection: new URL(url).pathname.split("/").at(-1) } }),
+      ]);
+    yield* web.signIn(yield* local.signInLink);
+    yield* web.act("open the link from the agent", (page) => page.goto(link));
+    yield* web.act("see the connection", (page) =>
+      page.getByRole("heading", { level: 1, name: "Connect example.com" }).waitFor(),
+    );
+    const form = yield* web.checkpoint("profile-form");
+    expect(form).not.toMatch(/profile/iu);
+    expect(form).toContain("api.example.com");
+    expect(form).not.toMatch(/token/iu);
+    let profile = "";
+    yield* web.act("name the account and open its browser", async (page) => {
+      await page.getByRole("textbox", { name: "Account name" }).fill("Work");
+      await page.getByRole("button", { name: "Open browser" }).click();
+      profile = await openedProfile(page, app.id);
+    });
+    const completed = yield* finished(link);
+    expect(completed.rawStdout).toContain('"status": "completed"');
+    expect(completed.rawStdout).toContain('"label": "Work"');
+
+    const again = yield* browserProfileLink(cli, app.id, profile);
+    yield* web.act("open a reconnect link", (page) => page.goto(again));
+    yield* web.act("see the saved profile", (page) =>
+      page.getByRole("button", { name: "Open browser" }).waitFor(),
+    );
+    yield* web.checkpoint("reconnect-form");
+    let reopened = "";
+    yield* web.act("open the saved profile", async (page) => {
+      await page.getByRole("button", { name: "Open browser" }).click();
+      reopened = await openedProfile(page, app.id);
+    });
+    expect(reopened).toBe(profile);
+    expect((yield* finished(again)).rawStdout).toContain('"status": "completed"');
+    const profiles = yield* cli.run(["call", "tools.website.profiles", "--input", "{}"]);
+    expect(profiles.rawStdout.split(profile)).toHaveLength(2);
   }),
 );
 

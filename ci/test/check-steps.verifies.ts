@@ -62,6 +62,10 @@ export default {
       title: "a change to a released host protocol's record is named with the protocol and message",
       check: "host-protocols",
     },
+    "late-browser-upload": {
+      title: "the browser checks reject a snapshot store that resurrects deleted profiles",
+      check: "browser-core",
+    },
     "stale-browser-scripts": {
       title: "a generated browser script that no longer matches its source is named",
       check: "browser-scripts",

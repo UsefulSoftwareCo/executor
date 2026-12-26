@@ -1,5 +1,5 @@
-# Every HTTP route the local server serves to requests for its product host: 269 routes,
-# 218 of them typed endpoints described in the API group file of the same name.
+# Every HTTP route the local server serves to requests for its product host: 272 routes,
+# 219 of them typed endpoints described in the API group file of the same name.
 # Recorded from the router table of a real in-process boot on a fresh data directory, by `bun run surface`.
 # Who gets in: each route got one request with no credentials, cookies or Origin header (`anonymous`),
 # and each GET, HEAD or any-method route also got one request as each of these callers: API key, dashboard session.
@@ -269,6 +269,11 @@ GET /apps/:app  anonymous: admitted 200
 GET /apps/:app  dashboard session: admitted 200
 GET /apps/:app  raw router handler
 GET /apps/:app  router middleware layers 0
+GET /apps/:app/browser  API key: admitted 200
+GET /apps/:app/browser  anonymous: admitted 200
+GET /apps/:app/browser  dashboard session: admitted 200
+GET /apps/:app/browser  raw router handler
+GET /apps/:app/browser  router middleware layers 0
 GET /apps/:app/delete  API key: admitted 200
 GET /apps/:app/delete  anonymous: admitted 200
 GET /apps/:app/delete  dashboard session: admitted 200
@@ -804,6 +809,9 @@ PATCH /v1/apps/:app/webhook-sources/:account  router middleware layers 1
 PATCH /v1/oauth-clients/:client  anonymous: rejected 401
 PATCH /v1/oauth-clients/:client  endpoint oauthClients.update
 PATCH /v1/oauth-clients/:client  router middleware layers 1
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  anonymous: admitted 400 RequestInvalid
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  endpoint accountConnect.appBrowserProfile
+POST /account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles  router middleware layers 1
 POST /account-connect/api/apps/:app/accounts/app/:requirement/connections  anonymous: admitted 400 RequestInvalid
 POST /account-connect/api/apps/:app/accounts/app/:requirement/connections  endpoint accountConnect.appConnect
 POST /account-connect/api/apps/:app/accounts/app/:requirement/connections  router middleware layers 1
@@ -879,6 +887,9 @@ POST /api/desktop/oauth-returns  router middleware layers 0
 POST /api/events/relay/:subscriptionId  anonymous: rejected 401
 POST /api/events/relay/:subscriptionId  raw router handler
 POST /api/events/relay/:subscriptionId  router middleware layers 0
+POST /api/managed-browser/:app/:action  anonymous: rejected 403
+POST /api/managed-browser/:app/:action  raw router handler
+POST /api/managed-browser/:app/:action  router middleware layers 0
 POST /auth/exchange  anonymous: admitted 400
 POST /auth/exchange  endpoint auth.exchange
 POST /auth/exchange  router middleware layers 1

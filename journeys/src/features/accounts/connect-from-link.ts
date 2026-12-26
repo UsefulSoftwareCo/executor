@@ -26,6 +26,7 @@ export const feature: Feature = {
         orgRoute("/connections/$connectionId"),
         orgApi("GET", "/connections/:connection"),
         orgApi("POST", "/connections/:connection/submit"),
+        orgApi("POST", "/apps/:app/accounts/app/:requirement/browser-profiles"),
       ],
     ),
     reach("mcp", ["Ask your agent to connect an account", "It returns a link to open"]),
@@ -35,6 +36,7 @@ export const feature: Feature = {
       [
         http("POST", "/account-connect/api/apps/:app/accounts/app/:requirement/connections"),
         http("POST", "/account-connect/api/apps/:app/accounts/user/:requirement/connections"),
+        http("POST", "/account-connect/api/apps/:app/accounts/app/:requirement/browser-profiles"),
         http("POST", "/account-connect/api/requests"),
       ],
     ),
@@ -46,6 +48,15 @@ export const feature: Feature = {
       observed:
         "Opening the link shows the account form for the app, and saving says Account connected.",
       proof: "The agent's next call to the app uses the new account.",
+    },
+    {
+      id: "browser-profile",
+      outcome: "works",
+      observed:
+        "A link for an account a browser signs in to names the site and asks for an account name, never for a token, then opens a browser to sign in. A link to reconnect one opens the same browser.",
+      proof:
+        "The app lists the named account once, and the agent's connection request is complete.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {
       id: "cancel",

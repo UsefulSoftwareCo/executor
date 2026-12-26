@@ -17,6 +17,7 @@ import {
   version4017Tables,
   version4018Tables,
   version4019Tables,
+  version4022Tables,
   version4019ScopedRunKeyIndex,
   eventSelectionIndexes,
   ownedReadIndexStatements,
@@ -647,6 +648,18 @@ export const storageSchemas = [
   }),
   version4020Schema,
   indexOnlyVersion(version4020Schema, "4.0.21", ownedReadIndexStatements),
+  schema({
+    version: "4.0.22",
+    tables: version4022Tables,
+    relations: {
+      accounts: ({ one }) => ({
+        providerDefinition: one("providers", ["provider", "id"]).foreignKey(),
+      }),
+      apps: ({ one }) => ({
+        deployment: one("deployments", ["activeDeployment", "id"], ["code", "code"]).foreignKey(),
+      }),
+    },
+  }),
 ] as const;
 
 export const trailingStorageIndexVersions = trailingIndexVersions(storageSchemas);

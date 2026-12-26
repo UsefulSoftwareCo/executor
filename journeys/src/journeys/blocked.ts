@@ -23,9 +23,59 @@ export const blocked: ReadonlyArray<Blocked> = [
     seam: "No journey driver opens a browser install link in Electron and chooses a desktop account.",
   },
   {
+    behavior: "apps.app-page/multiple-tabs",
+    surface: "local-web",
+    seam: "The web lab needs concurrent dashboard tabs sharing one Chromium HTTP/1.1 connection pool and a way to keep their live streams active while navigating another tab.",
+  },
+  {
+    behavior: "apps.app-ui/managed-viewer",
+    surface: "cloud-web",
+    seam: "The cloud lab cannot provision a user-bound viewer grant with a running Browse Container and private R2 session storage.",
+  },
+  {
+    behavior: "apps.app-ui/managed-viewer",
+    surface: "local-web",
+    seam: "The web lab has no signed Executor Browse executable, so a paired dashboard cannot open a browser page.",
+  },
+  {
+    behavior: "tools.find-and-call/managed-browser-session",
+    surface: "local-api",
+    seam: "The lab has no signed Executor Browse executable, so a deployed app cannot open a browser profile.",
+  },
+  {
+    behavior: "tools.find-and-call/browser-watcher",
+    surface: "local-api",
+    seam: "The lab has no signed Executor Browse executable, so a deployed app cannot open a browser profile.",
+  },
+  {
+    behavior: "tools.find-and-call/managed-browser-session",
+    surface: "cloud-api",
+    seam: "The cloud lab lacks a Containers binding for the organization Durable Object and a private R2 browser snapshot bucket.",
+  },
+  {
+    behavior: "tools.find-and-call/browser-watcher",
+    surface: "cloud-api",
+    seam: "The cloud lab lacks a Containers binding for the organization Durable Object and a private R2 browser snapshot bucket.",
+  },
+  {
     behavior: "desktop.installed-apps/install-in-desktop",
     surface: "desktop",
     seam: "No journey driver runs packaged Executor on macOS and opens the installed app through Finder with Gatekeeper enabled.",
+  },
+  {
+    behavior: "apps.app-ui/managed-viewer",
+    surface: "self-host-web",
+    seam: "The self-host lab cannot start the optional browser container with Chromium namespace support for an interactive profile.",
+  },
+  {
+    behavior: "tools.find-and-call/managed-browser-session",
+    surface: "self-host-api",
+    seam: "The self-host lab lacks the browser Compose overlay and persistent snapshot volume for testing isolation across organizations.",
+  },
+  {
+    behavior: "tools.find-and-call/browser-watcher",
+    surface: "self-host-api",
+    seam: "The self-host lab lacks the browser Compose overlay and persistent snapshot volume for testing isolation across organizations.",
   },
   ...localAppsBlocked,
   ...toolsAccountsBlocked,

@@ -1,3 +1,4 @@
+import { selfHostBrowser } from "../contracts/config.ts";
 import { hostedAppCapabilities } from "@executor-js/hosted-server/app-management";
 import { executorSelfHostApiDocument } from "../contracts/api.ts";
 import { AppGitOrigins, AppManagementHost } from "@executor-js/app-management";
@@ -57,6 +58,7 @@ import { hostedResourceLifecycle } from "@executor-js/hosted-server/resource-lif
 import { hostedEventAuthority } from "@executor-js/hosted-server/events";
 import { deliverEvents, repeatEvery } from "@executor-js/sdk/scheduling";
 import { markdownRefusals } from "@executor-js/sdk/markdown";
+import { refusedBrowserHost } from "@executor-js/sdk/browser-hosts";
 import { Digest, SecureRandom } from "effect/crypto";
 import { HostedAppRuntime } from "@executor-js/hosted-server/app-ui/contracts";
 import { workerdHostHandler, type RegistryRead } from "@executor-js/sdk/workerd";
@@ -142,11 +144,13 @@ export const selfHostExecutorServices = <E, R, E1 = never, R1 = never, E2 = neve
             );
       const productSql = yield* SqlClient.SqlClient;
       const executor = yield* createExecutor({
+        managedBrowser: yield* selfHostBrowser,
         database: storage,
         secret: key,
         origin,
         git: repositories,
         markdown: markdownRefusals,
+        refusedBrowserHost,
         blobs,
         runtime,
         workflows,

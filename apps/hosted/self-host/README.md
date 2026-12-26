@@ -381,3 +381,43 @@ cache. The Compose commands above build from source and do not depend on the
 published container image. For the published installation, use
 `docker logs --tail 100 executor-v2` and `docker inspect executor-v2` to inspect
 startup and health.
+
+## Managed browser
+
+To run [Executor Browse](../../../packages/browser/README.md) alongside the
+server, add the optional Compose overlay. It builds a Linux amd64 image.
+The Docker host must support Chromium sandbox namespaces.
+
+Run `openssl rand -hex 32` twice. Save one value as `EXECUTOR_BROWSER_SECRET`
+and the other as `BROWSER_SNAPSHOT_KEY` in your secret store. Back up the
+snapshot key with the `browser-state` volume. You need both to restore sessions.
+
+Run these commands from this directory with your usual server settings.
+They verify the Playwright seccomp profile before starting the services.
+
+```sh
+export EXECUTOR_BROWSER_SECCOMP="$HOME/executor-browser-seccomp.json"
+curl -fsSL https://raw.githubusercontent.com/microsoft/playwright/v1.63.0/utils/docker/seccomp_profile.json -o "$EXECUTOR_BROWSER_SECCOMP"
+echo "cc3e61cabda6bbc1e53e54d27ba4d55a9d3be829b6dd1a596f4a7b31b1cc7849  $EXECUTOR_BROWSER_SECCOMP" | sha256sum -c - &&
+  docker compose -f compose.yaml -f browser/compose.yaml up -d --build
+```
+
+Serve the dashboard over HTTPS so that video in the
+[live view](../../../packages/browser/README.md#live-view) plays smoothly.
+
+The browser shares the server's network. Include `-f browser/compose.yaml` in every later
+Compose command, so that Compose restarts or recreates the two together. Compose does not
+see a server that restarts after a crash or through `docker restart`, and naming the server
+alone with `--force-recreate` leaves the browser behind. The dashboard then cannot reach
+the browser. Recreate it:
+
+```sh
+docker compose -f compose.yaml -f browser/compose.yaml up -d --force-recreate browser
+```
+
+The browser listens only on loopback in the server's network namespace. Leave
+`EXECUTOR_APPS_ALLOW_PRIVATE_FETCH` unset. Apply host egress controls to protect
+private networks. The browser service supports 32 active organizations with up to eight active
+profiles each. Idle organization runtimes are released after 15 minutes.
+Organizations share a container and filesystem. Use separate installations
+if each organization needs its own container.

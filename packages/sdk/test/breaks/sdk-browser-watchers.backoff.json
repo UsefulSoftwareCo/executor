@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A renewal that always retries after a minute never backs off from a site that stays unavailable."
+}

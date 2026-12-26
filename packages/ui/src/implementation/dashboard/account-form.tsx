@@ -1,5 +1,8 @@
+import { leaveDocument } from "../hooks/settle.ts";
+import { Input } from "../components/input.tsx";
 import { useState, type ComponentType, type ReactNode } from "react";
 import { Exit, Match, Option, Redacted, type Cause } from "effect";
+import { newBrowserProfile } from "@executor-js/sdk";
 import type {
   Account,
   AccountCheckStatus,
@@ -452,5 +455,92 @@ function CredentialVerdict({
         </>
       )}
     </div>
+  );
+}
+
+export function BrowserProfileForm<E>({
+  site,
+  account,
+  url,
+  submit,
+  Failure,
+  onPendingChange,
+  onSaved,
+}: {
+  site: string | undefined;
+  account?: Pick<Account, "label"> | undefined;
+  url: string;
+  submit: (input: AccountSubmission & { label?: string }) => Promise<Exit.Exit<Account, E>>;
+  Failure: ComponentType<FailureProps<NoInfer<E>>>;
+  onPendingChange?: ((value: boolean) => void) | undefined;
+  onSaved?: ((account: Account) => void) | undefined;
+}) {
+  const [label, setLabel] = useState("");
+  const ready = account !== undefined || label.trim() !== "";
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<Cause.Cause<E>>();
+  const rules = site?.split(" ").slice(1) ?? [];
+  const hosts = rules.filter((rule) => rule.startsWith("https://")).map((rule) => rule.slice(8));
+  return (
+    <form
+      className="grid gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (busy || !ready) return;
+        setBusy(true);
+        onPendingChange?.(true);
+        void submit({
+          ...newBrowserProfile(),
+          ...(account ? {} : { label: label.trim() }),
+        }).then((exit) => {
+          setBusy(false);
+          onPendingChange?.(false);
+          if (Exit.isFailure(exit)) return setError(exit.cause);
+          onSaved?.(exit.value);
+          leaveDocument((here) =>
+            here.assign(url + "#profile=" + encodeURIComponent(exit.value.id)),
+          );
+        });
+      }}
+    >
+      {site && (
+        <div className="grid gap-1 text-sm wrap-anywhere">
+          {rules.includes("watchers") && (
+            <span>
+              Allows background Watchers to detect page changes and notification activity while the
+              viewer is closed.
+            </span>
+          )}
+          <span>
+            Tools can use this site as you.
+            {hosts.length > 0 && ` The app also connects to ${hosts.join(", ")}.`}
+          </span>
+        </div>
+      )}
+      {!account && (
+        <label className="grid gap-2 text-sm font-medium">
+          Account name
+          <Input
+            required
+            maxLength={120}
+            placeholder="Work"
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+            disabled={busy}
+          />
+        </label>
+      )}
+      <p className="text-sm text-muted-foreground">
+        {account
+          ? `This opens the saved browser for ${account.label || "this account"}. Sign in again if the site asks.`
+          : "This opens the site in a browser. Sign in if the site needs it. Executor saves the session for this app’s tools."}{" "}
+        Everyone with access to this app can use this browser and any account you sign in to,
+        including through its tools.
+      </p>
+      {error && <Failure cause={error} />}
+      <Button type="submit" disabled={busy || !ready}>
+        {busy ? "Opening browser…" : "Open browser"}
+      </Button>
+    </form>
   );
 }

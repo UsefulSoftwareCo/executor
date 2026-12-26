@@ -24,7 +24,7 @@ import {
   VersionSummary,
   SourceFiles,
 } from "../contracts/version.ts";
-import type { Executor } from "../contracts/executor.ts";
+import type { Executor, ExecutorOptions } from "../contracts/executor.ts";
 import {
   RuntimeBuildFailed,
   RuntimeAppsDependencyMissing,
@@ -43,6 +43,7 @@ import { StoredApp, StoredListedApp } from "../contracts/storage.ts";
 import { appWriteFailure, createApp, lockApp, storedApp, storedVersion } from "./stored-apps.ts";
 import { query, transaction, type Query } from "./database.ts";
 import { removeToolSearch } from "./tool-search-store.ts";
+import { browserSite } from "../contracts/provider.ts";
 import { identifyProvider } from "./provider.ts";
 import { setupHelp, setupHelpProblems } from "./help-text.ts";
 import type { MarkdownReader } from "../contracts/markdown.ts";
@@ -207,6 +208,7 @@ export const makeApps = (
   registry: Registry,
   blobs: BlobStorage,
   markdown: MarkdownReader,
+  refusedBrowserHost: NonNullable<ExecutorOptions["refusedBrowserHost"]>,
   lifecycle?: ResourceLifecycle,
 ) => {
   const authoring = makeAppAuthoring(db, sources, repositories, blobs, crypto, lifecycle);
@@ -282,6 +284,23 @@ export const makeApps = (
           ([slot, value]) => [slot, "user" as const, value] as const,
         ),
       ];
+      if (
+        declared.some(
+          ([, scope, { cardinality, definition }]) =>
+            definition.browser &&
+            !(scope === "app" && cardinality === "many" && browserSite(definition)),
+        )
+      )
+        return yield* invalidSource(
+          "Declare each managed site with provider.many() under app.accounts.",
+        );
+      const refused = yield* refusedBrowserHost(
+        declared.flatMap(([, , { definition }]) => definition.browser?.hosts ?? []),
+      );
+      if (refused !== undefined)
+        return yield* invalidSource(
+          `The managed browser refuses the site host ${refused}. Use a public host, such as https://*.example.com for one label of your own domain.`,
+        );
       const repeated = declared.find(
         ([slot], index) => declared.findIndex(([other]) => other === slot) !== index,
       );

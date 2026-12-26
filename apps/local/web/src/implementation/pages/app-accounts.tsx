@@ -1,4 +1,4 @@
-import { activeId } from "@executor-js/sdk";
+import { providerDisplayName, activeId, browserSite } from "@executor-js/sdk";
 import { useContext, useState } from "react";
 import { RegistryContext } from "@effect/atom-react";
 import { AtomRegistry } from "effect/reactivity";
@@ -94,6 +94,10 @@ export function AppAccounts({
     links: readonly RequirementLink<AccountSummary>[],
   ): ScopeAccounts<DashboardError> => ({
     links,
+    browserUrl:
+      scope === "app" && app.activeVersion
+        ? "/apps/" + encodeURIComponent(app.id) + "/browser"
+        : undefined,
     revalidate,
     edit: {
       choices: (slot) => requirementChoicesAtom({ app: app.id, scope, requirement: slot }),
@@ -113,11 +117,13 @@ export function AppAccounts({
           onUnlinked={() => void unused.check(account.id)}
         >
           <DropdownMenuItem onSelect={() => setRenaming(account.id)}>Edit details</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setReplacing({ scope, slot, requirement, account })}>
-            {requirement.definition.auth[account.method]?.type === "oauth2"
-              ? "Reconnect"
-              : "Update credentials"}
-          </DropdownMenuItem>
+          {!browserSite(requirement.definition) && (
+            <DropdownMenuItem onSelect={() => setReplacing({ scope, slot, requirement, account })}>
+              {requirement.definition.auth[account.method]?.type === "oauth2"
+                ? "Reconnect"
+                : "Update credentials"}
+            </DropdownMenuItem>
+          )}
         </LinkedAccountMenu>
       ),
     reconnectAction: (account, slot, requirement) => (
@@ -149,7 +155,7 @@ export function AppAccounts({
       >
         <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-[560px]">
           <DialogTitle className="wrap-anywhere">
-            Connect {connection?.requirement.definition.name}
+            Connect {connection && providerDisplayName(connection.requirement.definition)}
           </DialogTitle>
           <DialogDescription className="sr-only">
             Connect an account for {app.name}.
