@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a load does not say which apps its list reads, every app checks the connection and reads its own version, access and accounts again, about six statements an app."
+}

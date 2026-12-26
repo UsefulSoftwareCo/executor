@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Skipping whenever the stored expiry is late enough ignores a request for a shorter retention, so the entry keeps an expiry up to seven days away."
+}

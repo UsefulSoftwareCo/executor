@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 427
+- behaviors: 428
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -475,10 +475,10 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `list` works: Activity lists tool calls with the tool, app, who called it, when it started, how long it took, and its status.
 - behavior `list` proof: A call made by an agent appears at the top with status Succeeded or Failed.
 - behavior `list` only on: `local-web`, `cloud-web`, `self-host-web`
-- behavior `filter` works: Filters by Member, App, Status, Agent, Connection and Time range narrow the list; Clear filters restores it.
+- behavior `filter` works: Filters by Member, App, Kind, Status, Agent, Connection and Time range narrow the list; Clear filters restores it.
 - behavior `filter` proof: Every listed call matches the chosen filters.
 - behavior `filter` only on: `cloud-web`, `self-host-web`
-- behavior `filter-local` works: On Local, filters by App, Status, Agent, Connection and Time range narrow the list; Clear filters restores it. Local has one person, so there is no Member filter.
+- behavior `filter-local` works: On Local, filters by App, Kind, Status, Agent, Connection and Time range narrow the list; Clear filters restores it. Local has one person, so there is no Member filter.
 - behavior `filter-local` proof: Every listed call matches the chosen filters.
 - behavior `filter-local` only on: `local-web`
 - behavior `statuses` works: Each call shows Succeeded, Failed, Needs approval, Denied or Expired.
@@ -541,6 +541,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `client-confirms` works: With approvals in the client, the MCP client's own prompt confirms each call and no Executor approval is asked.
 - behavior `client-confirms` proof: The call completes after the client's confirmation without a resume.
 - behavior `client-confirms` only on: `mcp`
+- behavior `client-approvals-keep-events` works: With approvals in the client, the client can still list the events its apps emit, subscribe to them and unsubscribe.
+- behavior `client-approvals-keep-events` proof: Each request is answered instead of refusing the protocol version.
+- behavior `client-approvals-keep-events` only on: `mcp`
 - behavior `resume-unavailable` refuses: resume on a request that was answered, expired, ended or not found says why and lists the caller's open requests.
 - behavior `resume-unavailable` proof: No tool call is repeated.
 - behavior `resume-unavailable` only on: `mcp`, `cli`

@@ -1,0 +1,15 @@
+diff --git a/packages/mcp/src/implementation/executions.ts b/packages/mcp/src/implementation/executions.ts
+--- a/packages/mcp/src/implementation/executions.ts
++++ b/packages/mcp/src/implementation/executions.ts
+@@ -442,7 +442,10 @@ export const makeExecutions = (
+         run.operations.add(operation);
+         yield* Effect.scoped(work(backend, operation)).pipe(
+           Effect.provideService(CurrentMcpExecution, run.id),
+-          Effect.provideService(CurrentUsedAccounts, run.usedAccounts),
++          Effect.provideService(
++            CurrentUsedAccounts,
++            run.origin === "execute" ? run.usedAccounts : undefined,
++          ),
+           Effect.ensuring(
+             Effect.sync(() => run.operations.delete(operation)).pipe(Effect.andThen(wake(run))),
+           ),

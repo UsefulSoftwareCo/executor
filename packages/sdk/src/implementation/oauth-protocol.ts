@@ -1518,7 +1518,11 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
                 method.resource === undefined ? ("none" as const) : ("declared" as const),
             };
           const resource = yield* secureUrl(method.discover);
-          const read = yield* discoverResource(resource);
+          // external: Google's sign-in host is an authorization server, not a protected resource. It redirects the probe and answers 404 for resource metadata, and since 24 December 2026 often takes 5 to 10 seconds for each.
+          const read =
+            resource.href === "https://accounts.google.com/"
+              ? {}
+              : yield* discoverResource(resource);
           return (yield* fromResource(method, resource, read)).settings;
         });
         const requestEncoding = {

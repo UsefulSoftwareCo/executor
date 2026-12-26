@@ -21,7 +21,13 @@ and the Bun TypeScript entry points (`src/`). It carries:
   A wait (`alchemy.runtime.wait`, `alchemy.do.wait`) of 0 ms logs nothing: almost
   every wait is 0 ms and Cloudflare bills each line. Cloud's `invocationSummary`
   reads a response without a wait record as a wait of 0. An initialization of 0 ms
-  still logs, because the record itself marks a cold start.
+  still logs, because the record itself marks a cold start. An `alchemy.cleanup`
+  under 100 ms logs nothing either: 96 to 99% of them are. The summary reports the
+  others as `executor.slow_cleanup_ms`, so that a query for the old
+  `executor.cleanup_ms`, which held every cleanup, finds nothing instead of only
+  the slow ones. A tail Worker's own runs log no `alchemy.response` or
+  `alchemy.cleanup`: it has no tail consumer, so nothing read those two lines, a
+  third of all our Workers Logs by size. Its finalizers and errors are unchanged.
 - **Local Durable Object bindings.** A local Worker declares only its own
   Durable Object namespaces, not another Worker's bindings whose script name
   is still unresolved during precreate.

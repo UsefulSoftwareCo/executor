@@ -1,0 +1,11 @@
+--- a/apps/hosted/server/src/implementation/skill-listings.ts
++++ b/apps/hosted/server/src/implementation/skill-listings.ts
+@@ -61,7 +61,7 @@
+             Effect.all(
+               [
+                 unchanged(apps),
+-                running.length > 0 ? connection.unchangedNow : Effect.succeed(true),
++                Effect.succeed(true),
+               ],
+               { concurrency: "unbounded" },
+             ),

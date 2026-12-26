@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without coalesce Postgres guesses that about one tool holds a searched word, so it compares every tool with every match."
+}

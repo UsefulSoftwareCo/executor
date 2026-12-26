@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Marking a change at an expiry the same command cleared keeps a list begun between the two."
+}

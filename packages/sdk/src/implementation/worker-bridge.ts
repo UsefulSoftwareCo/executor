@@ -102,7 +102,7 @@ class Invocation extends RpcTarget {
       const send = () => bridge.fetch(new Request("https://app.internal/dispatch", {
         method: "POST", headers: { ...forwarded, "content-type": "application/json" }, body, signal: this.#controller.signal
       }), { ELICITATION: delivery, WORKFLOW: execution, WORKFLOW_CONTROLS: management, CACHE: this.#cache?.cache });
-      const scoped = () => withRemoteSessions(scope, send);
+      const scoped = () => withRemoteSessions(scope, send, workers.waitUntil);
       return (typeof group === "string" ? outboundGroup.run(group, scoped) : scoped()).then(async response => {
         const reply = await response.json();
         if (skillChunk == null || !reply.ok) return reply;
@@ -174,7 +174,7 @@ export class ExecutorAppData extends DurableObject {
       const send = () => bridge.fetch(new Request("https://app.internal/dispatch", {
         method: "POST", headers: { ...headers, "content-type": "application/json" }, body, signal: controller.signal
       }), { STORAGE: this.#storage, ELICITATION: elicitation, WORKFLOW_CONTROLS: workflows, CACHE: session?.cache });
-      const response = await withRemoteSessions(scope, send);
+      const response = await withRemoteSessions(scope, send, workers.waitUntil);
       return dispatched(clock, started, await response.json());
     } finally { this.#calls.delete(id); }
   }

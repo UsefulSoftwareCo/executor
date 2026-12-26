@@ -1,0 +1,13 @@
+diff --git a/packages/app-cache/src/sqlite.ts b/packages/app-cache/src/sqlite.ts
+index 9bf03decf0..629ad6e767 100644
+--- a/packages/app-cache/src/sqlite.ts
++++ b/packages/app-cache/src/sqlite.ts
+@@ -77,7 +77,7 @@ export const sqliteCache = (storage: CacheSqlStorage) => {
+               expiredReadableUntil = Schema.decodeUnknownSync(Cleared)(
+                 storage.sql
+                   .exec(
+-                    "SELECT max(max(stale, lease_until, touched)) AS until FROM executor_cache WHERE stale < ? AND lease_until < ? AND value IS NOT NULL",
++                    "SELECT max(max(stale, lease_until)) AS until FROM executor_cache WHERE stale < ? AND lease_until < ? AND value IS NOT NULL",
+                     now,
+                     now,
+                   )

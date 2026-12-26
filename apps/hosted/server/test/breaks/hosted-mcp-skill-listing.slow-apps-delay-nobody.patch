@@ -1,0 +1,13 @@
+--- a/packages/mcp/src/implementation/skill-catalog.ts
++++ b/packages/mcp/src/implementation/skill-catalog.ts
+@@ -163,9 +163,7 @@
+         );
+       }),
+       Effect.flatMap((loads) =>
+-        Effect.forEach(loads, (load) => load.await.pipe(Effect.timeoutOption(skillListingMillis)), {
+-          concurrency: "unbounded",
+-        }),
++        Effect.forEach(loads, (load) => load.await.pipe(Effect.timeoutOption(skillListingMillis))),
+       ),
+       Effect.tap((answers) =>
+         Effect.annotateCurrentSpan({

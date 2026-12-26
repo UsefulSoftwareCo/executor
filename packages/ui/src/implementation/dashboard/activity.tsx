@@ -25,17 +25,21 @@ import {
   ConnectIcon,
   FilterIcon,
   FlowIcon,
+  HelpCircleIcon,
   HourglassOffIcon,
   Key01Icon,
+  PencilEdit01Icon,
   RobotIcon,
   UnavailableIcon,
   UserIcon,
+  ViewIcon,
   WebhookIcon,
 } from "@hugeicons/core-free-icons";
 import type { App, Cursor } from "@executor-js/sdk";
 import type {
   ToolCall,
   ToolCallFilters,
+  ToolCallKindFilter,
   ToolCallPage,
   ToolCallRange,
   ToolCallSource,
@@ -297,6 +301,12 @@ const statuses: Record<
     ink: "text-muted-foreground",
   },
 };
+const kinds: Record<ToolCallKindFilter, { readonly label: string; readonly icon: Icon }> = {
+  query: { label: "Reads only", icon: ViewIcon },
+  mutation: { label: "Can make changes", icon: PencilEdit01Icon },
+  unrecorded: { label: "Not recorded", icon: HelpCircleIcon },
+};
+const kindOrder: readonly ToolCallKindFilter[] = ["query", "mutation", "unrecorded"];
 const statusOrder: readonly ToolCallStatus[] = [
   "succeeded",
   "failed",
@@ -524,6 +534,19 @@ const facetsFor = (
     }),
   });
   facets.push({
+    name: "kind",
+    label: "Kind",
+    icon: PencilEdit01Icon,
+    none: "All kinds",
+    value: search.kind,
+    choices: kindOrder.map((kind) => ({
+      value: kind,
+      label: kinds[kind].label,
+      mark: <HugeiconsIcon icon={kinds[kind].icon} strokeWidth={2} aria-hidden />,
+    })),
+    fallback: "Another kind",
+  });
+  facets.push({
     name: "status",
     label: "Status",
     icon: CheckmarkCircle02Icon,
@@ -667,6 +690,8 @@ function FilterMenuContent<E>({
     if (facet.name === "range") {
       const next = ranges.find(([each]) => each === value)?.[0];
       onChange({ range: next === defaultToolCallRange ? undefined : next });
+    } else if (facet.name === "kind") {
+      onChange({ kind: kindOrder.find((kind) => kind === value) });
     } else if (facet.name === "status") {
       onChange({ status: statusOrder.find((status) => status === value) });
     } else if (facet.name === "app") {
@@ -785,7 +810,7 @@ function Choices({
           <span className="min-w-0 truncate">{choice.label}</span>
         </DropdownMenuRadioItem>
       ))}
-      {loading && facet.name !== "status" && facet.name !== "range" && (
+      {loading && facet.name !== "kind" && facet.name !== "status" && facet.name !== "range" && (
         <div role="status" className="px-2 py-1.5 text-xs text-muted-foreground">
           Loading choices…
         </div>
@@ -1653,8 +1678,7 @@ function CallDetail({
           </span>
           <span className="block text-xs text-muted-foreground">
             {appName(call)}
-            {call.kind === "mutation" && " · Can make changes"}
-            {call.kind === "query" && " · Reads only"}
+            {call.kind !== null && ` · ${kinds[call.kind].label}`}
           </span>
         </Field>
         {call.version !== null && (

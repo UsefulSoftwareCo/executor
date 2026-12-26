@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the app list is read whatever the tool mode, a default tools list for an organization with no new-format app reads apps and access it never shows."
+}

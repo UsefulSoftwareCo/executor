@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a search did not leave out the apps its own list found to have a version or nothing deployed, every list and search would send a statement about apps that cannot be new-format ones."
+}

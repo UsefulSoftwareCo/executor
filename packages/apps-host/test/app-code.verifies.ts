@@ -14,5 +14,25 @@ export default {
         "the code the app host gives Worker Loader for an app carries the configured CPU limit, and no limits when none is configured",
       invariant: "apps-host-app-code-cpu-limit",
     },
+    "only-importable-modules": {
+      title:
+        "Worker Loader gets exactly the modules an app's main module can import, through any chain of imports and re-exports, and none of the others in its vendor set",
+      invariant: "apps-host-app-code-only-importable-modules",
+    },
+    "hostile-code-is-searched-quickly": {
+      title:
+        "finding the imports of an app whose code holds 60,000 blanks after an unfinished import takes under a second of CPU",
+      invariant: "apps-host-app-code-import-search-is-linear",
+    },
+    "every-import-form-loads": {
+      title:
+        "a running app gets the value of a static import, a re-export, a text module, a JSON module and a dynamic import that follows a string ending in from, while a vendor module nothing imports is never compiled",
+      invariant: "apps-host-app-code-imports-load",
+    },
+    "unfollowable-imports-load": {
+      title:
+        "a running app can import a vendor module by a name it or another vendor module computes, and require one through createRequire, though the host cannot see which module that is",
+      invariant: "apps-host-app-code-unfollowable-imports-load",
+    },
   },
 } as const satisfies TestFile;

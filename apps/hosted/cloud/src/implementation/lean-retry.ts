@@ -9,3 +9,9 @@ export const leanAfterMemory = <A, E, R>(
       Effect.annotateCurrentSpan("build.memory_retry", true).pipe(Effect.andThen(compile(true))),
     ),
   );
+
+const memoryStop = /^Worker exceeded memory limit\.?$/;
+const cpuStop = /^Worker exceeded CPU time limit\.?$/;
+
+export const stoppedForMemory = (message: string, lean: boolean) =>
+  memoryStop.test(message) || (lean && cpuStop.test(message));

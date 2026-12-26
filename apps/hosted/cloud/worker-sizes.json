@@ -5,9 +5,9 @@
     "why": "Signed packages: redirect-checked DID fetches, organization liveness and purge, owner-serialized package writes, app-bound publishing and private bundle URLs. Since the last record: about 48.5 KB from changes already on main, and 2.7 KB for renewing sign-ins through the relay"
   },
   "api-apps": {
-    "bytes": 5817513,
-    "staticBytes": 4326351,
-    "why": "About 48.4 KB from changes merged since the last record, then 1.7 KB for reading Activity's filters through its indexes, which takes them from 5 seconds or a 503 to under 0.7 seconds in large organizations"
+    "bytes": 5870098,
+    "staticBytes": 4376334,
+    "why": "Changes already on v2 since the last record, together with browser profiles, their Watchers and direct requests to a site"
   },
   "app-cards": {
     "bytes": 713080,
@@ -60,13 +60,13 @@
     "why": "Effect 4.1.4 to 4.2.1: the Effect modules the marketing Worker bundles grew with the release, as they did in every Worker; it is 50,087 bytes past its record, and taking the upgrade is worth about 2 ms of its cold start."
   },
   "mcp-server": {
-    "bytes": 2522921,
-    "staticBytes": 2403472,
-    "why": "About 47.4 KB from changes merged since the last record, then 3.6 KB for reading every app's tools together in tools/list, which sends up to twenty times fewer statements to Postgres"
+    "bytes": 2574511,
+    "staticBytes": 2455062,
+    "why": "About 47.2 KB from changes merged since the last record, then 4.4 KB for reading an organization's apps together in skills/list, which sends about a sixth of the statements for eleven apps"
   },
   "mcp-server-apps": {
-    "bytes": 2833911,
-    "staticBytes": 2693236,
-    "why": "Mostly changes already on v2 since the last record, then a few KB for renewing browser Watchers and cleaning up deleted browser profiles without holding up other host work"
+    "bytes": 2834851,
+    "staticBytes": 2696776,
+    "why": "About 48.3 KB from changes merged since the last record, then 2.8 KB for reading ahead in an All tools list, which answers a list over 20 apps in about a quarter of the time"
   }
 }

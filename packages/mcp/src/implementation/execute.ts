@@ -31,7 +31,7 @@ import {
   type ToolSearchTarget,
 } from "@executor-js/sdk/core";
 import { PagingStalled, pageProgress } from "@executor-js/utils/paging";
-import { Clock, Deferred, Duration, Effect, Option, Schema, Semaphore } from "effect";
+import { Clock, Deferred, Duration, Effect, Option, Result, Schema, Semaphore } from "effect";
 import {
   diagnostic,
   diagnosticSummary,
@@ -246,13 +246,14 @@ function listTools<E extends Error>(
   accounts: AppAccounts,
   paged: Effect.Effect<void>,
   exactly?: VersionId,
+  names?: ReadonlyArray<string>,
 ) {
   return Effect.gen(function* () {
     const list = (version?: VersionId, cursor?: Cursor) =>
       backend
         .listTools(
           { app, accounts, version, cursor, limit: 2_000 },
-          { refreshStale: false, unboundedPages: true },
+          { refreshStale: false, unboundedPages: true, names },
         )
         .pipe(Effect.tap(() => paged));
     const forModel = (items: ReadonlyArray<AppTool>) =>
@@ -266,7 +267,23 @@ function listTools<E extends Error>(
       page = yield* list(version, page.next);
       tools.push(...forModel(page.items));
     }
-    return { tools, routers: page.routers, version };
+    return { tools, routers: page.routers, version, namedOnly: page.namedOnly === true };
+  });
+}
+
+function listNamedTools<E extends Error>(
+  backend: McpBackend<E>,
+  app: AppId,
+  accounts: AppAccounts,
+  paged: Effect.Effect<void>,
+  paths: ReadonlyArray<string>,
+) {
+  return Effect.gen(function* () {
+    const whole = listTools(backend, app, accounts, paged);
+    if (paths.includes("")) return yield* whole;
+    const named = yield* listTools(backend, app, accounts, paged, undefined, paths.map(toolName));
+    const found = new Set(named.tools.map((tool) => toolPath(tool.name)));
+    return named.namedOnly && !paths.every((path) => found.has(path)) ? yield* whole : named;
   });
 }
 
@@ -582,9 +599,6 @@ const canonical = (name: string) => {
 const within = (path: string, namespace: string) =>
   path === namespace || path.startsWith(`${namespace}.`);
 
-type Described<E> = (
-  names: ReadonlyArray<string> | "all",
-) => Effect.Effect<ReadonlyArray<Entry>, E>;
 type Searchable<E> = (
   names: ReadonlyArray<string> | "all",
 ) => Effect.Effect<ReadonlyArray<SearchTarget>, E>;
@@ -794,7 +808,7 @@ const globalSearchPage = <E extends Error>(
   });
 
 const describeTools = <E>(
-  described: Described<E>,
+  described: (names: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<Entry>, E>,
   full: (entry: Entry) => Effect.Effect<Entry>,
   paths: ReadonlyArray<string>,
 ) =>
@@ -1448,15 +1462,29 @@ function catalog(
     const reported = Effect.sync(() => {
       progress.unavailableApps = unavailableApps();
     });
-    const toolsOf = onceEach((app: ListedApp) =>
-      discoverApp(app, "mcp.discovery.tools", (accounts) =>
-        listTools(backend, app.id, accounts, settled),
-      ).pipe(
+    const projected = (
+      app: ListedApp,
+      list: (accounts: AppAccounts) => ReturnType<typeof listTools<Error>>,
+    ) =>
+      discoverApp(app, "mcp.discovery.tools", list).pipe(
         Effect.flatMap((result) => project(app, result)),
         Effect.andThen(reported),
-      ),
+      );
+    const toolsOf = onceEach((app: ListedApp) =>
+      projected(app, (accounts) => listTools(backend, app.id, accounts, settled)),
     );
     const withTools = (app: ListedApp) => ({ app, load: toolsOf(app) });
+    const withNamedTools = (names: ReadonlyArray<string>) => (app: ListedApp) => {
+      const paths = names
+        .filter((name) => within(name, app.slug))
+        .map((name) => name.slice(app.slug.length + 1));
+      return {
+        app,
+        load: projected(app, (accounts) =>
+          listNamedTools(backend, app.id, accounts, settled, paths),
+        ),
+      };
+    };
     const searchBatches = new Map<AppId, ReadonlyArray<AppId>>();
     const claimSearchBatch = (selected: ReadonlyArray<{ readonly app: ListedApp }>) =>
       Effect.sync(() => {
@@ -1529,9 +1557,9 @@ function catalog(
     const byPath = <A extends { readonly path: string }>(left: A, right: A) =>
       left.path < right.path ? -1 : left.path > right.path ? 1 : 0;
 
-    const described = (names: ReadonlyArray<string> | "all") =>
+    const described = (names: ReadonlyArray<string> | "all", loading = withTools) =>
       Effect.gen(function* () {
-        const selected = named(names).map(withTools);
+        const selected = named(names).map(loading);
         if (names !== "all") for (const name of names) wanted.add(name);
         yield* load(selected);
         if (names !== "all") yield* revealNamed(selected);
@@ -1544,6 +1572,8 @@ function catalog(
         });
         return entries;
       }).pipe(withOperationSpan("mcp.describe.discovery"));
+    const describedAlone = (names: ReadonlyArray<string>) =>
+      described(names, withNamedTools(names));
     const lost: Lost = (targets) =>
       Effect.sync(() => {
         if (targets.length === 0) return;
@@ -1779,6 +1809,7 @@ function catalog(
       reachable,
       call,
       described,
+      describedAlone,
       full,
       searchable,
       lost,
@@ -2046,7 +2077,9 @@ function runProgram(
             })
           : undefined;
       const fallbackCatalog = yield* Effect.cached(
-        catalog(tools, progress, deadline, reach.named, markSpeculativeMissing),
+        catalog(tools, progress, deadline, reach.named, markSpeculativeMissing).pipe(
+          Effect.tapError((error) => recordFailure(progress, error)),
+        ),
       );
       let loadedFallback = false;
       const getFallback = fallbackCatalog.pipe(
@@ -2056,6 +2089,16 @@ function runProgram(
           }),
         ),
       );
+      const unread = new Map<string, Error>();
+      const unreadCalls = new Set<number>();
+      const failUnread = (error: Error) =>
+        Effect.gen(function* () {
+          const index = progress.callFibers.get(yield* Effect.fiberId);
+          if (index !== undefined) unreadCalls.add(index);
+          const message = diagnostic(error, { operation: "call", reference: progress.reference });
+          unread.set(message, error);
+          return yield* toolError(message);
+        });
       const prepared =
         tryHinted !== undefined
           ? yield* Effect.gen(function* () {
@@ -2083,7 +2126,7 @@ function runProgram(
                             Effect.mapError(() => toolError("Tool arguments must be JSON")),
                           );
                           if (hasAccountsKey(input)) {
-                            const fb = yield* getFallback;
+                            const fb = yield* getFallback.pipe(Effect.catch(failUnread));
                             const found = (yield* fb.described([fullPath])).find(
                               (c) => c.path === fullPath,
                             );
@@ -2127,7 +2170,7 @@ function runProgram(
                           }
                           const error = attempt.failure;
                           if (Schema.is(SlugHintStale)(error)) {
-                            const fb = yield* getFallback;
+                            const fb = yield* getFallback.pipe(Effect.catch(failUnread));
                             const found =
                               (yield* fb.exact(fullPath)) ??
                               (yield* fb.described([fullPath])).find((c) => c.path === fullPath);
@@ -2296,22 +2339,55 @@ function runProgram(
         readonly recheck: (error: CodeMode.Diagnostic) => Effect.Effect<void>;
         readonly unavailableApps: () => ReadonlyArray<typeof UnavailableApp.Type>;
       } = prepared;
+      const failedAs = (error: Error, operation: FailureSite["operation"]) => ({
+        kind: "ToolFailure" as const,
+        message: diagnostic(error, {
+          operation,
+          reference: progress.reference,
+          othersMayHaveRun: progress.calls.some(() => true),
+        }),
+      });
+      const matchedUnread =
+        !resolvedResult.ok && resolvedResult.error.kind === "ToolFailure"
+          ? unread.get(resolvedResult.error.message)
+          : undefined;
       const matchedMissing =
         !resolvedResult.ok && resolvedResult.error.kind === "ToolFailure"
           ? speculativeMissing.get(resolvedResult.error.message)
           : undefined;
-      if (!resolvedResult.ok && matchedMissing !== undefined) {
+      if (
+        matchedUnread !== undefined &&
+        progress.calls.every((_, index) => unreadCalls.has(index))
+      ) {
+        progress.calls.length = 0;
+        return failure(
+          "ExecutionFailure",
+          diagnostic(matchedUnread, { operation: "discover", reference: progress.reference }),
+        );
+      }
+      if (!resolvedResult.ok && matchedUnread !== undefined) {
+        resolvedResult = { ...resolvedResult, error: failedAs(matchedUnread, "call") };
+      } else if (!resolvedResult.ok && matchedMissing !== undefined) {
         if (matchedMissing.index !== undefined) delete progress.calls[matchedMissing.index];
-        const fb = prepared.hinted ? yield* getFallback : prepared;
-        yield* fb.described([matchedMissing.path]).pipe(Effect.ignore);
-        diagTarget = fb;
-        resolvedResult = {
-          ...resolvedResult,
-          error: {
-            kind: "UnknownTool" as const,
-            message: `Tool '${matchedMissing.path}' is not available`,
-          },
-        };
+        const listed = prepared.hinted
+          ? yield* Effect.result(getFallback)
+          : Result.succeed(prepared);
+        if (Result.isFailure(listed)) {
+          resolvedResult = { ...resolvedResult, error: failedAs(listed.failure, "discover") };
+        } else {
+          const fb = listed.success;
+          yield* fb.described([matchedMissing.path]).pipe(Effect.ignore);
+          diagTarget = fb;
+          resolvedResult = {
+            ...resolvedResult,
+            error: {
+              kind: "UnknownTool" as const,
+              message: fb.namespaces.has(matchedMissing.path.split(".")[0] ?? "")
+                ? `Tool '${matchedMissing.path}' is not available`
+                : `Unknown tool '${matchedMissing.path}'.`,
+            },
+          };
+        }
       } else if (prepared.hinted && loadedFallback) {
         diagTarget = yield* getFallback;
       }
@@ -2486,8 +2562,9 @@ export function callTools(input: typeof CallInput.Type): Program {
                 const idx = progress.callFibers.get(fiber);
                 if (idx !== undefined) fallbackSpeculativeNotFound.add(idx);
               }),
-            ),
+            ).pipe(Effect.tapError((error) => recordFailure(progress, error))),
           );
+          const unread = new Map<number, Error>();
           let usedFallback = false;
           const getFallback = fallbackCatalog.pipe(
             Effect.tap(() =>
@@ -2496,7 +2573,10 @@ export function callTools(input: typeof CallInput.Type): Program {
               }),
             ),
           );
-          const runHinted = (request: typeof CallRequest.Type, index: number) =>
+          const runHinted = (
+            request: typeof CallRequest.Type,
+            index: number,
+          ): Effect.Effect<CallOutcome> =>
             Effect.gen(function* () {
               const path = named[index] ?? "";
               const { slug, name: tool, hint } = hintedCalls[index]!;
@@ -2558,7 +2638,17 @@ export function callTools(input: typeof CallInput.Type): Program {
                 }
                 const error = attempt.failure;
                 if (Schema.is(SlugHintStale)(error)) {
-                  const discovered = yield* getFallback;
+                  const listed = yield* Effect.result(getFallback);
+                  if (Result.isFailure(listed)) {
+                    unread.set(index, listed.failure);
+                    yield* finish("failure");
+                    return callFailure(
+                      expr,
+                      "ToolFailure",
+                      diagnostic(listed.failure, site("call")),
+                    );
+                  }
+                  const discovered = listed.success;
                   const exactEntry = yield* discovered.exact(path);
                   const fallbackEntries =
                     exactEntry === undefined ? yield* discovered.described([path]) : [];
@@ -2612,7 +2702,16 @@ export function callTools(input: typeof CallInput.Type): Program {
                           .acceptsUnlistedTools(hint.id)
                           .pipe(Effect.orElseSucceed(() => false));
                   if (!unlisted) {
-                    const discovered = yield* getFallback;
+                    const listed = yield* Effect.result(getFallback);
+                    if (Result.isFailure(listed)) {
+                      delete progress.calls[index];
+                      return callFailure(
+                        request.path,
+                        "ToolFailure",
+                        diagnostic(listed.failure, site("discover")),
+                      );
+                    }
+                    const discovered = listed.success;
                     const fallbackEntries = yield* discovered.described([path]);
                     delete progress.calls[index];
                     return unknownOutcome(discovered, request, path, fallbackEntries);
@@ -2637,6 +2736,11 @@ export function callTools(input: typeof CallInput.Type): Program {
           if (Option.isNone(outcomes)) {
             yield* Effect.annotateCurrentSpan("executor.timeout.phase", "program");
             return failure("TimeoutExceeded", timeoutMessage(limits.timeoutMs, "program"));
+          }
+          const [firstUnread] = unread.values();
+          if (firstUnread !== undefined && unread.size === requests.length) {
+            progress.calls.length = 0;
+            return failure("ExecutionFailure", diagnostic(firstUnread, site("discover")));
           }
           yield* Effect.annotateCurrentSpan({
             "executor.call.count": requests.length,
@@ -2822,5 +2926,5 @@ export const searchCatalog = (backend: McpBackend<Error>, input: typeof SearchIn
 
 export const describeCatalog = (backend: McpBackend<Error>, input: typeof DescribeInput.Type) =>
   readCatalog(backend, (discovered) =>
-    describeTools(discovered.described, discovered.full, input.paths),
+    describeTools(discovered.describedAlone, discovered.full, input.paths),
   ).pipe(Effect.map(({ value }) => value));

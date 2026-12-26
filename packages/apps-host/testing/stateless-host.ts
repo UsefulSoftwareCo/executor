@@ -1,11 +1,13 @@
 import { Effect, Exit, Scope } from "effect";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { mkdtempSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { startAppsHost } from "../src/node/host-process.ts";
+import type { StoredBuild } from "../src/contracts/host-api.ts";
 import { defaultHostLimits, type HostLimits } from "../src/contracts/limits.ts";
 import type { CapabilitiesHandler } from "../src/node/host-client.ts";
 import type { Invocation } from "../src/worker/records.ts";
@@ -309,6 +311,35 @@ export interface Answer {
   readonly ms: number;
 }
 
+export interface VendoredCode {
+  readonly imports: string;
+  readonly answers: Readonly<Record<string, string>>;
+  readonly modules?: StoredBuild["modules"];
+  readonly vendor: Readonly<Record<string, string>>;
+}
+
+const vendoredModules = (code: VendoredCode, observer: string): StoredBuild["modules"] => ({
+  "app.js": `import App from "./stateless.js";
+${code.imports}
+const answers = {
+${Object.entries(code.answers)
+  .map(([name, body]) => `  ${JSON.stringify(name)}: async () => { ${body} },`)
+  .join("\n")}
+};
+export default class extends App {
+  async route(url) {
+    try {
+      return Response.json(await answers[url.pathname.slice(1)]());
+    } catch (error) {
+      return Response.json(String(error), { status: 500 });
+    }
+  }
+}
+`,
+  "stateless.js": appModule(observer),
+  ...code.modules,
+});
+
 export interface StatelessHost {
   readonly app: string;
   readonly call: (method: string, route: string, body?: unknown) => Promise<Answer>;
@@ -326,6 +357,10 @@ export interface StatelessHost {
   ) => Promise<A | undefined>;
   readonly neighbour: () => Promise<{
     readonly app: string;
+    readonly call: (method: string, route: string, body?: unknown) => Promise<Answer>;
+  }>;
+  readonly vendored: (code: VendoredCode) => Promise<{
+    readonly ok: boolean;
     readonly call: (method: string, route: string, body?: unknown) => Promise<Answer>;
   }>;
   readonly profile: (name: string) => Promise<unknown>;
@@ -403,15 +438,23 @@ const served = (
     }).pipe(Effect.provide(NodeServices.layer), Effect.orDie);
     const named = () => `app_stateless_${crypto.randomUUID().slice(0, 8)}`;
     const app = named();
-    const deployOf = (app: string) =>
+    const deployOf = (app: string, code?: VendoredCode) =>
       Effect.gen(function* () {
+        const vendorSet = code === undefined ? undefined : JSON.stringify(code.vendor);
+        const vendor =
+          vendorSet === undefined ? null : createHash("sha256").update(vendorSet).digest("hex");
+        if (vendorSet !== undefined)
+          writeFileSync(path.join(directory, "vendor", `${vendor}.json`), vendorSet);
         const build = `bld_${crypto.randomUUID().slice(0, 8)}`;
         yield* host
           .storeBuild(build, {
             mainModule: "app.js",
-            modules: { "app.js": appModule(observer.origin) },
+            modules:
+              code === undefined
+                ? { "app.js": appModule(observer.origin) }
+                : vendoredModules(code, observer.origin),
             url: `https://${app}.test.invalid`,
-            vendor: null,
+            vendor,
             contractVersion: 2,
           })
           .pipe(Effect.orDie);
@@ -489,6 +532,11 @@ const served = (
         const deployed = await Effect.runPromise(deployOf(other));
         if (!deployed.ok) throw new Error(JSON.stringify(deployed.error));
         return { app: other, call: callOf(other) };
+      },
+      vendored: async (code: VendoredCode) => {
+        const other = named();
+        const deployed = await Effect.runPromise(deployOf(other, code));
+        return { ok: deployed.ok, call: callOf(other) };
       },
       profile: (name: string) =>
         Effect.runPromise(host.readProfile(app, { name, owner: { kind: "app" } })),

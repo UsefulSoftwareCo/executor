@@ -37,6 +37,7 @@ interface LargeEntry {
 
 const largeEntries = 32;
 const sharedLoadMillis = 30_000;
+const checkBeforeRunHoldsMillis = 1_000;
 
 class Decoded {
   readonly value: unknown;
@@ -191,7 +192,7 @@ export const makeDeclarations = (options: {
         ),
       );
     });
-  const checksOf = (state: InvocationSnapshot) => {
+  const checksOf = (state: Pick<InvocationSnapshot, "selections">) => {
     const selected = state.selections.flatMap(({ required, accounts }) =>
       accounts.map((account) => ({ account, provider: required.definition })),
     );
@@ -224,7 +225,10 @@ export const makeDeclarations = (options: {
         { concurrency: "unbounded", discard: true },
       );
     });
-  const authorizeAll = (owner: OwnerId, states: ReadonlyArray<InvocationSnapshot>) =>
+  const authorizeAll = (
+    owner: OwnerId,
+    states: ReadonlyArray<Pick<InvocationSnapshot, "app" | "selections">>,
+  ) =>
     Effect.gen(function* () {
       const lifecycle = options.lifecycle;
       const checks = states.map(checksOf);
@@ -323,11 +327,28 @@ export const makeDeclarations = (options: {
         readonly refreshStale?: boolean;
         readonly shareDecoded?: boolean;
         readonly shareLoads?: boolean;
+        readonly beforeRun?: ReturnType<typeof authorize>;
       } = {},
     ) =>
       Effect.gen(function* () {
         const started = yield* Clock.currentTimeMillis;
-        const evaluated = resolve(state, options.resolveAccount).pipe(Effect.flatMap(evaluate));
+        const { beforeRun } = policy;
+        const resolved = resolve(state, options.resolveAccount);
+        const checked =
+          beforeRun === undefined
+            ? resolved
+            : Effect.gen(function* () {
+                const asked = yield* Clock.currentTimeMillis;
+                const sentAfterCheck = Effect.andThen(Effect.yieldNow, Effect.exit(resolved));
+                const [, context] = yield* Effect.all([beforeRun, sentAfterCheck], {
+                  concurrency: "unbounded",
+                });
+                const waited = (yield* Clock.currentTimeMillis) - asked;
+                if (Exit.isFailure(context) || waited > checkBeforeRunHoldsMillis) yield* beforeRun;
+                return yield* context;
+              });
+        const authorized = beforeRun === undefined ? authorize(state) : Effect.void;
+        const evaluated = Effect.flatMap(checked, evaluate);
         if (policy.live === true) {
           yield* Effect.annotateCurrentSpan("executor.declarations.cache", "live");
           return yield* evaluated;
@@ -371,7 +392,7 @@ export const makeDeclarations = (options: {
               if (options.cache.outdated(state.app.id, running.started)) return yield* joined;
               if (policy.current !== undefined && !(yield* policy.current(value)))
                 return yield* load;
-              yield* resolve(state, options.resolveAccount);
+              yield* resolved;
               yield* Effect.annotateCurrentSpan("executor.declarations.shared", true);
               return value;
             });
@@ -428,7 +449,7 @@ export const makeDeclarations = (options: {
             const stale = age >= declarationFreshness.freshMillis;
             const background = options.background;
             if (stale && policy.refreshStale === false) {
-              yield* authorize(state);
+              yield* authorized;
               yield* Effect.annotateCurrentSpan({
                 "executor.declarations.cache": "stale",
                 "executor.declarations.age_ms": age,
@@ -446,7 +467,7 @@ export const makeDeclarations = (options: {
               });
               return yield* loaded;
             }
-            yield* authorize(state);
+            yield* authorized;
             yield* Effect.annotateCurrentSpan({
               "executor.declarations.cache": stale ? "stale" : "hit",
               "executor.declarations.age_ms": age,

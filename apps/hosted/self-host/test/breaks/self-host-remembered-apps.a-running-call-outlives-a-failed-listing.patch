@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/execute.ts b/packages/mcp/src/implementation/execute.ts
+--- a/packages/mcp/src/implementation/execute.ts
++++ b/packages/mcp/src/implementation/execute.ts
+@@ -2607,7 +2607,7 @@ export function callTools(input: typeof CallInput.Type): Program {
+                 }
+                 const error = attempt.failure;
+                 if (Schema.is(SlugHintStale)(error)) {
+-                  const listed = yield* Effect.result(getFallback);
++                  const listed = Result.succeed(yield* getFallback);
+                   if (Result.isFailure(listed)) {
+                     unread.set(index, listed.failure);
+                     yield* finish("failure");

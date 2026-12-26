@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/control-plane.ts b/packages/apps-host/src/node/control-plane.ts
+--- a/packages/apps-host/src/node/control-plane.ts
++++ b/packages/apps-host/src/node/control-plane.ts
+@@ -2175,7 +2175,7 @@ export const makeControlPlane = (options: {
+       freshenEachLater: (known) =>
+         background(
+           Effect.forEach(known, (deployment) => freshen(deployment.app, deployment), {
+-            concurrency: FRESHENED_AT_ONCE,
++            concurrency: "unbounded",
+             discard: true,
+           }),
+         ),

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the timer is cleared only after an answer, each failed renewal keeps its relay object in memory, and billed, for the full minute."
+}

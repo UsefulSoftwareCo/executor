@@ -3232,18 +3232,20 @@ export const makeOAuth = (
               .pipe(Effect.flatMap((allowed) => (allowed ? Effect.void : Effect.fail(refused))))
           : Effect.void;
       yield* linked;
-      const account = yield* ownedAccount(db, {
-        account: input.account,
-        owner: verified.owner,
-      }).pipe(Effect.catchTag("AccountNotFound", () => Effect.fail(refused)));
+      const row = yield* query(() =>
+        db.findFirst("accounts", {
+          join: (b) => b.providerDefinition(),
+          where: (b) => b.and(b("id", "=", input.account), b("owner", "=", verified.owner)),
+        }),
+      );
+      if (row === null) return yield* refused;
+      const account = yield* decode(StoredAccount, row);
       if (forLink !== undefined) {
         const required = yield* newFormat.requirement(verified, forLink.requirement);
         if (required === undefined || required === null || required.provider !== account.provider)
           return yield* refused;
       }
-      const provider = yield* storedProvider(account.provider).pipe(
-        Effect.catchTag("ProviderNotFound", () => Effect.fail(new StorageError())),
-      );
+      const provider = yield* decode(Provider, row.providerDefinition);
       const resolution: Resolution = { contested: false };
       const credential = yield* resolveCredentials(
         "resolve",

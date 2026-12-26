@@ -183,6 +183,10 @@ const protocols = [
   McpProtocol.v2025_03_26,
 ] as const;
 const nativeProtocols = [McpProtocol.v2025_11_25, McpProtocol.v2025_06_18] as const;
+const eventsMethods = new Set(["events/list", "events/subscribe", "events/unsubscribe"]);
+const answersEventsApart = (request: HttpServerRequest.HttpServerRequest) =>
+  request.headers["mcp-protocol-version"] === "2026-07-28" &&
+  eventsMethods.has(request.headers["mcp-method"] ?? "");
 
 const callerIdentity = (product: string, mode: Exclude<ElicitationMode, "browser">) =>
   JSON.stringify([product, mode]);
@@ -524,7 +528,9 @@ const serveMcp = (options: McpOptions) =>
           toolkit,
           surfaceSource(options.backend, dispatch),
           McpServer.events(eventsHandler(options.backend)),
-          McpServer.skillCatalog(skillCatalog(options.backend, options.caller)),
+          McpServer.skillCatalog(
+            skillCatalog(options.backend, options.caller, options.permissions),
+          ),
           nativeLayer,
         ).pipe(
           Layer.provide(
@@ -558,9 +564,11 @@ const serveMcp = (options: McpOptions) =>
           Effect.gen(function* () {
             const reads = yield* Semaphore.make(surfaceLimits.detailConcurrency);
             const read = reads.withPermits(1);
+            const toolMode = yield* toolModeOf;
+            const apps = yield* Effect.cached(read(surfaceApps(options.backend)));
             const surfaced = Effect.provideService(answer, CurrentSurfaceRequest, {
-              toolMode: yield* toolModeOf,
-              apps: yield* Effect.cached(read(surfaceApps(options.backend))),
+              toolMode,
+              apps,
               read,
             });
             if (request.method !== "POST") return yield* surfaced;
@@ -568,12 +576,19 @@ const serveMcp = (options: McpOptions) =>
               Effect.flatMap((body) =>
                 Effect.gen(function* () {
                   const parsed = parseRequestBody(body);
+                  const single = parsed?.batch === false ? parsed.entries[0] : undefined;
                   if (
                     native !== undefined &&
                     registersNative(body, parsed?.entries, nativeRegistration.known)
                   )
-                    yield* nativeRegistration.current;
-                  const single = parsed?.batch === false ? parsed.entries[0] : undefined;
+                    yield* toolMode !== "legacy" && single?.method === "tools/list"
+                      ? Effect.interruptible(
+                          Effect.all([nativeRegistration.current, Effect.exit(apps)], {
+                            concurrency: 2,
+                            discard: true,
+                          }),
+                        )
+                      : nativeRegistration.current;
                   const listing =
                     single === undefined
                       ? undefined
@@ -623,6 +638,9 @@ const serveMcp = (options: McpOptions) =>
       return toolModeOf.pipe(
         Effect.flatMap((mode) => Effect.annotateCurrentSpan("executor.mcp.tool_mode", mode)),
         Effect.andThen(options.mode),
+        Effect.map((mode) =>
+          mode === "native" && answersEventsApart(request) ? ("automatic" as const) : mode,
+        ),
         Effect.flatMap((mode) =>
           partition === undefined
             ? Match.value(mode).pipe(
@@ -655,6 +673,8 @@ const serveMcp = (options: McpOptions) =>
     const approvals: BrowserApprovals = {
       get: (product, address) =>
         executions.browserView(browserIdentity(product, address.sessionId), address.requestId),
+      askedAccounts: (product, address) =>
+        executions.askedAccounts(browserIdentity(product, address.sessionId), address.requestId),
       answer: (product, address, response) =>
         executions.answerInBrowser(
           browserIdentity(product, address.sessionId),

@@ -46,12 +46,12 @@ export default {
     },
     "surface-reads-bounded": {
       title:
-        "initialize, tools/list and tools/call read the backend no more often for a fixed grant in every mode and client than the surface did before it moved onto effect's tool source",
+        "initialize, tools/list and tools/call read the backend no more often for a fixed grant in every mode and client than the surface did before it moved onto effect's tool source, and an all-tools page cut at 2,500 tools opens at most seven apps and makes at most one page read more",
       invariant: "mcp-tool-surface-reads-bounded",
     },
     "surface-reads-in-flight-bounded": {
       title:
-        "a JSON-RPC batch of tools/list requests never has more than eight catalog reads in flight at once, however many lists and apps it holds",
+        "one tools/list reads side by side in every surfaced mode, and a JSON-RPC batch of them never has more than eight catalog reads in flight at once, however many lists and apps it holds",
       invariant: "mcp-tool-surface-reads-in-flight-bounded",
     },
     "calls-carry-their-client-session": {

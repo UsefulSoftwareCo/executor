@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/worker/records.ts b/packages/apps-host/src/worker/records.ts
+index 6a02309b3b..574d616979 100644
+--- a/packages/apps-host/src/worker/records.ts
++++ b/packages/apps-host/src/worker/records.ts
+@@ -18,7 +18,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
+ 
+ export const RETENTION = {
+   callsMs: 30 * DAY_MS,
+-  failedMs: 90 * DAY_MS,
++  failedMs: 30 * DAY_MS,
+   runsMs: 90 * DAY_MS,
+   removedMs: 30 * DAY_MS,
+   maxBytes: 500 * 1024 * 1024,

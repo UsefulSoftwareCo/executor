@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a call asked for the format of an app whose version it had read, the program would remember the answer, and its next call would fail with AppNotDeployed after the app changed."
+}

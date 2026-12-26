@@ -197,12 +197,6 @@ const isExpiredSessionError = (
   cached: CachedMcpSession,
 ): boolean => {
   if (cached.stateless || cached.sessionId === undefined) return false;
-  if (
-    Schema.is(ProviderError)(error) &&
-    (error.reason === "unauthorized" || error.reason === "forbidden" || error.reason === "rejected")
-  ) {
-    return responses.get(401)?.session === true || responses.get(403)?.session === true;
-  }
   if (!Schema.is(McpError)(error) || error.status === undefined) return false;
   const response = responses.get(error.status);
   if (response?.session !== true) return false;
@@ -804,7 +798,7 @@ function withClient<A, E>(
             "http",
             cached,
             undefined,
-            onResponses,
+            undefined,
             { id, response: sent.streamed },
             remainingMs,
           );
@@ -922,9 +916,11 @@ function withClient<A, E>(
               }
               return reusedResult.success;
             }
-            if (!isExpiredSessionError(reusedResult.failure, errorResponses, cached))
-              return yield* Effect.fail(reusedResult.failure);
-            yield* clear(cached);
+            const { failure: refusal } = reusedResult;
+            const expired = isExpiredSessionError(refusal, errorResponses, cached);
+            if (expired || (Schema.is(ProviderError)(refusal) && refusesCredentials(refusal)))
+              yield* clear(cached);
+            if (!expired) return yield* Effect.fail(refusal);
           }
           return yield* attempt("http", undefined, persist).pipe(
             Effect.catch((error) =>

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the hint no longer asks whether the grant selects the app for tools, an app granted for events alone is hinted, though the tool catalog leaves it out."
+}

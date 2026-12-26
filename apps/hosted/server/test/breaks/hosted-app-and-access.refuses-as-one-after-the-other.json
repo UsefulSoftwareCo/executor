@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a failed app read ended the list at once, the answer would depend on which read ended first: an app the caller may not use would be refused as unavailable or as missing instead of as forbidden."
+}

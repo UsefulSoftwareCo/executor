@@ -1,0 +1,16 @@
+diff --git a/apps/hosted/server/src/implementation/access.ts b/apps/hosted/server/src/implementation/access.ts
+index 04489c0030..14ddce88c1 100644
+--- a/apps/hosted/server/src/implementation/access.ts
++++ b/apps/hosted/server/src/implementation/access.ts
+@@ -166,9 +166,10 @@ const usableAppWithLinks = (
+       ],
+       { concurrency: "unbounded" },
+     );
++    const found = yield* Effect.fromResult(current);
+     const { access, accounts } = yield* authority;
+     if (!access.canUse) return yield* new OrganizationForbidden();
+-    return { app: yield* Effect.fromResult(current), linked: accounts };
++    return { app: found, linked: accounts };
+   });
+ export const selectedApp = (
+   executor: Executor,

@@ -1,0 +1,15 @@
+diff --git a/apps/hosted/server/src/implementation/mcp.ts b/apps/hosted/server/src/implementation/mcp.ts
+index 8a2763d7cb..a031045cd3 100644
+--- a/apps/hosted/server/src/implementation/mcp.ts
++++ b/apps/hosted/server/src/implementation/mcp.ts
+@@ -447,9 +447,7 @@ export const hostedMcpBackend = Effect.gen(function* () {
+                 app: app.id,
+                 version: input.version,
+               })).requirements;
+-        const linked = yield* discovered === undefined
+-          ? discoveryAccounts
+-          : permittedLinks(discovered.links);
++        const linked = yield* discoveryAccounts;
+         return linkedRequirements(
+           requirements.accounts,
+           "user",

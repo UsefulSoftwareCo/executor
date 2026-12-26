@@ -33,12 +33,13 @@ const phaseAttribute = {
   "alchemy.runtime.initialize": "executor.initialize_ms",
   "alchemy.runtime.wait": "executor.runtime_wait_ms",
   "alchemy.response": "executor.response_ready_ms",
-  "alchemy.cleanup": "executor.cleanup_ms",
+  "alchemy.cleanup": "executor.slow_cleanup_ms",
   "alchemy.do.initialize": "executor.do_initialize_ms",
   "alchemy.do.wait": "executor.do_wait_ms",
   "alchemy.do.response": "executor.do_response_ready_ms",
 };
-// external: Cloudflare bills each log line, so the Alchemy patch logs no wait of 0 ms (patches/alchemy.md).
+// external: Cloudflare bills each log line, so the Alchemy patch logs no wait of 0 ms and no
+// cleanup under 100 ms (patches/alchemy.md).
 const waitBeforeResponse = {
   "executor.response_ready_ms": "executor.runtime_wait_ms",
   "executor.do_response_ready_ms": "executor.do_wait_ms",

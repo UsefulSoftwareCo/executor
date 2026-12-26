@@ -202,13 +202,45 @@ const locatorOrigin = accessor(URL, "origin");
 const { parse, stringify } = JSON;
 const { create } = Object;
 const { deleteProperty, ownKeys } = Reflect;
+const timeoutAfter = AbortSignal.timeout.bind(AbortSignal);
 const randomHandle = crypto.randomUUID.bind(crypto);
 const runIn = AsyncLocalStorage.prototype.run;
 const eachHeader = Headers.prototype.forEach;
 const includes = String.prototype.includes, replaced = String.prototype.replace;
 const sealed = /exsec2?_[0-9a-f]+_/g;
 const perRequest = /^(?:accept|b3|baggage|content-length|content-type|last-event-id|mcp-protocol-version|mcp-session-id|traceparent|tracestate|user-agent|x-b3-.*|x-executor-.*)$/;
-export const withRemoteSessions = (scope, send) => scope === undefined ? send() : apply(runIn, remoteSessions, [parse(scope), send]);
+/**
+ * Runs a call with the remote sessions it may use, and notes in \`used\` those it sends a request on.
+ * When the app closed one of them meanwhile, the last call on it to end also ends it at the server,
+ * at the address and with the headers it last used there.
+ */
+export const withRemoteSessions = async (scope, send, waitUntil) => {
+  if (scope === undefined) return send();
+  const used = create(null);
+  const call = { ...parse(scope), used };
+  try {
+    return await apply(runIn, remoteSessions, [call, send]);
+  } finally {
+    call.used = undefined;
+    for (let at = 0, handles = ownKeys(used); at < handles.length; at++) {
+      const { session, url, sentHeaders } = used[handles[at]];
+      session.calls -= 1;
+      if (session.closed && session.calls === 0) {
+        forgotten(handles[at]);
+        try { waitUntil(ended(url, sentHeaders)); } catch {}
+      }
+    }
+  }
+};
+const ended = async (url, sentHeaders) => {
+  apply(deleteHeader, sentHeaders, ["content-type"]);
+  apply(deleteHeader, sentHeaders, ["content-length"]);
+  try {
+    const response = await sent(url, { __proto__: null, method: "DELETE", headers: sentHeaders, redirect: "manual", signal: timeoutAfter(5000) });
+    const unread = apply(body, response, []);
+    if (unread !== null) await apply(cancel, unread, []);
+  } catch {}
+};
 /**
  * The remote sessions this isolate's calls opened, by the random handle the app knows each by, the
  * most recent of at most \`keptSessions\`, and the handle last given at each \`place\`.
@@ -244,7 +276,8 @@ const ownerOf = (scope, url, given) => {
  * \`fetch\` for an app that speaks MCP to a remote server. The app knows a session the server opens
  * by a random handle; its id stays here with whose it is. A request on a session of another owner
  * goes on its own owner's at that place, or is answered as a server answers a session it no longer
- * knows, so the app opens one.
+ * knows, so the app opens one. A server that ends a session cuts off the answers it still owes on
+ * it, so a session the app closes while another call is on it stays open until that call has ended.
  */
 async function fetch(input, init) {
   const scope = apply(scopeStore, remoteSessions, []);
@@ -262,10 +295,24 @@ async function fetch(input, init) {
     }
     const session = handle === undefined ? undefined : sessions[handle];
     if (session === undefined) return new Answer(stringify({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "Session not found" } }), { status: 404, headers: { "content-type": "application/json" } });
-    apply(setHeader, apply(outgoingHeaders, request, []), [sessionHeader, session.id]);
-    deleteProperty(sessions, handle);
-    if (closing) deleteProperty(latest, asked.place);
-    else sessions[handle] = session;
+    const { used } = scope;
+    if (closing && session.calls > (used?.[handle] === undefined ? 0 : 1)) {
+      session.closed = true;
+      return new Answer(null, { status: 204 });
+    }
+    const sentHeaders = apply(outgoingHeaders, request, []);
+    apply(setHeader, sentHeaders, [sessionHeader, session.id]);
+    if (closing) {
+      session.closed = false;
+      forgotten(handle);
+    } else {
+      deleteProperty(sessions, handle);
+      sessions[handle] = session;
+      if (used !== undefined) {
+        if (used[handle] === undefined) session.calls += 1;
+        used[handle] = { session, url: apply(outgoingUrl, request, []), sentHeaders };
+      }
+    }
   }
   const response = await (request === undefined ? sent(input, init) : sent(request));
   const code = apply(status, response, []);
@@ -275,10 +322,10 @@ async function fetch(input, init) {
   if (handle === null || sessions[handle]?.id !== id) {
     asked ??= ownerOf(scope, apply(outgoingUrl, new Outgoing(input instanceof Outgoing ? apply(outgoingUrl, input, []) : input), []), given);
     handle = randomHandle();
-    sessions[handle] = { id, owner: asked.owner, place: asked.place };
+    sessions[handle] = { id, owner: asked.owner, place: asked.place, calls: 0, closed: false };
     latest[asked.place] = handle;
     const all = ownKeys(sessions);
-    if (all.length > keptSessions) forgotten(all[0]);
+    for (let at = 0; all.length > keptSessions && at < all.length; at++) if (sessions[all[at]].calls === 0) { forgotten(all[at]); break; }
   }
   const copied = new HeaderList(apply(headers, response, []));
   apply(setHeader, copied, [sessionHeader, handle]);

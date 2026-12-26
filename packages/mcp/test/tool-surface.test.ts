@@ -317,6 +317,18 @@ const fakeBackend = (): McpBackend<Error> => {
     findEventSubscription: () => Effect.succeed(null),
     subscribeEvent: () => unused,
     unsubscribeEvent: () => unused,
+    nativeApps: {
+      declared: Effect.succeed([]),
+      visible: Effect.succeed(new Set<string>()),
+      served: Effect.succeed([]),
+      resources: Effect.succeed([]),
+      resourceTemplates: Effect.succeed([]),
+      prompts: Effect.succeed([]),
+      readPage: () => unused,
+      readResource: () => unused,
+      getPrompt: () => unused,
+      complete: () => unused,
+    },
   };
 };
 
@@ -746,6 +758,19 @@ const toolName = /^[a-zA-Z0-9_]{1,64}$/u;
 
 const readsGrant = makeApps([3, 5, 2, 30, 1], 0);
 const readsInFlightPerRequest = 8;
+const cutGrant = makeApps(
+  Array.from({ length: 12 }, () => 900),
+  0,
+);
+const aheadOfCut: Readonly<Record<string, number>> = {
+  listAccounts: 7,
+  searchableTools: 7,
+  searchTools: 1,
+};
+const readsBeforeReadingAhead: ReadonlyArray<Readonly<Record<string, number>>> = [
+  { listAccounts: 3, searchTools: 25, searchableTools: 3 },
+  { listAccounts: 4, searchTools: 25, searchableTools: 4 },
+];
 
 const readsBeforeToolSource: Readonly<
   Record<string, Readonly<Record<string, Readonly<Record<string, number>>>>>
@@ -1349,13 +1374,28 @@ tests(declarations, {
                     count: Math.min(count, ceiling[step]?.[method] ?? 0),
                   });
             }
+        const cut = yield* connect(cutGrant, "all-tools", "Codex");
+        let cursor: string | undefined;
+        for (const before of readsBeforeReadingAhead) {
+          const reads = new Map<string, number>();
+          const page = yield* cut.page(cursor).pipe(Effect.provideService(Reads, reads));
+          expect(page.tools.length).toBe(2_500 + (cursor === undefined ? genericTools.length : 0));
+          expect(reads.get("listApps")).toBe(1);
+          reads.delete("listApps");
+          for (const [method, count] of reads)
+            expect({ method, count }).toEqual({
+              method,
+              count: Math.min(count, (before[method] ?? 0) + (aheadOfCut[method] ?? 0)),
+            });
+          cursor = page.next;
+        }
       }),
     { runs: 4 },
   ),
   "surface-reads-in-flight-bounded": property(
     {
       apps: Schema.Int.check(Schema.isBetween({ minimum: 9, maximum: 16 })),
-      lists: Schema.Int.check(Schema.isBetween({ minimum: 2, maximum: 5 })),
+      lists: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 5 })),
     },
     ({ apps, lists }) =>
       Effect.gen(function* () {
@@ -1372,14 +1412,14 @@ tests(declarations, {
             .pipe(Effect.provideService(Concurrent, inFlight));
           for (const listed of answered)
             expect(pageOf(listed).tools.length).toBeGreaterThan(genericTools.length);
-          if (mode !== "all-tools") expect(inFlight.peak).toBeGreaterThan(1);
+          expect(inFlight.peak).toBeGreaterThan(1);
           expect({ mode, peak: inFlight.peak }).toEqual({
             mode,
             peak: Math.min(inFlight.peak, readsInFlightPerRequest),
           });
         }
       }),
-    { runs: 6 },
+    { runs: 6, regressions: { "one list": { apps: 9, lists: 1 } } },
   ),
   "surface-approvals-follow-mode": property(
     {

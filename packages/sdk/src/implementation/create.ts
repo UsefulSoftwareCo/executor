@@ -29,6 +29,7 @@ import { browserErasures } from "./browser-erasure.ts";
 import { makeOwners } from "./owners.ts";
 import { makeSchedules } from "./schedules.ts";
 import { makeTools } from "./tools.ts";
+import { makeSkillsPrefetch } from "./skill-prefetch.ts";
 import { makeSkills } from "./skills.ts";
 import { toEffectRuntime, withTracedPuts } from "./runtime.ts";
 import { database } from "./database.ts";
@@ -274,6 +275,7 @@ export const createExecutor = (
       [PrefetchHost]: {
         invocation: tools.prefetchInvocation,
         searchable: tools.prefetchSearchable,
+        skills: makeSkillsPrefetch(db, declarations),
       },
       [AppListHost]: makeAppList(db),
       [PublicListingIconsHost]: catalog.listingIcons,

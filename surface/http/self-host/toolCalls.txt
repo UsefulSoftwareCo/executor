@@ -352,6 +352,7 @@ GET /api/organizations/:organization/tool-calls  query app? description: App ID,
 GET /api/organizations/:organization/tool-calls  query app?: string (pattern "^app_[\\s\\S]+$")
 GET /api/organizations/:organization/tool-calls  query connection?: string (minLength 1, maxLength 256)
 GET /api/organizations/:organization/tool-calls  query cursor?: string (minLength 1)
+GET /api/organizations/:organization/tool-calls  query kind?: "query" | "mutation" | "unrecorded"
 GET /api/organizations/:organization/tool-calls  query limit?: string
 GET /api/organizations/:organization/tool-calls  query member?: string (minLength 1, maxLength 256)
 GET /api/organizations/:organization/tool-calls  query range?: "24h" | "7d" | "30d"

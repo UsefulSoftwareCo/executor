@@ -1,0 +1,24 @@
+diff --git a/apps/hosted/server/src/implementation/resource-lifecycle.ts b/apps/hosted/server/src/implementation/resource-lifecycle.ts
+--- a/apps/hosted/server/src/implementation/resource-lifecycle.ts
++++ b/apps/hosted/server/src/implementation/resource-lifecycle.ts
+@@ -70,7 +70,7 @@ const appsUse = (
+     readonly organization: OrganizationId;
+     readonly actor: string;
+   },
+-) => sql`select p.id from hosted_app_access p join member m
++) => sql`select p.id from hosted_app_access p left join member m
+       on m."organizationId" = p.organization_id and m."userId" = ${input.actor}
+       where ${sql.in("p.id", input.ids)} and p.organization_id = ${input.organization}
+       and ((p.audience = 'private' and p.creator_id = m."userId") or p.audience = 'everyone'
+diff --git a/apps/hosted/server/src/implementation/resource-policy.ts b/apps/hosted/server/src/implementation/resource-policy.ts
+--- a/apps/hosted/server/src/implementation/resource-policy.ts
++++ b/apps/hosted/server/src/implementation/resource-policy.ts
+@@ -256,7 +256,7 @@ export const resourceAuthorityForLinks = (
+       '[]'::json)::text from ${usableAppLinks(sql, [app])}) as "appLinks"
+     from member m
+     left join hosted_app_access p on p.id = ${app} and p.organization_id = m."organizationId"
+-    where m."organizationId" = ${organization} and m."userId" = ${user}`;
++    where m."organizationId" = ${organization} order by m."userId" = ${user} desc limit 1`;
+     const found = yield* Schema.decodeUnknownEffect(Schema.Array(MemberLinksPolicy))(rows);
+     const row = found[0];
+     if (found.length !== 1 || row === undefined) return yield* new OrganizationForbidden();

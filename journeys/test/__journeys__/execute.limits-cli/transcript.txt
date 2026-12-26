@@ -1,7 +1,7 @@
 $ executor apps framework
 stdout:
   {
-    "version": "0.0.1-beta.164"
+    "version": "0.0.1-beta.165"
   }
 exit 0
 

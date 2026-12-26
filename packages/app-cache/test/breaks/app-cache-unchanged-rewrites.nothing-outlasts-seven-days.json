@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Adding the extra hour after the cap keeps an entry for seven days and an hour."
+}

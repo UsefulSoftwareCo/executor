@@ -53,7 +53,6 @@ const frameworkEntries = Object.fromEntries(
     },
   ]),
 );
-const leanCompilerMemory = "80MiB";
 
 const quietCompiler: Plugin = {
   name: "private-build-diagnostics",
@@ -172,7 +171,6 @@ export const compileWorkerApp = (
         createApp({
           files: filesystem,
           installDependencies: false,
-          ...(lean ? { goMemoryLimit: leanCompilerMemory } : {}),
           server: entry,
           conditions: ["workerd", "worker"],
           externals: frameworkExports,

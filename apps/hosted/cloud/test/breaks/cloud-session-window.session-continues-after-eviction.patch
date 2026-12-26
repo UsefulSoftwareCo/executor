@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/mcp-session-store.ts b/apps/hosted/cloud/src/infrastructure/mcp-session-store.ts
+index 46ff6480a0..ed93e56e9f 100644
+--- a/apps/hosted/cloud/src/infrastructure/mcp-session-store.ts
++++ b/apps/hosted/cloud/src/infrastructure/mcp-session-store.ts
+@@ -43,7 +43,6 @@ export const mcpSessionStore =
+         }
+         const now = yield* Clock.currentTimeMillis;
+         yield* Effect.sync(() => {
+-          kv.put(key(sessionId), { at: now, session });
+           prune(now);
+         });
+       });

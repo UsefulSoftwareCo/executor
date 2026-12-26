@@ -1,4 +1,4 @@
 {
   "fails": "assertion",
-  "why": "Overlapping builds share one esbuild service, so a lean build beside a normal one gets no memory limit and shares the Worker's 128 MB."
+  "why": "Overlapping builds share one esbuild service and the Worker's memory, so a lean build beside a normal one runs out again."
 }

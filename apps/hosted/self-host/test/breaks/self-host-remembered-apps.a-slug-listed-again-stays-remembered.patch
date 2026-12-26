@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/mcp-http.ts b/apps/hosted/server/src/implementation/mcp-http.ts
+--- a/apps/hosted/server/src/implementation/mcp-http.ts
++++ b/apps/hosted/server/src/implementation/mcp-http.ts
+@@ -512,8 +512,7 @@ export const dispatchHostedMcp = <E, R>(
+               foldUnread ||
+               target.app === undefined ||
+               (Result.isFailure(target.app) && target.app.failure._tag === "StorageError");
+-            if (!unread && slugKey !== undefined && slugHints?.get(slugKey)?.id === input.app)
+-              slugHints.delete(slugKey);
++            if (!unread && slugKey !== undefined) slugHints?.delete(slugKey);
+             yield* Effect.annotateCurrentSpan({
+               "executor.mcp.slug_hint": "stale",
+               "executor.mcp.call.batches": rounds,

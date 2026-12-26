@@ -174,8 +174,7 @@
     "blume@1.7.3": "patches/blume@1.7.3.patch",
     "effect@4.2.1": "patches/effect@4.2.1.patch",
     "@effect/sql-pg@4.1.4": "patches/@effect%2Fsql-pg@4.1.4.patch",
-    "@effect/sql-pglite@4.1.4": "patches/@effect%2Fsql-pglite@4.1.4.patch",
-    "esbuild-wasm@0.28.1": "patches/esbuild-wasm@0.28.1.patch"
+    "@effect/sql-pglite@4.1.4": "patches/@effect%2Fsql-pglite@4.1.4.patch"
   },
   "trustedDependencies": [
     "@embedded-postgres/darwin-arm64",

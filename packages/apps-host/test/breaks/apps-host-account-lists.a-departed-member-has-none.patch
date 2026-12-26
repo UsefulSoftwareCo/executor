@@ -1,13 +1,13 @@
 diff --git a/packages/apps-host/src/node/accounts.ts b/packages/apps-host/src/node/accounts.ts
-index 81b6a85c86..6818b9f6cd 100644
+index cb07e8e893..70453168d3 100644
 --- a/packages/apps-host/src/node/accounts.ts
 +++ b/packages/apps-host/src/node/accounts.ts
-@@ -741,7 +741,7 @@ export const makeBroker = (options: {
-         members === undefined || owner.kind !== "user" || rows[0] === undefined
-           ? undefined
-           : yield* members(String(rows[0]["owner"]) as OwnerId, [owner.userId]);
--      const kept = present === undefined || owner.kind !== "user" || present.has(owner.userId);
-+      const kept = true;
-       return kept
-         ? rows.map((row) => ({ accountId: String(row["account"]), label: String(row["label"]) }))
-         : [];
+@@ -744,7 +744,7 @@ export const makeBroker = (options: {
+           and coalesce(l.user_id, '') = ${ownerKey(owner) ?? ""} and l.state = 'linked'
+           order by l.created_at, l.account`,
+       );
+-      const kept = yield* heldByMembers(String(rows[0]?.["owner"]) as OwnerId, rows);
++      const kept = rows;
+       return kept.map((row) => ({
+         accountId: String(row["account"]),
+         label: String(row["label"]),

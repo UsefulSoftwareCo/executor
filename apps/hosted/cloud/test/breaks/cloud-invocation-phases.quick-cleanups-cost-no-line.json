@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the summary keeps the old name for the cleanup time, a query over executor.cleanup_ms reads only the slow cleanups as if they were all of them."
+}

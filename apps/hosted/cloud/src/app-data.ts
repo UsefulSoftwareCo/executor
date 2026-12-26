@@ -33,8 +33,8 @@ import { sentryBindings } from "./infrastructure/sentry.ts";
 import { workerBuild } from "./infrastructure/worker-build.ts";
 import { HttpServerResponse } from "effect/http";
 import {
-  cloudObservability,
   cloudTelemetry,
+  sampledCloudObservability,
   telemetryBindings,
 } from "./infrastructure/telemetry.ts";
 import { identityBindings } from "./infrastructure/release.ts";
@@ -277,7 +277,7 @@ export default AppData.make(
     // external: Cloudflare's region placement proxy strips ctx.props on cross-colo loopback exports.default({ props }) globalOutbound fetches, which causes AppData.fetch to return 404.
     return {
       ...(yield* workerCode("AppData", import.meta.url, workerBuild("app-data"))),
-      ...(yield* cloudObservability),
+      ...(yield* sampledCloudObservability),
       workersDev: false,
       compatibility: { date: "2026-09-08", flags: ["nodejs_compat", "no_brotli_content_encoding"] },
       env: {

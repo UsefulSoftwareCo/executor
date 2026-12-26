@@ -14,7 +14,7 @@ tests(declarations, {
         expect(lean.bundle).toBe(normal.bundle);
         expect([normal.mapped, lean.mapped]).toEqual([true, false]);
         expect(lean.megabytes, `normal ${normal.megabytes} MB`).toBeLessThan(
-          normal.megabytes * 0.85,
+          normal.megabytes * 0.95,
         );
       }),
     { runs: 1 },

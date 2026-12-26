@@ -1,0 +1,23 @@
+import type { TestFile } from "@executor-js/test-policy";
+
+export default {
+  id: "sdk-ranked-search",
+  kind: "invariant",
+  tests: {
+    "reads-only-its-own-listings": {
+      title:
+        "a search for a word that many other owners' tools hold too reads none of their tools or their entries in the word index",
+      invariant: "tool-search-reads-only-its-own-listings",
+    },
+    "work-grows-with-its-tools": {
+      title:
+        "no step of a search handles more rows than the searched tools have words, for each searched word, when Postgres counted its rows before the tools were stored or never did",
+      invariant: "tool-search-work-grows-with-its-tools",
+    },
+    "ranks-like-the-plain-formula": {
+      title:
+        "a search returns the tools, order, targets and count that scoring every permitted tool by hand returns",
+      invariant: "tool-search-ranks-like-the-plain-formula",
+    },
+  },
+} as const satisfies TestFile;

@@ -25,7 +25,7 @@ import { HostRequirementsError, DeclaredRequirements, HostResponse } from "apps/
 import { RuntimeContext } from "alchemy";
 import * as Cloudflare from "alchemy/Cloudflare";
 import { Effect, FiberSet, Option, Schema } from "effect";
-import { leanAfterMemory } from "../implementation/lean-retry.ts";
+import { leanAfterMemory, stoppedForMemory } from "../implementation/lean-retry.ts";
 import { dataChanges } from "../implementation/data-changes.ts";
 import { runtimeActor } from "../implementation/runtime-actor.ts";
 import { cacheRuntimeBuild, cachedRuntimeBuilds } from "../implementation/runtime-build-cache.ts";
@@ -204,8 +204,7 @@ export const cloudRuntime = Effect.fn(function* (
                 Effect.catchTag("RpcCallError", (error) => {
                   const cause = error.cause;
                   return Effect.fail(
-                    cause instanceof Error &&
-                      /^Worker exceeded memory limit\.?$/.test(cause.message)
+                    cause instanceof Error && stoppedForMemory(cause.message, lean)
                       ? new BuildMemoryExceeded()
                       : new RuntimeBuildFailed({
                           stage: "compile",

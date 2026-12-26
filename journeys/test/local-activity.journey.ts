@@ -1,10 +1,16 @@
 import { expect } from "@effect/vitest";
 import type { LocalInstance, McpDriver } from "@executor-js/lab";
 import { Effect } from "effect";
+import { HttpClient, HttpClientRequest } from "effect/http";
 import { journey } from "../src/implementation/harness.ts";
 import { empty, filter, loadMore, statuses } from "../src/journeys/local-activity.ts";
 import { answer, askToRecord, openLink } from "./support/approvals.ts";
-import { callRow as row, toolCalls as calls } from "./support/hosted-pages.ts";
+import {
+  callRow as row,
+  chooseKind,
+  toolCalls as calls,
+  unknownTool,
+} from "./support/hosted-pages.ts";
 import { addNotebook, addTally } from "./support/notebook.ts";
 
 type Person = Parameters<typeof openLink>[0];
@@ -27,6 +33,18 @@ const openActivity = (web: Person, local: LocalInstance) =>
 
 const call = (mcp: McpDriver, path: string, input: object) =>
   mcp.call("call", { calls: [{ path, input }] });
+
+const callUnknownTool = (local: LocalInstance, app: string) =>
+  Effect.gen(function* () {
+    const http = yield* HttpClient.HttpClient;
+    const answered = yield* http.execute(
+      HttpClientRequest.post(new URL("/v1/tools/call", local.url).href).pipe(
+        HttpClientRequest.bearerToken(yield* local.apiKey),
+        HttpClientRequest.bodyJsonUnsafe({ app, tool: "missing", input: {} }),
+      ),
+    );
+    expect(answered.status).toBe(404);
+  });
 
 journey(empty, ({ local, cli, mcp, web }) =>
   Effect.gen(function* () {
@@ -76,7 +94,7 @@ journey(statuses, ({ local, cli, mcp, web }) =>
 journey(filter, ({ local, cli, mcp, web }) =>
   Effect.gen(function* () {
     yield* addNotebook(cli, { name: "Notebook", deploy: true, account: false });
-    yield* addTally(cli);
+    const tally = yield* addTally(cli);
     yield* call(mcp, "tools.notebook.double", { value: 1 });
     yield* call(mcp, "tools.tally.count", {});
     yield* openActivity(web, local);
@@ -109,6 +127,45 @@ journey(filter, ({ local, cli, mcp, web }) =>
     yield* web.act("see every call again", (page) => row(page, "double").waitFor());
     const cleared = yield* web.checkpoint("cleared");
     expect(cleared).toContain("count Tally");
+    yield* call(mcp, "tools.tally.add", {});
+    yield* callUnknownTool(local, tally.id);
+    yield* web.act("reload Activity", (page) => page.reload());
+    yield* web.act("see the new calls", async (page) => {
+      await row(page, "add").waitFor();
+      await row(page, unknownTool).waitFor();
+    });
+    yield* web.act("filter by calls that can make changes", (page) =>
+      chooseKind(page, "Can make changes"),
+    );
+    yield* web.act("see only the write", async (page) => {
+      await row(page, "add").waitFor();
+      await row(page, "double").waitFor({ state: "detached" });
+    });
+    const writes = yield* web.checkpoint("by-kind");
+    expect(writes).toContain('button "add ');
+    expect(writes).not.toContain('button "double ');
+    expect(writes).not.toContain('button "count ');
+    expect(writes).not.toContain(unknownTool);
+    yield* web.act("filter by calls that only read", (page) => chooseKind(page, "Reads only"));
+    yield* web.act("see only the reads", async (page) => {
+      await row(page, "double").waitFor();
+      await row(page, "add").waitFor({ state: "detached" });
+    });
+    const reads = yield* web.checkpoint("reads-only");
+    expect(reads).toContain('button "double ');
+    expect(reads).toContain('button "count ');
+    expect(reads).not.toContain('button "add ');
+    expect(reads).not.toContain(unknownTool);
+    yield* web.act("filter by calls without a kind", (page) => chooseKind(page, "Not recorded"));
+    yield* web.act("see only the call without a kind", async (page) => {
+      await row(page, unknownTool).waitFor();
+      await row(page, "double").waitFor({ state: "detached" });
+    });
+    const unrecorded = yield* web.checkpoint("not-recorded");
+    expect(unrecorded).toContain(unknownTool);
+    expect(unrecorded).not.toContain('button "add ');
+    expect(unrecorded).not.toContain('button "double ');
+    expect(unrecorded).not.toContain('button "count ');
   }),
 );
 

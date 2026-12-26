@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/execute.ts b/packages/mcp/src/implementation/execute.ts
+--- a/packages/mcp/src/implementation/execute.ts
++++ b/packages/mcp/src/implementation/execute.ts
+@@ -2139,7 +2139,7 @@ function runProgram(
+                           }
+                           const error = attempt.failure;
+                           if (Schema.is(SlugHintStale)(error)) {
+-                            const fb = yield* getFallback.pipe(Effect.catch(failUnread));
++                            const fb = yield* getFallback;
+                             const found =
+                               (yield* fb.exact(fullPath)) ??
+                               (yield* fb.described([fullPath])).find((c) => c.path === fullPath);

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the check before an app's code runs, an app that waited for its turn is run with the account linked when the list began, though it was replaced since."
+}

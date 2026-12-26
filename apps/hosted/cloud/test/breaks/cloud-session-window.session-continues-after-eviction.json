@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a session is not stored when it starts, the activation after an eviction does not know it, and the client is told its session is gone."
+}

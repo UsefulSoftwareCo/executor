@@ -12,7 +12,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | `self-host-api` | 31        | 20             | 7       | 4       |
 | `desktop`       | 39        | 0              | 5       | 34      |
 | `cli`           | 85        | 62             | 13      | 10      |
-| `mcp`           | 31        | 26             | 2       | 3       |
+| `mcp`           | 32        | 26             | 2       | 4       |
 | `docs`          | 4         | 0              | 0       | 4       |
 | `marketing`     | 11        | 0              | 1       | 10      |
 
@@ -870,6 +870,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.connect-from-link/connect-from-link` (works): journey `connect-from-link.connect-mcp`
 - `approvals.agent-approvals/answer-through-agent` (works): journey `agent-approvals.answer-mcp`
 - `approvals.agent-approvals/approve-in-browser` (works): journey `agent-approvals.browser-approve-mcp`
+- `approvals.agent-approvals/client-approvals-keep-events` (works): none
 - `approvals.agent-approvals/client-confirms` (works): journey `agent-approvals.client-confirms`, `hosted-agent-approvals.native-self-host`
 - `approvals.agent-approvals/decline` (works): journey `agent-approvals.answer-mcp`
 - `approvals.agent-approvals/remember-approval` (works): blocked: map and product disagree: the approval page offers Remember this approval only when the request carries _meta.persist, and no Executor approval sets it, so an agent's call to an app's tool can be approved only once (packages/ui/src/implementation/dashboard/browser-approval.tsx; the page shows Approve, Decline and Cancel only)

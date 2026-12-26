@@ -10,6 +10,7 @@ import { renewalRelayScript } from "../src/implementation/oauth-renewal-relay.ts
 
 export type RelayFault = "unreachable" | "stalled" | "cut after sending";
 export type KilledAt = "vendor answering" | "answer kept";
+export type HangUp = "before answering" | "partway";
 
 const front = `export default {
   async fetch(request, env) {
@@ -23,6 +24,12 @@ const front = `export default {
       await relay.settle(kept);
       return Response.json(null);
     }
+    if (new URL(request.url).pathname === "/held") return Response.json(await relay.held());
+    if (new URL(request.url).pathname === "/evict") return Response.json(await relay.evict());
+    if (new URL(request.url).pathname === "/store") {
+      await relay.store();
+      return Response.json(null);
+    }
     const answer = await relay.exchange(Uint8Array.from(key), outgoing);
     return Response.json({ ...answer, body: [...answer.body] });
   }
@@ -31,8 +38,39 @@ const front = `export default {
 const stalling = (write: string | undefined) => {
   if (write === undefined) return renewalRelayScript;
   if (!renewalRelayScript.includes(write)) throw new Error("The relay no longer makes this write.");
-  return renewalRelayScript.replace(write, `await new Promise(() => {}); ${write}`);
+  return renewalRelayScript.replace(
+    write,
+    `await new Promise((resolve) => { this.storageAnswers = resolve; }); ${write}`,
+  );
 };
+
+const answerLimit = "60_000";
+const limited = (script: string, limit: string | undefined) => {
+  if (limit === undefined) return script;
+  if (!script.includes(answerLimit)) throw new Error("The relay no longer has this limit.");
+  return script.replace(answerLimit, limit);
+};
+
+const watched = (script: string) => `${script.replace("export class OAuthRenewals", "class Relay")}
+const timers = new Set();
+const { setTimeout: start, clearTimeout: stop } = globalThis;
+globalThis.setTimeout = (run, delay) => {
+  const timer = start(() => { timers.delete(timer); run(); }, delay);
+  timers.add(timer);
+  return timer;
+};
+globalThis.clearTimeout = (timer) => { timers.delete(timer); stop(timer); };
+AbortSignal.timeout = (delay) => {
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), delay);
+  return controller.signal;
+};
+export class OAuthRenewals extends Relay {
+  instance = crypto.randomUUID();
+  held() { return { instance: this.instance, timers: timers.size }; }
+  async evict() { await this.reach(); this.ctx.abort(); }
+  store() { this.storageAnswers?.(); }
+}`;
 
 const listening = (server: Server) =>
   new Promise<void>((resolve, reject) => {
@@ -80,12 +118,14 @@ interface Harness {
     held?: () => void;
     answered: boolean;
     passing: boolean;
+    stopsPartway: boolean;
+    hangsUp?: HangUp | undefined;
     fault?: RelayFault | undefined;
     sends: boolean;
   };
   readonly accepted: () => number;
   readonly relayed: () => number;
-  readonly relay: (path: string, body: unknown) => Promise<unknown>;
+  readonly relay: (path: string, body: unknown, caller?: AbortSignal) => Promise<unknown>;
   readonly run: (
     seed: boolean,
     rejections?: number,
@@ -100,6 +140,8 @@ const withRelay = async <A>(
     readonly settles: boolean;
     readonly stores?: boolean;
     readonly probes?: boolean;
+    readonly limit?: string;
+    readonly watches?: boolean;
   },
   use: (harness: Harness) => Promise<A>,
 ): Promise<A> => {
@@ -109,7 +151,13 @@ const withRelay = async <A>(
   let current = 0;
   const requests: Array<string> = [];
   let relayCalls = 0;
-  const state: Harness["state"] = { holding: false, answered: false, passing: false, sends: true };
+  const state: Harness["state"] = {
+    holding: false,
+    answered: false,
+    passing: false,
+    stopsPartway: false,
+    sends: true,
+  };
   const vendor = createServer((request, response) => {
     let body = "";
     request.on("data", (part) => (body += String(part)));
@@ -117,6 +165,13 @@ const withRelay = async <A>(
       const sent = new URLSearchParams(body).get("refresh_token") ?? "";
       requests.push(sent);
       const answer = (reply: ServerResponse) => {
+        if (state.hangsUp === "before answering") return void reply.destroy();
+        if (state.hangsUp === "partway")
+          return void reply
+            .writeHead(200, { "content-length": "100" })
+            .write("{", () => reply.destroy());
+        if (state.stopsPartway)
+          return void reply.writeHead(200, { "content-type": "application/json" }).write("{");
         const accepted = vendorAnswers === "steady" || sent === `refresh-${current}`;
         if (accepted) current++;
         reply.writeHead(accepted ? 200 : 400, { "content-type": "application/json" });
@@ -167,21 +222,22 @@ const withRelay = async <A>(
     });
   });
   let relayPort = 0;
+  const script = limited(
+    stalling(
+      options.probes === false
+        ? 'await this.ctx.storage.put("probe"'
+        : options.stores === false
+          ? "await this.ctx.storage.put(entries"
+          : undefined,
+    ),
+    options.limit,
+  );
   try {
     await Promise.all([
       listening(vendor),
       listening(gate),
       mkdir(join(dir, "objects")),
-      writeFile(
-        join(dir, "relay.js"),
-        stalling(
-          options.probes === false
-            ? 'await this.ctx.storage.put("probe"'
-            : options.stores === false
-              ? "await this.ctx.storage.put(entries"
-              : undefined,
-        ),
-      ),
+      writeFile(join(dir, "relay.js"), options.watches === true ? watched(script) : script),
       writeFile(join(dir, "front.js"), front),
       writeFile(
         join(dir, "config.capnp"),
@@ -265,10 +321,11 @@ const config :Workerd.Config = (
       state,
       accepted: () => current,
       relayed: () => relayCalls,
-      relay: (path, sent) =>
+      relay: (path, sent, caller) =>
         fetch(`http://127.0.0.1:${relayPort}${path}`, {
           method: "POST",
           body: JSON.stringify(sent),
+          ...(caller === undefined ? {} : { signal: caller }),
         }).then((response) => response.json()),
       run,
     });
@@ -322,28 +379,128 @@ export const renewSteadyTokens = (rejections: number) =>
     return { result, requests: harness.requests.length };
   });
 
+const id = "one-renewal";
+const exchanging =
+  ({ relay, vendor }: Harness) =>
+  (caller?: AbortSignal) =>
+    relay(
+      "/exchange",
+      {
+        id,
+        key: Array.from({ length: 32 }, () => 7),
+        request: { url: `${vendor}/token`, method: "POST", headers: [], body: "" },
+      },
+      caller,
+    ) as Promise<{ readonly kept: string; readonly replayed: boolean }>;
+
+const holding = ({ relay }: Harness, object: string) =>
+  relay("/held", { id: object }) as Promise<{
+    readonly instance: string;
+    readonly timers: number;
+  }>;
+
 export const settleEarlierAnswer = () =>
+  withRelay("steady", { lifetime: 0, padding: 0, settles: true }, async (harness) => {
+    const { relay, requests } = harness;
+    const exchange = exchanging(harness);
+    const earlier = await exchange();
+    await relay("/settle", { id, kept: earlier.kept });
+    const later = await exchange();
+    await relay("/settle", { id, kept: earlier.kept });
+    const recovered = await exchange();
+    return {
+      sent: requests.length,
+      replayed: [earlier.replayed, later.replayed, recovered.replayed],
+      sameAnswer: recovered.kept === later.kept,
+    };
+  });
+
+export const renewAfterStalledAnswer = () =>
   withRelay(
     "steady",
-    { lifetime: 0, padding: 0, settles: true },
-    async ({ relay, vendor, requests }) => {
-      const id = "one-renewal";
-      const exchange = () =>
-        relay("/exchange", {
-          id,
-          key: Array.from({ length: 32 }, () => 7),
-          request: { url: `${vendor}/token`, method: "POST", headers: [], body: "" },
-        }) as Promise<{ readonly kept: string; readonly replayed: boolean }>;
-      const earlier = await exchange();
-      await relay("/settle", { id, kept: earlier.kept });
-      const later = await exchange();
-      await relay("/settle", { id, kept: earlier.kept });
+    { lifetime: 0, padding: 0, settles: true, limit: "3_000" },
+    async (harness) => {
+      const { state, requests } = harness;
+      const outcome = () =>
+        new Promise<string>((resolve) => {
+          const deadline = setTimeout(() => resolve("still waiting"), 15_000);
+          void exchanging(harness)()
+            .then(
+              () => resolve("answered"),
+              () => resolve("failed"),
+            )
+            .finally(() => clearTimeout(deadline));
+        });
+      state.stopsPartway = true;
+      const stalled = await outcome();
+      state.stopsPartway = false;
+      return { stalled, next: await outcome(), sent: requests.length };
+    },
+  );
+
+export const restAfterAnswer = () =>
+  withRelay(
+    "steady",
+    { lifetime: 0, padding: 0, settles: true, watches: true },
+    async (harness) => {
+      const { relay, requests } = harness;
+      const exchange = exchanging(harness);
+      const first = await exchange();
+      const resting = await holding(harness, id);
+      await relay("/evict", { id }).catch(() => undefined);
       const recovered = await exchange();
       return {
+        timers: resting.timers,
+        sameInstance: (await holding(harness, id)).instance === resting.instance,
+        replayed: [first.replayed, recovered.replayed],
+        sameAnswer: recovered.kept === first.kept,
         sent: requests.length,
-        replayed: [earlier.replayed, later.replayed, recovered.replayed],
-        sameAnswer: recovered.kept === later.kept,
       };
+    },
+  );
+
+export const restAfterFailure = (hangsUp: HangUp) =>
+  withRelay(
+    "steady",
+    { lifetime: 0, padding: 0, settles: true, watches: true },
+    async (harness) => {
+      const { requests, state } = harness;
+      const outcome = () =>
+        exchanging(harness)().then(
+          () => "answered",
+          () => "failed",
+        );
+      state.hangsUp = hangsUp;
+      const cut = await outcome();
+      const { timers } = await holding(harness, id);
+      state.hangsUp = undefined;
+      return { cut, timers, next: await outcome(), sent: requests.length };
+    },
+  );
+
+export const storeSlowlyWithoutCaller = () =>
+  withRelay(
+    "steady",
+    { lifetime: 0, padding: 0, settles: true, stores: false, watches: true },
+    async (harness) => {
+      const { relay, requests, state } = harness;
+      const exchange = exchanging(harness);
+      const idle = (await holding(harness, "idle")).instance;
+      state.holding = true;
+      const caller = new AbortController();
+      const gone = exchange(caller.signal).catch(() => undefined);
+      await until(() => state.held !== undefined);
+      caller.abort();
+      await gone;
+      state.holding = false;
+      state.held?.();
+      await until(() => harness.accepted() === 1);
+      // external: workerd drops an object 10 seconds after its last activity.
+      await new Promise((resolve) => setTimeout(resolve, 20_000));
+      const idleLeft = (await holding(harness, "idle")).instance !== idle;
+      await relay("/store", { id });
+      const { replayed } = await exchange();
+      return { idleLeft, replayed, sent: requests.length };
     },
   );
 

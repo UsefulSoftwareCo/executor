@@ -1,0 +1,14 @@
+diff --git a/packages/apps-host/src/node/accounts.ts b/packages/apps-host/src/node/accounts.ts
+index 81b6a85c86..75eea76566 100644
+--- a/packages/apps-host/src/node/accounts.ts
++++ b/packages/apps-host/src/node/accounts.ts
+@@ -111,8 +111,7 @@ const usable = (sql: SqlClient.SqlClient) => sql`(state = 'linked' or exists (
+   where e.app = apps_host_account_links.app and e.account = apps_host_account_links.account
+   and e.name = apps_host_account_links.name
+   and coalesce(e.user_id, '') = coalesce(apps_host_account_links.user_id, '')
+-  and e.kind = 'unlinking' and e.state = 'pending'
+-  and e.delivering_since > now() - interval '30 seconds'))`;
++  and e.kind = 'unlinking' and e.state = 'pending'))`;
+ 
+ const JUST_RENEWED = "30 seconds";
+ 

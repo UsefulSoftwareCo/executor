@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an answer is not checked against the program's accounts, the waiting call goes on with a pin that was removed."
+}

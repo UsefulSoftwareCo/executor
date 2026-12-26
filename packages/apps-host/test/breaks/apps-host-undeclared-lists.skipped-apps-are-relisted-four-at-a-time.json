@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If every app that is left out were listed at once, an agent that connects to a Local or self-hosted Executor with many apps would wait for all of them before its first tool call."
+}

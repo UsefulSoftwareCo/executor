@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Giving short retentions the extra hour keeps an entry written for minutes readable for over an hour."
+}

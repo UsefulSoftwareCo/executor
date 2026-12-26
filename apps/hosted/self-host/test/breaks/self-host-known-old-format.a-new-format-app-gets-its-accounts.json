@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an app whose version could not be read were taken for one in today's format, a grant for one account would refuse a new-format app it covers."
+}

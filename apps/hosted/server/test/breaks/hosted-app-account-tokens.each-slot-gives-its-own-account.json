@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the name, an app that declares a mail and a code account can ask for one and be handed the credential of the other."
+}

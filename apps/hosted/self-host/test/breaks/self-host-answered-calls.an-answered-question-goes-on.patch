@@ -1,0 +1,25 @@
+diff --git a/apps/hosted/server/src/implementation/mcp.ts b/apps/hosted/server/src/implementation/mcp.ts
+--- a/apps/hosted/server/src/implementation/mcp.ts
++++ b/apps/hosted/server/src/implementation/mcp.ts
+@@ -451,15 +451,16 @@ export const hostedMcpBackend = Effect.g
+       Effect.gen(function* () {
+         const owner = yield* currentOwner;
+         const executor = yield* sdk;
+-        const { app, linked } = yield* usableAppWithLinks(executor, owner, input.app).pipe(
++        const { version, accounts } = yield* usableAppWithLinks(executor, owner, input.app).pipe(
++          Effect.flatMap(({ app, linked }) =>
++            Effect.flatMap(callerAccounts(app, linked), (accounts) =>
++              pinnedActiveVersion({ app, accounts }, undefined),
++            ),
++          ),
+           Effect.tapErrorTag(["OrganizationForbidden", "AppNotFound"], () =>
+             Effect.sync(() => refusedElicitations.add(input.app)),
+           ),
+         );
+-        const { version, accounts } = yield* pinnedActiveVersion(
+-          { app, accounts: yield* callerAccounts(app, linked) },
+-          undefined,
+-        );
+         yield* authorizeTool({ ...input, version, accounts }).pipe(
+           Effect.mapError(() => new ElicitationFailed({ reason: "forbidden" })),
+         );

@@ -94,10 +94,7 @@
         },
         {
           "name": "listing on a ready publication (PublicationListing)",
-          "in": [
-            "get /api/apps/{app}/workspace",
-            "get /api/apps/{app}/workspace/display"
-          ],
+          "in": ["get /api/apps/{app}/workspace", "get /api/apps/{app}/workspace/display"],
           "why": "an optional field of a ready app's publication readiness that says what its Explore listing will show (format, title, version, icon, README, screenshots, page and preview), read from the saved files for today's and new-format apps alike; it is present whether the new format is on or off, and a client that predates it ignores it"
         },
         {
@@ -125,9 +122,7 @@
         },
         {
           "name": "providerName on WebhookSourceSummary",
-          "in": [
-            "get /v1/apps/{app}/webhook-sources"
-          ],
+          "in": ["get /v1/apps/{app}/webhook-sources"],
           "why": "Each webhook configuration shows the provider alongside the account label so people can distinguish accounts. The same provider name is available with new-format apps enabled or disabled."
         }
       ],
@@ -286,17 +281,18 @@
         },
         {
           "name": "providerName on WebhookSourceSummary",
-          "in": [
-            "get /api/organizations/{organization}/apps/{app}/webhook-sources"
-          ],
+          "in": ["get /api/organizations/{organization}/apps/{app}/webhook-sources"],
           "why": "Each webhook configuration shows the provider alongside the account label so people can distinguish accounts. The same provider name is available with new-format apps enabled or disabled."
         },
         {
           "name": "searchedTo on ToolCallPage",
-          "in": [
-            "get /api/organizations/{organization}/tool-calls"
-          ],
+          "in": ["get /api/organizations/{organization}/tool-calls"],
           "why": "an optional time on a page of tool calls whose read stopped before the end of its range, and the sentence that explains it: a long search now answers with what it found and how far back it looked instead of failing. It is present whether the new format is on or off, and a client that predates it follows next as before"
+        },
+        {
+          "name": "kind on ToolCallQuery",
+          "in": ["get /api/organizations/{organization}/tool-calls"],
+          "why": "an optional filter that lists only the tool calls that read, only those that can make changes, or only those logged without a kind. It is present whether the new format is on or off, and a client that predates it leaves it out and sees every call as before"
         }
       ],
       "deleteWhileOff": "the 409 NewFormatAppsOff answer to deleting an app deployed while new-format apps were on: only an installation that had the setting on can reach it, so today's product never sees it; with them off, local and self-host keep such an app (refusingNewFormat's held check, packages/sdk/src/contracts/apps-platform.ts) and refuse its removal until they are on again. Cloud's off executor has no such check, so its document lists no such answer",
@@ -458,17 +454,18 @@
         },
         {
           "name": "providerName on WebhookSourceSummary",
-          "in": [
-            "get /api/organizations/{organization}/apps/{app}/webhook-sources"
-          ],
+          "in": ["get /api/organizations/{organization}/apps/{app}/webhook-sources"],
           "why": "Each webhook configuration shows the provider alongside the account label so people can distinguish accounts. The same provider name is available with new-format apps enabled or disabled."
         },
         {
           "name": "searchedTo on ToolCallPage",
-          "in": [
-            "get /api/organizations/{organization}/tool-calls"
-          ],
+          "in": ["get /api/organizations/{organization}/tool-calls"],
           "why": "an optional time on a page of tool calls whose read stopped before the end of its range, and the sentence that explains it: a long search now answers with what it found and how far back it looked instead of failing. It is present whether the new format is on or off, and a client that predates it follows next as before"
+        },
+        {
+          "name": "kind on ToolCallQuery",
+          "in": ["get /api/organizations/{organization}/tool-calls"],
+          "why": "an optional filter that lists only the tool calls that read, only those that can make changes, or only those logged without a kind. It is present whether the new format is on or off, and a client that predates it leaves it out and sees every call as before"
         }
       ],
       "accountRoutes": "the account routes listed above no longer name NewFormatAppAccounts among their errors: a new-format app is served through the app host instead of refused, which narrows these operations toward the base; the schema stays for the MCP connection refusal",
@@ -1450,7 +1447,7 @@
         "get /api/organizations/{organization}/mcp-agents": "b95806c6cd3ca0ed5221a0ce82415342b187ae665fe8722e144634d15b4876bd",
         "post /api/organizations/{organization}/mcp-agents/{agent}/revoke": "0f47ee2fa4686bc60096f0ee578183c1b99a3115b113f648dea8e0955d230a9b",
         "post /api/organizations/{organization}/feedback": "13e57759dddfdc50dde6b16c54a8c104a8d6e75d9fe03f59b7def72e054f53c7",
-        "get /api/organizations/{organization}/tool-calls": "0761ad47992bad331a772303d46b18a9d2a6a955c55938306f344d3816194a8d",
+        "get /api/organizations/{organization}/tool-calls": "e820408fa0333f45fef6874f1ffea6383d4659f043e6ba33200e6651b1d9b5ad",
         "get /api/organizations/{organization}/tool-calls/filters": "9d955a5a6089a8ec9d13212cfe2759f7f67db5335ddda790827d4ec4bf76b370",
         "get /api/context": "521766f071bff8d0a92e48e49c8d3c007a5553f141fdf6adf549c537032d1688",
         "get /api/context/identity": "b720996343f020bf4f1df8d6a89264c18a4aa2ec077e99fb090eec453db556dc",
@@ -1727,7 +1724,7 @@
         "get /api/organizations/{organization}/mcp-agents": "b95806c6cd3ca0ed5221a0ce82415342b187ae665fe8722e144634d15b4876bd",
         "post /api/organizations/{organization}/mcp-agents/{agent}/revoke": "0f47ee2fa4686bc60096f0ee578183c1b99a3115b113f648dea8e0955d230a9b",
         "post /api/organizations/{organization}/feedback": "13e57759dddfdc50dde6b16c54a8c104a8d6e75d9fe03f59b7def72e054f53c7",
-        "get /api/organizations/{organization}/tool-calls": "0761ad47992bad331a772303d46b18a9d2a6a955c55938306f344d3816194a8d",
+        "get /api/organizations/{organization}/tool-calls": "e820408fa0333f45fef6874f1ffea6383d4659f043e6ba33200e6651b1d9b5ad",
         "get /api/organizations/{organization}/tool-calls/filters": "9d955a5a6089a8ec9d13212cfe2759f7f67db5335ddda790827d4ec4bf76b370",
         "get /api/context": "521766f071bff8d0a92e48e49c8d3c007a5553f141fdf6adf549c537032d1688",
         "get /api/context/identity": "b720996343f020bf4f1df8d6a89264c18a4aa2ec077e99fb090eec453db556dc",

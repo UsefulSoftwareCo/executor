@@ -128,10 +128,16 @@ const LinkRow = Schema.Struct({
 
 const PreparedLinkRow = Schema.Struct({
   ...LinkRow.fields,
+  linked_by: Schema.NullOr(Schema.String),
   check_status: Schema.NullOr(Schema.String),
 });
 
 type PreparedLink = typeof PreparedLinkRow.Type;
+
+const holderOf = (link: Readonly<Record<string, unknown>>) => {
+  const holder = link["owner_kind"] === "user" ? link["user_id"] : link["linked_by"];
+  return typeof holder === "string" ? holder : undefined;
+};
 
 export const credentialOf = (
   declaration: AccountDeclaration,
@@ -431,6 +437,20 @@ export const makeBroker = (options: {
       rows[0] === undefined ? undefined : (rows[0]["owner"] as OwnerId),
     );
 
+  const heldByMembers = <Link extends Readonly<Record<string, unknown>>>(
+    owner: OwnerId,
+    links: ReadonlyArray<Link>,
+  ): Effect.Effect<ReadonlyArray<Link>, StorageError> => {
+    if (members === undefined || links.length === 0) return Effect.succeed(links);
+    const holders = new Set(links.flatMap((link) => holderOf(link) ?? []));
+    return Effect.map(members(owner, [...holders]), (present) =>
+      links.filter((link) => {
+        const holder = holderOf(link);
+        return holder !== undefined && present.has(holder);
+      }),
+    );
+  };
+
   const linkOf = (app: string, ref: AccountRef) =>
     Effect.flatMap(
       storage(
@@ -494,8 +514,8 @@ export const makeBroker = (options: {
     return Effect.flatMap(
       storage(
         sql`select apps_host_account_links.account, apps_host_account_links.owner_kind,
-            apps_host_account_links.user_id, apps_host_account_links.state, a.label,
-            c.status as check_status
+            apps_host_account_links.user_id, apps_host_account_links.linked_by,
+            apps_host_account_links.state, a.label, c.status as check_status
           from apps_host_account_links
           join executor_accounts a on a.id = apps_host_account_links.account
           left join apps_host_account_checks c on c.app = apps_host_account_links.app
@@ -540,7 +560,7 @@ export const makeBroker = (options: {
   const departedHook = (
     app: string,
     ref: AccountRef,
-    link: { readonly account: string; readonly user_id: string | null },
+    link: Pick<PreparedLink, "account" | "owner_kind" | "user_id">,
     delivering: string | undefined,
   ) =>
     Effect.gen(function* () {
@@ -554,7 +574,7 @@ export const makeBroker = (options: {
           and delivering_since > now() - ${`${unlinkBoundMs} milliseconds`}::interval`,
       );
       if (rows[0] === undefined) return "refused" as const;
-      if (rows[0]["late"] !== true) return "handed" as const;
+      if (link.owner_kind === "user" && rows[0]["late"] !== true) return "handed" as const;
       yield* storage(
         sql`update apps_host_account_events set last_error = ${departedCredentialWithheld}
           where id = ${delivering} and last_error is null`,
@@ -584,16 +604,13 @@ export const makeBroker = (options: {
           : pinned.filter((account) => ref.accountId === undefined || ref.accountId === account);
       if (candidates !== undefined && candidates.length === 0) return yield* notLinked(app, ref);
       const rows = yield* preparedLinks(app, ref, candidates);
-      const link = pinned === undefined ? rows[0] : firstInPinnedOrder(rows, candidates ?? []);
+      const held = yield* heldByMembers(owner, rows);
+      const first = (links: ReadonlyArray<PreparedLink>) =>
+        pinned === undefined ? links[0] : firstInPinnedOrder(links, candidates ?? []);
+      const link = first(held) ?? first(rows);
       if (link === undefined) return yield* notLinked(app, ref);
-      if (members !== undefined && link.owner_kind === "user" && link.user_id !== null) {
-        const present = yield* members(owner, [link.user_id]);
-        if (
-          !present.has(link.user_id) &&
-          (yield* departedHook(app, ref, link, delivering)) === "refused"
-        )
-          return yield* notLinked(app, ref);
-      }
+      if (!held.includes(link) && (yield* departedHook(app, ref, link, delivering)) === "refused")
+        return yield* notLinked(app, ref);
       const account = link.account as AccountId;
       if (link.check_status === "rejected" && !checking) return yield* reconnect(app, ref);
       return { ok: true as const, owner, account, declaration, label: link.label };
@@ -696,25 +713,14 @@ export const makeBroker = (options: {
   const owners = (app: string, name: string) =>
     Effect.gen(function* () {
       const rows = yield* storage(
-        sql`select l.owner_kind, l.user_id, l.account, a.label, x.owner from apps_host_account_links l
+        sql`select l.owner_kind, l.user_id, l.linked_by, l.account, a.label, x.owner
+          from apps_host_account_links l
           join executor_accounts a on a.id = l.account
           join executor_apps x on x.id = l.app
           where l.app = ${app} and l.name = ${name} and l.state = 'linked'
           order by l.created_at`,
       );
-      const users = rows.flatMap((row) =>
-        row["owner_kind"] === "user" ? [String(row["user_id"])] : [],
-      );
-      const present =
-        members === undefined || users.length === 0 || rows[0] === undefined
-          ? undefined
-          : yield* members(String(rows[0]["owner"]) as OwnerId, users);
-      const kept = rows.filter(
-        (row) =>
-          present === undefined ||
-          row["owner_kind"] !== "user" ||
-          present.has(String(row["user_id"])),
-      );
+      const kept = yield* heldByMembers(String(rows[0]?.["owner"]) as OwnerId, rows);
       return ok(
         kept.map((row): AccountOwnerEntry => ({
           owner:
@@ -730,21 +736,19 @@ export const makeBroker = (options: {
   const linkedAccounts = (app: string, name: string, owner: AccountRef["owner"]) =>
     Effect.gen(function* () {
       const rows = yield* storage(
-        sql`select l.account, a.label, x.owner from apps_host_account_links l
+        sql`select l.owner_kind, l.user_id, l.linked_by, l.account, a.label, x.owner
+          from apps_host_account_links l
           join executor_accounts a on a.id = l.account
           join executor_apps x on x.id = l.app
           where l.app = ${app} and l.name = ${name} and l.owner_kind = ${owner.kind}
           and coalesce(l.user_id, '') = ${ownerKey(owner) ?? ""} and l.state = 'linked'
           order by l.created_at, l.account`,
       );
-      const present =
-        members === undefined || owner.kind !== "user" || rows[0] === undefined
-          ? undefined
-          : yield* members(String(rows[0]["owner"]) as OwnerId, [owner.userId]);
-      const kept = present === undefined || owner.kind !== "user" || present.has(owner.userId);
-      return kept
-        ? rows.map((row) => ({ accountId: String(row["account"]), label: String(row["label"]) }))
-        : [];
+      const kept = yield* heldByMembers(String(rows[0]?.["owner"]) as OwnerId, rows);
+      return kept.map((row) => ({
+        accountId: String(row["account"]),
+        label: String(row["label"]),
+      }));
     });
 
   const list = (app: string, name: string, owner: AccountRef["owner"]) =>
@@ -868,6 +872,11 @@ export const makeBroker = (options: {
     Effect.gen(function* () {
       const owner = yield* appOwner(app);
       if (owner === undefined) return undefined;
+      const links = yield* storage(
+        sql`select owner_kind, user_id, linked_by from apps_host_account_links
+          where app = ${app} and account = ${account}`,
+      );
+      if ((yield* heldByMembers(owner, links)).length === 0) return undefined;
       const resolved = yield* executor.brokeredAccounts
         .resolve({ app: { id: app as AppId, owner }, account: account as AccountId })
         .pipe(Effect.option);
@@ -948,11 +957,13 @@ export const makeBroker = (options: {
       if (changed.length === 0) return new Set<string>();
       const declared = new Map(changed.map((entry) => [entry.name, entry.definition]));
       const rows = yield* storage(
-        sql`select l.name, l.account, p.definition from apps_host_account_links l
+        sql`select l.name, l.account, l.owner_kind, l.user_id, l.linked_by, p.definition
+          from apps_host_account_links l
           join executor_accounts a on a.id = l.account
           join executor_providers p on p.id = a.provider
           where l.app = ${app} and l.state = 'linked' and l.name in ${sql.in([...declared.keys()])}`,
       );
+      const held = new Set(yield* heldByMembers(owner, rows));
       const needing = new Set<string>();
       for (const row of rows) {
         const name = String(row["name"]);
@@ -963,7 +974,7 @@ export const makeBroker = (options: {
         );
         const issuerMoved = now.issuers.some((issuer) => !asked.issuers.includes(issuer));
         const unasked = now.scopes.filter((scope) => !asked.scopes.includes(scope));
-        if (!issuerMoved && unasked.length === 0) continue;
+        if (!issuerMoved && (unasked.length === 0 || !held.has(row))) continue;
         const granted = issuerMoved
           ? []
           : yield* executor.brokeredAccounts
@@ -1050,6 +1061,7 @@ export const makeBroker = (options: {
 
   return {
     token,
+    heldByMembers,
     owners,
     list,
     rejected,

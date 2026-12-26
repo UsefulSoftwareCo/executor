@@ -1,12 +1,13 @@
 diff --git a/packages/mcp/src/implementation/server.ts b/packages/mcp/src/implementation/server.ts
+index 68198d2..18fdb63 100644
 --- a/packages/mcp/src/implementation/server.ts
 +++ b/packages/mcp/src/implementation/server.ts
-@@ -502,7 +502,7 @@
+@@ -565,7 +565,7 @@ const serveMcp = (options: McpOptions) =>
+             const reads = yield* Semaphore.make(surfaceLimits.detailConcurrency);
              const read = reads.withPermits(1);
+             const toolMode = yield* toolModeOf;
+-            const apps = yield* Effect.cached(read(surfaceApps(options.backend)));
++            const apps = read(surfaceApps(options.backend));
              const surfaced = Effect.provideService(answer, CurrentSurfaceRequest, {
-               toolMode: yield* toolModeOf,
--              apps: yield* Effect.cached(read(surfaceApps(options.backend))),
-+              apps: read(surfaceApps(options.backend)),
-               read,
-             });
-             if (request.method !== "POST") return yield* surfaced;
+               toolMode,
+               apps,

@@ -1,17 +1,17 @@
 diff --git a/apps/hosted/server/src/implementation/access.ts b/apps/hosted/server/src/implementation/access.ts
-index 7f39a433b2..a6079aa484 100644
+index 04489c0030..427afc380a 100644
 --- a/apps/hosted/server/src/implementation/access.ts
 +++ b/apps/hosted/server/src/implementation/access.ts
-@@ -170,7 +170,6 @@ const usableAppWithLinks = (
-               ),
-             )
-           : yield* resourceAuthorityForLinks(organization, user, app);
+@@ -167,7 +167,6 @@ const usableAppWithLinks = (
+       { concurrency: "unbounded" },
+     );
+     const { access, accounts } = yield* authority;
 -    if (!access.canUse) return yield* new OrganizationForbidden();
      return { app: yield* Effect.fromResult(current), linked: accounts };
    });
  export const selectedApp = (
 diff --git a/apps/hosted/server/src/implementation/resource-lifecycle.ts b/apps/hosted/server/src/implementation/resource-lifecycle.ts
-index ba08898977..2fb4b17686 100644
+index a08754748b..bdbd37d6d8 100644
 --- a/apps/hosted/server/src/implementation/resource-lifecycle.ts
 +++ b/apps/hosted/server/src/implementation/resource-lifecycle.ts
 @@ -73,7 +73,7 @@ const appsUse = (

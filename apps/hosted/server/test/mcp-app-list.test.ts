@@ -6,6 +6,7 @@ import {
   appListDatabase,
   appListHost,
   outcome,
+  shownBy,
   versionId,
   type AppShape,
 } from "../testing/mcp-app-list.ts";
@@ -35,6 +36,7 @@ const needing: typeof App.Type = {
   shared: 1,
 };
 const ToolModes = Schema.Literals(["legacy", "optimized", "per-app", "all-tools"]);
+const namingApps = ["optimized", "per-app", "all-tools"] as const;
 const listMethods = ["tools/list", "prompts/list", "resources/list", "resources/templates/list"];
 const newFormat: typeof App.Type = { ...needing, format: "new" };
 const neverDeployed: typeof App.Type = { ...needing, format: "undeployed" };
@@ -74,6 +76,10 @@ const eachWay = (
       }),
     );
   }).pipe(Effect.provide(appListDatabase));
+const appsAskedAbout = (statements: ReadonlyArray<string>) =>
+  statements
+    .filter((statement) => statement.includes("apps_host_per_member"))
+    .map((statement) => /a\.app in \(([^)]*)\)/u.exec(statement)?.[1]?.split(",").length);
 const askingWhichAreNew = (statement: string) => statement.includes("a.app, a.deployment");
 const requiring = (statement: string) => statement.includes("requirements");
 const listing = (statement: string) =>
@@ -81,6 +87,11 @@ const listing = (statement: string) =>
   statement.includes('ORDER BY "executor_apps"."id"');
 const byAppHost = (statement: string) =>
   statement.includes('FROM "executor_apps"') && !statement.includes('"executor_apps"."owner" = ');
+
+interface Listed {
+  readonly tools: ReadonlyArray<{ readonly name: string }>;
+}
+const besidesPages = ({ tools }: Listed) => tools.filter(({ name }) => !name.includes("."));
 
 tests(declarations, {
   "lists-read-no-requirements": property(
@@ -136,9 +147,7 @@ tests(declarations, {
           expect(yield* outcome(together.listAccounts({ app })), app).toEqual({
             answered: yield* host.accountsAlone(grant, app),
           });
-        const listed = shown.filter((app) =>
-          apps.some((shape, index) => appId(index) === app && shape.format !== "new"),
-        );
+        const listed = shown;
         const alone = yield* host.request(grant);
         const answers = yield* Effect.forEach(
           listed,
@@ -169,6 +178,10 @@ tests(declarations, {
             ),
           ),
         },
+        "new-format apps among the others": {
+          grant: "everything",
+          apps: [needing, newFormat, { ...needing, own: 2 }, newFormat],
+        },
         "a grant for one account": {
           grant: "one account",
           apps: (["one", "many"] as const).map((slot) => ({
@@ -185,6 +198,40 @@ tests(declarations, {
         },
       },
     },
+  ),
+  "all-tools-lists-follow-access": property(
+    {
+      apps: Apps,
+      grant: Schema.Literals(["everything", "even apps"]),
+      lost: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 5 })),
+    },
+    ({ apps, grant, lost }) =>
+      Effect.gen(function* () {
+        const shapes = [
+          needing,
+          { ...needing, audience: "private" as const },
+          newFormat,
+          { ...newFormat, audience: "private" as const },
+          ...apps.map((app) => ({ ...app, own: 2, shared: 2 })),
+        ];
+        const usable = [...shapes.keys()].filter((index) => {
+          const shape = shapes[index];
+          return (
+            shape?.audience === "everyone" &&
+            shape.format !== "undeployed" &&
+            (grant === "everything" || index % 2 === 0)
+          );
+        });
+        const host = yield* appListHost(shapes);
+        const mcp = yield* host.mcp(grant, "all-tools");
+        expect(shownBy(yield* mcp.send("tools/list")).toSorted()).toEqual(usable.toSorted());
+        const gone = usable[lost % usable.length] ?? 0;
+        yield* host.makePrivate(gone);
+        expect(shownBy(yield* mcp.send("tools/list")).toSorted()).toEqual(
+          usable.filter((index) => index !== gone).toSorted(),
+        );
+      }).pipe(Effect.provide(appListDatabase)),
+    { runs: 3 },
   ),
   "each-version-has-its-own-requirements": property(
     { apps: Apps },
@@ -313,6 +360,38 @@ tests(declarations, {
       }),
     { runs: 3, regressions: listCases },
   ),
+  "only-new-format-apps-are-looked-up": property(
+    { apps: Apps, grant: Grant, toolMode: ToolModes },
+    ({ apps, grant, toolMode }) =>
+      Effect.gen(function* () {
+        const host = yield* appListHost(apps);
+        const mcp = yield* host.mcp(grant, toolMode);
+        const usable = apps.filter(
+          (app, index) =>
+            app.format === "new" &&
+            app.audience === "everyone" &&
+            (grant !== "even apps" || index % 2 === 0),
+        ).length;
+        const listed = yield* host.recorded(mcp.send("tools/list"));
+        expect(appsAskedAbout(listed.statements)).toEqual(Array(usable).fill(1));
+        const searched = yield* host.recorded(
+          mcp.send("tools/call", { name: "search", arguments: { query: "notes" } }),
+        );
+        expect(searched.value).toMatchObject({ isError: false });
+        expect(appsAskedAbout(searched.statements)).toEqual(usable === 0 ? [] : [usable]);
+      }).pipe(Effect.provide(appListDatabase)),
+    {
+      runs: 3,
+      regressions: {
+        ...listCases,
+        "several new-format apps": {
+          apps: [newFormat, needing, newFormat, neverDeployed, newFormat],
+          grant: "even apps",
+          toolMode: "optimized",
+        },
+      },
+    },
+  ),
   "every-tool-mode-lists-the-same": property(
     { apps: Apps, grant: Grant, toolMode: ToolModes },
     ({ apps, grant, toolMode }) =>
@@ -323,5 +402,126 @@ tests(declarations, {
         }
       }),
     { runs: 3, regressions: listCases },
+  ),
+  "lists-naming-apps-read-both-at-once": property(
+    { apps: Apps, grant: Grant },
+    ({ apps, grant }) =>
+      Effect.gen(function* () {
+        const host = yield* appListHost(apps);
+        for (const toolMode of namingApps) {
+          const mcp = yield* host.mcp(grant, toolMode);
+          const { statements, during } = yield* host.recorded(mcp.send("tools/list"));
+          expect(statements.filter(listing), toolMode).toHaveLength(1);
+          expect(
+            during[statements.findIndex(listing)]?.filter(askingWhichAreNew),
+            toolMode,
+          ).toHaveLength(1);
+        }
+      }).pipe(Effect.provide(appListDatabase)),
+    { runs: 3 },
+  ),
+  "a-default-list-reads-no-apps": property(
+    { apps: Apps, grant: Grant },
+    ({ apps, grant }) =>
+      Effect.gen(function* () {
+        const host = yield* appListHost(
+          apps.map((app) => (app.format === "new" ? { ...app, format: "undeployed" } : app)),
+        );
+        const mcp = yield* host.mcp(grant);
+        const { statements } = yield* host.recorded(mcp.send("tools/list"));
+        expect(statements.filter(askingWhichAreNew)).toHaveLength(1);
+        expect(statements).toHaveLength(1);
+      }).pipe(Effect.provide(appListDatabase)),
+    { runs: 3 },
+  ),
+  "only-one-list-alone-starts-both": property(
+    { apps: Apps, grant: Grant },
+    ({ apps, grant }) =>
+      Effect.gen(function* () {
+        const host = yield* appListHost(apps);
+        for (const toolMode of namingApps) {
+          const mcp = yield* host.mcp(grant, toolMode);
+          for (const [name, request] of Object.entries({
+            "a batch": mcp.batch(["tools/list"]),
+            "a call": mcp.send("tools/call", { name: "notes-0.unknown", arguments: {} }),
+            "a page read": mcp.send("resources/read", { uri: "ui://notes-0/unknown" }),
+          })) {
+            const { statements, during } = yield* host.recorded(request);
+            expect(statements.filter(askingWhichAreNew), `${name}, ${toolMode}`).toHaveLength(1);
+            expect(
+              statements.filter(
+                (statement, at) => listing(statement) && during[at]?.some(askingWhichAreNew),
+              ),
+              `${name}, ${toolMode}`,
+            ).toEqual([]);
+          }
+        }
+      }).pipe(Effect.provide(appListDatabase)),
+    { runs: 2 },
+  ),
+  "a-late-or-failed-owner-read-changes-no-list": property(
+    { apps: Apps, grant: Grant },
+    ({ apps, grant }) =>
+      Effect.gen(function* () {
+        const host = yield* appListHost([newFormat, needing, ...apps]);
+        for (const toolMode of namingApps) {
+          const mcp = yield* host.mcp(grant, toolMode);
+          const list = mcp.send("tools/list");
+          const usual = yield* host.recorded(list);
+          const late = yield* host.recorded(list, {
+            read: "new-format apps",
+            how: "waits for the app list",
+          });
+          const failed = yield* host.recorded(list, { read: "new-format apps", how: "fails" });
+          expect(usual.value.tools, toolMode).not.toEqual([]);
+          expect(late.value, toolMode).toEqual(usual.value);
+          expect(besidesPages(failed.value), toolMode).toEqual(besidesPages(usual.value));
+          expect(usual.statements.filter(askingWhichAreNew), toolMode).toHaveLength(1);
+          expect(late.statements.filter(askingWhichAreNew), toolMode).toHaveLength(2);
+        }
+      }).pipe(Effect.provide(appListDatabase)),
+    { runs: 2 },
+  ),
+  "a-failed-app-list-leaves-the-rest": property(
+    { apps: Apps, grant: Grant },
+    ({ apps, grant }) =>
+      Effect.gen(function* () {
+        const host = yield* appListHost([newFormat, needing, ...apps]);
+        const byDefault = yield* host.mcp(grant);
+        const usual: Listed = yield* byDefault.send("tools/list");
+        for (const toolMode of namingApps) {
+          const mcp = yield* host.mcp(grant, toolMode);
+          const failed = yield* host.recorded(mcp.send("tools/list"), {
+            read: "app list",
+            how: "fails",
+          });
+          expect(besidesPages(usual), toolMode).not.toEqual([]);
+          expect(failed.value?.tools, toolMode).toEqual(besidesPages(usual));
+        }
+      }).pipe(Effect.provide(appListDatabase)),
+    { runs: 2 },
+  ),
+  "a-closed-connection-stops-the-list": property(
+    { grant: Grant, apps: Schema.Literals(["today's", "new-format"]) },
+    ({ grant, apps }) =>
+      Effect.gen(function* () {
+        const host = yield* appListHost(apps === "today's" ? [needing] : [newFormat, needing]);
+        for (const toolMode of namingApps) {
+          const mcp = yield* host.mcp(grant, toolMode);
+          for (const read of ["new-format apps", "app list", "access"] as const)
+            expect(yield* mcp.stoppedDuring(read), `${toolMode}, ${read}`).toBe(true);
+          const untouched = yield* host.mcp(grant, toolMode);
+          expect(yield* mcp.send("tools/list"), toolMode).toEqual(
+            yield* untouched.send("tools/list"),
+          );
+        }
+      }).pipe(Effect.provide(appListDatabase)),
+    {
+      runs: 1,
+      regressions: {
+        "no new-format app": { grant: "everything", apps: "today's" },
+        "a new-format app": { grant: "everything", apps: "new-format" },
+      },
+    },
   ),
 });

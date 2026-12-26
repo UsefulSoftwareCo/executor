@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Reading the links again after the access check, which has just read them, makes every search and searching program wait for one more statement."
+}

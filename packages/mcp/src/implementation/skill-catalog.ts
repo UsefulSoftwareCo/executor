@@ -7,10 +7,11 @@ import {
   makeHandoff,
   SourceFilePath,
   type App,
+  type AppId,
   type AppSkillBundle,
   type Handoff,
 } from "@executor-js/sdk/core";
-import type { McpBackend } from "../contracts/backend.ts";
+import type { McpBackend, SkillBundleOptions } from "../contracts/backend.ts";
 import { defaultMcpRuntimeLimits } from "../contracts/execute.ts";
 import { diagnosticSummary, failureReference, reportFailure } from "./diagnostics.ts";
 import { skillAccounts } from "./skills.ts";
@@ -58,19 +59,21 @@ const leftOut = (error: Error) =>
 
 interface ListingLoad {
   readonly until: number;
+  readonly permissions: string;
   readonly listed: Handoff<ReadonlyArray<McpServer.CheckedSkill>>;
 }
 
 export const skillCatalog = <E extends Error>(
   backend: McpBackend<E>,
   caller: Effect.Effect<string>,
+  permissions: Effect.Effect<string> = Effect.succeed(""),
 ): McpServer.SkillCatalog => {
   const loading = new Map<string, ListingLoad>();
   const apps = backend
     .listApps()
     .pipe(Effect.map((apps) => bySlug(apps).filter((app) => app.activeVersion !== null)));
-  const bundle = (app: ListedApp, options?: { readonly refreshStale: false }) =>
-    skillAccounts(backend, app, app.activeVersion).pipe(
+  const bundle = (app: ListedApp, options?: SkillBundleOptions) =>
+    skillAccounts(backend, app, app.activeVersion, options?.listedTogether !== undefined).pipe(
       Effect.flatMap((accounts) =>
         backend.bundleSkills(
           {
@@ -82,19 +85,30 @@ export const skillCatalog = <E extends Error>(
         ),
       ),
     );
-  const listingLoad = (caller: string, app: ListedApp, turns: Semaphore.Semaphore) =>
+  const listingLoad = (
+    caller: string,
+    permissions: string,
+    app: ListedApp,
+    turns: Semaphore.Semaphore,
+    listedTogether: Array<AppId>,
+    starts: Array<() => void>,
+  ) =>
     Effect.gen(function* () {
       const context = yield* Effect.context<never>();
       const key = JSON.stringify([caller, app.id, app.activeVersion]);
       const now = yield* Clock.currentTimeMillis;
       const running = loading.get(key);
-      if (running !== undefined && now < running.until) return running.listed;
+      if (running?.permissions === permissions && now < running.until) return running.listed;
       // external: a Workers request resumed by another request's fiber runs in that request's I/O
       // context, so listings share a running load through a native promise.
-      const mark: ListingLoad = { until: now + skillLoadMillis, listed: makeHandoff() };
+      const mark: ListingLoad = {
+        until: now + skillLoadMillis,
+        permissions,
+        listed: makeHandoff(),
+      };
       const load = turns
         .withPermits(1)(
-          bundle(app, { refreshStale: false }).pipe(
+          bundle(app, { refreshStale: false, listedTogether }).pipe(
             Effect.flatMap(({ skills }) =>
               Effect.forEach(skills, (skill) => McpServer.checkSkill(toOptions(app, skill))),
             ),
@@ -116,7 +130,8 @@ export const skillCatalog = <E extends Error>(
           ),
         );
       loading.set(key, mark);
-      Effect.runForkWith(context)(load);
+      listedTogether.push(app.id);
+      starts.push(() => Effect.runForkWith(context)(load));
       return mark.listed;
     });
   const appBySlug = (slug: string) =>
@@ -132,22 +147,33 @@ export const skillCatalog = <E extends Error>(
       return skill === undefined ? undefined : { app, skill, file: address.file };
     });
   return {
-    list: Effect.all([caller, apps, Semaphore.make(listingLoads)]).pipe(
-      Effect.flatMap(([caller, apps, turns]) =>
-        Effect.forEach(apps, (app) => listingLoad(caller, app, turns)),
-      ),
+    list: Effect.all([caller, permissions, apps, Semaphore.make(listingLoads)]).pipe(
+      Effect.flatMap(([caller, permissions, apps, turns]) => {
+        const listedTogether: Array<AppId> = [];
+        const starts: Array<() => void> = [];
+        return Effect.forEach(apps, (app) =>
+          listingLoad(caller, permissions, app, turns, listedTogether, starts),
+        ).pipe(
+          Effect.tap(() =>
+            Effect.sync(() => {
+              for (const start of starts) start();
+            }),
+          ),
+          Effect.uninterruptible,
+        );
+      }),
       Effect.flatMap((loads) =>
-        Effect.forEach(
-          loads,
-          (load) =>
-            load.await.pipe(
-              Effect.timeoutOption(skillListingMillis),
-              Effect.map((listed) => (listed._tag === "Some" ? listed.value : [])),
-            ),
-          { concurrency: "unbounded" },
-        ),
+        Effect.forEach(loads, (load) => load.await.pipe(Effect.timeoutOption(skillListingMillis)), {
+          concurrency: "unbounded",
+        }),
       ),
-      Effect.map((listed) => listed.flat()),
+      Effect.tap((answers) =>
+        Effect.annotateCurrentSpan({
+          "executor.skills.apps": answers.length,
+          "executor.skills.apps.still_loading": answers.filter(Option.isNone).length,
+        }),
+      ),
+      Effect.map((answers) => answers.flatMap(Option.getOrElse(() => []))),
       Effect.catch((error) => leftOut(error).pipe(Effect.as([]))),
       Effect.withSpan("mcp.skills.extension.list"),
     ),

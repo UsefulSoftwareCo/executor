@@ -16,7 +16,15 @@ interface Bound {
   readonly bytes: number;
 }
 
+const startupParameters = (startup: Buffer) => {
+  const words = startup.toString("utf8", 8, startup.readInt32BE(0) - 2).split("\0");
+  return Object.fromEntries(
+    Array.from({ length: words.length / 2 }, (_, pair) => [words[2 * pair], words[2 * pair + 1]]),
+  );
+};
+
 export const recordingPostgres = () => {
+  const startups: Array<Readonly<Record<string, string>>> = [];
   const bound: Array<Bound> = [];
   const types = new Set<string>();
   const serve = (socket: Socket) => {
@@ -49,6 +57,7 @@ export const recordingPostgres = () => {
       pending = Buffer.concat([pending, chunk]);
       if (!started && pending.length >= 4 && pending.length >= pending.readInt32BE(0)) {
         started = true;
+        startups.push(startupParameters(pending));
         pending = pending.subarray(pending.readInt32BE(0));
         socket.write(Buffer.concat([message("R", Buffer.alloc(4)), ready]));
       }
@@ -60,7 +69,7 @@ export const recordingPostgres = () => {
       }
     });
   };
-  return { bound, types, serve };
+  return { startups, bound, types, serve };
 };
 
 export const listening = (serve: (socket: Socket) => void) =>

@@ -96,8 +96,8 @@ import { cloudProduct } from "./infrastructure/product.ts";
 import { cloudAuthDatabase } from "./infrastructure/auth-database.ts";
 import { EventCleanup, sqlCancellation } from "./infrastructure/event-cleanup.ts";
 import {
-  cloudObservability,
   cloudTelemetry,
+  sampledCloudObservability,
   telemetryBindings,
 } from "./infrastructure/telemetry.ts";
 import { cloudEmail } from "./infrastructure/email.ts";
@@ -824,7 +824,7 @@ export default Api.make(
         workerBuild("api", { appsPlatform: yield* frontsBuildAppsPlatform.pipe(Effect.orDie) }),
       )),
       ...pinnedName,
-      ...(yield* cloudObservability),
+      ...(yield* sampledCloudObservability),
       env: {
         ...(yield* telemetryBindings("Api")),
         ...(yield* identityBindings("Api")),

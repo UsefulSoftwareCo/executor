@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a string ending in from consumes the quote that opens the next import's name, the host leaves that module out and the import fails in the running app with No such module."
+}
