@@ -1141,6 +1141,20 @@ export const invariants = {
       "The answers are the same either way. Only the bytes read from the database differ, and an app's skills can be megabytes.",
     imports: ["../testing/deployment-skills.ts"],
   },
+  "apps-host-describe-reads-only-its-tools": {
+    file: "packages/apps-host/test/described-tools.test.ts",
+    rule: "Describing tools that all exist reads only those tools of each app, in one statement for each app however many are named, and never an app's whole tool list.",
+    whyNoSurface:
+      "The answers are the same either way. Only the rows and bytes read from the database differ, and an app can have thousands of tools or megabytes of schemas.",
+    imports: ["../testing/deployment-skills.ts", "../testing/described-tools.ts"],
+  },
+  "apps-host-describe-answers-as-from-the-whole-list": {
+    file: "packages/apps-host/test/described-tools.test.ts",
+    rule: "Describe returns, byte for byte, what it returns when it reads each app's whole list: the last of two tools with one name, suggestions for names that are not tools, no tools a connection may not use, and the same state for apps that list per member, cannot be listed or have no version. It asks an app for its list no more often.",
+    whyNoSurface:
+      "No surface can ask for the whole-list answer to compare with, and none shows how often an app was asked for its list.",
+    imports: ["../testing/deployment-skills.ts", "../testing/described-tools.ts"],
+  },
   "apps-host-skills-content-and-revision": {
     file: "packages/apps-host/test/deployment-skills.test.ts",
     rule: "Listing, bundling and reading serve the packaged skills, less those the app's own catalog replaces, then the catalog's, and an unchanged version keeps the revision it was served with before.",
@@ -3533,6 +3547,34 @@ export const invariants = {
     whyNoSurface:
       "The local and self-hosted hosts configure no CPU limit and local workerd does not enforce Worker Loader limits, so only Executor Cloud would stop a call that spends too much CPU.",
     imports: ["../src/worker/app-code.ts"],
+  },
+  "apps-host-app-code-only-importable-modules": {
+    file: "packages/apps-host/test/app-code.test.ts",
+    rule: "The app host hands Worker Loader exactly the modules an app's main module reaches through static imports, re-exports and dynamic imports of a literal name, in its own code and in its vendor set, as long as every reached module's imports can be read from its text.",
+    whyNoSurface:
+      "An app answers the same with modules it never imports; they only take memory in its isolate, which no surface shows.",
+    imports: ["../src/worker/app-code.ts"],
+  },
+  "apps-host-app-code-import-search-is-linear": {
+    file: "packages/apps-host/test/app-code.test.ts",
+    rule: "Finding which modules an app can import takes time in proportion to the length of its code, whatever the code holds, so nobody can slow the app host down with the code of one app.",
+    whyNoSurface:
+      "The search runs once when an app is loaded. A surface shows only a slower first call, which has many other causes. The test measures the CPU time of the search alone.",
+    imports: ["../src/worker/app-code.ts"],
+  },
+  "apps-host-app-code-imports-load": {
+    file: "packages/apps-host/test/app-code.test.ts",
+    rule: "Each kind of import the build writes finds its module in the running app: a static import, a re-export, a text module, a JSON module and a dynamic import of a literal name, even on a line whose text already holds the word from and a quote. A vendor module nothing imports is not compiled, so a broken one does not stop the app.",
+    whyNoSurface:
+      "Vendor sets hold only code that compiles, and the apps the hosts ship write no such line. The test runs the real app host in workerd with a hand-written app and vendor set.",
+    imports: ["../testing/stateless-host.ts"],
+  },
+  "apps-host-app-code-unfollowable-imports-load": {
+    file: "packages/apps-host/test/app-code.test.ts",
+    rule: "When an app, or a vendor module it uses, imports by a name it computes or makes a require with createRequire, the host cannot tell which modules it needs, so the app gets its whole vendor set and the module loads.",
+    whyNoSurface:
+      "The apps the hosts ship import only literal names. The test runs the real app host in workerd with a hand-written app and vendor set.",
+    imports: ["../testing/stateless-host.ts"],
   },
   "apps-host-invocation-outlives-streamed-headers": {
     file: "packages/apps-host/test/stateless-calls.test.ts",

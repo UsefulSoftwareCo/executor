@@ -246,13 +246,14 @@ function listTools<E extends Error>(
   accounts: AppAccounts,
   paged: Effect.Effect<void>,
   exactly?: VersionId,
+  names?: ReadonlyArray<string>,
 ) {
   return Effect.gen(function* () {
     const list = (version?: VersionId, cursor?: Cursor) =>
       backend
         .listTools(
           { app, accounts, version, cursor, limit: 2_000 },
-          { refreshStale: false, unboundedPages: true },
+          { refreshStale: false, unboundedPages: true, names },
         )
         .pipe(Effect.tap(() => paged));
     const forModel = (items: ReadonlyArray<AppTool>) =>
@@ -266,7 +267,23 @@ function listTools<E extends Error>(
       page = yield* list(version, page.next);
       tools.push(...forModel(page.items));
     }
-    return { tools, routers: page.routers, version };
+    return { tools, routers: page.routers, version, namedOnly: page.namedOnly === true };
+  });
+}
+
+function listNamedTools<E extends Error>(
+  backend: McpBackend<E>,
+  app: AppId,
+  accounts: AppAccounts,
+  paged: Effect.Effect<void>,
+  paths: ReadonlyArray<string>,
+) {
+  return Effect.gen(function* () {
+    const whole = listTools(backend, app, accounts, paged);
+    if (paths.includes("")) return yield* whole;
+    const named = yield* listTools(backend, app, accounts, paged, undefined, paths.map(toolName));
+    const found = new Set(named.tools.map((tool) => toolPath(tool.name)));
+    return named.namedOnly && !paths.every((path) => found.has(path)) ? yield* whole : named;
   });
 }
 
@@ -582,9 +599,6 @@ const canonical = (name: string) => {
 const within = (path: string, namespace: string) =>
   path === namespace || path.startsWith(`${namespace}.`);
 
-type Described<E> = (
-  names: ReadonlyArray<string> | "all",
-) => Effect.Effect<ReadonlyArray<Entry>, E>;
 type Searchable<E> = (
   names: ReadonlyArray<string> | "all",
 ) => Effect.Effect<ReadonlyArray<SearchTarget>, E>;
@@ -794,7 +808,7 @@ const globalSearchPage = <E extends Error>(
   });
 
 const describeTools = <E>(
-  described: Described<E>,
+  described: (names: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<Entry>, E>,
   full: (entry: Entry) => Effect.Effect<Entry>,
   paths: ReadonlyArray<string>,
 ) =>
@@ -1448,15 +1462,29 @@ function catalog(
     const reported = Effect.sync(() => {
       progress.unavailableApps = unavailableApps();
     });
-    const toolsOf = onceEach((app: ListedApp) =>
-      discoverApp(app, "mcp.discovery.tools", (accounts) =>
-        listTools(backend, app.id, accounts, settled),
-      ).pipe(
+    const projected = (
+      app: ListedApp,
+      list: (accounts: AppAccounts) => ReturnType<typeof listTools<Error>>,
+    ) =>
+      discoverApp(app, "mcp.discovery.tools", list).pipe(
         Effect.flatMap((result) => project(app, result)),
         Effect.andThen(reported),
-      ),
+      );
+    const toolsOf = onceEach((app: ListedApp) =>
+      projected(app, (accounts) => listTools(backend, app.id, accounts, settled)),
     );
     const withTools = (app: ListedApp) => ({ app, load: toolsOf(app) });
+    const withNamedTools = (names: ReadonlyArray<string>) => (app: ListedApp) => {
+      const paths = names
+        .filter((name) => within(name, app.slug))
+        .map((name) => name.slice(app.slug.length + 1));
+      return {
+        app,
+        load: projected(app, (accounts) =>
+          listNamedTools(backend, app.id, accounts, settled, paths),
+        ),
+      };
+    };
     const searchBatches = new Map<AppId, ReadonlyArray<AppId>>();
     const claimSearchBatch = (selected: ReadonlyArray<{ readonly app: ListedApp }>) =>
       Effect.sync(() => {
@@ -1529,9 +1557,9 @@ function catalog(
     const byPath = <A extends { readonly path: string }>(left: A, right: A) =>
       left.path < right.path ? -1 : left.path > right.path ? 1 : 0;
 
-    const described = (names: ReadonlyArray<string> | "all") =>
+    const described = (names: ReadonlyArray<string> | "all", loading = withTools) =>
       Effect.gen(function* () {
-        const selected = named(names).map(withTools);
+        const selected = named(names).map(loading);
         if (names !== "all") for (const name of names) wanted.add(name);
         yield* load(selected);
         if (names !== "all") yield* revealNamed(selected);
@@ -1544,6 +1572,8 @@ function catalog(
         });
         return entries;
       }).pipe(withOperationSpan("mcp.describe.discovery"));
+    const describedAlone = (names: ReadonlyArray<string>) =>
+      described(names, withNamedTools(names));
     const lost: Lost = (targets) =>
       Effect.sync(() => {
         if (targets.length === 0) return;
@@ -1779,6 +1809,7 @@ function catalog(
       reachable,
       call,
       described,
+      describedAlone,
       full,
       searchable,
       lost,
@@ -2895,5 +2926,5 @@ export const searchCatalog = (backend: McpBackend<Error>, input: typeof SearchIn
 
 export const describeCatalog = (backend: McpBackend<Error>, input: typeof DescribeInput.Type) =>
   readCatalog(backend, (discovered) =>
-    describeTools(discovered.described, discovered.full, input.paths),
+    describeTools(discovered.describedAlone, discovered.full, input.paths),
   ).pipe(Effect.map(({ value }) => value));

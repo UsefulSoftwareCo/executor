@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the host ignores the names a describe is for, it moves the app's whole tool list out of the database to answer for one tool, and an app can have thousands of tools or megabytes of schemas."
+}

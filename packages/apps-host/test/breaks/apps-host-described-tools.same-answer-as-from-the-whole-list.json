@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a name that is not a tool does not make describe read the whole list, the answer says it is missing without suggesting the tools it may have meant."
+}

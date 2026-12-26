@@ -1,9 +1,9 @@
 diff --git a/packages/apps-host/src/node/control-plane.ts b/packages/apps-host/src/node/control-plane.ts
 --- a/packages/apps-host/src/node/control-plane.ts
 +++ b/packages/apps-host/src/node/control-plane.ts
-@@ -2142,7 +2142,10 @@ export const makeControlPlane = (options: {
+@@ -2145,7 +2145,10 @@ export const makeControlPlane = (options: {
        activeIdsOwnedBy: (owner) => storage(readActiveIdsOwnedBy(owner)),
-       tools: (deployment) => storage(readListedTools(deployment.id)),
+       tools: (deployment, names) => storage(readListedTools(deployment.id, names)),
        tool: (deployment, name) => storage(readListedTool(deployment.id, name)),
 -      skills: (deployment) => storage(readSkills(deployment.id)),
 +      skills: (deployment) =>

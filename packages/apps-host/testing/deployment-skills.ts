@@ -18,7 +18,7 @@ import { Clock, Effect, Layer, Redacted, Schema, type Scope, Stream, Tracer } fr
 import { McpProtocol, McpServer, Tool, Toolkit } from "effect/ai";
 import { HttpEffect, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { SqlClient } from "effect/sql";
-import type { AppDescription } from "../../apps-next/src/contract.ts";
+import type { AppDescription, CallerIdentity } from "../../apps-next/src/contract.ts";
 import { pgliteLayer } from "../../fumadb-effect/src/implementation/pglite.ts";
 import { appRuntime } from "../../sdk/src/implementation/app-runtime.ts";
 import { memoryBlobStore } from "../../sdk/src/implementation/memory-blobs.ts";
@@ -99,11 +99,23 @@ export interface Version {
   readonly packaged: ReadonlyArray<Skill>;
   readonly served: ReadonlyArray<Skill>;
   readonly servesSkills?: boolean | undefined;
+  readonly listsTools?: ((caller: string | undefined) => ToolsAnswer) | undefined;
 }
+
+export type ToolsAnswer =
+  | { readonly tools: ReadonlyArray<Readonly<Record<string, unknown>>> }
+  | {
+      readonly error: { readonly code: number; readonly message: string; readonly data?: unknown };
+    };
+const answerOf = (answer: ToolsAnswer) =>
+  "error" in answer
+    ? answer
+    : { result: { resultType: "complete", ttlMs: 0, cacheScope: "private", ...answer } };
 
 export interface SkillsApp {
   readonly app: AppId;
   readonly deploy: (version: Version) => Effect.Effect<void, unknown>;
+  readonly beginDeploy: (id: string) => Effect.Effect<void, unknown>;
   readonly forget: Effect.Effect<void, unknown>;
   readonly remove: Effect.Effect<void, unknown>;
 }
@@ -111,7 +123,9 @@ export interface SkillsApp {
 export interface SkillsHost {
   readonly install: (name: string) => Effect.Effect<SkillsApp, unknown>;
   readonly afterNextRead: (work: Effect.Effect<void, unknown>) => void;
-  readonly request: () => McpBackend<Error>;
+  readonly request: (
+    restrict?: (backend: McpBackend<Error>) => McpBackend<Error>,
+  ) => McpBackend<Error>;
   readonly mcp: (
     method: string,
     params?: Readonly<Record<string, unknown>>,
@@ -149,6 +163,7 @@ export const askForGuide = (
 
 export const withSkillsHost = <A, E>(
   use: (host: SkillsHost) => Effect.Effect<A, E, Scope.Scope>,
+  options: { readonly refreshEveryMs?: number } = {},
 ): Effect.Effect<A, unknown> =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -165,7 +180,10 @@ export const withSkillsHost = <A, E>(
       runtime: runtimeAdapter(runtime as never),
     } as never);
 
-    const builds = new Map<string, (request: Request) => Promise<Response>>();
+    const builds = new Map<
+      string,
+      (request: Request, caller: string | undefined) => Promise<Response>
+    >();
     const live = new Map<string, string>();
     const servers: Array<{ readonly dispose: () => Promise<void> }> = [];
     yield* Effect.addFinalizer(() =>
@@ -173,13 +191,13 @@ export const withSkillsHost = <A, E>(
     );
     const host = {
       fetchFor:
-        (app: string, _caller: unknown, source?: { readonly build?: string }) =>
+        (app: string, caller: CallerIdentity | undefined, source?: { readonly build?: string }) =>
         (input: RequestInfo | URL, init?: RequestInit) => {
           const running = live.get(app);
           const answer = running === undefined ? undefined : builds.get(source?.build ?? running);
           return answer === undefined
             ? Promise.reject(new Error("The app is not on this host"))
-            : answer(new Request(input, init));
+            : answer(new Request(input, init), caller?.user.id);
         },
       records: () => Effect.succeed({ ok: true, value: undefined }),
       running: (app: string) => Effect.succeed({ build: live.get(app), description }),
@@ -194,6 +212,7 @@ export const withSkillsHost = <A, E>(
       appUrl: () => Effect.succeed("https://manual.example"),
       identity: (id) => ({ user: { id }, organization: { id: "organization" } }),
       background: (work) => work,
+      ...options,
     });
 
     let between: Effect.Effect<void, unknown> | undefined;
@@ -227,9 +246,9 @@ export const withSkillsHost = <A, E>(
       subscribeEvent: () => Effect.die("these tests subscribe to no events"),
       unsubscribeEvent: () => Effect.die("these tests subscribe to no events"),
     } satisfies McpBackend<Error>;
-    const request = () =>
+    const request: SkillsHost["request"] = (restrict = (backend) => backend) =>
       appsHostBackend(hosted, today as McpBackend<Error>, {
-        restrict: (backend) => backend,
+        restrict,
         caller: Effect.succeed({ user: { id: "member" }, organization: { id: "organization" } }),
       });
 
@@ -242,31 +261,40 @@ export const withSkillsHost = <A, E>(
         } as never);
         const app = AppId.make(created.id);
         const forget = plane.remove(app);
+        const record = (id: string, packaged: ReadonlyArray<Skill>, createdAt: number) =>
+          recordPending({
+            id,
+            app,
+            owner,
+            build: `bld_${id}`,
+            sourceCommit: null,
+            skills: packaged,
+            createdAt: new Date(createdAt),
+          }).pipe(Effect.provideService(SqlClient.SqlClient, sql));
         return {
           app,
-          deploy: ({ id, packaged, served, servesSkills = true }: Version) =>
+          deploy: ({ id, packaged, served, servesSkills = true, listsTools }: Version) =>
             Effect.gen(function* () {
               const build = `bld_${id}`;
               const web = HttpRouter.toWebHandler(appServer(served), { disableLogger: true });
               servers.push(web);
-              builds.set(build, async (sent) => {
-                const { method } = (await sent.clone().json()) as { readonly method?: unknown };
+              builds.set(build, async (sent, caller) => {
+                const { id, method } = (await sent.clone().json()) as {
+                  readonly id?: unknown;
+                  readonly method?: unknown;
+                };
+                if (method === "tools/list" && listsTools !== undefined)
+                  return Response.json({ jsonrpc: "2.0", id, ...answerOf(listsTools(caller)) });
                 return method === "skills/list" && !servesSkills
                   ? new Response("the app is restarting", { status: 503 })
                   : web.handler(sent);
               });
-              yield* recordPending({
-                id,
-                app,
-                owner,
-                build,
-                sourceCommit: null,
-                skills: packaged,
-                createdAt: new Date(yield* Clock.currentTimeMillis),
-              }).pipe(Effect.provideService(SqlClient.SqlClient, sql));
+              yield* record(id, packaged, yield* Clock.currentTimeMillis);
               live.set(app, build);
               yield* plane.reconcile(app);
             }),
+          beginDeploy: (id: string) =>
+            Effect.flatMap(Clock.currentTimeMillis, (now) => record(id, [], now + 1_000)),
           forget,
           remove: Effect.andThen(forget, executor.apps.remove({ app, owner })),
         };

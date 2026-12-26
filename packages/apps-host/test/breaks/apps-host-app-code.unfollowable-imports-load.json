@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a require made with createRequire does not keep the whole vendor set, the module it asks for is left out and the call fails with No such module."
+}
