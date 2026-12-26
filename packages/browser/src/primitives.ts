@@ -24,7 +24,7 @@ export const namedKeys = [
 ] as const;
 export const pageKeys = [...namedKeys, "Shift+Tab", "Space", "ControlOrMeta+a"] as const;
 
-const target = (page: Page, selector: unknown) => {
+export const target = (page: Page, selector: unknown) => {
   if (
     typeof selector !== "string" ||
     !selector.trim() ||
@@ -35,140 +35,174 @@ const target = (page: Page, selector: unknown) => {
   return page.locator("css=" + selector);
 };
 
-const snapshot = (page: Page, origin: string) =>
-  page.evaluate((origin) => {
-    if (location.origin !== origin) throw new Error("Unexpected origin");
-    const nodes: { role: string; name: string; selector: string }[] = [];
-    const roles: Record<string, string> = {
-      button: "button",
-      summary: "button",
-      textarea: "textbox",
-      select: "combobox",
-      img: "img",
-      nav: "navigation",
-      main: "main",
-      form: "form",
-      dialog: "dialog",
-      p: "paragraph",
-      li: "listitem",
-      th: "columnheader",
-      td: "cell",
-    };
-    const roleOf = (element: HTMLElement) => {
-      const explicit = element.getAttribute("role")?.trim().split(/\s+/, 1)[0];
-      if (explicit) return explicit;
-      if (element instanceof HTMLInputElement) {
-        switch (element.type) {
-          case "radio":
-          case "checkbox":
-            return element.type;
-          case "button":
-          case "reset":
-          case "submit":
-          case "file":
-          case "image":
-            return "button";
-          case "number":
-            return "spinbutton";
-          case "range":
-            return "slider";
-          case "search":
-            return "searchbox";
-          default:
-            return "textbox";
-        }
-      }
-      if (element instanceof HTMLSelectElement && element.multiple) return "listbox";
-      if (element.matches("a[href]")) return "link";
-      if (element.matches("h1,h2,h3,h4,h5,h6")) return "heading";
-      if (element.isContentEditable) return "textbox";
-      return Object.hasOwn(roles, element.localName) ? roles[element.localName] : undefined;
-    };
-    const privateText =
-      "input,textarea,select,option,output,[contenteditable],[role~=textbox i],[role~=searchbox i],[role~=combobox i],[role~=spinbutton i]";
-    const hidden = "script,style,template,noscript,[hidden],[inert],[aria-hidden=true]";
-    const text = (element: Element) => {
-      if (element.closest(privateText + "," + hidden)) return "";
-      const walker = document.createTreeWalker(
-        element,
-        NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
-        {
-          acceptNode(node) {
-            if (node instanceof Element && node.matches(privateText + "," + hidden))
-              return NodeFilter.FILTER_REJECT;
-            return NodeFilter.FILTER_ACCEPT;
-          },
-        },
-      );
-      let value = "";
-      for (let i = 0; i < 128 && value.length < 256; i++) {
-        const node = walker.nextNode();
-        if (!node) break;
-        if (
-          node instanceof Text &&
-          node.parentElement?.checkVisibility({ visibilityProperty: true })
-        )
-          value += node.data.slice(0, 256) + " ";
-      }
-      return value.trim();
-    };
-    const nameOf = (element: HTMLElement) => {
-      const label = element
-        .getAttribute("aria-labelledby")
-        ?.slice(0, 512)
-        .split(/\s+/)
-        .slice(0, 8)
-        .map((id) => document.getElementById(id))
-        .map((node) => (node ? text(node) : ""))
-        .join(" ")
-        .trim();
-      const native =
-        element instanceof HTMLInputElement ||
-        element instanceof HTMLTextAreaElement ||
-        element instanceof HTMLSelectElement
-          ? element.labels?.[0]
-          : undefined;
-      const name =
-        label ||
-        element.getAttribute("aria-label") ||
-        (native && text(native)) ||
-        element.getAttribute("alt") ||
-        (!element.matches("main,nav,form,dialog") && text(element)) ||
-        element.getAttribute("title") ||
-        "";
-      return name.slice(0, 256).replace(/\s+/g, " ").trim();
-    };
+export interface SnapshotNode {
+  role: string;
+  name: string;
+  selector: string;
+}
 
-    let remaining = 5000;
-    let truncated = false;
-    const visit = (element: Element, selector: string) => {
-      if (!(element instanceof HTMLElement) || element.matches(hidden)) return;
-      if (selector.length > 768) {
-        truncated = true;
-        return;
-      }
-      const role = roleOf(element);
-      if (
-        role &&
-        role !== "none" &&
-        role !== "presentation" &&
-        element.checkVisibility({ visibilityProperty: true })
-      ) {
-        nodes.push({ role: role.slice(0, 64), name: nameOf(element), selector });
-      }
-      if (element.isContentEditable || element.matches(privateText)) return;
-      let index = 0;
-      for (let child = element.firstElementChild; child; child = child.nextElementSibling) {
-        if (--remaining < 0 || nodes.length >= 200) {
+export const snapshot = (page: Page, origin: string, wanted: readonly string[] = []) =>
+  page.evaluate(
+    ({ origin, wanted }) => {
+      if (location.origin !== origin) throw new Error("Unexpected origin");
+      const nodes: SnapshotNode[] = [];
+      const scores: { node: SnapshotNode; score: number }[] = [];
+      const wordsOf = (...texts: (string | null)[]) =>
+        texts.flatMap(
+          (text) =>
+            text
+              ?.replace(/(\p{Ll})(?=\p{Lu})/gu, "$1 ")
+              .toLowerCase()
+              .match(/[\p{L}\p{N}]{2,}/gu) ?? [],
+        );
+      const words = new Set(wordsOf(...wanted));
+      const shared = (values: string[]) => new Set(values.filter((value) => words.has(value))).size;
+      const rate = (element: HTMLElement, node: SnapshotNode) => {
+        const attributes = ["id", "class", "name", "type", "placeholder", "title", "aria-label"];
+        const own = wordsOf(
+          node.name,
+          ...[...attributes, "data-testid", "data-test", "data-qa"].map((name) =>
+            element.getAttribute(name),
+          ),
+        );
+        const score = 2 * shared(own);
+        if (score) scores.push({ node, score: score + shared([element.localName, node.role]) });
+      };
+      const roles: Record<string, string> = {
+        button: "button",
+        summary: "button",
+        textarea: "textbox",
+        select: "combobox",
+        img: "img",
+        nav: "navigation",
+        main: "main",
+        form: "form",
+        dialog: "dialog",
+        p: "paragraph",
+        li: "listitem",
+        th: "columnheader",
+        td: "cell",
+      };
+      const roleOf = (element: HTMLElement) => {
+        const explicit = element.getAttribute("role")?.trim().split(/\s+/, 1)[0];
+        if (explicit) return explicit;
+        if (element instanceof HTMLInputElement) {
+          switch (element.type) {
+            case "radio":
+            case "checkbox":
+              return element.type;
+            case "button":
+            case "reset":
+            case "submit":
+            case "file":
+            case "image":
+              return "button";
+            case "number":
+              return "spinbutton";
+            case "range":
+              return "slider";
+            case "search":
+              return "searchbox";
+            default:
+              return "textbox";
+          }
+        }
+        if (element instanceof HTMLSelectElement && element.multiple) return "listbox";
+        if (element.matches("a[href]")) return "link";
+        if (element.matches("h1,h2,h3,h4,h5,h6")) return "heading";
+        if (element.isContentEditable) return "textbox";
+        return Object.hasOwn(roles, element.localName) ? roles[element.localName] : undefined;
+      };
+      const privateText =
+        "input,textarea,select,option,output,[contenteditable],[role~=textbox i],[role~=searchbox i],[role~=combobox i],[role~=spinbutton i]";
+      const hidden = "script,style,template,noscript,[hidden],[inert],[aria-hidden=true]";
+      const text = (element: Element) => {
+        if (element.closest(privateText + "," + hidden)) return "";
+        const walker = document.createTreeWalker(
+          element,
+          NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+          {
+            acceptNode(node) {
+              if (node instanceof Element && node.matches(privateText + "," + hidden))
+                return NodeFilter.FILTER_REJECT;
+              return NodeFilter.FILTER_ACCEPT;
+            },
+          },
+        );
+        let value = "";
+        for (let i = 0; i < 128 && value.length < 256; i++) {
+          const node = walker.nextNode();
+          if (!node) break;
+          if (
+            node instanceof Text &&
+            node.parentElement?.checkVisibility({ visibilityProperty: true })
+          )
+            value += node.data.slice(0, 256) + " ";
+        }
+        return value.trim();
+      };
+      const nameOf = (element: HTMLElement) => {
+        const label = element
+          .getAttribute("aria-labelledby")
+          ?.slice(0, 512)
+          .split(/\s+/)
+          .slice(0, 8)
+          .map((id) => document.getElementById(id))
+          .map((node) => (node ? text(node) : ""))
+          .join(" ")
+          .trim();
+        const native =
+          element instanceof HTMLInputElement ||
+          element instanceof HTMLTextAreaElement ||
+          element instanceof HTMLSelectElement
+            ? element.labels?.[0]
+            : undefined;
+        const name =
+          label ||
+          element.getAttribute("aria-label") ||
+          (native && text(native)) ||
+          element.getAttribute("alt") ||
+          (!element.matches("main,nav,form,dialog") && text(element)) ||
+          element.getAttribute("title") ||
+          "";
+        return name.slice(0, 256).replace(/\s+/g, " ").trim();
+      };
+
+      let remaining = 5000;
+      let truncated = false;
+      const visit = (element: Element, selector: string) => {
+        if (!(element instanceof HTMLElement) || element.matches(hidden)) return;
+        if (selector.length > 768) {
           truncated = true;
           return;
         }
-        visit(child, selector + " > :nth-child(" + ++index + ")");
-      }
-    };
-    visit(document.documentElement, ":root");
-    return { nodes, truncated };
-  }, origin);
+        const role = roleOf(element);
+        if (
+          role &&
+          role !== "none" &&
+          role !== "presentation" &&
+          element.checkVisibility({ visibilityProperty: true })
+        ) {
+          const node = { role: role.slice(0, 64), name: nameOf(element), selector };
+          nodes.push(node);
+          if (words.size) rate(element, node);
+        }
+        if (element.isContentEditable || element.matches(privateText)) return;
+        let index = 0;
+        for (let child = element.firstElementChild; child; child = child.nextElementSibling) {
+          if (--remaining < 0 || nodes.length >= 200) {
+            truncated = true;
+            return;
+          }
+          visit(child, selector + " > :nth-child(" + ++index + ")");
+        }
+      };
+      visit(document.documentElement, ":root");
+      const closest = scores.sort((a, b) => b.score - a.score).slice(0, 3);
+      return { nodes, truncated, closest: closest.map(({ node }) => node) };
+    },
+    { origin, wanted },
+  );
 
 const screenshot = async (page: Page) => {
   const size = page.viewportSize();
@@ -379,8 +413,10 @@ const perform = async (page: Page, origin: string, args: Args, signal: AbortSign
       }
       return true;
     }
-    case "snapshot":
-      return snapshot(page, origin);
+    case "snapshot": {
+      const { nodes, truncated } = await snapshot(page, origin);
+      return { nodes, truncated };
+    }
     case "screenshot":
       return screenshot(page);
     case "scroll": {

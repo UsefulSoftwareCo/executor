@@ -16,11 +16,13 @@ import { FillRefused, primitive } from "./primitives.ts";
 import { record, stepActions } from "./recorder.ts";
 import { responseWaits } from "./responses.ts";
 import type { createRuntime } from "./runtime.ts";
+import { changeLog, explain } from "./step-report.ts";
 import { ProfileBusy } from "./turns.ts";
 
 const idleMs = 900_000;
 const warmDelayMs = 1000;
 const responseSliceMs = 9000;
+const explainMs = 2000;
 
 const isStep = (step: unknown): step is Record<string, unknown> =>
   typeof step === "object" && step !== null && "action" in step && stepActions.has(step.action);
@@ -202,27 +204,38 @@ export const toolTabs = (
     return tab;
   };
 
-  const runSteps = async (tab: ToolTab, steps: unknown) => {
+  const runSteps = async (tab: ToolTab, { steps, changes: compare }: Args) => {
     if (!Array.isArray(steps) || steps.length > 25 || !steps.every(isStep))
       throw new Error("Invalid steps");
+    const { page, origin } = tab;
     const deadline = Math.min(tab.expires, Date.now() + 20000);
-    for (const [index, step] of steps.entries()) {
-      if (Date.now() >= deadline || !allowed(tab.page.url(), [tab.origin]))
-        throw new DeadlineExceeded();
-      try {
-        await tab.network?.begin();
-        await primitive(tab.page, tab.origin, step);
-      } catch (error) {
-        return { failed: index, refused: error instanceof FillRefused };
+    const log = compare === true ? await changeLog(page, origin, deadline) : undefined;
+    const changes: Awaited<ReturnType<NonNullable<typeof log>["next"]>>[] = [];
+    try {
+      for (const [index, step] of steps.entries()) {
+        if (Date.now() >= deadline || !allowed(page.url(), [origin])) throw new DeadlineExceeded();
+        try {
+          await tab.network?.begin();
+          await primitive(page, origin, step);
+        } catch (error) {
+          const refused = error instanceof FillRefused;
+          const problem = refused
+            ? undefined
+            : await bounded(explain(page, origin, step), explainMs).catch(() => undefined);
+          return { failed: index, refused, ...(problem ? { problem } : {}) };
+        }
+        if (log) changes.push(await log.next());
       }
+      return log ? { changes } : {};
+    } finally {
+      log?.close();
     }
-    return {};
   };
 
   const perform = async (tab: ToolTab, args: Args): Promise<unknown> => {
     switch (args.action) {
       case "steps":
-        return runSteps(tab, args.steps);
+        return runSteps(tab, args);
       case "network":
         if (!tab.network) throw new Error("Network observation disabled");
         return tab.network.list();

@@ -3433,13 +3433,16 @@ apps/browser  BrowserError.step: "close" | "connect" | "evaluate" | "open" | "or
 apps/browser  BrowserExplorationError  class
 apps/browser  BrowserExplorationError  extends: {1} & YieldableError
 apps/browser  BrowserExplorationError  extends{1}._tag: "BrowserExplorationError"
+apps/browser  BrowserExplorationError  extends{1}.problem?: string | undefined
 apps/browser  BrowserExplorationError  extends{1}.reason: "busy" | "page" | "profile" | "refused" | "step"
 apps/browser  BrowserExplorationError  extends{1}.step?: number | undefined
 apps/browser  BrowserExplorationError  static new: (...args: [{1}, MakeOptions | undefined?]) => BrowserExplorationError
 apps/browser  BrowserExplorationError  static{1}._tag?: "BrowserExplorationError" | undefined
+apps/browser  BrowserExplorationError  static{1}.problem?: string | undefined
 apps/browser  BrowserExplorationError  static{1}.reason: "busy" | "page" | "profile" | "refused" | "step"
 apps/browser  BrowserExplorationError  static{1}.step?: number | undefined
 apps/browser  BrowserExplorationError.message: string
+apps/browser  BrowserExplorationError.problem?: string | undefined
 apps/browser  BrowserExplorationError.reason: "busy" | "page" | "profile" | "refused" | "step"
 apps/browser  BrowserExplorationError.step?: number | undefined
 apps/browser  BrowserRequest  type
@@ -3521,6 +3524,23 @@ apps/browser  BrowserStep  type{1}|action="select"{1}.value: string
 apps/browser  BrowserStep  type{1}|action="wait": {1}
 apps/browser  BrowserStep  type{1}|action="wait"{1}.action: "wait"
 apps/browser  BrowserStep  type{1}|action="wait"{1}.selector: string
+apps/browser  BrowserStepChange  type
+apps/browser  BrowserStepChange.added: ReadonlyArray<{1}>
+apps/browser  BrowserStepChange.added{1}.name: string
+apps/browser  BrowserStepChange.added{1}.role: string
+apps/browser  BrowserStepChange.added{1}.selector: string
+apps/browser  BrowserStepChange.removed: ReadonlyArray<{1}>
+apps/browser  BrowserStepChange.removed{1}.name: string
+apps/browser  BrowserStepChange.removed{1}.role: string
+apps/browser  BrowserStepChange.truncated: boolean
+apps/browser  BrowserStepChange.url?: string | undefined
+apps/browser  BrowserStepProblem  type
+apps/browser  BrowserStepProblem.cause: "blocked" | "disabled" | "hidden" | "none" | "other" | "several"
+apps/browser  BrowserStepProblem.closest: ReadonlyArray<{1}>
+apps/browser  BrowserStepProblem.closest{1}.name: string
+apps/browser  BrowserStepProblem.closest{1}.role: string
+apps/browser  BrowserStepProblem.closest{1}.selector: string
+apps/browser  BrowserStepProblem.matches: number
 apps/browser  BrowserWatchBatch  type
 apps/browser  BrowserWatchBatch.events: ReadonlyArray<{1}>
 apps/browser  BrowserWatchBatch.events{1}.id: string
@@ -3585,9 +3605,12 @@ apps/browser  ManagedBrowserPage.snapshot{1}.nodes{1}.name: string
 apps/browser  ManagedBrowserPage.snapshot{1}.nodes{1}.role: string
 apps/browser  ManagedBrowserPage.snapshot{1}.nodes{1}.selector: string
 apps/browser  ManagedBrowserPage.snapshot{1}.truncated: boolean
-apps/browser  ManagedBrowserPage.steps: (steps: ReadonlyArray<BrowserStep>) => Promise<{1}>
-apps/browser  ManagedBrowserPage.steps{1}.failed?: number | undefined
-apps/browser  ManagedBrowserPage.steps{1}.refused?: undefined | boolean
+apps/browser  ManagedBrowserPage.steps: (steps: ReadonlyArray<BrowserStep>, options?: undefined | {1}) => Promise<{2}>
+apps/browser  ManagedBrowserPage.steps{1}.changes?: undefined | boolean
+apps/browser  ManagedBrowserPage.steps{2}.changes?: ReadonlyArray<BrowserStepChange> | undefined
+apps/browser  ManagedBrowserPage.steps{2}.failed?: number | undefined
+apps/browser  ManagedBrowserPage.steps{2}.problem?: BrowserStepProblem | undefined
+apps/browser  ManagedBrowserPage.steps{2}.refused?: undefined | boolean
 apps/browser  ManagedBrowserPage.upload: (selector: string, file: {1}) => Promise<true>
 apps/browser  ManagedBrowserPage.upload{1}.base64: string
 apps/browser  ManagedBrowserPage.upload{1}.mimeType: string

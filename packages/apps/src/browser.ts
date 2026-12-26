@@ -107,12 +107,9 @@ const WatchBatch = Schema.Struct({
 /** A replayable batch of activity hints. A gap means the app should reconcile against the site. */
 export type BrowserWatchBatch = typeof WatchBatch.Type;
 
-const Snapshot = Schema.Struct({
-  nodes: Schema.Array(
-    Schema.Struct({ role: Schema.String, name: Schema.String, selector: Schema.String }),
-  ),
-  truncated: Schema.Boolean,
-});
+const PageElement = { role: Schema.String, name: Schema.String };
+const SnapshotNode = Schema.Struct({ ...PageElement, selector: Schema.String });
+const Snapshot = Schema.Struct({ nodes: Schema.Array(SnapshotNode), truncated: Schema.Boolean });
 interface HookInput {
   readonly subscriptionId: string;
   readonly secret: string;
@@ -167,9 +164,30 @@ const WebTools = Schema.Struct({
   ),
 });
 
+const StepProblem = Schema.Struct({
+  /** `blocked` means the element was covered, moving or not there in time. */
+  cause: Schema.Literals(["none", "several", "hidden", "disabled", "blocked", "other"]),
+  /** How many elements the selector matches. */
+  matches: Schema.Int,
+  /** Up to three elements: the ones it matches, or the most similar ones if it matches none. */
+  closest: Schema.Array(SnapshotNode),
+});
+/** Why a step could not use its selector. Element names come from the page and are untrusted. */
+export type BrowserStepProblem = typeof StepProblem.Type;
+const StepChange = Schema.Struct({
+  /** The page's address without its query, if the step changed it. */
+  url: Schema.optionalKey(Schema.String),
+  added: Schema.Array(SnapshotNode),
+  removed: Schema.Array(Schema.Struct(PageElement)),
+  truncated: Schema.Boolean,
+});
+/** What one step added to and removed from the page. An element with a new name is in both. */
+export type BrowserStepChange = typeof StepChange.Type;
 const Batch = Schema.Struct({
   failed: Schema.optionalKey(Schema.Int),
   refused: Schema.optionalKey(Schema.Boolean),
+  problem: Schema.optionalKey(StepProblem),
+  changes: Schema.optionalKey(Schema.Array(StepChange)),
 });
 const responseSliceMs = 9000;
 const maxResponseWaitMs = 60_000;
@@ -199,10 +217,13 @@ export interface ManagedBrowserPage {
   readonly evaluate: <T>(script: string, args: JsonObject, output: ValueSchema<T>) => Promise<T>;
   /**
    * Run up to 25 ordered interactions once. Stops at the first failure and returns that step's
-   * number, starting at 1, in `failed`. `refused` means a fill matched a field it does not support.
+   * number, starting at 1, in `failed`. `refused` means a fill matched a field it does not support,
+   * and `problem` says why the step could not use its selector. With `changes: true`, returns what
+   * each step changed once the page has settled, for up to three seconds a step.
    */
   readonly steps: (
     steps: readonly import("./implementation/browser-exploration.ts").BrowserStep[],
+    options?: { readonly changes?: boolean },
   ) => Promise<typeof Batch.Type>;
   readonly goto: (url: string) => Promise<true>;
   readonly snapshot: () => Promise<typeof Snapshot.Type>;
@@ -383,10 +404,10 @@ const runPage = <T>(
             settle(performing(input, decoder));
           const action = (input: JsonObject) => perform(input, Schema.Literal(true));
           const page: ManagedBrowserPage = {
-            steps: (steps) =>
+            steps: (steps, { changes = false } = {}) =>
               settle(
                 performing(
-                  { action: "steps", steps: steps.map((step) => ({ ...step })) },
+                  { action: "steps", steps: steps.map((step) => ({ ...step })), changes },
                   Batch,
                 ).pipe(
                   Effect.map(({ failed, ...batch }) =>

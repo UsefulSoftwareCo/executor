@@ -284,6 +284,22 @@ it("counts steps from one and tells a busy profile from a failed page", async ()
     refused: false,
   });
   await expect(explore()).rejects.toEqual(new BrowserExplorationError({ reason: "step", step: 1 }));
+  const save = { role: "button", name: "Save", selector: ":root > :nth-child(2)" };
+  value = {
+    failed: 0,
+    refused: false,
+    problem: { cause: "none", matches: 0, closest: [save, { ...save, selector: "x".repeat(500) }] },
+  };
+  await expect(explore()).rejects.toMatchObject({
+    reason: "step",
+    message:
+      'Step 1 failed: its selector matches nothing. Closest: button "Save" :root > :nth-child(2). Earlier actions may have completed. Check the site before replaying.',
+  });
+  value = { changes: [{ added: [save], removed: [], truncated: false }] };
+  expect(await run(router, "changes", { profileId: "acc_one", steps })).toEqual({
+    profileId: "acc_one",
+    changes: [{ step: 1, added: [save], removed: [], truncated: false }],
+  });
   value = { failed: 0, refused: true };
   await expect(explore()).rejects.toMatchObject({
     reason: "refused",

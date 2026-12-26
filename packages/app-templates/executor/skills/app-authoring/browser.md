@@ -56,9 +56,11 @@ unless the site leaves no other way.
      `https://*.github.io` are refused at deploy, so list the exact host.
 
    To see other requests, pass `path` for another page or up to 25 `steps`. Find
-   selectors with `explore.snapshot`. Every step except `wait`, `scroll` and `hover`
-   asks the user first. Steps act on the live site, so never submit, send, buy or
-   delete to learn a request. WebSocket traffic is not recorded.
+   selectors with `explore.snapshot`. To see what steps do without reading the whole page
+   again, call `explore.changes`: it returns what each step added and removed. If a step
+   fails, the error says why and names similar elements. Every step except `wait`,
+   `scroll` and `hover` asks the user first. Steps act on the live site, so never submit,
+   send, buy or delete to learn a request. WebSocket traffic is not recorded.
 
    If no request carries the data, the site puts it in the page. Read it from the text
    that `browser.fetch` returns for that page.
@@ -133,8 +135,8 @@ such as a chat over an encrypted WebSocket. Use the first of these that works:
    record ID in `fields`, where `null` means absent. Set `origin` for another host.
    On a page that just opened, use `() => page.goto(url)` as the trigger.
 5. `page.steps(steps)` and the rendered page. It stops at the first failure and
-   returns that step's number in `failed`, starting at 1. Wait for the expected
-   record. A virtual list may render only a few rows.
+   returns that step's number in `failed`, starting at 1, and why in `problem`. Wait for
+   the expected record. A virtual list may render only a few rows.
 
 Calls that open a page on one profile run one at a time and wait for their turn, so
 callers can send several at once. Keep each handler short and never nest `withPage`

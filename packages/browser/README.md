@@ -86,16 +86,16 @@ Set them in `BROWSER_TENANT` on [Local](#local) or `BROWSER_TENANTS` on [Cloud](
 
 `browser.withPage` opens a page and passes it to a handler. Calls on one profile run in order.
 
-| Methods                                                                          | Scope                                                                                                 |
-| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `goto`, `waitForSelector`, `click`, `fill`, `select`, `hover`, `press`, `scroll` | The site's own origin, CSS selectors and a fixed list of keys. Scrolls up to 4000 pixels per axis.    |
-| `snapshot()`, `screenshot()`                                                     | Roles, names and selectors without form values, or a JPEG of the visible part.                        |
-| `network.list()`                                                                 | Up to 120 different requests with shortened replies. Needs `observeNetwork: true` beside the account. |
-| `steps(steps)`                                                                   | Up to 25 actions in order. `failed` is the number of the first one that failed, starting at 1.        |
-| `fetchJson({ path, method, json }, output)`                                      | A request on the page's origin with its cookies and no redirects. Up to 128 KiB out and 512 KiB back. |
-| `waitForResponse(match, output, trigger)`                                        | The first matching JSON reply the site requests after `trigger` starts, up to 512 KiB.                |
-| `webmcp.list()`, `webmcp.call(name, args, output)`                               | Tools the page itself registers.                                                                      |
-| `upload(selector, file)`, `download(selector)`                                   | Base64 in memory. Uploads up to 64 KiB. Downloads up to 512 KiB from same-origin or blob links.       |
+| Methods                                                                          | Scope                                                                                                                                                                        |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `goto`, `waitForSelector`, `click`, `fill`, `select`, `hover`, `press`, `scroll` | The site's own origin, CSS selectors and a fixed list of keys. Scrolls up to 4000 pixels per axis.                                                                           |
+| `snapshot()`, `screenshot()`                                                     | Roles, names and selectors without form values, or a JPEG of the visible part.                                                                                               |
+| `network.list()`                                                                 | Up to 120 different requests with shortened replies. Needs `observeNetwork: true` beside the account.                                                                        |
+| `steps(steps, options)`                                                          | Up to 25 actions in order. `failed` is the number of the first one that failed, starting at 1, and `problem` says why. `{ changes: true }` returns what each action changed. |
+| `fetchJson({ path, method, json }, output)`                                      | A request on the page's origin with its cookies and no redirects. Up to 128 KiB out and 512 KiB back.                                                                        |
+| `waitForResponse(match, output, trigger)`                                        | The first matching JSON reply the site requests after `trigger` starts, up to 512 KiB.                                                                                       |
+| `webmcp.list()`, `webmcp.call(name, args, output)`                               | Tools the page itself registers.                                                                                                                                             |
+| `upload(selector, file)`, `download(selector)`                                   | Base64 in memory. Uploads up to 64 KiB. Downloads up to 512 KiB from same-origin or blob links.                                                                              |
 
 `fill` needs the text field itself, not its label. It refuses password, one-time code, payment and
 hidden fields.
@@ -302,7 +302,8 @@ node ci/scripts/browser-container-tests.ts
 - `src/server.ts`: the endpoint Executor calls.
 - `src/policy.ts` and `src/proxy.ts`: which hosts a profile may reach, and the proxy that enforces it.
 - `src/runtime.ts` and `src/browse.ts`: open profiles and the Chromium process.
-- `src/tool-tabs.ts`, `src/primitives.ts` and `src/direct.ts`: pages and direct requests for tools.
+- `src/tool-tabs.ts`, `src/primitives.ts`, `src/step-report.ts` and `src/direct.ts`: pages and direct
+  requests for tools.
 - `src/state.ts`: saving and encryption.
 - `src/viewer-tabs.ts` and `src/stream.ts`: the live view.
 - `src/watch-tabs.ts` and `src/watcher-delivery.ts`: Watchers and their callbacks.
