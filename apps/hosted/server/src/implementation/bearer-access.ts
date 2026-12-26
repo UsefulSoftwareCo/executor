@@ -104,6 +104,11 @@ export const BearerHashes = Context.Reference<Map<string, string> | undefined>(
   { defaultValue: () => undefined },
 );
 
+export type OAuthRows = Map<string, ReadonlyArray<unknown>>;
+export const SharedOAuthRows = Context.Reference<OAuthRows | undefined>("hosted/SharedOAuthRows", {
+  defaultValue: () => undefined,
+});
+
 const jsonText = (text: string | null): unknown => {
   if (text === null) return null;
   try {
@@ -271,12 +276,12 @@ const oauthAccess = (
   Effect.gen(function* () {
     const header = request.headers.get("x-executor-organization");
     yield* recordCredential({ kind: "oauth_access_token" });
-    const rows = yield* loadOAuth(
-      sql,
-      yield* storedHash(token),
-      request.organization ?? null,
-      header,
-    );
+    const hash = yield* storedHash(token);
+    const url = request.organization ?? null;
+    const shared = yield* SharedOAuthRows;
+    const asked = JSON.stringify([hash, url, header]);
+    const rows = shared?.get(asked) ?? (yield* loadOAuth(sql, hash, url, header));
+    shared?.set(asked, rows);
     if (rows[0] === undefined) return yield* unauthorized("unknown");
     const row = yield* Schema.decodeUnknownEffect(OAuthRow)(rows[0]).pipe(
       Effect.mapError(() => unavailable),

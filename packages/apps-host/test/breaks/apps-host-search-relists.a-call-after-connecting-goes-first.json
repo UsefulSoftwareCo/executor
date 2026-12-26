@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the lists a client asks for as it connects started the stale apps' listings outside the line, as they did, an agent's first tool calls would wait behind those app starts: twenty calls took over ten seconds with 40 apps on one Local or self-hosted server."
+}

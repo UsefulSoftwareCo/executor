@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/shared-reads.ts b/apps/hosted/server/src/implementation/shared-reads.ts
+index 967272db42..3c6148c8ed 100644
+--- a/apps/hosted/server/src/implementation/shared-reads.ts
++++ b/apps/hosted/server/src/implementation/shared-reads.ts
+@@ -76,7 +76,6 @@ export const makeSharedReads = ({
+     const [longest] = line.next;
+     if (longest !== undefined) {
+       const [key, next] = longest;
+-      line.next.delete(key);
+       return Effect.asVoid(next.begin.settle(undefined));
+     }
+     line.running -= 1;

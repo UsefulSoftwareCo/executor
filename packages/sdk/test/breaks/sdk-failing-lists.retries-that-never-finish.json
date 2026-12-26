@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a retry the host refused still counted as running, no later search would try again, and a repaired app would stay unavailable."
+}

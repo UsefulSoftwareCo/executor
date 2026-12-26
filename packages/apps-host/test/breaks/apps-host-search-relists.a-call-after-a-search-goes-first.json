@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a search started every stale app's listing at once, as it did, the next tool call would wait behind all those app starts: over ten seconds with 50 apps on one Local or self-hosted server."
+}

@@ -1148,12 +1148,14 @@ export const makeTools = (
   type InvocationReads = NonNullable<ReturnType<ReturnType<typeof invocationReads>["take"]>>;
   const prefetchInvocation: PrefetchHost["invocation"] = (selection) => {
     const known = selection.known;
+    const grants =
+      known === undefined ? [] : grantedAccounts(known.accounts, GrantHint.read(known.hint));
     const reads =
       known === undefined
         ? undefined
         : invocationReads(
             { app: selection.app, owner: selection.owner, accounts: known.accounts },
-            grantedAccounts(known.accounts, GrantHint.read(known.hint)),
+            grants,
           );
     const slots: { app?: SnapshotReads["app"] } = reads?.slots ?? {};
     const leaves: ReadonlyArray<Effect.Effect<void>> = reads?.leaves ?? [
@@ -1200,7 +1202,8 @@ export const makeTools = (
             slots.app.failure._tag === "StorageError"),
       } satisfies PrefetchedInvocation;
     });
-    return { leaves, take };
+    const key = JSON.stringify([selection.app, selection.owner, known?.accounts ?? null, grants]);
+    return { key, leaves, take };
   };
   const prefetchSearchable: PrefetchHost["searchable"] = ({ owner, targets }) =>
     Effect.gen(function* () {

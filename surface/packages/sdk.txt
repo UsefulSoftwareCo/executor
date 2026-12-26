@@ -1520,6 +1520,7 @@
 @executor-js/sdk  DeclarationCache.check: (app: string, started: number) => void
 @executor-js/sdk  DeclarationCache.checked: (app: string) => number | undefined
 @executor-js/sdk  DeclarationCache.end: (key: string, load: PendingLoad) => void
+@executor-js/sdk  DeclarationCache.forget: (key: string) => void
 @executor-js/sdk  DeclarationCache.get: (key: string) => Effect<{1}, never, never>
 @executor-js/sdk  DeclarationCache.get{1} | undefined
 @executor-js/sdk  DeclarationCache.get{1}|1: {1}
@@ -5608,6 +5609,7 @@
 @executor-js/sdk  PrefetchHost.invocation{1}.known?{1}.accounts: AppAccounts
 @executor-js/sdk  PrefetchHost.invocation{1}.known?{1}.hint: unknown
 @executor-js/sdk  PrefetchHost.invocation{1}.owner: string & Brand<"OwnerId">
+@executor-js/sdk  PrefetchHost.invocation{2}.key: string
 @executor-js/sdk  PrefetchHost.invocation{2}.leaves: ReadonlyArray<Effect<void, never, never>>
 @executor-js/sdk  PrefetchHost.invocation{2}.take: Effect<PrefetchedInvocation, never, never>
 @executor-js/sdk  PrefetchHost.searchable: (input: {1}) => Effect<SearchablePrefetched, never, never>
@@ -8921,6 +8923,10 @@
 @executor-js/sdk  listingIconBuilds  value: 10
 @executor-js/sdk  listingReadmeMaxBytes  const
 @executor-js/sdk  listingReadmeMaxBytes  value: number
+@executor-js/sdk  listingRetry  const
+@executor-js/sdk  listingRetry  value.firstMillis: 1000
+@executor-js/sdk  listingRetry  value.mostMillis: 30000
+@executor-js/sdk  listingRetry  value: object
 @executor-js/sdk  listingScreenshotLimits  const
 @executor-js/sdk  listingScreenshotLimits  value.bytes: number
 @executor-js/sdk  listingScreenshotLimits  value.count: 5

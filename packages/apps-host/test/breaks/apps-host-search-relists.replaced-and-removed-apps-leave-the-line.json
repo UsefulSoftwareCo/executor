@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a member's list were refreshed for the deployment the search found, an app deployed again while it waits would be started to list its tools for a deployment nobody uses anymore."
+}

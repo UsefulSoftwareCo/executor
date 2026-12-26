@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/relist-turns.ts b/packages/apps-host/src/node/relist-turns.ts
+--- a/packages/apps-host/src/node/relist-turns.ts
++++ b/packages/apps-host/src/node/relist-turns.ts
+@@ -42,7 +42,7 @@ export const makeRelistTurns = (
+       const [first] = waiting;
+       if (first === undefined) return;
+       const [app, { relist, waitsUntil }] = first;
+-      yield* callsPaused(waitsUntil);
++      yield* callsPaused(Math.max(waitsUntil, (yield* elapsed) + limits.longestWaitMs));
+       waiting.delete(app);
+       const ended = yield* Deferred.make<void>();
+       yield* background(Effect.ensuring(Effect.asVoid(relist), Deferred.succeed(ended, undefined)));

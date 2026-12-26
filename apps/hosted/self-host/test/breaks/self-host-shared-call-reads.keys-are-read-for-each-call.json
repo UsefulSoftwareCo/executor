@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If calls with a personal access token wait for a shared read first and then read their token, they start later than without sharing."
+}

@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/relist-turns.ts b/packages/apps-host/src/node/relist-turns.ts
+--- a/packages/apps-host/src/node/relist-turns.ts
++++ b/packages/apps-host/src/node/relist-turns.ts
+@@ -23,7 +23,7 @@ export const makeRelistTurns = (
+       string,
+       { readonly relist: Effect.Effect<unknown>; readonly waitsUntil: number }
+     >();
+-    const elapsed = Effect.map(Clock.monotonicTimeNanos, (nanos) => Number(nanos) / 1_000_000);
++    const elapsed = Clock.currentTimeMillis;
+     let calls = 0;
+     let activeAt = yield* elapsed;
+     const active = Effect.map(elapsed, (now) => {

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a failed refresh replaced the list that loaded before it, a short outage of a service would take all of its tools out of search."
+}

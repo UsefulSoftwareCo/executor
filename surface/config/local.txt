@@ -2,7 +2,7 @@
 # Recorded by the ConfigProvider and a process.env proxy installed before any product module loads.
 # Keys read only on other code paths (other commands, later requests) are not listed;
 # process.env reads made by dependencies are left out.
-ALCHEMY_WORKERD_V8_FLAGS  read from process.env by packages/sdk/src/implementation/workerd-apps.ts
+ALCHEMY_WORKERD_V8_FLAGS  read from process.env by packages/sdk/src/implementation/workerd-flags.ts
 DO_NOT_TRACK  read through Effect Config
 EXECUTOR_API_KEY  read through Effect Config
 EXECUTOR_APPS_PLATFORM  read through Effect Config

@@ -14,12 +14,17 @@ import {
   McpAccess,
   McpAuthentication,
   McpUnauthorized,
+  SharedCallReads,
+  type SharedReads,
   SlugHintCache,
   type SlugHint,
   StatementBatch,
   authenticatedMcp,
+  callLine,
   dispatchHostedMcp,
   makeHostedMcp,
+  makeSharedReads,
+  mcpBearerAccess,
   mcpSessionKey,
   rememberedMcp,
   singleResourceOrigin,
@@ -31,6 +36,7 @@ import { hostedResourceLifecycle } from "@executor-js/hosted-server/resource-lif
 import {
   AppId,
   OwnerId,
+  PrefetchHost,
   ProviderId,
   createExecutor,
   makeExecutorStorage,
@@ -66,12 +72,14 @@ import { appRuntime } from "../../../../packages/sdk/src/implementation/app-runt
 import { aesGcmCredentials } from "../../../../packages/sdk/src/implementation/credentials.ts";
 import { database } from "../../../../packages/sdk/src/implementation/database.ts";
 import { McpBackendExtension } from "../../server/src/contracts/mcp.ts";
+import { hashApiKey } from "../../server/src/implementation/api-key-tokens.ts";
 import { selfHostMcpExtension } from "../src/implementation/apps-host.ts";
 import { selfHostDatabaseSchema } from "../src/implementation/database-schema.ts";
 import { selfHostMcp } from "../src/mcp.ts";
 
 const origin = "http://localhost:4400";
 const protocol = "2025-06-18";
+export const cloudConnections = 4;
 const organization = "org_here";
 const owner = OwnerId.make(`organization:${organization}`);
 const creator = "ada";
@@ -153,6 +161,12 @@ const idsOf = (scope: Readonly<Record<string, object>> | undefined): Accounts =>
       [linked].flat().flatMap((account) => ("id" in account ? [String(account.id)] : [])),
     ]),
   );
+export interface SignIn {
+  readonly person?: "ada" | "ben";
+  readonly policy?: Policy;
+  readonly mode?: "native" | "browser" | "model" | null;
+  readonly key?: boolean;
+}
 type Statement = readonly [text: string, parameters: ReadonlyArray<unknown>];
 export type Change = ReadonlyArray<Statement>;
 const requestOf = (by: Way, paths: ReadonlyArray<string>) =>
@@ -200,8 +214,14 @@ const world = Effect.gen(function* () {
     hints: [] as Array<unknown>,
     signIns: [] as Array<unknown>,
     pins: [] as Array<ReadonlyArray<string> | undefined>,
+    batches: 0,
+    shared: 0,
+    missed: 0,
   };
-  const failing: { reads: AppReads } = { reads: () => false };
+  const failing: { reads: AppReads; connection: () => boolean } = {
+    reads: () => false,
+    connection: () => false,
+  };
   const callBatch: { open: boolean; closed: (() => Promise<unknown>) | undefined } = {
     open: false,
     closed: undefined,
@@ -216,6 +236,8 @@ const world = Effect.gen(function* () {
     const boundary = /^(?:begin|commit|rollback)/iu.test(statement);
     if (boundary) callBatch.open = /^begin/iu.test(statement);
     else seen.statements.push(statement);
+    if (boundary && callBatch.open) seen.batches += 1;
+    if (failing.connection()) throw new Error("The connection was lost");
     const answered = await (/executor_apps|hosted_app_access/u.test(statement) &&
     failing.reads(rest[0] ?? [], callBatch.open)
       ? query("select 1 / 0")
@@ -458,6 +480,8 @@ const world = Effect.gen(function* () {
       span.attribute = (key, value) => {
         if (key === "executor.mcp.slug_hint") seen.hints.push(value);
         if (key === "executor.mcp.access_hint") seen.signIns.push(value);
+        if (key === "executor.mcp.call.reads_shared") seen.shared += 1;
+        if (key === "executor.mcp.call.shared_read_missed") seen.missed += 1;
         attribute(key, value);
       };
       return span;
@@ -471,53 +495,63 @@ const world = Effect.gen(function* () {
   );
   const lifetime = yield* Effect.scope;
   let mcp = yield* selfHostSession;
-  const cloudSession = Effect.gen(function* () {
-    const handler = yield* makeHostedMcp(true);
-    const calls = new Map<string, CallState>();
-    const slugs = new Map<string, SlugHint>();
-    let signedIn: McpAccess | undefined;
-    const remember = (access: McpAccess) =>
-      Effect.sync(() => {
-        signedIn = access;
-      });
-    const serve = (access: McpAccess, address: Parameters<typeof dispatchHostedMcp>[1]) =>
-      dispatchHostedMcp(access, address, handler.http, true).pipe(
-        Effect.provideService(ConcurrentStatements, { group: (effect) => effect }),
-        Effect.provideService(StatementBatch, (leaves, { outside }) =>
-          PgliteClient.pipelined(leaves, { outside, begin: "ISOLATION LEVEL REPEATABLE READ" }),
-        ),
-        Effect.provideService(CallStateCache, calls),
-        Effect.provideService(SlugHintCache, slugs),
+  const cloudSessionWith = Effect.fn(
+    function* (reads: SharedReads | undefined) {
+      const handler = yield* makeHostedMcp(true);
+      const calls = new Map<string, CallState>();
+      const slugs = new Map<string, SlugHint>();
+      let signedIn: McpAccess | undefined;
+      const remember = (access: McpAccess) =>
+        Effect.sync(() => {
+          signedIn = access;
+        });
+      const serve = (access: McpAccess, address: Parameters<typeof dispatchHostedMcp>[1]) =>
+        dispatchHostedMcp(access, address, handler.http, true).pipe(
+          Effect.provideService(ConcurrentStatements, { group: (effect) => effect }),
+          Effect.provideService(StatementBatch, (leaves, { outside }) =>
+            PgliteClient.pipelined(leaves, { outside, begin: "ISOLATION LEVEL REPEATABLE READ" }),
+          ),
+          Effect.provideService(SharedCallReads, reads),
+          Effect.provideService(CallStateCache, calls),
+          Effect.provideService(SlugHintCache, slugs),
+        );
+      const sequential = authenticatedMcp((access, address) =>
+        serve(access, address).pipe(Effect.tap(() => remember(access))),
       );
-    const sequential = authenticatedMcp((access, address) =>
-      serve(access, address).pipe(Effect.tap(() => remember(access))),
-    );
-    return Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) => {
-      const access = signedIn;
-      return access === undefined || request.headers["x-tool"] === "resume"
-        ? sequential
-        : rememberedMcp(
-            {
-              access,
-              binds: (fresh) => mcpSessionKey(fresh) === mcpSessionKey(access),
-              remember,
-              forget: Effect.sync(() => {
-                signedIn = undefined;
-              }),
-            },
-            serve,
-            sequential,
-          );
-    }).pipe(Effect.withSpan("mcp.session.request"));
-  }).pipe(
-    Effect.provide(HttpServer.layerServices),
-    Effect.provide(settings),
-    Effect.provide(crypto),
-    Effect.withTracer(tracer),
+      return Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) => {
+        const access = signedIn;
+        return access === undefined || request.headers["x-tool"] === "resume"
+          ? sequential
+          : rememberedMcp(
+              {
+                access,
+                binds: (fresh) => mcpSessionKey(fresh) === mcpSessionKey(access),
+                remember,
+                forget: Effect.sync(() => {
+                  signedIn = undefined;
+                }),
+              },
+              serve,
+              sequential,
+            );
+      }).pipe(Effect.withSpan("mcp.session.request"));
+    },
+    (session) =>
+      session.pipe(
+        Effect.provide(HttpServer.layerServices),
+        Effect.provide(settings),
+        Effect.provide(crypto),
+        Effect.withTracer(tracer),
+      ),
+  );
+  const cloudSession = Effect.suspend(() =>
+    cloudSessionWith(makeSharedReads(callLine(cloudConnections))),
   );
   const cloudSessions = new Map<string, Effect.Success<typeof cloudSession>>();
   const revoked = new Set<string>();
   const browsers = new Set<string>();
+  const origins = { origin, issuer: origin, resourceOrigins: singleResourceOrigin(origin) };
+  const bearers = new Map<string, string>();
   const accessOf = (client: string) =>
     Schema.decodeUnknownEffect(McpAccess)({
       userId: caller,
@@ -556,11 +590,13 @@ const world = Effect.gen(function* () {
     }).pipe(
       Effect.scoped,
       Effect.provideService(McpAuthentication, {
-        origin,
-        issuer: origin,
-        resourceOrigins: singleResourceOrigin(origin),
-        authenticate: (headers) =>
-          signedIn(headers.get("authorization")?.slice("Bearer ".length) ?? ""),
+        ...origins,
+        authenticate: (headers, named, asked) =>
+          bearers.has(client)
+            ? mcpBearerAccess(origins, { headers, ...named, organization: asked }).pipe(
+                Effect.provideService(SqlClient.SqlClient, sql),
+              )
+            : signedIn(headers.get("authorization")?.slice("Bearer ".length) ?? ""),
         browserGrant: () => signedIn(client),
         describe: () => Effect.die("unexpected describe"),
       }),
@@ -576,7 +612,7 @@ const world = Effect.gen(function* () {
       new Request(`${origin}/mcp`, {
         method: "POST",
         headers: {
-          authorization: `Bearer ${client}`,
+          authorization: `Bearer ${bearers.get(client) ?? client}`,
           "content-type": "application/json",
           accept: "application/json, text/event-stream",
           "mcp-protocol-version": protocol,
@@ -706,6 +742,56 @@ const world = Effect.gen(function* () {
     return client;
   };
 
+  const signIn = ({ person = caller, policy = everything, mode = null, key = false }: SignIn) =>
+    Effect.gen(function* () {
+      const client = `${key ? "exp_" : ""}stored-${++clients}`;
+      const hash = yield* Effect.promise(() => hashApiKey(client));
+      bearers.set(client, client);
+      const resource = JSON.stringify([`${origin}/mcp`]);
+      yield* make(
+        key
+          ? [
+              [
+                `insert into apikey (id, "configId", name, key, "referenceId", enabled,
+                  "rateLimitEnabled", "requestCount", "createdAt", "updatedAt", metadata)
+                  values ($1, 'default', 'key', $2, $3, true, false, 0, now(), now(), $4)`,
+                [client, hash, person, JSON.stringify({ organization })],
+              ],
+            ]
+          : [
+              [
+                `insert into "oauthClient" (id, "clientId", "redirectUris", name)
+                  values ($1, $1, '[]'::jsonb, 'Agent')`,
+                [client],
+              ],
+              [
+                `insert into "mcpGrant" (id, "userId", "clientId", resource, policy, revoked, mode)
+                  values ($1, $2, $1, $3, $4, false, $5)`,
+                [client, person, organization, JSON.stringify(policy), mode],
+              ],
+              [
+                `insert into "oauthConsent" (id, "clientId", "userId", "referenceId", resources,
+                  scopes, "createdAt", "updatedAt")
+                  values ($1, $1, $2, $1, $3::jsonb, '["mcp"]'::jsonb, now(), now())`,
+                [client, person, resource],
+              ],
+              [
+                `insert into "oauthAccessToken" (id, token, "clientId", "userId", "referenceId",
+                  resources, "expiresAt", "createdAt", scopes)
+                  values ($1, $2, $1, $3, $1, $4::jsonb, now() + interval '1 hour', now(),
+                    '["mcp"]'::jsonb)`,
+                [client, hash, person, resource],
+              ],
+              [
+                `insert into "oauthResource" (id, identifier, name) values ($1, $1, 'MCP')
+                  on conflict do nothing`,
+                [`${origin}/mcp`],
+              ],
+            ],
+      );
+      return client;
+    }).pipe(Effect.orDie);
+
   const pageOf = (client: string, requestId: string | undefined) => {
     const page = new URL(`${origin}/mcp/approve/${requestId}`);
     page.searchParams.set("sessionId", sessions.get(client) ?? "");
@@ -721,6 +807,51 @@ const world = Effect.gen(function* () {
         cloudSessions.set(client, yield* cloudSession);
         return client;
       }),
+    signIn: (asks: SignIn, line: SharedReads | undefined) =>
+      Effect.gen(function* () {
+        const client = yield* signIn(asks);
+        cloudSessions.set(client, yield* cloudSessionWith(line));
+        return client;
+      }),
+    anotherSession: (client: string) =>
+      Effect.sync(() => {
+        const again = `${client}-again-${++clients}`;
+        bearers.set(again, bearers.get(client) ?? client);
+        const served = cloudSessions.get(client);
+        if (served !== undefined) cloudSessions.set(again, served);
+        return again;
+      }),
+    grantTo: (client: string, policy: Policy) =>
+      make([[`update "mcpGrant" set policy = $1 where id = $2`, [JSON.stringify(policy), client]]]),
+    endGrant: (client: string) =>
+      make([[`update "mcpGrant" set revoked = true where id = $1`, [client]]]),
+    endKey: (client: string) => make([["delete from apikey where id = $1", [client]]]),
+    counts: () => ({
+      batches: seen.batches,
+      shared: seen.shared,
+      missed: seen.missed,
+      ran: ran.length,
+    }),
+    readsOf: (app: AppId, accounts: ReadonlyArray<string> | undefined) =>
+      executor[PrefetchHost].invocation({
+        app,
+        owner,
+        known:
+          accounts === undefined
+            ? undefined
+            : {
+                accounts: { app: {}, user: { service: accounts as ReadonlyArray<AccountId> } },
+                hint: undefined,
+              },
+      }).key,
+    recorded: (client: string) =>
+      sql<{ readonly id: string; readonly status: string }>`
+        select id, status from hosted_tool_calls where source_id = ${client}`.pipe(Effect.orDie),
+    keyUsed: (client: string) =>
+      sql`select 1 from apikey where id = ${client} and "lastRequest" is not null`.pipe(
+        Effect.map((rows) => rows.length === 1),
+        Effect.orDie,
+      ),
     newBrowserClient: (policy: Policy) => {
       const client = newClient(policy);
       browsers.add(client);
@@ -904,6 +1035,17 @@ const world = Effect.gen(function* () {
         () =>
           Effect.sync(() => {
             failing.reads = () => false;
+          }),
+      ),
+    whileConnectionsBreak: <A, E, R>(breaks: () => boolean, work: Effect.Effect<A, E, R>) =>
+      Effect.acquireUseRelease(
+        Effect.sync(() => {
+          failing.connection = breaks;
+        }),
+        () => work,
+        () =>
+          Effect.sync(() => {
+            failing.connection = () => false;
           }),
       ),
     whileToolsDo: <A, E, R>(

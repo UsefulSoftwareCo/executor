@@ -13,7 +13,8 @@ import {
   makeExecutorStorage,
   type Executor,
 } from "@executor-js/sdk/core";
-import { Context, Effect, Layer, Redacted, Schema, Scope, Tracer } from "effect";
+import { ProviderError } from "apps/contracts";
+import { Context, Deferred, Effect, Fiber, Layer, Redacted, Schema, Scope, Tracer } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { HttpEffect, HttpServer, type HttpServerRequest } from "effect/http";
 import { SqlClient } from "effect/sql";
@@ -121,6 +122,15 @@ export const executeSearchHost = (apps: number) =>
     }
 
     const memory = makeDeclarationCache();
+    const hostScope = yield* Scope.Scope;
+    const started: Array<Fiber.Fiber<void>> = [];
+    const service = {
+      down: new Set<string>(),
+      refusesSignIn: new Set<string>(),
+      watched: appId(0) as string,
+      asked: 0,
+      answers: undefined as Deferred.Deferred<void> | undefined,
+    };
     const sharedRead = { fails: false, afterwards: Effect.void as Effect.Effect<unknown, unknown> };
     const called: Array<string> = [];
     const watched = (hooks: ResourceLifecycle): ResourceLifecycle => ({
@@ -137,7 +147,7 @@ export const executeSearchHost = (apps: number) =>
       const executor: Executor = yield* createExecutor({
         database: storage,
         credentials: {
-          encrypt: () => Effect.die("unused"),
+          encrypt: () => Effect.succeed(new Uint8Array()),
           decrypt: () => Effect.succeed(Redacted.make({})),
         },
         origin,
@@ -145,7 +155,23 @@ export const executeSearchHost = (apps: number) =>
         markdown: markdownRefusals,
         blobs: memoryBlobStore(),
         runtime: runtimeAdapter({
-          inspect: () => Effect.succeed({ tools: [findTool], routers: [] }),
+          inspect: ({ app }: { readonly app: string }) =>
+            Effect.gen(function* () {
+              if (service.watched === app) {
+                service.asked += 1;
+                if (service.answers !== undefined) yield* Deferred.await(service.answers);
+              }
+              if (service.refusesSignIn.has(app))
+                return yield* new ProviderError({ reason: "unauthorized", status: 401 });
+              return service.down.has(app)
+                ? yield* new ProviderError({
+                    reason: "unavailable",
+                    status: 503,
+                    phase: "discover",
+                    upstream: { code: 503, message: "Down for maintenance" },
+                  })
+                : { tools: [findTool], routers: [] };
+            }),
           call: ({ app }: { readonly app: string }) =>
             Effect.sync(() => {
               called.push(app);
@@ -154,6 +180,11 @@ export const executeSearchHost = (apps: number) =>
         } as never),
         hooks: watched(lifecycle.hooks),
         cache: { memory },
+        background: (work: Effect.Effect<void>) =>
+          Effect.map(Effect.forkIn(work, hostScope), (fiber) => {
+            started.push(fiber);
+            return true;
+          }),
       } as never);
       return yield* withAppsHost({
         startup: "request",
@@ -212,7 +243,7 @@ export const executeSearchHost = (apps: number) =>
       Context.add(McpBackendExtension, extension),
     );
 
-    const call = (name: "search" | "execute", input: object) =>
+    const call = (name: "search" | "execute" | "describe" | "call", input: object) =>
       Effect.gen(function* () {
         const handler = yield* makeHostedMcp(true).pipe(Effect.provide(HttpServer.layerServices));
         const spans: Array<Tracer.Span> = [];
@@ -288,7 +319,41 @@ export const executeSearchHost = (apps: number) =>
       });
     const unshare = (index: number) =>
       sql`update hosted_app_access set audience = 'private' where id = ${appId(index)}`;
-    return { call, called, sharedRead, unshare };
+    const signInAgain = served.managedAccounts.replaceCredentials({
+      account,
+      owner,
+      fields: Redacted.make({}),
+    });
+    const turn = Effect.promise(() => new Promise((resolve) => setImmediate(resolve)));
+    const whileTheServiceIsSlow = <A, E, R>(work: Effect.Effect<A, E, R>) =>
+      Effect.gen(function* () {
+        const { asked } = service;
+        const answers = yield* Deferred.make<void>();
+        service.answers = answers;
+        const running = yield* Effect.forkChild(work);
+        while (running.pollUnsafe() === undefined && service.asked === asked) yield* turn;
+        return {
+          asks: service.asked > asked,
+          answer: Fiber.join(running),
+          serviceAnswers: Effect.suspend(() => {
+            service.answers = undefined;
+            return Deferred.succeed(answers, undefined);
+          }),
+        };
+      });
+    const backgroundEnds = Effect.suspend(() =>
+      Effect.forEach(started.splice(0), (fiber) => Fiber.await(fiber), { discard: true }),
+    );
+    return {
+      call,
+      called,
+      sharedRead,
+      unshare,
+      signInAgain,
+      service,
+      whileTheServiceIsSlow,
+      backgroundEnds,
+    };
   });
 
 export const executeSearchDatabase = Layer.mergeAll(

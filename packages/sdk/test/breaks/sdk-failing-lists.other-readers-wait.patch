@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/listings.ts
++++ b/packages/sdk/src/implementation/listings.ts
+@@ -443,7 +443,7 @@ export const makeListings = (options: {
+       const kept = yield* keptListing;
+       if (kept?.value instanceof Listed && servable(kept.at))
+         return yield* serve(kept.at, kept.value, "memory");
+-      if (kept?.value instanceof Failed && read.reportRunningAfterMillis !== undefined) {
++      if (kept?.value instanceof Failed) {
+         const checkedAt = yield* Clock.currentTimeMillis;
+         const age = checkedAt - kept.value.at;
+         if (age >= 0 && age < policy.freshMillis) {

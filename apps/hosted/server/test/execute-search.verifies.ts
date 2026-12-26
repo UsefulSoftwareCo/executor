@@ -19,5 +19,15 @@ export default {
         "an app unshared after a program's search read who may use it cannot be called by that program, while an app still shared can",
       invariant: "program-calls-check-access-again",
     },
+    "a-failing-app-holds-up-only-the-first-search": {
+      title:
+        "after a search waited for an app whose service is down, later searches name it unavailable in the same words without waiting, describe and call still ask the service, and a repaired app is found again",
+      invariant: "a-failing-app-holds-up-only-the-first-search",
+    },
+    "a-new-sign-in-is-searched-at-once": {
+      title:
+        "after a service refused an account's sign-in, the next search after signing in again asks the service and finds the app",
+      invariant: "a-new-sign-in-ends-a-remembered-refusal",
+    },
   },
 } as const satisfies TestFile;

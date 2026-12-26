@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If calls can still join a read that has begun, a person who just lost access runs the app with what was read before."
+}

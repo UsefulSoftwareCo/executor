@@ -42,7 +42,7 @@ import {
 
 type NativeAppsOf = NonNullable<McpBackend<Error>["nativeApps"]>;
 import { annotateSkillRead, executorIntro } from "@executor-js/app-templates/executor";
-import { Cause, Clock, Context, Effect, Exit, Option, Ref, Result, Schema } from "effect";
+import { Cause, Clock, Context, Data, Effect, Exit, Option, Ref, Result, Schema } from "effect";
 import {
   CacheHintBook,
   CachePrefetcher,
@@ -91,10 +91,11 @@ import { resourceAuthorityForLinks } from "./resource-policy.ts";
 import {
   callerReads,
   CurrentCallerReads,
+  SharedCallReads,
   SharedListReads,
   sharingServedApps,
 } from "./shared-reads.ts";
-import { BearerHashes } from "./bearer-access.ts";
+import { BearerHashes, SharedOAuthRows, type OAuthRows } from "./bearer-access.ts";
 import { hostedMcpBackend } from "./mcp.ts";
 import { patGrantOf } from "./pat-grants.ts";
 import { CurrentToolCallLogBatch, makeToolCallLogBatch } from "./tool-call-log.ts";
@@ -115,6 +116,15 @@ const accountsKey = (accounts: AppAccounts | undefined) => [
     .map(([slot, ids]) => [slot, [...new Set(ids)].sort()] as const)
     .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)),
 ];
+const unreadFold = (fold: Effect.Success<typeof FoldReadAhead>) =>
+  fold !== undefined &&
+  Exit.isFailure(fold.result) &&
+  Cause.findErrorOption(fold.result.cause).pipe(
+    Option.exists((error) => error._tag === "StorageError"),
+  );
+class ReadUnanswered<Sent> extends Data.TaggedError("ReadUnanswered")<{
+  readonly sent: Sent;
+}> {}
 const RequestCaller = Context.Reference<string | undefined>("hosted/McpRequestCaller", {
   defaultValue: () => undefined,
 });
@@ -441,6 +451,9 @@ export const dispatchHostedMcp = <E, R>(
         Effect.exit,
         Effect.map((read) => (Exit.isSuccess(read) ? read.value : undefined)),
       );
+    const readsOwnToken = Option.isSome(patGrantOf(access.grant.id));
+    let callerKey: string | undefined;
+    const checkedAgain = Effect.andThen(Ref.set(firstUse, undefined), authenticate);
     const batchedCall = (
       batch: NonNullable<Effect.Success<typeof StatementBatch>>,
       cache: NonNullable<Effect.Success<typeof CallStateCache>>,
@@ -454,41 +467,75 @@ export const dispatchHostedMcp = <E, R>(
         const owner = access.access.owner;
         const organization = access.access.organization;
         const key = JSON.stringify([mcpSessionKey(access), input.app, accountsKey(input.accounts)]);
-        let recheck: Exit.Exit<
-          Effect.Success<typeof current>,
-          Effect.Error<typeof current>
-        > = Exit.die("unreachable");
-        let fold: Effect.Success<typeof FoldReadAhead>;
-        const round = (known: CallState | undefined, first: boolean) =>
-          Effect.gen(function* () {
-            const sdk = executor[PrefetchHost].invocation({ app: input.app, owner, known });
-            const leaves: Array<Effect.Effect<unknown>> = [
-              ...(first
-                ? [
-                    Effect.exit(current).pipe(
-                      Effect.map((exit) => {
-                        recheck = exit;
-                      }),
-                    ),
-                  ]
-                : []),
-              ...sdk.leaves.map((leaf) =>
-                Effect.provideService(leaf, CurrentUserId, access.userId),
-              ),
-            ];
-            if (first)
-              leaves.push(
-                Effect.exit(resourceAuthorityForLinks(organization, access.userId, input.app)).pipe(
-                  Effect.map((result) => {
-                    fold = { organization, user: access.userId, app: input.app, result };
-                  }),
-                  Effect.provideContext(services),
+        const shared = yield* SharedCallReads;
+        const round = (known: CallState | undefined, first: boolean) => {
+          const sdk = executor[PrefetchHost].invocation({ app: input.app, owner, known });
+          const send = (signIn: typeof current, rows?: OAuthRows) =>
+            Effect.gen(function* () {
+              let recheck: Exit.Exit<
+                Effect.Success<typeof current>,
+                Effect.Error<typeof current>
+              > = Exit.die("unreachable");
+              let fold: Effect.Success<typeof FoldReadAhead>;
+              const leaves: Array<Effect.Effect<unknown>> = [
+                ...(first
+                  ? [
+                      Effect.exit(signIn).pipe(
+                        Effect.provideService(SharedOAuthRows, rows),
+                        Effect.map((exit) => {
+                          recheck = exit;
+                        }),
+                      ),
+                    ]
+                  : []),
+                ...sdk.leaves.map((leaf) =>
+                  Effect.provideService(leaf, CurrentUserId, access.userId),
                 ),
-              );
-            yield* batch(leaves, { outside: 0 });
-            return yield* sdk.take;
-          });
-        const resolvedAccounts = (read: Effect.Success<ReturnType<typeof round>>) =>
+              ];
+              if (first)
+                leaves.push(
+                  Effect.exit(
+                    resourceAuthorityForLinks(organization, access.userId, input.app),
+                  ).pipe(
+                    Effect.map((result) => {
+                      fold = { organization, user: access.userId, app: input.app, result };
+                    }),
+                    Effect.provideContext(services),
+                  ),
+                );
+              yield* batch(leaves, { outside: 0 });
+              return { sdk, rows, recheck, fold, read: yield* sdk.take };
+            });
+          if (shared === undefined || readsOwnToken) return send(current);
+          const together = Effect.suspend(() => send(checkedAgain, new Map())).pipe(
+            Effect.filterOrFail(
+              ({ fold, read }) =>
+                !read.failed &&
+                read.app !== undefined &&
+                (!first || (fold !== undefined && !unreadFold(fold))),
+              (sent) => new ReadUnanswered({ sent }),
+            ),
+          );
+          callerKey ??= JSON.stringify([access, address, session ?? null]);
+          const asked = JSON.stringify([input.version, input.accounts, first, sdk.key]);
+          return shared.share(`${callerKey}\n${asked}`, send(current), together).pipe(
+            Effect.catchTag("ReadUnanswered", ({ sent }) => Effect.succeed(sent)),
+            Effect.flatMap((sent) =>
+              sent.sdk === sdk
+                ? Effect.succeed(sent)
+                : Effect.gen(function* () {
+                    const recheck = first
+                      ? yield* Effect.exit(checkedAgain).pipe(
+                          Effect.provideService(SharedOAuthRows, sent.rows),
+                        )
+                      : sent.recheck;
+                    return { ...sent, recheck, read: yield* sent.sdk.take };
+                  }),
+            ),
+          );
+        };
+        type Read = Effect.Success<ReturnType<typeof round>>["read"];
+        const resolvedAccounts = (read: Read) =>
           read.app === undefined ||
           Result.isFailure(read.app) ||
           fold === undefined ||
@@ -525,15 +572,11 @@ export const dispatchHostedMcp = <E, R>(
                   .prefetch(input.app, rememberedCache.namespace, rememberedCache)
                   .pipe(Effect.withSpan("sdk.cache.prefetch")),
               );
-        let read = yield* round(known, true);
+        const { fold, recheck, ...checks } = yield* round(known, true);
+        let { read } = checks;
         let rounds = 1;
         const authorized = yield* recheck;
-        const foldUnread =
-          fold !== undefined &&
-          Exit.isFailure(fold.result) &&
-          Cause.findErrorOption(fold.result.cause).pipe(
-            Option.exists((error) => error._tag === "StorageError"),
-          );
+        const foldUnread = unreadFold(fold);
         const failed = read.failed || foldUnread;
         const hasValidSlug = (target: typeof read, targetFailed: boolean) =>
           !targetFailed &&
@@ -564,7 +607,7 @@ export const dispatchHostedMcp = <E, R>(
           return yield* staleSlug(expectedSlug, read, failed);
         const live = yield* resolvedAccounts(read);
         if (live !== undefined && (known === undefined || !sameAccounts(known.accounts, live))) {
-          read = yield* round({ accounts: live, hint: read.hint }, false);
+          ({ read } = yield* round({ accounts: live, hint: read.hint }, false));
           rounds = 2;
         }
         const secondFailed = read.failed || foldUnread;

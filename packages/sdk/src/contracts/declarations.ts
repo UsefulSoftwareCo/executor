@@ -33,19 +33,31 @@ export const declarationFreshness = {
  * background work ends sooner stops the evaluation then, and that stop is remembered as a timeout
  * too, so such a host keeps this default and a listing gets all the time the host gives it.
  *
- * A slow failure is remembered for `freshMillis` after it failed: a listing that timed out, was
+ * A failure is remembered for `freshMillis` after it happened. In that window a read with a wait
+ * bound, which only MCP search passes, reports it at once while one background evaluation retries,
+ * and a success replaces it. A read past the window evaluates again and waits, so search never
+ * reports a failure older than `freshMillis`, whatever became of its retries. Reads without a wait
+ * bound, such as the dashboard, a description, a call or an MCP tool list, always evaluate again,
+ * so a recovered upstream shows on their next read.
+ *
+ * After a slow failure every such read starts the retry. Slow is a listing that timed out, was
  * stopped after `loadMillis` or when the host's background work ended, or failed after at least
- * `slowFailureMillis`. Reads with a
- * wait bound in that window, such as MCP discovery, report it at once while one background
- * evaluation retries; a success replaces it. Reads without a wait bound, such as the dashboard,
- * evaluate again, so a recovered upstream shows on their next read however slowly the remembered
- * failure arrived. A faster failure costs a read no more than reporting a remembered one, so reads
- * never remember it. Nor do they remember Executor refusing the app a host API document of another
- * revision, however slowly: its caller is told to retry in a few seconds, and that retry reads the
- * document again. Search does, for kept rows whose background renewal failed in the app or its
- * upstream: later searches still serve those rows, and report the failure beside them until a
- * renewal succeeds. A renewal the host stopped, or one past `loadMillis`, is not such a failure: it
- * is tried again after `renewMillis`.
+ * `slowFailureMillis`, waiting its turn included. After a faster failure the first read past
+ * `listingRetry` starts it.
+ *
+ * Some fast failures are not remembered, because they can clear at any moment while the account and
+ * its credentials stay the same: access its service denied (HTTP 403), a rate limit (HTTP 429) and
+ * a failure of the app's data. An app's own error counts as such an answer by its `status` field.
+ * A refused sign-in is remembered, because signing in again makes it a different listing. Never
+ * remembered, however slow, are errors resolving the app's accounts or reading storage, a listing
+ * its only reader cancelled, and Executor refusing the app a host API document of another revision,
+ * whose caller is told to retry in a few seconds. A failure later than the clock now shows, because
+ * the clock was set back, is expired.
+ *
+ * Search also remembers a failed background renewal of kept rows, when the app or its upstream
+ * failed: later searches still serve those rows, and report the failure beside them until a
+ * renewal succeeds. A renewal the host stopped, or one past `loadMillis`, is not such a failure.
+ * Whatever became of a renewal, the next one starts with a search at least 10 minutes later.
  */
 export interface ToolListingPolicy {
   readonly freshMillis: number;
@@ -61,6 +73,12 @@ export const defaultToolListingPolicy: ToolListingPolicy = {
   loadMillis: 45_000,
   slowFailureMillis: 1_000,
 };
+/**
+ * How long after a listing failed within `slowFailureMillis` a search may start a background retry:
+ * `firstMillis` after the first such failure, doubled by each further one in a row, and never more
+ * than `mostMillis`.
+ */
+export const listingRetry = { firstMillis: 1_000, mostMillis: 30_000 } as const;
 
 /**
  * How an in-process caller reads a kept catalog, such as a tool listing or skill catalog. Not an
@@ -172,6 +190,7 @@ export interface SharedLoad {
 export interface DeclarationCache {
   readonly get: (key: string) => Effect.Effect<KeptEntry | undefined>;
   readonly set: (key: string, entry: KeptEntry) => Effect.Effect<void>;
+  readonly forget: (key: string) => void;
   /**
    * A value too large to retain that some reader still holds, evaluated at exactly `at`. `get`
    * returns such a value only within `changeCheckMillis` of its last durable read; past that a

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a remembered failure came before the access check, someone removed from an account would still read what its service says about it."
+}

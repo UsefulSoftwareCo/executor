@@ -107,7 +107,7 @@ export interface ToolListOptions extends CatalogReadOptions {
    * Report a listing that another request started at least this long ago, and that is still
    * running, as `ToolListingTimedOut` at once instead of waiting for it. A caller that gives up
    * after this long, such as MCP discovery, would not get it in time. Such a caller is also told
-   * at once about a remembered slow failure. Without it the read waits for a live evaluation.
+   * at once about a remembered failure. Without it the read waits for a live evaluation.
    */
   readonly reportRunningAfterMillis?: number;
   /**
@@ -268,13 +268,16 @@ export interface PrefetchHost {
    * `CurrentActor`'s app recheck for them and the grants of the accounts `known.hint` says hold
    * one (those whose requirement may sign in with something other than secrets without a hint):
    * `known` is the accounts and hint the host's previous call for this app resolved, and names
-   * rows to read, nothing more. Once the leaves have run, `take` returns what they read.
+   * rows to read, nothing more. Once the leaves have run, `take` returns what they read, as values
+   * for one call; it may run once for each of several calls. Selections with the same `key` read
+   * the same rows for one `CurrentActor`.
    */
   readonly invocation: (selection: {
     readonly app: AppId;
     readonly owner: OwnerId;
     readonly known?: { readonly accounts: AppAccounts; readonly hint: unknown } | undefined;
   }) => {
+    readonly key: string;
     readonly leaves: ReadonlyArray<Effect.Effect<void>>;
     readonly take: Effect.Effect<PrefetchedInvocation>;
   };

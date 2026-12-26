@@ -101,6 +101,7 @@ import {
   type Doorbell,
 } from "./account-events.ts";
 import { pagesRoutes, type PagesLinks } from "./pages.ts";
+import { relistTurnLimits } from "./relist-turns.ts";
 import { makeAgentAccounts, type AgentAccounts } from "./agent-accounts.ts";
 import { makeCheckSaved } from "./check-saved.ts";
 import type { PagesAccess } from "../contracts/pages-access.ts";
@@ -572,6 +573,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
       hostLimits: options.hostLimits,
       background: options.background,
       backgroundOutlivesRequests: options.backgroundOutlivesRequests,
+      relistTurns: perProcess ? relistTurnLimits : undefined,
       storeGraceMs: options.storeGraceMs,
       accountsUrl: options.accounts?.accountsUrl,
       memberListLimits: options.memberListLimits,

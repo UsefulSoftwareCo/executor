@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a loaded list left the earlier failure in place, a search could report an app unavailable after its tools had loaded, and its next hiccup would keep it away for 30 seconds."
+}

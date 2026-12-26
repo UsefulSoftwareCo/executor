@@ -1,0 +1,11 @@
+--- a/packages/mcp/src/implementation/tool-surface.ts
++++ b/packages/mcp/src/implementation/tool-surface.ts
+@@ -299,7 +299,7 @@ const openApp = <E extends Error>(
+     if (accounts === undefined) return undefined;
+     const searchable = yield* backend.searchableTools(
+       { app, accounts },
+-      { refreshStale: false, ...(searchBatch === undefined ? {} : { searchBatch }) },
++      { refreshStale: false, reportRunningAfterMillis: 10_000, ...(searchBatch === undefined ? {} : { searchBatch }) },
+     );
+     return searchTargetOf(app, searchable);
+   });

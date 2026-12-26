@@ -1,4 +1,4 @@
 {
   "fails": "assertion",
-  "why": "If every app that is left out were listed at once, an agent that connects to a Local or self-hosted Executor with many apps would wait for all of them before its first tool call."
+  "why": "If every app that is left out were listed at once, one list request on Cloud would start every app of the organization at the same moment. Local and self-hosted Executors list them one at a time instead."
 }
