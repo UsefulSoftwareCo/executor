@@ -1,0 +1,13 @@
+diff --git a/ci/src/implementation/surface/config-recorder.ts b/ci/src/implementation/surface/config-recorder.ts
+--- a/ci/src/implementation/surface/config-recorder.ts
++++ b/ci/src/implementation/surface/config-recorder.ts
+@@ -53,8 +53,7 @@
+       return Reflect.getOwnPropertyDescriptor(target, key);
+     },
+     get: (target, key) => {
+-      if (copying === key) copying = undefined;
+-      else noteSourceRead(key);
++      noteSourceRead(key);
+       return Reflect.get(target, key);
+     },
+     has: (target, key) => {
