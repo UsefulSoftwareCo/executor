@@ -387,20 +387,6 @@ container, and a profile survives a cold start. Docker's default seccomp profile
 block Chromium namespaces. For local Docker tests, use
 [Playwright's seccomp profile](https://playwright.dev/docs/docker) and keep the sandbox on.
 
-### WebRTC
-
-Cloud sends input and sound over HTTPS by default. To use WebRTC, run a dedicated TURN
-server and set `BROWSER_TURN_HOST` and `BROWSER_TURN_SECRET` (at least 32 characters)
-together when deploying the browser stack. The server needs:
-
-- a DNS-only hostname that Workers and browsers can reach, with TLS on port 5349
-- one public relay IP, and connections between allocations on the same server
-- TURN REST shared-secret authentication and per-user quotas
-- relay permissions for its own address and port range only
-
-The Worker gives each end short-lived credentials and connects the container to this
-server through an authenticated WebSocket. The container still has no internet access.
-
 ## Watcher callbacks
 
 Local Executor and the self-host Compose overlay set up callbacks automatically.
@@ -422,8 +408,8 @@ moment.
 - **Slow connections.** Executor checks how far behind the viewer is. While it is behind,
   the picture pauses, then continues with the newest state. Video quality drops and
   recovers with the connection, up to 20 Mbps.
-- **Input and sound.** Both use WebRTC when it is available and HTTP otherwise. Click in
-  the page to enable sound. Protected media may be silent. The viewer does not forward a
+- **Input and sound.** Both travel over the same HTTP connection as the picture. Click in the
+  page to enable sound. Protected media may be silent. The viewer does not forward a
   microphone or camera.
 - **Keyboard and paste.** Keys go to the page. Press F6, then Tab, to leave it. Pasted text
   can hold up to 8,192 characters, and its line breaks never press Enter.

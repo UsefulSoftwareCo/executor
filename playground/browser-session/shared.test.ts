@@ -73,7 +73,7 @@ it("lets a person sign in through other sites while a tool works in another acco
     expect(viewer.context() === (await page(0)).context()).toBe(process.platform !== "darwin");
 
     const codecs = ["vp8", "av01.0.13M.08"];
-    const stream = await post("stream", { session, rtc: false, pixelRatio: 1, codecs });
+    const stream = await post("stream", { session, pixelRatio: 1, codecs });
     expect(stream.headers.get("content-type")).toBe(viewType);
     const watched = new AbortController();
     const kinds = new Set<number>();

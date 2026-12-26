@@ -5,7 +5,6 @@ import {
   snapshotTarget,
   type SnapshotBucket,
 } from "./snapshots.ts";
-import { turn } from "./turn.ts";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { Schema } from "effect";
 import {
@@ -28,8 +27,6 @@ interface Environment {
   BROWSER_SNAPSHOT_KEY: string;
   BROWSER_ORIGIN: string;
   EXECUTOR_WATCHER_ORIGIN?: string;
-  BROWSER_TURN_HOST?: string;
-  BROWSER_TURN_SECRET?: string;
   BROWSERS: { getByName(name: string): Target };
   SNAPSHOTS: SnapshotBucket;
 }
@@ -229,13 +226,6 @@ export class BrowserEgress extends WorkerEntrypoint<Environment> {
         await result.body?.cancel();
         return new Response(null, { status: result.status });
       }
-      if (
-        url.pathname === "/turn" &&
-        this.env.BROWSER_TURN_HOST &&
-        this.env.BROWSER_TURN_SECRET &&
-        (await fromContainer(request, this.env, org))
-      )
-        return turn(request, this.env.BROWSER_TURN_HOST, this.env.BROWSER_TURN_SECRET);
       if (!url.pathname.startsWith("/state/" + org + "/")) return refused();
       return route(request, this.env, org);
     }
@@ -349,7 +339,6 @@ export class OrganizationBrowser {
         container.images.browse,
         this.env.BROWSER_ORIGIN,
         this.env.EXECUTOR_WATCHER_ORIGIN,
-        this.env.BROWSER_TURN_HOST,
       ]),
     );
     const port = await this.state.blockConcurrencyWhile(async () => {
@@ -371,9 +360,6 @@ export class OrganizationBrowser {
             NODE_EXTRA_CA_CERTS: "/etc/cloudflare/certs/cloudflare-containers-ca.crt",
             BROWSER_CLOUDFLARE_EGRESS: "1",
             ...(this.env.EXECUTOR_WATCHER_ORIGIN ? { BROWSER_WATCHER_CALLBACKS: "1" } : {}),
-            ...(this.env.BROWSER_TURN_HOST
-              ? { BROWSER_TURN_URL: this.env.BROWSER_ORIGIN + "/turn" }
-              : {}),
             EXECUTOR_BROWSER_SECRET: secret,
             SNAPSHOT_URL: this.env.BROWSER_ORIGIN + "/state/" + org,
             SNAPSHOT_SECRET: await storeToken(this.env, org),

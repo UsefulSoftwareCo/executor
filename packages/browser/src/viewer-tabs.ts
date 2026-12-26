@@ -177,7 +177,6 @@ export const viewerTabs = (
     owner: string,
     args: Args,
     response: ServerResponse,
-    input: (event: unknown) => Promise<unknown>,
   ): Promise<ViewerReply> => {
     const tab = leased(key, owner, args.session);
     if (response.destroyed) throw new ViewerEnded("Unknown tab");
@@ -202,8 +201,6 @@ export const viewerTabs = (
       extension: viewerExtension(tab.page),
       codecs: codecNames.filter((codec) => Array.isArray(offered) && offered.includes(codec)),
       valid,
-      input,
-      rtc: args.rtc === true ? (options.turn ?? options.localPeer ?? false) : false,
       popup: tab.behind.length > 0,
     });
     return {};
@@ -243,9 +240,7 @@ export const viewerTabs = (
     async view(grant: Grant, owner: string, action: string, args: Args, response?: ServerResponse) {
       const result = await request(grant, owner, action, args);
       if (action !== "stream" || !response) return result;
-      return stream(profiles.keyOf(grant), grant, owner, args, response, (event) =>
-        request(grant, owner, "input", { session: args.session, events: [event] }),
-      );
+      return stream(profiles.keyOf(grant), grant, owner, args, response);
     },
   };
 };

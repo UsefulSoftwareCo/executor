@@ -9,8 +9,7 @@ import {
   type Browse,
 } from "./browse.ts";
 import { live } from "./cookies.ts";
-import { keepHttpCache } from "./http-cache.ts";
-import { bounded, navigates } from "./live-profiles.ts";
+import { bounded } from "./live-profiles.ts";
 import { SnapshotError } from "./packed-files.ts";
 import { allowed, allowsOrigin, anyPublicSite, type OriginPolicy } from "./policy.ts";
 import { startProxy } from "./proxy.ts";
@@ -79,20 +78,12 @@ const singleTabLinks = () => {
   );
 };
 
-const restrict = async (page: Page, origins: OriginPolicy) => {
+const restrict = (page: Page, origins: OriginPolicy) => {
   page.once("crash", () => closePage(page));
   page.on("framenavigated", (frame) => {
     if (frame !== page.mainFrame()) return;
     blockedDestinations.delete(page);
     if (frame.url() !== "about:blank" && !allowed(frame.url(), origins)) closePage(page);
-  });
-  await page.route(/.*/, async (route) => {
-    const request = route.request();
-    if (allowed(request.url(), origins)) return route.fallback();
-    if (navigates(page, request) && preserveViewer(page, request.url()))
-      // external: A 204 cancels the navigation without replacing the current document.
-      return route.fulfill({ status: 204, headers: { "cache-control": "no-store" } });
-    return route.abort("blockedbyclient");
   });
 };
 
@@ -109,14 +100,21 @@ const securePage = async (page: Page, frames: OriginPolicy, identity?: Identity)
       ? (await session.send("Page.getFrameTree")).frameTree.frame.id
       : undefined;
     session.on("Fetch.requestPaused", (event) => {
-      const { requestId, responseHeaders, responseStatusCode } = event;
-      if (!responseHeaders || !responseStatusCode) {
+      const { requestId, request, responseHeaders, responseStatusCode } = event;
+      const refuse = (errorReason: "Aborted" | "BlockedByClient") =>
         void session
-          .send("Fetch.failRequest", { requestId, errorReason: "BlockedByClient" })
+          .send("Fetch.failRequest", { requestId, errorReason })
           .catch(() => closePage(page));
-        return;
+      if (!responseHeaders || !responseStatusCode) {
+        if (event.responseErrorReason) return refuse("BlockedByClient");
+        if (allowed(request.url, frames))
+          return void session
+            .send("Fetch.continueRequest", { requestId })
+            .catch(() => closePage(page));
+        // external: Aborting a navigation keeps the current document.
+        const kept = event.frameId === mainFrame && preserveViewer(page, request.url);
+        return refuse(kept ? "Aborted" : "BlockedByClient");
       }
-      // external: Playwright routes only see the first request of a redirect chain.
       if (
         mainFrame &&
         event.frameId === mainFrame &&
@@ -128,12 +126,8 @@ const securePage = async (page: Page, frames: OriginPolicy, identity?: Identity)
           destination &&
           !allowed(destination.href, frames) &&
           preserveViewer(page, destination.href)
-        ) {
-          void session
-            .send("Fetch.failRequest", { requestId, errorReason: "Aborted" })
-            .catch(() => closePage(page));
-          return;
-        }
+        )
+          return refuse("Aborted");
       }
       const resume = session.send("Fetch.continueResponse", {
         requestId,
@@ -144,7 +138,10 @@ const securePage = async (page: Page, frames: OriginPolicy, identity?: Identity)
     });
     if (identity) await session.send("Network.setUserAgentOverride", identity);
     await session.send("Fetch.enable", {
-      patterns: [{ resourceType: "Document", requestStage: "Response" }],
+      patterns: [
+        { resourceType: "Document", requestStage: "Request" },
+        { resourceType: "Document", requestStage: "Response" },
+      ],
     });
     return page;
   } catch (error) {
@@ -387,7 +384,7 @@ export const createRuntime = (options: RuntimeOptions) => {
     viewer: boolean,
     onPopup?: (popup: Page) => void,
   ) => {
-    await restrict(page, member.access);
+    restrict(page, member.access);
     if (viewer) {
       viewerPages.add(page);
       await page.addInitScript(singleTabLinks);
@@ -401,9 +398,7 @@ export const createRuntime = (options: RuntimeOptions) => {
       popup.once("close", () => popups.delete(popup));
       void prepare(member, popup, viewer, onPopup).then(onPopup, () => closePage(popup));
     });
-    const secured = await securePage(page, member.access, member.browse.identity);
-    await keepHttpCache(secured);
-    return secured;
+    return securePage(page, member.access, member.browse.identity);
   };
   const page = (key: string, viewer = false, onPopup?: (popup: Page) => void) =>
     lanes.run(key, async () => {

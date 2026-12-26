@@ -3,7 +3,7 @@ import { viewport } from "../../packages/browser/src/interactive.ts";
 import { publicAddresses } from "../../packages/browser/src/proxy.ts";
 import { adaptiveRate, videoBudget } from "../../packages/browser/src/pixels.ts";
 import { liveProfiles, type ViewerTab } from "../../packages/browser/src/live-profiles.ts";
-import { liveStream, streamControls } from "../../packages/browser/src/stream.ts";
+import { liveStream } from "../../packages/browser/src/stream.ts";
 import { viewerInputs } from "../../packages/ui/src/implementation/dashboard/browser-stream.ts";
 import {
   browserExplorationRouter,
@@ -212,63 +212,40 @@ it.effect("binds the viewer to the host session and discards app-supplied routin
   }),
 );
 
-it("keeps wheel bursts ahead of clicks and keys on both viewer transports", async () => {
+it("keeps wheel bursts ahead of clicks and keys", async () => {
   const scroll = { type: "scroll", x: 90, y: 70, deltaX: 0, deltaY: 8 } as const;
   const click = { type: "click", x: 90, y: 70 } as const;
   const key = { type: "key", key: "Enter" } as const;
-  for (const peer of [true, false]) {
-    let release!: () => void;
-    let finish!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const done = new Promise<void>((resolve) => {
-      finish = resolve;
-    });
-    const delivered: unknown[] = [];
-    const receive = async (event: unknown) => {
-      delivered.push(event);
-      await gate;
-      if (event === key) finish();
-    };
-    let closed = false;
-    const channel = streamControls(
-      () => !closed,
-      receive,
-      receive,
-      () => {
-        closed = true;
-        finish();
-      },
-    );
-    const send = viewerInputs(
-      (event) => {
-        if (peer) channel(event);
-        return peer;
-      },
-      async (events) => {
-        for (const event of events) await receive(event);
-      },
-    );
-    for (let i = 0; i < 160; i++) send(scroll);
-    send({ ...scroll, x: 130 });
-    send(click);
-    send({ ...scroll, deltaY: -24 });
-    send(key);
-    expect(delivered).toHaveLength(peer ? 3 : 1);
-    release();
-    await done;
-    const immediate = peer ? 3 : 1;
-    expect(delivered).toEqual([
-      ...Array.from({ length: immediate }, () => scroll),
-      { ...scroll, deltaY: (160 - immediate) * 8 },
-      { ...scroll, x: 130 },
-      click,
-      { ...scroll, deltaY: -24 },
-      key,
-    ]);
-    expect(closed).toBe(false);
-  }
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let finish!: () => void;
+  const done = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const delivered: unknown[] = [];
+  const send = viewerInputs(async (events) => {
+    delivered.push(...events);
+    await gate;
+    if (events.includes(key)) finish();
+  });
+  for (let i = 0; i < 160; i++) send(scroll);
+  send({ ...scroll, x: 130 });
+  send(click);
+  send({ ...scroll, deltaY: -24 });
+  send(key);
+  expect(delivered).toEqual([scroll]);
+  release();
+  await done;
+  expect(delivered).toEqual([
+    scroll,
+    { ...scroll, deltaY: 159 * 8 },
+    { ...scroll, x: 130 },
+    click,
+    { ...scroll, deltaY: -24 },
+    key,
+  ]);
 });
 
 it("sends the whole mouse path without one request per movement", async () => {
@@ -277,10 +254,7 @@ it("sends the whole mouse path without one request per movement", async () => {
     Array.from({ length: to - from }, (_, index) => move(from + index));
   const press = { type: "press", x: 9, y: 5, clicks: 1 } as const;
   const posted: unknown[] = [];
-  const send = viewerInputs(
-    () => false,
-    async (events) => void posted.push(events),
-  );
+  const send = viewerInputs(async (events) => void posted.push(events));
   for (const event of moves(0, 60)) send(event);
   expect(posted).toEqual([]);
   send(press);
@@ -288,26 +262,11 @@ it("sends the whole mouse path without one request per movement", async () => {
 
   const hovered: unknown[] = [];
   const hover = viewerInputs(
-    () => false,
     async (events) => void hovered.push(events),
     () => true,
   );
   hover(move(1));
   expect(hovered).toEqual([[move(1)]]);
-
-  const relayed: unknown[] = [];
-  const pressed = await new Promise<number>((resolve) => {
-    const control = streamControls(
-      () => true,
-      async (event) => void relayed.push(event),
-      async () => resolve(relayed.length),
-      () => undefined,
-    );
-    for (const event of moves(0, 200)) control(event);
-    control(press);
-  });
-  expect(pressed).toBe(32);
-  expect(relayed).toEqual([...moves(0, 16), ...moves(184, 200)]);
 });
 
 it("connects over IPv6 and never to a private address", async () => {
@@ -371,7 +330,7 @@ it.effect("reduces video bitrate under pressure and recovers within the viewport
   }),
 );
 
-const watchStream = (pictures: () => Buffer, rtc = false) => {
+const watchStream = (pictures: () => Buffer) => {
   const response = new ServerResponse(new IncomingMessage(new Socket()));
   const received: (readonly [kind: number, data: Buffer])[] = [];
   const waiting = new Set<() => void>();
@@ -426,8 +385,6 @@ const watchStream = (pictures: () => Buffer, rtc = false) => {
     extension: undefined,
     codecs: [],
     valid: () => true,
-    input: async () => undefined,
-    rtc,
     popup: false,
   });
   return {
@@ -469,18 +426,6 @@ it("sends no pictures while the viewer is behind and catches up on its answer", 
   } finally {
     viewer.stream.close();
     clock.mockRestore();
-  }
-});
-
-it("offers WebRTC to a viewer whose stream is already full", async () => {
-  const picture = randomBytes(1024 * 1024);
-  const viewer = watchStream(() => picture, true);
-  try {
-    await viewer.still(1);
-    expect(viewer.response.writableNeedDrain).toBe(true);
-    expect((await viewer.message("offer")).offer).toContain("a=candidate:");
-  } finally {
-    viewer.stream.close();
   }
 });
 

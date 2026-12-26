@@ -459,7 +459,7 @@ it("shows a sign-in popup in the viewer and returns to the page behind it", asyn
     };
     const input = (event: object) => post("input", { events: [event] });
     const messages = async (until: string, run: () => Promise<unknown> = async () => undefined) => {
-      const { body } = await post("stream", { rtc: false });
+      const { body } = await post("stream");
       if (!body) throw new Error("Missing stream");
       const enough = new AbortController();
       const seen: Record<string, unknown> = {};
@@ -1616,7 +1616,6 @@ it("streams a page with moving and sharp pictures and sound to the current viewe
     expect((await post("stream", { session }, "2")).status).toBe(410);
     const stream = await post("stream", {
       session,
-      rtc: false,
       pixelRatio: 2,
       codecs: ["vp8"],
     });

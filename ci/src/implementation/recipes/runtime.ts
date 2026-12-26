@@ -27,7 +27,6 @@ const Exports = Schema.Struct({
 
 export const installedPackages = [
   "playwright-core",
-  "@roamhq/wrtc",
   "ws",
   "@electric-sql/pglite",
   "workerd",
@@ -288,21 +287,6 @@ export const bundleStandalone = (root: string, outfile: string) =>
 export const bundleNodeRuntime = (root: string, output: string) =>
   Effect.gen(function* () {
     const plugin = yield* sourcePlugin(root);
-    const peer = yield* Effect.tryPromise(() =>
-      build({
-        absWorkingDir: root,
-        metafile: true,
-        entryPoints: ["packages/browser/src/peer-process.ts"],
-        outfile: output + "/browser-peer.mjs",
-        bundle: true,
-        format: "esm",
-        platform: "node",
-        target: "node24",
-        external: [...installedPackages],
-        minify: true,
-        legalComments: "inline",
-      }),
-    ).pipe(Effect.orDie);
     const bundled = yield* Effect.tryPromise(() =>
       build({
         absWorkingDir: root,
@@ -330,10 +314,7 @@ export const bundleNodeRuntime = (root: string, output: string) =>
       }),
     ).pipe(Effect.orDie);
     yield* refuseUnsandboxedPageBuilds(root, Object.keys(bundled.metafile.outputs));
-    return {
-      inputs: { ...bundled.metafile.inputs, ...peer.metafile.inputs },
-      outputs: { ...bundled.metafile.outputs, ...peer.metafile.outputs },
-    };
+    return bundled.metafile;
   });
 
 const supported = (values: ReadonlyArray<string> | undefined, current: string) =>
@@ -342,7 +323,6 @@ const supported = (values: ReadonlyArray<string> | undefined, current: string) =
     (values.includes(current) || values.every((value) => value.startsWith("!"))));
 
 export const nativePackages = (target: Target) => [
-  `@roamhq/wrtc-${target.platform}-${target.arch}`,
   `@cloudflare/workerd-${target.platform === "win32" ? "windows" : target.platform}-${target.arch === "x64" ? "64" : "arm64"}`,
   `@napi-rs/keyring-${target.platform}-${target.arch}${target.platform === "linux" ? "-gnu" : target.platform === "win32" ? "-msvc" : ""}`,
   `@img/sharp-${target.platform}-${target.arch}`,
@@ -469,7 +449,6 @@ export const stageRuntime = (inputs: StageInputs) =>
     );
     for (const [name, owner] of [
       ["playwright-core", path.join(root, "packages/browser")],
-      ["@roamhq/wrtc", path.join(root, "packages/browser")],
       ["ws", sdk],
       ["workerd", alchemy],
       ["sharp", alchemy],

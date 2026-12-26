@@ -193,7 +193,6 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
   const session = useRef<string | undefined>(undefined);
   const inputs = useRef<ReturnType<typeof viewerInputs> | undefined>(undefined);
   const playback = useRef<ReturnType<typeof browserStream> | undefined>(undefined);
-  const sound = useRef<HTMLAudioElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const screen = useRef<HTMLDivElement>(null);
   const keyboard = useRef<HTMLTextAreaElement>(null);
@@ -246,8 +245,6 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
       if (signal.aborted) return closeSession(base, profile, id);
       session.current = id;
       inputs.current = viewerInputs(
-        (event) =>
-          !signal.aborted && session.current === id && playback.current?.send(event) === true,
         async (events) => {
           if (signal.aborted || session.current !== id) return;
           try {
@@ -273,7 +270,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
       const resize = whenSettled(async () => fit?.(), 150);
       window.addEventListener("resize", resize, { signal });
       const codecs = await viewerCodecs();
-      while (sound.current && canvas.current && !signal.aborted && session.current === id) {
+      while (canvas.current && !signal.aborted && session.current === id) {
         const connection = new AbortController();
         const abort = () => connection.abort();
         let resizing = false;
@@ -293,7 +290,6 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
             resizing = true;
           },
           audio,
-          sound: sound.current,
           canvas: canvas.current,
           displayed(width, height) {
             if (connection.signal.aborted || session.current !== id) return;
@@ -321,7 +317,6 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
               ...viewport(),
               codecs,
               pixelRatio: window.devicePixelRatio,
-              rtc: typeof RTCPeerConnection !== "undefined",
             },
             { signal: connection.signal },
           );
@@ -425,7 +420,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
-    playback.current?.enableSound();
+    audio.unlock();
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     if (event.pointerType === "mouse") {
@@ -498,7 +493,7 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    playback.current?.enableSound();
+    audio.unlock();
     if (event.key === "F6") return event.currentTarget.blur();
     const held = heldKey(event);
     if (held !== undefined) {
@@ -579,7 +574,6 @@ export function ManagedBrowser({ endpoint: base }: { readonly endpoint: string }
             className="pointer-events-none absolute inset-0 m-auto max-h-dvh max-w-full object-contain"
             style={shape}
           />
-          <audio ref={sound} />
           <textarea
             ref={keyboard}
             aria-label={`Keyboard input for ${site}`}

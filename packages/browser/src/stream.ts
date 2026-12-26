@@ -2,15 +2,12 @@ import { randomUUID } from "node:crypto";
 import type { ServerResponse } from "node:http";
 import type { Page } from "playwright-core";
 import type { CaptureExtension } from "./capture-extension.ts";
-import { viewport, isMove, isScroll, maxInputs, type interactive } from "./interactive.ts";
-import { openPeer } from "./peer-client.ts";
+import { viewport, type interactive } from "./interactive.ts";
 import { recentMinimum, tabPixels } from "./pixels.ts";
-import type { TurnEndpoint } from "./turn.ts";
 
 const maxPacket = 4 * 1024 * 1024;
 const maxWaiting = 64 * 1024 * 1024;
 const askMs = 200;
-const maxMoves = maxInputs / 4;
 
 export const viewType = "application/vnd.executor.view";
 const packets = { message: 0, key: 1, delta: 2, still: 3, more: 4 } as const;
@@ -23,8 +20,6 @@ export function liveStream(
     extension,
     codecs,
     valid,
-    input,
-    rtc,
     popup,
   }: {
     readonly page: Page;
@@ -32,12 +27,9 @@ export function liveStream(
     readonly extension: CaptureExtension | undefined;
     readonly codecs: readonly string[];
     readonly valid: () => boolean;
-    readonly input: (event: unknown) => Promise<unknown>;
-    readonly rtc: boolean | TurnEndpoint;
     readonly popup: boolean;
   },
 ) {
-  let peer: ReturnType<typeof openPeer> | undefined;
   let closed = false;
   let deadline = Date.now() + 25000;
   const open = () => !closed && !response.destroyed && !response.writableEnded && valid();
@@ -99,7 +91,7 @@ export function liveStream(
     write({ origin });
   });
   const sound = (data: string) => {
-    if (open() && !peer?.sound(data) && !response.writableNeedDrain) write({ audio: data });
+    if (open() && !response.writableNeedDrain) write({ audio: data });
   };
   let needsKey = true;
   const pixels = tabPixels(page, controller, extension, codecs, {
@@ -163,18 +155,9 @@ export function liveStream(
     clearInterval(timer);
     response.off("drain", resume);
     pixels.close();
-    peer?.close();
     response.end();
   }
   response.once("close", close);
-  const control = streamControls(() => !closed && valid(), controller.relay, input, close);
-  if (rtc) {
-    try {
-      peer = openPeer(control, write, typeof rtc === "object" ? rtc : undefined);
-    } catch {
-      write({ fallback: true });
-    }
-  }
   return {
     close,
     switched() {
@@ -205,66 +188,7 @@ export function liveStream(
           announce();
           pixels.resized();
         }
-        return;
       }
-      if (answer === false) {
-        peer?.close();
-        peer = undefined;
-      }
-      if (typeof answer === "string" && peer) peer.answer(answer);
     },
-  };
-}
-
-export function streamControls(
-  valid: () => boolean,
-  relay: ReturnType<typeof interactive>["relay"],
-  input: (event: unknown) => Promise<unknown>,
-  close: () => void,
-) {
-  const pending: unknown[] = [];
-  let inflight = 0;
-  let exclusive = false;
-  const dispatch = () => {
-    while (pending.length && valid() && !exclusive) {
-      const event = pending[0];
-      if (inflight >= (isMove(event) ? maxMoves : 3)) return;
-      const relayed = isScroll(event) || isMove(event) ? relay(event) : undefined;
-      if (!relayed && inflight) return;
-      pending.shift();
-      exclusive = !relayed;
-      inflight++;
-      void (relayed ?? input(event)).then(() => {
-        inflight--;
-        exclusive = false;
-        dispatch();
-      }, close);
-    }
-  };
-  return (event: unknown) => {
-    if (!valid()) return close();
-    const previous = pending.at(-1);
-    if (isMove(event) && pending.length >= maxMoves) {
-      const oldest = pending.findIndex(isMove);
-      if (oldest >= 0) pending.splice(oldest, 1);
-    }
-    if (
-      isScroll(event) &&
-      isScroll(previous) &&
-      previous.x === event.x &&
-      previous.y === event.y &&
-      previous.deltaX * event.deltaX >= 0 &&
-      previous.deltaY * event.deltaY >= 0
-    ) {
-      const deltaX = previous.deltaX + event.deltaX;
-      const deltaY = previous.deltaY + event.deltaY;
-      if (Math.abs(deltaX) <= 4000 && Math.abs(deltaY) <= 4000) {
-        pending[pending.length - 1] = { ...event, deltaX, deltaY };
-        return;
-      }
-    }
-    if (pending.length + inflight >= maxInputs) return close();
-    pending.push(event);
-    dispatch();
   };
 }

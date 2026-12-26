@@ -11,13 +11,10 @@ interface Playback {
   popup?: (open: boolean) => void;
   switched?: () => void;
   audio: ReturnType<typeof viewerAudio>;
-  sound: HTMLAudioElement;
   canvas: HTMLCanvasElement;
   displayed: (width: number, height: number) => void;
   signal: (
     answer?:
-      | string
-      | false
       | (ViewSize & { streamId: string })
       | { streamId: string; probe: number; overloaded: boolean },
   ) => Promise<unknown>;
@@ -25,12 +22,9 @@ interface Playback {
 
 export function viewerAudio() {
   let context: AudioContext | undefined;
-  let unlocked = false;
   let time = 0;
   return {
-    unlocked: () => unlocked,
     unlock() {
-      unlocked = true;
       if (!context && typeof AudioContext !== "undefined") context = new AudioContext();
       if (context?.state === "suspended") void context.resume().catch(() => undefined);
     },
@@ -60,7 +54,6 @@ export function viewerAudio() {
 
 export function browserStream({
   audio,
-  sound,
   signal,
   origin,
   blocked,
@@ -70,91 +63,8 @@ export function browserStream({
   displayed,
 }: Playback) {
   let view: ReturnType<typeof pageView> | undefined;
-  let peer: RTCPeerConnection | undefined;
-  let channel: RTCDataChannel | undefined;
   let closed = false;
   let streamId: string | undefined;
-  let deadline: number | undefined;
-  const enableSound = () => {
-    if (closed) return;
-    audio.unlock();
-    if (sound.srcObject) {
-      sound.muted = false;
-      void sound.play().catch(() => {
-        sound.muted = true;
-        void sound.play().catch(() => undefined);
-      });
-    }
-  };
-  const reset = () => {
-    window.clearTimeout(deadline);
-    channel = undefined;
-    const prior = peer;
-    peer = undefined;
-    prior?.close();
-    sound.srcObject = null;
-  };
-  const fallback = () => {
-    if (!peer || closed) return;
-    reset();
-    void signal(false).catch(() => undefined);
-  };
-  const connect = async (sdp: string, ice?: unknown) => {
-    if (closed || peer) return;
-    const relay =
-      ice &&
-      typeof ice === "object" &&
-      "urls" in ice &&
-      typeof ice.urls === "string" &&
-      ice.urls.startsWith("turns:") &&
-      "username" in ice &&
-      typeof ice.username === "string" &&
-      "credential" in ice &&
-      typeof ice.credential === "string"
-        ? { urls: ice.urls, username: ice.username, credential: ice.credential }
-        : undefined;
-    const connection = new RTCPeerConnection(
-      relay ? { iceTransportPolicy: "relay", iceServers: [relay] } : { iceServers: [] },
-    );
-    peer = connection;
-    const failed = () => {
-      if (peer === connection) fallback();
-    };
-    deadline = window.setTimeout(failed, relay ? 12000 : 5000);
-    connection.ondatachannel = (e) => {
-      if (peer !== connection) return;
-      channel = e.channel;
-      channel.onclose = failed;
-      channel.onopen = () => window.clearTimeout(deadline);
-    };
-    connection.onconnectionstatechange = () => {
-      if (["failed", "closed", "disconnected"].includes(connection.connectionState)) failed();
-    };
-    connection.ontrack = ({ track }) => {
-      if (peer !== connection) return;
-      sound.muted = !audio.unlocked();
-      sound.srcObject = new MediaStream([track]);
-      void sound.play().catch(() => {
-        if (peer !== connection) return;
-        sound.muted = true;
-        void sound.play().catch(failed);
-      });
-    };
-    await connection.setRemoteDescription({ type: "offer", sdp });
-    const answer = await connection.createAnswer();
-    await connection.setLocalDescription(answer);
-    if (relay && connection.iceGatheringState !== "complete")
-      await new Promise<void>((resolve) => {
-        const timeout = window.setTimeout(resolve, 4500);
-        connection.onicecandidate = ({ candidate }) => {
-          if (!candidate) {
-            window.clearTimeout(timeout);
-            resolve();
-          }
-        };
-      });
-    if (peer === connection) await signal(relay ? connection.localDescription?.sdp : answer.sdp);
-  };
   const message = (value: unknown) => {
     if (!value || typeof value !== "object" || closed) return;
     if ("origin" in value && typeof value.origin === "string") origin?.(value.origin);
@@ -172,35 +82,20 @@ export function browserStream({
         }).catch(() => undefined);
       }
     }
-    if ("offer" in value && typeof value.offer === "string")
-      void connect(value.offer, "ice" in value ? value.ice : undefined).catch(fallback);
-    if ("fallback" in value) reset();
     if ("audio" in value && typeof value.audio === "string") audio.play(value.audio);
   };
   const close = () => {
     if (closed) return;
     closed = true;
     view?.close();
-    reset();
   };
   return {
-    enableSound,
     async resize(size: ViewSize) {
       if (!streamId || closed) return false;
       await signal({ ...size, streamId });
       return true;
     },
     close,
-    send(event: unknown) {
-      if (channel?.readyState !== "open") return false;
-      try {
-        channel.send(JSON.stringify(event));
-        return true;
-      } catch {
-        fallback();
-        return false;
-      }
-    },
     async read(body: ReadableStream<Uint8Array>, abort: AbortSignal) {
       const reader = body.getReader();
       const stop = () => void reader.cancel().catch(() => undefined);
@@ -283,7 +178,6 @@ export function whenSettled(run: () => Promise<void>, ms: number) {
 const maxWaiting = 32;
 
 export function viewerInputs(
-  send: (event: BrowserInput) => boolean,
   post: (events: readonly BrowserInput[]) => Promise<void>,
   hover: () => boolean = () => false,
 ) {
@@ -293,10 +187,9 @@ export function viewerInputs(
     sending = true;
     try {
       while (pending[0]) {
-        if (send(pending[0])) pending.shift();
-        // external: Without a peer connection every request costs a round trip, so movement waits for the next press.
-        else if (!hover() && pending.every(({ type }) => type === "move")) return;
-        else await post(pending.splice(0, maxWaiting));
+        // external: Every request costs a round trip, so on a remote server movement waits for the next press.
+        if (!hover() && pending.every(({ type }) => type === "move")) return;
+        await post(pending.splice(0, maxWaiting));
       }
     } finally {
       sending = false;

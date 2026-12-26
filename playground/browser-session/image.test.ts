@@ -31,14 +31,6 @@ const decodeBunLock = Schema.decodeUnknownSync(
 const bunLock = async () => decodeBunLock((await read("bun.lock")).replace(/,(?=\s*[}\]])/gu, ""));
 const npmLock = async () => decodeNpmLock(await read("packages/browser/package-lock.json"));
 
-it("the image applies the same Playwright patch to the same version as the workspace", async () => {
-  const installed = (await npmLock()).packages["node_modules/playwright-core"]?.version;
-  expect((await bunLock()).packages["playwright-core"]?.[0]).toBe(`playwright-core@${installed}`);
-  const patch = `patches/playwright-core@${installed}.patch`;
-  expect(await read(`packages/browser/${patch}`)).toBe(await read(patch));
-  expect(await read("packages/browser/Dockerfile")).toContain(`< ${patch}`);
-});
-
 it("package-lock.json and bun.lock install the versions packages/browser/package.json names", async () => {
   const manifest = decodeManifest(await read("packages/browser/package.json"));
   const npm = await npmLock();

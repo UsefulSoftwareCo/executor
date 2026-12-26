@@ -37,20 +37,6 @@ export default Alchemy.Stack(
       Redacted.value(relay) === Redacted.value(key)
     )
       return yield* Effect.die(new Error("Invalid browser endpoint or secrets."));
-    const turnHost = Option.getOrUndefined(
-      yield* Config.NonEmptyString("BROWSER_TURN_HOST").pipe(Config.option),
-    );
-    const turnSecret = Option.getOrUndefined(
-      yield* Config.Redacted("BROWSER_TURN_SECRET").pipe(Config.option),
-    );
-    if (
-      (turnHost === undefined) !== (turnSecret === undefined) ||
-      (turnHost && !/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/u.test(turnHost)) ||
-      (turnSecret && Redacted.value(turnSecret).length < 32)
-    )
-      return yield* Effect.die(
-        new Error("Configure the TURN hostname and shared secret together."),
-      );
     const snapshots = yield* Cloudflare.R2.Bucket("Snapshots", {
       name: "executor-browser-snapshots",
       forceDestroy: false,
@@ -86,9 +72,6 @@ export default Alchemy.Stack(
         SNAPSHOTS: snapshots,
         BROWSER_ORIGIN: url.origin,
         ...(Option.isSome(watcherOrigin) ? { EXECUTOR_WATCHER_ORIGIN: watcherOrigin.value } : {}),
-        ...(turnHost && turnSecret
-          ? { BROWSER_TURN_HOST: turnHost, BROWSER_TURN_SECRET: turnSecret }
-          : {}),
         BROWSER_SNAPSHOT_KEY: key,
         EXECUTOR_BROWSER_SECRET: relay,
         ...(Option.isSome(tenants) ? { BROWSER_TENANTS: tenants.value } : {}),

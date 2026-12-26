@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Page } from "playwright-core";
+import type { CDPSession, Page } from "playwright-core";
 import {
   bounded,
   DeadlineExceeded,
@@ -10,7 +10,6 @@ import {
   type LiveProfiles,
   type ToolTab,
 } from "./live-profiles.ts";
-import { bypassServiceWorkers } from "./http-cache.ts";
 import { requestJson } from "./network.ts";
 import { allowed, allowsDestination, toolOrigins, type Grant } from "./policy.ts";
 import { FillRefused, primitive } from "./primitives.ts";
@@ -44,6 +43,12 @@ const trackLoading = (page: Page) => {
     if (navigates(page, request)) settle();
   });
   return () => loading;
+};
+
+// external: A service worker can answer requests out of sight of request events.
+const bypassServiceWorkers = async (session: CDPSession) => {
+  await session.send("Network.enable");
+  await session.send("Network.setBypassServiceWorker", { bypass: true });
 };
 
 const observe = async (page: Page, grant: Grant) => {

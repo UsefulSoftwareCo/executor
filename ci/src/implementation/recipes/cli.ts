@@ -279,10 +279,6 @@ export const assembleUnversioned = (
       "LICENSE",
     ])
       yield* copyTree(path.join(stage, resource), path.join(install, resource));
-    yield* fs.copyFile(
-      path.join(stage, "runtime/browser-peer.mjs"),
-      path.join(install, "runtime/browser-peer.mjs"),
-    );
     yield* fs.copyFile(executable, path.join(install, target.executable));
     yield* fs.chmod(path.join(install, target.executable), 0o755);
   });
@@ -388,11 +384,8 @@ const archiveRecipe = (target: Target): Recipe => ({
       const required = [
         target.executable,
         "runtime/release.json",
-        "runtime/browser-peer.mjs",
         "runtime/node_modules/playwright/package.json",
         "runtime/node_modules/playwright-core/package.json",
-        "runtime/node_modules/@roamhq/wrtc/package.json",
-        `runtime/node_modules/@roamhq/wrtc-${target.platform}-${target.arch}/package.json`,
         "runtime/git",
         `packages/telemetry/dist/collector/executor-collector${target.platform === "win32" ? ".exe" : ""}`,
         "packages/telemetry/dist/viewer/index.html",
@@ -408,11 +401,7 @@ const archiveRecipe = (target: Target): Recipe => ({
         formats: JSON.stringify(scan.byFormat),
       };
       if (!runsHere(target)) return { ...facts, run: "not run: another platform" };
-      yield* context.run("node", [
-        path.join(context.root, browserCheck),
-        install,
-        target.executable,
-      ]);
+      yield* context.run("node", [path.join(context.root, browserCheck), install]);
       const reported = yield* runInstalled(context, install, target, ["--version"]);
       if (reported !== `executor v${version}`)
         return yield* context.fail(`The unpacked executable reported ${JSON.stringify(reported)}`);

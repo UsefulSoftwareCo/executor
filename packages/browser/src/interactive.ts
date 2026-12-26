@@ -35,7 +35,7 @@ const Display = Schema.Struct({ width: Pixels, height: Pixels });
 const isDisplay = Schema.is(Display);
 // external: The size Browse's own window adds around a page.
 const frame = { width: 220, height: 40 };
-export const maxInputs = 64;
+const maxInputs = 64;
 
 const below = (limit: number) =>
   Schema.Finite.check(Schema.makeFilter((value) => value >= 0 && value < limit));
@@ -59,7 +59,6 @@ const Scroll = Schema.Struct({
   deltaX: Delta,
   deltaY: Delta,
 });
-export const isScroll = Schema.is(Scroll);
 const Move = Schema.Struct({ type: Schema.Literal("move"), x: X, y: Y });
 export const isMove = Schema.is(Move);
 const HeldKey = Schema.Union([
@@ -265,9 +264,8 @@ export const interactive = (
     get height() {
       return height;
     },
-    relay(event: typeof Scroll.Type | typeof Move.Type) {
-      if (closed || event.x >= width || event.y >= height) return undefined;
-      if (event.type === "move" ? pressed : !session) return undefined;
+    relay(event: typeof Move.Type) {
+      if (closed || pressed || event.x >= width || event.y >= height) return undefined;
       return perform(event);
     },
     async density(pixelRatio: unknown, size = { width, height }) {

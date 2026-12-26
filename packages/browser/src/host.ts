@@ -14,7 +14,6 @@ interface Options {
   stateDirectory: string;
   secret?: string;
   listen?: { host: string; port: number };
-  turn?: import("./turn.ts").TurnEndpoint;
   remote?: { url: string; secret: string };
   scope: { mode: "self-host"; snapshotKey: string } | { mode: "local" | "cloud"; tenant: Tenant };
 }
@@ -38,9 +37,7 @@ export const startBrowserHost = async (options: Options) => {
       executablePath: resolve(options.executablePath),
       profileRoot: tmpdir(),
       maxContexts: 8,
-      localPeer: scope.mode === "local",
       publicViewer: scope.mode === "local" && !options.listen,
-      ...(options.turn ? { turn: options.turn } : {}),
       tabMs: 120000,
       ...(options.watcherTarget ? { watcherTarget: options.watcherTarget } : {}),
     };

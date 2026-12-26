@@ -5,9 +5,8 @@ import { expect, it } from "@effect/vitest";
 import { onTestFinished, vi } from "vitest";
 import type { Page } from "playwright";
 import { interactive } from "../../packages/browser/src/interactive.ts";
-import { pacer } from "../../packages/browser/src/peer.ts";
 import { adaptiveRate, recentMinimum, tabPixels } from "../../packages/browser/src/pixels.ts";
-import { liveStream, streamControls } from "../../packages/browser/src/stream.ts";
+import { liveStream } from "../../packages/browser/src/stream.ts";
 import {
   browserStream,
   maxText,
@@ -108,39 +107,21 @@ it("splits typed and pasted text into events the browser accepts", () => {
   expect(long.events).toHaveLength(16);
 });
 
-it("enters text in order on both transports and never presses Enter for a newline", async () => {
+it("enters text in order and never presses Enter for a newline", async () => {
   const text = "same ".repeat(512).slice(0, 1024) + "\n" + "é\n\t".repeat(400) + "z";
-  for (const peer of [true, false]) {
-    const { calls, click, controller } = pageDouble();
-    await controller.ready;
-    calls.length = 0;
-    let failed = false;
-    const channel = streamControls(
-      () => true,
-      controller.relay,
-      controller.input,
-      () => {
-        failed = true;
-      },
-    );
-    const send = viewerInputs(
-      (event) => {
-        if (peer) channel(event);
-        return peer;
-      },
-      async (events) => {
-        for (const event of events) await controller.input(event);
-      },
-    );
-    for (const value of [text, "\n", "é", "\t", text]) textInputs(value).events.forEach(send);
-    await new Promise<void>((entered) => {
-      click.mockImplementationOnce(async () => entered());
-      send({ type: "click", x: 1, y: 1 });
-    });
-    expect(calls.map(([, value]) => value).join("")).toBe(text + "\né\t" + text);
-    expect(calls.filter(([name]) => name === "type")).toEqual([["type", "é"]]);
-    expect(failed).toBe(false);
-  }
+  const { calls, click, controller } = pageDouble();
+  await controller.ready;
+  calls.length = 0;
+  const send = viewerInputs(async (events) => {
+    for (const event of events) await controller.input(event);
+  });
+  for (const value of [text, "\n", "é", "\t", text]) textInputs(value).events.forEach(send);
+  await new Promise<void>((entered) => {
+    click.mockImplementationOnce(async () => entered());
+    send({ type: "click", x: 1, y: 1 });
+  });
+  expect(calls.map(([, value]) => value).join("")).toBe(text + "\né\t" + text);
+  expect(calls.filter(([name]) => name === "type")).toEqual([["type", "é"]]);
 });
 
 const png = (width: number) => {
@@ -184,39 +165,6 @@ it("sends the sharp picture later when the viewer is not ready or a capture fail
   expect(picture).toEqual(png(size.width));
   expect(answers).toEqual([]);
   expect(capture).toHaveBeenCalledTimes(3);
-});
-
-const samples = (first: number, count: number) => Buffer.alloc(count * 960, first);
-
-it("plays sound at its own speed with a late timer", () => {
-  let played = 0;
-  let pushed = 0;
-  const pace = pacer(() => played++);
-  for (let now = 0; now < 60_000; now += 12) {
-    for (; pushed * 20 <= now; pushed++) pace.push(samples(1, 2));
-    pace.tick(now);
-  }
-  expect(pushed * 2 - played).toBeLessThan(4);
-});
-
-it("limits how much sound it catches up on and starts over after a gap", () => {
-  const played: number[] = [];
-  const pace = pacer((chunk) => played.push(chunk[0]!));
-  const tick = (now: number) => {
-    played.length = 0;
-    pace.tick(now);
-    return played.length;
-  };
-  pace.push(samples(1, 20));
-  expect(tick(0)).toBe(1);
-  expect(tick(5000)).toBe(11);
-  expect(tick(5080)).toBe(8);
-  expect(tick(5090)).toBe(0);
-  pace.push(samples(1, 5));
-  expect(tick(5150)).toBe(1);
-  for (const value of [2, 3]) pace.push(samples(value, 15));
-  tick(5150 + 100);
-  expect(played).toEqual([...Array<number>(5).fill(2), ...Array<number>(5).fill(3)]);
 });
 
 it("forgets an old best delay after a while", () => {
@@ -282,8 +230,6 @@ it("announces a resize only when the page changes size", async () => {
     extension: undefined,
     codecs: [],
     valid: () => true,
-    input: async () => undefined,
-    rtc: false,
     popup: false,
   });
   onTestFinished(() => stream.close());
@@ -328,12 +274,11 @@ it("keeps sound playing after the viewer reconnects", async () => {
   const connect = (gesture: boolean) => {
     const player = browserStream({
       audio,
-      sound: { srcObject: null } as HTMLAudioElement,
       canvas: { getContext: () => ({}) } as unknown as HTMLCanvasElement,
       displayed: () => undefined,
       signal: async () => undefined,
     });
-    if (gesture) player.enableSound();
+    if (gesture) audio.unlock();
     const head = Buffer.alloc(5);
     head.writeUInt32BE(data.length, 1);
     return player.read(

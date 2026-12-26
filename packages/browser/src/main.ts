@@ -30,9 +30,6 @@ const host = await startBrowserHost({
     : process.env.EXECUTOR_WATCHER_ORIGIN
       ? { watcherTarget: watcherTarget(process.env.EXECUTOR_WATCHER_ORIGIN) }
       : {}),
-  ...(remote && process.env.BROWSER_TURN_URL
-    ? { turn: { url: process.env.BROWSER_TURN_URL, secret: remote.secret } }
-    : {}),
   scope: selfHost
     ? { mode: "self-host", snapshotKey: required("BROWSER_SNAPSHOT_KEY") }
     : {

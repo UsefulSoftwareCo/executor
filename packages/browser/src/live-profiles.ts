@@ -18,8 +18,6 @@ import type { startWatcher } from "./watchers.ts";
 
 export interface SessionOptions {
   watcherTarget?: WatcherTarget;
-  turn?: import("./turn.ts").TurnEndpoint;
-  localPeer?: boolean;
   publicViewer?: boolean;
   organization: string;
   maxContexts: number;

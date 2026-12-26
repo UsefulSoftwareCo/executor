@@ -7,7 +7,6 @@ import type { Page } from "playwright";
 import { beforeEach, vi } from "vitest";
 import { startBrowse } from "../../packages/browser/src/browse.ts";
 import { startBrowserHost } from "../../packages/browser/src/host.ts";
-import { keepHttpCache } from "../../packages/browser/src/http-cache.ts";
 import {
   liveProfiles,
   type SessionOptions,
@@ -282,18 +281,6 @@ it("accepts larger tool calls than viewer input", async () => {
   } finally {
     server.close();
     server.closeAllConnections();
-  }
-});
-
-it("reports once that the HTTP cache is off", async () => {
-  const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
-  try {
-    await keepHttpCache(fakePage());
-    await keepHttpCache(fakePage());
-    expect(log).toHaveBeenCalledTimes(1);
-    expect(log.mock.calls[0]?.[0]).not.toContain("example.com");
-  } finally {
-    log.mockRestore();
   }
 });
 
