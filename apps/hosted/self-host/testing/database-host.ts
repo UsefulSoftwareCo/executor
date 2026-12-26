@@ -94,5 +94,5 @@ export const databaseHost = Effect.gen(function* () {
     Effect.flatMap(SqlClient.SqlClient, (sql) => sql.withTransaction(effect)).pipe(
       Effect.provide(services),
     );
-  return { owner, team, query, invite, register, memberships, inTransaction };
+  return { browser, owner, team, query, invite, register, memberships, inTransaction };
 });

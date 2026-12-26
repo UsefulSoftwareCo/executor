@@ -18,7 +18,7 @@ export const feature: Feature = {
     ),
     reach(
       "self-host-web",
-      ["Sign in to Executor", "Email and password, or Continue with SSO"],
+      ["Sign in to Executor", "Email and password, Use a passkey, or Continue with SSO"],
       [route("/login"), http("*", "/api/auth/*")],
     ),
     ...hosted(["Account menu", "Add account", "Switch account"], [http("*", "/api/auth/*")]),
@@ -52,15 +52,24 @@ export const feature: Feature = {
     {
       id: "passkey-sign-in",
       outcome: "works",
-      observed: "Sign in with a passkey signs in with a passkey saved on the device.",
-      proof: "The dashboard loads without an email code.",
-      surfaces: ["cloud-web"],
+      observed: "Someone with a passkey saved on the device signs in with it.",
+      proof: "The dashboard loads without an email code or a password.",
+      surfaces: ["cloud-web", "self-host-web"],
     },
     {
       id: "password-sign-in",
       outcome: "works",
       observed: "On a self-hosted server, an email and password sign in.",
       proof: "The dashboard loads, and a wrong password leaves the sign-in form showing an error.",
+      surfaces: ["self-host-web"],
+    },
+    {
+      id: "authenticator-code",
+      outcome: "works",
+      observed:
+        "On a self-hosted server, someone who turned on their authenticator app is asked for its code, or a backup code, after their password.",
+      proof:
+        "The dashboard loads after the code, and a wrong code leaves the code form showing an error.",
       surfaces: ["self-host-web"],
     },
     {

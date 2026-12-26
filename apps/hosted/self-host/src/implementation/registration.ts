@@ -14,7 +14,7 @@ import { inviterMayInvite, joinOrganization } from "@executor-js/hosted-server";
 import { SsoRefusal } from "@executor-js/hosted-self-host-web/sso";
 import { Cause, Effect, Exit, Schema } from "effect";
 import { z } from "zod";
-import type { selfHostAuthSettings } from "./auth-options.ts";
+import { passkeysWork, type selfHostAuthSettings } from "./auth-options.ts";
 
 const admittedSsoUser = defineRequestState<boolean>(() => false);
 
@@ -23,6 +23,7 @@ const User = Schema.Struct({
   email: Schema.String,
   emailVerified: Schema.Boolean,
 });
+const SecondFactor = Schema.Struct({ twoFactorEnabled: Schema.Literal(true) });
 const Organization = Schema.Struct({ id: Schema.String });
 const Invitation = Schema.Struct({
   id: Schema.String,
@@ -271,6 +272,7 @@ const register = (
               yield* call(() =>
                 joinOrganization(ctx.context.adapter, { organizationId, userId: user.id, role }),
               );
+              if (Schema.is(SecondFactor)(user)) return null;
               const session = yield* call(() => ctx.context.internalAdapter.createSession(user.id));
               if (!session) return yield* Effect.fail(new APIError("INTERNAL_SERVER_ERROR"));
               return { user, session };
@@ -280,8 +282,9 @@ const register = (
     ).pipe(
       Effect.flatMap((result) =>
         call(async () => {
+          if (result === null) return ctx.json({ status: true, signIn: true });
           await setSessionCookie(ctx, result);
-          return ctx.json({ status: true });
+          return ctx.json({ status: true, signIn: false });
         }),
       ),
     ),
@@ -300,6 +303,7 @@ export const selfHostRegistration = (settings: Effect.Success<typeof selfHostAut
             return ctx.json({
               setup: users === 0 && organizations === 0,
               sso: settings.sso !== null,
+              passkeys: passkeysWork(settings.url),
             });
           }),
         ),

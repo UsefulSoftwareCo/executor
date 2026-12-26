@@ -19,6 +19,7 @@ import { feature as organizationsSetup } from "./organizations/setup.ts";
 import { feature as organizationsSwitchOrganization } from "./organizations/switch-organization.ts";
 import { feature as profileDeleteAccount } from "./profile/delete-account.ts";
 import { feature as profileEmailPreferences } from "./profile/email-preferences.ts";
+import { feature as profileAuthenticatorApp } from "./profile/authenticator-app.ts";
 import { feature as profilePasskeys } from "./profile/passkeys.ts";
 import { feature as profileProfile } from "./profile/profile.ts";
 import { feature as profileSessions } from "./profile/sessions.ts";
@@ -91,6 +92,7 @@ export const featureMap: FeatureMap = {
   profile: [
     profileDeleteAccount,
     profileEmailPreferences,
+    profileAuthenticatorApp,
     profilePasskeys,
     profileProfile,
     profileSessions,

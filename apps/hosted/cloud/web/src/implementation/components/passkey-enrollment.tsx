@@ -4,7 +4,7 @@ import { Button } from "@executor-js/ui/components/button";
 import { Exit, Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { useState, type ReactNode } from "react";
-import { addPasskeyAtom } from "../../contracts/auth.ts";
+import { addPasskeyAtom } from "@executor-js/hosted-web/contracts/passkeys";
 import {
   dismissPasskeyEnrollmentAtom,
   documentPasskeyEnrollmentAtom,

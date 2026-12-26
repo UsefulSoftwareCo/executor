@@ -4748,6 +4748,27 @@ export const invariants = {
       "Journeys run Chromium, which preserves the Origin header even when a page disables referrers. WebKit sends a null origin for the same request. The journey cannot inspect the fetch policy.",
     imports: ["../src/contracts/auth-client.ts"],
   },
+  "self-host-password-alone-does-not-pass-two-factor": {
+    file: "apps/hosted/self-host/test/two-factor.test.ts",
+    rule: "On self-host, once a person turns on their authenticator app, signing in with their password gives no session until they send a current code. Nobody else is asked for a code.",
+    whyNoSurface:
+      "A journey sees the page that asks for a code. Only requests made without that page show that the server gave no session.",
+    imports: ["../testing/two-factor.ts"],
+  },
+  "self-host-backup-codes-sign-in-once": {
+    file: "apps/hosted/self-host/test/two-factor.test.ts",
+    rule: "On self-host, each backup code signs its person in once, and turning the authenticator app off stops asking for codes.",
+    whyNoSurface:
+      "A journey can show one used code refused on the page. Only a request made without the page shows that the server gave no session for it.",
+    imports: ["../testing/two-factor.ts"],
+  },
+  "self-host-invitations-do-not-skip-two-factor": {
+    file: "apps/hosted/self-host/test/two-factor.test.ts",
+    rule: "On self-host, accepting an invitation with a password gives no session to a person who turned on their authenticator app.",
+    whyNoSurface:
+      "The page signs in again and asks for a code, so a journey cannot tell whether the server had already given a session.",
+    imports: ["../testing/two-factor.ts"],
+  },
   "operator-sessions-recheck-the-operator": {
     file: "apps/hosted/server/test/operator-sessions.test.ts",
     rule: "An operator's access is rechecked on every session lookup, and their sessions end with it.",

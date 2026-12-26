@@ -13,20 +13,19 @@ import {
 } from "@executor-js/ui/components/card";
 import { Skeleton } from "@executor-js/ui/components/skeleton";
 import { LocalTime, shortMoment } from "@executor-js/ui/components/local-time";
-import { AccountSettingPending, accountSettingClass } from "@executor-js/hosted-web/account";
+import { AccountSettingPending, accountSettingClass } from "./account.tsx";
 import {
   addPasskeyAtom,
   deletePasskeyAtom,
   passkeysAtom,
   type PasskeySummary,
-} from "../../contracts/auth.ts";
+} from "../../contracts/passkeys.ts";
 import { useSettled } from "@executor-js/ui/hooks/settle";
 
 const title = "Passkeys";
 const description = "Sign in with your fingerprint, face, or password manager.";
-const hint = "A passkey replaces email codes on devices that have one.";
 
-export function PasskeysPending() {
+export function PasskeysPending({ hint }: { readonly hint: string }) {
   return (
     <AccountSettingPending title={title} description={description} hint={hint} action="Add passkey">
       <Skeleton className="h-9 w-full" aria-label="Loading passkeys" />
@@ -34,13 +33,13 @@ export function PasskeysPending() {
   );
 }
 
-export function Passkeys() {
+export function Passkeys({ hint }: { readonly hint: string }) {
   const passkeys = useAtomValue(passkeysAtom);
   const retry = useAtomRefresh(passkeysAtom);
   const add = useSettled(useAtomSet(addPasskeyAtom, { mode: "promiseExit" }));
   const adding = useAtomValue(addPasskeyAtom);
   const [error, setError] = useState<string>();
-  if (AsyncResult.isInitial(passkeys)) return <PasskeysPending />;
+  if (AsyncResult.isInitial(passkeys)) return <PasskeysPending hint={hint} />;
   return (
     <Card className={accountSettingClass}>
       <CardHeader>

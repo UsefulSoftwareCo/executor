@@ -10,9 +10,9 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | --------------- | --------- | ---- | ------------ | --------- | ------- |
 | `local`         | 18        | 1    | 12           | 1         | 4       |
 | `install`       | 15        | 0    | 2            | 0         | 13      |
-| `sign-in`       | 30        | 0    | 19           | 9         | 2       |
+| `sign-in`       | 31        | 0    | 19           | 9         | 3       |
 | `organizations` | 30        | 0    | 21           | 0         | 9       |
-| `profile`       | 21        | 0    | 14           | 0         | 7       |
+| `profile`       | 24        | 0    | 14           | 0         | 10      |
 | `billing`       | 5         | 0    | 2            | 0         | 3       |
 | `apps`          | 64        | 6    | 48           | 3         | 7       |
 | `publishing`    | 41        | 3    | 10           | 11        | 17      |
@@ -24,7 +24,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `connections`   | 22        | 0    | 17           | 0         | 5       |
 | `activity`      | 9         | 0    | 7            | 0         | 2       |
 | `desktop`       | 37        | 0    | 0            | 0         | 37      |
-| all             | 424       | 14   | 250          | 35        | 125     |
+| all             | 428       | 14   | 250          | 35        | 129     |
 
 ## Entrypoints
 
@@ -628,6 +628,9 @@ The only tests that reach code without a public surface. Each states a rule over
 - `openapi-json-text-ascii-and-same-value` in `packages/apps/test/document-text.test.ts`: A document collected from its decoded chunks, however its bytes were split, is JSON exactly when its own text starts with `{` after whitespace; a JSON document whose non-ASCII characters are few enough that escaping them shrinks its text below two bytes per character is collected as ASCII text that parses to exactly the value its own text parses to, and any other document is collected unchanged. No surface shows it: A surface sees only the tools compiled from the parsed document, which are the same whether its text was held at one byte per character or two; the difference is the app's memory while it lists its tools, which no surface measures.
 - `openapi-json-text-invalid-stays-invalid` in `packages/apps/test/document-text.test.ts`: A JSON document whose text has a non-ASCII character right after an escaping backslash is rejected, so escaping never turns invalid JSON into JSON that parses. No surface shows it: A surface sees an invalid document fail to load either way; only the collected text shows whether escaping turned it into JSON that parses to something the document does not say.
 - `hosted-mcp-browser-origin` in `apps/hosted/web/test/mcp-decisions.test.ts`: Hosted OAuth and device decisions set an origin-only referrer policy and only attribute a refusal to organization access when the server reports a membership failure. No surface shows it: Journeys run Chromium, which preserves the Origin header even when a page disables referrers. WebKit sends a null origin for the same request. The journey cannot inspect the fetch policy.
+- `self-host-password-alone-does-not-pass-two-factor` in `apps/hosted/self-host/test/two-factor.test.ts`: On self-host, once a person turns on their authenticator app, signing in with their password gives no session until they send a current code. Nobody else is asked for a code. No surface shows it: A journey sees the page that asks for a code. Only requests made without that page show that the server gave no session.
+- `self-host-backup-codes-sign-in-once` in `apps/hosted/self-host/test/two-factor.test.ts`: On self-host, each backup code signs its person in once, and turning the authenticator app off stops asking for codes. No surface shows it: A journey can show one used code refused on the page. Only a request made without the page shows that the server gave no session for it.
+- `self-host-invitations-do-not-skip-two-factor` in `apps/hosted/self-host/test/two-factor.test.ts`: On self-host, accepting an invitation with a password gives no session to a person who turned on their authenticator app. No surface shows it: The page signs in again and asks for a code, so a journey cannot tell whether the server had already given a session.
 - `operator-sessions-recheck-the-operator` in `apps/hosted/server/test/operator-sessions.test.ts`: An operator's access is rechecked on every session lookup, and their sessions end with it. No surface shows it: Hosted tests have no operator account. The test sends real requests to the hosts' own auth options over an in-memory database.
 - `operator-sessions-are-read-only` in `apps/hosted/server/test/operator-sessions.test.ts`: An operator session only reads an account's sign-in settings, tokens and organization access. No surface shows it: Hosted tests have no operator account. The test sends real requests to the hosts' own auth options over an in-memory database.
 - `self-host-has-no-operator-sessions` in `apps/hosted/server/test/operator-sessions.test.ts`: Self-host has no operator sessions and no global admin routes. No surface shows it: Hosted tests have no operator account. The test sends real requests to the hosts' own auth options over an in-memory database.
@@ -914,8 +917,9 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `sign-in.web-sign-in/switch-account` (works; cloud-web, self-host-web): journey `web-sign-in.switch-cloud (cloud-web)`, `web-sign-in.switch-self-host (self-host-web)`
 - `sign-in.web-sign-in/social-sign-in` (works; cloud-web): journey `web-sign-in.social-cloud (cloud-web)`
 - `sign-in.web-sign-in/email-code-sign-in` (works; cloud-web): journey `web-sign-in.email-code-cloud (cloud-web)`
-- `sign-in.web-sign-in/passkey-sign-in` (works; cloud-web): journey `web-sign-in.passkey-cloud (cloud-web)`
+- `sign-in.web-sign-in/passkey-sign-in` (works; cloud-web, self-host-web): journey `web-sign-in.passkey-cloud (cloud-web)`
 - `sign-in.web-sign-in/password-sign-in` (works; self-host-web): journey `web-sign-in.password-self-host (self-host-web)`
+- `sign-in.web-sign-in/authenticator-code` (works; self-host-web): neither
 - `sign-in.web-sign-in/sso-sign-in` (works; cloud-web, self-host-web): neither
 - `sign-in.web-sign-in/cancelled-sign-in` (refuses; cloud-web): journey `web-sign-in.cancelled-cloud (cloud-web)`
 - `sign-in.web-sign-in/email-used-by-other-method` (refuses; cloud-web): neither
@@ -956,6 +960,9 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 
 ### `profile`
 
+- `profile.authenticator-app/turn-on` (works; self-host-web): neither
+- `profile.authenticator-app/turn-off` (works; self-host-web): neither
+- `profile.authenticator-app/new-backup-codes` (works; self-host-web): neither
 - `profile.delete-account/preview-effects` (works; cloud-web): journey `delete-account.preview-cloud (cloud-web)`
 - `profile.delete-account/delete-after-confirming-email` (works; cloud-web): neither
 - `profile.delete-account/sole-owner-blocks` (refuses; cloud-web): journey `delete-account.sole-owner-cloud (cloud-web)`
@@ -963,7 +970,7 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `profile.email-preferences/unsubscribe` (works; cloud-web): neither
 - `profile.email-preferences/invalid-link` (refuses; cloud-web): journey `email-preferences.invalid-cloud (cloud-web)`
 - `profile.email-preferences/save-fails` (fails; cloud-web): neither
-- `profile.passkeys/add-passkey` (works; cloud-web): journey `passkeys.add-cloud (cloud-web)`
+- `profile.passkeys/add-passkey` (works; cloud-web, self-host-web): journey `passkeys.add-cloud (cloud-web)`
 - `profile.passkeys/enrollment-prompt` (works; cloud-web): journey `passkeys.prompt-cloud (cloud-web)`
 - `profile.passkeys/enrollment-fails` (fails; cloud-web): journey `passkeys.refused-cloud (cloud-web)`
 - `profile.profile/change-name` (works; cloud-web, self-host-web): journey `profile.rename-cloud (cloud-web)`, `profile.rename-self-host (self-host-web)`
@@ -1930,7 +1937,7 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 
 ### `http self-host`
 
-- `http self-host * /api/auth/*`: feature journey `authorize-client.all-apps`, `authorize-client.approvals`, `authorize-client.cancel`, `authorize-client.connection`, `authorize-client.failed-request`, `first-run-setup.create`, `first-run-setup.only-once`, `hosted-authorize-client.approvals-cloud`, `hosted-authorize-client.approvals-self-host`, `hosted-authorize-client.cancel-cloud`, `hosted-authorize-client.cancel-self-host`, `hosted-authorize-client.connect-cloud`, `hosted-authorize-client.connection-cloud`, `hosted-authorize-client.connection-self-host`, `hosted-authorize-client.failed-cloud`, `hosted-authorize-client.failed-self-host`, `join-organization.accept-cloud`, `join-organization.already-cloud`, `join-organization.already-self-host`, `join-organization.incomplete-cloud`, `join-organization.incomplete-self-host`, `join-organization.register-self-host`, `members.invite-self-host`, `members.remove-self-host`, `organization-settings.icon-self-host`, `organization-settings.rename-self-host`, `organization-settings.url-self-host`, `profile.organizations-cloud`, `profile.rename-cloud`, `profile.rename-self-host`, `sessions.sign-out-cloud`, `sessions.sign-out-self-host`, `tokens.expiry-self-host`, `tokens.manage-self-host`, `tokens.old-url-self-host`, `web-sign-in.cancelled-cloud`, `web-sign-in.email-code-cloud`, `web-sign-in.passkey-cloud`, `web-sign-in.password-self-host`, `web-sign-in.sign-out-self-host`, `web-sign-in.social-cloud`, `web-sign-in.switch-cloud`, `web-sign-in.switch-self-host`; test `hosted-sign-in-limits.people-are-limited-apart`, `hosted-viewer.saved-sessions`, `hosted-viewer.stale-tab`
+- `http self-host * /api/auth/*`: feature journey `authorize-client.all-apps`, `authorize-client.approvals`, `authorize-client.cancel`, `authorize-client.connection`, `authorize-client.failed-request`, `first-run-setup.create`, `first-run-setup.only-once`, `hosted-authorize-client.approvals-cloud`, `hosted-authorize-client.approvals-self-host`, `hosted-authorize-client.cancel-cloud`, `hosted-authorize-client.cancel-self-host`, `hosted-authorize-client.connect-cloud`, `hosted-authorize-client.connection-cloud`, `hosted-authorize-client.connection-self-host`, `hosted-authorize-client.failed-cloud`, `hosted-authorize-client.failed-self-host`, `join-organization.accept-cloud`, `join-organization.already-cloud`, `join-organization.already-self-host`, `join-organization.incomplete-cloud`, `join-organization.incomplete-self-host`, `join-organization.register-self-host`, `members.invite-self-host`, `members.remove-self-host`, `organization-settings.icon-self-host`, `organization-settings.rename-self-host`, `organization-settings.url-self-host`, `passkeys.add-cloud`, `passkeys.prompt-cloud`, `passkeys.refused-cloud`, `profile.organizations-cloud`, `profile.rename-cloud`, `profile.rename-self-host`, `sessions.sign-out-cloud`, `sessions.sign-out-self-host`, `tokens.expiry-self-host`, `tokens.manage-self-host`, `tokens.old-url-self-host`, `web-sign-in.cancelled-cloud`, `web-sign-in.email-code-cloud`, `web-sign-in.passkey-cloud`, `web-sign-in.password-self-host`, `web-sign-in.sign-out-self-host`, `web-sign-in.social-cloud`, `web-sign-in.switch-cloud`, `web-sign-in.switch-self-host`; test `hosted-sign-in-limits.people-are-limited-apart`, `hosted-viewer.saved-sessions`, `hosted-viewer.stale-tab`
 - `http self-host * /api/webhooks/:appId/:subscriptionId`: feature journey `hosted-webhook-config.invalid-cloud`, `hosted-webhooks.delivery-cloud`, `webhooks.delivery`, `webhooks.invalid-configuration`, `webhooks.retry`, `webhooks.subscribe`
 - `http self-host * /mcp`: feature journey `authorize-client.all-apps`, `authorize-client.approvals`, `authorize-client.cancel`, `authorize-client.connection`, `authorize-client.failed-request`, `hosted-authorize-client.approvals-cloud`, `hosted-authorize-client.approvals-self-host`, `hosted-authorize-client.cancel-cloud`, `hosted-authorize-client.cancel-self-host`, `hosted-authorize-client.connect-cloud`, `hosted-authorize-client.connection-cloud`, `hosted-authorize-client.connection-self-host`, `hosted-authorize-client.failed-cloud`, `hosted-authorize-client.failed-self-host`
 - `http self-host * /org/:organization/mcp`: feature journey `authorize-client.all-apps`, `authorize-client.approvals`, `authorize-client.cancel`, `authorize-client.connection`, `authorize-client.failed-request`, `hosted-authorize-client.approvals-cloud`, `hosted-authorize-client.approvals-self-host`, `hosted-authorize-client.cancel-cloud`, `hosted-authorize-client.cancel-self-host`, `hosted-authorize-client.connect-cloud`, `hosted-authorize-client.connection-cloud`, `hosted-authorize-client.connection-self-host`, `hosted-authorize-client.failed-cloud`, `hosted-authorize-client.failed-self-host`
@@ -2329,7 +2336,7 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `web self-host /`: feature journey `switch-organization.no-access-cloud`, `switch-organization.no-access-self-host`, `switch-organization.no-org-self-host`, `switch-organization.switch-cloud`
 - `web self-host /account`: feature journey `profile.organizations-cloud`, `profile.rename-cloud`, `profile.rename-self-host`
 - `web self-host /account/profile`: feature journey `profile.organizations-cloud`, `profile.rename-cloud`, `profile.rename-self-host`
-- `web self-host /account/security`: feature journey `sessions.sign-out-cloud`, `sessions.sign-out-self-host`
+- `web self-host /account/security`: feature journey `passkeys.add-cloud`, `passkeys.prompt-cloud`, `passkeys.refused-cloud`, `sessions.sign-out-cloud`, `sessions.sign-out-self-host`
 - `web self-host /account/tokens`: feature journey `tokens.expiry-self-host`, `tokens.manage-self-host`, `tokens.old-url-self-host`
 - `web self-host /app-auth`: feature journey `api-runtime.data-cloud`, `api-runtime.data-local`, `api-runtime.data-self-host`, `native-app-page.open-cloud`, `native-app-page.open-self-host`, `native-app-page.refused-cloud`, `native-app-page.refused-self-host`, `native-app-page.sign-out-cloud`, `native-app-page.sign-out-self-host`, `open-app.ended-cloud`, `open-app.ended-local`, `open-app.ended-self-host`, `open-app.open-cloud`, `open-app.open-local`, `open-app.open-self-host`
 - `web self-host /device`: feature journey `api-runtime.context-cloud`, `api-runtime.context-self-host`, `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`, `cli-sign-in.apps-no-sign-in-host`, `cli-sign-in.denied-cloud`, `cli-sign-in.denied-self-host`, `cli-sign-in.logout-cloud`, `cli-sign-in.logout-self-host`, `cli-sign-in.no-sign-in-cloud`, `cli-sign-in.no-sign-in-self-host`, `cli-sign-in.whoami`, `cli-sign-in.wrong-code-cloud`, `cli-sign-in.wrong-code-self-host`

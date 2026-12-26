@@ -38,6 +38,17 @@ To add teammates with password accounts:
    - If already signed in, they click **Accept invitation** on **Join an organization**.
    - If not signed in, they click **Join with this invitation** on the sign-in page, fill **Your name**, **Email**, and **Password** on **Join Executor**, and click **Accept invitation**.
 
+## Authenticator codes and passkeys
+
+Both are optional, and each person turns them on for their own account in **Account settings → Security**. There is nothing to configure on the server.
+
+- **Authenticator app:** password sign-in also asks for a 6-digit code, or one of ten single-use backup codes. After 10 incorrect codes in a row the account refuses codes for 15 minutes.
+- **Passkeys:** **Use a passkey** on `/login` signs in without a password or code. Browsers allow passkeys only over HTTPS at a domain name, or at `localhost`, so Executor hides them when `BETTER_AUTH_URL` is an IP address or plain HTTP. Passkeys belong to that hostname: if it changes, people must add new ones.
+
+SSO sign-in does not ask for an Executor code. Turn on two-factor authentication in your identity provider instead.
+
+Someone who loses both their phone and their backup codes can still sign in with a passkey or connected SSO, then select **Turn off** with their password. Administrators cannot turn it off for them, so ask people to save their backup codes or add a passkey.
+
 ## OIDC SSO and allowed domains
 
 Configure OIDC SSO with four environment variables on the self-host container:
@@ -68,7 +79,7 @@ You'll know it worked when container logs show no `SSO is unavailable:` discover
 ## Session secret and origin
 
 - `BETTER_AUTH_URL` must match the exact scheme, host, and port users open; a mismatch can break browser sign-in or redirect to the wrong origin.
-- `BETTER_AUTH_SECRET` overrides the auto-generated `/app/data/auth-secret.key` session secret (must be at least 32 characters). Rotating `BETTER_AUTH_SECRET` invalidates current session cookies.
+- `BETTER_AUTH_SECRET` overrides the auto-generated `/app/data/auth-secret.key` session secret (must be at least 32 characters). Rotating `BETTER_AUTH_SECRET` invalidates current session cookies. It also encrypts authenticator app secrets and backup codes: after a rotation, codes stop working for everyone who turned on an authenticator app. Ask them to turn it off first, or restore the old secret.
 
 ## Example
 
@@ -91,7 +102,7 @@ Check startup health, inspect container logs for any discovery errors, and confi
 curl -sf http://127.0.0.1:4400/health
 docker logs executor-v2 2>&1 | grep -i sso || true
 curl -sf http://127.0.0.1:4400/api/auth/self-host/config
-# {"setup":true,"sso":true} (reports that SSO variables are set)
+# {"setup":true,"sso":true,"passkeys":true} (reports that SSO variables are set)
 ```
 
 After completing first-run setup, open `/login`, click **Continue with SSO**, and complete a sign-in with a test account to verify discovery and the IdP callback end to end.

@@ -6,7 +6,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | --------------- | --------- | -------------- | ------- | ------- |
 | `local-web`     | 142       | 111            | 25      | 6       |
 | `cloud-web`     | 232       | 134            | 93      | 5       |
-| `self-host-web` | 204       | 119            | 80      | 5       |
+| `self-host-web` | 210       | 119            | 80      | 11      |
 | `local-api`     | 36        | 19             | 7       | 10      |
 | `cloud-api`     | 47        | 22             | 8       | 17      |
 | `self-host-api` | 30        | 20             | 6       | 4       |
@@ -555,6 +555,10 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `organizations.switch-organization/no-access` (refuses): journey `switch-organization.no-access-self-host`
 - `organizations.switch-organization/no-organization-on-instance` (refuses): journey `switch-organization.no-org-self-host`
 - `organizations.switch-organization/switch` (works): blocked: map and product disagree: self-host never offers creating an organization (OrganizationEntry and the shell pass allowCreate false) and first-run setup makes the only one, so no person can belong to two organizations through the product
+- `profile.authenticator-app/new-backup-codes` (works): none
+- `profile.authenticator-app/turn-off` (works): none
+- `profile.authenticator-app/turn-on` (works): none
+- `profile.passkeys/add-passkey` (works): none
 - `profile.profile/change-name` (works): journey `profile.rename-self-host`
 - `profile.profile/organizations-listed` (works): blocked: product defect: nobody can tell when a new organisation is ready: the proof opens the organization's Apps page, which shows the default app only once its background install lands, and right after setup can settle on No apps available and never update
 - `profile.profile/organizations-unavailable` (fails): blocked: needs a way for a journey to make loading your organizations fail; the lab has no fault seam for the hosted products, and the product shows this only when that request fails
@@ -578,6 +582,8 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `sign-in.cli-sign-in/wrong-code` (refuses): journey `cli-sign-in.wrong-code-self-host`
 - `sign-in.first-run-setup/create-administrator` (works): journey `first-run-setup.create`
 - `sign-in.first-run-setup/setup-only-once` (refuses): journey `first-run-setup.only-once`
+- `sign-in.web-sign-in/authenticator-code` (works): none
+- `sign-in.web-sign-in/passkey-sign-in` (works): none
 - `sign-in.web-sign-in/password-sign-in` (works): journey `web-sign-in.password-self-host`
 - `sign-in.web-sign-in/sign-out` (works): journey `web-sign-in.sign-out-self-host`
 - `sign-in.web-sign-in/sso-sign-in` (works): blocked: needs a stand-in SSO identity provider for self-host

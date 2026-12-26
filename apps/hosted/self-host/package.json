@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@better-auth/core": "1.7.20",
+    "@better-auth/passkey": "1.7.20",
     "@effect/platform-bun": "4.2.1",
     "@effect/platform-node": "4.2.1",
     "@effect/sql-pglite": "4.1.4",

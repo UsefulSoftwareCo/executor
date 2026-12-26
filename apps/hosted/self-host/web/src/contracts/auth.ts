@@ -2,14 +2,19 @@ import { signInCallback } from "@executor-js/hosted-web/contracts/navigation";
 import { settles } from "@executor-js/ui/hooks/settle";
 import { BrowserAtoms } from "@executor-js/hosted-web/contracts/telemetry";
 import { AuthFailed, authRequest, sessionAtom } from "@executor-js/hosted-web/contracts/auth";
+import { passkeyClient } from "@better-auth/passkey/client";
 import { createAuthClient } from "better-auth/client";
+import { twoFactorClient } from "better-auth/client/plugins";
 import { browserOnly, dashboardAuthClientOptions } from "@executor-js/ui/contracts/http";
 import { Effect, Option, Schema } from "effect";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { SignInSettings } from "./document.ts";
 import { invalidate } from "@executor-js/ui/contracts/mutations";
 
-const authClient = createAuthClient({ ...dashboardAuthClientOptions });
+const authClient = createAuthClient({
+  ...dashboardAuthClientOptions,
+  plugins: [twoFactorClient(), passkeyClient()],
+});
 
 const liveConfiguration = browserOnly(
   settles(
@@ -63,30 +68,57 @@ export type SelfHostSignIn =
       readonly password: string;
       readonly invitation: string;
     }
+  | { readonly kind: "code"; readonly code: string }
+  | { readonly kind: "backup-code"; readonly code: string }
+  | { readonly kind: "passkey" }
   | { readonly kind: "sso"; readonly redirect: string };
+
+const needsCode = Schema.is(Schema.Struct({ twoFactorRedirect: Schema.Literal(true) }));
+const needsSignIn = Schema.is(Schema.Struct({ signIn: Schema.Literal(true) }));
+const passwordSignIn = (input: { readonly email: string; readonly password: string }) =>
+  authRequest<unknown>((options) =>
+    authClient.signIn.email({ email: input.email, password: input.password }, options),
+  );
 
 export const selfHostSignInAtom = BrowserAtoms.fn((input: SelfHostSignIn, get) => {
   const action =
     input.kind === "login"
-      ? authRequest((options) => authClient.signIn.email(input, options))
-      : input.kind === "sso"
-        ? authRequest((options) =>
-            authClient.signIn.social(
-              {
-                provider: "sso",
-                callbackURL: signInCallback(input.redirect),
-                errorCallbackURL: `/login?redirect=${encodeURIComponent(input.redirect)}`,
-              },
-              options,
-            ),
+      ? passwordSignIn(input)
+      : input.kind === "code"
+        ? authRequest<unknown>((options) =>
+            authClient.twoFactor.verifyTotp({ code: input.code }, options),
           )
-        : authRequest((options) =>
-            authClient.$fetch(input.kind === "setup" ? "/self-host/setup" : "/self-host/register", {
-              ...options,
-              method: "POST",
-              body: input,
-            }),
-          );
+        : input.kind === "backup-code"
+          ? authRequest<unknown>((options) =>
+              authClient.twoFactor.verifyBackupCode({ code: input.code }, options),
+            )
+          : input.kind === "passkey"
+            ? authRequest<unknown>((options) => authClient.signIn.passkey({}, options))
+            : input.kind === "sso"
+              ? authRequest<unknown>((options) =>
+                  authClient.signIn.social(
+                    {
+                      provider: "sso",
+                      callbackURL: signInCallback(input.redirect),
+                      errorCallbackURL: `/login?redirect=${encodeURIComponent(input.redirect)}`,
+                    },
+                    options,
+                  ),
+                )
+              : authRequest<unknown>((options) =>
+                  authClient.$fetch(
+                    input.kind === "setup" ? "/self-host/setup" : "/self-host/register",
+                    {
+                      ...options,
+                      method: "POST",
+                      body: input,
+                    },
+                  ),
+                ).pipe(
+                  Effect.flatMap((joined) =>
+                    needsSignIn(joined) ? passwordSignIn(input) : Effect.succeed(joined),
+                  ),
+                );
   return action.pipe(
     Effect.withSpan(`ui.auth.${input.kind}`),
     Effect.tap(() =>
@@ -95,7 +127,7 @@ export const selfHostSignInAtom = BrowserAtoms.fn((input: SelfHostSignIn, get) =
         get.refresh(configurationAtom);
       }),
     ),
-    Effect.asVoid,
+    Effect.map((answer) => (needsCode(answer) ? ("code" as const) : ("done" as const))),
   );
 });
 

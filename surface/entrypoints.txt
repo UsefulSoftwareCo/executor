@@ -606,7 +606,7 @@ http local PUT /dashboard/api/apps/:app/accounts/user/:requirement/:account  acc
 http local PUT /dashboard/api/apps/:app/webhook-sources/:account/config  automation.webhooks
 http local PUT /dashboard/api/mcp/connections/:connection  connections.manage-connections
 http local PUT /v1/apps/:app/webhook-sources/:account  automation.webhooks
-http self-host * /api/auth/*  connections.authorize-client, organizations.join-organization, organizations.members, organizations.organization-settings, profile.profile, profile.sessions, profile.tokens, sign-in.first-run-setup, sign-in.web-sign-in
+http self-host * /api/auth/*  connections.authorize-client, organizations.join-organization, organizations.members, organizations.organization-settings, profile.authenticator-app, profile.passkeys, profile.profile, profile.sessions, profile.tokens, sign-in.first-run-setup, sign-in.web-sign-in
 http self-host * /api/webhooks/:appId/:subscriptionId  automation.webhooks
 http self-host * /mcp  connections.authorize-client
 http self-host * /org/:organization/mcp  connections.authorize-client
@@ -984,7 +984,7 @@ web marketing /terms  not a feature, content: Marketing pages that present Execu
 web self-host /  organizations.switch-organization
 web self-host /account  profile.profile
 web self-host /account/profile  profile.profile
-web self-host /account/security  profile.sessions
+web self-host /account/security  profile.authenticator-app, profile.passkeys, profile.sessions
 web self-host /account/tokens  profile.tokens
 web self-host /app-auth  apps.app-ui
 web self-host /device  sign-in.cli-sign-in
