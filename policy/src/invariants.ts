@@ -218,6 +218,28 @@ export const invariants = {
       "The tool list shows availability but cannot establish which credentials the app sends. The test compiles an OpenAPI document and records the headers on each anonymous call.",
     imports: ["../src/implementation/openapi-compile.ts", "../src/implementation/openapi.ts"],
   },
+  "openapi-call-follows-redirects-without-credential": {
+    file: "packages/apps/test/openapi-redirects.test.ts",
+    rule: "An OpenAPI call follows a 301, 302, 303, 307 or 308 and answers with what the redirect leads to. On the operation's origin the request keeps the account's credential; another origin receives the Location's exact address with no credential header.",
+    whyNoSurface:
+      "Only the service and the redirect's target see which headers arrived, and a public download looks the same with or without them. The test compiles an OpenAPI document and records every request the tool sends.",
+    imports: [
+      "../src/contracts/openapi.ts",
+      "../src/implementation/openapi-compile.ts",
+      "../src/implementation/openapi.ts",
+    ],
+  },
+  "openapi-call-refuses-unsafe-redirects": {
+    file: "packages/apps/test/openapi-redirects.test.ts",
+    rule: "An OpenAPI call fails without sending further requests at a redirect whose address holds an account secret, a user or password, or a scheme other than http and https, at one that would resend the request body to another origin, and past the redirect limit.",
+    whyNoSurface:
+      "The caller sees only a failure; whether the other origin received a request, a secret or the body is visible only to that origin. The test records every request the tool sends.",
+    imports: [
+      "../src/contracts/openapi.ts",
+      "../src/implementation/openapi-compile.ts",
+      "../src/implementation/openapi.ts",
+    ],
+  },
   "openapi-query-sent-as-serialized": {
     file: "packages/apps/test/openapi-query.test.ts",
     rule: "OpenAPI tool requests preserve the declared query style, including bare commas between items, repeated keys, %20 for spaces and reserved characters allowed in a URI query.",
