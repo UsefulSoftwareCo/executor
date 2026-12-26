@@ -57,9 +57,10 @@
       - navigation "Skill files":
         - group "app-authoring":
           - button "app-authoring Read-only" [expanded]
-          - text: 3,739 lines · ~46.1K tokens
+          - text: 3,727 lines · ~46K tokens
           - button "Instructions"
           - button "accounts.md"
+          - button "browser.md"
           - button "deploy.md"
           - button "events.md"
           - button "integrations.md"
@@ -84,7 +85,7 @@
           - text: 77 lines · ~1K tokens
           - button "Instructions"
           - button "feedback.md"
-    - text: executor Instructions 48 lines · ~647 tokens
+    - text: executor Instructions 48 lines · ~643 tokens
     - paragraph: This skill is read-only. Ask your agent to update it.
     - heading "Executor" [level=1]
     - heading "What Executor is" [level=2]
@@ -146,19 +147,17 @@
       - code: apps.install
       - text: a match or
       - code: apps.importCustom
-      - text: "a remote MCP URL. If the user can't sign in to any of these today, don't ask: build one from the website ("
-      - code: app-authoring
-      - text: ","
-      - code: integrations.md
-      - text: ). Use the
+      - text: a remote MCP URL. With a shell, use the
       - code: executor apps
-      - text: CLI, or
+      - text: CLI, else
       - code: execute
-      - text: without a shell; read
+      - text: ; read the
       - code: app-authoring
-      - text: first, and
+      - text: skill first, and
       - code: app-publishing
-      - text: before you polish or publish an app for Explore.
+      - text: before you polish or publish an app for Explore. If a service has no API the user can sign in to today, build from its website (its
+      - code: browser.md
+      - text: ).
     - heading "Send feedback" [level=2]
     - paragraph:
       - text: Send feedback with the Executor app's

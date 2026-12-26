@@ -106,6 +106,13 @@ belongs. Ownership does not grant access to another resource.
 An operation exposed by a live app evaluation. Availability can depend on the
 configured app's accounts and the service's current capabilities.
 
+**Browser profile**:
+The saved browser session of an account that uses a website: its cookies and site data.
+_Avoid_: Browser account, browser session for the saved profile.
+
+**Watcher**:
+A page Executor keeps open for a browser profile, calling the app when it changes.
+
 **Connection**:
 The access an agent gets to Executor: which apps, tools and events it can reach,
 and who answers its approvals. The Connections page lists them and the agents

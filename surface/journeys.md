@@ -7,9 +7,9 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | `local-web`     | 145       | 112            | 27      | 6       |
 | `cloud-web`     | 234       | 134            | 94      | 6       |
 | `self-host-web` | 206       | 119            | 81      | 6       |
-| `local-api`     | 37        | 19             | 8       | 10      |
-| `cloud-api`     | 48        | 22             | 9       | 17      |
-| `self-host-api` | 31        | 20             | 7       | 4       |
+| `local-api`     | 38        | 19             | 9       | 10      |
+| `cloud-api`     | 49        | 22             | 10      | 17      |
+| `self-host-api` | 32        | 20             | 8       | 4       |
 | `desktop`       | 39        | 0              | 5       | 34      |
 | `cli`           | 85        | 62             | 13      | 10      |
 | `mcp`           | 32        | 26             | 2       | 4       |
@@ -646,6 +646,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `skills.read-skills/api-read` (works): journey `api-runtime.skills-local`
 - `tools.browse-tools/api-list` (works): journey `api-runtime.tools-local`
 - `tools.find-and-call/api-call` (works): blocked: map and product disagree: the proof says the call is recorded like a call made over MCP, but Local keeps no record of tool calls a client can read (tool-call activity exists on Cloud and self-host only, and Local's dashboard has no activity page), so the API call's result can be shown but not the record the map names
+- `tools.find-and-call/browser-watcher` (works): blocked: The lab has no signed Executor Browse executable, so a deployed app cannot open a browser profile.
 - `tools.find-and-call/call-failed-read` (fails): none
 - `tools.find-and-call/call-result-undefined` (works): none
 - `tools.find-and-call/managed-browser-session` (works): blocked: The lab has no signed Executor Browse executable, so a deployed app cannot open a browser profile.
@@ -698,6 +699,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `skills.read-skills/api-read` (works): journey `api-runtime.skills-cloud`
 - `tools.browse-tools/api-list` (works): journey `api-runtime.tools-cloud`
 - `tools.find-and-call/api-call` (works): journey `api-runtime.call-cloud`
+- `tools.find-and-call/browser-watcher` (works): blocked: The cloud lab lacks a Containers binding for the organization Durable Object and a private R2 browser snapshot bucket.
 - `tools.find-and-call/managed-browser-session` (works): blocked: The cloud lab lacks a Containers binding for the organization Durable Object and a private R2 browser snapshot bucket.
 - `tools.find-and-call/outbound-websocket` (works): none
 
@@ -733,6 +735,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `skills.read-skills/api-read` (works): journey `api-runtime.skills-self-host`
 - `tools.browse-tools/api-list` (works): journey `api-runtime.tools-self-host`
 - `tools.find-and-call/api-call` (works): journey `api-runtime.call-self-host`
+- `tools.find-and-call/browser-watcher` (works): blocked: The self-host lab lacks the browser Compose overlay and persistent snapshot volume for testing isolation across organizations.
 - `tools.find-and-call/managed-browser-session` (works): blocked: The self-host lab lacks the browser Compose overlay and persistent snapshot volume for testing isolation across organizations.
 
 ## `desktop`: Desktop app

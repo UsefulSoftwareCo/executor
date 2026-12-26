@@ -36,9 +36,9 @@ user and resume it; never repeat the call or run the program again.
 Try the catalog before building. In the Local dashboard, open Apps → Add app and choose Browse app
 catalog or From an MCP server. On Cloud and Self-host only, use
 `organization.catalog({ query: { search: "gmail", limit: "20" } })`, then `apps.install` a match or
-`apps.importCustom` a remote MCP URL. If the user can't sign in to any of these today, don't ask: build
-one from the website (`app-authoring`, `integrations.md`). Use the `executor apps` CLI, or `execute` without
-a shell; read `app-authoring` first, and `app-publishing` before you polish or publish an app for Explore.
+`apps.importCustom` a remote MCP URL. With a shell, use the `executor apps` CLI, else `execute`; read
+the `app-authoring` skill first, and `app-publishing` before you polish or publish an app for Explore.
+If a service has no API the user can sign in to today, build from its website (its `browser.md`).
 
 ## Send feedback
 

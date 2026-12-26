@@ -246,7 +246,7 @@ export type BrowserRequest = {
   readonly url: string;
   /** Defaults to GET, or POST with `form`, `json` or `body`. */
   readonly method?: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE";
-  /** Any header except Cookie and connection headers. The profile's cookies go only to its own site. */
+  /** Any header except Cookie, Host, Accept-Encoding and connection headers. The profile's cookies go only to its own site. */
   readonly headers?: Readonly<Record<string, string>>;
 } & (
   | {

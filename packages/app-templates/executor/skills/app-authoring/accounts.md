@@ -4,14 +4,6 @@ Declare the provider's credential shape in source. The host derives its provider
 ID, stores account credentials and supplies the accounts each call runs with.
 Never put real tokens into source files or return them from tools.
 
-### Naming apps and accounts
-
-Name the app after the service or task. If you can name the provider, use
-the service's usual name. Leave authentication methods and account scope out
-of the name. Let people label their accounts so they can tell them apart.
-
-### Account scope
-
 Each requirement is one of two scopes:
 
 - `user`: each caller's own account. Every member links their own, and
@@ -662,7 +654,7 @@ and `appAccounts.app.*` for the app's, each taking
 - `link` links an account to the requirement, `unlink` removes the link and
   keeps the account.
 - `connect` connects a new account, as above.
-- `appBrowserProfile` creates and links an empty [browser profile](integrations.md#browser-sessions).
+- `appBrowserProfile` creates and links an empty [browser profile](browser.md).
   It exists only for the app's own requirements and refuses accounts that need credentials.
 
 For a plain requirement, linking another account replaces the one before; the

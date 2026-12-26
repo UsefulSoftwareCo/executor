@@ -415,9 +415,9 @@ the browser. Recreate it:
 docker compose -f compose.yaml -f browser/compose.yaml up -d --force-recreate browser
 ```
 
-The browser listens only on loopback in the server's network namespace. Keep
-private app fetch disabled. Apply host egress controls to protect private
-networks. The browser service supports 32 active organizations with up to eight active
+The browser listens only on loopback in the server's network namespace. Leave
+`EXECUTOR_APPS_ALLOW_PRIVATE_FETCH` unset. Apply host egress controls to protect
+private networks. The browser service supports 32 active organizations with up to eight active
 profiles each. Idle organization runtimes are released after 15 minutes.
 Organizations share a container and filesystem. Use separate installations
 if each organization needs its own container.

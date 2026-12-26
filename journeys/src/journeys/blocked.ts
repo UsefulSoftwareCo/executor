@@ -43,7 +43,17 @@ export const blocked: ReadonlyArray<Blocked> = [
     seam: "The lab has no signed Executor Browse executable, so a deployed app cannot open a browser profile.",
   },
   {
+    behavior: "tools.find-and-call/browser-watcher",
+    surface: "local-api",
+    seam: "The lab has no signed Executor Browse executable, so a deployed app cannot open a browser profile.",
+  },
+  {
     behavior: "tools.find-and-call/managed-browser-session",
+    surface: "cloud-api",
+    seam: "The cloud lab lacks a Containers binding for the organization Durable Object and a private R2 browser snapshot bucket.",
+  },
+  {
+    behavior: "tools.find-and-call/browser-watcher",
     surface: "cloud-api",
     seam: "The cloud lab lacks a Containers binding for the organization Durable Object and a private R2 browser snapshot bucket.",
   },
@@ -59,6 +69,11 @@ export const blocked: ReadonlyArray<Blocked> = [
   },
   {
     behavior: "tools.find-and-call/managed-browser-session",
+    surface: "self-host-api",
+    seam: "The self-host lab lacks the browser Compose overlay and persistent snapshot volume for testing isolation across organizations.",
+  },
+  {
+    behavior: "tools.find-and-call/browser-watcher",
     surface: "self-host-api",
     seam: "The self-host lab lacks the browser Compose overlay and persistent snapshot volume for testing isolation across organizations.",
   },

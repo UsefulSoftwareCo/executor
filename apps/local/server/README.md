@@ -484,7 +484,7 @@ the known Effect beta limitation around optional undefined/null values.
 
 ## Managed browser
 
-Local Executor starts [Executor Browse](../../../packages/browser/README.md#local-setup)
+Local Executor starts [Executor Browse](../../../packages/browser/README.md#local)
 on first use. If you installed it outside the default locations, set
 `EXECUTOR_BROWSE_BIN` to the executable's absolute path. Set
 `EXECUTOR_BROWSER_URL` and `EXECUTOR_BROWSER_SECRET` together only if you

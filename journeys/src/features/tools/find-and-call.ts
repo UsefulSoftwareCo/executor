@@ -36,9 +36,17 @@ export const feature: Feature = {
       id: "managed-browser-session",
       outcome: "works",
       observed:
-        "An app can combine approved browser exploration, the site's own requests sent without opening a page, and selected WebMCP tools with existing tools across multiple sites. Each site uses its own linked profiles. Tool calls briefly reuse a live start page. Exploration calls always start in a fresh tab. A site can declare background Watchers to deliver activity to the app as it happens.",
+        "A tool uses a website through a linked browser profile, on a page or by sending the site's own requests without opening one.",
       proof:
-        "Local starts Browse on demand without a separately configured service. On self-host, organizations with matching app and profile IDs retain separate sessions. An approved tool opens an allowed page in the selected profile, restores its own session after restart and cannot read a different profile or another app’s tab. Back-to-back calls share page state with fresh handles; stale handles are rejected and an exploration call or a tab left idle for 15 minutes gives a fresh page. Two profiles retain separate cookies and local storage when reopened while a sibling tab is live and after restart. Native IndexedDB keys and blobs survive a clean close and reopen. A profile whose traffic Chromium does not send through its own proxy is refused. With the managed Browse build, closing one profile checkpoints its session while another site remains open. Changing display names preserves site permissions. A successful action retains its result when session persistence is unconfirmed. One approved batch can collect a snapshot, network metadata and WebMCP descriptions without repeating steps. Exploration links each request to the step before it and replaces credentials with names. Declining an exploration call leaves the page untouched. Fill requires a direct editable control and refuses password, verification code and payment fields even when reached through a label. Watchers return bounded activity signals for notifications, DOM changes, same-origin responses and incoming WebSocket messages. A linked profile wakes its app through a signed callback without a schedule. Retries preserve signal IDs and reject replayed claims. A viewer or tool takes priority. Observation resumes automatically and signals a gap. Profiles without the watcher permission refuse observation.",
+        "The tool returns that profile's data after a restart, and cannot reach another profile or another app's session.",
+      surfaces: ["local-api", "cloud-api", "self-host-api"],
+    },
+    {
+      id: "browser-watcher",
+      outcome: "works",
+      observed: "An app is called when something changes on a website it watches.",
+      proof:
+        "A change on the page reaches the app once without a schedule, and a missed change is reported as a gap.",
       surfaces: ["local-api", "cloud-api", "self-host-api"],
     },
     {
