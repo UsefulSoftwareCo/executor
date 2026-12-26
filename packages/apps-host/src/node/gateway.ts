@@ -844,6 +844,7 @@ export const appsHostBackend = <E extends Error>(
     });
   const toolsFor = (
     deployment: ActiveDeployment,
+    names?: ReadonlyArray<string>,
   ): Effect.Effect<
     {
       readonly tools: ReadonlyArray<McpTool>;
@@ -857,7 +858,10 @@ export const appsHostBackend = <E extends Error>(
   > =>
     deployment.per_member
       ? Effect.flatMap(options.caller, (caller) => plane.memberList(deployment, caller))
-      : Effect.map(plane.tools(deployment), (tools) => ({ tools, ...sharedListing(deployment) }));
+      : Effect.map(plane.tools(deployment, names), (tools) => ({
+          tools,
+          ...sharedListing(deployment),
+        }));
   const sharedListing = (deployment: ActiveDeployment) => ({
     listing: deployment.id as unknown as ToolSearchListing,
     digest: undefined,
@@ -1547,7 +1551,7 @@ export const appsHostBackend = <E extends Error>(
       }).pipe(withOwnLookups(ownLooked)),
     hostPicksAccounts: () => Effect.succeed(true),
     listAccounts: () => Effect.succeed({}),
-    listTools: (input) =>
+    listTools: (input, listOptions) =>
       Effect.gen(function* () {
         const found = yield* active(input.app);
         if (found === undefined) return yield* new StorageError();
@@ -1557,7 +1561,8 @@ export const appsHostBackend = <E extends Error>(
         if (deployment.deploying) return yield* notServingFailure(deployment, deployingState);
         if (deployment.needs_setup !== null)
           return yield* notServingFailure(deployment, deployment.needs_setup);
-        const { tools } = yield* toolsFor(deployment).pipe(
+        const names = stored && !deployment.per_member ? listOptions?.names : undefined;
+        const { tools } = yield* toolsFor(deployment, names).pipe(
           Effect.catch((error) =>
             error instanceof MemberListTooLarge ||
             (deployment.per_member && error instanceof ListingFailed)
@@ -1570,6 +1575,7 @@ export const appsHostBackend = <E extends Error>(
           accounts: noAccounts,
           items: tools.map((tool) => toolOf(deployment, tool)),
           routers: [],
+          ...(names === undefined ? {} : { namedOnly: true as const }),
         };
       }),
     searchableTools: (input) =>

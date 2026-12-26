@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/listings.ts
++++ b/packages/sdk/src/implementation/listings.ts
+@@ -526,7 +526,7 @@ export const makeListings = (options: {
+           ),
+           Effect.catch((error) =>
+             error._tag === "AppEvaluationFailed" || error._tag === "AppProviderFailed"
+-              ? renewal(id, state, started, error)
++              ? renewal(id, state, started, passing(error, true) ? undefined : error)
+               : Effect.void,
+           ),
+         );

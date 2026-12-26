@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/listings.ts
++++ b/packages/sdk/src/implementation/listings.ts
+@@ -449,7 +449,7 @@ export const makeListings = (options: {
+         if (age >= 0 && age < policy.freshMillis) {
+           yield* authorize;
+           yield* Effect.annotateCurrentSpan("executor.declarations.cache", "failed");
+-          if (checkedAt >= kept.value.retryAt) yield* refresh;
++          yield* refresh;
+           return yield* Effect.fail(kept.value.error);
+         }
+       }

@@ -22,8 +22,8 @@ export const workerModules = (modules: (typeof WorkerBundle.Type)["modules"]) =>
     ]),
   );
 
-const moduleSpecifier = /\b(?:from|import)\s*\(?\s*(["'])([^"'\n]+)\1/g;
-const computedImport = /\bimport\s*\((?!\s*(["'])[^"'\n]+\1\s*\))/;
+const moduleSpecifier = /\b(?:from|import)\s*(?:\(\s*)?(?=(["'])([^"'\n]+)\1)/g;
+const computedImport = /\bcreateRequire\b|\bimport\s*\((?!\s*(["'])[^"'\n]+\1\s*\))/;
 
 const resolveSpecifier = (importer: string, specifier: string) => {
   if (!specifier.startsWith("./") && !specifier.startsWith("../"))

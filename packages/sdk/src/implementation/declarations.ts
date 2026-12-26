@@ -111,6 +111,7 @@ export const makeDeclarationCache = (
           remove(oldest);
         }
       }),
+    forget: remove,
     retains: (json) => json.length * 2 <= limits.entryBytes,
     recalls: new Map(),
     sharedLoads: new Map(),

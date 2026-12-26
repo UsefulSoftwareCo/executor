@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If new credentials did not make it another list, someone who signs in again would still be told that the service refused the old sign-in."
+}

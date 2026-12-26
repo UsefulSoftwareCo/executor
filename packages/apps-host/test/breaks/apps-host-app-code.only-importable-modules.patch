@@ -1,0 +1,25 @@
+diff --git a/packages/apps-host/src/worker/app-code.ts b/packages/apps-host/src/worker/app-code.ts
+index b57ac6d769..a8c054f51e 100644
+--- a/packages/apps-host/src/worker/app-code.ts
++++ b/packages/apps-host/src/worker/app-code.ts
+@@ -4,7 +4,6 @@ import type {
+   WorkerLoaderWorkerCode,
+ } from "@cloudflare/workers-types";
+ import type { AppEnv } from "../../../apps-next/src/contract.ts";
+-import { reachableModules } from "@executor-js/app-data/worker-bundle";
+ import type { StoredBuild } from "../contracts/host-api.ts";
+ 
+ export const appCode = (options: {
+@@ -18,10 +17,10 @@ export const appCode = (options: {
+   compatibilityDate: "2026-07-30",
+   compatibilityFlags: ["nodejs_compat", "enable_request_signal"],
+   mainModule: options.stored.mainModule,
+-  modules: reachableModules(options.stored.mainModule, {
++  modules: {
+     ...Object.fromEntries(Object.entries(options.shared).map(([name, js]) => [name, { js }])),
+     ...options.stored.modules,
+-  } as Record<string, WorkerLoaderModule | string>),
++  } as Record<string, WorkerLoaderModule | string>,
+   env: options.env,
+   globalOutbound: options.globalOutbound,
+   ...(options.tail === undefined ? {} : { tails: [options.tail] }),

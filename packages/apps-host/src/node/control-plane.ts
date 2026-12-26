@@ -465,6 +465,7 @@ export interface ControlPlane {
   ) => Effect.Effect<ReadonlyArray<ActiveId>, StorageError>;
   readonly tools: (
     deployment: ActiveDeployment,
+    names?: ReadonlyArray<string>,
   ) => Effect.Effect<ReadonlyArray<McpTool>, StorageError>;
   readonly tool: (
     deployment: ActiveDeployment,
@@ -2198,7 +2199,7 @@ export const makeControlPlane = (options: {
       activeIdsFor: (apps) =>
         apps.length === 0 ? Effect.succeed([]) : storage(readActiveIds([...apps])),
       activeIdsOwnedBy: (owner) => storage(readActiveIdsOwnedBy(owner)),
-      tools: (deployment) => storage(readListedTools(deployment.id)),
+      tools: (deployment, names) => storage(readListedTools(deployment.id, names)),
       tool: (deployment, name) => storage(readListedTool(deployment.id, name)),
       skills: (deployment) => storage(readSkills(deployment.id)),
       pageTools: (apps) =>

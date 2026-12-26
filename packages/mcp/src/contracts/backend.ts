@@ -41,6 +41,14 @@ export interface AppOnly {
   readonly appOnly?: true | undefined;
 }
 
+export interface NamedToolsOptions {
+  readonly names?: ReadonlyArray<string> | undefined;
+}
+
+export interface NamedOnly {
+  readonly namedOnly?: true | undefined;
+}
+
 export interface SkillsUnavailable {
   readonly unavailable?: { readonly reason: string } | undefined;
 }
@@ -165,8 +173,8 @@ export interface McpBackend<E extends Error> {
   ) => Effect.Effect<McpAppAccounts, E>;
   readonly listTools: (
     input: Parameters<Executor["tools"]["list"]>[0],
-    options?: ToolListOptions,
-  ) => Effect.Effect<ToolPage, E>;
+    options?: ToolListOptions & NamedToolsOptions,
+  ) => Effect.Effect<ToolPage & NamedOnly, E>;
   readonly searchableTools: (
     input: Parameters<Executor["tools"]["searchable"]>[0],
     options?: ToolListOptions,

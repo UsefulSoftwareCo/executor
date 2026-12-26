@@ -517,10 +517,18 @@ export const readActive = (apps: ReadonlyArray<string> | "all") =>
 const decodeTools = Schema.decodeUnknownEffect(Schema.Array(McpTool));
 const decodeTool = Schema.decodeUnknownEffect(Schema.NullOr(McpTool));
 
-export const readListedTools = (deployment: string) =>
+// external: Postgres jsonb holds neither U+0000 nor half a surrogate pair, so no stored tool has such a name.
+const storable = (name: string) => !name.includes("\0") && !/\p{Surrogate}/u.test(name);
+
+export const readListedTools = (deployment: string, names?: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const rows = yield* sql`select d.tools from apps_host_deployments d
+    const tools =
+      names === undefined
+        ? sql`d.tools`
+        : sql`jsonb_path_query_array(d.tools, '$[*] ? (@.name == $names[*])',
+            jsonb_build_object('names', ${JSON.stringify(names.filter(storable))}::jsonb))`;
+    const rows = yield* sql`select ${tools} as tools from apps_host_deployments d
       where d.id = ${deployment}`;
     const row = rows[0];
     return row === undefined ? [] : yield* decodeTools(parsed(row.tools));

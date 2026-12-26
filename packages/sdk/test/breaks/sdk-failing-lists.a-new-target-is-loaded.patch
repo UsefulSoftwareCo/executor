@@ -1,0 +1,10 @@
+--- a/packages/sdk/src/implementation/declarations.ts
++++ b/packages/sdk/src/implementation/declarations.ts
+@@ -176,7 +176,6 @@ export const makeDeclarations = (options: {
+           account.id,
+           account.provider,
+           account.method,
+-          account.credentialGeneration,
+         ]),
+       ]);
+       return yield* digest(

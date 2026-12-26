@@ -1,0 +1,10 @@
+--- a/packages/sdk/src/implementation/listings.ts
++++ b/packages/sdk/src/implementation/listings.ts
+@@ -240,7 +240,6 @@ export const makeListings = (options: {
+                 value: outcome.listed,
+                 bytes: outcome.bytes,
+               });
+-            if ((yield* quickFailures) > 0) cache.forget(id);
+             return;
+           }
+           if (!(outcome instanceof Failed)) return;

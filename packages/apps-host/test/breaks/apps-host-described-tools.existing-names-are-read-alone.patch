@@ -1,0 +1,11 @@
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -1516,7 +1516,7 @@
+         if (deployment.deploying) return yield* notServingFailure(deployment, deployingState);
+         if (deployment.needs_setup !== null)
+           return yield* notServingFailure(deployment, deployment.needs_setup);
+-        const names = stored && !deployment.per_member ? listOptions?.names : undefined;
++        const names: ReadonlyArray<string> | undefined = undefined;
+         const { tools } = yield* toolsFor(deployment, names).pipe(
+           Effect.catch((error) =>
+             error instanceof MemberListTooLarge ||
