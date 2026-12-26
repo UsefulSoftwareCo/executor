@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/recipes/runtime.ts b/ci/src/implementation/recipes/runtime.ts
+--- a/ci/src/implementation/recipes/runtime.ts
++++ b/ci/src/implementation/recipes/runtime.ts
+@@ -343,7 +343,7 @@
+     );
+   });
+ 
+-const frameworkFiles = ["framework-reference.json", "runtime.json"];
++const frameworkFiles = ["framework-reference.json"];
+ 
+ export const stageFramework = (framework: string, stage: string) =>
+   Effect.gen(function* () {

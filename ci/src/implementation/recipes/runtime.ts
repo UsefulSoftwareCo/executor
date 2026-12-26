@@ -343,6 +343,26 @@ export const stampTemplatesManifest = (install: string, version: string) =>
     );
   });
 
+const frameworkFiles = ["framework-reference.json", "runtime.json"];
+
+export const stageFramework = (framework: string, stage: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const destination = path.join(stage, "node_modules/apps");
+    yield* fs.makeDirectory(destination, { recursive: true });
+    for (const file of frameworkFiles)
+      yield* fs.copyFile(path.join(framework, file), path.join(destination, file));
+    const { exports, version } = Schema.decodeUnknownSync(Schema.fromJsonString(Exports))(
+      yield* fs.readFileString(path.join(framework, "package.json")),
+    );
+    yield* fs.writeFileString(
+      path.join(destination, "package.json"),
+      JSON.stringify({ name: "apps", version, exports, files: frameworkFiles }),
+    );
+    return version;
+  });
+
 export interface StageInputs {
   readonly root: string;
   readonly stage: string;
@@ -531,15 +551,15 @@ else process.exitCode = result.status ?? 1;
       yield* fs.copy(path.join(inputs.viewer, file), path.join(viewer, file));
     for (const file of (yield* fs.readDirectory(viewer, { recursive: true })).toSorted())
       if (file.endsWith(".map")) yield* fs.remove(path.join(viewer, file));
-    for (const [name, directory, resource, published] of [
-      ["@executor-js/app-templates", path.join(root, "packages/app-templates"), "executor", false],
-      ["apps", inputs.framework, "framework-reference.json", true],
-    ] as const) {
-      const destination = published
-        ? path.join(stage, "node_modules", name)
-        : path.join(stage, "runtime/node_modules", name);
+    const frameworkVersion = yield* stageFramework(inputs.framework, stage);
+    if (frameworkVersion !== undefined) dependencies.apps = frameworkVersion;
+    licenseDirectories.add(inputs.framework);
+    {
+      const name = "@executor-js/app-templates";
+      const directory = path.join(root, "packages/app-templates");
+      const destination = path.join(stage, "runtime/node_modules", name);
       yield* fs.makeDirectory(destination, { recursive: true });
-      yield* fs.copy(path.join(directory, resource), path.join(destination, resource));
+      yield* fs.copy(path.join(directory, "executor"), path.join(destination, "executor"));
       const pkg = Schema.decodeUnknownSync(Schema.fromJsonString(Exports))(
         yield* fs.readFileString(path.join(directory, "package.json")),
       );
@@ -551,7 +571,6 @@ else process.exitCode = result.status ?? 1;
             : { name, version: pkg.version, exports: pkg.exports },
         ),
       );
-      if (published && pkg.version !== undefined) dependencies[name] = pkg.version;
       licenseDirectories.add(directory);
     }
     for (const input of Object.keys(metafile.inputs)) {
