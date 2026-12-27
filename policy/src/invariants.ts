@@ -4605,6 +4605,13 @@ export const invariants = {
       "Data steps run only from Cloud's background job and host startup; no surface starts one or shows its outcomes. The test runs the step through the real data step runner and journal over a real database, against deployments recorded with the real apps-host storage; only the redeploy is a stand-in, since a real one needs the app host's worker build.",
     imports: ["../testing/apps-host-contract-rebuild.ts"],
   },
+  "live-answers-wait-for-the-viewer": {
+    file: "packages/sdk/test/live-answers.test.ts",
+    rule: "A live app page on Cloud makes another answer only as its viewer takes the ones before. When a viewer stops reading, at most one finished answer waits for it, however often the data changes, and gets the newest data once it reads again. Every page in a Worker shares its memory, so answers piling up for one slow viewer would end all of them.",
+    whyNoSurface:
+      "A page shows the newest data either way. How many finished answers wait on the server, and the memory they take, shows on no surface.",
+    imports: ["../testing/live-answers.ts"],
+  },
   "large-answer-size-recorded-by-sender": {
     file: "packages/sdk/test/large-answer-size.test.ts",
     rule: "On Cloud, the Worker that ran an app records the size of each answer of a million characters or more in the call's trace before sending it: the app, the number of characters and the bytes they take, never the content. A chat session that runs out of memory while receiving the answer loses its own records, so without this nobody can tell which answer it was.",
