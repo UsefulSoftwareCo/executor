@@ -1,3 +1,4 @@
+import type { CurrentOrganization } from "./current-organization.ts";
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import { ApiError } from "@executor-js/utils/api-error";
 import { RequiredAction } from "./authorization.ts";
@@ -110,10 +111,7 @@ export const OrganizationForbidden = UserFacingError.define({
   },
 });
 export type OrganizationForbidden = typeof OrganizationForbidden.Type;
-export class CurrentOrganization extends Context.Service<
-  CurrentOrganization,
-  CurrentOrganizationAccess
->()("hosted/CurrentOrganization") {}
+export { CurrentOrganization } from "./current-organization.ts";
 export const publishingScope = (slug: string) => `${slug}.${publishingDomain}`;
 export const publishingSlug = (scope: string) =>
   scope.endsWith(`.${publishingDomain}`) ? scope.slice(0, -publishingDomain.length - 1) : undefined;

@@ -7,7 +7,6 @@ import type {
   OrganizationMemberId,
   OrganizationReference,
 } from "./organization.ts";
-import { CurrentActor } from "@executor-js/sdk/contracts";
 import { Context, Effect, Schema } from "effect";
 import type { HttpServerRequest } from "effect/http";
 import { HttpApiMiddleware } from "effect/http-api";
@@ -166,7 +165,7 @@ export class SessionAuthentication extends Context.Service<
   }
 >()("hosted/SessionAuthentication") {}
 
-export const CurrentUserId = CurrentActor;
+export { CurrentActor as CurrentUserId } from "@executor-js/sdk/contracts";
 
 export const callerSpanAttributes = (organization: string, user: string) => ({
   "executor.organization.id": organization,
