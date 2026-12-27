@@ -2,8 +2,8 @@ import { ByteSize, Effect } from "effect";
 import { HttpIncomingMessage, HttpServerResponse, type HttpServerRequest } from "effect/http";
 import type { AppRequirements } from "../contracts/apps.ts";
 import { browserSite, type BrowserViewerAction } from "../contracts/provider.ts";
-import type { ViewerScope } from "./browser-service.ts";
-import { browserService, type ManagedBrowser } from "./managed-browser.ts";
+import { viewBrowser, type ViewerScope } from "./browser-service.ts";
+import type { ManagedBrowser } from "./managed-browser.ts";
 
 interface Link {
   readonly requirement: string;
@@ -44,9 +44,7 @@ export const viewerRequest = (
       onSuccess: (body) =>
         Effect.tryPromise(async (signal) =>
           HttpServerResponse.fromWeb(
-            await (
-              await browserService()
-            ).viewBrowser(browser, scope, action, session, body, signal),
+            await viewBrowser(browser, scope, action, session, body, signal),
           ),
         ).pipe(
           // external: a Cloud browser container can take 75 seconds to start.

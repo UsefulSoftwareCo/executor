@@ -56,5 +56,3 @@ export const configuredManagedBrowser = (options: { readonly allowLoopbackHttp: 
   });
 
 export const forManagedBrowser = (url: URL) => url.hostname === managedBrowserHost;
-
-export const browserService = () => import("./browser-service.ts");

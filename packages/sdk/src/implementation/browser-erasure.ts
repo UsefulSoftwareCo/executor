@@ -2,7 +2,8 @@ import { Clock, Effect, Schema } from "effect";
 import { ProviderDefinition } from "../contracts/provider.ts";
 import type { AccountId, OwnerId, ProviderId } from "../contracts/shared.ts";
 import { query, type Query } from "./database.ts";
-import { browserService, type ManagedBrowser } from "./managed-browser.ts";
+import { eraseBrowserData } from "./browser-service.ts";
+import type { ManagedBrowser } from "./managed-browser.ts";
 
 const queue = (tx: Query, id: string, owner: OwnerId) =>
   query(() => tx.create("browserErasures", { id, owner, retryAt: new Date(0) }));
@@ -39,8 +40,8 @@ export const browserErasures = (db: Query, browser: ManagedBrowser | undefined) 
         db.findFirst("browserErasures", { where: (b) => b("id", "=", id) }),
       );
       if (!row) return;
-      const erased = yield* Effect.tryPromise(async (signal) =>
-        (await browserService()).eraseBrowserData(browser, row, signal),
+      const erased = yield* Effect.tryPromise((signal) =>
+        eraseBrowserData(browser, row, signal),
       ).pipe(Effect.timeout("15 seconds"), Effect.isSuccess);
       if (erased)
         return yield* query(() =>
