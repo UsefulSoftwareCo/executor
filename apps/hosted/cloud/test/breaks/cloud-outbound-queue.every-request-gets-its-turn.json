@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A request that waits for a place past the 55th has no timer or fetch of its own, so workerd ends it as hung and the tool call fails."
+}

@@ -134,6 +134,20 @@ export const invariants = {
       "../testing/document-transfer/workerd.ts",
     ],
   },
+  "cloud-outbound-queue-answers-every-request": {
+    file: "apps/hosted/cloud/test/outbound-queue.test.ts",
+    rule: "On Cloud, one running copy of AppData has at most 55 requests of a program waiting for a service's answer, and the rest wait for a place. Each is sent once a place is free, however many wait. Answers that have begun are not counted. The test runs in workerd with the settings AppData has in production.",
+    whyNoSurface:
+      "Only Cloud has this queue. A journey cannot hold more than 55 of a program's requests open at a service or count what the service has at once.",
+    imports: ["../testing/outbound-queue/workerd.ts", "../testing/production-workers.ts"],
+  },
+  "cloud-outbound-queue-takes-places-back-once": {
+    file: "apps/hosted/cloud/test/outbound-queue.test.ts",
+    rule: "On Cloud, an app request keeps its place in its program's queue until the service begins to answer it, it fails or it is cancelled, and then gives the place back exactly once. A cancelled request that never stops gives it back while Cloudflare still runs its code. An answer that stays open unread holds no place. A request cancelled while it waits is never sent. The test runs in workerd with the settings AppData has in production.",
+    whyNoSurface:
+      "Only Cloud has this queue. A journey cannot cancel dozens of a program's requests at a service or count what the service has at once.",
+    imports: ["../testing/outbound-queue/workerd.ts", "../testing/production-workers.ts"],
+  },
   "mcp-skill-listings-overlap-per-caller": {
     file: "packages/mcp/test/skill-listings.test.ts",
     rule: "Concurrent MCP skills/list requests for an app version load each caller's own skills. Sessions of the same caller share the in-flight load and a later listing starts a fresh load.",

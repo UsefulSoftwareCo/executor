@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/app-outbound-routes.ts b/apps/hosted/cloud/src/implementation/app-outbound-routes.ts
+index 29afb4cba1..b6e8f2fc08 100644
+--- a/apps/hosted/cloud/src/implementation/app-outbound-routes.ts
++++ b/apps/hosted/cloud/src/implementation/app-outbound-routes.ts
+@@ -144,7 +144,7 @@ export const appOutboundRoutes = (abandonAfter = cancelledFor) => {
+     return new Promise<Taken>((resolve, reject) => {
+       let timer: ReturnType<typeof setTimeout> | undefined;
+       // external: workerd ends a request as hung when all it waits for is another request.
+-      const stillWaiting = setInterval(() => undefined, stillWaitingEvery);
++      const stillWaiting = undefined;
+       const cancelled = () => {
+         clearTimeout(timer);
+         clearInterval(stillWaiting);
