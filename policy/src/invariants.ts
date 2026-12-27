@@ -134,6 +134,27 @@ export const invariants = {
       "../testing/document-transfer/workerd.ts",
     ],
   },
+  "cloud-outbound-queue-answers-every-request": {
+    file: "apps/hosted/cloud/test/outbound-queue.test.ts",
+    rule: "On Cloud, one running copy of AppData has at most 55 requests of a program waiting for a service's answer, and the rest wait for a place. Each is sent once a place is free, however many wait. Answers that have begun are not counted. The test runs in workerd with the settings AppData has in production.",
+    whyNoSurface:
+      "Only Cloud has this queue. A journey cannot hold more than 55 of a program's requests open at a service or count what the service has at once.",
+    imports: ["../testing/outbound-queue/workerd.ts", "../testing/production-workers.ts"],
+  },
+  "cloud-outbound-queue-takes-places-back-once": {
+    file: "apps/hosted/cloud/test/outbound-queue.test.ts",
+    rule: "On Cloud, an app request keeps its place in its program's queue until the service begins to answer it, it fails or it is cancelled, and then gives the place back exactly once. A cancelled request that never stops gives it back while Cloudflare still runs its code. An answer that stays open unread holds no place. A request cancelled while it waits is never sent. The test runs in workerd with the settings AppData has in production.",
+    whyNoSurface:
+      "Only Cloud has this queue. A journey cannot cancel dozens of a program's requests at a service or count what the service has at once.",
+    imports: ["../testing/outbound-queue/workerd.ts", "../testing/production-workers.ts"],
+  },
+  "cloud-cancelled-app-requests-are-not-errors": {
+    file: "apps/hosted/cloud/test/cancelled-outbound.test.ts",
+    rule: "When an app cancels its own request to a service, Cloud's trace records that request as 499 and not as an error, and nothing is reported. A service's own answer keeps its status, 503 included, and a request Executor could not send is still answered with 502 and reported.",
+    whyNoSurface:
+      "The app stopped waiting for the cancelled request, so no surface receives its status. It shows only in Cloud's own traces.",
+    imports: ["../src/implementation/app-egress.ts"],
+  },
   "mcp-skill-listings-overlap-per-caller": {
     file: "packages/mcp/test/skill-listings.test.ts",
     rule: "Concurrent MCP skills/list requests for an app version load each caller's own skills. Sessions of the same caller share the in-flight load and a later listing starts a fresh load.",
@@ -4720,6 +4741,13 @@ export const invariants = {
     whyNoSurface:
       "Data steps run only from Cloud's background job and host startup; no surface starts one or shows its outcomes. The test runs the step through the real data step runner and journal over a real database, against deployments recorded with the real apps-host storage; only the redeploy is a stand-in, since a real one needs the app host's worker build.",
     imports: ["../testing/apps-host-contract-rebuild.ts"],
+  },
+  "live-answers-wait-for-the-viewer": {
+    file: "packages/sdk/test/live-answers.test.ts",
+    rule: "A live app page on Cloud makes another answer only as its viewer takes the ones before. When a viewer stops reading, at most one finished answer waits for it, however often the data changes, and gets the newest data once it reads again. Every page in a Worker shares its memory, so answers piling up for one slow viewer would end all of them.",
+    whyNoSurface:
+      "A page shows the newest data either way. How many finished answers wait on the server, and the memory they take, shows on no surface.",
+    imports: ["../testing/live-answers.ts"],
   },
   "large-answer-size-recorded-by-sender": {
     file: "packages/sdk/test/large-answer-size.test.ts",

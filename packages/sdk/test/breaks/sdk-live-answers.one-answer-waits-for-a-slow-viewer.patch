@@ -1,0 +1,20 @@
+--- a/packages/sdk/src/implementation/app-storage.ts
++++ b/packages/sdk/src/implementation/app-storage.ts
+@@ -12,8 +12,6 @@ import { ownsDatabase } from "../contracts/apps.ts";
+ import type { HostApi } from "../contracts/executor.ts";
+ import { versionHostApi } from "./declarations.ts";
+ 
+-// external: Effect's switchMap keeps 16 values ready by default.
+-const holdNoAnswers = { bufferSize: 0 };
+ 
+ export const makeAppData = (
+   storage: ExecutorDatabase,
+@@ -95,7 +93,7 @@ export const makeAppData = (
+                             ).pipe(Effect.map(Result.succeed)),
+                       ),
+                     );
+-                  }, holdNoAnswers),
++                  }),
+                   Stream.changesWith(Schema.toEquivalence(Json)),
+                   Stream.zipWithIndex,
+                   Stream.map(([value, revision]) => ({ value, revision })),

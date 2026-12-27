@@ -98,3 +98,10 @@ export const databaseRegion = production.configuration.CLOUD_PLACEMENT_REGION;
 
 export const productionCallersOf = (className: string) =>
   evaluated((stack) => callersOf(stack, className));
+
+export const productionFlags = (id: string) =>
+  evaluated((stack) =>
+    workerResources(stack)
+      .filter(({ LogicalId }) => LogicalId === id)
+      .flatMap(({ Props }) => (Props as WorkerProps).compatibility?.flags ?? []),
+  );

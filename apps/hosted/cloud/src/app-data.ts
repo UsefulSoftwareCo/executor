@@ -279,7 +279,10 @@ export default AppData.make(
       ...(yield* workerCode("AppData", import.meta.url, workerBuild("app-data"))),
       ...(yield* sampledCloudObservability),
       workersDev: false,
-      compatibility: { date: "2026-09-08", flags: ["nodejs_compat", "no_brotli_content_encoding"] },
+      compatibility: {
+        date: "2026-09-08",
+        flags: ["nodejs_compat", "no_brotli_content_encoding", "enable_request_signal"],
+      },
       env: {
         ...(yield* telemetryBindings("AppData")),
         ...(yield* appOutboundBindings),
