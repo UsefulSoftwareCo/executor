@@ -72,6 +72,8 @@ it("lets a person sign in through other sites while a tool works in another acco
     // external: Until Browse can hide itself, a Mac needs a separate window that some sites require for sign-in.
     expect(viewer.context() === (await page(0)).context()).toBe(process.platform !== "darwin");
 
+    const beside = await open(signing);
+    expect((await page(2)).context()).toBe(viewer.context());
     const codecs = ["vp8", "av01.0.13M.08"];
     const stream = await post("stream", { session, pixelRatio: 1, codecs });
     expect(stream.headers.get("content-type")).toBe(viewType);
@@ -96,15 +98,16 @@ it("lets a person sign in through other sites while a tool works in another acco
     await viewer.goto("https://example.org/");
     expect(viewer.url()).toBe("https://example.org/");
     expect(await reaches(0, "https://example.org/")).toBe(false);
+    await pool.invoke(signing, "browser_close_tab", { tabId: beside.tabId, keepWarm: true });
     expect(await (await post("close", { session })).json()).toMatchObject({ saved: true });
 
     await expect(open(signing, "https://example.org/")).rejects.toThrow("Denied");
     await open(signing);
-    const agent = await page(2);
+    const agent = await page(3);
     expect(agent.context()).toBe((await page(0)).context());
     expect(await agent.evaluate(() => localStorage.getItem("profile-marker"))).toBe("saved");
-    expect(await reaches(2, "https://example.org/")).toBe(false);
-    expect(await reaches(2, "https://example.net/")).toBe(true);
+    expect(await reaches(3, "https://example.org/")).toBe(false);
+    expect(await reaches(3, "https://example.net/")).toBe(true);
   } finally {
     server.close();
     server.closeAllConnections();

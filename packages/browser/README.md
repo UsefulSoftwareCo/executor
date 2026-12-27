@@ -46,8 +46,9 @@ export default defineApp(requirements, { tools: router({ profiles, title }) });
 ```
 
 To sign in, find **App accounts** in the app's **Accounts**, choose **Connect new account**, then
-**Open browser**. Close the window when you are done: that saves the profile, and tools cannot open
-a page with it before then. Everyone who can use the app shares the accounts its editors link.
+**Open browser**. Close the window when you are done to save the profile. Tools can use it at the same
+time, each in its own tab with the same sign-in. Everyone who can use the app shares the accounts its
+editors link.
 
 Unlinking a profile or deleting an app keeps the saved profile, and a running tool can keep access
 until its credential expires. Deleting the account closes its tabs and erases the profile. Deleting
@@ -84,7 +85,8 @@ Set them in `BROWSER_TENANT` on [Local](#local) or `BROWSER_TENANTS` on [Cloud](
 
 ## Pages
 
-`browser.withPage` opens a page and passes it to a handler. Calls on one profile run in order.
+`browser.withPage` opens a page and passes it to a handler. Calls on one profile run side by side,
+each in its own tab. They share the sign-in, and signing out in one signs out all of them.
 
 | Methods                                                                          | Scope                                                                                                                                                          |
 | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -101,7 +103,7 @@ Set them in `BROWSER_TENANT` on [Local](#local) or `BROWSER_TENANTS` on [Cloud](
 `fill` needs the text field itself, not its label. It refuses password, one-time code, payment and
 hidden fields.
 
-After a call, the tab stays open for up to 15 minutes and the next call continues from it. The
+After a call, its tab stays open for up to 15 minutes and the next call continues from it. The
 configured URL resumes the page where the site left it, and any other URL navigates. Set
 `fresh: true` beside the account to load the page again. This also happens after a failed handler.
 
@@ -110,7 +112,7 @@ write. `withPageResult` also returns `session`: `saved`, `pending` while the tab
 `unconfirmed`.
 
 A failed call rejects with a `BrowserError`. Its `step` says what failed, and `busy` is `true` if
-the profile is in use. If a JSON reply does not match its schema, `status` holds the site's HTTP
+other calls kept the profile busy. If a JSON reply does not match its schema, `status` holds the site's HTTP
 status. If the browser refuses the account, the call rejects with a `ProviderError` instead.
 
 ## Browser Watchers
@@ -177,7 +179,8 @@ as an exact picture once it stops.
   again ends the previous view.
 
 On a Mac, a Local viewer uses a real browser window, because some sites block a headless browser or
-stop working in one. The window stays hidden. Tools run headless.
+stop working in one. The window stays hidden. Tools run headless, unless that window is open. If a
+tool is already working when you open the profile, you join it in the headless browser.
 
 Keep the streaming requests open in a reverse proxy and turn off its buffering. Never log bodies on
 viewer routes, because they carry page content and input. Anyone paired with a Local dashboard can
@@ -189,7 +192,8 @@ A profile keeps cookies, local storage and IndexedDB, up to 256 MiB, encrypted. 
 records often can use several times its live data until Chromium compacts it.
 
 If a save fails, Executor logs why and keeps the last saved profile. A browser crash loses the
-changes since the last save. A clean shutdown saves every open profile. Executor also keeps up to
+changes since the last save. A clean shutdown saves every open profile. Closing the live view while a
+tool still works saves cookies and local storage at once, and the rest after the last tab closes. Executor also keeps up to
 64 MiB of each profile's cache, so that a cold start does not download the site again.
 
 A profile saved by a newer Browse does not open in one with an older major version.
@@ -197,9 +201,9 @@ A profile saved by a newer Browse does not open in one with an older major versi
 ## Limits and isolation
 
 An organization can have eight profiles open at once. Opening a ninth closes the tab that has been
-idle longest, or pauses the newest Watcher if none is idle. A call waits up to 45 seconds for its
-turn, and fails at once while someone has the profile open. Never call `withPage` inside another
-`withPage` on the same profile.
+idle longest, or pauses the newest Watcher if none is idle. One profile runs four calls at once, and
+another waits up to 45 seconds for its turn. Never call `withPage` inside another `withPage` on the
+same profile. Only one person at a time can open a profile.
 
 Each organization has its own browser process. In it, each account is a separate Chromium profile
 with its own cookies, storage, cache and network proxy. A compromised process can affect every
@@ -207,7 +211,9 @@ profile open in it. Saved profiles are encrypted per organization, app, account 
 app's identity comes from the account's credential, so an app cannot open another app's profile.
 
 A profile's proxy refuses every host its account does not allow, and the profile opens only after
-Chromium has shown that it uses that proxy. WebRTC and WebTransport cannot send UDP, so calls do not
+Chromium has shown that it uses that proxy. While a person on Local has a profile open, the proxy
+allows any public site, and rules in the browser hold each tool's tab to its own hosts. Those rules
+do not cover WebRTC relays or a WebSocket that a shared worker opens. WebRTC and WebTransport cannot send UDP, so calls do not
 connect. Local connects only to public addresses. Keep the Chromium sandbox on.
 
 Grant access only to app code you trust. It can run JavaScript in the page, read the site's data and
@@ -303,6 +309,7 @@ node ci/scripts/browser-container-tests.ts
 - `src/server.ts`: the endpoint Executor calls.
 - `src/policy.ts` and `src/proxy.ts`: which hosts a profile may reach, and the proxy that enforces it.
 - `src/runtime.ts` and `src/browse.ts`: open profiles and the Chromium process.
+- `src/live-profiles.ts` and `src/tab-limits.ts`: the tabs of a profile and the hosts each may reach.
 - `src/tool-tabs.ts`, `src/primitives.ts`, `src/step-report.ts` and `src/direct.ts`: pages and direct
   requests for tools.
 - `src/state.ts`: saving and encryption.

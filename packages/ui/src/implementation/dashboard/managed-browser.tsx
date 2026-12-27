@@ -55,7 +55,7 @@ const REFUSALS = new Map([
   [401, NOT_SIGNED_IN],
   [403, NOT_SIGNED_IN],
   [404, "This browser is unavailable. Check the linked account in App accounts."],
-  [409, "Another session or tool is using this profile. Try again when it finishes."],
+  [409, "Someone else has this profile open. Try again when they are done."],
   [410, "This session ended or moved to another window. Reopen the profile to continue."],
   [422, "The browser could not complete this request. Try opening the profile again."],
 ]);
@@ -700,7 +700,7 @@ function Overlay({
         <Spinner className="size-6 text-muted-foreground" />
         <h1 className="text-base font-semibold">Opening browser…</h1>
         <p className="text-sm text-muted-foreground">
-          Close this window when you’re done to let tools use this profile.
+          Close this window when you’re done to save your sign-in.
         </p>
       </>
     ) : (

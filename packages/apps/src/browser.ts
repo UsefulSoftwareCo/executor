@@ -33,14 +33,14 @@ import { parseUrl } from "@executor-js/utils/url";
 /** A failed browser step. Never includes page content, credentials or upstream errors. */
 export class BrowserError extends Schema.TaggedError<BrowserError>()("BrowserError", {
   step: Schema.Literals(["profile", "connect", "open", "origin", "evaluate", "request", "close"]),
-  /** Present when other calls or an open viewer kept the managed profile in use. */
+  /** Present when too many other calls kept the managed profile busy. */
   busy: Schema.optionalKey(Schema.Literal(true)),
   /** The site's HTTP status when its reply did not match the output schema, such as 401. */
   status: Schema.optionalKey(Schema.Number),
 }) {
   override get message() {
     if (this.busy)
-      return "This browser profile is still in use. Close its browser window or wait for other calls to finish, then try again.";
+      return "Other calls are still using this browser profile. Wait for them to finish, then try again.";
     if (this.step === "profile")
       return "No linked browser profile has this profileId. Pass the ID of a linked profile.";
     const reply =

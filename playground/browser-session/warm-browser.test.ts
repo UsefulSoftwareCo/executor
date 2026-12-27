@@ -66,7 +66,7 @@ it("saves a closed viewer, then keeps the site open for tools without its wider 
     expect(opened).toHaveBeenCalledTimes(1);
 
     const page = await warm;
-    expect(opened.mock.calls[1]?.[3]).toBeUndefined();
+    expect(opened.mock.calls[1]?.[3]).toBe(false);
     expect(await tool({}, marker)).toMatchObject({ value: "signed in" });
     expect(await reaches(page, "https://example.org/")).toBe(false);
 

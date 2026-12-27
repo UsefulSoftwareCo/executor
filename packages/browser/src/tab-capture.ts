@@ -167,12 +167,37 @@ const capturePageTarget = async (
   return undefined;
 };
 
+export const targetOf = async (page: Page) => {
+  const probe = await page.context().newCDPSession(page);
+  const { targetInfo } = await probe.send("Target.getTargetInfo").finally(() => probe.detach());
+  return targetInfo;
+};
+
 const command = (
   session: Awaited<ReturnType<typeof attach>>,
   name: "start" | "stop" | "ack" | "tune" | "hold" | "keyframe",
   ...args: readonly unknown[]
 ) =>
   session.evaluate(`executorCapture.${name}(${args.map((value) => JSON.stringify(value)).join()})`);
+
+export const inExtension = async (
+  page: Page,
+  extension: CaptureExtension,
+  expression: string,
+): Promise<unknown> => {
+  const browser = page.context().browser();
+  if (!browser) throw new Error("Missing browser");
+  const { browserContextId } = await targetOf(page);
+  const cdp = await browser.newBrowserCDPSession();
+  try {
+    const target = await capturePageTarget(cdp, extension, browserContextId);
+    if (!target) throw new Error("Capture page unavailable");
+    const session = await attach(cdp, target, () => undefined);
+    return await session.evaluate(expression).finally(session.close);
+  } finally {
+    await cdp.detach().catch(() => undefined);
+  }
+};
 
 export const captureTab = async (
   page: Page,
@@ -182,8 +207,7 @@ export const captureTab = async (
   const codecs = [...(video?.codecs ?? [])];
   const browser = page.context().browser();
   if (!browser) throw new Error("Missing browser");
-  const probe = await page.context().newCDPSession(page);
-  const { targetInfo } = await probe.send("Target.getTargetInfo").finally(() => probe.detach());
+  const targetInfo = await targetOf(page);
   const cdp = await browser.newBrowserCDPSession();
   const key = "executorCaptureSink_" + randomBytes(16).toString("hex");
   let closing: Promise<void> | undefined;

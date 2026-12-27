@@ -245,7 +245,7 @@ it("waits for a response after its trigger and reports a busy profile", async ()
   busy = true;
   await expect(load()).rejects.toMatchObject({
     busy: true,
-    message: expect.stringContaining("still in use"),
+    message: expect.stringContaining("Other calls are still using this browser profile"),
   });
 });
 
@@ -311,7 +311,7 @@ it("counts steps from one and tells a busy profile from a failed page", async ()
   globalThis.fetch = host(() => ({ ...refusal, structuredContent: { busy: true } }));
   await expect(explore()).rejects.toMatchObject({
     reason: "busy",
-    message: expect.stringContaining("still in use"),
+    message: expect.stringContaining("Other calls are still using this browser profile"),
   });
   globalThis.fetch = host(() => refusal);
   await expect(explore()).rejects.toMatchObject({ reason: "page" });

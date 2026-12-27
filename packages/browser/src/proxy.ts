@@ -24,7 +24,11 @@ export const publicAddresses = async (
   return { first, addresses };
 };
 
-export const startProxy = async (origins: OriginPolicy) => {
+export const startProxy = async () => {
+  let policies: readonly OriginPolicy[] = [];
+  const permits = (host: string) =>
+    policies.some((policy) => allowsDestination(policy, "https://" + host));
+  const tunnels = new Map<Duplex, string>();
   let challenge: string | undefined;
   let confirmed = false;
   const connections = new Set<Duplex>();
@@ -48,8 +52,10 @@ export const startProxy = async (origins: OriginPolicy) => {
       socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
       return;
     }
-    if (!host || !allowsDestination(origins, "https://" + host)) return socket.destroy();
-    void publicAddresses(host, origins === anyPublicSite ? false : undefined)
+    if (!host || !permits(host)) return socket.destroy();
+    tunnels.set(socket, host);
+    socket.once("close", () => tunnels.delete(socket));
+    void publicAddresses(host, policies.includes(anyPublicSite) ? false : undefined)
       .then(({ addresses }) => {
         if (socket.destroyed) return;
         const peer = connect({
@@ -89,6 +95,10 @@ export const startProxy = async (origins: OriginPolicy) => {
         }).catch(() => undefined);
       }, challenge);
       if (!confirmed) throw new Error("Browser proxy verification failed");
+    },
+    allow(next: readonly OriginPolicy[]) {
+      policies = next;
+      for (const [socket, host] of tunnels) if (!permits(host)) socket.destroy();
     },
     close: () => {
       server.close();

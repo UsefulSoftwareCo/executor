@@ -22,6 +22,7 @@ import {
   type State,
   type snapshots,
 } from "./state.ts";
+import { liftLimits, limitTabs } from "./tab-limits.ts";
 import { turns } from "./turns.ts";
 import { parseUrl } from "./url.ts";
 import type { Identity } from "./user-agent.ts";
@@ -33,7 +34,7 @@ interface RuntimeOptions {
   maxContexts: number;
 }
 
-const closePage = (page: Page) => void page.close().catch(() => undefined);
+const dropPage = (page: Page) => void page.close().catch(() => undefined);
 
 const viewerPages = new WeakSet<Page>();
 const blockedDestinations = new WeakMap<Page, string>();
@@ -79,11 +80,11 @@ const singleTabLinks = () => {
 };
 
 const restrict = (page: Page, origins: OriginPolicy) => {
-  page.once("crash", () => closePage(page));
+  page.once("crash", () => dropPage(page));
   page.on("framenavigated", (frame) => {
     if (frame !== page.mainFrame()) return;
     blockedDestinations.delete(page);
-    if (frame.url() !== "about:blank" && !allowed(frame.url(), origins)) closePage(page);
+    if (frame.url() !== "about:blank" && !allowed(frame.url(), origins)) dropPage(page);
   });
 };
 
@@ -104,13 +105,13 @@ const securePage = async (page: Page, frames: OriginPolicy, identity?: Identity)
       const refuse = (errorReason: "Aborted" | "BlockedByClient") =>
         void session
           .send("Fetch.failRequest", { requestId, errorReason })
-          .catch(() => closePage(page));
+          .catch(() => dropPage(page));
       if (!responseHeaders || !responseStatusCode) {
         if (event.responseErrorReason) return refuse("BlockedByClient");
         if (allowed(request.url, frames))
           return void session
             .send("Fetch.continueRequest", { requestId })
-            .catch(() => closePage(page));
+            .catch(() => dropPage(page));
         // external: Aborting a navigation keeps the current document.
         const kept = event.frameId === mainFrame && preserveViewer(page, request.url);
         return refuse(kept ? "Aborted" : "BlockedByClient");
@@ -134,7 +135,7 @@ const securePage = async (page: Page, frames: OriginPolicy, identity?: Identity)
         responseCode: responseStatusCode,
         responseHeaders: [...responseHeaders, policy],
       });
-      void resume.catch(() => closePage(page));
+      void resume.catch(() => dropPage(page));
     });
     if (identity) await session.send("Network.setUserAgentOverride", identity);
     await session.send("Fetch.enable", {
@@ -145,7 +146,7 @@ const securePage = async (page: Page, frames: OriginPolicy, identity?: Identity)
     });
     return page;
   } catch (error) {
-    closePage(page);
+    dropPage(page);
     throw error;
   }
 };
@@ -153,20 +154,30 @@ const securePage = async (page: Page, frames: OriginPolicy, identity?: Identity)
 type Store = ReturnType<typeof snapshots>;
 interface Host {
   browse: Browse;
-  page: Page;
+  pages: Set<Page>;
+  newPage: (beside: Page) => Promise<Page>;
   path: string;
   closed: () => Promise<void>;
   leave: () => Promise<void>;
 }
+interface OpenTab {
+  access: OriginPolicy;
+  owner?: Page;
+}
 interface Member extends Host {
   proxy: Awaited<ReturnType<typeof startProxy>>;
   sites: readonly string[];
-  access: OriginPolicy;
   store: Store;
   storage: State["origins"];
-  leased: boolean;
+  tabs: Map<Page, OpenTab>;
+  unused: Page | undefined;
+  limited: boolean;
   closing: boolean;
-  popups: Set<Page>;
+}
+interface PageOptions {
+  sites?: readonly string[];
+  person?: boolean;
+  onPopup?: ((popup: Page) => void) | undefined;
 }
 interface SharedBrowser {
   directory: Promise<string>;
@@ -179,13 +190,31 @@ interface SharedBrowser {
 const restingProfiles = 100;
 const lateWriteMs = 5000;
 const storageBytes = 2 * 1024 * 1024;
+const closePageMs = 2000;
 const maxPopups = 4;
+const popupMs = 15_000;
+const blockedPage = "chrome-error://chromewebdata/";
 
 // external: Playwright and schema messages can quote cookies or page data, so only their type is logged.
 const reportSave = (step: "cookies" | "files" | "snapshot", error: unknown) => {
   const { name = "Error", code } = error as Partial<NodeJS.ErrnoException>;
   const cause = error instanceof SnapshotError ? error.message : [name, code].join(" ").trim();
   console.error(`Browser profile save failed (${step}): ${cause}`);
+};
+
+const closeTab = (page: Page) => bounded(page.close(), closePageMs).catch(() => undefined);
+const openPage = ({ pages }: Host) => [...pages].find((page) => !page.isClosed());
+const refusedAddress = async (page: Page) => {
+  const session = await page.context().newCDPSession(page);
+  const { entries, currentIndex } = await session
+    .send("Page.getNavigationHistory")
+    .finally(() => session.detach());
+  return entries[currentIndex]?.url ?? "";
+};
+const requireOpenPage = (host: Host) => {
+  const page = openPage(host);
+  if (!page) throw new Error("No open page");
+  return page;
 };
 
 const setCookies = async (page: Page, cookies: State["cookies"]) => {
@@ -245,7 +274,6 @@ export const createRuntime = (options: RuntimeOptions) => {
         directory,
         profiles,
         window: false,
-        video: !viewerWindow,
       }),
     );
     const entry = { directory, browse, free: [...profiles], users: 0 };
@@ -294,14 +322,21 @@ export const createRuntime = (options: RuntimeOptions) => {
       // external: Chromium can still open this directory after a failed attempt, so another account must not get its name.
       reusable = false;
       opened = true;
-      const page = await browse.open(name);
+      const pages = new Set([await browse.open(name)]);
       const close = async () => {
         if (entry.users === 1) return stopShared(entry);
-        await bounded(page.close(), 2000).catch(() => undefined);
+        await Promise.all([...pages].map(closeTab));
         reusable = await filesClosed(path, savedFolders);
       };
       let closing: Promise<void> | undefined;
-      return { browse, page, path, closed: () => (closing ??= close()), leave };
+      return {
+        browse,
+        pages,
+        newPage: (beside) => browse.open(name, beside),
+        path,
+        closed: () => (closing ??= close()),
+        leave,
+      };
     } catch (error) {
       await leave();
       throw error;
@@ -318,11 +353,11 @@ export const createRuntime = (options: RuntimeOptions) => {
         directory,
         profiles: [],
         window: true,
-        video: true,
       });
       return {
         browse,
-        page: browse.first,
+        pages: new Set([browse.first]),
+        newPage: (beside) => browse.open("Default", beside),
         path,
         closed: () => browse.root.close(),
         async leave() {
@@ -336,45 +371,37 @@ export const createRuntime = (options: RuntimeOptions) => {
     }
   };
 
-  const open = (
-    key: string,
-    origins: readonly string[],
-    store: Store,
-    viewerAccess?: typeof anyPublicSite,
-  ) =>
+  const open = (key: string, sites: readonly string[], store: Store, person = false) =>
     lanes.run(key, async () => {
-      if (viewerAccess && !options.publicViewer)
-        throw new Error("Public browsing requires a local viewer");
       if (closed || members.has(key)) throw new Error("Unavailable profile");
-      const sites = [...new Set(origins)].sort();
-      const access = viewerAccess ?? sites;
       const loading = Promise.all([store.load(key), store.loadCache(key)]);
       loading.catch(() => undefined);
-      const proxy = await startProxy(access);
+      const proxy = await startProxy();
       let host: Host | undefined;
       try {
         const fill = async (path: string) => {
           const [state, cache] = await loading;
-          await prepareProfile(path, proxy.server);
+          await prepareProfile(path, proxy.server, options.publicViewer);
           if (state) await restoreFiles(path, state.nativeFiles);
           await restoreCache(path, cache);
         };
-        host = await (viewerAccess && viewerWindow ? openWindow : openShared)(fill);
+        host = await (person && viewerWindow ? openWindow : openShared)(fill);
         const [state] = await loading;
         if (state?.browserMajor && state.browserMajor > host.browse.major)
           throw new Error("Browser downgrade refused");
-        await proxy.verify(host.page);
-        await setCookies(host.page, state?.cookies ?? []);
+        const page = requireOpenPage(host);
+        await proxy.verify(page);
+        await setCookies(page, state?.cookies ?? []);
         members.set(key, {
           ...host,
           proxy,
           sites,
-          access,
           store,
           storage: state?.origins ?? [],
-          leased: false,
+          tabs: new Map(),
+          unused: page,
+          limited: false,
           closing: false,
-          popups: new Set(),
         });
         return host.browse.root;
       } catch (error) {
@@ -385,40 +412,92 @@ export const createRuntime = (options: RuntimeOptions) => {
       }
     });
 
+  // external: The proxy cannot tell which tab asks, so limits must be in place before it opens up for one of them.
+  const applyAccess = async (member: Member) => {
+    if (member.closing) return;
+    const access = new Map<Page, OriginPolicy>();
+    for (const [page, tab] of member.tabs) if (!page.isClosed()) access.set(page, tab.access);
+    const policies = new Map<string, OriginPolicy>(
+      [...access.values()].map((policy) => [String(policy), policy]),
+    );
+    const limited = policies.size > 1;
+    if (limited) await limitTabs(access);
+    member.proxy.allow([...policies.values()]);
+    const page = openPage(member);
+    if (!limited && member.limited && page) await liftLimits(page);
+    if (page) member.limited = limited;
+  };
+  const forgetTab = (key: string, member: Member, page: Page) => {
+    member.pages.delete(page);
+    if (member.tabs.delete(page))
+      void lanes.run(key, () => applyAccess(member)).catch(() => undefined);
+  };
   const prepare = async (
+    key: string,
     member: Member,
     page: Page,
-    viewer: boolean,
-    onPopup?: (popup: Page) => void,
+    tab: OpenTab,
+    { person = false, onPopup }: PageOptions,
   ) => {
-    restrict(page, member.access);
-    if (viewer) {
+    if (member.closing) throw new Error("Closing profile");
+    member.tabs.set(page, tab);
+    page.once("close", () => forgetTab(key, member, page));
+    if (member.limited || !tab.owner) await applyAccess(member);
+    restrict(page, tab.access);
+    if (person) {
       viewerPages.add(page);
       await page.addInitScript(singleTabLinks);
     }
     page.on("popup", (popup) => {
-      const { popups } = member;
+      const owner = tab.owner ?? page;
+      const popups = [...member.tabs.values()].filter((other) => other.owner === owner);
+      // external: While tabs have different access, a popup's first request fails until it is known whose it is.
+      const waiting = () => member.limited && popup.url() === blockedPage;
       // external: The first page of a popup loads before Playwright reports it, so only the proxy has checked it.
-      const unexpected = popup.url() !== "about:blank" && !allowed(popup.url(), member.access);
-      if (unexpected || member.closing || popups.size >= maxPopups) return closePage(popup);
-      popups.add(popup);
-      popup.once("close", () => popups.delete(popup));
-      void prepare(member, popup, viewer, onPopup).then(onPopup, () => closePage(popup));
+      const unexpected =
+        !waiting() && popup.url() !== "about:blank" && !allowed(popup.url(), tab.access);
+      if (unexpected || member.closing || popups.length >= maxPopups) return dropPage(popup);
+      member.pages.add(popup);
+      const show = async () => {
+        await lanes.run(key, () =>
+          prepare(key, member, popup, { ...tab, owner }, { person, onPopup }),
+        );
+        if (waiting()) {
+          if (!allowed(await refusedAddress(popup), tab.access)) return dropPage(popup);
+          await popup.reload({ waitUntil: "commit", timeout: popupMs });
+        }
+        onPopup?.(popup);
+      };
+      void show().catch(() => dropPage(popup));
     });
-    return securePage(page, member.access, member.browse.identity);
+    return securePage(page, tab.access, member.browse.identity);
   };
-  const page = (key: string, viewer = false, onPopup?: (popup: Page) => void) =>
+  const page = (key: string, { sites, person = false, onPopup }: PageOptions = {}) =>
     lanes.run(key, async () => {
       const member = members.get(key);
-      if (!member || member.leased) throw new Error("Invalid browser lease");
-      if (member.access === anyPublicSite && !viewer)
-        throw new Error("Interactive viewer required");
-      member.leased = true;
-      return prepare(member, member.page, viewer, onPopup);
+      if (!member || member.closing) throw new Error("Invalid browser lease");
+      const page = member.unused ?? (await member.newPage(requireOpenPage(member)));
+      member.unused = undefined;
+      member.pages.add(page);
+      if (sites) member.sites = sites;
+      const access = person && options.publicViewer ? anyPublicSite : member.sites;
+      try {
+        return await prepare(key, member, page, { access }, { person, onPopup });
+      } catch (error) {
+        await closeTab(page);
+        throw error;
+      }
+    });
+  const closePage = (key: string, page: Page) =>
+    lanes.run(key, async () => {
+      const member = members.get(key);
+      if (!member || member.closing) return;
+      await readStorage(member, page);
+      const popups = [...member.tabs].filter(([, { owner }]) => owner === page);
+      await Promise.all([page, ...popups.map(([popup]) => popup)].map(closeTab));
     });
 
-  const readStorage = async (member: Member) => {
-    const { page } = member;
+  const readStorage = async (member: Member, page: Page) => {
     if (page.isClosed()) return;
     const origin = parseUrl(page.url())?.origin ?? "";
     if (!allowsOrigin(member.sites, origin)) return;
@@ -439,8 +518,8 @@ export const createRuntime = (options: RuntimeOptions) => {
   const save = async (key: string, member: Member) => {
     let step: Parameters<typeof reportSave>[0] = "cookies";
     try {
-      const cookies = await readCookies(member.page);
-      await readStorage(member);
+      const cookies = await readCookies(requireOpenPage(member));
+      for (const page of member.pages) await readStorage(member, page);
       step = "files";
       await member.closed();
       const nativeFiles = await captureFiles(member.path);
@@ -462,7 +541,8 @@ export const createRuntime = (options: RuntimeOptions) => {
       if (!member) return undefined;
       member.closing = true;
       try {
-        await Promise.all([...member.popups].map((popup) => popup.close().catch(() => undefined)));
+        const popups = [...member.tabs].filter(([, { owner }]) => owner);
+        await Promise.all(popups.map(([popup]) => closeTab(popup)));
         if (saving) await save(key, member);
         await member
           .closed()
@@ -478,28 +558,31 @@ export const createRuntime = (options: RuntimeOptions) => {
       }
     });
 
-  const whileOpen = <T>(key: string, run: (member: Member) => Promise<T>) =>
+  const whileOpen = <T>(key: string, run: (member: Member, page: Page) => Promise<T>) =>
     lanes.run(key, async () => {
       const member = members.get(key);
-      return member && !member.page.isClosed() ? run(member) : undefined;
+      const page = member && openPage(member);
+      return page ? run(member, page) : undefined;
     });
 
   return {
+    separateWindow: viewerWindow,
     open,
     page,
+    closePage,
     release,
     session: (key: string) =>
-      whileOpen(key, async ({ page, browse }) => ({
+      whileOpen(key, async ({ browse }, page) => ({
         cookies: await readCookies(page),
         browserMajor: browse.major,
       })),
     storage: (key: string) =>
       whileOpen(key, async (member) => {
-        await readStorage(member);
+        for (const page of member.pages) await readStorage(member, page);
         return member.storage;
       }),
     setCookies: (key: string, cookies: State["cookies"]) =>
-      whileOpen(key, async ({ page }) => {
+      whileOpen(key, async (_member, page) => {
         await setCookies(page, cookies);
         return true;
       }),

@@ -178,7 +178,6 @@ it("saves the local viewer profile but not its public network access", async () 
     const view = await pool.view(grant, "owner", "open", { ...size, screen });
     if (!("session" in view) || !view.session) throw new Error("Missing session");
     const session = view.session;
-    await expect(open("https://example.com/")).rejects.toThrow("Denied");
     const viewer = await page.mock.results[0]!.value;
     expect(
       await viewer.evaluate(() => [innerWidth, window.screen.width, window.screen.height]),
@@ -710,7 +709,7 @@ it("isolates app tabs and restores only authenticated snapshots after restart", 
       "Unknown tab",
     );
     await expect(read(session)).rejects.toThrow("Unknown tab");
-    await expect(open()).rejects.toThrow("Denied");
+    expect(await read(await open())).toEqual(["probe=" + marker, marker]);
     await pool.view(grant, owner, "input", {
       session,
       events: [{ type: "scroll", x: 80, y: 40, deltaX: 0, deltaY: 90 }],
@@ -1060,7 +1059,7 @@ it("drives an isolated page, observes metadata and calls a native WebMCP tool", 
   }
 });
 
-it("queues calls on one profile and reads only the responses a page can read", async () => {
+it("runs calls on one profile side by side and reads only the responses a page can read", async () => {
   const { executablePath, profileRoot } = await workspace("tool-calls");
   const origin = "https://app.fixture.example";
   const api = "https://api.fixture.example";
@@ -1120,28 +1119,33 @@ it("queues calls on one profile and reads only the responses a page can read", a
   const evaluate = (tabId: string, expression: string) => run("eval", tabId, { expression });
   try {
     await run("close_tab", (await open()).tabId, { keepWarm: true });
-    const active: number[] = [];
-    let running = 0;
-    await Promise.all(
-      Array.from({ length: 4 }, async () => {
-        const { tabId } = await open();
-        active.push(++running);
-        await evaluate(tabId, "new Promise((done) => setTimeout(done, 60))");
-        running--;
-        await run("close_tab", tabId, { keepWarm: true });
-      }),
+    const side = await Promise.all(Array.from({ length: 4 }, () => open()));
+    expect(new Set(side.map(({ tabId }) => tabId)).size).toBe(4);
+    const meeting = `new Promise((done) => {
+      const channel = new BroadcastChannel("meeting");
+      const met = new Set();
+      channel.onmessage = ({ data }) => {
+        if (!met.has(data)) channel.postMessage(name);
+        if (met.add(data).size === 3) done(true);
+      };
+      channel.postMessage((name = crypto.randomUUID()));
+    })`;
+    expect(await Promise.all(side.map(({ tabId }) => evaluate(tabId, meeting)))).toEqual(
+      side.map(() => true),
     );
-    expect(active).toEqual([1, 1, 1, 1]);
-
-    const { tabId } = await open();
     options.queueMs = 200;
     await expect(open()).rejects.toThrow("Profile still in use");
     options.queueMs = 60000;
-    await expect(pool.view(grant, "viewer", "open", {})).rejects.toThrow("Denied");
+    const waiting = open();
+    const [{ tabId }, ...others] = side as [(typeof side)[0], ...typeof side];
+    for (const other of others) await run("close_tab", other.tabId, { keepWarm: true });
+    await run("close_tab", (await waiting).tabId, { keepWarm: true });
+    const fill = await Promise.all(Array.from({ length: 3 }, () => open()));
     const caller = new AbortController();
     const abandoned = expect(open(caller.signal)).rejects.toThrow("Profile still in use");
     caller.abort();
     await abandoned;
+    for (const other of fill) await run("close_tab", other.tabId, {});
 
     await evaluate(tabId, "window.draft = 'unsent'");
     await expect(evaluate(tabId, "(() => { throw new Error('handler') })()")).rejects.toThrow();
@@ -1725,8 +1729,8 @@ it("watches opted-in profiles, bounds signals and yields to viewers and tools", 
   const pool = sessions(
     {
       ...runtime,
-      page: async (key) => {
-        const page = await runtime.page(key);
+      page: async (...args) => {
+        const page = await runtime.page(...args);
         await page.route("https://fixture.example/**", (route) => {
           if (route.request().url().includes("/api"))
             return route.fulfill({ json: { private: "body-secret" } });

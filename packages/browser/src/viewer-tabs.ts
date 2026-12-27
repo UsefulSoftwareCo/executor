@@ -36,28 +36,22 @@ export const viewerTabs = (
   const originsFor = (grant: Grant): OriginPolicy =>
     options.publicViewer ? anyPublicSite : grant.origins;
 
+  const viewerOf = (key: string) =>
+    [...(active.get(key)?.tabs ?? [])].find((tab) => tab.kind === "viewer");
   const leased = (key: string, owner: string, id: unknown) => {
-    const tab = active.get(key)?.tab;
-    if (tab?.kind !== "viewer" || tab.owner !== owner || tab.id !== id || tab.expires <= Date.now())
+    const tab = viewerOf(key);
+    if (!tab || tab.owner !== owner || tab.id !== id || tab.expires <= Date.now())
       throw new ViewerEnded("Unknown tab");
     return tab;
   };
 
-  const resume = async (key: string, grant: Grant, owner: string) => {
-    const tab = await profiles.yieldTab(key);
-    if (!tab) return undefined;
-    if (tab.kind !== "viewer" || tab.owner !== owner) throw new ProfileBusy("Denied");
-    if (tab.deadline <= Date.now() || tab.expires <= Date.now()) {
-      await profiles.discard(key, true);
-      return undefined;
-    }
+  const resume = async (tab: ViewerTab, grant: Grant) => {
     if (!allowed(tab.page.url(), originsFor(grant))) throw new Error("Origin changed");
     // external: pagehide can deliver a keepalive close after the next window opens.
     tab.stream?.close();
     await tab.controller.release();
     tab.id = randomUUID();
     tab.expires = Math.min(tab.deadline, grant.expiresAt, Date.now() + options.tabMs);
-    return tab;
   };
 
   const show = (tab: ViewerTab, page: Page) => {
@@ -83,36 +77,45 @@ export const viewerTabs = (
 
   const start = async (key: string, grant: Grant, owner: string, args: Args) => {
     const profile = await profiles.acquire(key, grant, "viewer");
+    let page: Page | undefined;
     try {
-      const page = await runtime.page(key, true, (popup) => {
-        const { tab } = profile;
-        if (tab?.kind !== "viewer") return void popup.close().catch(() => undefined);
-        showPopup(tab, popup);
+      page = await runtime.page(key, {
+        sites: grant.origins,
+        person: true,
+        onPopup: (popup) => showPopup(tab, popup),
       });
+      profiles.requireAccess(key, grant);
       const controller = interactive(page, viewport(args.width, args.height), {
         display: args.screen,
         pixelRatio: args.pixelRatio,
       });
-      await controller.ready;
-      await profiles.visit(page, grant.url, grant, originsFor(grant), { viewer: true });
-      if (profiles.revoked(key)) throw new Error("Deleted profile");
-      const deadline = Math.min(Date.now() + viewerMs, grant.expiresAt);
       const tab: ViewerTab = {
         kind: "viewer",
         page,
         id: randomUUID(),
+        lane: key + "/" + randomUUID(),
         owner,
         expires: Math.min(grant.expiresAt, Date.now() + options.tabMs),
-        deadline,
+        deadline: Math.min(Date.now() + viewerMs, grant.expiresAt),
         behind: [],
         controller,
       };
-      profile.tab = tab;
+      await profiles.join(key, profile, tab);
       return tab;
     } catch (error) {
-      await profiles.discard(key);
+      await profiles.abandon(key, page);
       throw error;
     }
+  };
+
+  const claim = async (key: string, grant: Grant, owner: string, args: Args) => {
+    profiles.requireAccess(key, grant);
+    await profiles.current(key);
+    const tab = viewerOf(key);
+    if (tab && tab.owner !== owner) throw new ProfileBusy("Denied");
+    if (tab && tab.deadline > Date.now() && tab.expires > Date.now()) return { tab, fresh: false };
+    if (tab) await profiles.leave(key, tab, true);
+    return { tab: await start(key, grant, owner, args), fresh: true };
   };
 
   const open = async (
@@ -121,13 +124,24 @@ export const viewerTabs = (
     owner: string,
     args: Args,
   ): Promise<ViewerReply> => {
-    await profiles.current(key, grant);
-    const tab = (await resume(key, grant, owner)) ?? (await start(key, grant, owner, args));
-    return {
-      session: tab.id,
-      origin: new URL(tab.page.url()).origin,
-      ...(options.publicViewer ? { anyPublicSite: true } : {}),
-    };
+    const { tab, fresh } = await lanes.run(key, () => claim(key, grant, owner, args));
+    return lanes.run(tab.lane, async () => {
+      if (fresh)
+        try {
+          await tab.controller.ready;
+          await profiles.visit(tab.page, grant.url, grant, originsFor(grant), { viewer: true });
+          if (profiles.revoked(key)) throw new Error("Deleted profile");
+        } catch (error) {
+          await lanes.run(key, () => profiles.leave(key, tab, false));
+          throw error;
+        }
+      else await resume(tab, grant);
+      return {
+        session: tab.id,
+        origin: new URL(tab.page.url()).origin,
+        ...(options.publicViewer ? { anyPublicSite: true } : {}),
+      };
+    });
   };
 
   const act = async (
@@ -187,7 +201,7 @@ export const viewerTabs = (
       tab.generation === generation &&
       controller === tab.controller &&
       !profiles.revoked(key) &&
-      active.get(key)?.tab === tab &&
+      viewerOf(key) === tab &&
       tab.id === args.session &&
       !tab.page.isClosed() &&
       tab.expires > Date.now() &&
@@ -213,26 +227,19 @@ export const viewerTabs = (
     args: Args,
   ): Promise<ViewerReply> => {
     const key = profiles.keyOf(grant);
-    if (action === "open") {
-      const tab = active.get(key)?.tab;
-      if (tab?.kind === "tool" && !tab.reuse?.idle && !tab.page.isClosed())
-        throw new ProfileBusy("Denied");
-    }
+    profiles.requireAccess(key, grant);
+    if (action === "open") return open(key, grant, owner, args);
+    const { lane } = leased(key, owner, args.session);
     // external: an answer that waited behind slow input would look like a slow network.
-    if (action === "signal") {
+    if (action === "signal") return act(leased(key, owner, args.session), grant, action, args);
+    return lanes.run(lane, async () => {
       profiles.requireAccess(key, grant);
-      return act(leased(key, owner, args.session), grant, action, args);
-    }
-    return lanes.run(key, async () => {
-      profiles.requireAccess(key, grant);
-      if (action === "open") return open(key, grant, owner, args);
       const tab = leased(key, owner, args.session);
-      if (action === "close") {
-        const saved = (await profiles.finish(key, tab)) === "saved";
-        closed(key, grant);
-        return { saved };
-      }
-      return act(tab, grant, action, args);
+      if (action !== "close") return act(tab, grant, action, args);
+      const session = await lanes.run(key, () => profiles.leave(key, tab, true));
+      if (!session) throw new Error("Unconfirmed browser release");
+      if (session === "saved") closed(key, grant);
+      return { saved: session === "saved" };
     });
   };
 

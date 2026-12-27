@@ -23,19 +23,10 @@ export const sessions = (
   const viewers = viewerTabs(profiles, runtime, tools.warmSoon);
   const { lanes } = profiles;
 
-  const expire = () => {
-    for (const [key, profile] of profiles.active) {
-      const { tab } = profile;
-      if (tab && !lanes.held(key) && tab.expires <= Date.now())
-        void profiles
-          .track(profiles.retire(key, profile))
-          .catch(() => console.error("Browser profile retirement failed"));
-    }
-  };
   const reaper = setInterval(
     () => {
       watches.resumeIdle();
-      expire();
+      profiles.expire();
       tools.warmIdle();
     },
     Math.min(1000, options.tabMs),
@@ -99,22 +90,23 @@ export const sessions = (
   const invoke = async (grant: Grant, method: string, args: Args, signal?: AbortSignal) => {
     const key = profiles.keyOf(grant);
     profiles.requireAccess(key, grant);
-    if (method === "browser_open_tab") return tools.open(key, grant, args, signal);
-    return lanes.run(key, async () => {
-      profiles.requireAccess(key, grant);
-      await profiles.current(key);
-      switch (method) {
-        case "browser_close_tab":
-          return tools.close(key, grant, args);
-        case "browser_action":
-          return tools.act(key, args);
-        case "browser_eval":
-          return tools.evaluate(key, args);
-        default:
+    switch (method) {
+      case "browser_open_tab":
+        return tools.open(key, grant, args, signal);
+      case "browser_close_tab":
+        return tools.close(key, grant, args);
+      case "browser_action":
+        return tools.act(key, args);
+      case "browser_eval":
+        return tools.evaluate(key, args);
+      default:
+        return lanes.run(key, async () => {
+          profiles.requireAccess(key, grant);
+          await profiles.current(key);
           if (!grant.watchers) throw new Error("Watchers unavailable");
           return watcherOperation(key, grant, method, args);
-      }
-    });
+        });
+    }
   };
 
   return {

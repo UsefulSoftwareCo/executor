@@ -56,10 +56,15 @@ const proxySettings = (server: string) => ({
 });
 const noNetwork = proxySettings("http://127.0.0.1:1");
 
-export const prepareProfile = async (directory: string, proxy: string) => {
+export const prepareProfile = async (directory: string, proxy: string, anyPublicSite = false) => {
   await mkdir(directory, { recursive: true, mode: 0o700 });
   // external: 3 blocks every download. Playwright denies them only in the browser's first profile.
-  const preferences = { ...proxySettings(proxy), download_restrictions: 3 };
+  const preferences = {
+    ...proxySettings(proxy),
+    download_restrictions: 3,
+    // external: A page's hint to connect early names any host, and extension rules do not see it. 2 ignores hints.
+    ...(anyPublicSite ? { net: { network_prediction_options: 2 } } : {}),
+  };
   await writeFile(join(directory, "Preferences"), JSON.stringify(preferences), { mode: 0o600 });
 };
 
@@ -146,7 +151,6 @@ interface BrowseOptions {
   readonly directory: string;
   readonly profiles: readonly string[];
   readonly window: boolean;
-  readonly video: boolean;
 }
 
 export type Browse = Awaited<ReturnType<typeof startBrowse>>;
@@ -161,7 +165,6 @@ export const startBrowse = async ({
   directory,
   profiles,
   window,
-  video,
 }: BrowseOptions) => {
   if (process.env.BROWSER_CLOUDFLARE_EGRESS === "1") await trustCloudflare(directory);
   if (!window) await prepareProfile(join(directory, "Default"), noNetwork.proxy.server);
@@ -175,7 +178,7 @@ export const startBrowse = async ({
   const { chromium } = await import("playwright-core");
   const headless = !linux && !window;
   const [extension, identity] = await Promise.all([
-    video ? captureExtension(directory) : undefined,
+    captureExtension(directory),
     headless ? headlessIdentity(executablePath) : undefined,
   ]);
   const env = {
@@ -185,7 +188,7 @@ export const startBrowse = async ({
     MALLEABLE_CONFIG: join(directory, "config.json"),
   };
   const args = [
-    ...(extension?.args ?? []),
+    ...extension.args,
     ...(window ? [outOfSight] : ["--enable-features=WebMCP"]),
     ...(identity ? ["--user-agent=" + identity.userAgent] : []),
     ...(linux ? ["--ozone-platform=headless", "--disable-gpu"] : []),
@@ -217,7 +220,7 @@ export const startBrowse = async ({
       env,
       acceptDownloads: false,
       ignoreDefaultArgs: [
-        ...(extension?.ignoreDefaultArgs ?? []),
+        ...extension.ignoreDefaultArgs,
         disableFeatures(playwrightDisables),
         "--disable-popup-blocking",
         "--disable-ipc-flooding-protection",
@@ -234,10 +237,9 @@ export const startBrowse = async ({
         await bounded(outcome, hideMs);
         windows.add(root);
       }
-      if (extension) extensions.set(root, extension);
+      extensions.set(root, extension);
       const major = Number.parseInt(browser.version(), 10);
       if (!Number.isInteger(major)) throw new Error("Unknown browser version");
-      const seen = new Set([await contextOf(first)]);
       // external: Chromium passes these arguments to the browser that already uses the directory, then exits.
       const showOnLinux: Show = (name) => {
         const child = spawn(
@@ -252,24 +254,34 @@ export const startBrowse = async ({
           );
         });
       };
-      const show = window ? undefined : linux ? showOnLinux : await showOnMac(browser);
+      const seen = new Set([await contextOf(first)]);
+      const cdp = await browser.newBrowserCDPSession();
+      const blankTabs = async () => {
+        const { targetInfos } = await cdp.send("Target.getTargets");
+        return targetInfos.filter(
+          ({ type, url, openerId }) => type === "page" && url === "about:blank" && !openerId,
+        );
+      };
       const openings = turns();
+      const show = linux ? showOnLinux : await showOnMac(browser);
       return {
         root,
         first,
         major,
         identity,
-        open: (name: string): Promise<Page> =>
+        open: (name: string, beside?: Page): Promise<Page> =>
           openings.run("open", async () => {
-            if (!show) throw new Error("Single browser profile");
+            const known = beside && (await contextOf(beside));
+            const ours = (context = "") => (known ? context === known : !seen.has(context));
+            const before = new Set((await blankTabs()).map(({ targetId }) => targetId));
             let resolve!: (page: Page) => void;
             const promise = new Promise<Page>((done) => {
               resolve = done;
             });
             const arrived = async (page: Page) => {
-              if (page.url() !== "about:blank") return;
+              if (page.url() !== "about:blank" || (await page.opener().catch(() => page))) return;
               const context = await contextOf(page).catch(() => undefined);
-              if (!context || seen.has(context)) return;
+              if (!context || !ours(context)) return;
               seen.add(context);
               resolve(page);
             };
@@ -277,6 +289,15 @@ export const startBrowse = async ({
             try {
               const [page] = await bounded(Promise.all([promise, show(name)]), showMs);
               return page;
+            } catch (error) {
+              // external: On a busy computer a tab can load long after it opened, and it keeps its profile's files open.
+              const late = (await blankTabs()).filter(
+                ({ targetId, browserContextId }) => !before.has(targetId) && ours(browserContextId),
+              );
+              await Promise.all(
+                late.map(({ targetId }) => cdp.send("Target.closeTarget", { targetId })),
+              );
+              throw error;
             } finally {
               root.off("page", arrived);
             }

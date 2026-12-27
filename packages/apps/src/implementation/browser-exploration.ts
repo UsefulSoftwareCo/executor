@@ -64,7 +64,7 @@ export class BrowserExplorationError extends Schema.TaggedError<BrowserExplorati
       case "profile":
         return "No linked browser profile has this profileId. Call profiles and pass one of its IDs.";
       case "busy":
-        return "This browser profile is still in use. Close its browser window or wait for other calls to finish, then try again.";
+        return "Other calls are still using this browser profile. Wait for them to finish, then try again.";
       case "page":
         return "The browser could not confirm this run. Check the site before repeating any action.";
       case "step":

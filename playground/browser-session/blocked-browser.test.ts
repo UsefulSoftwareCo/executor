@@ -13,7 +13,7 @@ it("keeps a viewer's page open and names the site when navigation is blocked", a
   const home = "https://example.com/";
   try {
     await runtime.open("a", ["https://example.com"], store);
-    const page = await runtime.page("a", true);
+    const page = await runtime.page("a", { person: true });
     await page.goto(home);
     for (const [target, origin] of [
       ["https://example.org/callback?code=private", "https://example.org"],

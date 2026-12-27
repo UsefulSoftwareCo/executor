@@ -87,6 +87,25 @@ it("removes a closed profile's folder again when Chromium writes to it late", as
   }
 });
 
+it("closes a tab that takes too long to open, so its profile can still be saved", async () => {
+  const { runtime, store, close } = await setup(1);
+  try {
+    await runtime.open("a", ["https://example.com"], store);
+    const context = await runtime.open("b", ["https://example.com"], store);
+    await runtime.page("b");
+    const opened = context.waitForEvent("page");
+    const missed = vi.spyOn(context, "on").mockImplementationOnce(() => context);
+    const refused = expect(runtime.page("b")).rejects.toThrow("Browser deadline exceeded");
+    const closed = (await opened).waitForEvent("close", { timeout: 20_000 });
+    await Promise.all([refused, closed]);
+    missed.mockRestore();
+    await runtime.page("b");
+    expect(await runtime.release("b", true)).toBe("saved");
+  } finally {
+    await close();
+  }
+});
+
 it("saves a profile whose unsaved files stay open and rests its name", async () => {
   const { profileRoot, runtime, store, close } = await setup(1);
   const log = vi.spyOn(console, "error").mockImplementation(() => undefined);

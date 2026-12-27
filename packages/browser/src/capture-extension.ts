@@ -29,6 +29,10 @@ interface Chrome {
   };
   debugger: { getTargets(): Promise<{ id: string; type: string; tabId?: number }[]> };
   tabCapture: { getMediaStreamId(options: { targetTabId: number }): Promise<string> };
+  declarativeNetRequest: {
+    getSessionRules(): Promise<{ id: number }[]>;
+    updateSessionRules(options: { removeRuleIds: number[]; addRules: object[] }): Promise<void>;
+  };
 }
 declare const chrome: Chrome;
 
@@ -56,16 +60,44 @@ function worker(page: string) {
   chrome.runtime.onStartup.addListener(() => void ensure().catch(() => undefined));
   chrome.runtime.onInstalled.addListener(() => void ensure().catch(() => undefined));
   void ensure().catch(() => undefined);
+  const limit = async (rules: TabRule[]) => {
+    const targets = await chrome.debugger.getTargets();
+    // external: A tab can close at any moment, and a rule that names no tab would apply to all of them.
+    const ids = (tabs: (string | -1)[]) =>
+      tabs.flatMap((tab) =>
+        tab === -1 ? tab : (targets.find((target) => target.id === tab)?.tabId ?? []),
+      );
+    const old = await chrome.declarativeNetRequest.getSessionRules();
+    await chrome.declarativeNetRequest.updateSessionRules({
+      removeRuleIds: old.map(({ id }) => id),
+      addRules: rules.flatMap(({ allow, tabs, exceptTabs, ...condition }, index) => {
+        const tabIds = tabs && ids(tabs);
+        if (tabIds?.length === 0) return [];
+        return {
+          id: index + 1,
+          priority: allow ? 2 : 1,
+          action: { type: allow ? "allow" : "block" },
+          condition: {
+            ...condition,
+            ...(tabIds && { tabIds }),
+            ...(exceptTabs && { excludedTabIds: ids(exceptTabs) }),
+          },
+        };
+      }),
+    });
+  };
   chrome.runtime.onMessage.addListener((message, sender, reply) => {
+    if (sender.id !== chrome.runtime.id || sender.url !== url) return false;
+    if (message && typeof message === "object" && "rules" in message) {
+      limit(message.rules as TabRule[]).then(
+        () => reply({ limited: true }),
+        () => reply({}),
+      );
+      return true;
+    }
     const target =
       message && typeof message === "object" && "target" in message ? message.target : undefined;
-    if (
-      sender.id !== chrome.runtime.id ||
-      sender.url !== url ||
-      typeof target !== "string" ||
-      !/^[A-F0-9]{32}$/u.test(target)
-    )
-      return false;
+    if (typeof target !== "string" || !/^[A-F0-9]{32}$/u.test(target)) return false;
     chrome.debugger
       .getTargets()
       .then((targets) => {
@@ -81,6 +113,15 @@ function worker(page: string) {
   });
 }
 
+// external: -1 stands for requests that belong to no tab, such as those of a shared worker.
+export interface TabRule {
+  allow: boolean;
+  tabs?: (string | -1)[];
+  exceptTabs?: (string | -1)[];
+  initiatorDomains?: string[];
+  regexFilter?: string;
+  resourceTypes: string[];
+}
 export interface CaptureStart {
   key: string;
   target: string;
@@ -376,6 +417,7 @@ function capture() {
   };
   Reflect.set(globalThis, "executorCapture", {
     start,
+    limit: (rules: TabRule[]) => chrome.runtime.sendMessage({ rules }),
     stop: (key: string) => sessions.get(key)?.stop(),
     ack: (key: string, seq: number) => sessions.get(key)?.ack?.(seq),
     tune: (key: string, rate: number) => sessions.get(key)?.tune?.(rate),
@@ -403,7 +445,7 @@ export const captureExtension = async (profile: string): Promise<CaptureExtensio
       manifest_version: 3,
       name: "Executor capture",
       version: "1",
-      permissions: ["tabCapture", "offscreen", "debugger"],
+      permissions: ["tabCapture", "offscreen", "debugger", "declarativeNetRequest"],
       background: { service_worker: "worker.js" },
       content_security_policy: { extension_pages: "default-src 'self'" },
     }),

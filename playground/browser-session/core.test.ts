@@ -30,7 +30,8 @@ import {
   viewerProfile,
 } from "../../packages/sdk/src/implementation/browser-viewer.ts";
 import { ProviderId } from "../../packages/sdk/src/contracts/shared.ts";
-import { declaredGrant } from "../../packages/browser/src/policy.ts";
+import { anyPublicSite, declaredGrant, type Grant } from "../../packages/browser/src/policy.ts";
+import { tabRules } from "../../packages/browser/src/tab-limits.ts";
 import { ProfileBusy, turns } from "../../packages/browser/src/turns.ts";
 
 import {
@@ -397,16 +398,53 @@ const watchStream = (pictures: () => Buffer) => {
   };
 };
 
+it("limits each tab to its own hosts and leaves a person's tab alone", () => {
+  const narrow = ["https://app.example.com"];
+  const wide = ["https://app.example.com", "https://*.cdn.example.net"];
+  const rules = tabRules([
+    { id: "person", access: anyPublicSite },
+    { id: "old", access: narrow },
+    { id: "new", access: wide },
+  ]);
+  const reaches = (tab: string | -1, url: string) => {
+    const applies = rules.filter(
+      ({ tabs, exceptTabs, regexFilter }) =>
+        (tabs ? tabs.includes(tab) : !exceptTabs?.includes(tab)) &&
+        (!regexFilter || new RegExp(regexFilter, "u").test(url)),
+    );
+    return !applies.length || applies.some(({ allow }) => allow);
+  };
+  expect(reaches("person", "https://elsewhere.example/")).toBe(true);
+  for (const tab of ["old", "new", -1] as const) {
+    expect(reaches(tab, "wss://app.example.com/live")).toBe(true);
+    for (const url of [
+      "https://app.example.com.evil.example/",
+      "https://appxexample.com/",
+      "https://a.b.cdn.example.net/",
+      "https://cdn.example.net/",
+      "http://app.example.com/",
+    ])
+      expect(reaches(tab, url)).toBe(false);
+  }
+  expect(reaches("old", "https://a.cdn.example.net/")).toBe(false);
+  expect(reaches("new", "https://a.cdn.example.net/")).toBe(true);
+  expect(reaches("just-opened", "https://app.example.com/")).toBe(false);
+  expect(tabRules([{ id: "person", access: anyPublicSite }])).toEqual([]);
+});
+
 it("saves the session of a page that never lets go", async () => {
   const release = vi.fn(async () => "saved" as const);
+  const open = async () => ({ isClosed: () => false });
   const profiles = liveProfiles(
-    { release } as unknown as Parameters<typeof liveProfiles>[0],
+    { open, release } as unknown as Parameters<typeof liveProfiles>[0],
     {} as Parameters<typeof liveProfiles>[1],
-    {} as Parameters<typeof liveProfiles>[2],
+    { maxContexts: 1 } as Parameters<typeof liveProfiles>[2],
   );
+  const grant = { origins: ["https://example.com"] } as unknown as Grant;
   const controller = { close: () => new Promise<void>(() => undefined) };
   const tab = { kind: "viewer", controller } as unknown as ViewerTab;
-  expect(await profiles.finish("profile", tab)).toBe("saved");
+  (await profiles.acquire("profile", grant, "viewer")).tabs.add(tab);
+  expect(await profiles.leave("profile", tab, true)).toBe("saved");
   expect(release.mock.calls).toEqual([["profile", true]]);
 });
 

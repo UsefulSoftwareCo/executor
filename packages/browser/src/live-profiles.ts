@@ -1,13 +1,7 @@
 import type { BrowserContext, Page, Request } from "playwright-core";
 import type { interactive } from "./interactive.ts";
 import type { record } from "./recorder.ts";
-import {
-  allowed,
-  profileDescriptor,
-  anyPublicSite,
-  type Grant,
-  type OriginPolicy,
-} from "./policy.ts";
+import { allowed, profileDescriptor, type Grant, type OriginPolicy } from "./policy.ts";
 import type { responseWaits } from "./responses.ts";
 import type { createRuntime } from "./runtime.ts";
 import { digest, type snapshots } from "./state.ts";
@@ -29,11 +23,13 @@ export interface SessionOptions {
 interface OpenTab {
   page: Page;
   id: string;
+  lane: string;
   origin: string;
   expires: number;
 }
 export interface ToolTab extends OpenTab {
   kind: "tool";
+  origins: string;
   reuse?: {
     idle: boolean;
     idleSince: number;
@@ -54,17 +50,20 @@ export interface ViewerTab extends Omit<OpenTab, "origin"> {
   generation?: symbol;
   stream?: ReturnType<typeof liveStream>;
 }
-export interface WatchTab extends Omit<OpenTab, "id"> {
+export interface WatchTab extends Omit<OpenTab, "id" | "lane"> {
   kind: "watch";
   watcher: Awaited<ReturnType<typeof startWatcher>>;
   delivery: ReturnType<typeof deliverActivity>;
 }
+export type Tab = ToolTab | ViewerTab | WatchTab;
 interface LiveProfile {
   context: BrowserContext;
-  origins: string;
-  tab?: ToolTab | ViewerTab | WatchTab;
+  tabs: Set<Tab>;
+  separateWindow: boolean;
+  unsaved: boolean;
 }
-type Kind = NonNullable<LiveProfile["tab"]>["kind"];
+type Kind = Tab["kind"];
+const gives = (tab: Tab) => tab.kind === "watch" || (tab.kind === "tool" && !!tab.reuse?.idle);
 
 export type Args = Readonly<Record<string, unknown>>;
 // external: Apps that are already installed refuse a reply without these fields.
@@ -73,6 +72,7 @@ export class ViewerEnded extends Error {}
 export class DeadlineExceeded extends Error {}
 
 const watchGraceMs = 60_000;
+const detachMs = 2000;
 
 export const bounded = async <T>(promise: Promise<T>, ms: number) => {
   let timer: NodeJS.Timeout | undefined;
@@ -121,7 +121,7 @@ export const liveProfiles = (
     if (revoked(key) || grant.expiresAt <= Date.now()) throw new Error("Unavailable");
   };
 
-  const detach = async (tab: NonNullable<LiveProfile["tab"]>) => {
+  const detach = async (tab: Tab) => {
     switch (tab.kind) {
       case "watch":
         return tab.delivery.close();
@@ -134,39 +134,95 @@ export const liveProfiles = (
         return tab.controller.close();
     }
   };
+  // external: A busy computer can take longer to let go of a page, which must not cost the sign-in.
+  const letGo = (tab: Tab) => bounded(detach(tab), detachMs).catch(() => undefined);
+  const inUse = ({ tabs }: LiveProfile, except?: Tab) =>
+    [...tabs].some((tab) => tab !== except && !gives(tab));
+
   const discard = async (key: string, save = false) => {
     const profile = active.get(key);
+    if (!profile) return undefined;
     active.delete(key);
-    if (profile?.tab) await detach(profile.tab).catch(() => undefined);
+    await Promise.all([...profile.tabs].map(letGo));
     try {
-      if (profile) await runtime.release(key, save);
+      return await runtime.release(key, save || profile.unsaved);
     } finally {
       lanes.wake(key);
     }
   };
-  const retire = (key: string, profile: LiveProfile, drain = false) =>
-    lanes.run(key, async () => {
-      if (active.get(key) !== profile) return;
-      const tab = profile.tab;
-      await discard(key, drain || (!!tab && (tab.kind !== "tool" || tab.reuse?.idle === true)));
-    });
+  const shut = async (key: string, profile: LiveProfile, tab: Tab) => {
+    const page = (tab.kind === "viewer" && tab.behind[0]) || tab.page;
+    profile.tabs.delete(tab);
+    await letGo(tab);
+    await runtime.closePage(key, page);
+  };
+  const saveSession = async (key: string) => {
+    const session = await runtime.session(key);
+    const origins = await runtime.storage(key);
+    if (session && origins) await store.saveSession(key, { ...session, origins });
+  };
+  // external: Chromium's own files can only be copied once every tab is closed, so the last tab in use saves them.
+  const leave = async (key: string, tab: Tab, save: boolean) => {
+    const profile = active.get(key);
+    if (!profile?.tabs.has(tab)) return undefined;
+    if (!inUse(profile, tab)) return discard(key, save);
+    await shut(key, profile, tab);
+    lanes.wake(key);
+    if (tab.kind === "viewer") {
+      profile.unsaved = true;
+      await saveSession(key).catch(() => console.error("Browser profile save failed (session)"));
+    }
+    return "pending" as const;
+  };
+  const abandon = async (key: string, page?: Page) => {
+    const profile = active.get(key);
+    if (!profile) return;
+    if (!profile.tabs.size) await discard(key);
+    else if (page) await runtime.closePage(key, page);
+  };
+  const current = async (key: string) => {
+    const profile = active.get(key);
+    if (!profile) return undefined;
+    if (profile.context.isClosed()) await discard(key).catch(() => undefined);
+    else
+      for (const tab of profile.tabs)
+        if (tab.page.isClosed()) await leave(key, tab, false).catch(() => undefined);
+    return active.get(key);
+  };
 
-  const idleSince = ({ tab }: LiveProfile) =>
-    tab?.kind === "tool" && tab.reuse?.idle ? tab.reuse.idleSince : Infinity;
+  const expired = (tab: Tab) =>
+    tab.expires <= Date.now() && !("lane" in tab && lanes.held(tab.lane));
+  const expire = () => {
+    for (const [key, profile] of active) {
+      if (lanes.held(key) || ![...profile.tabs].some(expired)) continue;
+      const operation = lanes.run(key, async () => {
+        for (const tab of profile.tabs)
+          if (expired(tab)) await leave(key, tab, tab.kind !== "tool" || gives(tab));
+      });
+      void track(operation).catch(() => console.error("Browser profile retirement failed"));
+    }
+  };
+
+  const idleSince = ({ tabs }: LiveProfile) =>
+    Math.max(
+      ...[...tabs].map((tab) =>
+        tab.kind === "tool" && tab.reuse?.idle ? tab.reuse.idleSince : Infinity,
+      ),
+    );
   const victimFor = (kind: Kind) => {
     const free = [...active].filter(([key]) => !lanes.held(key));
     const latest = Date.now() - (kind === "watch" ? watchGraceMs : 0);
     const [parked] = free
       .filter(([, profile]) => idleSince(profile) <= latest)
       .sort(([, a], [, b]) => idleSince(a) - idleSince(b));
-    if (parked || kind === "watch") return parked;
-    return free.findLast(([, { tab }]) => tab?.kind === "watch");
+    if (parked || kind === "watch") return parked?.[0];
+    return free.findLast(([, { tabs }]) => [...tabs].every((tab) => tab.kind === "watch"))?.[0];
   };
   const makeRoom = async (key: string, grant: Grant, kind: Kind) => {
     while (active.size + opening.size > options.maxContexts) {
       const victim = victimFor(kind);
       if (!victim) throw new Error("Capacity");
-      await retire(...victim).catch(() => undefined);
+      await lanes.run(victim, () => discard(victim, true)).catch(() => undefined);
       requireAccess(key, grant);
     }
   };
@@ -179,61 +235,43 @@ export const liveProfiles = (
     keyOf,
     revoked,
     requireAccess,
+    current,
     discard,
-    retire,
+    leave,
+    abandon,
+    shut,
+    inUse,
+    expire,
     hasRoom: () => active.size + opening.size < options.maxContexts,
 
-    async current(key: string, grant?: Grant) {
-      const profile = active.get(key);
-      if (!profile) return undefined;
-      if (grant && profile.origins !== String(grant.origins)) await this.yieldTab(key);
-      if (active.get(key) !== profile) return undefined;
-      if (!profile.context.isClosed() && !profile.tab?.page.isClosed()) return profile;
-      await discard(key);
-      return undefined;
-    },
-
-    async finish(key: string, tab: ToolTab | ViewerTab) {
-      try {
-        // external: A busy computer can take longer to let go of a page, which must not cost the sign-in.
-        await bounded(detach(tab), 2000).catch(() => undefined);
-        active.delete(key);
-        const session = await runtime.release(key, true);
-        if (!session) throw new Error("Unconfirmed browser release");
-        lanes.wake(key);
-        return session;
-      } catch (error) {
-        await discard(key);
-        throw error;
-      }
-    },
-
-    async yieldTab(key: string) {
-      const tab = active.get(key)?.tab;
-      if (tab?.kind === "watch" || (tab?.kind === "tool" && tab.reuse?.idle)) {
-        await discard(key, true);
-        return undefined;
-      }
-      return tab;
+    async join(key: string, profile: LiveProfile, tab: Tab) {
+      const yielding = [...profile.tabs].filter(gives);
+      profile.tabs.add(tab);
+      for (const other of yielding) await shut(key, profile, other);
     },
 
     async acquire(key: string, grant: Grant, kind: Kind) {
-      const existing = active.get(key);
-      if (existing) return existing;
+      const existing = await current(key);
+      if (existing) {
+        // external: Some sites refuse sign-in from a browser that has no window, and a profile cannot be open twice.
+        const reopen = kind === "viewer" && runtime.separateWindow && !existing.separateWindow;
+        if (!reopen || inUse(existing)) return existing;
+        await discard(key, true);
+      }
       opening.add(key);
       try {
         await makeRoom(key, grant, kind);
-        const context = await runtime.open(
-          key,
-          grant.origins,
-          store,
-          kind === "viewer" && options.publicViewer ? anyPublicSite : undefined,
-        );
+        const context = await runtime.open(key, grant.origins, store, kind === "viewer");
         if (revoked(key)) {
           await runtime.release(key, false);
           throw new Error("Deleted profile");
         }
-        const profile: LiveProfile = { context, origins: String(grant.origins) };
+        const profile: LiveProfile = {
+          context,
+          tabs: new Set(),
+          separateWindow: kind === "viewer" && runtime.separateWindow,
+          unsaved: false,
+        };
         active.set(key, profile);
         return profile;
       } finally {
@@ -275,7 +313,7 @@ export const liveProfiles = (
       lanes.wakeAll();
       await Promise.allSettled(pending);
       const results = await Promise.allSettled(
-        [...active].map(([key, profile]) => retire(key, profile, true)),
+        [...active.keys()].map((key) => lanes.run(key, () => discard(key, true))),
       );
       await runtime.close().finally(store.settled);
       if (results.some((result) => result.status === "rejected"))

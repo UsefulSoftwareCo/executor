@@ -67,6 +67,7 @@ const fakeRuntime = () => {
     open: vi.fn(async () => ({ isClosed: () => false })),
     page: async () => fakePage(),
     release,
+    closePage: async () => undefined,
     forget: async () => undefined,
     close: async () => undefined,
   } as unknown as ReturnType<typeof createRuntime>;
@@ -86,7 +87,7 @@ const occupied = async (tabs: Tab[]) => {
   const profiles = liveProfiles(runtime, store, options);
   for (const [index, tab] of tabs.entries()) {
     const profile = await profiles.acquire("profile-" + index, grantFor("acc_test"), tab.kind);
-    profile.tab = tab;
+    profile.tabs.add(tab);
   }
   const open = (kind: Tab["kind"]) =>
     profiles.lanes.run("new", () => profiles.acquire("new", grantFor("acc_test"), kind));
@@ -297,7 +298,7 @@ printf '%s\\n' "$@" > "${directory}/arguments"
     );
     await chmod(executablePath, 0o700);
     await expect(
-      startBrowse({ executablePath, directory, profiles: [], window: false, video: false }),
+      startBrowse({ executablePath, directory, profiles: [], window: false }),
     ).rejects.toThrow();
     const passed = (await readFile(join(directory, "arguments"), "utf8")).split("\n");
     const features = passed.filter((argument) => argument.startsWith("--disable-features="));

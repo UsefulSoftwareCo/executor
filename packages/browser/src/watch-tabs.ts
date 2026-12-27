@@ -1,4 +1,5 @@
 import { bounded, metadata, type Args, type LiveProfiles, type WatchTab } from "./live-profiles.ts";
+import type { Page } from "playwright-core";
 import { allowed, type Grant } from "./policy.ts";
 import { primitive } from "./primitives.ts";
 import type { createRuntime } from "./runtime.ts";
@@ -20,6 +21,9 @@ export const watchTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cre
   const subscriptions = new Map<string, Subscription>();
   const subscribed = { ...metadata, tabId: "", subscribed: true };
 
+  const watchOf = (key: string) =>
+    [...(active.get(key)?.tabs ?? [])].find((tab) => tab.kind === "watch");
+
   const start = async (
     key: string,
     grant: Grant,
@@ -28,9 +32,10 @@ export const watchTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cre
     deliver: (tab: Omit<WatchTab, "delivery">) => WatchTab["delivery"],
   ) => {
     const profile = await profiles.acquire(key, grant, "watch");
+    let page: Page | undefined;
     try {
       const { origin } = new URL(grant.url);
-      const page = await runtime.page(key);
+      page = await runtime.page(key, { sites: grant.origins });
       const watcher = await startWatcher(page, origin, sources);
       await profiles.visit(page, grant.url, grant, [origin]);
       if (sources.selector)
@@ -42,9 +47,9 @@ export const watchTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cre
         );
       if (profiles.revoked(key)) throw new Error("Deleted profile");
       const tab = { kind: "watch" as const, page, origin, expires, watcher };
-      profile.tab = Object.assign(tab, { delivery: deliver(tab) });
+      await profiles.join(key, profile, Object.assign(tab, { delivery: deliver(tab) }));
     } catch (error) {
-      await profiles.discard(key);
+      await profiles.abandon(key, page);
       throw error;
     }
   };
@@ -61,13 +66,12 @@ export const watchTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cre
 
   const subscribe = async (key: string, grant: Grant, args: Args, resume = false) => {
     profiles.requireAccess(key, grant);
-    const tab = (await profiles.current(key))?.tab;
+    const profile = await profiles.current(key);
     if (!grant.watchers) throw new Error("Watchers unavailable");
     const sources = watcherSources(args.sources);
     const hook = registration(args.hook);
     const target = options.watcherTarget;
     const registered = subscriptions.get(key);
-    if (tab?.kind === "tool" && tab.reuse?.idle) await profiles.yieldTab(key);
     if (!target) throw new Error("Live Watchers unavailable");
     if (!registered && subscriptions.size >= options.maxContexts)
       throw new Error("Watcher capacity");
@@ -83,15 +87,13 @@ export const watchTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cre
         args: { hook, sources },
         retryAt: Date.now() + (resume ? 10000 : 1000),
       });
-    const occupant = active.get(key)?.tab;
-    if (occupant?.kind === "watch") {
-      if (unchanged(occupant, sources, hook.subscription)) {
-        register();
-        occupant.expires = expires;
-        return subscribed;
-      }
-      await profiles.yieldTab(key);
-    } else if (occupant) {
+    const watching = watchOf(key);
+    if (watching && unchanged(watching, sources, hook.subscription)) {
+      register();
+      watching.expires = expires;
+      return subscribed;
+    }
+    if (profile && profiles.inUse(profile)) {
       register();
       return subscribed;
     }
@@ -103,7 +105,7 @@ export const watchTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cre
         opened.watcher,
         () =>
           !profiles.revoked(key) &&
-          active.get(key)?.tab === opened &&
+          watchOf(key) === opened &&
           subscriptions.get(key)?.id === hook.subscription &&
           opened.expires > Date.now() &&
           !opened.page.isClosed() &&
@@ -121,9 +123,9 @@ export const watchTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cre
   };
 
   const delivered = (key: string, args: Args) => {
-    const tab = active.get(key)?.tab;
+    const tab = watchOf(key);
     if (
-      tab?.kind !== "watch" ||
+      !tab ||
       tab.delivery.subscription !== args.subscription ||
       !allowed(tab.page.url(), [tab.origin]) ||
       tab.expires <= Date.now()
@@ -138,8 +140,8 @@ export const watchTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cre
 
     async unsubscribe(key: string, args: Args) {
       if (subscriptions.get(key)?.id === args.subscription && subscriptions.delete(key)) {
-        const tab = active.get(key)?.tab;
-        if (tab?.kind === "watch") await profiles.discard(key, true);
+        const tab = watchOf(key);
+        if (tab) await profiles.leave(key, tab, true);
       }
       return { ...metadata, tabId: "", stopped: true };
     },
@@ -167,7 +169,9 @@ export const watchTabs = (profiles: LiveProfiles, runtime: ReturnType<typeof cre
         if (
           lanes.held(key) ||
           record.retryAt > Date.now() ||
-          (profile && !profile.tab?.page.isClosed() && !profile.context.isClosed())
+          (profile &&
+            !profile.context.isClosed() &&
+            [...profile.tabs].some(({ page }) => !page.isClosed()))
         )
           continue;
         record.retryAt = Date.now() + 10000;

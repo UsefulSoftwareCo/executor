@@ -138,9 +138,9 @@ such as a chat over an encrypted WebSocket. Use the first of these that works:
    returns that step's number in `failed`, starting at 1, and why in `problem`. Wait for
    the expected record. A virtual list may render only a few rows.
 
-Calls that open a page on one profile run one at a time and wait for their turn, so
-callers can send several at once. Keep each handler short and never nest `withPage`
-for the same profile. Calls can resume a page that an earlier one left open. Pass
+Calls on one profile run side by side, each in its own tab with the same sign-in, so
+callers can send several at once. More than four wait for their turn. Keep each handler
+short and never nest `withPage` for the same profile. Calls can resume a page that an earlier one left open. Pass
 `{ ...session, fresh: true }` to load it again. This also happens after a failed handler.
 
 ## Rules for finished tools
