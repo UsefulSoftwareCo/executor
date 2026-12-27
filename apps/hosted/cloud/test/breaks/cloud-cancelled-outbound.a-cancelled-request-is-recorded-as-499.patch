@@ -1,0 +1,20 @@
+--- a/apps/hosted/cloud/src/implementation/app-egress.ts
++++ b/apps/hosted/cloud/src/implementation/app-egress.ts
+@@ -30,8 +30,6 @@ export const egressFailure = (stage: AppEgressFailed["stage"], error: unknown) =
+   });
+ };
+ 
+-const callerCancelled = 499;
+-
+ export const answerFor = <E, R>(
+   caller: AbortSignal,
+   fetch: () => Promise<Response>,
+@@ -40,7 +38,7 @@ export const answerFor = <E, R>(
+   Effect.tryPromise({ try: fetch, catch: (error) => egressFailure("outbound", error) }).pipe(
+     Effect.catch((failure) =>
+       caller.aborted
+-        ? Effect.succeed(new Response(null, { status: callerCancelled }))
++        ? Effect.interrupt
+         : report(failure).pipe(Effect.as(networkUnreachableResponse(new NetworkUnreachable()))),
+     ),
+   );

@@ -9,11 +9,9 @@ import {
   credentialFetch,
   credentialKey,
   HostApiCheck,
-  NetworkUnreachable,
-  networkUnreachableResponse,
   outboundGroupHeader,
 } from "@executor-js/sdk/workerd";
-import { type AppEgressFailed, egressFailure } from "../implementation/app-egress.ts";
+import { type AppEgressFailed, answerFor, egressFailure } from "../implementation/app-egress.ts";
 import { type RelayObjects, relayed, relayScript } from "../implementation/app-outbound-relay.ts";
 import {
   appOutboundRoutes,
@@ -203,8 +201,9 @@ export const appCredentialOutbound = Effect.gen(function* () {
           routes.send(group, request, transport, sent, (ended) => execution.raw.waitUntil(ended));
         const sealing = yield* key;
         let unsent: AppEgressFailed | undefined;
-        const response = yield* Effect.tryPromise({
-          try: () =>
+        const response = yield* answerFor(
+          source.signal,
+          () =>
             credentialFetch(source, {
               app: props.value.appOutbound,
               ...(props.value.hostApi === undefined ? {} : { hostApi: props.value.hostApi }),
@@ -216,15 +215,7 @@ export const appCredentialOutbound = Effect.gen(function* () {
                   throw error;
                 }),
             }),
-          catch: (error) => egressFailure("outbound", error),
-        }).pipe(
-          Effect.catch((failure) =>
-            source.signal.aborted
-              ? Effect.interrupt
-              : report(failure).pipe(
-                  Effect.as(networkUnreachableResponse(new NetworkUnreachable())),
-                ),
-          ),
+          report,
         );
         const last = sent.at(-1);
         if (last !== undefined)

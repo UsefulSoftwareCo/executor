@@ -148,6 +148,13 @@ export const invariants = {
       "Only Cloud has this queue. A journey cannot cancel dozens of a program's requests at a service or count what the service has at once.",
     imports: ["../testing/outbound-queue/workerd.ts", "../testing/production-workers.ts"],
   },
+  "cloud-cancelled-app-requests-are-not-errors": {
+    file: "apps/hosted/cloud/test/cancelled-outbound.test.ts",
+    rule: "When an app cancels its own request to a service, Cloud's trace records that request as 499 and not as an error, and nothing is reported. A service's own answer keeps its status, 503 included, and a request Executor could not send is still answered with 502 and reported.",
+    whyNoSurface:
+      "The app stopped waiting for the cancelled request, so no surface receives its status. It shows only in Cloud's own traces.",
+    imports: ["../src/implementation/app-egress.ts"],
+  },
   "mcp-skill-listings-overlap-per-caller": {
     file: "packages/mcp/test/skill-listings.test.ts",
     rule: "Concurrent MCP skills/list requests for an app version load each caller's own skills. Sessions of the same caller share the in-flight load and a later listing starts a fresh load.",
