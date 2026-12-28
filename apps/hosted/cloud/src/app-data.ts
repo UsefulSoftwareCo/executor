@@ -12,7 +12,8 @@ import { AppData } from "./infrastructure/app-data-worker.ts";
 import { AppDataSupervisor, appDataSupervisors } from "./infrastructure/app-data.ts";
 import { AppCluster } from "./infrastructure/app-cluster.ts";
 import { RuntimeContext } from "alchemy";
-import { CacheCommand } from "@executor-js/app-cache/contracts";
+import { CacheCommand, CacheError } from "@executor-js/app-cache/contracts";
+import { refusalOf } from "@executor-js/app-cache/sqlite";
 import { BlobStore } from "@executor-js/sdk/core";
 import {
   IsolateStarted,
@@ -67,6 +68,14 @@ const CacheAnswered = Schema.Struct({
     handleMs: Schema.optionalKey(Schema.Finite),
   }),
 });
+const CacheRefused = Schema.Struct({
+  reply: Schema.Struct({ ok: Schema.Literal(false), error: CacheError }),
+});
+const annotateRefusal = (answer: unknown) =>
+  Option.match(Schema.decodeUnknownOption(CacheRefused)(answer), {
+    onNone: () => Effect.void,
+    onSome: ({ reply }) => Effect.annotateCurrentSpan("cache.refused", refusalOf(reply.error)),
+  });
 const annotateCacheSupervisor = (reply: unknown) => {
   const answered = Schema.decodeUnknownOption(CacheAnswered)(reply);
   if (Option.isNone(answered))
@@ -343,6 +352,7 @@ export default AppData.make(
                   ),
                 ),
                 Effect.tap(annotateCacheSupervisor),
+                Effect.tap(annotateRefusal),
                 Effect.tap(() => Effect.annotateCurrentSpan("cache.caller.colo", colo())),
                 Effect.provide(RuntimeContext.phantom),
                 Effect.withSpan("runtime.cloud.cache", {

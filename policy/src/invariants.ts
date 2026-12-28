@@ -2732,10 +2732,42 @@ export const invariants = {
   },
   "app-cache-size-limits-refuse-growth": {
     file: "packages/app-cache/test/stored-size.test.ts",
-    rule: "A cache at its total byte limit accepts rewrites that keep an entry's size and refuses a new or larger entry with the limit it exceeded. A refused write changes neither the entries nor their usage.",
+    rule: "A cache at its total byte limit accepts rewrites that keep an entry's size. An entry larger than the limit for one entry is refused with that limit, and changes neither the entries nor their usage.",
     whyNoSurface:
       "A caller sees only a capacity failure, and filling an app's cache to the byte through its tools takes 128 MB of upstream responses. The test fills the store directly.",
     imports: ["../testing/node-sqlite.ts", "../../apps-host/testing/prepare-records.ts"],
+  },
+  "app-cache-full-makes-room": {
+    file: "packages/app-cache/test/full-cache.test.ts",
+    rule: "When an app's cache passes 128 MB, the store removes the entries written longest ago, at most about a twentieth of the cache at once, and takes the write. The write's own entries stay, and so does the lease of an entry that is being loaded.",
+    whyNoSurface:
+      "Filling an app's cache takes 128 MB of upstream answers, and no surface shows which entries went. The test fills the store directly.",
+    imports: ["../testing/node-sqlite.ts"],
+  },
+  "app-cache-many-entries-make-room": {
+    file: "packages/app-cache/test/full-cache.test.ts",
+    rule: "When an app's cache passes 100,000 entries, the store removes at most about a twentieth of them and takes the write, so it never holds more than the limit.",
+    whyNoSurface:
+      "No surface shows how many entries a cache holds. The test writes them to the store directly.",
+    imports: ["../testing/node-sqlite.ts"],
+  },
+  "app-cache-eviction-keeps-to-its-own-entries": {
+    file: "packages/app-cache/test/full-cache.test.ts",
+    rule: "When the cache store makes room, it changes nothing in the app's storage except cache entries and their usage. Every other table keeps every row, and so does another app's store.",
+    whyNoSurface:
+      "A caller sees its own cache and data, never every table of the store. The test compares the whole database before and after.",
+    imports: ["../testing/node-sqlite.ts"],
+  },
+  "app-cache-evicted-catalogs-load-again": {
+    file: "packages/apps/test/full-cache.test.ts",
+    rule: "When a full cache removes part of a kept MCP or GraphQL catalog, the entry that names its parts goes first. So the next list or call loads the catalog again, instead of failing or saying that a tool does not exist, also when the catalog was refreshed up to an hour after its parts were written.",
+    whyNoSurface:
+      "Reaching it takes 128 MB of cached answers, and the time between a catalog's parts and its last refresh. The test fills the store and moves its stored times.",
+    imports: [
+      "../../app-cache/testing/node-sqlite.ts",
+      "../src/implementation/cache.ts",
+      "../src/implementation/catalog-cache.ts",
+    ],
   },
   "app-cache-unchanged-rewrites-write-nothing": {
     file: "packages/app-cache/test/unchanged-rewrites.test.ts",
