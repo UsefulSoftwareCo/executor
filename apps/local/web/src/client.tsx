@@ -1,6 +1,7 @@
 import { PageTelemetry } from "./contracts/telemetry.ts";
 import { BrowserTelemetry } from "@executor-js/telemetry/browser";
 import { Effect } from "effect";
+import { followTranslatedTexts } from "@executor-js/dashboard-start/translated-pages";
 import { RouterProvider } from "@tanstack/react-router";
 import { hydrateStart } from "@tanstack/react-start/client";
 import { hydrateRoot } from "react-dom/client";
@@ -27,4 +28,5 @@ if (import.meta.hot)
   import.meta.hot.dispose(() => {
     void PageTelemetry.dispose().catch((error) => console.error(error));
   });
+followTranslatedTexts();
 hydrateRoot(document, <RouterProvider router={router} />);

@@ -1529,6 +1529,13 @@ export const invariants = {
       "The build is tooling, not the product. A run that reads dist while another command in the same checkout rebuilds it fails at its product's start, for a reason that is not the code under test, and only when the two happen to overlap.",
     imports: ["../../packages/apps/scripts/publish-build.ts", "@effect/platform-node", "node:fs"],
   },
+  "dashboard-translated-pages-keep-working": {
+    file: "packages/dashboard-start/test/translated-pages.test.ts",
+    rule: "When the browser translates a dashboard page, and so replaces the texts that React made, the page keeps updating: every text and element appears in its place and goes when it should, whether it was translated or not. Removing something that was never on the page still fails.",
+    whyNoSurface:
+      "The browsers of the journeys cannot translate a page. The test replaces the texts the way page translation does.",
+    imports: ["./translated-dom.ts", "react"],
+  },
   "route-drawn-marker-installed-once": {
     file: "packages/dashboard-start/test/route-drawn.test.ts",
     rule: "Making any number of routers over one route tree leaves each route's component, error and not-found views, and a router's default views, wrapped with the drawn marker exactly once: the views after the hundredth router are the same functions as after the first.",
