@@ -28,6 +28,7 @@ import { owned, withRemoteSpan } from "@executor-js/telemetry";
 import { cloudBuildReader } from "./infrastructure/blobs.ts";
 import { cloudOrigin } from "./infrastructure/stage.ts";
 import { loadCloudBuildRecord, loadCloudFramework } from "./implementation/build-storage.ts";
+import { cacheCalls } from "./implementation/cache-calls.ts";
 import { cachedRuntimeBuilds } from "./implementation/runtime-build-cache.ts";
 import { appCredentialOutbound, appOutboundBindings } from "./infrastructure/app-outbound.ts";
 import { sentryBindings } from "./infrastructure/sentry.ts";
@@ -315,20 +316,24 @@ export default AppData.make(
       return yield* runnerFor({
         waitUntil,
         data: (app) => {
-          const target = databases.getByName(app, doLocationHintFromEnv(environment));
+          const supervisor = cacheCalls(() =>
+            databases.getByName(app, doLocationHintFromEnv(environment)),
+          );
           let commands = 0;
           const invocation = crypto.randomUUID();
           const colo = () => coloOf((lookup) => waitUntil(Effect.runPromise(lookup)), environment);
           colo();
           return {
             invoke: (input, load, elicit, controls) =>
-              target
+              supervisor
+                .current()
                 .invoke(input, load, elicit, controls)
                 .pipe(Effect.provide(RuntimeContext.phantom)),
-            cancel: (id) => target.cancel(id).pipe(Effect.provide(RuntimeContext.phantom)),
+            cancel: (id) =>
+              supervisor.current().cancel(id).pipe(Effect.provide(RuntimeContext.phantom)),
             wake: (reason) =>
               currentTrace.pipe(
-                Effect.flatMap((trace) => target.wake(trace, invocation)),
+                Effect.flatMap((trace) => supervisor.current().wake(trace, invocation)),
                 Effect.tap(annotateWake),
                 Effect.provide(RuntimeContext.phantom),
                 owned("background", "runtime.cloud.wake", {
@@ -348,7 +353,11 @@ export default AppData.make(
                 ),
                 Effect.flatMap((parsed) =>
                   currentTrace.pipe(
-                    Effect.flatMap((trace) => target.cache(namespace, parsed, trace, invocation)),
+                    Effect.flatMap((trace) =>
+                      supervisor.send(parsed.operation, (stub) =>
+                        stub.cache(namespace, parsed, trace, invocation),
+                      ),
+                    ),
                   ),
                 ),
                 Effect.tap(annotateCacheSupervisor),

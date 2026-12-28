@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "After one dropped call, every later cache call of that run would use the same broken connection and fail too."
+}

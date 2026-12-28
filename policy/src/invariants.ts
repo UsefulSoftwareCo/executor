@@ -148,6 +148,26 @@ export const invariants = {
       "Only Cloud has this queue. A journey cannot cancel dozens of a program's requests at a service or count what the service has at once.",
     imports: ["../testing/outbound-queue/workerd.ts", "../testing/production-workers.ts"],
   },
+  "cloud-dropped-cache-reads-run-once-more": {
+    file: "apps/hosted/cloud/test/cache-calls.test.ts",
+    rule: "When Cloudflare drops a call to an app's cache, a read or an acquire runs once more, after a random wait of a tenth to half a second, unless Cloudflare says the object is overloaded. A write, publish, claim, renew, release or invalidate never runs again. The next call always uses a new connection, and the trace records why the call was dropped. A cache that answers with an error is not asked again.",
+    whyNoSurface:
+      "Only Cloudflare drops a call between a Worker and a Durable Object, and no request can ask for it. The test drops the calls itself.",
+    imports: [
+      "../testing/dropped-calls.ts",
+      "../../../../packages/app-cache/testing/node-sqlite.ts",
+    ],
+  },
+  "cloud-repeated-acquire-claims-once": {
+    file: "apps/hosted/cloud/test/cache-calls.test.ts",
+    rule: "When the answer to an acquire is lost after the cache claimed the load, the repeated acquire gets no second lease and stores no value. So the caller waits or loads without publishing, as it does when another caller holds the load.",
+    whyNoSurface:
+      "Only Cloudflare can lose an answer after the cache has done the work. The test loses it itself and reads the store.",
+    imports: [
+      "../testing/dropped-calls.ts",
+      "../../../../packages/app-cache/testing/node-sqlite.ts",
+    ],
+  },
   "cloud-cancelled-app-requests-are-not-errors": {
     file: "apps/hosted/cloud/test/cancelled-outbound.test.ts",
     rule: "When an app cancels its own request to a service, Cloud's trace records that request as 499 and not as an error, and nothing is reported. A service's own answer keeps its status, 503 included, and a request Executor could not send is still answered with 502 and reported.",
