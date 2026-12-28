@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A run that saves several large catalogs would fill the store's queue with writes, and Cloudflare would refuse every call to that app's store for seconds."
+}

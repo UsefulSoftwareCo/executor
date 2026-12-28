@@ -1,16 +1,5 @@
 import type { Fetcher, WorkerLoader } from "@cloudflare/workers-types";
-import {
-  Clock,
-  Context,
-  Effect,
-  Exit,
-  Option,
-  Redacted,
-  Result,
-  Schema,
-  type Scope,
-  Semaphore,
-} from "effect";
+import { Clock, Context, Effect, Exit, Option, Redacted, Result, Schema, type Scope } from "effect";
 import {
   ElicitationReply,
   type HostRequest,
@@ -37,6 +26,7 @@ import {
 import { reachableModules, workerModules } from "@executor-js/app-data/worker-bundle";
 import { CacheCommand, CacheError, type CacheTransport } from "@executor-js/app-cache/contracts";
 import { holdLeases } from "@executor-js/app-cache";
+import { makeCacheSlots } from "./cache-slots.ts";
 import { discardsEvaluated } from "@executor-js/app-cache/changes";
 import {
   describeBuildCause,
@@ -92,6 +82,7 @@ export interface AppRunnerHost {
   readonly unloadFacet?: (app: string, identity: string) => Effect.Effect<boolean, unknown>;
   readonly within?: { readonly supervisor: { readonly serves: (app: string) => boolean } };
   readonly outboundGroup?: (group: string) => Effect.Effect<void, never, Scope.Scope>;
+  readonly cacheWrites?: number;
 }
 
 export interface AppInvocation {
@@ -879,25 +870,23 @@ export const makeAppRunner = (host: AppRunnerHost) => {
         const namespace = appCacheNamespace(invocation.build, invocation.hostApi);
         const prefetchSession = makePrefetchSession(capabilities.prefetch, namespace);
         const store =
-          (lanes: Semaphore.Semaphore): CacheTransport =>
+          (slots: ReturnType<typeof makeCacheSlots>): CacheTransport =>
           (command) =>
             Clock.currentTimeMillis.pipe(
               Effect.flatMap((now) => {
                 const hit = prefetchSession.tryServe(command, now);
                 if (hit !== undefined) return Effect.succeed(hit);
-                return lanes
-                  .withPermits(1)(data.cache(namespace, command))
-                  .pipe(
-                    Effect.flatMap(Schema.decodeUnknownEffect(FastCacheReply)),
-                    Effect.mapError(() => new CacheError({ reason: "storage" })),
-                    Effect.flatMap((reply) =>
-                      reply.ok ? Effect.succeed(reply.value) : Effect.fail(reply.error),
-                    ),
-                  );
+                return slots(command, data.cache(namespace, command)).pipe(
+                  Effect.flatMap(Schema.decodeUnknownEffect(FastCacheReply)),
+                  Effect.mapError(() => new CacheError({ reason: "storage" })),
+                  Effect.flatMap((reply) =>
+                    reply.ok ? Effect.succeed(reply.value) : Effect.fail(reply.error),
+                  ),
+                );
               }),
             );
         const cache = Effect.suspend(() =>
-          holdLeases(store(Semaphore.makeUnsafe(cacheLanes))),
+          holdLeases(store(makeCacheSlots({ all: cacheLanes, writes: host.cacheWrites }))),
         ).pipe(
           Effect.map((leases): CacheSession => ({
             callback: (command) =>

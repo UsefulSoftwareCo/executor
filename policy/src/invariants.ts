@@ -175,6 +175,13 @@ export const invariants = {
       "../../../../packages/app-cache/testing/node-sqlite.ts",
     ],
   },
+  "cache-writes-do-not-crowd-the-store": {
+    file: "packages/sdk/test/cache-slots.test.ts",
+    rule: "On a host that limits cache writes, as Cloud does, one run of an app has at most that many writes open at its store, and the others wait without taking a place from reads. So a run that saves several large catalogs never makes the store's queue so slow that Cloudflare refuses all calls to it.",
+    whyNoSurface:
+      "Cloudflare refuses calls to a Durable Object only when its requests queued for too long, which a journey cannot bring about. The test has a store that works on one write at a time and refuses in the same way.",
+    imports: ["../testing/busy-store.ts"],
+  },
   "cloud-cancelled-app-requests-are-not-errors": {
     file: "apps/hosted/cloud/test/cancelled-outbound.test.ts",
     rule: "When an app cancels its own request to a service, Cloud's trace records that request as 499 and not as an error, and nothing is reported. A service's own answer keeps its status, 503 included, and a request Executor could not send is still answered with 502 and reported.",
