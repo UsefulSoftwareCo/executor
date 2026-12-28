@@ -1,10 +1,21 @@
 import { CloudflareClient, Scope, createTransport } from "@sentry/cloudflare";
 import { createStackParser, nodeStackLineParser } from "@sentry/core";
 import { CurrentRuntimeContext } from "alchemy/RuntimeContext";
-import { Cause, Context, Effect, ErrorReporter, Option, Schema, SchemaAST, Tracer } from "effect";
+import {
+  Cause,
+  Context,
+  Effect,
+  ErrorReporter,
+  Option,
+  Random,
+  Schema,
+  SchemaAST,
+  Tracer,
+} from "effect";
 import { CurrentUserId, CurrentOrganization } from "@executor-js/hosted-server";
 import { isRequestRejection } from "@executor-js/telemetry/http";
 import { recordedError } from "@executor-js/telemetry/recorded-failure";
+import { expectedFailure, sampleOf } from "./expected-failure.ts";
 
 const isClientRejection = (error: unknown) => {
   if (isRequestRejection(error)) return true;
@@ -108,6 +119,10 @@ export const withCloudSentry = <A, E, R>(
       const exception = Cause.squash(Cause.fromReasons(reasons));
       if (ErrorReporter.isIgnored(exception) || seen.has(exception)) return;
       seen.add(exception);
+      const span = Context.getOption(context, Tracer.ParentSpan);
+      const expected = expectedFailure(exception);
+      if (expected && Context.get(context, Random.Random).nextDoubleUnsafe() * sampleOf >= 1)
+        return;
       const scope = new Scope();
       scope.setClient(client);
       scope.setTag("product_version", "v2");
@@ -120,7 +135,7 @@ export const withCloudSentry = <A, E, R>(
       const organization = Context.getOption(context, CurrentOrganization);
       if (Option.isSome(organization))
         scope.setTag("organization_id", organization.value.organization);
-      const span = Context.getOption(context, Tracer.ParentSpan);
+      if (expected) scope.setTag("sampled", `1 in ${sampleOf}`);
       if (Option.isSome(span)) {
         scope.setContext("trace", { trace_id: span.value.traceId, span_id: span.value.spanId });
         if (span.value._tag === "Span") {
