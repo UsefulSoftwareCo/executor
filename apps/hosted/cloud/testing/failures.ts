@@ -35,6 +35,12 @@ export const expected = {
       reason: "client_rejected",
       cause: { stage: "refresh", status: 401 },
     }),
+  "a service refuses to renew a sign-in without saying why": () =>
+    new OAuthRenewalFailed({
+      account,
+      reason: "incompatible_response",
+      cause: { stage: "refresh", status: 404 },
+    }),
   "an app's code throws while loading": () =>
     new AppEvaluationFailed({ ...app, reason: "It failed", failure: appError }),
   "an app's code throws in a tool": () => new ToolCallFailed({ ...call, failure: appError }),
@@ -58,7 +64,7 @@ export const ours = {
     new OAuthRenewalFailed({
       account,
       reason: "incompatible_response",
-      cause: { stage: "refresh", status: 400 },
+      cause: { stage: "refresh", status: 200 },
     }),
   "a workflow's cache fails": () =>
     new WorkflowFailure({ reason: "execution", retryable: true, errorName: "CacheError" }),

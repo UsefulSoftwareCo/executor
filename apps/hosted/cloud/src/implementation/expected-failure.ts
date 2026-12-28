@@ -18,6 +18,13 @@ const Expected = Schema.Union([
     cause: refusal,
   }),
   Schema.Struct({
+    _tag: Schema.Literal("OAuthRenewalFailed"),
+    reason: Schema.Literal("incompatible_response"),
+    cause: Schema.Struct({
+      status: Schema.Finite.check(Schema.isBetween({ minimum: 400, maximum: 499 })),
+    }),
+  }),
+  Schema.Struct({
     _tag: Schema.Literal("AppEvaluationFailed"),
     runtime: absent,
     failure: Schema.optional(appError),
