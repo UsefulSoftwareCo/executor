@@ -1,7 +1,11 @@
-import { Stream } from "effect";
+import { Effect, Fiber, Option, Stream } from "effect";
 import { HttpBody, HttpServerResponse } from "effect/http";
 
-const comment = new TextEncoder().encode(": keep-alive\n\n");
+const quiet = "5 seconds";
+const encoder = new TextEncoder();
+const comment = encoder.encode(": keep-alive\n\n");
+const dataField = encoder.encode("data: ");
+const messageEnd = encoder.encode("\n\n");
 const newline = 10;
 const carriageReturn = 13;
 
@@ -15,7 +19,7 @@ export const withKeepAlive = (response: HttpServerResponse.HttpServerResponse) =
   const { body } = response;
   if (!(body instanceof HttpBody.Stream) || !isEventStream(response)) return response;
   let ending = [newline, newline, newline];
-  const beats = Stream.tick("5 seconds").pipe(
+  const beats = Stream.tick(quiet).pipe(
     Stream.drop(1),
     Stream.map(() => undefined),
   );
@@ -35,3 +39,32 @@ export const withKeepAlive = (response: HttpServerResponse.HttpServerResponse) =
     ),
   );
 };
+
+const eventsOf = (response: HttpServerResponse.HttpServerResponse) => {
+  const { body } = response;
+  if (body instanceof HttpBody.Stream) return body.stream;
+  if (!(body instanceof HttpBody.Uint8Array)) return Stream.empty;
+  return isEventStream(response)
+    ? Stream.succeed(body.body)
+    : Stream.make(dataField, body.body, messageEnd);
+};
+
+export const openingWhileQuiet = <E, R>(
+  answer: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
+) =>
+  Effect.gen(function* () {
+    const answering = yield* Effect.forkScoped(answer, {
+      startImmediately: true,
+      uninterruptible: "inherit",
+    });
+    const answered = yield* Fiber.join(answering).pipe(
+      Effect.timeoutOption(quiet),
+      Effect.interruptible,
+      Effect.onInterrupt(() => Fiber.interrupt(answering)),
+    );
+    if (Option.isSome(answered)) return answered.value;
+    const events = Stream.unwrap(Effect.map(Fiber.join(answering), eventsOf));
+    return HttpServerResponse.stream(Stream.concat(Stream.succeed(comment), events), {
+      contentType: "text/event-stream",
+    });
+  });

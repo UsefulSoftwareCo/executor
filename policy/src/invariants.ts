@@ -698,6 +698,13 @@ export const invariants = {
       "Which pieces a large answer is cut into is up to the network between a session and the gateway. The test chooses them, with a test clock.",
     imports: ["../testing/keep-alive.ts"],
   },
+  "mcp-quiet-calls-open-in-time": {
+    file: "packages/mcp/test/quiet-call.test.ts",
+    rule: "A tool call that has said nothing for five seconds gets its status, its headers and an event stream, then a comment about every five seconds, and its result when it is there. A faster call is answered as before, and so is any other request: initialize names its session only once it is done. A client that leaves cancels the program, whether or not the response has started.",
+    whyNoSurface:
+      "Clients wait a minute or more before they give up on a silent response, too long for a test on a surface. The test calls the MCP handler with a test clock and notes when each part of the response arrives.",
+    imports: ["../testing/quiet-call.ts"],
+  },
   "mcp-call-keeps-one-input-copy": {
     file: "packages/mcp/test/call-input-memory.test.ts",
     rule: "While a tool call runs, an MCP session keeps one copy of the call's input: the decoded one the tool was given. The request's bytes, its text and every other parse of it are released first, so a few calls with inputs of several megabytes fit in a Cloud session's 128 MB.",

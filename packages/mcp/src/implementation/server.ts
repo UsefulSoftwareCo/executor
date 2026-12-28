@@ -13,7 +13,7 @@ import {
   type Scope,
 } from "effect";
 import { Hex } from "effect/encoding";
-import { withKeepAlive } from "./keep-alive.ts";
+import { openingWhileQuiet, withKeepAlive } from "./keep-alive.ts";
 import { holdingUntilSent } from "./result-turns.ts";
 import { McpProtocol, McpServer } from "effect/ai";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -593,15 +593,20 @@ const serveMcp = (options: McpOptions) =>
                     single === undefined
                       ? undefined
                       : yield* catalogPreparation.current(single.method, single.params ?? {});
-                  return { listing, request: singleReadText(request, body) };
+                  return {
+                    listing,
+                    request: singleReadText(request, body),
+                    callsTool: parsed?.entries.some(({ method }) => method === "tools/call"),
+                  };
                 }),
               ),
             );
-            const answered = Effect.provideService(
+            const served = Effect.provideService(
               surfaced,
               HttpServerRequest.HttpServerRequest,
               prepared.request,
             );
+            const answered = prepared.callsTool ? openingWhileQuiet(served) : served;
             return yield* prepared.listing === undefined
               ? answered
               : Effect.provideService(answered, CurrentCatalogListing, prepared.listing);
