@@ -1,0 +1,18 @@
+--- a/ci/scripts/check-public-export.ts
++++ b/ci/scripts/check-public-export.ts
+@@ -1,7 +1,6 @@
+ import * as NodeServices from "@effect/platform-node/NodeServices";
+ import { Console, Effect, Stream } from "effect";
+ import { ChildProcess, ChildProcessSpawner } from "effect/process";
+-import { exportProblems } from "../src/contracts/public-export.ts";
+ import { exportedContentProblems, exportedEntries } from "../src/implementation/public-export.ts";
+ 
+ const root = process.cwd();
+@@ -27,7 +26,6 @@ const program = Effect.gen(function* () {
+   const tree = (yield* run.must("git", ["-C", root, "write-tree"])).trim();
+   const { kept } = yield* exportedEntries(run, root, tree);
+   const problems = [
+-    ...exportProblems(kept),
+     ...(yield* exportedContentProblems(run, root, tree, kept)),
+   ];
+   if (problems.length > 0) {

@@ -832,7 +832,7 @@ Each step of `bun run check` and each custom lint rule, with the check test that
 - `lockfile`: shown failing by `ci-check-steps.lock-behind-workspace-version`
 - `plan-loads`: shown failing by `ci-check-steps.ci-entry-imports-a-package`, `ci-check-steps.planner-imports-a-package`
 - `proof-contract`: shown failing by `ci-check-steps.journey-surface-without-evidence`
-- `public-export`: shown failing by `ci-public-export-check.excepted-file-passes`, `ci-public-export-check.refused-line-named`
+- `public-export`: shown failing by `ci-public-export-check.excepted-file-passes`, `ci-public-export-check.file-outside-the-allowed-set-named`, `ci-public-export-check.refused-line-named`
 - `release-environments`: shown failing by `ci-release-environments.docker-before-its-own-store`, `ci-release-environments.docker-through-an-action`, `ci-release-environments.publish-without-split-check`, `ci-release-environments.signing-through-an-unguarded-call`
 - `release-images`: shown failing by `ci-release-images.digests-pass`, `ci-release-images.tag-only-base-named`
 - `remote-upload`: shown failing by `ci-remote-upload-check.pinned-path-passes`, `ci-remote-upload-check.secret-like-name-refused`, `ci-remote-upload-check.stale-pin-refused`
