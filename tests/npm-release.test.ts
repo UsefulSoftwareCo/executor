@@ -181,6 +181,39 @@ describe("npm release", () => {
     },
   );
 
+  it(
+    "with directly, makes each package latest as it is published, dependencies first",
+    { timeout: 30_000 },
+    async () => {
+      registry.refuseTags = true;
+      registry.answers.set("@t/plugin", "refuse");
+      registry.delayMs.set("@t/sdk", 1_000);
+      const packages = packAll();
+      const direct = { ...options, directly: true };
+      await expect(stagePackages(packages, direct)).rejects.toThrow("npm refused @t/plugin");
+      expect(registry.tag("@t/sdk")).toBe("1.0.1");
+      expect(registry.tag("@t/config")).toBe("1.0.1");
+      expect(registry.tag("@t/plugin")).toBe("1.0.0");
+
+      registry.answers.clear();
+      await stagePackages(packages, { ...direct, resumed: true, visibleWithinMs: 600 });
+      await promotePackages(packages, direct);
+      expect(registry.published("@t/sdk")).toHaveLength(1);
+      expect(registry.published("@t/config")).toHaveLength(1);
+      expect(registry.tag("@t/plugin")).toBe("1.0.1");
+
+      const before = registry.events.length;
+      registry.add("@t/sdk", "1.0.0", "latest");
+      await expect(promotePackages(packages, { ...direct, visibleWithinMs: 600 })).rejects.toThrow(
+        "@t/sdk@1.0.1 is on npm, but npm doesn't show it as latest",
+      );
+      expect(registry.events).toHaveLength(before);
+
+      registry.add("@t/config", "1.1.0", "latest");
+      await expect(stagePackages(packages, direct)).rejects.toThrow("newer than 1.0.1");
+    },
+  );
+
   it("says how to finish when CI may not move tags", { timeout: 30_000 }, async () => {
     const packages = packAll();
     await stagePackages(packages, options);

@@ -29,7 +29,7 @@ describe("release workflow hardening", () => {
     expect(publishExecutor).toContain(
       "bun run scripts/validate-release-ref.ts --tag-env RAW_RELEASE_TAG --write-env RELEASE_TAG",
     );
-    expect(release).toContain('- "libraries-v1.6.12"');
+    expect(release).toContain('- "libraries-v1.6.13"');
     expect(publishDesktop).toContain(
       "bun run scripts/validate-release-ref.ts --tag-env RAW_RELEASE_TAG --write-env RELEASE_TAG",
     );

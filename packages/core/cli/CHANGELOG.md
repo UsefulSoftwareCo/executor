@@ -1,5 +1,11 @@
 # @executor-js/cli
 
+## 0.2.63
+
+### Patch Changes
+
+- Same code as 0.2.62, published as the default version.
+
 ## 0.2.62
 
 ### Patch Changes

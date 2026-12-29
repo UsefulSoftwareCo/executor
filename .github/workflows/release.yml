@@ -7,7 +7,7 @@ run-name: "publish libraries ${{ github.ref_name }}"
 on:
   push:
     tags:
-      - "libraries-v1.6.12"
+      - "libraries-v1.6.13"
 
 permissions:
   contents: read

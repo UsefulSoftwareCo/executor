@@ -356,6 +356,7 @@ const releaseOptions = {
   registry: process.env.npm_config_registry ?? "https://registry.npmjs.org",
   provenance: process.env.GITHUB_ACTIONS === "true",
   resumed: Number(process.env.GITHUB_RUN_ATTEMPT ?? "1") > 1,
+  directly: true,
 };
 
 /**

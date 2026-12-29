@@ -1,5 +1,11 @@
 # @executor-js/runtime-quickjs
 
+## 1.6.13
+
+### Patch Changes
+
+- Same code as 1.6.12, published as the default version.
+
 ## 1.6.12
 
 ## 1.6.11

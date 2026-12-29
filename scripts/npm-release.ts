@@ -5,6 +5,8 @@
  * - A package is published once every package it depends on can be installed.
  * - Everything goes out under STAGED_TAG first. `latest` moves only when every
  *   package can be installed, dependencies first.
+ * - With `directly`, each package becomes `latest` as it is published. CI may do
+ *   that without a person, but may not move the tag of a published version.
  * - After npm accepts a version, the registry is polled for `visibleWithinMs`
  *   before the version counts as missing. It is never published twice.
  */
@@ -33,6 +35,8 @@ export type ReleaseOptions = {
    * before publishing them: npm may have accepted them already.
    */
   readonly resumed: boolean;
+  /** Publish under the package's own channel instead of STAGED_TAG. */
+  readonly directly?: boolean;
   /** Let npm ask the person at the terminal for its second factor when moving tags. */
   readonly interactive?: boolean;
   readonly visibleWithinMs?: number;
@@ -197,7 +201,14 @@ const publishOne = async (client: Client, pkg: ReleasePackage, options: ReleaseO
 
   if (!pkg.tarball) throw new Error(`${id(pkg)} has no tarball to publish`);
   client.log(`[publish] ${id(pkg)}`);
-  const args = ["publish", pkg.tarball, "--access", "public", "--tag", STAGED_TAG];
+  const args = [
+    "publish",
+    pkg.tarball,
+    "--access",
+    "public",
+    "--tag",
+    options.directly ? pkg.channel : STAGED_TAG,
+  ];
   // One attempt only: npm's own retries could send an accepted version again.
   args.push("--fetch-retries", "0");
   if (options.provenance) args.push("--provenance");
@@ -218,18 +229,30 @@ const publishOne = async (client: Client, pkg: ReleasePackage, options: ReleaseO
   client.log(`[ready] ${id(pkg)}`);
 };
 
-/** Publishes every package under STAGED_TAG. `latest` does not change. */
+/** A package may only replace an older version on its channel. */
+const refuseOlder = async (client: Client, pkg: ReleasePackage) => {
+  const current = (await client.packument(pkg.name))?.["dist-tags"][pkg.channel];
+  if (current !== undefined && isOlder(pkg.version, current)) {
+    throw new Error(`${pkg.name}'s ${pkg.channel} is ${current}, newer than ${pkg.version}`);
+  }
+};
+
+/** Publishes every package under STAGED_TAG, or its channel with `directly`. */
 export const stagePackages = async (
   packages: ReadonlyArray<ReleasePackage>,
   options: ReleaseOptions,
 ): Promise<void> => {
   const client = makeClient(options);
+  if (options.directly) await settleAll(packages, (pkg) => refuseOlder(client, pkg));
   for (const group of releaseOrder(packages)) {
     await settleAll(group, (pkg) => publishOne(client, pkg, options));
   }
 };
 
-/** Moves every package's channel tag, after checking that all of them can be installed. */
+/**
+ * Moves every package's channel tag, after checking that all of them can be
+ * installed. With `directly`, only checks that npm shows the tags.
+ */
 export const promotePackages = async (
   packages: ReadonlyArray<ReleasePackage>,
   options: ReleaseOptions,
@@ -245,10 +268,7 @@ export const promotePackages = async (
         throw new Error(`${id(pkg)} needs ${name}@${wanted}, but this release has ${releasing}`);
       }
     }
-    const current = (await client.packument(pkg.name))?.["dist-tags"][pkg.channel];
-    if (current !== undefined && isOlder(pkg.version, current)) {
-      throw new Error(`${pkg.name}'s ${pkg.channel} is ${current}, newer than ${pkg.version}`);
-    }
+    await refuseOlder(client, pkg);
   });
 
   for (const pkg of releaseOrder(packages).flat()) {
@@ -256,9 +276,12 @@ export const promotePackages = async (
       (await client.packument(pkg.name))?.["dist-tags"][pkg.channel] === pkg.version
         ? true
         : undefined;
-    if (await moved()) {
+    if (options.directly ? await client.poll(moved) : await moved()) {
       client.log(`[skip] ${pkg.name}: ${pkg.channel} is already ${pkg.version}`);
       continue;
+    }
+    if (options.directly) {
+      throw new Error(`${id(pkg)} is on npm, but npm doesn't show it as ${pkg.channel}`);
     }
     const run = options.interactive ? client.npmAtTerminal : client.npm;
     const result = await run(["dist-tag", "add", id(pkg), pkg.channel]);
