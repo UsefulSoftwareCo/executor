@@ -3402,6 +3402,20 @@ export const invariants = {
       "../testing/recording-postgres.ts",
     ],
   },
+  "large-tables-vacuum-at-a-set-pace": {
+    file: "apps/hosted/cloud/test/vacuum-pace.test.ts",
+    rule: "Every Cloud deploy gives the tool call log and the tool search index a slower autovacuum, leaves their overflow storage at the server's pace, and changes neither a table with an autovacuum setting of its own nor any other table.",
+    whyNoSurface:
+      "No answer changes. Only the database's disk load during a vacuum does, which a small local database does not show.",
+    imports: ["../src/implementation/vacuum-pace.ts", "../testing/scratch-postgres.ts"],
+  },
+  "setting-a-vacuum-pace-never-stops-a-vacuum": {
+    file: "apps/hosted/cloud/test/vacuum-pace.test.ts",
+    rule: "A deploy that finds one of those tables being vacuumed leaves the vacuum running, holds up no read or write, finishes without the pace, and the next deploy sets it.",
+    whyNoSurface:
+      "It takes an autovacuum running at the moment of a deploy, which no surface can arrange.",
+    imports: ["../src/implementation/vacuum-pace.ts", "../testing/scratch-postgres.ts"],
+  },
   "sessions-and-events-connect-under-one-name": {
     file: "apps/hosted/cloud/test/database-connection-name.test.ts",
     rule: "Every MCP session object and every Worker event opens its Cloud database connections with the same startup parameters, the application name among them.",

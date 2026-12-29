@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/vacuum-pace.ts b/apps/hosted/cloud/src/implementation/vacuum-pace.ts
+--- a/apps/hosted/cloud/src/implementation/vacuum-pace.ts
++++ b/apps/hosted/cloud/src/implementation/vacuum-pace.ts
+@@ -40,7 +40,7 @@ export const setMissingVacuumPaces = Effect.gen(function* () {
+         where starts_with(option, 'autovacuum_')) as tuned
+       from pg_class c left join pg_class t on t.oid = c.reltoastrelid
+       where c.oid = to_regclass(${`public.${table}`})`;
+-    if (found === undefined || found.tuned) continue;
++    if (found === undefined) continue;
+     yield* setPace(table).pipe(
+       Effect.retry({
+         times: 2,
