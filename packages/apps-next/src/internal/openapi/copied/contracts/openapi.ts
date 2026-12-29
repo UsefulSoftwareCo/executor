@@ -167,6 +167,8 @@ export class OpenapiError extends Schema.TaggedError<OpenapiError>()("OpenapiErr
   bytes: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
   /** The error the service stated in a 4xx JSON body, bounded. Account secrets are replaced later. */
   stated: Schema.optionalKey(StatedError),
+  /** Why a call stopped at a redirect: one Executor does not follow, or one past the limit. */
+  redirect: Schema.optionalKey(Schema.Literals(["not_followed", "limit"])),
 }) {}
 
 /** An ordinary native tool bound to one selected account. */
@@ -190,6 +192,7 @@ export const openapiDocumentLimits = { maxRedirects: 3, maxBodyBytes: 40_000_000
 export const defaultOpenapiResponseLimits = {
   maxBodyBytes: 16_777_216,
   readTimeoutMs: 30_000,
+  maxRedirects: 5,
 } as const;
 /**
  * A sequence of JSON values, one per line or record: NDJSON, JSON Lines and `json-seq`, whose

@@ -1,0 +1,13 @@
+diff --git a/packages/apps/src/implementation/openapi-request.ts b/packages/apps/src/implementation/openapi-request.ts
+index 66da684ab..289f4a79f 100644
+--- a/packages/apps/src/implementation/openapi-request.ts
++++ b/packages/apps/src/implementation/openapi-request.ts
+@@ -234,7 +234,7 @@ function redirectedRequest(
+     if (asGet) for (const name of ["content-type", "content-length"]) headers.delete(name);
+     return { url, method, headers, ...(body === undefined ? {} : { body }) };
+   }
+-  if (!followsOtherOrigins || body !== undefined || holdsSecret(url.href, secrets))
++  if (!followsOtherOrigins || body !== undefined)
+     return undefined;
+   const headers = new Headers();
+   for (const [name, value] of sent.headers)

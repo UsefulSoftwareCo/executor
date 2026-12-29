@@ -336,7 +336,12 @@ sequences (NDJSON, JSON Lines, `json-seq`) return text. An operation that can
 answer with an event stream or another type asks for the other type; one that
 answers only with an event stream is not a tool. Success responses have
 a 16 MiB / 30-second read bound. Live SSE
-requires an authored subscription.
+requires an authored subscription. A call follows up to 5 redirects and returns
+what the last address answers, so an operation that redirects to a temporary
+download link, such as GitHub's repository archives, returns the file. A
+redirect on the operation's origin keeps the account's credential; one to
+another origin is sent without credential headers or a body, and is not
+followed when it would need the body or its address holds an account secret.
 
 A call resolves to the response body itself, never `{ status, body }`: parsed
 JSON, text, the binary object above, or `null` for 204 and `HEAD`. A failure

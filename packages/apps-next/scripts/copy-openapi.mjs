@@ -39,6 +39,7 @@ const edits = {
         'import { OpenapiResponseError, ApiErrorResponse } from "../contracts/api-response-error.ts";',
       ],
       readOnlyBodiesAppsNextShows,
+      ["const followsOtherOrigins: boolean = true;", "const followsOtherOrigins: boolean = false;"],
     ],
   },
   "implementation/openapi-document.ts": {

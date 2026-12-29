@@ -1,7 +1,11 @@
 import { Match, Option, Predicate, Redacted, Schema } from "effect";
 import { Base64 } from "effect/encoding";
 import { CacheError, cacheLimits } from "@executor-js/app-cache/contracts";
-import { OpenapiError, openapiDocumentLimits } from "../contracts/openapi.ts";
+import {
+  OpenapiError,
+  defaultOpenapiResponseLimits,
+  openapiDocumentLimits,
+} from "../contracts/openapi.ts";
 import { OpenapiCompileError } from "../contracts/openapi-compile.ts";
 import { ResponseStatusError } from "../contracts/http.ts";
 import { defaultOpenapiErrorLimits } from "../contracts/api-response-error.ts";
@@ -376,10 +380,14 @@ const openapiFailureMessage = (error: OpenapiError, secrets: readonly string[]) 
       ? "The input could not be encoded as a request for this API operation."
       : `The input could not be encoded as a request for ${operation}.`;
   if (error.status === undefined) return `${operation} failed before a response arrived.`;
+  if (error.redirect === "limit")
+    return `${operation} redirected more than ${defaultOpenapiResponseLimits.maxRedirects} times, so Executor stopped following it.`;
   const shape = [error.contentType, error.bytes === undefined ? undefined : `${error.bytes} bytes`]
     .filter((part) => part !== undefined)
     .join(", ");
   const response = `${operation} responded with HTTP ${error.status}${shape === "" ? "" : ` (${shape})`}`;
+  if (error.redirect === "not_followed")
+    return `${response}, a redirect Executor does not follow: its address is not a plain http or https URL, or it leads to another origin and would carry the request body or an account secret there.`;
   return error.status >= 200 && error.status < 300
     ? `${response}, but its body could not be read within the response limits.`
     : `${response}, which matches no error with a message in the API's OpenAPI document.${

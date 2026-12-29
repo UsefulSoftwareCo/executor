@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the address check, a redirect whose query or path holds the account's secret is followed and hands that secret to another origin."
+}
