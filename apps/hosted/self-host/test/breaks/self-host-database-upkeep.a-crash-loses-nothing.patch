@@ -1,0 +1,11 @@
+diff --git a/apps/hosted/self-host/src/implementation/workerd/pglite-filesystem.ts b/apps/hosted/self-host/src/implementation/workerd/pglite-filesystem.ts
+--- a/apps/hosted/self-host/src/implementation/workerd/pglite-filesystem.ts
++++ b/apps/hosted/self-host/src/implementation/workerd/pglite-filesystem.ts
+@@ -138,6 +138,7 @@
+             file.storedBlocksEnd,
+           );
+         for (const [block, data] of file.held)
++          if (this.#heldBlocks <= heldBlocksLimit || !/pg_wal\/.*[02-9A-F]$/u.test(file.path ?? ""))
+           sql.exec(
+             "INSERT OR REPLACE INTO executor_pg_blocks VALUES (?, ?, ?)",
+             file.inode,

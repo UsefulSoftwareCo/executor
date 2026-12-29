@@ -38,5 +38,10 @@ export default {
         "a table whose vacuum was cut off by the server's end is left out after the next start and tried again a day later",
       invariant: "local-database-vacuum-puts-off-cut-off-tables",
     },
+    "a-table-cut-off-twice-is-left": {
+      title:
+        "after two interrupted vacuums a table is left alone, with one warning that says what to do, until the next version",
+      invariant: "local-database-vacuum-gives-up-after-two",
+    },
   },
 } as const satisfies TestFile;

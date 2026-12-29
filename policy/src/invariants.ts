@@ -5138,6 +5138,26 @@ export const invariants = {
       "The test counts stored memberships and accepts invitations at the same moment, which no surface shows.",
     imports: ["../testing/database-host.ts"],
   },
+  "self-host-database-reuses-deleted-space": {
+    file: "apps/hosted/self-host/test/database-upkeep.test.ts",
+    rule: "The database self-host opens is vacuumed and its indexes are built anew, so the space of deleted rows is used again instead of the database growing.",
+    whyNoSurface: "No surface shows a table's size on disk; the test reads it from the database.",
+    imports: ["../testing/upkept-database.ts"],
+  },
+  "self-host-stores-a-mark-before-its-vacuum": {
+    file: "apps/hosted/self-host/test/database-upkeep.test.ts",
+    rule: "Self-host waits until storage confirms the mark on a table before it vacuums the table, so a server that is stopped for being silent finds the mark at its next start and leaves the table for a day.",
+    whyNoSurface:
+      "Only a server killed in the middle of a vacuum shows the difference; the test opens a copy of storage taken when it confirms.",
+    imports: ["../testing/upkept-database.ts"],
+  },
+  "self-host-upkeep-survives-a-crash": {
+    file: "apps/hosted/self-host/test/database-upkeep.test.ts",
+    rule: "When self-host ends after a large write to storage in the middle of its database upkeep, it starts again with every row and sound indexes.",
+    whyNoSurface:
+      "The test copies storage in the middle of a statement and checks the indexes with PostgreSQL's own check, which no surface can do.",
+    imports: ["../testing/upkept-database.ts"],
+  },
   "self-host-transactions-reach-storage-whole": {
     file: "apps/hosted/self-host/test/product-storage.test.ts",
     rule: "Self-host's database writes a transaction to storage once, when it ends, and starts from storage after a crash with every commit and nothing uncommitted.",
@@ -5719,6 +5739,13 @@ export const invariants = {
     rule: "A table whose vacuum was cut off by the server's end is left out after the next start and tried again a day later, so one that takes too long on a slow device ends the server at most once a day. The other tables are vacuumed as usual.",
     whyNoSurface:
       "No surface shows which tables were vacuumed; the test opens a copy of the files taken in the middle of a vacuum, as a killed server leaves them.",
+    imports: ["node:fs", "@effect/platform-node", "../src/implementation/storage.ts"],
+  },
+  "local-database-vacuum-gives-up-after-two": {
+    file: "apps/local/server/test/database-upkeep.test.ts",
+    rule: "When the server ended twice during a table's vacuum, no server of that version vacuums the table again. Each start logs one warning that names the table and says what to change. The next version tries it again.",
+    whyNoSurface:
+      "No surface shows which tables were vacuumed; the test opens copies of the files taken in the middle of two vacuums, as killed servers leave them.",
     imports: ["node:fs", "@effect/platform-node", "../src/implementation/storage.ts"],
   },
   "installed-executor-apps-keep-every-operation": {

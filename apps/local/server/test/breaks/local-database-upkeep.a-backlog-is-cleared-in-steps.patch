@@ -1,10 +1,10 @@
 diff --git a/packages/sdk/src/implementation/pglite-upkeep.ts b/packages/sdk/src/implementation/pglite-upkeep.ts
 --- a/packages/sdk/src/implementation/pglite-upkeep.ts
 +++ b/packages/sdk/src/implementation/pglite-upkeep.ts
-@@ -91,7 +91,7 @@
-     const sql = yield* SqlClient.SqlClient;
-     const tables = yield* sql<Table>`select c.oid::int as id, c.relname as name,
-         ('autovacuum_enabled=false' = any(c.reloptions)) is true as "cutOff",
+@@ -110,7 +110,7 @@
+         case obj_description(c.oid, 'pg_class')
+           when ${noteOf(1, version)} then 1 when ${noteOf(2, version)} then 2 else 0
+         end as interruptions,
 -        pg_total_relation_size(c.oid) >= pg_size_bytes('16MB')
 +        pg_total_relation_size(c.oid) >= pg_size_bytes('16GB')
            and (c.relallvisible = 0 or s.n_dead_tup > c.reltuples / 5) is true as backlog,

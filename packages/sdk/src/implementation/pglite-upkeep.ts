@@ -1,4 +1,4 @@
-import { Context, Duration, Effect } from "effect";
+import { Config, Context, Duration, Effect } from "effect";
 import { SqlClient, type SqlError } from "effect/sql";
 import { repeatEvery } from "./repeating-job.ts";
 
@@ -29,30 +29,45 @@ const checkpointWhenDue = Effect.gen(function* () {
   if (log?.due === true) yield* thenPause(sql`checkpoint`);
 }).pipe(Effect.withSpan("product.storage.checkpoint"));
 
-// external: supervisors and Local's clients replace a server that is silent for too long. The mark
-// stays on a table when the server ends during a statement on it, and the next server leaves that
-// table out of its first pass, so a table that takes too long ends a server at most once a day.
-const marked = <E, R>(table: string, statement: Effect.Effect<unknown, E, R>) =>
+interface Table {
+  readonly id: number;
+  readonly name: string;
+  readonly interruptions: number;
+  readonly backlog: boolean;
+  readonly pages: number;
+}
+
+const mostInterruptions = 2;
+const currentVersion = Config.String("EXECUTOR_BUILD_VERSION").pipe(
+  Config.withDefault("development"),
+  Effect.orDie,
+);
+const noteOf = (interruptions: number, version: string) =>
+  `Executor upkeep interrupted ${interruptions} times on ${version}`;
+
+const noteInterruptions = (table: Table, interruptions: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
+    const note = interruptions === 0 ? "" : noteOf(interruptions, yield* currentVersion);
+    yield* sql`comment on table ${sql(table.name)} is ${sql.literal(`'${note.replaceAll("'", "''")}'`)}`;
+  });
+
+// external: supervisors and Local's clients replace a server that is silent for too long. A
+// statement counts as interrupted from before it starts until it ends, so the count stays raised
+// when the server ends during it. The next server leaves the table out of its first pass, and
+// after two interruptions no server of the same version tries it again.
+const interruptible = <E, R>(table: Table, statement: Effect.Effect<unknown, E, R>) =>
+  Effect.gen(function* () {
     const stored = yield* DatabaseStored;
     yield* thenPause(
       Effect.acquireUseRelease(
-        sql`alter table ${sql(table)} set (autovacuum_enabled = false)`,
+        noteInterruptions(table, table.interruptions + 1),
         () => Effect.andThen(stored, statement),
-        () => Effect.asVoid(sql`alter table ${sql(table)} reset (autovacuum_enabled)`),
+        () => noteInterruptions(table, table.interruptions),
       ),
     );
     yield* checkpointWhenDue;
   });
-
-interface Table {
-  readonly id: number;
-  readonly name: string;
-  readonly cutOff: boolean;
-  readonly backlog: boolean;
-  readonly pages: number;
-}
 
 // external: VACUUM removes the dead rows from the pages and then from every index, all in one
 // statement. Reading a page removes its dead rows too (heap_page_prune_opt), and an index built
@@ -68,14 +83,15 @@ const clearInSteps = (table: Table) =>
     const indexes = yield* sql<{ readonly name: string }>`select c.relname as name
       from pg_index i join pg_class c on c.oid = i.indexrelid
       where i.indrelid = ${table.id}::oid order by c.relname`;
-    for (const { name } of indexes) yield* marked(table.name, sql`reindex index ${sql(name)}`);
+    for (const { name } of indexes) yield* interruptible(table, sql`reindex index ${sql(name)}`);
   });
 
 const upkeepOf = (table: Table) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     if (table.backlog) yield* clearInSteps(table);
-    yield* marked(table.name, sql`vacuum ${sql(table.name)}`);
+    yield* interruptible(table, sql`vacuum ${sql(table.name)}`);
+    if (table.interruptions > 0) yield* noteInterruptions(table, 0);
   }).pipe(
     Effect.catch((error: SqlError.SqlError) =>
       Effect.logWarning("Database vacuum failed", error).pipe(
@@ -89,19 +105,28 @@ const upkeepOf = (table: Table) =>
 const vacuumTables = (afterStart: boolean) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
+    const version = yield* currentVersion;
     const tables = yield* sql<Table>`select c.oid::int as id, c.relname as name,
-        ('autovacuum_enabled=false' = any(c.reloptions)) is true as "cutOff",
+        case obj_description(c.oid, 'pg_class')
+          when ${noteOf(1, version)} then 1 when ${noteOf(2, version)} then 2 else 0
+        end as interruptions,
         pg_total_relation_size(c.oid) >= pg_size_bytes('16MB')
           and (c.relallvisible = 0 or s.n_dead_tup > c.reltuples / 5) is true as backlog,
         (pg_relation_size(c.oid) / 8192)::int as pages
       from pg_class c left join pg_stat_user_tables s on s.relid = c.oid
       where c.relkind = 'r' and c.relnamespace = 'public'::regnamespace order by c.relname`;
-    for (const table of tables)
-      if (table.cutOff && afterStart)
-        yield* Effect.logWarning(
-          "The server ended during this table's vacuum; it is tried again in a day",
-        ).pipe(Effect.annotateLogs({ table: table.name }));
-      else yield* upkeepOf(table);
+    for (const table of tables) {
+      if (table.interruptions === 0 || (!afterStart && table.interruptions < mostInterruptions)) {
+        yield* upkeepOf(table);
+        continue;
+      }
+      if (!afterStart) continue;
+      yield* Effect.logWarning(
+        table.interruptions < mostInterruptions
+          ? "Executor was stopped while it cleaned up a database table. It tries again in a day."
+          : "Executor was stopped twice while it cleaned up a database table, so it leaves that table alone until the next version. Everything keeps working, but the database keeps growing. Before you upgrade, set your health check or supervisor to allow at least two minutes without an answer.",
+      ).pipe(Effect.annotateLogs({ table: table.name }));
+    }
   }).pipe(Effect.withSpan("product.storage.vacuum"));
 
 export const pgliteUpkeep = Effect.gen(function* () {

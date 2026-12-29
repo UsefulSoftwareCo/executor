@@ -1,7 +1,7 @@
 diff --git a/packages/sdk/src/implementation/pglite-upkeep.ts b/packages/sdk/src/implementation/pglite-upkeep.ts
 --- a/packages/sdk/src/implementation/pglite-upkeep.ts
 +++ b/packages/sdk/src/implementation/pglite-upkeep.ts
-@@ -120,7 +120,7 @@
+@@ -145,7 +145,7 @@
            repeatEvery("0 millis", "Database vacuum failed", { logCause: true }),
          ),
        ),

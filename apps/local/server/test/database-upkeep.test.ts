@@ -2,17 +2,31 @@ import { cpSync } from "node:fs";
 import { NodeServices } from "@effect/platform-node";
 import { expect } from "@effect/vitest";
 import { makeControlledClock, property, tests } from "@executor-js/lab";
-import { Clock, Effect, FileSystem, Logger, References, Schema, Tracer } from "effect";
+import {
+  Clock,
+  ConfigProvider,
+  Effect,
+  FileSystem,
+  Logger,
+  References,
+  Schema,
+  Tracer,
+  type Duration,
+} from "effect";
 import { openStorage } from "../src/implementation/storage.ts";
 import declarations from "./database-upkeep.verifies.ts";
 
 const newDirectory = Effect.flatMap(FileSystem.FileSystem, (fs) => fs.makeTempDirectoryScoped());
 
-const opened = (directory: string) =>
+const opened = (directory: string, version = "2.0.0-beta.1") =>
   Effect.gen(function* () {
     const clock = yield* makeControlledClock(0);
     const { sql } = yield* openStorage(directory).pipe(
       Effect.provideService(Clock.Clock, clock.clock),
+      Effect.provideService(
+        ConfigProvider.ConfigProvider,
+        ConfigProvider.fromUnknown({ EXECUTOR_BUILD_VERSION: version }),
+      ),
     );
     yield* Effect.yieldNow;
     const vacuumed = sql<{ readonly name: string }>`select relname as name
@@ -25,7 +39,7 @@ const opened = (directory: string) =>
 const tables = ["First", "Second", "Third"];
 const Rows = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 300 }));
 
-const startedWith = (rows: number) =>
+const preparedWith = (rows: number) =>
   Effect.gen(function* () {
     const directory = yield* newDirectory;
     yield* Effect.scoped(
@@ -36,7 +50,32 @@ const startedWith = (rows: number) =>
             select i as id from generate_series(1, ${rows}::int) i`;
       }),
     );
-    return { ...(yield* opened(directory)), directory };
+    return directory;
+  });
+
+const startedWith = (rows: number) => Effect.flatMap(preparedWith(rows), (path) => opened(path));
+
+const killedDuring = (directory: string, statement: string, within: Duration.Input) =>
+  Effect.gen(function* () {
+    const killed = yield* newDirectory;
+    let copied = false;
+    const tracer = Tracer.make({
+      span: (options) => {
+        const span = new Tracer.NativeSpan(options);
+        const attribute = span.attribute.bind(span);
+        span.attribute = (key, value) => {
+          attribute(key, value);
+          if (copied || value !== statement) return;
+          cpSync(directory, killed, { recursive: true });
+          copied = true;
+        };
+        return span;
+      },
+    });
+    const { clock } = yield* opened(directory).pipe(Effect.provideService(Tracer.Tracer, tracer));
+    yield* clock.advance(within);
+    expect(copied, `${statement} started`).toBe(true);
+    return killed;
   });
 
 const inStorage = <A, E>(
@@ -166,7 +205,7 @@ tests(declarations, {
         yield* clock.advance("10 minutes");
         const [after] = yield* sizes;
         const work = statements.filter(
-          (text) => /"Backlog/u.test(text) && !text.startsWith("alter"),
+          (text) => /"Backlog/u.test(text) && !text.startsWith("comment"),
         );
         const reads = work.filter((text) => text.includes("ctid"));
         expect(reads.length, "reads of a few megabytes each").toBeGreaterThan(5);
@@ -211,24 +250,8 @@ tests(declarations, {
     ({ rows }) =>
       Effect.gen(function* () {
         const [cutOff = "", ...others] = tables;
-        const killed = yield* newDirectory;
-        let directory: string | undefined;
-        const tracer = Tracer.make({
-          span: (options) => {
-            const span = new Tracer.NativeSpan(options);
-            const attribute = span.attribute.bind(span);
-            span.attribute = (key, value) => {
-              attribute(key, value);
-              if (directory === undefined || value !== `vacuum "${cutOff}"`) return;
-              cpSync(directory, killed, { recursive: true });
-              directory = undefined;
-            };
-            return span;
-          },
-        });
-        const first = yield* startedWith(rows).pipe(Effect.provideService(Tracer.Tracer, tracer));
-        directory = first.directory;
-        yield* first.clock.advance("6 minutes");
+        const directory = yield* preparedWith(rows);
+        const killed = yield* killedDuring(directory, `vacuum "${cutOff}"`, "6 minutes");
         const next = yield* opened(killed);
         yield* next.clock.advance("23 hours");
         const done = yield* next.vacuumed;
@@ -236,6 +259,36 @@ tests(declarations, {
         expect(done).not.toContain(cutOff);
         yield* next.clock.advance("2 hours");
         expect(yield* next.vacuumed).toContain(cutOff);
+      }).pipe(inStorage),
+    { runs: 1 },
+  ),
+  "a-table-cut-off-twice-is-left": property(
+    { rows: Rows },
+    ({ rows }) =>
+      Effect.gen(function* () {
+        const [cutOff = "", ...others] = tables;
+        const statement = `vacuum "${cutOff}"`;
+        const directory = yield* preparedWith(rows);
+        const once = yield* killedDuring(directory, statement, "6 minutes");
+        const twice = yield* killedDuring(once, statement, "25 hours");
+        const warnings: Array<unknown> = [];
+        const logger = Logger.make((entry) => {
+          warnings.push([
+            entry.fiber.getRef(References.CurrentLogAnnotations).table,
+            Logger.formatJson.log(entry),
+          ]);
+        });
+        const third = yield* opened(twice).pipe(Effect.provide(Logger.layer([logger])));
+        yield* third.clock.advance("50 hours");
+        const done = yield* third.vacuumed;
+        expect(done).toEqual(expect.arrayContaining(others));
+        expect(done).not.toContain(cutOff);
+        expect(warnings).toEqual([
+          [cutOff, expect.stringMatching(/stopped twice .* until the next version.* two minutes/u)],
+        ]);
+        const upgraded = yield* opened(twice, "2.0.0-beta.2");
+        yield* upgraded.clock.advance("6 minutes");
+        expect(yield* upgraded.vacuumed).toContain(cutOff);
       }).pipe(inStorage),
     { runs: 1 },
   ),
