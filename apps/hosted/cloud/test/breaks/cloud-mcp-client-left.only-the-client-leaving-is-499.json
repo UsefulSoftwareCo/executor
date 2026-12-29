@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A session that failed after its client left, with an error that says so, is recorded as if only the client had left, which hides the failure."
+}

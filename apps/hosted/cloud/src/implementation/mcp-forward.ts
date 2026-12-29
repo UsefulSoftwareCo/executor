@@ -181,16 +181,21 @@ const Initialize = Schema.Struct({
 
 export interface McpRequestBody {
   readonly text: string | undefined;
+  readonly unread: { readonly error: unknown } | undefined;
   readonly attributes: Record<string, string>;
   readonly requests: RequestIds;
   readonly initialize: boolean;
   readonly rootsNotice: RootsNotice | undefined;
 }
 
-const describeBody = (text: string | undefined): McpRequestBody => {
+const describeBody = (
+  text: string | undefined,
+  unread?: { readonly error: unknown },
+): McpRequestBody => {
   const message = parseMcpBody(text);
   return {
     text,
+    unread,
     attributes: mcpRequestAttributes(message),
     requests: requestIds(message),
     initialize: Option.exists(message, Schema.is(Initialize)),
@@ -201,13 +206,36 @@ const describeBody = (text: string | undefined): McpRequestBody => {
 export const readMcpRequestBody = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest;
   if (request.method !== "POST") return describeBody(undefined);
-  const text = yield* HttpServerRequest.toWeb(request).pipe(
-    Effect.flatMap((web) => Effect.tryPromise(() => web.text())),
-    Effect.option,
-    Effect.map(Option.getOrUndefined),
+  return yield* HttpServerRequest.toWeb(request).pipe(
+    Effect.flatMap((web) =>
+      Effect.tryPromise({ try: () => web.text(), catch: (error): unknown => error }),
+    ),
+    Effect.match({
+      onSuccess: (text) => describeBody(text),
+      onFailure: (error) => describeBody(undefined, { error }),
+    }),
   );
-  return describeBody(text);
 });
+
+export const clientLeftStatus = 499;
+
+const answerClientLeft = (during: "sending" | "waiting") =>
+  Effect.annotateCurrentSpan("executor.mcp.client_left", during).pipe(
+    Effect.as(HttpServerResponse.empty({ status: clientLeftStatus })),
+  );
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : "");
+const namesClientLeft = (error: unknown) =>
+  /\bclient (?:has )?disconnected\b/.test(messageOf(error));
+
+// external: workerd fails the read with "Network connection lost." when the client leaves before its body ends, and often does not abort the request. The body has no other source, so the lost connection is the client's. The same message from the session is a failure of ours.
+const leftWhileSending = (request: Request, error: unknown) =>
+  request.signal.aborted ||
+  namesClientLeft(error) ||
+  messageOf(error).startsWith("Network connection lost");
+
+// external: Cloudflare marks an error that a Durable Object threw with `remote`, so the session's own failure is told apart from the forward that ended with the client, whatever its message says.
+const thrownBySession = Schema.is(Schema.Struct({ remote: Schema.Literal(true) }));
 
 const inactiveObject =
   "Connection closed: this Durable Object instance is no longer active. Reconnect or retry the request.";
@@ -221,8 +249,12 @@ export const forwardMcpRequest = (
 ) =>
   Effect.gen(function* () {
     const text = body.text;
-    if (request.method !== "POST" || text === undefined) return yield* forward(request);
     const web = yield* HttpServerRequest.toWeb(request);
+    if (body.unread !== undefined)
+      return leftWhileSending(web, body.unread.error)
+        ? yield* answerClientLeft("sending")
+        : yield* Effect.die(body.unread.error);
+    if (request.method !== "POST" || text === undefined) return yield* forward(request);
     const attempt = Effect.suspend(() =>
       forward(
         HttpServerRequest.fromWeb(
@@ -255,4 +287,18 @@ export const forwardMcpRequest = (
         ).pipe(Effect.andThen(attempt));
       }),
     );
-  });
+  }).pipe(
+    Effect.catchCause((cause) =>
+      HttpServerRequest.toWeb(request).pipe(
+        Effect.flatMap((web) => {
+          const error = Cause.squash(cause);
+          return web.signal.aborted &&
+            !Cause.hasInterrupts(cause) &&
+            namesClientLeft(error) &&
+            !thrownBySession(error)
+            ? answerClientLeft("waiting")
+            : Effect.failCause(cause);
+        }),
+      ),
+    ),
+  );

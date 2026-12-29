@@ -16,6 +16,7 @@ import type { HttpServerError } from "effect/http/HttpServerError";
 import {
   type McpRequestBody,
   answerRestart,
+  clientLeftStatus,
   forwardMcpRequest,
   readMcpRequestBody,
   refuseTooDeep,
@@ -328,7 +329,7 @@ export const cloudMcp = Effect.gen(function* () {
       yield* Effect.annotateCurrentSpan("executor.mcp.route_hint", "refused");
       return yield* authenticated;
     }
-    if (response.status >= 400) routingHints.delete(key);
+    if (response.status >= 400 && response.status !== clientLeftStatus) routingHints.delete(key);
     yield* Effect.annotateCurrentSpan("executor.mcp.route_hint", "hit");
     return HttpServerResponse.setHeader(response, "cache-control", "no-store");
   });

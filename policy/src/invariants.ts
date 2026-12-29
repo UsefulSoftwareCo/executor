@@ -189,6 +189,20 @@ export const invariants = {
       "The app stopped waiting for the cancelled request, so no surface receives its status. It shows only in Cloud's own traces.",
     imports: ["../src/implementation/app-egress.ts"],
   },
+  "cloud-mcp-half-sent-requests-stop-at-the-gateway": {
+    file: "apps/hosted/cloud/test/client-left.test.ts",
+    rule: "When an MCP client leaves before it has sent its whole request, Cloud stops there: the session never receives it, and it is traced as 499 with when the client left.",
+    whyNoSurface:
+      "The client has gone, so no surface receives the answer. It shows only in Cloud's own traces and error reports.",
+    imports: ["../testing/client-left/workerd.ts", "../testing/production-workers.ts"],
+  },
+  "cloud-mcp-session-failures-stay-errors": {
+    file: "apps/hosted/cloud/test/client-left.test.ts",
+    rule: "An MCP request whose client leaves while the session works is traced as 499 with when the client left. A session that fails is still an error, whether or not the client is still there.",
+    whyNoSurface:
+      "A client that has gone receives no answer, so the difference shows only in Cloud's own traces and error reports.",
+    imports: ["../src/implementation/mcp-forward.ts"],
+  },
   "mcp-skill-listings-overlap-per-caller": {
     file: "packages/mcp/test/skill-listings.test.ts",
     rule: "Concurrent MCP skills/list requests for an app version load each caller's own skills. Sessions of the same caller share the in-flight load and a later listing starts a fresh load.",

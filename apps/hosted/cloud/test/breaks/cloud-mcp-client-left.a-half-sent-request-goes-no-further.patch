@@ -1,0 +1,11 @@
+--- a/apps/hosted/cloud/src/implementation/mcp-forward.ts
++++ b/apps/hosted/cloud/src/implementation/mcp-forward.ts
+@@ -250,7 +250,7 @@
+   Effect.gen(function* () {
+     const text = body.text;
+     const web = yield* HttpServerRequest.toWeb(request);
+-    if (body.unread !== undefined)
++    if (body.unread !== undefined && body.requests.ids.length > 0)
+       return leftWhileSending(web, body.unread.error)
+         ? yield* answerClientLeft("sending")
+         : yield* Effect.die(body.unread.error);
