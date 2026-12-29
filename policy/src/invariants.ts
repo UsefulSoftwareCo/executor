@@ -3404,7 +3404,7 @@ export const invariants = {
   },
   "large-tables-vacuum-at-a-set-pace": {
     file: "apps/hosted/cloud/test/vacuum-pace.test.ts",
-    rule: "Every Cloud deploy gives the tool call log and the tool search index a slower autovacuum, leaves their overflow storage at the server's pace, and changes neither a table with an autovacuum setting of its own nor any other table.",
+    rule: "Every Cloud deploy gives the large, busy tables a slower autovacuum (the tool call log and its accounts, the tool search index, scheduled runs and refresh tokens), leaves their overflow storage at the server's pace, and changes neither a table with an autovacuum setting of its own nor any other table.",
     whyNoSurface:
       "No answer changes. Only the database's disk load during a vacuum does, which a small local database does not show.",
     imports: ["../src/implementation/vacuum-pace.ts", "../testing/scratch-postgres.ts"],

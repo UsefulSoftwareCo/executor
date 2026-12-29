@@ -6,18 +6,19 @@ import { TestClock } from "effect/testing";
 import {
   pacedTables,
   setMissingVacuumPaces,
-  vacuumPace,
+  vacuumCostLimit,
+  vacuumPauses,
 } from "../src/implementation/vacuum-pace.ts";
 import { PostgresLog, scratchPostgres } from "../testing/scratch-postgres.ts";
 import declarations from "./vacuum-pace.verifies.ts";
 
-const ours = {
+const ours = (table: (typeof pacedTables)[number]) => ({
   table: [
-    `autovacuum_vacuum_cost_delay=${vacuumPace.delayMillis}`,
-    `autovacuum_vacuum_cost_limit=${vacuumPace.costLimit}`,
+    `autovacuum_vacuum_cost_delay=${vacuumPauses[table]}`,
+    `autovacuum_vacuum_cost_limit=${vacuumCostLimit}`,
   ],
   overflow: ["autovacuum_enabled=true"],
-};
+});
 const none = { table: null, overflow: null };
 
 const paces = Effect.gen(function* () {
@@ -86,7 +87,9 @@ tests(declarations, {
           ...Object.fromEntries(
             pacedTables.map((table) => [
               table,
-              table === byHand ? { ...none, [part]: ["autovacuum_vacuum_cost_delay=2"] } : ours,
+              table === byHand
+                ? { ...none, [part]: ["autovacuum_vacuum_cost_delay=2"] }
+                : ours(table),
             ]),
           ),
         };
@@ -133,7 +136,7 @@ tests(declarations, {
         yield* setMissingVacuumPaces;
         expect(yield* paces).toEqual({
           organization: none,
-          ...Object.fromEntries(pacedTables.map((table) => [table, ours])),
+          ...Object.fromEntries(pacedTables.map((table) => [table, ours(table)])),
         });
       }).pipe(Effect.provide(scratchPostgres), TestClock.withLive),
     { runs: 2 },
