@@ -1696,6 +1696,13 @@ const remoteClient = <R>(
 };
 
 /**
+ * How many of a remote's skills are read at once when listing them. Each skill reads its own
+ * files a few at a time too, so this keeps a remote with many skills well inside the read limit
+ * without opening dozens of requests to it at once.
+ */
+const SKILLS_AT_ONCE = 4;
+
+/**
  * A part of the app's MCP server that proxies a remote MCP server, read on each
  * request as the caller. It forwards tools, resources, prompts and completions.
  *
@@ -2813,7 +2820,11 @@ export const proxy = <R = never>(
             ),
         })
         .pipe(
-          Effect.flatMap((skills) => Effect.forEach(skills, (skill) => served(client, skill))),
+          Effect.flatMap((skills) =>
+            Effect.forEach(skills, (skill) => served(client, skill), {
+              concurrency: SKILLS_AT_ONCE,
+            }),
+          ),
           Effect.map((skills) => skills.filter(Predicate.isNotUndefined)),
         ),
     () => Effect.succeed([]),
