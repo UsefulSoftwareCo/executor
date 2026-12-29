@@ -852,6 +852,30 @@ export const invariants = {
       "../src/implementation/schema.ts",
     ],
   },
+  "openapi-request-omits-read-only": {
+    file: "packages/apps/test/openapi-read-only.test.ts",
+    rule: "An imported OpenAPI tool sends a body that leaves out required properties marked readOnly on the property, on a schema it references or in its allOf. The tool's input schema does not list them as required.",
+    whyNoSurface:
+      "Descriptions mark a property in several places. The test varies the mark and where the object sits, and compares what reaches the service.",
+    imports: [
+      "../src/contracts/schema.ts",
+      "../src/implementation/openapi-compile.ts",
+      "../src/implementation/openapi.ts",
+      "../src/implementation/schema.ts",
+    ],
+  },
+  "openapi-other-requirements-kept": {
+    file: "packages/apps/test/openapi-read-only.test.ts",
+    rule: "A readOnly mark removes only its own property's requirement, and only from a request's body. Other required properties, a property that an object declares again without the mark, the body itself and path parameters stay required, and output schemas and compiled definitions keep every requirement.",
+    whyNoSurface:
+      "The test compares what a request may leave out with the compiled definitions, which only the cache holds.",
+    imports: [
+      "../src/contracts/schema.ts",
+      "../src/implementation/openapi-compile.ts",
+      "../src/implementation/openapi.ts",
+      "../src/implementation/schema.ts",
+    ],
+  },
   "openapi-import-callable-operations": {
     file: "packages/apps/test/openapi-import.test.ts",
     rule: "OpenAPI import reports unfillable route templates as skipped. A GET or HEAD that declares a body, optional or required, stays callable and is sent without it. A usable sibling still sends its path prefix, route and fixed query without a body or fragment.",

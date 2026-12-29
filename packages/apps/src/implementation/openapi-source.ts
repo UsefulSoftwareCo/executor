@@ -31,6 +31,7 @@ import {
   openapiToolsEffect,
   references,
   bundler,
+  inputBundler,
   prepareOpenapiOperation,
   parameterDefaultsInput,
   type PreparedOpenapiOperation,
@@ -968,9 +969,10 @@ export const liveOpenapiRouter = (options: OpenapiSourceOptions): RouterDeclarat
   const describe = (
     operation: OpenapiOperation,
     bundle: ReturnType<typeof bundler>,
+    bundleInput: ReturnType<typeof inputBundler>,
   ): HostedTool => ({
     ...summarize(operation),
-    inputSchema: bundle(parameterDefaultsInput(operation, options.parameterDefaults, true)),
+    inputSchema: bundleInput(parameterDefaultsInput(operation, options.parameterDefaults, true)),
     ...(operation.outputSchema === undefined
       ? {}
       : { outputSchema: bundle(operation.outputSchema) }),
@@ -1049,11 +1051,12 @@ export const liveOpenapiRouter = (options: OpenapiSourceOptions): RouterDeclarat
           const definitions = yield* definitionsFor(manifest, all);
           if (definitions === undefined) return undefined;
           const bundle = bundler(definitions);
+          const bundleInput = inputBundler(definitions);
           const request = createRequest(options);
           return {
             value: all
               .filter((op) => request.available(op, options.account))
-              .map((operation) => describe(operation, bundle)),
+              .map((operation) => describe(operation, bundle, bundleInput)),
           };
         }),
       ),
@@ -1081,7 +1084,7 @@ export const liveOpenapiRouter = (options: OpenapiSourceOptions): RouterDeclarat
             return { value: undefined };
           const definitions = yield* definitionsFor(manifest, operation);
           if (definitions === undefined) return undefined;
-          return { value: describe(operation, bundler(definitions)) };
+          return { value: describe(operation, bundler(definitions), inputBundler(definitions)) };
         }),
       ),
   });
