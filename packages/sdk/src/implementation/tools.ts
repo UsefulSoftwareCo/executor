@@ -1450,6 +1450,7 @@ export const makeTools = (
                 ahead.state,
               );
         const found = yield* listings.searchable(state, listingOf(state), options, ahead?.ahead);
+        const root = found.routers.find((router) => router.path === "");
         return {
           listing: found.listing,
           version: state.version.id,
@@ -1459,6 +1460,7 @@ export const makeTools = (
             state.scope,
           ),
           routers: found.routers.filter((router) => router.error !== undefined),
+          ...(root === undefined ? {} : { root }),
           ...(found.stale === undefined ? {} : { stale: found.stale }),
         };
       }).pipe(Effect.withSpan("sdk.tools.searchable")),

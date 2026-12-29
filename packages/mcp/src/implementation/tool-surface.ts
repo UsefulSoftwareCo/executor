@@ -14,7 +14,12 @@ import { McpSchema } from "effect/ai";
 import { Base64Url } from "effect/encoding";
 import { AppSlug, type AppId, type Tool as AppTool } from "@executor-js/sdk/core";
 import type { AppOnly, McpBackend } from "../contracts/backend.ts";
-import { ExecutionRejected, ExecutionResultMeta, SearchInput } from "../contracts/execute.ts";
+import {
+  defaultSearchLimits,
+  ExecutionRejected,
+  ExecutionResultMeta,
+  SearchInput,
+} from "../contracts/execute.ts";
 import type { ClientFamily, ToolMode } from "../contracts/tool-mode.ts";
 import { accountChoices, accountLabels, discoveryAccounts } from "./accounts.ts";
 import { toolPath } from "./execute.ts";
@@ -63,6 +68,7 @@ export interface AppDetail {
   readonly unlinked: boolean;
   readonly tools: ReadonlyArray<AppTool>;
   readonly more: number;
+  readonly description: string;
 }
 
 export type Layout =
@@ -181,6 +187,7 @@ interface ListedApp {
   readonly choices: ReadonlyArray<string>;
   readonly unlinked: boolean;
   readonly target: SearchTarget | undefined;
+  readonly description: string;
 }
 
 const listedApp = <E extends Error>(
@@ -196,6 +203,7 @@ const listedApp = <E extends Error>(
       accounts: accountLabels(linked),
       choices: accountChoices(linked),
       unlinked: accounts === undefined,
+      description: "",
     };
     if (accounts === undefined || searchBatch === undefined)
       return { ...listed, target: undefined };
@@ -203,7 +211,11 @@ const listedApp = <E extends Error>(
       { app, accounts },
       { refreshStale: false, searchBatch },
     );
-    return { ...listed, target: searchTargetOf(app, searchable) };
+    return {
+      ...listed,
+      target: searchTargetOf(app, searchable),
+      description: searchable.root?.description ?? "",
+    };
   }).pipe(
     Effect.timeout(surfaceLimits.detailWait),
     Effect.orElseSucceed(() => undefined),
@@ -745,6 +757,15 @@ const accountsText = (accounts: ReadonlyArray<string>) =>
         120,
       );
 
+const summary = (description: string) =>
+  cut(
+    description
+      .split("\n")
+      .map((line) => line.trim())
+      .find((line) => line !== "") ?? "",
+    defaultSearchLimits.descriptionChars,
+  );
+
 export const routerTool = (app: SurfaceApp, detail: AppDetail | undefined) => {
   const tools = detail?.tools ?? [];
   const shown = tools.slice(0, surfaceLimits.describedOperations).map(operationHint);
@@ -752,7 +773,12 @@ export const routerTool = (app: SurfaceApp, detail: AppDetail | undefined) => {
   const intro = `Live ${app.name}${accounts === "" ? "" : ` (${accounts})`}: `;
   const usage =
     ". Pass { operation, input }, or {} to list tools. For the next page, pass the returned next as input.";
-  const fitted = fitList(shown, surfaceLimits.routerChars - intro.length - usage.length - 16);
+  const about = summary(detail?.description ?? "");
+  const prefix = about === "" ? "" : `${about} `;
+  const fitted = fitList(
+    shown,
+    surfaceLimits.routerChars - intro.length - prefix.length - usage.length - 16,
+  );
   const more = tools.length - shown.length + fitted.more + (detail?.more ?? 0);
   const operations =
     shown.length > 0
@@ -769,7 +795,7 @@ export const routerTool = (app: SurfaceApp, detail: AppDetail | undefined) => {
   return new McpSchema.Tool({
     name: app.router,
     title: app.name,
-    description: cut(`${intro}${operations}${usage}`, surfaceLimits.routerChars),
+    description: cut(`${intro}${prefix}${operations}${usage}`, surfaceLimits.routerChars),
     inputSchema: {
       type: "object",
       properties: {

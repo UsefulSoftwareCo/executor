@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 425
+- behaviors: 426
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -2836,6 +2836,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `search-by-words` works: search returns matching tools with exact paths, one-line descriptions and input types, listing each app and its linked accounts once. Router namespaces include the title and first line of the description when provided.
 - behavior `search-by-words` proof: A tool listed on an app's Tools tab is found by a word from its description.
 - behavior `search-by-words` only on: `mcp`, `cli`
+- behavior `per-app-tool-description` works: With one tool per app, that tool's description includes the first line of the app's own description before its operations. An app with no description keeps the operations-only text.
+- behavior `per-app-tool-description` proof: An app whose root router describes the library lists that sentence on its MCP tool, and an app with no description lists only its name and operations.
+- behavior `per-app-tool-description` only on: `mcp`
 - behavior `search-pages` works: When there are more matches than fit, search returns a next value that reads the following page.
 - behavior `search-pages` proof: The last page returns no next value, and no tool repeats across pages.
 - behavior `search-pages` only on: `mcp`, `cli`

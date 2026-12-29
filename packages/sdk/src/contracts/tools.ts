@@ -551,6 +551,8 @@ export interface SearchableTools {
   readonly target?: string | undefined;
   /** The listing's routers that could not list their tools. */
   readonly routers: ReadonlyArray<ToolRouter>;
+  /** The listing's root router, when the app declared one. */
+  readonly root?: ToolRouter | undefined;
   /**
    * The rows are an earlier listing's, evaluated at `listedAt`, kept because renewing them failed
    * in the app or its upstream with `failure`.

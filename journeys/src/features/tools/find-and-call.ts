@@ -49,6 +49,15 @@ export const feature: Feature = {
       surfaces: ["mcp", "cli"],
     },
     {
+      id: "per-app-tool-description",
+      outcome: "works",
+      observed:
+        "With one tool per app, that tool's description includes the first line of the app's own description before its operations. An app with no description keeps the operations-only text.",
+      proof:
+        "An app whose root router describes the library lists that sentence on its MCP tool, and an app with no description lists only its name and operations.",
+      surfaces: ["mcp"],
+    },
+    {
       id: "search-pages",
       outcome: "works",
       observed:

@@ -1,0 +1,11 @@
+--- a/packages/mcp/src/implementation/tool-surface.ts
++++ b/packages/mcp/src/implementation/tool-surface.ts
+@@ -210,7 +210,7 @@
+     return {
+       ...listed,
+       target: searchTargetOf(app, searchable),
+-      description: searchable.root?.description ?? "",
++      description: "",
+     };
+   }).pipe(
+     Effect.timeout(surfaceLimits.detailWait),

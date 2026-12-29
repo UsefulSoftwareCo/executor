@@ -7171,6 +7171,7 @@
 @executor-js/sdk  SearchableTools.partialList?: undefined | {1}
 @executor-js/sdk  SearchableTools.partialList?{1}.held: number
 @executor-js/sdk  SearchableTools.partialList?{1}.listed: number
+@executor-js/sdk  SearchableTools.root?: ToolRouter | undefined
 @executor-js/sdk  SearchableTools.routers: ReadonlyArray<ToolRouter>
 @executor-js/sdk  SearchableTools.stale?: undefined | {1}
 @executor-js/sdk  SearchableTools.stale?{1}.failure: AppEvaluationFailed | AppProviderFailed
