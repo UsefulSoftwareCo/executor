@@ -1,8 +1,14 @@
+import { outboundGroupHeader } from "@executor-js/sdk/workerd";
+
+// external: Cloudflare can run several copies of AppData. Each lets directLimit + relayLimit requests of a program wait for an answer; answers still arriving do not count.
 export const directLimit = 5;
 export const relayAfter = 50;
 export const relayColdAfter = 500;
 export const answeringFor = 30_000;
 export const relayLimit = 50;
+const stillWaitingEvery = 10_000;
+// external: Cloudflare ends what is left of a cancelled request 30 seconds after its caller has gone.
+const cancelledFor = 25_000;
 
 export type Route = "direct" | "relay";
 
@@ -83,13 +89,38 @@ class Group {
 }
 
 export interface Transport {
-  readonly direct: (request: Request) => Promise<Response>;
+  readonly direct: (
+    request: Request,
+    options: { readonly signal: AbortSignal },
+  ) => Promise<Response>;
   readonly relay: (slot: number, request: Request) => Promise<Response>;
 }
 
 export type Sent = Record<string, string | number | boolean>;
 
-export const appOutboundRoutes = () => {
+const settledOrCancelled = async (
+  answer: Promise<Response>,
+  signal: AbortSignal,
+  after: number,
+): Promise<Response> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let cancelled = () => {};
+  const abandoned = new Promise<never>((_resolve, reject) => {
+    cancelled = () => {
+      timer = setTimeout(() => reject(signal.reason), after);
+    };
+    signal.addEventListener("abort", cancelled, { once: true });
+    if (signal.aborted) cancelled();
+  });
+  try {
+    return await Promise.race([answer, abandoned]);
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", cancelled);
+  }
+};
+
+export const appOutboundRoutes = (abandonAfter = cancelledFor) => {
   const groups = new Map<string, Group>();
   const slots = new Slots();
   let answeredAt = Number.NEGATIVE_INFINITY;
@@ -112,8 +143,11 @@ export const appOutboundRoutes = () => {
     const started = performance.now();
     return new Promise<Taken>((resolve, reject) => {
       let timer: ReturnType<typeof setTimeout> | undefined;
+      // external: workerd ends a request as hung when all it waits for is another request.
+      const stillWaiting = setInterval(() => undefined, stillWaitingEvery);
       const cancelled = () => {
         clearTimeout(timer);
+        clearInterval(stillWaiting);
         const index = group.waiting.indexOf(waiter);
         if (index >= 0) group.waiting.splice(index, 1);
         group.settled();
@@ -124,6 +158,7 @@ export const appOutboundRoutes = () => {
         waited: false,
         grant: (route) => {
           clearTimeout(timer);
+          clearInterval(stillWaiting);
           signal.removeEventListener("abort", cancelled);
           resolve(group.take(route, performance.now() - started));
         },
@@ -162,26 +197,45 @@ export const appOutboundRoutes = () => {
       };
     },
     take,
-    send: async (
+    send: (
       name: string | null,
       request: Request,
       transport: Transport,
       sent: Array<Sent>,
+      keepAlive: (ended: Promise<unknown>) => void,
     ): Promise<Response> => {
-      const taken = await take(name, !request.headers.has("upgrade"), request.signal);
-      const record: Sent = { route: taken.route, wait_ms: Math.round(taken.waited) };
-      sent.push(record);
-      const started = performance.now();
-      try {
-        const response = await (taken.slot === undefined
-          ? transport.direct(request)
-          : transport.relay(taken.slot, request));
-        record.headers_ms = Math.round(performance.now() - started);
-        if (taken.route === "direct") answered();
-        return response;
-      } finally {
-        taken.release();
-      }
+      const answer = async () => {
+        const taken = await take(name, !request.headers.has("upgrade"), request.signal);
+        const record: Sent = { route: taken.route, wait_ms: Math.round(taken.waited) };
+        sent.push(record);
+        const started = performance.now();
+        try {
+          request.signal.throwIfAborted();
+          const response = await settledOrCancelled(
+            taken.slot === undefined
+              ? // external: workerd ignores a received request's own signal when it is sent on.
+                transport.direct(request, { signal: AbortSignal.any([request.signal]) })
+              : transport.relay(taken.slot, request),
+            request.signal,
+            abandonAfter,
+          );
+          record.headers_ms = Math.round(performance.now() - started);
+          if (taken.route === "direct") answered();
+          return response;
+        } finally {
+          taken.release();
+        }
+      };
+      const answering = answer();
+      // external: Cloudflare stops a cancelled request's code before it gives its place back.
+      keepAlive(answering.catch(() => undefined));
+      return answering;
     },
   };
+};
+
+export const withoutGroup = (request: Request) => {
+  const headers = new Headers(request.headers);
+  headers.delete(outboundGroupHeader);
+  return new Request(request, { headers });
 };

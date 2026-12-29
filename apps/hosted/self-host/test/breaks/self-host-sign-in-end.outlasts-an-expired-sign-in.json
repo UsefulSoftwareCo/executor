@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Access a client was told lasts an hour would be refused as soon as the browser sign-in behind it expired."
+}

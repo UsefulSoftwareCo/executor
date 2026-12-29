@@ -134,6 +134,75 @@ export const invariants = {
       "../testing/document-transfer/workerd.ts",
     ],
   },
+  "cloud-outbound-queue-answers-every-request": {
+    file: "apps/hosted/cloud/test/outbound-queue.test.ts",
+    rule: "On Cloud, one running copy of AppData has at most 55 requests of a program waiting for a service's answer, and the rest wait for a place. Each is sent once a place is free, however many wait. Answers that have begun are not counted. The test runs in workerd with the settings AppData has in production.",
+    whyNoSurface:
+      "Only Cloud has this queue. A journey cannot hold more than 55 of a program's requests open at a service or count what the service has at once.",
+    imports: ["../testing/outbound-queue/workerd.ts", "../testing/production-workers.ts"],
+  },
+  "cloud-outbound-queue-takes-places-back-once": {
+    file: "apps/hosted/cloud/test/outbound-queue.test.ts",
+    rule: "On Cloud, an app request keeps its place in its program's queue until the service begins to answer it, it fails or it is cancelled, and then gives the place back exactly once. A cancelled request that never stops gives it back while Cloudflare still runs its code. An answer that stays open unread holds no place. A request cancelled while it waits is never sent. The test runs in workerd with the settings AppData has in production.",
+    whyNoSurface:
+      "Only Cloud has this queue. A journey cannot cancel dozens of a program's requests at a service or count what the service has at once.",
+    imports: ["../testing/outbound-queue/workerd.ts", "../testing/production-workers.ts"],
+  },
+  "cloud-reports-every-failure-of-its-own": {
+    file: "apps/hosted/cloud/test/expected-errors.test.ts",
+    rule: "Cloud reports to Sentry every failure that can be Executor's: its app runtime, builds, storage, workflow engine and network, a service it got no answer from, and any failure it does not recognize. Of failures that a connected service, a customer's sign-in or an app's own code answered with, and of callers that left, it reports one in a hundred, tagged as a sample. A service that rejects an OAuth client counts as a refusal, and so does a 4xx answer to a sign-in renewal that gives no usable reason. When Executor's network could not reach a service, the network's own report is always sent and the app error that follows is sampled. So a flood of them cannot use up the month's reports, and a sudden rise still shows.",
+    whyNoSurface:
+      "Only Sentry receives these reports. The test reads the requests that the reporter sends.",
+    imports: ["../testing/failures.ts", "../testing/sent-reports.ts"],
+  },
+  "cloud-dropped-cache-reads-run-once-more": {
+    file: "apps/hosted/cloud/test/cache-calls.test.ts",
+    rule: "When Cloudflare drops a call to an app's cache, a read or an acquire runs once more, after a random wait of a tenth to half a second, unless Cloudflare says the object is overloaded. A write, publish, claim, renew, release or invalidate never runs again. The next call always uses a new connection, and the trace records why the call was dropped. A cache that answers with an error is not asked again.",
+    whyNoSurface:
+      "Only Cloudflare drops a call between a Worker and a Durable Object, and no request can ask for it. The test drops the calls itself.",
+    imports: [
+      "../testing/dropped-calls.ts",
+      "../../../../packages/app-cache/testing/node-sqlite.ts",
+    ],
+  },
+  "cloud-repeated-acquire-claims-once": {
+    file: "apps/hosted/cloud/test/cache-calls.test.ts",
+    rule: "When the answer to an acquire is lost after the cache claimed the load, the repeated acquire gets no second lease and stores no value. So the caller waits or loads without publishing, as it does when another caller holds the load.",
+    whyNoSurface:
+      "Only Cloudflare can lose an answer after the cache has done the work. The test loses it itself and reads the store.",
+    imports: [
+      "../testing/dropped-calls.ts",
+      "../../../../packages/app-cache/testing/node-sqlite.ts",
+    ],
+  },
+  "cache-writes-do-not-crowd-the-store": {
+    file: "packages/sdk/test/cache-slots.test.ts",
+    rule: "On a host that limits cache writes, as Cloud does, one run of an app has at most that many writes open at its store, and the others wait without taking a place from reads. So a run that saves several large catalogs never makes the store's queue so slow that Cloudflare refuses all calls to it.",
+    whyNoSurface:
+      "Cloudflare refuses calls to a Durable Object only when its requests queued for too long, which a journey cannot bring about. The test has a store that works on one write at a time and refuses in the same way.",
+    imports: ["../testing/busy-store.ts"],
+  },
+  "cloud-cancelled-app-requests-are-not-errors": {
+    file: "apps/hosted/cloud/test/cancelled-outbound.test.ts",
+    rule: "When an app cancels its own request to a service, Cloud's trace records that request as 499 and not as an error, and nothing is reported. A service's own answer keeps its status, 503 included, and a request Executor could not send is still answered with 502 and reported.",
+    whyNoSurface:
+      "The app stopped waiting for the cancelled request, so no surface receives its status. It shows only in Cloud's own traces.",
+    imports: ["../src/implementation/app-egress.ts"],
+  },
+  "cloud-mcp-half-sent-requests-stop-at-the-gateway": {
+    file: "apps/hosted/cloud/test/client-left.test.ts",
+    rule: "When an MCP client leaves before it has sent its whole request, Cloud stops there: the session never receives it, and it is traced as 499 with when the client left.",
+    whyNoSurface:
+      "The client has gone, so no surface receives the answer. It shows only in Cloud's own traces and error reports.",
+    imports: ["../testing/client-left/workerd.ts", "../testing/production-workers.ts"],
+  },
+  "cloud-mcp-session-failures-stay-errors": {
+    file: "apps/hosted/cloud/test/client-left.test.ts",
+    rule: "An MCP request whose client leaves while the session works is traced as 499 with when the client left. A session that fails is still an error, whether or not the client is still there.",
+    whyNoSurface:
+      "A client that has gone receives no answer, so the difference shows only in Cloud's own traces and error reports.",
+    imports: ["../src/implementation/mcp-forward.ts"],
+  },
   "mcp-skill-listings-overlap-per-caller": {
     file: "packages/mcp/test/skill-listings.test.ts",
     rule: "Concurrent MCP skills/list requests for an app version load each caller's own skills. Sessions of the same caller share the in-flight load and a later listing starts a fresh load.",
@@ -1481,6 +1550,13 @@ export const invariants = {
       "The build is tooling, not the product. A run that reads dist while another command in the same checkout rebuilds it fails at its product's start, for a reason that is not the code under test, and only when the two happen to overlap.",
     imports: ["../../packages/apps/scripts/publish-build.ts", "@effect/platform-node", "node:fs"],
   },
+  "dashboard-translated-pages-keep-working": {
+    file: "packages/dashboard-start/test/translated-pages.test.ts",
+    rule: "When the browser translates a dashboard page, and so replaces the texts that React made, the page keeps updating: every text and element appears in its place and goes when it should, whether it was translated or not. Removing something that was never on the page still fails.",
+    whyNoSurface:
+      "The browsers of the journeys cannot translate a page. The test replaces the texts the way page translation does.",
+    imports: ["./translated-dom.ts", "react"],
+  },
   "route-drawn-marker-installed-once": {
     file: "packages/dashboard-start/test/route-drawn.test.ts",
     rule: "Making any number of routers over one route tree leaves each route's component, error and not-found views, and a router's default views, wrapped with the drawn marker exactly once: the views after the hundredth router are the same functions as after the first.",
@@ -2711,10 +2787,42 @@ export const invariants = {
   },
   "app-cache-size-limits-refuse-growth": {
     file: "packages/app-cache/test/stored-size.test.ts",
-    rule: "A cache at its total byte limit accepts rewrites that keep an entry's size and refuses a new or larger entry with the limit it exceeded. A refused write changes neither the entries nor their usage.",
+    rule: "A cache at its total byte limit accepts rewrites that keep an entry's size. An entry larger than the limit for one entry is refused with that limit, and changes neither the entries nor their usage.",
     whyNoSurface:
       "A caller sees only a capacity failure, and filling an app's cache to the byte through its tools takes 128 MB of upstream responses. The test fills the store directly.",
     imports: ["../testing/node-sqlite.ts", "../../apps-host/testing/prepare-records.ts"],
+  },
+  "app-cache-full-makes-room": {
+    file: "packages/app-cache/test/full-cache.test.ts",
+    rule: "When an app's cache passes 128 MB, the store removes the entries written longest ago, at most about a twentieth of the cache at once, and takes the write. The write's own entries stay, and so does the lease of an entry that is being loaded.",
+    whyNoSurface:
+      "Filling an app's cache takes 128 MB of upstream answers, and no surface shows which entries went. The test fills the store directly.",
+    imports: ["../testing/node-sqlite.ts"],
+  },
+  "app-cache-many-entries-make-room": {
+    file: "packages/app-cache/test/full-cache.test.ts",
+    rule: "When an app's cache passes 100,000 entries, the store removes at most about a twentieth of them and takes the write, so it never holds more than the limit.",
+    whyNoSurface:
+      "No surface shows how many entries a cache holds. The test writes them to the store directly.",
+    imports: ["../testing/node-sqlite.ts"],
+  },
+  "app-cache-eviction-keeps-to-its-own-entries": {
+    file: "packages/app-cache/test/full-cache.test.ts",
+    rule: "When the cache store makes room, it changes nothing in the app's storage except cache entries and their usage. Every other table keeps every row, and so does another app's store.",
+    whyNoSurface:
+      "A caller sees its own cache and data, never every table of the store. The test compares the whole database before and after.",
+    imports: ["../testing/node-sqlite.ts"],
+  },
+  "app-cache-evicted-catalogs-load-again": {
+    file: "packages/apps/test/full-cache.test.ts",
+    rule: "When a full cache removes part of a kept MCP or GraphQL catalog, the entry that names its parts goes first. So the next list or call loads the catalog again, instead of failing or saying that a tool does not exist, also when the catalog was refreshed up to an hour after its parts were written.",
+    whyNoSurface:
+      "Reaching it takes 128 MB of cached answers, and the time between a catalog's parts and its last refresh. The test fills the store and moves its stored times.",
+    imports: [
+      "../../app-cache/testing/node-sqlite.ts",
+      "../src/implementation/cache.ts",
+      "../src/implementation/catalog-cache.ts",
+    ],
   },
   "app-cache-unchanged-rewrites-write-nothing": {
     file: "packages/app-cache/test/unchanged-rewrites.test.ts",
@@ -4591,6 +4699,13 @@ export const invariants = {
       "Data steps run only from Cloud's background job and host startup; no surface starts one or shows its outcomes. The test runs the step through the real data step runner and journal over a real database, against deployments recorded with the real apps-host storage; only the redeploy is a stand-in, since a real one needs the app host's worker build.",
     imports: ["../testing/apps-host-contract-rebuild.ts"],
   },
+  "live-answers-wait-for-the-viewer": {
+    file: "packages/sdk/test/live-answers.test.ts",
+    rule: "A live app page on Cloud makes another answer only as its viewer takes the ones before. When a viewer stops reading, at most one finished answer waits for it, however often the data changes, and gets the newest data once it reads again. Every page in a Worker shares its memory, so answers piling up for one slow viewer would end all of them.",
+    whyNoSurface:
+      "A page shows the newest data either way. How many finished answers wait on the server, and the memory they take, shows on no surface.",
+    imports: ["../testing/live-answers.ts"],
+  },
   "large-answer-size-recorded-by-sender": {
     file: "packages/sdk/test/large-answer-size.test.ts",
     rule: "On Cloud, the Worker that ran an app records the size of each answer of a million characters or more in the call's trace before sending it: the app, the number of characters and the bytes they take, never the content. A chat session that runs out of memory while receiving the answer loses its own records, so without this nobody can tell which answer it was.",
@@ -4883,6 +4998,41 @@ export const invariants = {
     rule: "A connection's token is refreshed only for a current member of the organization.",
     whyNoSurface: "The test reads the stored token rows, which no surface shows.",
     imports: ["../testing/agent-sign-in.ts", "../testing/auth-host.ts"],
+  },
+  "hosted-access-outlasts-an-expired-sign-in": {
+    file: "apps/hosted/self-host/test/sign-in-end.test.ts",
+    rule: "Access that a client can renew works until it expires, although the browser sign-in that approved it expired first. Access that cannot be renewed ends with the sign-in. The client then renews without a sign-in.",
+    whyNoSurface:
+      "A browser sign-in lasts seven days after its last use, which no surface can bring about. The test moves the stored times.",
+    imports: ["../../server/testing/sign-in-end.ts", "../testing/database-host.ts"],
+  },
+  "hosted-early-renewal-makes-no-burst": {
+    file: "apps/hosted/self-host/test/sign-in-end.test.ts",
+    rule: "A client that renews its access 60 seconds or five minutes before it expires, and is in use all the time, renews once in the 70 minutes around the end of the browser sign-in that approved it. Its access is never refused in that time.",
+    whyNoSurface:
+      "A browser sign-in lasts seven days after its last use, which no surface can bring about. The test moves the stored times.",
+    imports: ["../../server/testing/sign-in-end.ts", "../testing/database-host.ts"],
+  },
+  "hosted-endings-cancel-outlasting-access": {
+    file: "apps/hosted/self-host/test/sign-in-end.test.ts",
+    rule: "Access that outlasts an expired browser sign-in ends at once when the person signs out, signs out everywhere or everywhere else, or changes their password with that choice, when the member or the account is removed, when the connection is revoked, and when the sign-in is cut short instead of running out. Access counts only on a sign-in of the person it was issued to. A visit by the browser that held the sign-in also ends it, and the client renews.",
+    whyNoSurface:
+      "It takes access that outlasts an expired sign-in, which no surface can bring about. The test moves the stored times and asks the host's own check of the access.",
+    imports: ["../../server/testing/sign-in-end.ts", "../testing/database-host.ts"],
+  },
+  "cloud-access-outlasts-an-expired-sign-in": {
+    file: "apps/hosted/cloud/test/sign-in-end.test.ts",
+    rule: "With Cloud's own sign-in settings: access that a client can renew works until it expires, although the browser sign-in that approved it expired first. Access that cannot be renewed ends with the sign-in. The client then renews without a sign-in.",
+    whyNoSurface:
+      "A browser sign-in lasts seven days after its last use, which no surface can bring about. The test moves the stored times.",
+    imports: ["../../server/testing/sign-in-end.ts", "../testing/auth-database-host.ts"],
+  },
+  "cloud-endings-cancel-outlasting-access": {
+    file: "apps/hosted/cloud/test/sign-in-end.test.ts",
+    rule: "With Cloud's own sign-in settings: access that outlasts an expired browser sign-in ends at once when the person signs out, signs out everywhere or everywhere else, when the member or the account is removed, when the connection is revoked, and when the sign-in is cut short instead of running out. Access counts only on a sign-in of the person it was issued to. A visit by the browser that held the sign-in also ends it, and the client renews.",
+    whyNoSurface:
+      "It takes access that outlasts an expired sign-in, which no surface can bring about. The test moves the stored times and asks the host's own check of the access.",
+    imports: ["../../server/testing/sign-in-end.ts", "../testing/auth-database-host.ts"],
   },
   "one-membership-per-person": {
     file: "apps/hosted/self-host/test/single-membership.test.ts",
@@ -5434,21 +5584,36 @@ export const invariants = {
     rule: "The dashboard link for an app opens the app under the organization that owns it, whichever other organizations there are.",
     whyNoSurface:
       "An app sees the link only when one of its accounts or settings needs a person. The test reads the link for apps of two organizations from the real storage.",
-    imports: ["../src/apps-host-accounts.ts", "@executor-js/sdk/core", "fumadb-effect/pglite"],
+    imports: [
+      "../src/apps-host-accounts.ts",
+      "../src/implementation/organization-removal-schema.ts",
+      "@executor-js/sdk/core",
+      "fumadb-effect/pglite",
+    ],
   },
   "app-page-link-needs-an-owning-organization": {
     file: "apps/hosted/server/test/app-page-link.test.ts",
     rule: "The dashboard link for an app fails with a storage error when the app or its organization is gone, or when its owner is not an organization, even if the owner's text ends in an organization's id. It never opens another organization's page.",
     whyNoSurface:
       "Every app a hosted surface creates has an existing organization as its owner, so no surface can reach an app without one.",
-    imports: ["../src/apps-host-accounts.ts", "@executor-js/sdk/core", "fumadb-effect/pglite"],
+    imports: [
+      "../src/apps-host-accounts.ts",
+      "../src/implementation/organization-removal-schema.ts",
+      "@executor-js/sdk/core",
+      "fumadb-effect/pglite",
+    ],
   },
   "app-page-link-reads-one-organization": {
     file: "apps/hosted/server/test/app-page-link.test.ts",
     rule: "Finding an app's dashboard link reads one organization by its id under a generic plan, however many organizations there are.",
     whyNoSurface:
       "The link is the same whichever plan finds it. A read of every organization shows only as load on the database they all share.",
-    imports: ["../src/apps-host-accounts.ts", "@executor-js/sdk/core", "fumadb-effect/pglite"],
+    imports: [
+      "../src/apps-host-accounts.ts",
+      "../src/implementation/organization-removal-schema.ts",
+      "@executor-js/sdk/core",
+      "fumadb-effect/pglite",
+    ],
   },
   "tool-search-reads-only-its-own-listings": {
     file: "packages/sdk/test/ranked-search.test.ts",
@@ -5743,6 +5908,34 @@ export const invariants = {
     whyNoSurface:
       "The answer shows it only when the accounts change while one program runs. The test runs the self-host MCP server and compares each call with the accounts the state at that moment names.",
     imports: ["../testing/remembered-apps.ts"],
+  },
+  "calls-are-recorded-with-a-late-kind": {
+    file: "apps/hosted/self-host/test/recorded-kinds.test.ts",
+    rule: "A call that names no kind is answered without waiting for its app's tools to be listed, and is recorded with the kind the list gives its tool, however late the list arrives within the record's own limit.",
+    whyNoSurface:
+      "The answer never shows the kind, and Activity shows it only when the list happens to be slower than the call. The test runs the MCP server, holds the list until the call has been answered and reads the record.",
+    imports: ["../testing/recorded-kinds.ts"],
+  },
+  "written-records-get-their-kind-later": {
+    file: "apps/hosted/self-host/test/recorded-kinds.test.ts",
+    rule: "A failed call, and a call whose app takes longer to list than a record waits, is recorded once without its kind, and that record gets the kind when the list arrives.",
+    whyNoSurface:
+      "Activity shows it only when the list is slower than the call and its record. The test runs the MCP server, holds the list until the record is written and reads the record before and after.",
+    imports: ["../testing/recorded-kinds.ts"],
+  },
+  "new-format-calls-are-recorded-with-their-kind": {
+    file: "apps/hosted/self-host/test/recorded-kinds.test.ts",
+    rule: "Each call to a new-format app's listed tool is recorded once, with whether that tool only reads.",
+    whyNoSurface:
+      "The answer never shows the kind. The test runs the MCP server with a new-format app and reads the records.",
+    imports: ["../testing/recorded-kinds.ts"],
+  },
+  "unknown-call-kinds-are-not-guessed": {
+    file: "apps/hosted/self-host/test/recorded-kinds.test.ts",
+    rule: "A call to a tool its app does not have, or to an app whose tools cannot be listed, is recorded once and without a kind.",
+    whyNoSurface:
+      "The answer never shows the kind. The test runs the MCP server, lets the list fail and reads the record.",
+    imports: ["../testing/recorded-kinds.ts"],
   },
   "approved-new-format-calls-run-under-pins": {
     file: "apps/hosted/self-host/test/answered-calls.test.ts",

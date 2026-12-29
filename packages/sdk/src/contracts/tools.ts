@@ -20,7 +20,7 @@ import { type ErrorPresentation, UserFacingError } from "@executor-js/utils/user
 import { isNewFormatFailure, newFormatFailure } from "./new-format-failure.ts";
 import { callPresentation, type CausePresentation, MayHaveWritten } from "./call-presentation.ts";
 /** Tool discovery and calls, using the accounts each operation names. */
-import { Context, type Effect, Match, Option, type Result, Schema } from "effect";
+import { Context, type Effect, type Fiber, Match, Option, type Result, Schema } from "effect";
 import {
   ApprovalElicitation,
   ApprovalResponse,
@@ -150,14 +150,19 @@ export const InvocationSelection = Context.Reference<
   | undefined
 >("executor/InvocationSelection", { defaultValue: () => undefined });
 /**
- * Host-only: told the kind `tools.call` dispatches the call with, once it is known: the caller's,
- * or for a call that named none, the one the app's catalog gives the tool. A call that fails
- * before then reports none. Never supplied by authored code.
+ * Host-only: told the kind of the tool a call runs: the caller's, or for a call that named none,
+ * the one the app's catalog gives the tool. `known` gets it once it is known. `looking` gets the
+ * lookup of a call that does not wait for it; the lookup can outlast the call, and whoever is told
+ * must wait for it or interrupt it. A call that fails before then reports none. Never supplied by
+ * authored code.
  */
-export const ToolCallKindObserved = Context.Reference<((kind: ToolKind) => void) | undefined>(
-  "executor/ToolCallKindObserved",
-  { defaultValue: () => undefined },
-);
+export const ToolCallKindObserved = Context.Reference<
+  | {
+      readonly known: (kind: ToolKind) => void;
+      readonly looking: (lookup: Fiber.Fiber<ToolKind | undefined>) => void;
+    }
+  | undefined
+>("executor/ToolCallKindObserved", { defaultValue: () => undefined });
 /**
  * Host-only: when true, an approval-required invocation resolves and records the tool's catalog
  * kind even if the caller omitted `kind` on a fast path that skipped listing tools.

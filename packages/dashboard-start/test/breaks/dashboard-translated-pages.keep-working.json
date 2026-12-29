@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A page that the browser translated would crash as soon as React removes a text that the translation replaced."
+}

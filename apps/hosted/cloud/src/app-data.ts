@@ -12,7 +12,8 @@ import { AppData } from "./infrastructure/app-data-worker.ts";
 import { AppDataSupervisor, appDataSupervisors } from "./infrastructure/app-data.ts";
 import { AppCluster } from "./infrastructure/app-cluster.ts";
 import { RuntimeContext } from "alchemy";
-import { CacheCommand } from "@executor-js/app-cache/contracts";
+import { CacheCommand, CacheError } from "@executor-js/app-cache/contracts";
+import { refusalOf } from "@executor-js/app-cache/sqlite";
 import { BlobStore } from "@executor-js/sdk/core";
 import {
   IsolateStarted,
@@ -27,6 +28,7 @@ import { owned, withRemoteSpan } from "@executor-js/telemetry";
 import { cloudBuildReader } from "./infrastructure/blobs.ts";
 import { cloudOrigin } from "./infrastructure/stage.ts";
 import { loadCloudBuildRecord, loadCloudFramework } from "./implementation/build-storage.ts";
+import { cacheCalls } from "./implementation/cache-calls.ts";
 import { cachedRuntimeBuilds } from "./implementation/runtime-build-cache.ts";
 import { appCredentialOutbound, appOutboundBindings } from "./infrastructure/app-outbound.ts";
 import { sentryBindings } from "./infrastructure/sentry.ts";
@@ -67,6 +69,14 @@ const CacheAnswered = Schema.Struct({
     handleMs: Schema.optionalKey(Schema.Finite),
   }),
 });
+const CacheRefused = Schema.Struct({
+  reply: Schema.Struct({ ok: Schema.Literal(false), error: CacheError }),
+});
+const annotateRefusal = (answer: unknown) =>
+  Option.match(Schema.decodeUnknownOption(CacheRefused)(answer), {
+    onNone: () => Effect.void,
+    onSome: ({ reply }) => Effect.annotateCurrentSpan("cache.refused", refusalOf(reply.error)),
+  });
 const annotateCacheSupervisor = (reply: unknown) => {
   const answered = Schema.decodeUnknownOption(CacheAnswered)(reply);
   if (Option.isNone(answered))
@@ -150,6 +160,8 @@ const runnerBindings = Effect.gen(function* () {
           ),
           outbound: yield* credentials.outbound,
           outboundGroup: credentials.outboundGroup,
+          // external: Cloudflare refuses every call to a Durable Object for seconds once its requests queue for too long.
+          cacheWrites: 2,
           credentialKey: credentials.key,
           data: options.data,
           waitUntil: options.waitUntil,
@@ -279,7 +291,10 @@ export default AppData.make(
       ...(yield* workerCode("AppData", import.meta.url, workerBuild("app-data"))),
       ...(yield* sampledCloudObservability),
       workersDev: false,
-      compatibility: { date: "2026-09-08", flags: ["nodejs_compat", "no_brotli_content_encoding"] },
+      compatibility: {
+        date: "2026-09-08",
+        flags: ["nodejs_compat", "no_brotli_content_encoding", "enable_request_signal"],
+      },
       env: {
         ...(yield* telemetryBindings("AppData")),
         ...(yield* appOutboundBindings),
@@ -303,20 +318,24 @@ export default AppData.make(
       return yield* runnerFor({
         waitUntil,
         data: (app) => {
-          const target = databases.getByName(app, doLocationHintFromEnv(environment));
+          const supervisor = cacheCalls(() =>
+            databases.getByName(app, doLocationHintFromEnv(environment)),
+          );
           let commands = 0;
           const invocation = crypto.randomUUID();
           const colo = () => coloOf((lookup) => waitUntil(Effect.runPromise(lookup)), environment);
           colo();
           return {
             invoke: (input, load, elicit, controls) =>
-              target
+              supervisor
+                .current()
                 .invoke(input, load, elicit, controls)
                 .pipe(Effect.provide(RuntimeContext.phantom)),
-            cancel: (id) => target.cancel(id).pipe(Effect.provide(RuntimeContext.phantom)),
+            cancel: (id) =>
+              supervisor.current().cancel(id).pipe(Effect.provide(RuntimeContext.phantom)),
             wake: (reason) =>
               currentTrace.pipe(
-                Effect.flatMap((trace) => target.wake(trace, invocation)),
+                Effect.flatMap((trace) => supervisor.current().wake(trace, invocation)),
                 Effect.tap(annotateWake),
                 Effect.provide(RuntimeContext.phantom),
                 owned("background", "runtime.cloud.wake", {
@@ -336,10 +355,15 @@ export default AppData.make(
                 ),
                 Effect.flatMap((parsed) =>
                   currentTrace.pipe(
-                    Effect.flatMap((trace) => target.cache(namespace, parsed, trace, invocation)),
+                    Effect.flatMap((trace) =>
+                      supervisor.send(parsed.operation, (stub) =>
+                        stub.cache(namespace, parsed, trace, invocation),
+                      ),
+                    ),
                   ),
                 ),
                 Effect.tap(annotateCacheSupervisor),
+                Effect.tap(annotateRefusal),
                 Effect.tap(() => Effect.annotateCurrentSpan("cache.caller.colo", colo())),
                 Effect.provide(RuntimeContext.phantom),
                 Effect.withSpan("runtime.cloud.cache", {

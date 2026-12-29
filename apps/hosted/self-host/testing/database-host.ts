@@ -1,8 +1,15 @@
 import { PGlite } from "@electric-sql/pglite";
 import { PgliteClient } from "@effect/sql-pglite";
-import { ConfigProvider, Effect, Layer } from "effect";
+import { Clock, ConfigProvider, Effect, Layer, Schema } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { SqlClient } from "effect/sql";
+import {
+  McpAuthentication,
+  McpOAuthServer,
+  SessionAuthentication,
+} from "@executor-js/hosted-server";
+import { Principal } from "@executor-js/hosted-server/auth";
+import { OrganizationId } from "@executor-js/hosted-server/organization";
 import { selfHostAuth } from "../src/auth.ts";
 import { selfHostDatabaseSchema } from "../src/implementation/database-schema.ts";
 
@@ -34,22 +41,26 @@ export const databaseHost = Effect.gen(function* () {
     );
   const browser = () => {
     const jar = new Map<string, string>();
-    return (path: string, body?: unknown) =>
+    return (path: string, body?: unknown, extra: Readonly<Record<string, string>> = {}) =>
       Effect.gen(function* () {
         const request = new Request(`${origin}/api/auth${path}`, {
           method: body === undefined ? "GET" : "POST",
           headers: {
             origin,
-            "content-type": "application/json",
+            ...(body instanceof URLSearchParams ? {} : { "content-type": "application/json" }),
             cookie: [...jar].map(([name, value]) => `${name}=${value}`).join("; "),
+            ...extra,
           },
-          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+          ...(body === undefined
+            ? {}
+            : { body: body instanceof URLSearchParams ? body : JSON.stringify(body) }),
         });
         const answered = yield* auth.handler.pipe(
           Effect.provideService(
             HttpServerRequest.HttpServerRequest,
             HttpServerRequest.fromWeb(request),
           ),
+          Effect.orDie,
         );
         const response = HttpServerResponse.toWeb(answered);
         for (const cookie of response.headers.getSetCookie()) {
@@ -94,5 +105,57 @@ export const databaseHost = Effect.gen(function* () {
     Effect.flatMap(SqlClient.SqlClient, (sql) => sql.withTransaction(effect)).pipe(
       Effect.provide(services),
     );
-  return { browser, owner, team, query, invite, register, memberships, inTransaction };
+  const reaches = (token: string) =>
+    Effect.gen(function* () {
+      const authentication = yield* McpAuthentication;
+      return yield* authentication.authenticate(
+        new Headers({ authorization: `Bearer ${token}` }),
+        {},
+      );
+    }).pipe(
+      Effect.provide(auth.mcpIdentity),
+      Effect.provideService(Clock.Clock, Clock.Clock.defaultValue()),
+      Effect.match({ onFailure: ({ _tag }) => _tag, onSuccess: () => "works" }),
+    );
+  const removeAccount = (user: string) =>
+    Effect.flatMap(SessionAuthentication, ({ removeUser }) =>
+      Effect.flatMap(Schema.decodeUnknownEffect(Principal.fields.userId)(user), removeUser),
+    ).pipe(Effect.provide(auth.identity), Effect.orDie);
+  const revokeConnections = (user: string) =>
+    Effect.gen(function* () {
+      const { connections } = yield* McpOAuthServer;
+      const owner = yield* Schema.decodeUnknownEffect(
+        Schema.Struct({ userId: Principal.fields.userId, resource: OrganizationId }),
+      )({ userId: user, resource: team });
+      const agents = yield* connections.agents(owner);
+      yield* Effect.forEach(agents, ({ id }) => connections.revokeAgent(owner, id));
+      return agents.length;
+    }).pipe(Effect.provide(auth.mcpIdentity), Effect.orDie);
+  const join = (name: string) =>
+    invite(`${name}@example.com`).pipe(
+      Effect.flatMap((invitation) => register(name, invitation)),
+      Effect.map(({ person }) => person),
+    );
+  const signInAgain = (email: string) => {
+    const elsewhere = browser();
+    return elsewhere("/sign-in/email", { email, password: "password-123456" }).pipe(
+      Effect.as(elsewhere),
+    );
+  };
+  return {
+    origin,
+    join,
+    signInAgain,
+    revokeConnections,
+    removeAccount,
+    browser,
+    owner,
+    team,
+    query,
+    invite,
+    register,
+    memberships,
+    inTransaction,
+    reaches,
+  };
 });

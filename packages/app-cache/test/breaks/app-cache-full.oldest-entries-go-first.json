@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Counting from the newest entries empties almost the whole cache instead of its oldest part."
+}

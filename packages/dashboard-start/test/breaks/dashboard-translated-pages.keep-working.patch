@@ -1,0 +1,11 @@
+--- a/packages/dashboard-start/src/implementation/translated-pages.ts
++++ b/packages/dashboard-start/src/implementation/translated-pages.ts
+@@ -26,7 +26,7 @@ export const followTranslatedTexts = () => {
+   };
+   const { insertBefore, removeChild } = Node.prototype;
+   Node.prototype.removeChild = function <T extends Node>(this: Node, child: T): T {
+-    removeChild.call(this, inPlaceOf(this, child));
++    removeChild.call(this, child);
+     return child;
+   };
+   Node.prototype.insertBefore = function <T extends Node>(

@@ -20,7 +20,9 @@ export const agingLog = Effect.gen(function* () {
       select id, 'acc_one', 'Work' from added`;
   return {
     store,
-    prune: TestClock.withLive(localToolCallLog(sql, () => Effect.succeed(undefined)).prune),
+    prune: TestClock.withLive(
+      localToolCallLog(sql, () => Effect.succeed(undefined), yield* Effect.scope).prune,
+    ),
     left: sql`select split_part(c.id, '_', 1) as kind, count(*)::int as calls,
         count(a.call_id)::int as accounts
       from local_tool_calls c full join local_tool_call_accounts a on a.call_id = c.id

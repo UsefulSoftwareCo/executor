@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The gateway runs a new-format app's call itself, so if it does not report the tool's kind, every such call is recorded without one."
+}

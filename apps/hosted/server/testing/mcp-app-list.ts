@@ -57,6 +57,7 @@ import { migrateGroups } from "../src/implementation/group-schema.ts";
 import { dispatchHostedMcp, makeHostedMcp } from "../src/implementation/mcp-http.ts";
 import { hostedMcpBackend } from "../src/implementation/mcp.ts";
 import { migratePersonalAccounts } from "../src/implementation/personal-account-schema.ts";
+import { migrateOrganizationRemovals } from "../src/implementation/organization-removal-schema.ts";
 import { migrateResourceAccess } from "../src/implementation/resource-schema.ts";
 import {
   callerReads,
@@ -168,6 +169,7 @@ export const appListHost = (apps: ReadonlyArray<AppShape>) =>
       "userId" text not null, role text not null, "createdAt" timestamptz default now())`;
     yield* migrateGroups;
     yield* migrateResourceAccess;
+    yield* migrateOrganizationRemovals;
     yield* migrateAppAccountLinks;
     yield* migratePersonalAccounts;
     yield* sql`insert into organization values ('org_here')`;

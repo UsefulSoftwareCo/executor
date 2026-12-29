@@ -26,6 +26,11 @@ const Row = Schema.Struct({
 const Usage = Schema.Struct({ bytes: Schema.Number, count: Schema.Number });
 const expiryHeadroomMs = 60 * 60 * 1_000;
 const shortestRetentionWithHeadroomMs = 24 * 60 * 60 * 1_000;
+const catalogManifest = '{"revision":"*';
+const crowdedShare = 0.9;
+const shareLeftByEviction = 0.95;
+const longestAheadOfPartsMs = expiryHeadroomMs + cacheLimits.loadTimeoutMs;
+const Cutoff = Schema.Struct({ cutoff: Schema.NullOr(Schema.Number) });
 
 const initialize = (storage: CacheSqlStorage) =>
   storage.transactionSync(() => {
@@ -58,6 +63,9 @@ export interface SqliteCacheResult {
   readonly replaced: boolean;
   readonly expiredReadableUntil: number | null;
 }
+
+export const refusalOf = ({ reason, limit }: CacheError) =>
+  limit === undefined ? reason : `${reason}:${limit}`;
 
 export const sqliteCache = (storage: CacheSqlStorage) => {
   let initialized = false;
@@ -152,14 +160,56 @@ export const sqliteCache = (storage: CacheSqlStorage) => {
               now,
             );
           };
-          const bound = () => {
-            const totals = Schema.decodeUnknownSync(Usage)(
+          const used = () =>
+            Schema.decodeUnknownSync(Usage)(
               storage.sql.exec("SELECT bytes, count FROM executor_cache_usage WHERE id = 0").one(),
             );
-            if (totals.bytes > cacheLimits.totalBytes)
-              throw new CacheError({ reason: "capacity", limit: "totalBytes" });
-            if (totals.count > cacheLimits.totalEntries)
-              throw new CacheError({ reason: "capacity", limit: "totalEntries" });
+          const exceeded = (share: number) => {
+            const { bytes, count } = used();
+            if (bytes > cacheLimits.totalBytes * share) return "totalBytes";
+            if (count > cacheLimits.totalEntries * share) return "totalEntries";
+            return undefined;
+          };
+          const evictOldest = () => {
+            const { bytes, count } = used();
+            const publishedBeforeItsParts = `touched - (fresh < stale OR ifnull(value GLOB '${catalogManifest}', 0)) * ${longestAheadOfPartsMs}`;
+            const { cutoff } = Schema.decodeUnknownSync(Cutoff)(
+              storage.sql
+                .exec(
+                  `SELECT max(age) AS cutoff FROM (
+                    SELECT age, sum(bytes) OVER oldest - bytes AS freed, row_number() OVER oldest AS place
+                    FROM (
+                      SELECT ${publishedBeforeItsParts} AS age, bytes FROM executor_cache WHERE touched < ?
+                    ) WINDOW oldest AS (ORDER BY age ROWS UNBOUNDED PRECEDING)
+                  ) WHERE freed < ? OR place <= ?`,
+                  now,
+                  bytes - cacheLimits.totalBytes * shareLeftByEviction,
+                  count - cacheLimits.totalEntries * shareLeftByEviction,
+                )
+                .one(),
+            );
+            if (cutoff === null) return;
+            const evicted = `touched < ? AND ${publishedBeforeItsParts} <= ?`;
+            storage.sql.exec(
+              `DELETE FROM executor_cache WHERE ${evicted} AND lease_until <= ?`,
+              now,
+              cutoff,
+              now,
+            );
+            storage.sql.exec(
+              `UPDATE executor_cache SET value = NULL, bytes = 0, fresh = ?, stale = ? WHERE ${evicted} AND value IS NOT NULL`,
+              now,
+              now,
+              now,
+              cutoff,
+            );
+            replaced = true;
+          };
+          const bound = () => {
+            if (exceeded(1) === undefined) return;
+            evictOldest();
+            const limit = exceeded(1);
+            if (limit !== undefined) throw new CacheError({ reason: "capacity", limit });
           };
           const claim = (key: string) => {
             sweep();
@@ -242,7 +292,8 @@ export const sqliteCache = (storage: CacheSqlStorage) => {
               )
                 throw new CacheError({ reason: "capacity", limit: "batchBytes" });
               sweep();
-              for (const { key, entry } of command.entries) write(key, entry, expiryHeadroomMs);
+              const headroom = exceeded(crowdedShare) === undefined ? expiryHeadroomMs : 0;
+              for (const { key, entry } of command.entries) write(key, entry, headroom);
               bound();
               return null;
             }

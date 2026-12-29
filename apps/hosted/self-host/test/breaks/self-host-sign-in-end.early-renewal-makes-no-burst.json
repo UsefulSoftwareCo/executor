@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A client in constant use would be refused in the time between the end of the browser sign-in and its next renewal."
+}

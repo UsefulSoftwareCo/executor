@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a kind that could not be found is recorded as a change, Activity claims to know what a call did when it does not."
+}

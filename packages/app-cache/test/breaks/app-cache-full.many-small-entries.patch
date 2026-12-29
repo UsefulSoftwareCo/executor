@@ -1,0 +1,11 @@
+--- a/packages/app-cache/src/sqlite.ts
++++ b/packages/app-cache/src/sqlite.ts
+@@ -166,7 +166,7 @@ export const sqliteCache = (storage: CacheSqlStorage) => {
+           const exceeded = (share: number) => {
+             const { bytes, count } = used();
+             if (bytes > cacheLimits.totalBytes * share) return "totalBytes";
+-            if (count > cacheLimits.totalEntries * share) return "totalEntries";
++            if (count > cacheLimits.totalEntries * 2) return "totalEntries";
+             return undefined;
+           };
+           const evictOldest = () => {

@@ -35,6 +35,7 @@ import {
   resourceAuthorityForApp,
   resourceAuthorityForLinks,
 } from "../src/implementation/resource-policy.ts";
+import { migrateOrganizationRemovals } from "../src/implementation/organization-removal-schema.ts";
 import { migrateResourceAccess } from "../src/implementation/resource-schema.ts";
 import { listTools } from "../src/implementation/tools.ts";
 
@@ -95,6 +96,7 @@ const makeHost = Effect.gen(function* () {
     "userId" text not null, role text not null, "createdAt" timestamptz default now())`;
   yield* migrateGroups;
   yield* migrateResourceAccess;
+  yield* migrateOrganizationRemovals;
   yield* migrateAppAccountLinks;
   yield* migratePersonalAccounts;
   yield* sql`insert into organization values ('org_here'), ('org_elsewhere')`;

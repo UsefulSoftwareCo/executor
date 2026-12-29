@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/tool-call-log.ts b/packages/sdk/src/implementation/tool-call-log.ts
+--- a/packages/sdk/src/implementation/tool-call-log.ts
++++ b/packages/sdk/src/implementation/tool-call-log.ts
+@@ -94,7 +94,7 @@
+ 
+ export const foundKind = (lookup: ToolKindLookup) => {
+   const exit = lookup.pollUnsafe();
+-  return exit !== undefined && Exit.isSuccess(exit) ? exit.value : undefined;
++  return exit !== undefined && Exit.isSuccess(exit) ? (exit.value ?? "mutation") : "mutation";
+ };
+ 
+ export const awaitKind = (lookup: ToolKindLookup) =>

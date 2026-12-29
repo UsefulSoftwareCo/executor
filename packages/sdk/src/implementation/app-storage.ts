@@ -12,6 +12,9 @@ import { ownsDatabase } from "../contracts/apps.ts";
 import type { HostApi } from "../contracts/executor.ts";
 import { versionHostApi } from "./declarations.ts";
 
+// external: Effect's switchMap keeps 16 values ready by default.
+const holdNoAnswers = { bufferSize: 0 };
+
 export const makeAppData = (
   storage: ExecutorDatabase,
   resolveAccount: ReturnType<typeof makeOAuth>["resolveSelected"],
@@ -92,7 +95,7 @@ export const makeAppData = (
                             ).pipe(Effect.map(Result.succeed)),
                       ),
                     );
-                  }),
+                  }, holdNoAnswers),
                   Stream.changesWith(Schema.toEquivalence(Json)),
                   Stream.zipWithIndex,
                   Stream.map(([value, revision]) => ({ value, revision })),
