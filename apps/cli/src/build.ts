@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { $ } from "bun";
 import { WORKER_BUNDLER_DIRNAME, missingWorkerBundlerFiles } from "./worker-bundler-artifact";
+import { awaitPublished, isInstallable } from "./await-published";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const cliRoot = resolve(repoRoot, "apps/cli");
@@ -857,11 +858,21 @@ const publish = async (channel: string) => {
   // where 3 of 8 raced through and the rest 409'd. Serial is plenty fast
   // (~5s per variant × 8 ≈ 40s).
   console.log(`Publishing ${platformDirs.length} platform variant(s)...`);
+  const variantVersions: string[] = [];
   for (const dir of platformDirs) {
     const pkg = (await Bun.file(join(dir, "package.json")).json()) as { version: string };
     const tag = variantTagFromVersion(pkg.version);
     await publishPackedPackage(dir, tag);
+    variantVersions.push(pkg.version);
   }
+
+  // Before the wrapper, which moves the channel tag.
+  await awaitPublished(variantVersions, {
+    isAvailable: (version) => isInstallable(meta.name, version),
+    timeoutMs: 45 * 60_000,
+    intervalMs: 15_000,
+    log: console.log,
+  });
 
   const wrapperDir = join(distDir, meta.name);
   console.log(`Publishing wrapper ${wrapperDir} under @${channel}...`);
