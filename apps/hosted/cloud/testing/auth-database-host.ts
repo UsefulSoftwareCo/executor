@@ -1,5 +1,6 @@
 import {
   deleteUserRecords,
+  makeOrganizationRemovals,
   McpAuthentication,
   mcpConnectionStore,
   provisionHostedOAuthResources,
@@ -42,6 +43,17 @@ export const authDatabaseHost = Effect.gen(function* () {
         const code = /\b\d{6}\b/u.exec(Redacted.value(text))?.[0];
         if (code !== undefined) codes.set(to, code);
       }),
+    {
+      removed: (organization) =>
+        Schema.decodeUnknownEffect(OrganizationId)(organization).pipe(
+          Effect.flatMap((id) =>
+            makeOrganizationRemovals(
+              Effect.service(SqlClient.SqlClient).pipe(Effect.provide(services)),
+            ).tombstones(id),
+          ),
+          Effect.runPromise,
+        ),
+    },
   );
   const background: Array<Promise<unknown>> = [];
   const options = {
