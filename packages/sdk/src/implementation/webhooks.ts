@@ -4,7 +4,7 @@ import { AppProviderFailed, mayHaveWritten } from "../contracts/tools.ts";
 import { CurrentActor, type ResourceLifecycle } from "../contracts/executor.ts";
 import type { WorkflowHostControls } from "apps/contracts";
 import { CompleteWebhookSetup, WebhookSetupView } from "../contracts/webhook-setup.ts";
-import { Clock, Effect, Exit, Redacted, Result, Schema } from "effect";
+import { Context, Clock, Effect, Exit, Redacted, Result, Schema } from "effect";
 import type { HostCrypto } from "./host-crypto.ts";
 import {
   ManualWebhookDescriptor,
@@ -63,6 +63,10 @@ const deliveryRefusals = {
   OAuthRenewalFailed: "oauth-renewal-failed",
   AppProviderFailed: undefined,
 } as const;
+export const DeliveryNotReceived = Context.Reference<() => void>(
+  "@executor-js/sdk/DeliveryNotReceived",
+  { defaultValue: () => () => undefined },
+);
 const handlerErrors = {
   OpenapiResponseError: true,
   WorkflowFailure: true,
@@ -417,6 +421,11 @@ export const makeWebhooks = (
         command,
       })
       .pipe(
+        Effect.tapError((error) =>
+          Schema.is(RuntimeProtocolFailed)(error) && error.notSent === true
+            ? Effect.map(DeliveryNotReceived, (notReceived) => notReceived())
+            : Effect.void,
+        ),
         Effect.tapError((error) =>
           command.operation === "webhook-handle"
             ? refused(Schema.is(ProviderError)(error) ? "provider" : "handler", {

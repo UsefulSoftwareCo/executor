@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A delivery that Cloudflare turns away twice would be sent a third time, after GitHub has given up on it."
+}
