@@ -12,7 +12,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | `self-host-api` | 30        | 20             | 6       | 4       |
 | `desktop`       | 39        | 0              | 5       | 34      |
 | `cli`           | 85        | 62             | 13      | 10      |
-| `mcp`           | 32        | 26             | 2       | 4       |
+| `mcp`           | 33        | 26             | 2       | 5       |
 | `docs`          | 4         | 0              | 0       | 4       |
 | `marketing`     | 11        | 0              | 1       | 10      |
 
@@ -879,6 +879,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `tools.executor-app/manage-from-agent` (works): journey `executor-app.manage`
 - `tools.executor-app/own-account-kept` (refuses): journey `executor-app.check-own-account`
 - `tools.executor-app/send-feedback` (works): blocked: feedback is accepted only with product analytics on, which sends to the network; needs a stand-in analytics endpoint
+- `tools.find-and-call/app-tool-inputs` (works): none
 - `tools.find-and-call/call` (works): journey `find-and-call.call-mcp`
 - `tools.find-and-call/call-needs-approval` (works): journey `find-and-call.approval-mcp`
 - `tools.find-and-call/call-rejected-input` (refuses): none

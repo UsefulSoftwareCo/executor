@@ -405,6 +405,7 @@ export const behaviorIds = [
   "tools.executor-app/own-account-kept",
   "tools.executor-app/send-feedback",
   "tools.find-and-call/api-call",
+  "tools.find-and-call/app-tool-inputs",
   "tools.find-and-call/call",
   "tools.find-and-call/call-failed-read",
   "tools.find-and-call/call-needs-approval",

@@ -1,5 +1,5 @@
 import { Array as Arr, Clock, Effect, Schema } from "effect";
-import type { SqlClient } from "effect/sql";
+import type { SqlClient, Statement } from "effect/sql";
 import type { SqlError } from "effect/sql/SqlError";
 import {
   Json,
@@ -69,6 +69,11 @@ const Ranked = Schema.Struct({
   definitions: Schema.Array(Schema.Tuple([Schema.String, Schema.Int, Json])),
 });
 export type RankedPage = typeof Ranked.Type;
+const OutlinedInput = Schema.Struct({
+  properties: Schema.NullOr(Schema.Array(Schema.String)),
+  required: Schema.NullOr(Json),
+});
+export type OutlinedInput = typeof OutlinedInput.Type;
 const Outlined = Schema.Struct({
   target: Schema.Int,
   version: VersionId,
@@ -77,8 +82,8 @@ const Outlined = Schema.Struct({
     Schema.Struct({
       name: ToolName,
       readOnly: Schema.Boolean,
-      properties: Schema.NullOr(Schema.Array(Schema.String)),
-      required: Schema.NullOr(Json),
+      ...OutlinedInput.fields,
+      accountInput: Schema.NullOr(OutlinedInput),
     }),
   ),
 });
@@ -92,6 +97,10 @@ export const supersededRetentionMillis = 60 * 60_000;
 const BM25 = { k1: 1.2, b: 0.75 } as const;
 
 export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
+  const keysOf = (properties: Statement.Fragment) =>
+    sql`case when json_typeof(${properties}) = 'object' then
+      (select coalesce(json_agg(p.key order by p.at), '[]'::json)
+        from json_object_keys(${properties}) with ordinality as p(key, at)) end`;
   const failed = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     effect.pipe(Effect.mapError(() => new StorageError()));
   const inScope = (scope: ToolSearchScope) =>
@@ -335,21 +344,30 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
                 coalesce(max(ranked.total), 0)::int as total,
                 coalesce(json_agg(json_build_object(
                   'name', ranked.name, 'readOnly', ranked.read_only,
-                  'properties', described.properties, 'required', described.required)
+                  'properties', described.properties, 'required', described.required,
+                  'accountInput', described.account_input)
                   order by ranked.rank) filter (where ranked.id is not null), '[]'::json) as tools
               from present
               left join ranked
                 on ranked.ordinal = present.ordinal and ranked.rank <= ${input.tools}
               left join lateral (
-                select i.required,
-                  case when json_typeof(i.properties) = 'object' then
-                    (select coalesce(json_agg(p.key order by p.at), '[]'::json)
-                      from json_object_keys(i.properties) with ordinality as p(key, at)) end
-                    as properties
+                select i.required, ${keysOf(sql`i.properties`)} as properties,
+                  case when json_typeof(per_account.input) = 'object'
+                      and coalesce(per_account."accountId" -> 'const', per_account."accountId" -> 'enum')
+                        is not null then
+                    json_build_object('properties', ${keysOf(sql`own.properties`)},
+                      'required', own.required) end as account_input
                 from executor_tool_search s
                 cross join lateral json_to_record(s.tool) as f("inputSchema" json)
                 cross join lateral json_to_record(f."inputSchema")
-                  as i(properties json, required json)
+                  as i(properties json, required json, "anyOf" json)
+                cross join lateral (select i."anyOf" -> 0 -> 'properties' offset 0) as branch(properties)
+                left join lateral json_to_record(
+                  case when json_typeof(branch.properties) = 'object' then branch.properties end)
+                  as per_account("accountId" json, input json) on true
+                left join lateral json_to_record(
+                  case when json_typeof(per_account.input) = 'object' then per_account.input end)
+                  as own(properties json, required json) on true
                 where s.id = case when ranked.rank <= ${input.described} then ranked.id end) described on true
               group by present.ordinal, present.deployment
               order by present.ordinal`.pipe(

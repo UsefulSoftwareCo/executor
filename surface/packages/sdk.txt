@@ -3782,6 +3782,9 @@
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{1}.tools: number
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.target: number
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.tools: ReadonlyArray<{1}>
+@executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.tools{1}.accountInput: null | {1}
+@executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.tools{1}.accountInput{1}.properties: ReadonlyArray<string> | null
+@executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.tools{1}.accountInput{1}.required: Json
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.tools{1}.name: string & Brand<"ToolName">
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.tools{1}.properties: ReadonlyArray<string> | null
 @executor-js/sdk  ExecutorDatabase.toolSearch.outline{2}.tools{1}.readOnly: boolean
