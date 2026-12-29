@@ -126,7 +126,7 @@ function documentedNullable(schema: Tool.JsonSchema): Tool.JsonSchema {
 
 function documentedAllOf(schema: Tool.JsonSchema): Tool.JsonSchema {
   const { allOf, ...rest } = schema;
-  if (allOf === undefined) return schema;
+  if (!allOf) return schema;
   let merged: Tool.JsonSchema = rest;
   const kept: Array<Tool.JsonSchema> = [];
   for (const member of allOf) {
@@ -142,6 +142,9 @@ const documented = (schema: Tool.JsonSchema) => documentedNullable(documentedAll
 const jsonMediaType = /^[\w.!#$&^-]+\/(?:[\w.!#$&^-]+\+)?json\s*(?:;|$)/i;
 
 type RenderTypeScript = (schema: Tool.JsonSchema) => string | undefined;
+
+const objectOrEmpty = <A extends object>(value: A): A | Record<string, never> =>
+  typeof value === "object" && value !== null ? value : {};
 
 function jsonTextDocumented(
   schema: Tool.JsonSchema,
@@ -176,7 +179,7 @@ function renderableSchema(input: Tool.JsonSchema, renderType: RenderTypeScript):
       ? {
           additionalProperties:
             typeof input.additionalProperties === "object"
-              ? renderable(input.additionalProperties)
+              ? renderable(objectOrEmpty(input.additionalProperties))
               : {},
         }
       : {}),
@@ -184,20 +187,29 @@ function renderableSchema(input: Tool.JsonSchema, renderType: RenderTypeScript):
       ? {}
       : {
           properties: Object.fromEntries(
-            Object.entries(input.properties).map(([name, schema]) => [name, renderable(schema)]),
+            Object.entries(objectOrEmpty(input.properties)).map(([name, schema]) => [
+              name,
+              renderable(objectOrEmpty(schema)),
+            ]),
           ),
         }),
-    ...(input.items === undefined ? {} : { items: renderable(input.items) }),
-    ...(input.anyOf === undefined ? {} : { anyOf: input.anyOf.map(renderable) }),
-    ...(input.oneOf === undefined ? {} : { oneOf: input.oneOf.map(renderable) }),
-    ...(input.allOf === undefined ? {} : { allOf: input.allOf.map(renderable) }),
+    ...(input.items === undefined ? {} : { items: renderable(objectOrEmpty(input.items)) }),
+    ...(!input.anyOf
+      ? {}
+      : { anyOf: input.anyOf.map((schema) => renderable(objectOrEmpty(schema))) }),
+    ...(!input.oneOf
+      ? {}
+      : { oneOf: input.oneOf.map((schema) => renderable(objectOrEmpty(schema))) }),
+    ...(!input.allOf
+      ? {}
+      : { allOf: input.allOf.map((schema) => renderable(objectOrEmpty(schema))) }),
     ...(input.$defs === undefined
       ? {}
       : {
           $defs: Object.fromEntries(
-            Object.entries(input.$defs).map(([name, schema]) => [
+            Object.entries(objectOrEmpty(input.$defs)).map(([name, schema]) => [
               name,
-              renderedDefinition(schema, renderType),
+              renderedDefinition(objectOrEmpty(schema), renderType),
             ]),
           ),
         }),

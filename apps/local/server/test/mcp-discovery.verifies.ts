@@ -9,6 +9,11 @@ export default {
       title: "describe shows the JSON shape encoded by the account health tools' string parameters",
       verifies: ["mcp describe", "tools.find-and-call/describe"],
     },
+    "odd-schemas-affect-no-other-app": {
+      title:
+        "search, describe and a program's search answer for every app when one app's API description sets schema keywords to null, and still show the rest of its types",
+      verifies: ["mcp search", "mcp describe", "tools.find-and-call/search-by-words"],
+    },
     "shows-router-descriptions": {
       title:
         "search and describe show the first line of each router description once, even without a title or instructions",

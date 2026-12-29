@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/execute.ts b/packages/mcp/src/implementation/execute.ts
+--- a/packages/mcp/src/implementation/execute.ts
++++ b/packages/mcp/src/implementation/execute.ts
+@@ -187,7 +187,7 @@
+       ? {}
+       : {
+           properties: Object.fromEntries(
+-            Object.entries(objectOrEmpty(input.properties)).map(([name, schema]) => [
++            Object.entries(input.properties).map(([name, schema]) => [
+               name,
+               renderable(objectOrEmpty(schema)),
+             ]),
