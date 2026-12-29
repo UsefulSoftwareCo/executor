@@ -1,31 +1,15 @@
 name: Publish Desktop App
-run-name: "${{ format('publish desktop {0}', github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name) }}"
+run-name: "publish desktop ${{ github.ref_name }}"
 
-# Triggered manually or by publish-executor-package.yml after a CLI release
-# lands. Builds Electron distributables for mac/win/linux with the compiled
-# executor CLI bundled in `resources/executor/`, then attaches them to the GitHub
-# release matching the tag so electron-updater can pick them up.
-
+# On this release branch, builds the desktop app from the pushed tag's own commit
+# and attaches it to the published release v1.6.13, then marks that release
+# latest: electron-updater reads the latest release. Pushing desktop-dry-v1.6.13
+# builds and signs the same files and publishes nothing.
 on:
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: Git tag to publish (e.g. v1.4.1)
-        required: true
-        type: string
-      dry_run:
-        description: Build all distributables but do not touch the GitHub release
-        required: false
-        default: false
-        type: boolean
-      executor_run_id:
-        description: >-
-          Publish Executor run id for this tag. Set by the automatic trigger;
-          the promote gate waits for exactly this run. Leave empty for manual
-          dispatches.
-        required: false
-        default: ""
-        type: string
+  push:
+    tags:
+      - "desktop-v1.6.13"
+      - "desktop-dry-v1.6.13"
 
 permissions:
   contents: read
@@ -47,7 +31,39 @@ env:
   EXECUTOR_DISABLE_INTEGRATIONS_FETCH: "1"
 
 jobs:
+  # The desktop app joins a release that is already out: same commit, published
+  # on GitHub and on npm. A dry run has no release to check.
+  preflight:
+    if: ${{ github.ref_name == 'desktop-v1.6.13' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: v1.6.13
+    steps:
+      - name: Check that the release is out
+        run: |
+          set -euo pipefail
+          released=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$RELEASE_TAG" --jq .sha)
+          if [ "$released" != "$GITHUB_SHA" ]; then
+            echo "::error::$GITHUB_REF_NAME is on $GITHUB_SHA, but $RELEASE_TAG is on $released"
+            exit 1
+          fi
+          draft=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)
+          if [ "$draft" != "false" ]; then
+            echo "::error::The GitHub release $RELEASE_TAG is not published"
+            exit 1
+          fi
+          version=$(npm view "executor@${RELEASE_TAG#v}" version --registry https://registry.npmjs.org)
+          if [ "$version" != "${RELEASE_TAG#v}" ]; then
+            echo "::error::executor@${RELEASE_TAG#v} is not on npm"
+            exit 1
+          fi
+
   build:
+    needs: preflight
+    if: ${{ !failure() && !cancelled() }}
     permissions:
       contents: read
     strategy:
@@ -99,22 +115,34 @@ jobs:
 
       - name: Validate release tag
         env:
-          RAW_RELEASE_TAG: ${{ inputs.tag }}
+          RAW_RELEASE_TAG: v1.6.13
         run: bun run scripts/validate-release-ref.ts --tag-env RAW_RELEASE_TAG --write-env RELEASE_TAG
-
-      - name: Checkout release tag
-        env:
-          GH_TOKEN: ${{ secrets.RELEASE_PAT || github.token }}
-        shell: bash
-        run: |
-          auth_remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git fetch --force --tags "$auth_remote" "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
-          git checkout --detach "$RELEASE_TAG"
 
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 24
+
+      # electron-builder skips signing or notarization without a word when one of
+      # these is missing. Stop before the build instead.
+      - name: Require Apple signing secrets
+        if: matrix.platform == 'mac'
+        shell: bash
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          missing=0
+          for name in CSC_LINK CSC_KEY_PASSWORD APPLE_API_KEY APPLE_API_KEY_ID APPLE_API_ISSUER; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The $name secret is not set, so the Mac app can't be signed and notarized"
+              missing=1
+            fi
+          done
+          exit "$missing"
 
       # No package/electron caches here on purpose: on Blacksmith's NVMe
       # runners a cold `bun install` (8-55s) is as fast as a cache
@@ -163,7 +191,7 @@ jobs:
         working-directory: apps/desktop
 
       - name: Stage Apple API key (mac signing + notarization)
-        if: matrix.platform == 'mac' && env.APPLE_API_KEY != ''
+        if: matrix.platform == 'mac'
         env:
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
         run: |
@@ -182,8 +210,8 @@ jobs:
           #     cert (.p12, base64) into a temp keychain for codesign
           #   APPLE_API_KEY (file path) / APPLE_API_KEY_ID / APPLE_API_ISSUER
           #     → notarytool authentication for the notarization upload
-          # When the secrets aren't set (forks, local), electron-builder
-          # silently produces an unsigned build.
+          # The secrets are checked above, mac.forceCodeSigning refuses an
+          # unsigned app, and the result is verified below.
           #
           # CSC_LINK / CSC_KEY_PASSWORD MUST stay scoped to the mac legs.
           # Despite the name used here, CSC_LINK is electron-builder's
@@ -215,8 +243,6 @@ jobs:
       - name: Verify mac update zip
         if: matrix.platform == 'mac'
         shell: bash
-        env:
-          CSC_LINK: ${{ secrets.CSC_LINK }}
         run: |
           set -euo pipefail
           zip="apps/desktop/dist/executor-desktop-mac-${{ matrix.arch }}.zip"
@@ -226,16 +252,13 @@ jobs:
             echo "::error::$zip has no symlink entries; framework bundles were flattened and Squirrel.Mac will reject the update"
             exit 1
           fi
-          # Unsigned builds (forks, no CSC_LINK) cannot pass codesign; the
-          # symlink check above still catches the flattening on its own.
-          if [ -z "${CSC_LINK:-}" ]; then
-            echo "no signing certificate configured; skipping codesign verification"
-            exit 0
-          fi
-          tmp=$(mktemp -d)
-          ditto -x -k "$zip" "$tmp"
-          codesign --verify --deep --strict --verbose=1 "$tmp/Executor.app"
-          rm -rf "$tmp"
+
+      - name: Verify the Mac app is signed and notarized
+        if: matrix.platform == 'mac'
+        run: >-
+          bash scripts/verify-mac-app.sh "${RELEASE_TAG#v}"
+          apps/desktop/dist/executor-desktop-mac-${{ matrix.arch }}.zip
+          apps/desktop/dist/executor-desktop-mac-${{ matrix.arch }}.dmg
 
       # The two mac legs each emit a latest-mac.yml listing only their own
       # arch. Rename per-arch here; the release job merges them back into the
@@ -247,7 +270,15 @@ jobs:
         shell: bash
         run: mv apps/desktop/dist/latest-mac.yml "apps/desktop/dist/latest-mac-${{ matrix.arch }}.yml"
 
+      # electron-builder exits 0 when a target fails to build.
+      - name: Check every file was built
+        shell: bash
+        run: bun scripts/check-desktop-assets.ts apps/desktop/dist "${RELEASE_TAG#v}" "${{ matrix.platform }}-${{ matrix.arch }}"
+
+      # Workflow artifacts of a public repository can be downloaded by anyone, so
+      # a dry run keeps none.
       - name: Upload artifacts
+        if: github.ref_name == 'desktop-v1.6.13'
         uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.platform }}-${{ matrix.arch }}
@@ -256,24 +287,34 @@ jobs:
             apps/desktop/dist/*.zip
             apps/desktop/dist/*.exe
             apps/desktop/dist/*.AppImage
-            apps/desktop/dist/*.deb
-            apps/desktop/dist/*.rpm
             apps/desktop/dist/*.blockmap
             apps/desktop/dist/latest*.yml
-          if-no-files-found: warn
+          if-no-files-found: error
 
   release:
     needs: build
-    # dry_run builds and uploads workflow artifacts but never touches the
-    # GitHub release — used to rehearse workflow changes against a real tag.
-    if: ${{ !inputs.dry_run }}
+    # A dry run stops after the build. One failed leg also stops here, so nothing
+    # is attached to the release unless every platform passed.
+    if: ${{ github.ref_name == 'desktop-v1.6.13' }}
     runs-on: blacksmith-4vcpu-ubuntu-2404
     permissions:
       contents: write
-      # Read Publish Executor run state for the promote gate below.
-      actions: read
 
     steps:
+      # The built files are installed and updated to on real systems first. Until
+      # the tag desktop-tested-v1.6.13 is on this commit the job stops here, with
+      # nothing attached. Push that tag, then re-run the failed job: it uses the
+      # same files.
+      - name: Check that the built files were tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tested=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/desktop-tested-v1.6.13" --jq .sha 2>/dev/null) || tested=none
+          if [ "$tested" != "$GITHUB_SHA" ]; then
+            echo "::error::Waiting for desktop-tested-v1.6.13 on $GITHUB_SHA (now: $tested)"
+            exit 1
+          fi
+
       - name: Checkout validation script
         uses: actions/checkout@v4
         with:
@@ -286,7 +327,7 @@ jobs:
 
       - name: Validate release tag
         env:
-          RAW_RELEASE_TAG: ${{ inputs.tag }}
+          RAW_RELEASE_TAG: v1.6.13
         run: bun run scripts/validate-release-ref.ts --tag-env RAW_RELEASE_TAG --write-env RELEASE_TAG
 
       - name: Download all artifacts
@@ -304,6 +345,20 @@ jobs:
             artifacts/latest-mac.yml
           rm artifacts/latest-mac-x64.yml artifacts/latest-mac-arm64.yml
 
+      - name: Check the complete set of files
+        run: bun scripts/check-desktop-assets.ts artifacts "${RELEASE_TAG#v}" all
+
+      # Offer the update to about 20% of installs first. Raise the percentage in the
+      # release's latest*.yml files once it has been checked on real machines.
+      # Downloads from the release page are not limited by this.
+      - name: Start with a small rollout
+        run: |
+          for manifest in artifacts/latest.yml artifacts/latest-mac.yml artifacts/latest-linux.yml; do
+            [ -z "$(tail -c1 "$manifest")" ] || echo >> "$manifest"
+            echo "stagingPercentage: 20" >> "$manifest"
+          done
+          bun scripts/check-desktop-assets.ts artifacts "${RELEASE_TAG#v}" all
+
       - name: Upload to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -313,61 +368,15 @@ jobs:
           # which keeps the promote step below from running on a partial set.
           find artifacts -type f \
             \( -name "*.dmg" -o -name "*.zip" -o -name "*.exe" \
-            -o -name "*.AppImage" -o -name "*.deb" -o -name "*.rpm" \
+            -o -name "*.AppImage" \
             -o -name "*.blockmap" \
             -o -name "latest*.yml" \) -print0 \
             | xargs -0 -n1 -P8 -I{} sh -c \
               'echo "Uploading: $1"; exec gh release upload "$RELEASE_TAG" "$1" --repo "$GITHUB_REPOSITORY" --clobber' _ {}
 
-      # A published release must imply the npm packages for this tag exist.
-      # Publish Executor triggers this workflow before its npm publishes (to
-      # overlap them with the desktop build) and hands over its own run id,
-      # so wait for exactly that run to conclude successfully before going
-      # public. A run-name search would fail open whenever the run fell
-      # outside the listing window, so only an explicitly empty run id (a
-      # manual dispatch) skips the gate — the operator owns the invariant
-      # then.
-      - name: Wait for executor package publish
+      # Only after every desktop asset is uploaded: from here the updater offers it
+      # to the installs in the rollout.
+      - name: Mark the release latest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          EXECUTOR_RUN_ID: ${{ inputs.executor_run_id }}
-        run: |
-          set -euo pipefail
-          if [ -z "$EXECUTOR_RUN_ID" ]; then
-            echo "No executor_run_id given (manual dispatch); skipping the publish gate."
-            exit 0
-          fi
-          deadline=$((SECONDS + 1200))
-          while :; do
-            run=$(gh run view "$EXECUTOR_RUN_ID" --repo "$GITHUB_REPOSITORY" \
-              --json status,conclusion,url,displayTitle)
-            title=$(echo "$run" | jq -r .displayTitle)
-            if [ "$title" != "publish executor $RELEASE_TAG" ]; then
-              echo "Run $EXECUTOR_RUN_ID is '$title', not 'publish executor $RELEASE_TAG' — refusing to promote."
-              exit 1
-            fi
-            status=$(echo "$run" | jq -r .status)
-            if [ "$status" = "completed" ]; then
-              conclusion=$(echo "$run" | jq -r .conclusion)
-              if [ "$conclusion" = "success" ]; then
-                echo "Publish Executor succeeded."
-                break
-              fi
-              echo "Publish Executor concluded '$conclusion' — leaving the release in draft."
-              echo "$run" | jq -r .url
-              exit 1
-            fi
-            if [ "$SECONDS" -ge "$deadline" ]; then
-              echo "Timed out waiting for Publish Executor — leaving the release in draft."
-              exit 1
-            fi
-            echo "Publish Executor status: $status; waiting..."
-            sleep 15
-          done
-
-      # Flip draft → published only after every desktop asset is uploaded —
-      # this is the atomic point where the new tag becomes "latest".
-      - name: Promote release (draft → published)
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release edit "$RELEASE_TAG" --draft=false --repo "$GITHUB_REPOSITORY"
+        run: gh release edit "$RELEASE_TAG" --latest --repo "$GITHUB_REPOSITORY"
