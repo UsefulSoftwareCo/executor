@@ -19,6 +19,12 @@ export const OrganizationRemoved = Schema.Struct({
   organization: OrganizationId,
   apps: Schema.Int,
   accounts: Schema.Int,
+  webhooks: Schema.optionalKey(
+    Schema.Int.annotate({
+      description:
+        "Webhook subscriptions that are not stopped. Executor removes the ones it can. One that has to be removed by hand may still exist at the outside service afterwards.",
+    }),
+  ),
 });
 export type OrganizationRemoved = typeof OrganizationRemoved.Type;
 
@@ -113,7 +119,7 @@ export const HostedOrganizationRemoval = HttpApiGroup.make("organizationRemoval"
       error: [OrganizationForbidden, AuthenticationUnavailable, StorageError],
     }).annotate(
       OpenApi.Description,
-      "Count everything organization removal will delete, including private resources. Requires the owner role. Returns counts without exposing resource names or credentials.",
+      "Count everything organization removal will delete, including private resources. Requires the owner role. Returns counts without exposing resource names or credentials. Webhooks that have to be removed by hand may still exist at the outside service after the organization is deleted.",
     ),
   )
   .add(

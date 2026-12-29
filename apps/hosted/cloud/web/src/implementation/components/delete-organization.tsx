@@ -43,6 +43,14 @@ function RemovalCounts({ organization }: { readonly organization: OrganizationId
     : `${count(held.apps, "app")} and ${count(held.accounts, "account")}, with their saved credentials, are deleted with it.`;
 }
 
+function RemainingWebhooks({ organization }: { readonly organization: OrganizationId }) {
+  const preview = useAtomValue(organizationRemovalPreviewAtom(organization));
+  const webhooks = Option.getOrUndefined(AsyncResult.value(preview))?.webhooks ?? 0;
+  return webhooks === 0
+    ? null
+    : ` It has ${count(webhooks, "webhook")}. Executor can't remove webhooks that were added by hand, so they may still exist at the outside service. Remove them there.`;
+}
+
 export function DeleteOrganization() {
   const organization = useOrganization();
   const navigate = useNavigate();
@@ -103,6 +111,7 @@ export function DeleteOrganization() {
           <DialogDescription>
             Its apps, accounts, saved credentials, versions and MCP connections are deleted
             permanently. Members lose access immediately. Any paid subscription is cancelled.
+            <RemainingWebhooks organization={organization.organization} />
           </DialogDescription>
           <label className="flex flex-col gap-2 text-[13px]">
             <span>

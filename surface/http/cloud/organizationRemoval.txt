@@ -5,6 +5,8 @@ DELETE /api/organizations/:organization  200 Success
 DELETE /api/organizations/:organization  200 application/json.accounts: integer (minimum -9007199254740991, maximum 9007199254740991)
 DELETE /api/organizations/:organization  200 application/json.apps: integer (minimum -9007199254740991, maximum 9007199254740991)
 DELETE /api/organizations/:organization  200 application/json.organization: string (minLength 1)
+DELETE /api/organizations/:organization  200 application/json.webhooks? description: Webhook subscriptions that are not stopped. Executor removes the ones it can. One that has to be removed by hand may still exist at the outside service afterwards.
+DELETE /api/organizations/:organization  200 application/json.webhooks?: integer (minimum -9007199254740991, maximum 9007199254740991)
 DELETE /api/organizations/:organization  200 application/json: closed object
 DELETE /api/organizations/:organization  api middleware executor/RequestRejection
 DELETE /api/organizations/:organization  api middleware hosted/RequireOrganization
@@ -21,10 +23,12 @@ GET /api/organizations/:organization/removal  200 Success
 GET /api/organizations/:organization/removal  200 application/json.accounts: integer (minimum -9007199254740991, maximum 9007199254740991)
 GET /api/organizations/:organization/removal  200 application/json.apps: integer (minimum -9007199254740991, maximum 9007199254740991)
 GET /api/organizations/:organization/removal  200 application/json.organization: string (minLength 1)
+GET /api/organizations/:organization/removal  200 application/json.webhooks? description: Webhook subscriptions that are not stopped. Executor removes the ones it can. One that has to be removed by hand may still exist at the outside service afterwards.
+GET /api/organizations/:organization/removal  200 application/json.webhooks?: integer (minimum -9007199254740991, maximum 9007199254740991)
 GET /api/organizations/:organization/removal  200 application/json: closed object
 GET /api/organizations/:organization/removal  api middleware executor/RequestRejection
 GET /api/organizations/:organization/removal  api middleware hosted/RequireOrganization
-GET /api/organizations/:organization/removal  description: Count everything organization removal will delete, including private resources. Requires the owner role. Returns counts without exposing resource names or credentials.
+GET /api/organizations/:organization/removal  description: Count everything organization removal will delete, including private resources. Requires the owner role. Returns counts without exposing resource names or credentials. Webhooks that have to be removed by hand may still exist at the outside service after the organization is deleted.
 GET /api/organizations/:organization/removal  endpoint organizationRemoval.preview
 GET /api/organizations/:organization/removal  error 400: RequestInvalid
 GET /api/organizations/:organization/removal  error 401: Unauthorized

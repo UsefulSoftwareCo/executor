@@ -1148,6 +1148,13 @@ export const invariants = {
       "../testing/background-apps.ts",
     ],
   },
+  "organization-removal-finishes-with-webhooks-removed-by-hand": {
+    file: "apps/hosted/server/test/organization-removal.test.ts",
+    rule: "Removing an organization counts a webhook that a person has to remove at the outside service as finished, and the count shown before the removal includes every webhook that is not stopped.",
+    whyNoSurface:
+      "The removal finishes in the background after the organization can no longer be read. The test runs its steps on the real storage.",
+    imports: ["../testing/organization-removal.ts"],
+  },
   "hosted-background-links-carry-the-stored-provider": {
     file: "apps/hosted/server/test/background-account-links.test.ts",
     rule: "The app links and user links a hosted product gives background work name the provider each account was connected to, including one the app no longer requires, so a schedule or webhook runs on the accounts of the provider it requires now.",
