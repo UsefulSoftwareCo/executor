@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/pglite-upkeep.ts b/packages/sdk/src/implementation/pglite-upkeep.ts
+--- a/packages/sdk/src/implementation/pglite-upkeep.ts
++++ b/packages/sdk/src/implementation/pglite-upkeep.ts
+@@ -97,7 +97,7 @@
+       from pg_class c left join pg_stat_user_tables s on s.relid = c.oid
+       where c.relkind = 'r' and c.relnamespace = 'public'::regnamespace order by c.relname`;
+     for (const table of tables)
+-      if (table.cutOff && afterStart)
++      if (table.cutOff && !afterStart)
+         yield* Effect.logWarning(
+           "The server ended during this table's vacuum; it is tried again in a day",
+         ).pipe(Effect.annotateLogs({ table: table.name }));

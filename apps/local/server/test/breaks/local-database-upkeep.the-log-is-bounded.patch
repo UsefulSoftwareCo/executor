@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/pglite-upkeep.ts b/packages/sdk/src/implementation/pglite-upkeep.ts
+--- a/packages/sdk/src/implementation/pglite-upkeep.ts
++++ b/packages/sdk/src/implementation/pglite-upkeep.ts
+@@ -26,7 +26,7 @@
+   const [log] = yield* sql<{ readonly due: boolean }>`select
+     pg_wal_lsn_diff(pg_current_wal_insert_lsn(), redo_lsn) >= pg_size_bytes('32MB') as due
+     from pg_control_checkpoint()`;
+-  if (log?.due === true) yield* thenPause(sql`checkpoint`);
++  if (log?.due === undefined) yield* thenPause(sql`checkpoint`);
+ }).pipe(Effect.withSpan("product.storage.checkpoint"));
+ 
+ // external: supervisors and Local's clients replace a server that is silent for too long. The mark

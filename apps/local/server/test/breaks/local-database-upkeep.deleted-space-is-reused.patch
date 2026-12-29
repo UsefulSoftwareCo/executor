@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/pglite-upkeep.ts b/packages/sdk/src/implementation/pglite-upkeep.ts
+--- a/packages/sdk/src/implementation/pglite-upkeep.ts
++++ b/packages/sdk/src/implementation/pglite-upkeep.ts
+@@ -75,7 +75,7 @@
+   Effect.gen(function* () {
+     const sql = yield* SqlClient.SqlClient;
+     if (table.backlog) yield* clearInSteps(table);
+-    yield* marked(table.name, sql`vacuum ${sql(table.name)}`);
++    yield* marked(table.name, sql`analyze ${sql(table.name)}`);
+   }).pipe(
+     Effect.catch((error: SqlError.SqlError) =>
+       Effect.logWarning("Database vacuum failed", error).pipe(

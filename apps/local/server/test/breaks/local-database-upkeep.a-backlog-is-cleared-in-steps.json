@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a table full of deleted rows is vacuumed at once, one statement does all the work and holds the whole server for as long as that takes."
+}

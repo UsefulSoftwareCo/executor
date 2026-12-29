@@ -5669,6 +5669,58 @@ export const invariants = {
       "Only released builds send analytics, and they send them to PostHog, so no Local surface shows them; the test records the events itself.",
     imports: ["../src/implementation/product-analytics.ts", "@executor-js/sdk/contracts"],
   },
+  "local-database-reuses-deleted-space": {
+    file: "apps/local/server/test/database-upkeep.test.ts",
+    rule: "Local vacuums the tables of its databases once a day, so the space of changed and deleted rows is used again instead of the table growing.",
+    whyNoSurface: "No surface shows a table's size on disk; the test reads it from the database.",
+    imports: ["@effect/platform-node", "../src/implementation/storage.ts"],
+  },
+  "local-database-vacuum-rewrites-nothing": {
+    file: "apps/local/server/test/database-upkeep.test.ts",
+    rule: "Local's daily vacuum never writes a table or an index into a new file, which would lock the table and need its size again on disk.",
+    whyNoSurface: "No surface shows the files of a table; the test reads them from the database.",
+    imports: ["@effect/platform-node", "../src/implementation/storage.ts"],
+  },
+  "local-database-vacuum-waits-after-a-start": {
+    file: "apps/local/server/test/database-upkeep.test.ts",
+    rule: "Local vacuums nothing in the first five minutes after it starts.",
+    whyNoSurface:
+      "A vacuum shows on a surface only as a short wait; the test reads from the database which tables were vacuumed.",
+    imports: ["@effect/platform-node", "../src/implementation/storage.ts"],
+  },
+  "local-database-vacuum-pauses-after-each-table": {
+    file: "apps/local/server/test/database-upkeep.test.ts",
+    rule: "Local's daily vacuum does one table at a time and pauses after each, so requests that waited for it run before the next.",
+    whyNoSurface:
+      "A vacuum shows on a surface only as a short wait; the test reads from the database which tables were vacuumed.",
+    imports: ["@effect/platform-node", "../src/implementation/storage.ts"],
+  },
+  "local-database-vacuum-passes-a-damaged-table": {
+    file: "apps/local/server/test/database-upkeep.test.ts",
+    rule: "When a table cannot be vacuumed, Local logs a warning with its name and the error, and vacuums the others.",
+    whyNoSurface: "No surface damages a table or shows the server's log; the test does both.",
+    imports: ["@effect/platform-node", "../src/implementation/storage.ts"],
+  },
+  "local-database-clears-a-backlog-in-steps": {
+    file: "apps/local/server/test/database-upkeep.test.ts",
+    rule: "When a table over 16 MB was never vacuumed, or more than a fifth of its rows are deleted ones, Local first reads the table a few megabytes at a time, which removes them, then builds each index anew in a statement of its own, and only then vacuums it. It never rewrites the table. A single vacuum would hold the whole server for the time all of that takes.",
+    whyNoSurface:
+      "A surface shows only how long a request waited, which depends on the device; the test reads the statements and the files from the database.",
+    imports: ["@effect/platform-node", "../src/implementation/storage.ts"],
+  },
+  "local-database-bounds-its-write-ahead-log": {
+    file: "apps/local/server/test/database-upkeep.test.ts",
+    rule: "Local writes a checkpoint once the write-ahead log holds more than 32 MB since the last one, so the log does not grow for as long as the server runs.",
+    whyNoSurface: "No surface shows the size of the log; the test reads it from the database.",
+    imports: ["@effect/platform-node", "../src/implementation/storage.ts"],
+  },
+  "local-database-vacuum-puts-off-cut-off-tables": {
+    file: "apps/local/server/test/database-upkeep.test.ts",
+    rule: "A table whose vacuum was cut off by the server's end is left out after the next start and tried again a day later, so one that takes too long on a slow device ends the server at most once a day. The other tables are vacuumed as usual.",
+    whyNoSurface:
+      "No surface shows which tables were vacuumed; the test opens a copy of the files taken in the middle of a vacuum, as a killed server leaves them.",
+    imports: ["node:fs", "@effect/platform-node", "../src/implementation/storage.ts"],
+  },
   "installed-executor-apps-keep-every-operation": {
     file: "apps/hosted/cloud/test/installed-executor-app.test.ts",
     rule: "The built-in Executor app imports every operation of Cloud's and Self-host's API documents and leaves none out, and only the health check needs no sign-in, with the current apps package and with apps 0.0.1-beta.69, which installed copies still run and which drops an operation naming a sign-in other than the browserSession and oauth their settings know.",
