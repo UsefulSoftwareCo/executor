@@ -9,6 +9,7 @@ import {
   callMatching,
   callScope,
   type CallScope,
+  matchingCalls,
 } from "./tool-call-log-matching.ts";
 
 export interface CallSearchInput {
@@ -56,18 +57,44 @@ const mostSelective = (
   return first === undefined ? [] : [first];
 };
 
-const matches = (
+const newest = (sql: SqlClient.SqlClient, input: CallSearchInput) =>
+  sql`select c.id, ${exactTime(sql)} as at from hosted_tool_calls c
+    where ${callMatching(sql, input)}
+    order by c.started_at desc, c.id desc limit ${input.limit + 1}`.pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(Found)),
+  );
+
+const checkEvery = (
   sql: SqlClient.SqlClient,
   input: CallSearchInput,
-  after: CallAfter | undefined,
-  from: string | undefined,
+  startedFrom: string | undefined,
   limit: number,
 ) =>
-  sql`select c.id, ${exactTime(sql)} as at from hosted_tool_calls c
-    where ${callMatching(sql, { scope: input.scope, now: input.now, match: input.match, after })}
-      ${from === undefined ? sql`` : sql`and c.started_at >= ${from}::timestamptz`}
+  sql`select c.id, ${exactTime(sql)} as at from ${matchingCalls(sql, input, startedFrom)} c
     order by c.started_at desc, c.id desc limit ${limit}`.pipe(
     Effect.flatMap(Schema.decodeUnknownEffect(Found)),
+  );
+
+// external: a step checks every call in its stretch, so its pages are worth fetching together and
+// its calls worth sharing between parallel workers. Postgres expects neither to pay off.
+const everyCallInStretch = {
+  enable_seqscan: "off",
+  enable_indexscan: "off",
+  enable_hashjoin: "off",
+  enable_mergejoin: "off",
+  parallel_setup_cost: "0",
+  parallel_tuple_cost: "0",
+  min_parallel_table_scan_size: "0",
+} as const;
+
+const planned = <A, E, R>(sql: SqlClient.SqlClient, read: Effect.Effect<A, E, R>) =>
+  sql`select set_config(key, value, true)
+    from jsonb_each_text(${JSON.stringify(everyCallInStretch)}::jsonb)`.pipe(
+    Effect.andThen(read),
+    Effect.tap(
+      () => sql`select set_config(name, reset_val, true) from pg_settings
+        where ${sql.in("name", Object.keys(everyCallInStretch))}`,
+    ),
   );
 
 const stopAfter = (sql: SqlClient.SqlClient, ms: number) =>
@@ -130,7 +157,10 @@ const step = (
       order by c.started_at desc offset ${calls - 1} limit 1`.pipe(
       Effect.flatMap(Schema.decodeUnknownEffect(Reached)),
     );
-    return { reached, rows: yield* matches(sql, input, after, reached?.at, wanted) };
+    return {
+      reached,
+      rows: yield* planned(sql, checkEvery(sql, { ...input, after }, reached?.at, wanted)),
+    };
   });
 
 const walk = (sql: SqlClient.SqlClient, input: CallSearchInput, limits: WalkLimits) =>
@@ -184,12 +214,7 @@ export const findCalls = (
 ) =>
   Effect.gen(function* () {
     if (limits.wholeMs > 0 && !isWalking(input.after)) {
-      const rows = yield* unlessSlow(
-        sql,
-        limits.wholeMs,
-        limits,
-        matches(sql, input, input.after, undefined, input.limit + 1),
-      );
+      const rows = yield* unlessSlow(sql, limits.wholeMs, limits, newest(sql, input));
       if (rows !== undefined) {
         const { ids, next } = paged(rows, input.limit);
         return { ids, next, searchedTo: undefined, walked: false };

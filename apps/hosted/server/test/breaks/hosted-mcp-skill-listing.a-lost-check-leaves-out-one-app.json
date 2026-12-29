@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a check shared by several apps is waited for however long it takes, one hanging statement leaves out every app the list has not yet checked."
+}

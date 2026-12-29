@@ -50,19 +50,27 @@ export class OAuthRenewals extends DurableObject {
         sealed.set(await this.ctx.storage.get("part" + index), index * part);
       return { ...(await open(key, { iv: found.iv, sealed })), replayed: true, kept: found.kept };
     }
-    const response = await fetch(url, {
-      method,
-      headers,
-      body,
-      redirect: "manual",
-      signal: AbortSignal.timeout(60_000),
-    });
-    const answer = {
-      status: response.status,
-      headers: [...response.headers],
-      body: new Uint8Array(await response.arrayBuffer()),
-      answeredAt: Date.now(),
-    };
+    // external: Cloudflare keeps, and bills, an object while a timer is pending, so AbortSignal.timeout would hold it for the full minute.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(new DOMException("The renewal took too long", "TimeoutError")), 60_000);
+    let response, answer;
+    try {
+      response = await fetch(url, {
+        method,
+        headers,
+        body,
+        redirect: "manual",
+        signal: controller.signal,
+      });
+      answer = {
+        status: response.status,
+        headers: [...response.headers],
+        body: new Uint8Array(await response.arrayBuffer()),
+        answeredAt: Date.now(),
+      };
+    } finally {
+      clearTimeout(timer);
+    }
     const kept = crypto.randomUUID();
     if (response.ok) {
       this.keeping = this.keep(key, answer, kept);

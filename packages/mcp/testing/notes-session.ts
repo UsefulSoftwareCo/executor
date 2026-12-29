@@ -68,7 +68,7 @@ export const notesSession = (
     const send = (id: number, method: string, params: unknown, headers: Record<string, string>) =>
       Effect.gen(function* () {
         const answered = { session: "", text: "", characters: 0, largestPiece: 0 };
-        yield* HttpEffect.toHandled(host.http, (_request, response) =>
+        yield* HttpEffect.toHandled(Effect.interruptible(host.http), (_request, response) =>
           Effect.gen(function* () {
             const web = HttpServerResponse.toWeb(response, {
               context: yield* Effect.context<never>(),
@@ -122,5 +122,6 @@ export const notesSession = (
           }),
         ),
       list: Effect.map(ask("tools/list", {}), ({ text }) => text),
+      read: (uri: string) => Effect.map(ask("resources/read", { uri }), ({ text }) => text),
     };
   });

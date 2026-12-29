@@ -57,7 +57,9 @@ export {
 } from "./contracts/executor.ts";
 export {
   callerReads,
+  callLine,
   makeSharedReads,
+  SharedCallReads,
   SharedListReads,
   sharingServedApps,
   type SharedReads,
@@ -88,6 +90,7 @@ export * from "./contracts/user-removal.ts";
 export { previewUserRemoval, removeUser } from "./implementation/user-removal.ts";
 export { deleteUserRecords } from "./implementation/user-records.ts";
 export { inviterMayInvite, invitingRoles } from "./implementation/organization-auth.ts";
+export { requireSessionOrganization } from "./implementation/session-organization.ts";
 export { joinOrganization } from "./implementation/join-organization.ts";
 
 export { hostedOAuthCallback } from "./implementation/accounts.ts";

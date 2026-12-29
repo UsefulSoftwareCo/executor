@@ -39,13 +39,12 @@ export default defineApp({ user: { accounts: { service: provider } } }, async (c
 });
 `;
 
-const managementConfiguration = (origin: string, document: HostedApiDocument) => {
-  const { mcp: _, ...securitySchemes } = document.components.securitySchemes;
-  return JSON.stringify(
+const managementConfiguration = (origin: string, document: HostedApiDocument) =>
+  JSON.stringify(
     {
       source: { url: `${origin}/openapi.json` },
       allowedOrigin: origin,
-      securitySchemes,
+      securitySchemes: document.components.securitySchemes,
       methods: {
         apiKey: [{ scheme: "browserSession", field: "token", part: "value", prefix: "" }],
       },
@@ -55,7 +54,6 @@ const managementConfiguration = (origin: string, document: HostedApiDocument) =>
     null,
     2,
   );
-};
 
 export const executorAppSource = (origin: string, document: HostedApiDocument) =>
   Effect.succeed({

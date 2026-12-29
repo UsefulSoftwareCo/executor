@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If only a call that answers were counted as ended, one cancelled call would make every later app wait its five seconds, until the server restarts."
+}

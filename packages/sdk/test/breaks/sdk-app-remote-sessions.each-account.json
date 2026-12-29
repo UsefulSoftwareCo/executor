@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "What a session belongs to must name the account a request sends."
+}

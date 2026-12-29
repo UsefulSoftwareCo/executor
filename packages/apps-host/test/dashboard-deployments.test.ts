@@ -18,7 +18,6 @@ const deployment = (id: string): ActiveDeployment => ({
   source_commit: null,
   instructions: null,
   unavailable: null,
-  skills: [],
   mcp_path: null,
   public_paths: [],
   tools_ttl_ms: null,

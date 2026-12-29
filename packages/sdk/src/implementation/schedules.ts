@@ -2,7 +2,7 @@ import { Clock, Cron, DateTime, Effect, Option, Result, Schema, SchemaAST } from
 import type { HostCrypto } from "./host-crypto.ts";
 import { ScheduleTiming } from "apps/contracts";
 import { CurrentActor, type Executor, type ResourceLifecycle } from "../contracts/executor.ts";
-import { AccountRequired } from "../contracts/apps.ts";
+import { AccountRequired, type AppAccounts } from "../contracts/apps.ts";
 import {
   Cursor,
   CredentialsError,
@@ -169,13 +169,12 @@ export const makeSchedules = (
       }));
       return results.sort((left, right) => left.name.localeCompare(right.name));
     });
-  const definition = (input: {
-    readonly app: AppId;
-    readonly name: string;
-    readonly actor: string | null;
-  }) =>
+  const definition = (
+    input: { readonly app: AppId; readonly name: string; readonly actor: string | null },
+    selected?: AppAccounts,
+  ) =>
     Effect.gen(function* () {
-      const accounts = yield* accountsFor(input);
+      const accounts = selected ?? (yield* accountsFor(input));
       const declared = yield* tools
         .scheduled({ app: input.app, accounts })
         .pipe(Effect.provideService(CurrentActor, input.actor ?? undefined));
@@ -370,6 +369,7 @@ export const makeSchedules = (
         select: ["id"],
         limit: maxRunning,
         where: (b) => b.and(b("runner", "=", runner), b("status", "=", "running")),
+        orderBy: ["expiresAt", "asc"],
       }),
     ).pipe(Effect.map((running) => maxRunning - running.length));
   const holdingLease = <A, E, R>(
@@ -943,7 +943,7 @@ export const makeSchedules = (
         );
         yield* authorize({ ...setting, phase: "start" });
         const accounts = yield* accountsFor(setting);
-        const declared = yield* definition(setting);
+        const declared = yield* definition(setting, accounts);
         const nextAt = yield* nextOccurrence(declared.timing, yield* now);
         yield* query(() =>
           db.updateMany("schedules", {
@@ -1133,8 +1133,12 @@ export const makeSchedules = (
           orderBy: ["expiresAt", "asc"],
         }),
       );
+      // external: unordered, a plan Postgres reuses guesses a quarter of all runs match and scans them all.
       const ready = yield* query(() =>
-        db.findFirst("scheduledRuns", { where: (b) => b("status", "=", "ready") }),
+        db.findFirst("scheduledRuns", {
+          where: (b) => b("status", "=", "ready"),
+          orderBy: ["expiresAt", "asc"],
+        }),
       );
       if (ready !== null) return yield* now;
       const leased = yield* query(() =>

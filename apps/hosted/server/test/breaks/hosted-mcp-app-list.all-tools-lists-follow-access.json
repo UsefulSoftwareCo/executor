@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the backend that reads a caller's access once were kept for the next request, an All tools list would go on showing an app after the caller lost access to it."
+}

@@ -185,14 +185,15 @@ interface Common<S, I, RU, RH, RS, RG, RN> {
   readonly handshake?: Handshake | ReadonlyArray<Handshake>;
   /**
    * The provider's id for a delivery, such as GitHub's `x-github-delivery` header. With it, an id
-   * is claimed in the app's own database before `handle` runs: a delivery sent again with an id
-   * already handled is answered 204 without `handle`, and one sent while the first is still in
-   * `handle` is answered 409, for the provider to retry. `handle` then has ten minutes; past them
-   * it is stopped and answered 500, and the provider's retry may run it again. When `handle` fails
+   * is claimed in the app's own database before `handle` runs, for each member on their own: a
+   * provider that sends one event to several members' webhooks with one id reaches each of them
+   * once. A delivery sent again with an id already handled is answered 204 without `handle`, and
+   * one sent while the first is still in `handle` is answered 409, for the provider to retry.
+   * `handle` then has ten minutes; past them it is stopped and answered 500, and the provider's retry may run it again. When `handle` fails
    * the id is released, so the retry runs it again. If the app stops between the claim and the
    * answer, a retry after those ten minutes runs it again too, so effects outside the app's
-   * database need their own idempotency. The last 1000 ids for an address are kept, for at most
-   * seven days. Without `id`, a delivery the provider sends again reaches `handle` again.
+   * database need their own idempotency. The last 1000 ids for each member are kept, for at
+   * most seven days. Without `id`, a delivery the provider sends again reaches `handle` again.
    */
   readonly id?: (delivery: Delivery) => string;
   /** Larger deliveries are refused with 413 before they are read. Default 1 MiB. */
@@ -681,7 +682,11 @@ const perAccount = <S, I, RR, RU, RH, RS, RG, RN>(
       const claimed =
         options.id === undefined
           ? undefined
-          : yield* Ledger.claim(options.path, options.id(delivery));
+          : yield* Ledger.claim(
+              Ledger.memberAddress(options.path, account.userId ?? null),
+              options.id(delivery),
+              options.path,
+            );
       if (claimed?._tag === "Handled") return HttpServerResponse.empty({ status: 204 });
       if (claimed?._tag === "Handling") return HttpServerResponse.empty({ status: 409 });
       const handled = yield* Effect.exit(

@@ -1,5 +1,5 @@
 import type { AppBeforeWrite, ResourceLifecycle } from "../contracts/executor.ts";
-import { AppWorkflowsActive, type PlainApp } from "../contracts/apps.ts";
+import { AppWorkflowsActive, type AppListHost, type PlainApp } from "../contracts/apps.ts";
 import { AppWebhooksActive } from "../contracts/apps.ts";
 import { appSlug } from "../contracts/app-slug.ts";
 import { Clock, Effect, Schema, Struct } from "effect";
@@ -39,7 +39,7 @@ import {
   StorageError,
   JsonObject,
 } from "../contracts/shared.ts";
-import { StoredApp } from "../contracts/storage.ts";
+import { StoredApp, StoredListedApp } from "../contracts/storage.ts";
 import { appWriteFailure, createApp, lockApp, storedApp, storedVersion } from "./stored-apps.ts";
 import { query, transaction, type Query } from "./database.ts";
 import { removeToolSearch } from "./tool-search-store.ts";
@@ -175,6 +175,28 @@ const webhookSourcesPending = (db: Query, app: AppId) =>
       }),
     );
   });
+
+export const makeAppList = (db: Query): AppListHost => ({
+  list: (input) =>
+    query(() =>
+      db.findMany("apps", {
+        select: ["id", "name", "slug", "activeDeployment"],
+        where: (b) =>
+          b.and(
+            input.owner === undefined ? true : b("owner", "=", input.owner),
+            input.ids === undefined ? true : b("id", "in", input.ids),
+          ),
+        orderBy: ["id", "asc"],
+      }),
+    ).pipe(
+      Effect.flatMap((rows) =>
+        Schema.decodeUnknownEffect(Schema.Array(StoredListedApp))(rows).pipe(
+          Effect.mapError(() => new StorageError()),
+        ),
+      ),
+      Effect.withSpan("sdk.apps.listed"),
+    ),
+});
 
 export const makeApps = (
   db: Query,

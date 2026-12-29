@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the accounts linked for everyone are left out of the comparison, a program reads with one shared account and writes with another."
+}

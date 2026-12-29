@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the calls that wait end together with the one that reads for them, one cancelled request ends the calls of others."
+}

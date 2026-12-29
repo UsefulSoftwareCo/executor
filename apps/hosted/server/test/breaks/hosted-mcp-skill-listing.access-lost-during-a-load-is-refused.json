@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the check after a load, an app whose access was withdrawn while its skills loaded is still listed."
+}

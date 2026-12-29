@@ -15,9 +15,9 @@
     "why": "Draws the preview card image for a public app page"
   },
   "app-data": {
-    "bytes": 675393,
-    "staticBytes": 675393,
-    "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
+    "bytes": 725582,
+    "staticBytes": 725582,
+    "why": "Several changes since sizes were first recorded added 49,676 bytes between them, just inside the 50,000 allowance; sending large answers at one byte per character adds the last 513, and lets them use half the memory and fit Cloudflare's message limit."
   },
   "app-pages": {
     "bytes": 2462958,
@@ -60,13 +60,13 @@
     "why": "Effect 4.1.4 to 4.2.1: the Effect modules the marketing Worker bundles grew with the release, as they did in every Worker; it is 50,087 bytes past its record, and taking the upgrade is worth about 2 ms of its cold start."
   },
   "mcp-server": {
-    "bytes": 2522921,
-    "staticBytes": 2403472,
-    "why": "About 47.4 KB from changes merged since the last record, then 3.6 KB for reading every app's tools together in tools/list, which sends up to twenty times fewer statements to Postgres"
+    "bytes": 2574511,
+    "staticBytes": 2455062,
+    "why": "About 47.2 KB from changes merged since the last record, then 4.4 KB for reading an organization's apps together in skills/list, which sends about a sixth of the statements for eleven apps"
   },
   "mcp-server-apps": {
-    "bytes": 2783767,
-    "staticBytes": 2645691,
-    "why": "About 49.8 KB from changes merged since the last record, then 3.6 KB for reading every app's tools together in tools/list, which sends up to twenty times fewer statements to Postgres"
+    "bytes": 2834851,
+    "staticBytes": 2696776,
+    "why": "About 48.3 KB from changes merged since the last record, then 2.8 KB for reading ahead in an All tools list, which answers a list over 20 apps in about a quarter of the time"
   }
 }

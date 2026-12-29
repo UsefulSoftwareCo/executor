@@ -149,6 +149,7 @@ export const withContractRebuildHost = <A, E>(
             tools: [],
             instructions: null,
             unavailable: null,
+            serves: null,
             ttlMs: null,
             listedAt: null,
             needsSetup: null,

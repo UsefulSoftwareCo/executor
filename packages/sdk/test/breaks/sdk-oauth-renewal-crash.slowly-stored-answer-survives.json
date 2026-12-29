@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If nothing holds the object while the answer is stored, slow storage loses it with the object. The next renewal sends a refresh token the service has already replaced."
+}

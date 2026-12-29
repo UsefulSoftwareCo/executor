@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/telemetry.ts b/apps/hosted/cloud/src/infrastructure/telemetry.ts
+index b64850234d..7dea1525a5 100644
+--- a/apps/hosted/cloud/src/infrastructure/telemetry.ts
++++ b/apps/hosted/cloud/src/infrastructure/telemetry.ts
+@@ -120,7 +120,7 @@ export const telemetryResources = Effect.gen(function* () {
+ const platformLogs = {
+   enabled: true,
+   redactQueryString: true,
+-  logs: { enabled: true, invocationLogs: true, persist: true },
++  logs: { enabled: true, invocationLogs: false, persist: true },
+ };
+ 
+ // external: With invocation logs off, Cloudflare still stores a Worker's exceptions and console

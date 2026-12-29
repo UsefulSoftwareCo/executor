@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/worker/records.ts b/packages/apps-host/src/worker/records.ts
+index 6a02309b3b..d5dc6789f8 100644
+--- a/packages/apps-host/src/worker/records.ts
++++ b/packages/apps-host/src/worker/records.ts
+@@ -1137,7 +1137,7 @@ export class Records {
+       "trace",
+       take(
+         `DELETE FROM records_traces WHERE rowid IN (SELECT rowid FROM records_traces
+-           WHERE started_at < ? AND ((status = 'ok' AND NOT EXISTS (SELECT 1 FROM records_invocations i WHERE i.trace_id = records_traces.trace_id AND i.outcome NOT IN ('ok', 'running'))) OR started_at < ?) ORDER BY started_at LIMIT ?)
++           WHERE started_at < ? AND (status = 'ok' OR started_at < ?) ORDER BY started_at LIMIT ?)
+          RETURNING trace_id AS id, started_at + duration_ms AS ended_at`,
+         now - RETENTION.callsMs,
+         now - RETENTION.failedMs,

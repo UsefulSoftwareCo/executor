@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/telemetry.ts b/apps/hosted/cloud/src/infrastructure/telemetry.ts
+index 853ef96451..c5c5a8e072 100644
+--- a/apps/hosted/cloud/src/infrastructure/telemetry.ts
++++ b/apps/hosted/cloud/src/infrastructure/telemetry.ts
+@@ -176,6 +176,7 @@ export const telemetryBindings = (worker: string) =>
+               environment,
+               traces: target(traceUrl, names.traces),
+               logs: target(logUrl, names.logs),
++              metrics: target(logUrl, names.metrics),
+             }),
+           );
+         }),

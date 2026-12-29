@@ -57,6 +57,7 @@ import { maxNesting, nestsWithin } from "./internal/nesting.ts";
 import * as RemoteSkills from "./internal/remote-skills.ts";
 import { residentContext } from "./internal/resident.ts";
 import * as SameOriginHttp from "./internal/same-origin-http.ts";
+import * as AccountIdentity from "./internal/account-identity.ts";
 import * as SharedWork from "./internal/shared-work.ts";
 import { sealedStates } from "./internal/sealed-state.ts";
 import { CALL_HEADER } from "./contract.ts";
@@ -920,6 +921,15 @@ const decodeCallBuild = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Struct({ build: Schema.optional(Schema.String) })),
 );
 
+const decodeCallSession = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({
+      callerSession: Schema.optional(Schema.String),
+      invocation: Schema.optional(Schema.String),
+    }),
+  ),
+);
+
 const states = sealedStates("apps/remote-mcp/state-key");
 
 /** What the stored pieces of a caller's listed tools are; a revision names it with its content. */
@@ -1115,13 +1125,19 @@ const ListedPage = Schema.Struct({
 });
 
 /**
- * The 2025-11-25 sessions a part keeps open with its remote server, by caller, so a call sends
- * one request rather than opening and ending a session around it. Only the session's id is kept;
- * every request still goes with the caller's own client.
+ * The 2025-11-25 sessions a part keeps open with its remote server, by caller and credential, so a
+ * call sends one request rather than opening and ending a session around it. Only the session's id
+ * is kept; every request still goes with the caller's own client.
  */
 interface Sessions {
-  /** The caller's session key: the caller and the capabilities they send. */
-  readonly key: (capabilities: CallerCapabilities) => Effect.Effect<string>;
+  /**
+   * The key of the session a request sent with `client` may go on: the caller, the credential
+   * `client` sends and the capabilities declared. `undefined` when the request keeps no session.
+   */
+  readonly key: (
+    capabilities: CallerCapabilities,
+    client: HttpClient.HttpClient,
+  ) => Effect.Effect<string | undefined>;
   readonly opened: Map<string, string | undefined>;
   readonly opening: SharedWork.SharedWork;
 }
@@ -1196,7 +1212,15 @@ const remoteClient = <R>(
 ) => {
   const origin = new URL(url).origin;
   const requested = Effect.flatMap(chosen, (author) =>
-    SameOriginHttp.sameOrigin(author, origin, label, "RemoteMcp.proxy"),
+    Effect.tap(SameOriginHttp.sameOrigin(author, origin, label, "RemoteMcp.proxy"), ({ http }) =>
+      Effect.map(Effect.serviceOption(HttpClient.HttpClient), (own) => {
+        const fingerprint =
+          Option.isSome(own) && own.value === author
+            ? Effect.succeed("no account")
+            : AccountIdentity.fingerprintOf(author);
+        if (fingerprint !== undefined) AccountIdentity.signsWith(http, fingerprint);
+      }),
+    ),
   );
   const handshake = (revision: RemoteRevision, http: HttpClient.HttpClient, skills: boolean) =>
     Layer.build(
@@ -1271,7 +1295,8 @@ const remoteClient = <R>(
         return session;
       }).pipe(withinDeadline("initialize", deadline));
       const sharedSessionId = `apps-exchange-${crypto.randomUUID()}`;
-      const id = kept === undefined ? "apps-exchange" : sharedSessionId;
+      const key = kept === undefined ? undefined : yield* kept.key(capabilities, given);
+      const id = key === undefined ? "apps-exchange" : sharedSessionId;
       const cancelled = (session: string | undefined) =>
         http
           .execute(
@@ -1288,7 +1313,7 @@ const remoteClient = <R>(
         Effect.flatMap(http.execute(post({ id, method, params }, session)), (answered) =>
           readAnswer(method, answered, notice, answerOn(session), asked, id),
         );
-      if (kept === undefined) {
+      if (kept === undefined || key === undefined) {
         const session = yield* open;
         const close =
           session === undefined
@@ -1302,7 +1327,6 @@ const remoteClient = <R>(
                 .pipe(Effect.timeout(sessionCloseDeadline), Effect.ignore);
         return yield* exchange(session).pipe(Effect.ensuring(close));
       }
-      const key = yield* kept.key(capabilities);
       const fresh = kept.opening.run(
         key,
         Effect.tap(open, (session) => Effect.sync(() => keepSession(kept.opened, key, session))),
@@ -1609,7 +1633,7 @@ const remoteClient = <R>(
     });
   const unsupportedVersion = (error: unknown) => answeredError(error)?.code === -32022;
   /**
-   * The revision to speak, agreed afresh: once for every request of the same caller that asks
+   * The revision to speak, agreed afresh: once for every request on the same session key that asks
    * while it runs, when the part keeps sessions.
    */
   const agreed = (http: HttpClient.HttpClient, remembered: RevisionMemory | undefined) =>
@@ -1620,7 +1644,9 @@ const remoteClient = <R>(
       );
       return kept === undefined
         ? agreeing
-        : Effect.flatMap(kept.key({}), (key) => kept.opening.run(`revision ${key}`, agreeing));
+        : Effect.flatMap(kept.key({}, http), (key) =>
+            key === undefined ? agreeing : kept.opening.run(`revision ${key}`, agreeing),
+          );
     });
   const exchanged = (
     method: string,
@@ -1729,10 +1755,15 @@ const remoteClient = <R>(
  *   last listed are kept in the app's `KeyValueStore`, once per content, so
  *   Executor's own listing gets summaries and `executor/describe` answers a
  *   tool's whole record from what was listed.
- * - Sessions: a 2025-11-25 remote's session is kept open per caller while the
- *   app's copy runs, so a call is one request; a session the remote answers 404
- *   is opened again and the call sent once more, and a call the caller stops
- *   waiting for is cancelled with `notifications/cancelled`.
+ * - Sessions: a 2025-11-25 remote's session is kept open while the app's copy
+ *   runs, per client session (the gateway's `callerSession`, with the member)
+ *   and per credential, so state the remote keeps per session stays with the
+ *   client session and the account that set it. The gateway names a client that
+ *   gives no session of its own by its member and connection. A request from
+ *   outside the gateway, or whose `http` is a client the author composed,
+ *   keeps a session only for its own call. A session the remote answers 404 is opened again and
+ *   the call sent once more, and a call the caller stops waiting for is
+ *   cancelled with `notifications/cancelled`.
  * - Deadlines: `timeoutMs` bounds every exchange with the remote server;
  *   without it a handshake, discovery or listing may take 30 seconds, and
  *   anything else {@link MAX_TIMEOUT_MS}.
@@ -1806,8 +1837,37 @@ export const proxy = <R = never>(
       : Effect.map(Effect.option(Session.current), (session) =>
           Option.isSome(session) ? `user:${session.value.user.id}` : "app",
         );
-  const callerKey = (capabilities: CallerCapabilities) =>
-    Effect.map(callerScope, (scope) => JSON.stringify([url, prefix ?? null, scope, capabilities]));
+  /**
+   * What a kept session belongs to: the client session a call comes from (the gateway's
+   * `callerSession`) with the member, and the credential `client` sends. When there is no client
+   * session, as for background work, or the author composed `client`, it belongs to this one
+   * call instead.
+   */
+  const sessionKey = (capabilities: CallerCapabilities, client: HttpClient.HttpClient) =>
+    Effect.gen(function* () {
+      const request = yield* Effect.serviceOption(HttpServerRequest.HttpServerRequest);
+      const call = Option.flatMap(request, (found) =>
+        decodeCallSession(found.headers[CALL_HEADER] ?? ""),
+      );
+      const { callerSession, invocation } = Option.getOrElse(call, () => ({
+        callerSession: undefined,
+        invocation: undefined,
+      }));
+      const signed = AccountIdentity.fingerprintOf(client);
+      const credential =
+        signed === undefined ? undefined : Option.getOrUndefined(yield* Effect.option(signed));
+      const session = yield* Effect.option(Session.current);
+      const member = Option.isSome(session) ? session.value.user.id : null;
+      const owner =
+        callerSession !== undefined && credential !== undefined
+          ? ["session", member, callerSession, credential]
+          : invocation === undefined
+            ? undefined
+            : ["call", member, invocation, credential ?? null];
+      return owner === undefined
+        ? undefined
+        : JSON.stringify([url, prefix ?? null, owner, capabilities]);
+    });
   const { connected, exchanged, spoken } = remoteClient<
     R | HttpClient.HttpClient | KeyValueStore.KeyValueStore
   >(
@@ -1818,10 +1878,15 @@ export const proxy = <R = never>(
       (HttpClient.HttpClient as Effect.Effect<RemoteHttp, never, HttpClient.HttpClient>),
     revisionMemory(url),
     deadline,
-    Effect.map(KeyValueStore.KeyValueStore, (store) => ({
-      key: callerKey,
-      ...stateOf(store).sessions,
-    })),
+    Effect.gen(function* () {
+      const store = yield* KeyValueStore.KeyValueStore;
+      const own = yield* HttpClient.HttpClient;
+      return {
+        key: (capabilities: CallerCapabilities, client: HttpClient.HttpClient) =>
+          Effect.provideService(sessionKey(capabilities, client), HttpClient.HttpClient, own),
+        ...stateOf(store).sessions,
+      };
+    }),
   );
   const claimed = Effect.gen(function* () {
     const catalogs = yield* McpServer.ToolCatalogs;

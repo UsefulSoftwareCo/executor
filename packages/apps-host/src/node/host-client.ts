@@ -131,6 +131,7 @@ export interface CallSource {
   readonly build?: string | undefined;
   readonly revision?: string | undefined;
   readonly pins?: CallPins | undefined;
+  readonly callerSession?: string | undefined;
 }
 
 const describeCall = (request: Request, source: CallSource): Pick<CallContext, "kind" | "name"> => {
@@ -413,6 +414,10 @@ export const makeAppsHost = (transport: HostTransport, stores: HostStores): Apps
       ...(source.build === undefined ? {} : { build: source.build }),
       ...(described.kind === "tool" && source.revision !== undefined
         ? { revision: source.revision }
+        : {}),
+      ...((described.kind === "tool" || described.kind === "mcp") &&
+      source.callerSession !== undefined
+        ? { callerSession: source.callerSession }
         : {}),
       ...(described.name === "tools/list" ? { readsUnavailableParts: true } : {}),
     };

@@ -1,6 +1,6 @@
 import { gzipSync } from "node:zlib";
 import { Clock, Deferred, Effect, Fiber } from "effect";
-import { Digest, SecureRandom } from "effect/crypto";
+import { SecureRandom } from "effect/crypto";
 import { declarationLimits } from "../src/contracts/declarations.ts";
 import type { AppId } from "../src/contracts/shared.ts";
 import { makeDeclarationCache, makeDeclarations } from "../src/implementation/declarations.ts";
@@ -8,6 +8,7 @@ import { evaluatedDeclarations } from "../src/implementation/evaluated-declarati
 import { hostCrypto } from "../src/implementation/host-crypto.ts";
 import { makeSkills } from "../src/implementation/skills.ts";
 import { snapshot } from "../src/implementation/tools.ts";
+import { digestWithinTheTurn, turns } from "./turns.ts";
 
 const apps = ["notes", "tasks"] as const;
 type Slug = (typeof apps)[number];
@@ -81,7 +82,7 @@ export const readLargeSkills = (input: { readonly readers: number; readonly skil
         new Uint8Array(gzipSync(JSON.stringify(catalog(slug, input.skills)))),
       ]),
     );
-    let reading = yield* Deferred.make<void>();
+    const reading = yield* Deferred.make<void>();
     const answer = yield* Deferred.make<void>();
     const supervisor = { woke: false, instanceMs: 0, isolateMs: 0 };
     const durable = evaluatedDeclarations((app, command) =>
@@ -95,7 +96,7 @@ export const readLargeSkills = (input: { readonly readers: number; readonly skil
       }),
     );
     const real = yield* hostCrypto.pipe(
-      Effect.provide([SecureRandom.layerWebCrypto, Digest.layerWebCrypto]),
+      Effect.provide([SecureRandom.layerWebCrypto, digestWithinTheTurn]),
     );
     const crypto = {
       ...real,
@@ -146,15 +147,14 @@ export const readLargeSkills = (input: { readonly readers: number; readonly skil
       Effect.forkChild(read("notes", index), { startImmediately: true }),
     );
     const other = yield* Effect.forkChild(read("tasks", 0), { startImmediately: true });
-    yield* Effect.yieldNow;
-    reading = yield* Deferred.make<void>();
+    yield* turns;
     yield* Fiber.interrupt(abandoned);
-    yield* Deferred.await(reading);
+    yield* turns;
     yield* Deferred.succeed(answer, undefined);
     const together = yield* Effect.forEach(readers, (reader) => Fiber.join(reader));
     const { text, revision: otherRevision } = yield* Fiber.join(other);
-    const { revision } = yield* skills.list({ app: appId("notes") });
     const reads = { ...count };
+    const { revision } = yield* skills.list({ app: appId("notes") });
     const bundled = yield* skills.bundle({ app: appId("notes") });
     const untouched = JSON.stringify(bundled);
     const edited = bundled.skills as unknown as Array<{ files: Array<{ content: string }> }>;

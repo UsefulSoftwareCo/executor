@@ -140,6 +140,7 @@ const counted = (backend: McpBackend<Error>): McpBackend<Error> =>
         : method,
     ]),
   ) as unknown as McpBackend<Error>;
+const calledFrom: Array<string | undefined> = [];
 
 const fakeBackend = (): McpBackend<Error> => {
   let approvals = 0;
@@ -243,6 +244,7 @@ const fakeBackend = (): McpBackend<Error> => {
       }),
     callTool: ({ app, tool, input }, options) =>
       Effect.flatMap(find(app), (found): Effect.Effect<ToolCallResult, Error> => {
+        calledFrom.push(options?.callerSession);
         const named = found?.tools.find((candidate) => candidate.name === tool);
         if (found === undefined || named === undefined)
           return Effect.fail(new Error(`No tool ${tool} in ${app}`));
@@ -295,22 +297,38 @@ const fakeBackend = (): McpBackend<Error> => {
           expiresAt: farFuture,
         });
       }),
-    resumeInvocation: (request, response) =>
-      Effect.succeed(
-        response.action === "accept"
-          ? {
-              status: "completed" as const,
-              value: {
-                approved: true,
-                tool: request.invocation.tool,
-                input: request.invocation.input,
-              },
-            }
-          : { status: "denied" as const, requestId: request.requestId },
+    resumeInvocation: (request, response, options) =>
+      Effect.sync(() => {
+        calledFrom.push(options?.callerSession);
+      }).pipe(
+        Effect.as(
+          response.action === "accept"
+            ? {
+                status: "completed" as const,
+                value: {
+                  approved: true,
+                  tool: request.invocation.tool,
+                  input: request.invocation.input,
+                },
+              }
+            : { status: "denied" as const, requestId: request.requestId },
+        ),
       ),
     findEventSubscription: () => Effect.succeed(null),
     subscribeEvent: () => unused,
     unsubscribeEvent: () => unused,
+    nativeApps: {
+      declared: Effect.succeed([]),
+      visible: Effect.succeed(new Set<string>()),
+      served: Effect.succeed([]),
+      resources: Effect.succeed([]),
+      resourceTemplates: Effect.succeed([]),
+      prompts: Effect.succeed([]),
+      readPage: () => unused,
+      readResource: () => unused,
+      getPrompt: () => unused,
+      complete: () => unused,
+    },
   };
 };
 
@@ -740,6 +758,19 @@ const toolName = /^[a-zA-Z0-9_]{1,64}$/u;
 
 const readsGrant = makeApps([3, 5, 2, 30, 1], 0);
 const readsInFlightPerRequest = 8;
+const cutGrant = makeApps(
+  Array.from({ length: 12 }, () => 900),
+  0,
+);
+const aheadOfCut: Readonly<Record<string, number>> = {
+  listAccounts: 7,
+  searchableTools: 7,
+  searchTools: 1,
+};
+const readsBeforeReadingAhead: ReadonlyArray<Readonly<Record<string, number>>> = [
+  { listAccounts: 3, searchTools: 25, searchableTools: 3 },
+  { listAccounts: 4, searchTools: 25, searchableTools: 4 },
+];
 
 const readsBeforeToolSource: Readonly<
   Record<string, Readonly<Record<string, Readonly<Record<string, number>>>>>
@@ -1343,13 +1374,28 @@ tests(declarations, {
                     count: Math.min(count, ceiling[step]?.[method] ?? 0),
                   });
             }
+        const cut = yield* connect(cutGrant, "all-tools", "Codex");
+        let cursor: string | undefined;
+        for (const before of readsBeforeReadingAhead) {
+          const reads = new Map<string, number>();
+          const page = yield* cut.page(cursor).pipe(Effect.provideService(Reads, reads));
+          expect(page.tools.length).toBe(2_500 + (cursor === undefined ? genericTools.length : 0));
+          expect(reads.get("listApps")).toBe(1);
+          reads.delete("listApps");
+          for (const [method, count] of reads)
+            expect({ method, count }).toEqual({
+              method,
+              count: Math.min(count, (before[method] ?? 0) + (aheadOfCut[method] ?? 0)),
+            });
+          cursor = page.next;
+        }
       }),
     { runs: 4 },
   ),
   "surface-reads-in-flight-bounded": property(
     {
       apps: Schema.Int.check(Schema.isBetween({ minimum: 9, maximum: 16 })),
-      lists: Schema.Int.check(Schema.isBetween({ minimum: 2, maximum: 5 })),
+      lists: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 5 })),
     },
     ({ apps, lists }) =>
       Effect.gen(function* () {
@@ -1366,14 +1412,14 @@ tests(declarations, {
             .pipe(Effect.provideService(Concurrent, inFlight));
           for (const listed of answered)
             expect(pageOf(listed).tools.length).toBeGreaterThan(genericTools.length);
-          if (mode !== "all-tools") expect(inFlight.peak).toBeGreaterThan(1);
+          expect(inFlight.peak).toBeGreaterThan(1);
           expect({ mode, peak: inFlight.peak }).toEqual({
             mode,
             peak: Math.min(inFlight.peak, readsInFlightPerRequest),
           });
         }
       }),
-    { runs: 6 },
+    { runs: 6, regressions: { "one list": { apps: 9, lists: 1 } } },
   ),
   "surface-approvals-follow-mode": property(
     {
@@ -1504,6 +1550,51 @@ tests(declarations, {
         expect(record(record(resumed.structured["execution"])["value"])["ok"]).toBe(true);
       }),
     { runs: 6 },
+  ),
+  "calls-carry-their-client-session": property(
+    { offset: Offset, family: Family, approve: Schema.Boolean },
+    ({ offset, family, approve }) =>
+      Effect.gen(function* () {
+        const { connect } = yield* server;
+        const grant = makeApps([3], offset, approve ? 1 : 0);
+        const target = grant[0];
+        const tool = target?.tools[0];
+        if (target === undefined || tool === undefined) return;
+        const first = yield* connect(grant, "per-app", family);
+        const second = yield* connect(grant, "per-app", family);
+        const router = (yield* first.tools).find((candidate) => candidate.title === target.name);
+        expect(router).toBeDefined();
+        const run = (session: typeof first) =>
+          Effect.gen(function* () {
+            calledFrom.length = 0;
+            const called = yield* session.call(router?.name ?? "", {
+              operation: tool.name,
+              input: { query: "q" },
+            });
+            if (tool.approval) {
+              expect(called.structured["status"]).toBe("approval-required");
+              yield* session.call("resume", {
+                requestId: called.structured["requestId"],
+                response: { action: "accept" },
+              });
+            }
+            const seen = [...calledFrom];
+            expect(seen.length, "every call and resume reaches the backend").toBe(
+              tool.approval ? 2 : 1,
+            );
+            expect(new Set(seen).size, "one MCP session's calls carry one client session").toBe(1);
+            expect(seen[0]).toMatch(/^[0-9a-f]{64}$/u);
+            return seen[0];
+          });
+        const firstSession = yield* run(first);
+        expect(yield* run(first), "a client session's later calls carry the same name").toBe(
+          firstSession,
+        );
+        expect(
+          yield* run(second),
+          "a second MCP session of the same caller carries a client session of its own",
+        ).not.toBe(firstSession);
+      }),
   ),
   "surface-follows-grant": property(
     {

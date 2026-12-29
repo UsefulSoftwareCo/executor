@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/node/gateway.ts
+index ab77466efe..d3e78e3559 100644
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -1990,6 +1990,7 @@ export const appsHostBackend = <E extends Error>(
+     Effect.gen(function* () {
+       const listed = yield* listing;
+       if (todayIn(listed).has(app)) return false;
++      if ((yield* options.unversioned?.(app) ?? Effect.succeed(undefined)) === false) return false;
+       if (listed.ids.has(app)) return listed.ids.get(app) !== undefined;
+       return yield* isHosted(app).pipe(
+         Effect.tapError(unavailable(`whether ${app} is a new-format app`)),

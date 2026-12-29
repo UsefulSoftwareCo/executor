@@ -1,0 +1,10 @@
+--- a/packages/app-cache/src/sqlite.ts
++++ b/packages/app-cache/src/sqlite.ts
+@@ -187,6 +187,7 @@ export const sqliteCache = (storage: CacheSqlStorage) => {
+                 )
+                 .one(),
+             );
++            storage.sql.exec("DELETE FROM app_rows");
+             if (cutoff === null) return;
+             const evicted = `touched < ? AND ${publishedBeforeItsParts} <= ?`;
+             storage.sql.exec(

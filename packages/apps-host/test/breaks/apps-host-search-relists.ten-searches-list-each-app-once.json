@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If more apps could list their tools at a time, each tool call made meanwhile would wait behind more app starts, and because one thread runs them all the lists would be fresh no sooner."
+}

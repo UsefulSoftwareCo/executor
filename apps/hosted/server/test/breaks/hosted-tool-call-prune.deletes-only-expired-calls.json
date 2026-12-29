@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a batch starts after the last deleted moment instead of at it, calls that started at that same moment outlive the 30 days."
+}

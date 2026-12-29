@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the check before an app's code runs looks only at which accounts are linked, code whose turn comes after the credentials were replaced still starts with the old ones."
+}

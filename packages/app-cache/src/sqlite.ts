@@ -13,6 +13,7 @@ export interface CacheSqlStorage {
 import { Effect, Schema } from "effect";
 import { CacheCommand, CacheEntry, CacheError, cacheLimits } from "./contracts/cache.ts";
 
+const Cleared = Schema.Struct({ until: Schema.NullOr(Schema.Number) });
 const Row = Schema.Struct({
   value: Schema.NullOr(Schema.String),
   version: Schema.String,
@@ -23,6 +24,13 @@ const Row = Schema.Struct({
   bytes: Schema.Number,
 });
 const Usage = Schema.Struct({ bytes: Schema.Number, count: Schema.Number });
+const expiryHeadroomMs = 60 * 60 * 1_000;
+const shortestRetentionWithHeadroomMs = 24 * 60 * 60 * 1_000;
+const catalogManifest = '{"revision":"*';
+const crowdedShare = 0.9;
+const shareLeftByEviction = 0.95;
+const longestAheadOfPartsMs = expiryHeadroomMs + cacheLimits.loadTimeoutMs;
+const Cutoff = Schema.Struct({ cutoff: Schema.NullOr(Schema.Number) });
 
 const initialize = (storage: CacheSqlStorage) =>
   storage.transactionSync(() => {
@@ -53,7 +61,11 @@ const initialize = (storage: CacheSqlStorage) =>
 export interface SqliteCacheResult {
   readonly reply: Schema.Json;
   readonly replaced: boolean;
+  readonly expiredReadableUntil: number | null;
 }
+
+export const refusalOf = ({ reason, limit }: CacheError) =>
+  limit === undefined ? reason : `${reason}:${limit}`;
 
 export const sqliteCache = (storage: CacheSqlStorage) => {
   let initialized = false;
@@ -68,19 +80,19 @@ export const sqliteCache = (storage: CacheSqlStorage) => {
         }
         const now = Date.now();
         let replaced = false;
+        let expiredReadableUntil: number | null = null;
         const reply = storage.transactionSync((): Schema.Json => {
           const sweep = () => {
-            if (
-              !replaced &&
-              storage.sql
-                .exec(
-                  "SELECT 1 FROM executor_cache WHERE stale < ? AND lease_until < ? AND value IS NOT NULL LIMIT 1",
-                  now,
-                  now,
-                )
-                .toArray().length > 0
-            )
-              replaced = true;
+            if (!replaced)
+              expiredReadableUntil = Schema.decodeUnknownSync(Cleared)(
+                storage.sql
+                  .exec(
+                    "SELECT max(max(stale, lease_until, touched)) AS until FROM executor_cache WHERE stale < ? AND lease_until < ? AND value IS NOT NULL",
+                    now,
+                    now,
+                  )
+                  .one(),
+              ).until;
             storage.sql.exec(
               "DELETE FROM executor_cache WHERE stale < ? AND lease_until < ?",
               now,
@@ -108,20 +120,36 @@ export const sqliteCache = (storage: CacheSqlStorage) => {
                   freshUntil: row.fresh,
                   staleUntil: row.stale,
                 };
-          const write = (key: string, entry: CacheEntry) => {
+          const write = (key: string, entry: CacheEntry, headroom = 0) => {
             const value = JSON.stringify(entry.value);
             const bytes = new TextEncoder().encode(value).byteLength;
             if (bytes > cacheLimits.entryBytes)
               throw new CacheError({ reason: "capacity", limit: "entryBytes" });
             if (entry.freshUntil > entry.staleUntil) throw new CacheError({ reason: "capacity" });
-            const staleUntil = Math.min(entry.staleUntil, now + cacheLimits.retentionMs);
-            const freshUntil = Math.min(entry.freshUntil, staleUntil);
-            const previous = read(key)?.value ?? null;
+            const latest = now + cacheLimits.retentionMs;
+            const askedStale = Math.min(entry.staleUntil, latest);
+            const askedFresh = Math.min(entry.freshUntil, askedStale);
+            const extra = askedStale - now >= shortestRetentionWithHeadroomMs ? headroom : 0;
+            const row = read(key);
+            const covers = (kept: number, asked: number) => kept >= asked && kept <= asked + extra;
+            if (
+              extra > 0 &&
+              row !== undefined &&
+              row.value === value &&
+              row.lease === null &&
+              covers(row.stale, askedStale) &&
+              covers(row.fresh, askedFresh)
+            )
+              return;
+            const staleUntil = Math.min(askedStale + extra, latest);
+            const freshUntil = Math.min(askedFresh + extra, staleUntil);
+            const previous = row?.value ?? null;
             if (previous !== null && previous !== value) replaced = true;
+            const resize = row?.bytes === bytes ? "" : "bytes=excluded.bytes, ";
             storage.sql.exec(
               `INSERT INTO executor_cache VALUES (?, ?, ?, ?, ?, ?, NULL, 0, ?, ?)
             ON CONFLICT(namespace, key) DO UPDATE SET value=excluded.value, version=excluded.version,
-            fresh=excluded.fresh, stale=excluded.stale, lease=NULL, lease_until=0, bytes=excluded.bytes, touched=excluded.touched`,
+            fresh=excluded.fresh, stale=excluded.stale, lease=NULL, lease_until=0, ${resize}touched=excluded.touched`,
               namespace,
               key,
               value,
@@ -132,14 +160,56 @@ export const sqliteCache = (storage: CacheSqlStorage) => {
               now,
             );
           };
-          const bound = () => {
-            const totals = Schema.decodeUnknownSync(Usage)(
+          const used = () =>
+            Schema.decodeUnknownSync(Usage)(
               storage.sql.exec("SELECT bytes, count FROM executor_cache_usage WHERE id = 0").one(),
             );
-            if (totals.bytes > cacheLimits.totalBytes)
-              throw new CacheError({ reason: "capacity", limit: "totalBytes" });
-            if (totals.count > cacheLimits.totalEntries)
-              throw new CacheError({ reason: "capacity", limit: "totalEntries" });
+          const exceeded = (share: number) => {
+            const { bytes, count } = used();
+            if (bytes > cacheLimits.totalBytes * share) return "totalBytes";
+            if (count > cacheLimits.totalEntries * share) return "totalEntries";
+            return undefined;
+          };
+          const evictOldest = () => {
+            const { bytes, count } = used();
+            const publishedBeforeItsParts = `touched - (fresh < stale OR ifnull(value GLOB '${catalogManifest}', 0)) * ${longestAheadOfPartsMs}`;
+            const { cutoff } = Schema.decodeUnknownSync(Cutoff)(
+              storage.sql
+                .exec(
+                  `SELECT max(age) AS cutoff FROM (
+                    SELECT age, sum(bytes) OVER oldest - bytes AS freed, row_number() OVER oldest AS place
+                    FROM (
+                      SELECT ${publishedBeforeItsParts} AS age, bytes FROM executor_cache WHERE touched < ?
+                    ) WINDOW oldest AS (ORDER BY age ROWS UNBOUNDED PRECEDING)
+                  ) WHERE freed < ? OR place <= ?`,
+                  now,
+                  bytes - cacheLimits.totalBytes * shareLeftByEviction,
+                  count - cacheLimits.totalEntries * shareLeftByEviction,
+                )
+                .one(),
+            );
+            if (cutoff === null) return;
+            const evicted = `touched < ? AND ${publishedBeforeItsParts} <= ?`;
+            storage.sql.exec(
+              `DELETE FROM executor_cache WHERE ${evicted} AND lease_until <= ?`,
+              now,
+              cutoff,
+              now,
+            );
+            storage.sql.exec(
+              `UPDATE executor_cache SET value = NULL, bytes = 0, fresh = ?, stale = ? WHERE ${evicted} AND value IS NOT NULL`,
+              now,
+              now,
+              now,
+              cutoff,
+            );
+            replaced = true;
+          };
+          const bound = () => {
+            if (exceeded(1) === undefined) return;
+            evictOldest();
+            const limit = exceeded(1);
+            if (limit !== undefined) throw new CacheError({ reason: "capacity", limit });
           };
           const claim = (key: string) => {
             sweep();
@@ -222,7 +292,8 @@ export const sqliteCache = (storage: CacheSqlStorage) => {
               )
                 throw new CacheError({ reason: "capacity", limit: "batchBytes" });
               sweep();
-              for (const { key, entry } of command.entries) write(key, entry);
+              const headroom = exceeded(crowdedShare) === undefined ? expiryHeadroomMs : 0;
+              for (const { key, entry } of command.entries) write(key, entry, headroom);
               bound();
               return null;
             }
@@ -259,7 +330,8 @@ export const sqliteCache = (storage: CacheSqlStorage) => {
             }
             case "release":
               storage.sql.exec(
-                "UPDATE executor_cache SET lease=NULL, lease_until=0 WHERE namespace=? AND key=? AND lease=?",
+                "UPDATE executor_cache SET lease=NULL, lease_until=min(lease_until, ?) WHERE namespace=? AND key=? AND lease=?",
+                now,
                 namespace,
                 command.key,
                 command.lease,
@@ -267,7 +339,7 @@ export const sqliteCache = (storage: CacheSqlStorage) => {
               return null;
           }
         });
-        return { reply, replaced };
+        return { reply, replaced, expiredReadableUntil };
       },
       catch: (error) =>
         error instanceof CacheError ? error : new CacheError({ reason: "storage" }),

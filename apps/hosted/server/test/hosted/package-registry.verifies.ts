@@ -91,6 +91,13 @@ export default {
         "http cloud POST /api/organizations/:organization/app-packages/labels",
       ],
     },
+    "only-admins-publish-versions": {
+      title: "an organization's owner publishes a member's app as a version, and the member cannot",
+      verifies: [
+        "publishing.signed-packages/only-admins-publish-versions",
+        "http cloud POST /api/organizations/:organization/apps/:app/package-versions",
+      ],
+    },
     "removed-organization-packages-not-found": {
       title:
         "once an organization is deleted, its packages, DID document, repository, blobs and handle are not found",

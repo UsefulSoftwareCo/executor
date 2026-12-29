@@ -113,6 +113,10 @@ export interface BrowserApprovals {
     product: string,
     address: BrowserApprovalAddress,
   ) => Effect.Effect<BrowserApprovalView>;
+  readonly askedAccounts: (
+    product: string,
+    address: BrowserApprovalAddress,
+  ) => Effect.Effect<string | undefined>;
   readonly answer: (
     product: string,
     address: BrowserApprovalAddress,

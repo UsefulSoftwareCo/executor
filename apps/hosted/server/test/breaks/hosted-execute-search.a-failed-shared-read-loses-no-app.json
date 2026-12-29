@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a search failed an app whose shared read was missing instead of reading it alone, one failed read would leave every app out of the search."
+}

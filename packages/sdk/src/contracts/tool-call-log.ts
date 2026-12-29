@@ -33,6 +33,8 @@ export const ToolCallStatus = Schema.Literals([
   "expired",
 ]);
 export type ToolCallStatus = typeof ToolCallStatus.Type;
+export const ToolCallKindFilter = Schema.Literals([...ToolKind.literals, "unrecorded"]);
+export type ToolCallKindFilter = typeof ToolCallKindFilter.Type;
 export const ToolCallRange = Schema.Literals(["24h", "7d", "30d"]);
 export type ToolCallRange = typeof ToolCallRange.Type;
 export const toolCallRetentionDays = 30;
@@ -46,6 +48,7 @@ export const ToolCallQuery = Schema.Struct({
   member: Schema.optional(Text),
   app: Schema.optional(AppId),
   tool: Schema.optional(ToolName),
+  kind: Schema.optional(ToolCallKindFilter),
   status: Schema.optional(ToolCallStatus),
   source: Schema.optional(ToolCallSource),
   agent: Schema.optional(Text),

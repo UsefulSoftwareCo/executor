@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the version a call read answered for the format even after that version was gone, the call would fail with AppNotDeployed instead of asking again."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A desktop window must grant access only to its own organization."
+}

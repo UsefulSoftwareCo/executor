@@ -63,6 +63,10 @@ export const grantPins = (
   grant: { readonly id: string; readonly policy: GrantPolicy },
   app: AppId,
 ) => policyPins(grantAuthorization(grant.policy), grant.id, app);
+export const targetsAccount = (authority: AuthorizationPolicy, app: AppId) => {
+  const targets = permittedTargets(authority.tools, app);
+  return (account: AccountId) => targets === undefined || targets.accounts.has(account);
+};
 export const targetedLinks = <A extends LinkedAccounts[string]["accounts"][number]>(
   authority: AuthorizationPolicy,
   app: AppId,

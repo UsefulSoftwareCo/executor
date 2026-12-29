@@ -6,7 +6,7 @@ export default {
   tests: {
     "same-app-less-memory": {
       title:
-        "a lean build of a large app gives exactly the code a normal build gives, with no source map, in at least a tenth less compiler memory",
+        "a lean build of a large app gives exactly the code a normal build gives, with no source map, in less compiler memory",
       invariant: "sdk-lean-build-uses-less-memory",
     },
   },

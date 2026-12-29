@@ -77,13 +77,24 @@ a name it cannot place external. `packages/sdk/src/implementation/package-import
 maps them first in every app build, with the build's conditions plus `production`,
 and passes the target back through the build's resolvers.
 
-A build that ran out of memory is built once more, lean (`compileWorkerApp`'s
-`lean`): no server source map, and `goMemoryLimit` sets the Go runtime's
-`GOMEMLIMIT` to 80 MiB through the `esbuild-wasm` patch, so its heap is collected
-more often instead of growing to twice what is live. On a synthetic app of 443
-files and 3.5 MB of TypeScript, esbuild's peak falls from 113 to 89 MB with the
-same output. Only a retry is lean: it is slower for large builds, and builds far over the
-limit spend most of their time collecting. Self-host and Local never ask for it. The esbuild service keeps the
-limit it started with and is shared by overlapping builds, so a lean build waits for the builds
-already running and no other starts until it ends (`build-admission.ts`). A build that outlives its
-50 second lease no longer counts as running.
+A build that ran out of memory is built once more, lean (`compileWorkerApp`'s `lean`), with no
+server source map. Self-host and Local never ask for it. Overlapping builds share the esbuild
+service and the Worker's memory, so a lean build waits for the builds already running and no other
+starts until it ends (`build-admission.ts`). A build that outlives its 50 second lease no longer
+counts as running.
+
+Measured on Cloudflare with synthetic apps of 443 files, one build at a time in a Worker. The point
+where memory runs out varies between runs, and depends on the code as well as its size:
+
+| TypeScript | Normal builds passed | Lean builds passed |
+|---|---|---|
+| 5.1 MB | 0 of 13 | 12 of 13 |
+| 5.4 MB | 0 of 10 | 5 of 10 |
+| 5.7 MB | 0 of 7 | 5 of 7 |
+| 6.1 MB | 0 of 7 | 0 of 7 |
+| 6.4 MB | 0 of 7 | 5 of 7 |
+
+Do not give esbuild's Go heap a soft limit (`GOMEMLIMIT`). A lean build once had one of 80 MiB.
+Near what a build needs, Go collects almost without pause: a 2.7 MB app that builds in 3 seconds
+without a limit ran into the Worker's 30 second CPU limit with it, and took 96 seconds when allowed
+more. Limits from 100 to 200 MiB either did the same or still ran out of memory.

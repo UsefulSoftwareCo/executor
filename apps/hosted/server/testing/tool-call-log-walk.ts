@@ -1,3 +1,4 @@
+import type { ToolKind } from "@executor-js/sdk/core";
 import { ToolCallId } from "@executor-js/sdk/tool-call-log";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
@@ -22,10 +23,11 @@ export interface StoredCall {
   readonly app: string;
   readonly appName: string;
   readonly tool: string | null;
+  readonly kind: ToolKind | null;
   readonly source: string | null;
   readonly sourceName: string;
   readonly session: string | null;
-  readonly account: string | null;
+  readonly accounts: ReadonlyArray<string>;
   readonly status: string;
   readonly second: number;
 }
@@ -58,18 +60,18 @@ export const storedCalls = (calls: ReadonlyArray<StoredCall>) =>
     yield* sql`insert into "user" values ('ada'), ('ben')`;
     for (const [index, call] of calls.entries()) {
       yield* sql`insert into hosted_tool_calls (id, organization_id, user_id, user_name, source,
-          source_id, source_name, session_id, app_id, app_name, tool, status, approval_id,
+          source_id, source_name, session_id, app_id, app_name, tool, kind, status, approval_id,
           approval_expires_at, started_at)
         values (${idOf(index)}, ${call.organization}, ${call.user}, ${call.userName}, 'agent',
           ${call.source}, ${call.sourceName}, ${call.session}, ${call.app}, ${call.appName},
-          ${call.tool}, ${call.status},
+          ${call.tool}, ${call.kind}, ${call.status},
           ${call.status === "awaiting-approval" ? `apr_${index}` : null},
           ${call.status === "awaiting-approval" ? at(3) : null}::timestamptz,
           ${at(call.second)}::timestamptz)`;
-      if (call.account !== null)
+      for (const [place, account] of call.accounts.entries())
         yield* sql`insert into hosted_tool_call_accounts
             (call_id, account_id, account_name, shared, owner_id)
-          values (${idOf(index)}, ${`acc_${index}`}, ${call.account}, false, 'ada')`;
+          values (${idOf(index)}, ${`acc_${index}_${place}`}, ${account}, false, 'ada')`;
     }
 
     const input = (question: Question) => {

@@ -1,0 +1,11 @@
+diff --git a/packages/authorization/src/contracts/policy.ts b/packages/authorization/src/contracts/policy.ts
+--- a/packages/authorization/src/contracts/policy.ts
++++ b/packages/authorization/src/contracts/policy.ts
+@@ -319,7 +319,6 @@
+ export const hintsDirectCall = (policy: AuthorizationPolicy, app: AppId) => {
+   if (
+     !permitsApp(policy, app) ||
+-    !selectsToolApp(policy.tools, app) ||
+     requiresToolMetadata(policy.tools, app)
+   )
+     return false;

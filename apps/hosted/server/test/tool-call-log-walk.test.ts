@@ -12,10 +12,13 @@ const Call = Schema.Struct({
   app: Schema.Literals(["app_one", "app_two"]),
   appName: Schema.Literals(["Ledger", "Books", "Notes"]),
   tool: Schema.NullOr(Schema.Literals(["list", "read", "write"])),
+  kind: Schema.NullOr(Schema.Literals(["query", "mutation"])),
   source: Schema.NullOr(Schema.Literals(["src_one", "src_two"])),
   sourceName: Schema.Literals(["Claude", "Cursor"]),
   session: Schema.NullOr(Schema.Literals(["ses_one"])),
-  account: Schema.NullOr(Schema.Literals(["Work", "Ledger account"])),
+  accounts: Schema.Array(Schema.Literals(["Work", "Workshop", "Ledger account"])).check(
+    Schema.isMaxLength(3),
+  ),
   status: Schema.Literals(["succeeded", "succeeded", "failed", "awaiting-approval"]),
   second: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 12 })),
 });
@@ -25,6 +28,7 @@ const Asked = Schema.Struct({
   filters: Schema.Struct({
     app: Schema.optionalKey(Schema.Literals(["app_one", "app_two"])),
     tool: Schema.optionalKey(Schema.Literals(["list", "write"])),
+    kind: Schema.optionalKey(Schema.Literals(["query", "mutation", "unrecorded"])),
     agent: Schema.optionalKey(Schema.Literals(["src_one"])),
     member: Schema.optionalKey(Schema.Literals(["ada"])),
     session: Schema.optionalKey(Schema.Literals(["ses_one"])),
@@ -70,17 +74,25 @@ tests(declarations, {
                 app: "app_one" as const,
                 appName,
                 tool: round % 2 === 0 ? ("list" as const) : ("write" as const),
+                kind: ([null, "query", "mutation"] as const)[round % 3] ?? null,
                 source: "src_one" as const,
                 sourceName: "Claude" as const,
                 session: "ses_one" as const,
-                account: round === 5 ? ("Work" as const) : null,
+                accounts: round === 5 ? (["Work", "Workshop"] as const) : [],
                 status: "succeeded" as const,
                 second: 2 + Math.floor(round / 2),
               },
             ]),
           ),
-          asked: ([1, 2, 3, 7] as const).flatMap((step) =>
-            ([null, "ledger", "work", "nothing"] as const).flatMap((search) => [
+          asked: ([1, 2, 3, 7] as const).flatMap((step) => [
+            ...(["query", "mutation", "unrecorded"] as const).map((kind) => ({
+              own: false,
+              search: null,
+              filters: { kind },
+              limit: 2 as const,
+              step,
+            })),
+            ...([null, "ledger", "work", "nothing"] as const).flatMap((search) => [
               { own: false, search, filters: {}, limit: 5 as const, step },
               {
                 own: true,
@@ -90,7 +102,7 @@ tests(declarations, {
                 step,
               },
             ]),
-          ),
+          ]),
         },
       },
     },
@@ -107,22 +119,25 @@ tests(declarations, {
             app: "app_one",
             appName: "Ledger",
             tool: second === 29 ? "write" : "read",
+            kind: "query",
             source: null,
             sourceName: "Claude",
             session: null,
-            account: null,
+            accounts: [],
             status: "succeeded",
             second,
           })),
         );
         const sql = yield* SqlClient.SqlClient;
+        const changedPlan = sql`select name from pg_settings
+          where (name like 'enable%' or name like '%parallel%') and setting <> reset_val`;
         const found = yield* sql.withTransaction(
           Effect.gen(function* () {
             const asked = { own: false, search: "nothing", filters: {}, limit: 5 };
             const slow = yield* log.slowly(asked, 4);
             const slowSteps = yield* log.slowly(asked, 32);
             const [after] = yield* sql`show statement_timeout`;
-            return { slow, slowSteps, after };
+            return { slow, slowSteps, after, plan: yield* changedPlan };
           }),
         );
         expect(found.slow).toMatchObject({ walked: true, ids: [] });
@@ -137,11 +152,12 @@ tests(declarations, {
           Effect.gen(function* () {
             const answer = yield* log.atOnce({ own: false, search: null, filters: {}, limit: 5 });
             const [after] = yield* sql`show statement_timeout`;
-            return { answer, after };
+            return { answer, after, plan: yield* changedPlan };
           }),
         );
         expect(quick.answer).toMatchObject({ walked: false, ids: { length: 5 } });
         expect(quick.after).toEqual({ statement_timeout: "5s" });
+        expect(quick.plan).toEqual([]);
       }).pipe(Effect.provide(databaseLayer)),
     { runs: 1 },
   ),

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a program keeps each tool as it was listed, it holds the schemas of every tool of every app it uses until it ends."
+}

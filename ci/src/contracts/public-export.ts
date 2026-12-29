@@ -21,6 +21,7 @@ export const publicExportAllowed = {
     ".oxfmtrc.json",
     ".oxlintrc.jsonc",
     "AGENTS.md",
+    "CLAUDE.md",
     "CONTEXT.md",
     "DEVELOPMENT.md",
     "LICENSE",

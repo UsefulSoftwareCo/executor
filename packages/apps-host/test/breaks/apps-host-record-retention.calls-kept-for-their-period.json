@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If failures were kept as long as successes, a failed call would be gone after 30 days instead of 90."
+}

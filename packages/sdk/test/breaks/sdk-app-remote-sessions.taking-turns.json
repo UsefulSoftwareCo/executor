@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A caller must find the session it opened itself."
+}

@@ -162,6 +162,8 @@ const rpc = (
     readonly as?: string;
     /** The revision the caller was listed with, as Executor sends it on a call. */
     readonly revision?: string;
+    /** The call as Executor describes it to the app. */
+    readonly call?: Readonly<Record<string, unknown>>;
   } = {},
 ) =>
   Effect.gen(function* () {
@@ -174,11 +176,13 @@ const rpc = (
           "mcp-protocol-version": "2026-07-28",
           "mcp-method": method,
           ...(typeof params["name"] === "string" ? { "mcp-name": params["name"] } : {}),
-          ...(options.executor === true
-            ? { "x-executor-call": JSON.stringify({ kind: "internal", via: "listing" }) }
-            : options.revision === undefined
-              ? {}
-              : { "x-executor-call": JSON.stringify({ revision: options.revision }) }),
+          ...(options.call !== undefined
+            ? { "x-executor-call": JSON.stringify(options.call) }
+            : options.executor === true
+              ? { "x-executor-call": JSON.stringify({ kind: "internal", via: "listing" }) }
+              : options.revision === undefined
+                ? {}
+                : { "x-executor-call": JSON.stringify({ revision: options.revision }) }),
         },
         body: JSON.stringify({
           jsonrpc: "2.0",
@@ -227,6 +231,56 @@ it.effect("each member's calls go on a session of their own", () =>
     expect(first.text?.split(":")[0]).not.toBe(second.text?.split(":")[0]);
     expect(again.text?.split(":")[0]).toBe(first.text?.split(":")[0]);
     expect(log.count("initialize")).toBe(3);
+  }).pipe(Effect.scoped),
+);
+
+it.effect("one member's client sessions each go on a remote session of their own", () =>
+  Effect.gen(function* () {
+    const log = asked();
+    const test = yield* Testing.make(proxied({ http: HttpClient.HttpClient }), {
+      http: older(log),
+      print: "none",
+    });
+    yield* test.listTools({ as: "u1" });
+    log.seen.length = 0;
+    const sessionOf = (text: string | undefined) => text?.split(":")[0];
+    const first = yield* test.callTool("remote.echo", { text: "x" }, { as: "u1", session: "a" });
+    const second = yield* test.callTool("remote.echo", { text: "y" }, { as: "u1", session: "b" });
+    const again = yield* test.callTool("remote.echo", { text: "z" }, { as: "u1", session: "a" });
+    const later = yield* test.callTool("remote.echo", { text: "w" }, { as: "u1", session: "b" });
+    expect(sessionOf(first.text)).not.toBe(sessionOf(second.text));
+    expect(sessionOf(again.text)).toBe(sessionOf(first.text));
+    expect(sessionOf(later.text)).toBe(sessionOf(second.text));
+    expect(log.count("initialize")).toBe(2);
+    expect(log.count("DELETE")).toBe(0);
+  }).pipe(Effect.scoped),
+);
+
+it.effect("each member of an open remote goes on a session of their own", () =>
+  Effect.gen(function* () {
+    const log = asked();
+    const test = yield* Testing.make(proxied(), { http: older(log), print: "none" });
+    const first = yield* test.callTool("remote.echo", { text: "x" }, { as: "u1", session: "a" });
+    const second = yield* test.callTool("remote.echo", { text: "y" }, { as: "u2", session: "a" });
+    expect(first.text?.split(":")[0]).not.toBe(second.text?.split(":")[0]);
+  }).pipe(Effect.scoped),
+);
+
+it.effect("a call that comes from no client session opens its own remote session and ends it", () =>
+  Effect.gen(function* () {
+    const log = asked();
+    const test = yield* Testing.make(proxied(), { http: older(log), print: "none" });
+    yield* test.listTools({ as: "u1" });
+    log.seen.length = 0;
+    const first = yield* rpc(test, "tools/call", { name: "remote.echo", arguments: { text: "x" } });
+    const second = yield* rpc(test, "tools/call", {
+      name: "remote.echo",
+      arguments: { text: "y" },
+    });
+    const sessionOf = (answer: Answered) => answer.result?.content?.[0]?.text?.split(":")[0];
+    expect(sessionOf(first)).not.toBe(sessionOf(second));
+    expect(log.count("initialize")).toBe(2);
+    expect(log.count("DELETE")).toBe(2);
   }).pipe(Effect.scoped),
 );
 
@@ -505,4 +559,24 @@ it.effect(
       expect(log.seen).toContain(`cancelled ${last} on s2`);
       expect(log.count("initialize")).toBe(2);
     }).pipe(Effect.scoped),
+);
+
+it.effect("every request of one call without a client session goes on one remote session", () =>
+  Effect.gen(function* () {
+    const log = asked();
+    const test = yield* Testing.make(proxied(), { http: older(log), print: "none" });
+    yield* test.listTools({ as: "u1" });
+    log.seen.length = 0;
+    const called = (invocation: string) =>
+      rpc(
+        test,
+        "tools/call",
+        { name: "remote.echo", arguments: { text: "x" } },
+        { call: { kind: "internal", via: "schedule", invocation } },
+      ).pipe(Effect.map((answer) => answer.result?.content?.[0]?.text));
+    const first = yield* called("run-1");
+    expect(yield* called("run-1")).toBe(first);
+    expect(yield* called("run-2")).not.toBe(first);
+    expect(log.count("initialize")).toBe(2);
+  }).pipe(Effect.scoped),
 );

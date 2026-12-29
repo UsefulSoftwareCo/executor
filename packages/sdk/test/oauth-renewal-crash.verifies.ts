@@ -40,5 +40,25 @@ export default {
         "a process killed while renewing directly, with the relay away, leaves a grant the next process renews directly",
       invariant: "oauth-renewal-direct-claim-is-ordinary",
     },
+    "stalled-answer-ends": {
+      title:
+        "a renewal whose service stops partway through its answer ends, and the next one asks the service again",
+      invariant: "oauth-renewal-stalled-answer-ends",
+    },
+    "answered-relay-holds-no-timer": {
+      title:
+        "once the service has answered, the relay holds no timer, and a restarted relay still has the answer",
+      invariant: "oauth-renewal-answered-relay-rests",
+    },
+    "failed-relay-holds-no-timer": {
+      title:
+        "once a service has hung up on a renewal, before or partway through its answer, the relay holds no timer and the next renewal asks the service again",
+      invariant: "oauth-renewal-failed-relay-rests",
+    },
+    "slowly-stored-answer-survives": {
+      title:
+        "an answer that takes 20 seconds to store after its caller left is replayed to the next renewal, which does not ask the service again",
+      invariant: "oauth-renewal-slowly-stored-answer-survives",
+    },
   },
 } as const satisfies TestFile;

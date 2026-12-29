@@ -346,6 +346,7 @@ GET /dashboard/api/tool-calls  query app? description: App ID, such as app_…, 
 GET /dashboard/api/tool-calls  query app?: string (pattern "^app_[\\s\\S]+$")
 GET /dashboard/api/tool-calls  query connection?: string (minLength 1, maxLength 256)
 GET /dashboard/api/tool-calls  query cursor?: string (minLength 1)
+GET /dashboard/api/tool-calls  query kind?: "query" | "mutation" | "unrecorded"
 GET /dashboard/api/tool-calls  query limit?: string
 GET /dashboard/api/tool-calls  query member?: string (minLength 1, maxLength 256)
 GET /dashboard/api/tool-calls  query range?: "24h" | "7d" | "30d"

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If overlapping lists do not take each other's running loads, a database that is failing is asked for every app once per list."
+}

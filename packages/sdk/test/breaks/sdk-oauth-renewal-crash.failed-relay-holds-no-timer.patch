@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/oauth-renewal-relay.ts b/packages/sdk/src/implementation/oauth-renewal-relay.ts
+--- a/packages/sdk/src/implementation/oauth-renewal-relay.ts
++++ b/packages/sdk/src/implementation/oauth-renewal-relay.ts
+@@ -68,8 +68,8 @@
+         body: new Uint8Array(await response.arrayBuffer()),
+         answeredAt: Date.now(),
+       };
++      clearTimeout(timer);
+     } finally {
+-      clearTimeout(timer);
+     }
+     const kept = crypto.randomUUID();
+     if (response.ok) {

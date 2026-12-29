@@ -101,6 +101,7 @@ import {
   type Doorbell,
 } from "./account-events.ts";
 import { pagesRoutes, type PagesLinks } from "./pages.ts";
+import { relistTurnLimits } from "./relist-turns.ts";
 import { makeAgentAccounts, type AgentAccounts } from "./agent-accounts.ts";
 import { makeCheckSaved } from "./check-saved.ts";
 import type { PagesAccess } from "../contracts/pages-access.ts";
@@ -572,6 +573,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
       hostLimits: options.hostLimits,
       background: options.background,
       backgroundOutlivesRequests: options.backgroundOutlivesRequests,
+      relistTurns: perProcess ? relistTurnLimits : undefined,
       storeGraceMs: options.storeGraceMs,
       accountsUrl: options.accounts?.accountsUrl,
       memberListLimits: options.memberListLimits,
@@ -1005,13 +1007,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
                 }),
                 endMemberLinks: (input) =>
                   endMemberLinks(options.sql, accounts.options.doorbell, input),
-                settingsChanged: (app) =>
-                  Effect.gen(function* () {
-                    yield* Effect.flatMap(host, (running) => running.restart(app));
-                    yield* options.sql`update apps_host_deployments set refreshed_at = null, listed_at = null
-                where app = ${app} and status = 'active'`;
-                    yield* plane.freshen(app);
-                  }),
+                settingsChanged: plane.settingsChanged,
                 host,
                 access,
                 background: accounts.options.doorbell.background,

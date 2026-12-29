@@ -2,6 +2,7 @@ import { Cause, Clock, Effect, Exit, Fiber, Option, Result, Schema, Semaphore } 
 import {
   defaultToolListingPolicy,
   durableHeadStartMillis,
+  listingRetry,
   type BackgroundWork,
   type DeclarationCache,
   type PendingLoad,
@@ -86,9 +87,16 @@ class Evaluated {
 class Failed {
   readonly error: ListingFailure;
   readonly at: number;
-  constructor(error: ListingFailure, at: number) {
+  readonly quickInARow: number;
+  readonly retryAt: number;
+  constructor(error: ListingFailure, at: number, quickInARow = 0) {
     this.error = error;
     this.at = at;
+    this.quickInARow = quickInARow;
+    this.retryAt =
+      quickInARow === 0
+        ? at
+        : at + Math.min(listingRetry.firstMillis * 2 ** (quickInARow - 1), listingRetry.mostMillis);
   }
 }
 class Renewal {
@@ -113,6 +121,27 @@ type Outcome = Evaluated | Failed | Unkept | Stopped;
 
 const partial = (routers: ReadonlyArray<ToolRouter>) =>
   routers.some((router) => router.path === "" && router.error !== undefined);
+
+const passing = (error: ListingFailure, quick: boolean) => {
+  switch (error._tag) {
+    case "ToolListingTimedOut":
+      return false;
+    case "AppProviderFailed":
+      return quick && ["forbidden", "rejected", "rate_limited"].includes(error.reason);
+    case "AppEvaluationFailed": {
+      const { mcp, skills, failure } = error;
+      const status = mcp?.status ?? skills?.status ?? failure?.fields?.["status"];
+      return (
+        refusedHostApi(failure) ||
+        (quick &&
+          (status === 403 ||
+            status === 429 ||
+            skills?.reason === "rate_limited" ||
+            failure?.source === "storage"))
+      );
+    }
+  }
+};
 
 export const makeListings = (options: {
   readonly cache: DeclarationCache;
@@ -195,28 +224,30 @@ export const makeListings = (options: {
         done: makeHandoff(),
       });
 
+      const quickFailures = Effect.map(cache.get(id), (known) =>
+        known?.kind === "value" && known.value instanceof Failed ? known.value.quickInARow : 0,
+      );
       const keep = (outcome: Outcome, load: PendingLoad) =>
         Effect.gen(function* () {
           if (outcome instanceof Evaluated) {
             yield* Effect.annotateCurrentSpan(outcome.sizes);
-            if (read.retain !== false && !partial(outcome.listed.listing.routers))
-              yield* cache.set(id, {
+            if (partial(outcome.listed.listing.routers)) return;
+            if (read.retain !== false)
+              return yield* cache.set(id, {
                 kind: "value",
                 app: state.app.id,
                 at: load.started,
                 value: outcome.listed,
                 bytes: outcome.bytes,
               });
+            if ((yield* quickFailures) > 0) cache.forget(id);
             return;
           }
           if (!(outcome instanceof Failed)) return;
-          if (
+          const quick =
             outcome.error._tag !== "ToolListingTimedOut" &&
-            outcome.at - load.started < policy.slowFailureMillis
-          )
-            return;
-          if (outcome.error._tag === "AppEvaluationFailed" && refusedHostApi(outcome.error.failure))
-            return;
+            outcome.at - load.started < policy.slowFailureMillis;
+          if (passing(outcome.error, quick)) return;
           const current = yield* cache.get(id);
           if (
             current?.kind === "value" &&
@@ -228,7 +259,9 @@ export const makeListings = (options: {
             kind: "value",
             app: state.app.id,
             at: load.started,
-            value: outcome,
+            value: quick
+              ? new Failed(outcome.error, outcome.at, (yield* quickFailures) + 1)
+              : outcome,
             bytes: 0,
           });
         });
@@ -410,15 +443,15 @@ export const makeListings = (options: {
       const kept = yield* keptListing;
       if (kept?.value instanceof Listed && servable(kept.at))
         return yield* serve(kept.at, kept.value, "memory");
-      if (
-        kept?.value instanceof Failed &&
-        now - kept.value.at < policy.freshMillis &&
-        read.reportRunningAfterMillis !== undefined
-      ) {
-        yield* authorize;
-        yield* Effect.annotateCurrentSpan("executor.declarations.cache", "failed");
-        yield* refresh;
-        return yield* Effect.fail(kept.value.error);
+      if (kept?.value instanceof Failed && read.reportRunningAfterMillis !== undefined) {
+        const checkedAt = yield* Clock.currentTimeMillis;
+        const age = checkedAt - kept.value.at;
+        if (age >= 0 && age < policy.freshMillis) {
+          yield* authorize;
+          yield* Effect.annotateCurrentSpan("executor.declarations.cache", "failed");
+          if (checkedAt >= kept.value.retryAt) yield* refresh;
+          return yield* Effect.fail(kept.value.error);
+        }
       }
       const shared = (load: PendingLoad | undefined) =>
         load === undefined || (load.done.isSettled() && cache.outdated(state.app.id, load.started))

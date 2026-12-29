@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the owner, a link that names another organization's account hands that organization's credential to the app."
+}

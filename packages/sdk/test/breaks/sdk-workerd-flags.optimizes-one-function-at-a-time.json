@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the limit V8 optimizes the app compiler on every spare processor at once, and workerd keeps the hundreds of MB that takes."
+}

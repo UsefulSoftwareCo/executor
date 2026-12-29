@@ -434,6 +434,8 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
       .handle("publishVersion", ({ params, payload }) =>
         Effect.gen(function* () {
           const registry = yield* packageRegistry;
+          if (!(yield* AppIdentity).canPublishVersions)
+            return yield* new AppAccessDenied({ reason: "admin-required" });
           yield* editIdentity(params.app);
           const identity = yield* publishingIdentity;
           const host = yield* Effect.flatten(AppManagementHost);

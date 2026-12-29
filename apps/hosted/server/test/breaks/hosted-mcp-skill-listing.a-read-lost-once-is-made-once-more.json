@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the request's first read of the caller's access is only ever asked for its kept answer, one failure makes the list read every app alone."
+}

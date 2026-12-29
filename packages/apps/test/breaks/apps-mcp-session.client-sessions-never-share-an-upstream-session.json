@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The key of a kept session must name the client session."
+}

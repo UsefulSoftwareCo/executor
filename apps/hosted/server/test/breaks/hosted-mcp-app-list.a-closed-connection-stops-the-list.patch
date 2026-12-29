@@ -1,0 +1,21 @@
+diff --git a/packages/mcp/src/implementation/server.ts b/packages/mcp/src/implementation/server.ts
+index abaa81b..68198d2 100644
+--- a/packages/mcp/src/implementation/server.ts
++++ b/packages/mcp/src/implementation/server.ts
+@@ -582,12 +582,10 @@ const serveMcp = (options: McpOptions) =>
+                     registersNative(body, parsed?.entries, nativeRegistration.known)
+                   )
+                     yield* toolMode !== "legacy" && single?.method === "tools/list"
+-                      ? Effect.interruptible(
+-                          Effect.all([nativeRegistration.current, Effect.exit(apps)], {
+-                            concurrency: 2,
+-                            discard: true,
+-                          }),
+-                        )
++                      ? Effect.all([nativeRegistration.current, Effect.exit(apps)], {
++                          concurrency: 2,
++                          discard: true,
++                        })
+                       : nativeRegistration.current;
+                   const listing =
+                     single === undefined

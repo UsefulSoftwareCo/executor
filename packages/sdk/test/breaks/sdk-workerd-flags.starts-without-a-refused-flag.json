@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the start is not tried again, a workerd release that drops one memory flag stops the whole server."
+}

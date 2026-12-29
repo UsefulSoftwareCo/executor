@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A server that does not check the link again after waiting hands the app the token another server renewed, though the account was unlinked meanwhile."
+}

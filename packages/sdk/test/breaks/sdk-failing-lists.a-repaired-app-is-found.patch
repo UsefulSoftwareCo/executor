@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/listings.ts
++++ b/packages/sdk/src/implementation/listings.ts
+@@ -446,7 +446,7 @@ export const makeListings = (options: {
+       if (kept?.value instanceof Failed && read.reportRunningAfterMillis !== undefined) {
+         const checkedAt = yield* Clock.currentTimeMillis;
+         const age = checkedAt - kept.value.at;
+-        if (age >= 0 && age < policy.freshMillis) {
++        if (age >= 0 && age < policy.maxStaleMillis) {
+           yield* authorize;
+           yield* Effect.annotateCurrentSpan("executor.declarations.cache", "failed");
+           if (checkedAt >= kept.value.retryAt) yield* refresh;

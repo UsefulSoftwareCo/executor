@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/workerd-flags.ts b/packages/sdk/src/implementation/workerd-flags.ts
+index 17a0e01316..15384d00f8 100644
+--- a/packages/sdk/src/implementation/workerd-flags.ts
++++ b/packages/sdk/src/implementation/workerd-flags.ts
+@@ -4,7 +4,6 @@ import { Effect, Schema } from "effect";
+ export const memoryFlags: ReadonlyArray<string> = [
+   "--expose-gc",
+   "--no-flush-liftoff-code",
+-  "--wasm-num-compilation-tasks=1",
+ ];
+ 
+ const FlagRefused = Schema.Struct({

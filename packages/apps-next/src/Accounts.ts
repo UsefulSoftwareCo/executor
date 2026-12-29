@@ -29,6 +29,7 @@ import {
   HttpServerRequest,
 } from "effect/http";
 import * as AccountIdentity from "./internal/account-identity.ts";
+import * as CatalogStore from "./internal/catalog-store.ts";
 import { CALL_HEADER } from "./contract.ts";
 import type {
   AccountCredential,
@@ -480,6 +481,23 @@ const makeAccount = (
             Effect.orElseSucceed(() => undefined),
           ),
       Effect.asVoid(credential),
+    );
+    AccountIdentity.signsWith(
+      http,
+      Effect.flatMap(credential, ({ method, token, fields }) =>
+        CatalogStore.revisionOf(
+          JSON.stringify([
+            ref.name,
+            ref.owner,
+            id ?? null,
+            method,
+            Redacted.value(token),
+            Object.entries(fields)
+              .map(([field, value]) => [field, Redacted.value(value)] as const)
+              .sort(([a], [b]) => (a < b ? -1 : 1)),
+          ]),
+        ),
+      ),
     );
     return {
       name: ref.name,

@@ -1,0 +1,21 @@
+diff --git a/packages/sdk/src/implementation/tool-search-store.ts b/packages/sdk/src/implementation/tool-search-store.ts
+--- a/packages/sdk/src/implementation/tool-search-store.ts
++++ b/packages/sdk/src/implementation/tool-search-store.ts
+@@ -389,7 +389,7 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
+         // external: Postgres must not search the word index, which holds every owner's tools. Behind offset 0 it
+         // guesses that few tools hold a word and may compare every tool with each; coalesce makes it guess half.
+         const held = sql`select s.id, string_to_array(s.terms, ' ') as words
+-          from executor_tool_search s where s.listing in ${sql.in(listings)} offset 0`;
++          from executor_tool_search s where s.listing in ${sql.in(listings)}`;
+         const scored =
+           input.terms.length === 0
+             ? sql`scored as (select app, name, signature, 0::float8 as score from scope)`
+@@ -400,7 +400,7 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
+               own as materialized (
+                 select held.id, held.words
+                 from (${held}) held
+-                where coalesce(held.words && string_to_array(${terms}::text, ' '), false)),
++                where held.words && string_to_array(${terms}::text, ' ')),
+               labelled as materialized (
+                 select t.ordinal from t
+                 where string_to_array(t.labels, ' ') && string_to_array(${terms}::text, ' ')),

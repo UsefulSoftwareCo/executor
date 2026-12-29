@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/control-plane.ts b/packages/apps-host/src/node/control-plane.ts
+--- a/packages/apps-host/src/node/control-plane.ts
++++ b/packages/apps-host/src/node/control-plane.ts
+@@ -956,7 +956,7 @@ export const makeControlPlane = (options: {
+           (client) => {
+             serverIcons = client.serverInfo?.icons ?? [];
+             const { prompts, resources } = client.capabilities;
+-            serves = { prompts: prompts !== undefined, resources: resources !== undefined };
++            serves = { prompts: prompts !== undefined, resources: prompts !== undefined };
+             return Effect.map(client.listTools(), (listed) => {
+               const tools = listed.filter((tool) => partMarker(tool) === undefined);
+               return {

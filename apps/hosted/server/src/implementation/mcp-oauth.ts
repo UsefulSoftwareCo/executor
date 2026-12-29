@@ -23,6 +23,7 @@ import {
   type OAuthResourceSeedContext,
 } from "@executor-js/mcp-auth/oauth";
 import { AuthenticationUnavailable } from "../contracts/auth.ts";
+import { requireSessionOrganization } from "./session-organization.ts";
 import {
   McpAccess,
   McpApprovalForbidden,
@@ -121,6 +122,7 @@ const hostedGrantOAuth = ({
             }),
           );
         yield* membership(ctx.context, userId, organization);
+        yield* requireSessionOrganization(ctx, organization);
         return organization;
       }),
     checkResource: (ctx, userId, resource) =>

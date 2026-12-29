@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the linked accounts are not compared, unlinking the first pinned account makes the answered call run with the next one."
+}

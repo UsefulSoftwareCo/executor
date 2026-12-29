@@ -12,7 +12,6 @@ import {
   ToolApprovalIssuer,
   ToolApprovalNotFound,
   ToolNotFound,
-  type App,
   type AppAccounts,
   type AppId,
   type ApprovalRequestId,
@@ -40,6 +39,7 @@ import {
 import { HostedExecutor } from "../contracts/executor.ts";
 import { CurrentUserId, Forbidden } from "../contracts/auth.ts";
 import { CurrentPolicy } from "../contracts/authorization.ts";
+import type { SelectableApp } from "./app-accounts.ts";
 import {
   browserOnly,
   checkedToolCall,
@@ -71,7 +71,7 @@ export const listTools = (
 export const searchableTools = <E = never>(
   input: Parameters<Executor["tools"]["searchable"]>[0],
   options?: ToolListOptions,
-  selected?: Effect.Effect<{ readonly app: App; readonly accounts: AppAccounts }, E>,
+  selected?: Effect.Effect<{ readonly app: SelectableApp; readonly accounts: AppAccounts }, E>,
 ) =>
   Effect.gen(function* () {
     const policy = yield* authorizeApp(input.app);

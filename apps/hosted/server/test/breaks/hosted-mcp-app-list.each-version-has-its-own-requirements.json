@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If requirements were found by app instead of by version, a search whose access came from another request's later read would run a newly activated version with the accounts the previous one needed."
+}

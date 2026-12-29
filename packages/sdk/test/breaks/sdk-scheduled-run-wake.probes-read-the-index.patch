@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/schedules.ts b/packages/sdk/src/implementation/schedules.ts
+index ab9af4185f..5fb920e158 100644
+--- a/packages/sdk/src/implementation/schedules.ts
++++ b/packages/sdk/src/implementation/schedules.ts
+@@ -1138,7 +1138,6 @@ export const makeSchedules = (
+       const ready = yield* query(() =>
+         db.findFirst("scheduledRuns", {
+           where: (b) => b("status", "=", "ready"),
+-          orderBy: ["expiresAt", "asc"],
+         }),
+       );
+       if (ready !== null) return yield* now;

@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+index 2731a95db9..0b5ba7880d 100644
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -2602,7 +2602,6 @@ export const makeOAuth = (
+           (heldClaims.has(row.status) || now - row.updatedAt.getTime() <= renewalLease)
+         ) {
+           awaited = true;
+-          resolution.contested = true;
+           readAhead?.clear();
+           yield* Effect.sleep("100 millis");
+           continue;

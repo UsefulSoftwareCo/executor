@@ -85,6 +85,13 @@ export interface CallContext {
    * a tool call. A part whose tool now has another revision refuses the call.
    */
   readonly revision?: string | undefined;
+  /**
+   * The client session a tool call or forwarded MCP method (`kind` `tool` or `mcp`) comes from, as
+   * an opaque name the gateway derives from the caller and its MCP session. A part keeps a remote
+   * server's session between requests only under it, so two client sessions, or two members, never
+   * share one. Absent on requests without one.
+   */
+  readonly callerSession?: string | undefined;
 }
 
 /**

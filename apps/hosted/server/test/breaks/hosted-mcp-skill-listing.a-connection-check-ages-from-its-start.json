@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a check of the connection counts as fresh from when it was answered, a slow one lets a list add kept skills for almost two seconds after the connection was revoked."
+}

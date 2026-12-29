@@ -48,6 +48,7 @@ tests(declarations, {
         expect(mcpForbiddenMessage("MCP_ORGANIZATION_ACCESS_DENIED")).toContain(
           "this organization",
         );
+        expect(mcpForbiddenMessage("SESSION_ORGANIZATION_ONLY")).toContain("your browser");
         expect(mcpForbiddenMessage("VIEWER_CHANGED")).toContain("Reload");
         expect(mcpForbiddenMessage(undefined)).not.toContain("organization");
       }),

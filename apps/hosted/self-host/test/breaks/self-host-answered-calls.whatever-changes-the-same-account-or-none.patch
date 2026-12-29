@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/node/gateway.ts
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -594,7 +594,7 @@ export const appsHostBackend = <E extend
+       const linked: LinkedPins = {
+         by: pins.by,
+         accounts: pins.accounts,
+-        links: links.map(({ name, account }) => `${name}=${account}`),
++        links: links.map(({ name }) => name),
+       };
+       return linked;
+     });

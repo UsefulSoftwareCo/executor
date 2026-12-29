@@ -43,18 +43,20 @@ import {
 import { HttpApiSchema } from "effect/http-api";
 export * from "./framework.ts";
 
+const accessDenials = {
+  authentication: "This request is not authenticated for app management.",
+  forbidden: "This caller may not perform this app operation, or cannot access this app.",
+  "admin-required":
+    "Only organization owners and admins can publish a package version. Ask one of them to publish this app.",
+} as const;
 export const AppAccessDenied = ApiError.define({
   tag: "AppAccessDenied",
   status: 403,
-  fields: { reason: Schema.Literals(["authentication", "forbidden"]) },
-  message: ({ reason }) =>
-    reason === "authentication"
-      ? "This request is not authenticated for app management."
-      : "This caller may not perform this app operation, or cannot access this app.",
-  recorded: ({ reason }) =>
-    reason === "authentication"
-      ? "This request is not authenticated for app management."
-      : "This caller may not perform this app operation, or cannot access this app.",
+  fields: {
+    reason: Schema.Literals(Object.keys(accessDenials) as Array<keyof typeof accessDenials>),
+  },
+  message: ({ reason }) => accessDenials[reason],
+  recorded: ({ reason }) => accessDenials[reason],
 });
 export type AppAccessDenied = typeof AppAccessDenied.Type;
 export const appOperationErrors = [
@@ -131,6 +133,7 @@ export class AppIdentity extends Context.Service<
     readonly scope: string;
     readonly namespace: string | null;
     readonly canWrite: boolean;
+    readonly canPublishVersions: boolean;
     readonly appIds?: ReadonlyArray<AppId> | undefined;
     readonly protectedApps: ReadonlyArray<AppId>;
     readonly actor?: string | undefined;
@@ -270,7 +273,7 @@ export const appManagementApi = <I extends HttpApiMiddleware.AnyId, S>(
           error: packageOperationErrors,
         }).annotate(
           OpenApi.Description,
-          "Publish this Git commit as an immutable, signed package version. package.json supplies the name under one of the organization's handles, such as @acme.executor.community/notes or, after claiming a custom domain, @rhys.dev/notes, and a semantic version. The source is packed into a content-addressed bundle and signed with the organization's DID key; publishing the same version with different contents is refused. Private packages are only visible to this organization.",
+          "Publish this Git commit as an immutable, signed package version. package.json supplies the name under one of the organization's handles, such as @acme.executor.community/notes or, after claiming a custom domain, @rhys.dev/notes, and a semantic version. The source is packed into a content-addressed bundle and signed with the organization's DID key; publishing the same version with different contents is refused. Private packages are only visible to this organization. Organization admins only.",
         ),
         HttpApiEndpoint.post("labelPackageVersion", "/app-packages/labels", {
           params: tenant,

@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/contracts/api.ts b/apps/hosted/server/src/contracts/api.ts
+index 9556327a33..c5ee2e5497 100644
+--- a/apps/hosted/server/src/contracts/api.ts
++++ b/apps/hosted/server/src/contracts/api.ts
+@@ -76,7 +76,7 @@ export const hostedApiDocument = <Id extends string, Groups extends HttpApiGroup
+                 (service) =>
+                   service.key === RequireOrganization.key || service.key === HostedAppAccess.key,
+               )
+-            ? [{ oauth: ["executor"] }, { browserSession: [] }]
++            ? [{ oauth: ["executor"] }, { browserSession: [] }, { mcp: ["mcp"] }]
+             : [],
+       );
+     },

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the host remembers across requests that an organization has no new-format app, the first one it deploys never shows until the host restarts."
+}

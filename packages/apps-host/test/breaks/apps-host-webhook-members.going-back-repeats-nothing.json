@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without a mark at the address earlier builds use, an app that goes back to one claims the same events again and runs their handlers a second time."
+}

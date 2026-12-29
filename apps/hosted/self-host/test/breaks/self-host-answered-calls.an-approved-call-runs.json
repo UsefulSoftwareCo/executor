@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the approval is first checked as one of an app with a stored version, that check sees no account and refuses it on every pinned connection."
+}

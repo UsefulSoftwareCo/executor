@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/schedules.ts b/packages/sdk/src/implementation/schedules.ts
+index ab9af4185f..3827c443a7 100644
+--- a/packages/sdk/src/implementation/schedules.ts
++++ b/packages/sdk/src/implementation/schedules.ts
+@@ -1137,7 +1137,7 @@ export const makeSchedules = (
+       // external: unordered, a plan Postgres reuses guesses a quarter of all runs match and scans them all.
+       const ready = yield* query(() =>
+         db.findFirst("scheduledRuns", {
+-          where: (b) => b("status", "=", "ready"),
++          where: (b) => b.and(b("status", "=", "ready"), b("expiresAt", "is not", null)),
+           orderBy: ["expiresAt", "asc"],
+         }),
+       );

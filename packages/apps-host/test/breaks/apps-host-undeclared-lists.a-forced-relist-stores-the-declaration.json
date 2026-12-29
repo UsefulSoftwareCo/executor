@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the listing that a call to a new tool starts stored a fixed answer, prompts the app added with that tool would stay hidden until the next listing, minutes later."
+}

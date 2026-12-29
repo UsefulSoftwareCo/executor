@@ -1,0 +1,12 @@
+--- a/apps/hosted/server/src/implementation/skill-listings.ts
++++ b/apps/hosted/server/src/implementation/skill-listings.ts
+@@ -75,7 +75,8 @@
+         [within(read, sharedReadTriesMillis), connection.unchangedLately],
+         { concurrency: "unbounded" },
+       );
+-      return prefetched && { targets, prefetched };
++      const nothing = { owner: "" as never, refused: new Set<AppId>(), value: undefined };
++      return { targets, prefetched: prefetched ?? nothing };
+     });
+   let together: ReturnType<typeof readTogether> | undefined;
+   return {

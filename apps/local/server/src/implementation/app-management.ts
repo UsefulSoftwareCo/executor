@@ -58,6 +58,7 @@ export const localAppManagement = (
                 scope: "local",
                 namespace: null,
                 canWrite: true,
+                canPublishVersions: true,
                 protectedApps: [managedApp],
               }),
             ),
@@ -90,6 +91,7 @@ export const localAppManagement = (
               scope: "local",
               namespace: null,
               canWrite: true,
+              canPublishVersions: true,
               protectedApps: [managedApp],
             };
           }).pipe(Effect.mapError(() => new AppAccessDenied({ reason: "forbidden" }))),

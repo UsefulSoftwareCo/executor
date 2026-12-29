@@ -59,6 +59,7 @@ const presentation = (error: Error): Option.Option<McpErrorResponse> => {
 export interface FailureSite {
   readonly operation: "discover" | "call";
   readonly reference: string | undefined;
+  readonly othersMayHaveRun?: boolean;
 }
 export const failureReference: Effect.Effect<string | undefined> = Effect.option(
   Effect.currentSpan,
@@ -80,10 +81,14 @@ const phaseOf = (error: Error, operation: FailureSite["operation"]): McpFailureP
     return "discover";
   return operation;
 };
+const withoutRetry = ({ recovery: _recovery, ...response }: McpErrorResponse) => ({
+  ...response,
+  retryable: false,
+});
 const located = (error: Error, site: FailureSite): Option.Option<McpErrorResponse> =>
   presentation(error).pipe(
     Option.map((response) => ({
-      ...response,
+      ...(site.othersMayHaveRun === true ? withoutRetry(response) : response),
       phase: phaseOf(error, site.operation),
       ...(site.reference === undefined ? {} : { reference: site.reference }),
     })),

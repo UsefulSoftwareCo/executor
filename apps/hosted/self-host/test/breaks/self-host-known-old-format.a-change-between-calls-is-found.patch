@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/node/gateway.ts
+index ab77466efe..5869796735 100644
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -2218,7 +2218,7 @@ export const appsHostBackend = <E extends Error>(
+         const pins = yield* options.pins(input.app);
+         return (
+           pins !== undefined &&
+-          (yield* hostedUnlessVersioned(input.app).pipe(Effect.orElseSucceed(() => false)))
++          (yield* hostedOrToday(input.app).pipe(Effect.orElseSucceed(() => false)))
+         );
+       });
+       return markedApprovalWhenHosted(input.app)(

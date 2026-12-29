@@ -3,7 +3,7 @@ import { Effect, Option } from "effect";
 import { InvocationTelemetry } from "./infrastructure/invocation-telemetry.ts";
 import {
   cloudTelemetry,
-  platformObservability,
+  tailObservability,
   telemetryBindings,
 } from "./infrastructure/telemetry.ts";
 import { cloudHosts } from "./infrastructure/stage.ts";
@@ -20,7 +20,7 @@ export default InvocationTelemetry.make(
       env: {
         ...(yield* telemetryBindings("InvocationTelemetry")),
       },
-      ...(yield* platformObservability),
+      ...(yield* tailObservability),
     };
   }),
   Effect.gen(function* () {

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A call without a client session must open and end a session of its own."
+}

@@ -1,12 +1,16 @@
 import { build, type BuildOptions } from "esbuild";
 import { spawn, type ChildProcess } from "node:child_process";
+import { once } from "node:events";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { createInterface } from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+
+const workerd = createRequire(import.meta.url)("workerd") as { readonly default: string };
 
 export const prepare = async (outDir: string, port: number) => {
   outDir = path.resolve(outDir);
@@ -52,20 +56,6 @@ const harness :Workerd.Worker = (
   return { config: path.join(outDir, "config.capnp") };
 };
 
-const freePort = () =>
-  new Promise<number>((resolve, reject) => {
-    const server = createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      server.close(() =>
-        typeof address === "object" && address !== null
-          ? resolve(address.port)
-          : reject(new Error("no port")),
-      );
-    });
-  });
-
 export interface RecordsWorkerd {
   readonly post: <A>(route: string, body: unknown, object?: string) => Promise<A>;
   readonly restart: () => Promise<void>;
@@ -74,30 +64,27 @@ export interface RecordsWorkerd {
 
 export const startRecords = async (): Promise<RecordsWorkerd> => {
   const outDir = mkdtempSync(path.join(tmpdir(), "apps-host-records-"));
-  const port = await freePort();
-  const { config } = await prepare(outDir, port);
-  const workerd = path.resolve(here, "../../../node_modules/.bin/workerd");
+  const { config } = await prepare(outDir, 0);
+  let port = 0;
   let child: ChildProcess | undefined;
   let output = "";
   const start = async () => {
     output = "";
-    const started = spawn(workerd, ["serve", config, "--experimental", "--verbose"], {
-      stdio: ["ignore", "pipe", "pipe"],
-    });
+    const started = spawn(
+      workerd.default,
+      ["serve", config, "--experimental", "--verbose", "--control-fd=1"],
+      { stdio: ["ignore", "pipe", "pipe"] },
+    );
     child = started;
-    started.stdout?.on("data", (chunk) => (output += String(chunk)));
-    started.stderr?.on("data", (chunk) => (output += String(chunk)));
-    const by = Date.now() + 30_000;
-    for (;;) {
-      if (started.exitCode !== null) throw new Error(`workerd exited:\n${output}`);
-      const answered = await fetch(`http://127.0.0.1:${port}/`).then(
-        () => true,
-        () => false,
-      );
-      if (answered) return;
-      if (Date.now() > by) throw new Error(`workerd did not answer within 30 s:\n${output}`);
-      await new Promise((done) => setTimeout(done, 100));
-    }
+    const control = createInterface({ input: started.stdout });
+    control.on("line", (line) => (output += `${line}\n`));
+    started.stderr.on("data", (chunk) => (output += String(chunk)));
+    port = await Promise.race([
+      once(control, "line").then(([line]) => (JSON.parse(line) as { readonly port: number }).port),
+      once(started, "close").then(() => {
+        throw new Error(`workerd exited before listening:\n${output}`);
+      }),
+    ]);
   };
   const stopped = async () => {
     const running = child;

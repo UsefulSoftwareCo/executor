@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If every search leaves output schemas out, the signatures a program finds no longer say what a tool returns."
+}

@@ -15,6 +15,9 @@ export const renderPlan = (plan: GatePlan) => {
     plan.hosted.planned
       ? `hosted tests: run, because ${plan.hosted.because.join("; ")}`
       : "hosted tests: not affected, so not run",
+    plan.appsNext?.planned === true
+      ? `apps 2 tests: run, because ${plan.appsNext.because.join("; ")}`
+      : "apps 2 tests: not affected, so not run",
   );
   const journeys = plan.journeys;
   if (journeys.planned.length === 0)

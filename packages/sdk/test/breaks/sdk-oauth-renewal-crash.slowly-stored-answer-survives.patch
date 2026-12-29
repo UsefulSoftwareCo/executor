@@ -1,0 +1,11 @@
+diff --git a/packages/sdk/src/implementation/oauth-renewal-relay.ts b/packages/sdk/src/implementation/oauth-renewal-relay.ts
+--- a/packages/sdk/src/implementation/oauth-renewal-relay.ts
++++ b/packages/sdk/src/implementation/oauth-renewal-relay.ts
+@@ -74,7 +74,6 @@
+     const kept = crypto.randomUUID();
+     if (response.ok) {
+       this.keeping = this.keep(key, answer, kept);
+-      this.ctx.waitUntil(this.keeping);
+     }
+     return { ...answer, replayed: false, kept };
+   }

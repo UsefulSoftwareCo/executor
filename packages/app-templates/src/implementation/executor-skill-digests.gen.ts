@@ -9,7 +9,7 @@ export const executorSkillDigests: Readonly<Record<string, string>> = {
   "app-authoring/integrations.md": "930f8f221d3731ee5b6e7c31493df34cb3a05981ec08f60ab4e57277875da8fa",
   "app-authoring/starter.md": "382bd769d7b10e9c09eaa2367755f23153a31a484aaca9c449ab4aac7d61e224",
   "app-authoring/storage.md": "d2c2288c8a6dafa0a88f09e7e91409d9afc08158205ea6d25064d0dee67a33df",
-  "app-authoring/tools.md": "9d7df110401253e10f3b88a1e1df1428e26da38bcb2fac0406d4f4998783f4dc",
+  "app-authoring/tools.md": "19c26bdeb8df114e1d0f81cf04757d9111087d04fed2f1755a0ec4368550f25f",
   "app-authoring/ui.md": "d8a8d207337a24844db7ea19df8e30168c403922651b2fcbf1c3961f81525a1c",
   "app-authoring/upgrades/0.0.1-beta.38.md": "0e0e38e0334fbece5bdb8264a32be4f36cef9c51705e8f6b749dc0d3b86dcdb5",
   "app-authoring/upgrades/0.0.1-beta.90.md": "38c727888b2773efa1d83795e8704f7c38ad9ec27c62fcdd89b5177ec5e338c3",

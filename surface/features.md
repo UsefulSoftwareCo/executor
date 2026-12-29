@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 422
+- behaviors: 424
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -469,10 +469,10 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `list` works: Activity lists tool calls with the tool, app, who called it, when it started, how long it took, and its status.
 - behavior `list` proof: A call made by an agent appears at the top with status Succeeded or Failed.
 - behavior `list` only on: `local-web`, `cloud-web`, `self-host-web`
-- behavior `filter` works: Filters by Member, App, Status, Agent, Connection and Time range narrow the list; Clear filters restores it.
+- behavior `filter` works: Filters by Member, App, Kind, Status, Agent, Connection and Time range narrow the list; Clear filters restores it.
 - behavior `filter` proof: Every listed call matches the chosen filters.
 - behavior `filter` only on: `cloud-web`, `self-host-web`
-- behavior `filter-local` works: On Local, filters by App, Status, Agent, Connection and Time range narrow the list; Clear filters restores it. Local has one person, so there is no Member filter.
+- behavior `filter-local` works: On Local, filters by App, Kind, Status, Agent, Connection and Time range narrow the list; Clear filters restores it. Local has one person, so there is no Member filter.
 - behavior `filter-local` proof: Every listed call matches the chosen filters.
 - behavior `filter-local` only on: `local-web`
 - behavior `statuses` works: Each call shows Succeeded, Failed, Needs approval, Denied or Expired.
@@ -484,8 +484,8 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `load-more` works: Load more tool calls adds older calls to the list.
 - behavior `load-more` proof: No call repeats after loading more.
 - behavior `load-more` only on: `local-web`, `cloud-web`, `self-host-web`
-- behavior `keep-looking` works: When a search or filter has too many calls to go through at once, the list shows what it found, says how far back it searched, and offers Keep looking, even when nothing has matched yet.
-- behavior `keep-looking` proof: Keep looking continues from that time until the page says no tool calls, or no older ones, match.
+- behavior `keep-looking` works: When a search or filter has too many calls to go through at once, the list shows what it found, says how far back it searched, and keeps looking further back by itself, even when nothing has matched yet. Stop ends that at once, and it rests by itself after 50 more matches or about two minutes, saying how far back it got.
+- behavior `keep-looking` proof: Keep looking continues from where it stopped, until the page says no tool calls, or no older ones, match.
 - behavior `keep-looking` only on: `cloud-web`, `self-host-web`
 - behavior `empty` works: With no calls yet, the page offers Connect an agent.
 - behavior `empty` proof: The first agent call replaces the empty state.
@@ -535,6 +535,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `client-confirms` works: With approvals in the client, the MCP client's own prompt confirms each call and no Executor approval is asked.
 - behavior `client-confirms` proof: The call completes after the client's confirmation without a resume.
 - behavior `client-confirms` only on: `mcp`
+- behavior `client-approvals-keep-events` works: With approvals in the client, the client can still list the events its apps emit, subscribe to them and unsubscribe.
+- behavior `client-approvals-keep-events` proof: Each request is answered instead of refusing the protocol version.
+- behavior `client-approvals-keep-events` only on: `mcp`
 - behavior `resume-unavailable` refuses: resume on a request that was answered, expired, ended or not found says why and lists the caller's open requests.
 - behavior `resume-unavailable` proof: No tool call is repeated.
 - behavior `resume-unavailable` only on: `mcp`, `cli`
@@ -2470,6 +2473,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `package-bound-to-app` refuses: Publishing a version of a package from an app other than the one it was first published from says the caller may not publish under this package name, and labeling it as someone who cannot edit that app says the caller cannot access the app.
 - behavior `package-bound-to-app` proof: No version or label is added; the package's latest version is unchanged.
 - behavior `package-bound-to-app` only on: `cloud-api`
+- behavior `only-admins-publish-versions` refuses: Members who are not owners or admins, including an app's creator, are told that only organization owners and admins can publish a package version, and to ask one of them.
+- behavior `only-admins-publish-versions` proof: No package version is created, publicly or privately, and an owner publishes the same commit.
+- behavior `only-admins-publish-versions` only on: `cloud-api`
 - behavior `removed-organization` refuses: After an organization is deleted, its packages are not found by name or by DID and integrity, and its publisher DID document, ATProto records, repository, bundles and handle are not found.
 - behavior `removed-organization` proof: Every public registry and ATProto read of the organization's packages answers not found.
 - behavior `removed-organization` only on: `cloud-api`

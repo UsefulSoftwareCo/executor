@@ -1,5 +1,5 @@
 import { expect } from "@effect/vitest";
-import { betterAuth } from "better-auth";
+import { betterAuth, type BetterAuthPlugin } from "better-auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { organization } from "better-auth/plugins/organization";
 import { Effect, Option } from "effect";
@@ -15,13 +15,20 @@ const hostedOrigins = {
 } as const;
 type Row = Record<string, unknown>;
 
-export const startAuthHost = (impersonation: ImpersonationPolicy) =>
+export const startAuthHost = (
+  impersonation: ImpersonationPolicy,
+  added: { readonly plugins: BetterAuthPlugin[]; readonly tables: ReadonlyArray<string> } = {
+    plugins: [],
+    tables: [],
+  },
+) =>
   Effect.promise(async () => {
     const tables: Record<string, Array<Row>> = {};
     for (const table of [
       "user session account verification rateLimit apikey organization member invitation",
       "mcpGrant mcpConnection oauthClient oauthResource oauthClientResource oauthConsent",
       "oauthAccessToken oauthRefreshToken deviceCode",
+      ...added.tables,
     ].flatMap((names) => names.split(" ")))
       tables[table] = [];
     let unreadable: string | undefined;
@@ -59,7 +66,7 @@ export const startAuthHost = (impersonation: ImpersonationPolicy) =>
       );
       return betterAuth({
         ...base,
-        plugins: [organization(), ...base.plugins],
+        plugins: [organization(), ...base.plugins, ...added.plugins],
         emailAndPassword: { enabled: true },
         rateLimit: { enabled: false },
         logger: { disabled: true },

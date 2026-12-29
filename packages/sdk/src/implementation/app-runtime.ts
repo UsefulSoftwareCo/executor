@@ -225,6 +225,7 @@ export const appRuntime = (host: AppRuntimeHost) =>
             ...(input.approval === undefined ? {} : { approval: input.approval }),
             ...(input.replay === undefined ? {} : { replay: input.replay }),
             ...(input.deadline === undefined ? {} : { deadline: input.deadline }),
+            ...(input.callerSession === undefined ? {} : { callerSession: input.callerSession }),
             ...(run === undefined ? {} : { run }),
           };
           const loader = yield* invocationBuildLoader(invocation, host.loadBuild(build));

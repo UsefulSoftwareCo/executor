@@ -22,7 +22,8 @@ does with the webhook's address. Do not count on running once per link.
 tokens, so it can call the provider to remove what the app registered there, when:
 
 - a person unlinks the account, or links another in its place (`cause: "unlink"`);
-- a member is removed from the organization (also `"unlink"`), for each account they linked;
+- a member is removed from the organization (also `"unlink"`), for each account they linked for
+  themselves;
 - the account is removed from Executor, or the app itself is removed (both `"removed"`).
 
 **When a member leaves the organization, only their unlink hook acts as them.** From the moment
@@ -38,6 +39,11 @@ provider with that account may still be there. Either way the hook receives:
 - `event.account.owner` and `event.account.userId`, the member who left;
 - `event.account.label`, the account's name in Executor, when known;
 - `event.account.externalId`, their id at the provider, when the provider's profile says.
+
+**An account a member linked for the whole app is used only while they belong to the
+organization.** While they do not, requests for it fail with `NotLinked` and lists leave it out,
+but it stays linked: it works again if they rejoin, and no unlink hook runs until someone unlinks
+or replaces it. That hook runs without the credential.
 
 So remove the app's own data by `userId` or `externalId` whatever happens, and catch `NotLinked`
 on the provider call.

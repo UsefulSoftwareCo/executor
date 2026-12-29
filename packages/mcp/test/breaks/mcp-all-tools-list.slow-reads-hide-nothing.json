@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a list takes a read made ahead that ran out of time as final, the tools it stood for go missing though the same read would have answered with no other beside it."
+}

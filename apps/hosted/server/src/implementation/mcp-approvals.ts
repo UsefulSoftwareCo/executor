@@ -3,15 +3,16 @@ import { CurrentPolicy } from "../contracts/authorization.ts";
 import { grantAuthorization } from "@executor-js/mcp-auth";
 import { checkInvocationAccounts } from "./access.ts";
 import { invocationAccounts } from "@executor-js/sdk/core";
-import { CurrentUserId } from "../contracts/auth.ts";
+import { CurrentUserId, CurrentUserProfile } from "../contracts/auth.ts";
 import {
   BrowserApprovalAddress,
   BrowserApprovalAnswer,
   type BrowserApprovals,
 } from "@executor-js/mcp/browser";
+import { AskedAccounts } from "@executor-js/mcp";
 import { Effect, Schema } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
-import { McpAuthentication } from "../contracts/mcp.ts";
+import { CurrentMcpGrant, McpAuthentication } from "../contracts/mcp.ts";
 import { restrictMcpBackend, permitsBrowserApproval } from "@executor-js/mcp-auth";
 import { CurrentOrganization } from "../contracts/organization.ts";
 import type { McpAccess } from "../contracts/mcp.ts";
@@ -91,17 +92,23 @@ export const hostedMcpApproval = (
         Effect.provideService(CurrentOrganization, access.access),
         Effect.provideService(CurrentPolicy, grantAuthorization(access.grant.policy)),
         Effect.provideService(CurrentUserId, access.userId),
+        Effect.provideService(CurrentUserProfile, access.user),
+        Effect.provideService(CurrentMcpGrant, access.grant.id),
       );
+      const asked =
+        request.method === "POST" ? undefined : yield* approvals.askedAccounts(caller, address);
       const restricted = restrictMcpBackend<Error, never>(backend, Effect.succeed(access.grant));
-      yield* restricted.authorizeElicitation(
-        view.request.status === "approval-required"
-          ? {
-              app: view.request.invocation.app,
-              tool: view.request.invocation.tool,
-              accounts: invocationAccounts(view.request.invocation),
-            }
-          : view.request.tool,
-      );
+      yield* restricted
+        .authorizeElicitation(
+          view.request.status === "approval-required"
+            ? {
+                app: view.request.invocation.app,
+                tool: view.request.invocation.tool,
+                accounts: invocationAccounts(view.request.invocation),
+              }
+            : view.request.tool,
+        )
+        .pipe(Effect.provideService(AskedAccounts, asked));
       if (view.request.status === "approval-required")
         yield* checkInvocationAccounts(
           yield* Effect.flatten(HostedExecutor),
@@ -136,7 +143,9 @@ export const hostedMcpApproval = (
       AccountNotFound: () => Effect.succeed(HttpServerResponse.empty({ status: 403 })),
       ElicitationFailed: (error) =>
         Effect.succeed(
-          HttpServerResponse.empty({ status: error.reason === "forbidden" ? 403 : 503 }),
+          error.reason === "unavailable"
+            ? HttpServerResponse.jsonUnsafe({ status: "unavailable" })
+            : HttpServerResponse.empty({ status: error.reason === "forbidden" ? 403 : 503 }),
         ),
       ElicitationResponseInvalid: () =>
         Effect.succeed(

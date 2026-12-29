@@ -373,7 +373,7 @@ index 6412d24e8e2d99742e1fb577bf1ec80e21eabff9..1c5ce7c80b0d3fc907f7e44e290afef8
  //# sourceMappingURL=McpSchema.js.map
 \ No newline at end of file
 diff --git a/dist/ai/McpServer.d.ts b/dist/ai/McpServer.d.ts
-index 9c393a28c077cb189a554c9217f53164c285a239..842281bbed32e392bf216820bc98223028fcc619 100644
+index 9c393a28c077cb189a554c9217f53164c285a239..81cc6f39ee0ce3be67e5557efc068f09a33f968f 100644
 --- a/dist/ai/McpServer.d.ts
 +++ b/dist/ai/McpServer.d.ts
 @@ -130,7 +130,9 @@ export type MiddlewareMethod = "tools/call" | "resources/read" | "prompts/get" |
@@ -885,10 +885,35 @@ index 9c393a28c077cb189a554c9217f53164c285a239..842281bbed32e392bf216820bc982230
  /**
   * Utility type that validates a completion-handler record against the allowed
   * parameter keys.
-@@ -1557,6 +1803,56 @@ export declare const skill: {
+@@ -1557,6 +1803,82 @@ export declare const skill: {
       */
      (options: SkillOptions): Layer.Layer<never, Cause.IllegalArgumentError, McpServer>;
  };
++/**
++ * A skill {@link checkSkill} checked, with its manifest and without its files.
++ *
++ * @stability unstable
++ * @category models
++ * @since 4.1.4
++ */
++export interface CheckedSkill {
++    readonly "~effect/ai/McpServer/CheckedSkill": unknown;
++}
++/**
++ * Checks a skill for {@link skillCatalog} as {@link skill} checks it and
++ * computes its manifest, or gives `undefined` with a warning when the skill
++ * breaks the extension's rules.
++ *
++ * **When to use**
++ *
++ * Use in a catalog's `list` as each group of skills is read. The result holds
++ * no file contents, so a listing need not hold every skill's files at once.
++ *
++ * @stability unstable
++ * @category constructors
++ * @since 4.1.4
++ */
++export declare const checkSkill: (options: SkillOptions) => Effect.Effect<CheckedSkill | undefined>;
 +/**
 + * Skills a server reads on each request, as the caller, for
 + * {@link skillCatalog}.
@@ -900,14 +925,15 @@ index 9c393a28c077cb189a554c9217f53164c285a239..842281bbed32e392bf216820bc982230
 + * the caller is served none there, without listing the others. `read` returns
 + * the file at `uri` of a skill the caller is served, or `undefined` when there
 + * is none; it should be the bytes `list` and `get` describe. A skill's
-+ * `annotations` are not used.
++ * `annotations` are not used. `list` may return skills {@link checkSkill} has
++ * already checked.
 + *
 + * @stability unstable
 + * @category models
 + * @since 4.1.4
 + */
 +export interface SkillCatalog<R = never> {
-+    readonly list: Effect.Effect<ReadonlyArray<SkillOptions>, never, R>;
++    readonly list: Effect.Effect<ReadonlyArray<SkillOptions | CheckedSkill>, never, R>;
 +    readonly get: (uri: string) => Effect.Effect<SkillOptions | undefined, never, R>;
 +    readonly read: (uri: string) => Effect.Effect<SkillFile | undefined, McpSchema.InternalError, R>;
 +}
@@ -943,7 +969,7 @@ index 9c393a28c077cb189a554c9217f53164c285a239..842281bbed32e392bf216820bc982230
   * Registers an MCP prompt from an Effect program.
   *
 diff --git a/dist/ai/McpServer.js b/dist/ai/McpServer.js
-index 01c89b8755c133fc8b14bd8ef15f387171511391..7ac7187af2877310d2f830d43e90696d872f2d7e 100644
+index 01c89b8755c133fc8b14bd8ef15f387171511391..ca9ef23e2dc199716703db9f5fe2f42d46a1a42e 100644
 --- a/dist/ai/McpServer.js
 +++ b/dist/ai/McpServer.js
 @@ -181,8 +181,9 @@ const MiddlewareTypeId = "~effect/ai/McpServer/Middleware";
@@ -1455,10 +1481,40 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..7ac7187af2877310d2f830d43e90696d
  // Leave defects and interruption to makeInvoke; convert only expected failures.
  const handlerFailureToInternalError = cause => Cause.hasDies(cause) || Cause.hasInterrupts(cause) ? Effect.failCause(cause) : Effect.fail(new InternalError({
    message: Cause.prettyErrors(cause)[0].message
-@@ -2832,6 +2938,50 @@ const registerSkillFiles = /*#__PURE__*/Effect.fnUntraced(function* (options) {
+@@ -2832,6 +2938,73 @@ const registerSkillFiles = /*#__PURE__*/Effect.fnUntraced(function* (options) {
   * @since 4.1.1
   */
  export const skill = (skillOrOptions, registration) => Layer.effectDiscard(registerSkillFiles(toSkillOptions(skillOrOptions, registration)));
++/**
++ * Checks a skill for {@link skillCatalog} as {@link skill} checks it and
++ * computes its manifest, or gives `undefined` with a warning when the skill
++ * breaks the extension's rules.
++ *
++ * **When to use**
++ *
++ * Use in a catalog's `list` as each group of skills is read. The result holds
++ * no file contents, so a listing need not hold every skill's files at once.
++ *
++ * @stability unstable
++ * @category constructors
++ * @since 4.1.4
++ */
++export const checkSkill = options => McpSkills.makeStaticSkill({
++  uri: options.uri,
++  files: Object.entries(options.files).map(([path, file]) => toSkillSourceFile(path, file))
++}).pipe(Effect.provide(Digest.layerWebCrypto), Effect.map(({
++  directories,
++  entry
++}) => {
++  const checked = {
++    entry,
++    directory: uri => directories.get(uri)
++  };
++  return {
++    "~effect/ai/McpServer/CheckedSkill": checked
++  };
++}), Effect.catch(error => Effect.as(Effect.logWarning(`Left out an MCP skill: ${error.message}`), undefined)));
++const catalogSkillOf = skill => skill["~effect/ai/McpServer/CheckedSkill"];
 +/**
 + * Creates a layer that serves skills the server reads on each request, as the
 + * caller, under the MCP Skills extension (SEP-2640), beside the skills
@@ -1490,16 +1546,9 @@ index 01c89b8755c133fc8b14bd8ef15f387171511391..7ac7187af2877310d2f830d43e90696d
 +  const server = yield* McpServer;
 +  const services = prepareContext(yield* Effect.context()).services;
 +  const run = (effect, invocation) => provideInvocationContext(effect, invocation).pipe(Effect.provideContext(services));
-+  const check = options => McpSkills.makeStaticSkill({
-+    uri: options.uri,
-+    files: Object.entries(options.files).map(([path, file]) => toSkillSourceFile(path, file))
-+  }).pipe(Effect.provide(Digest.layerWebCrypto), Effect.map(skill => ({
-+    entry: skill.entry,
-+    directory: uri => skill.directories.get(uri)
-+  })), Effect.catch(error => Effect.as(Effect.logWarning(`Left out an MCP skill: ${error.message}`), undefined)));
 +  yield* serverState(server).core.skills.registerCatalog({
-+    list: invocation => run(catalog.list, invocation).pipe(Effect.flatMap(skills => Effect.forEach(skills, check)), Effect.map(Arr.filter(Predicate.isNotUndefined))),
-+    get: (uri, invocation) => run(catalog.get(uri), invocation).pipe(Effect.flatMap(skill => skill === undefined ? Effect.undefined : check(skill))),
++    list: invocation => run(catalog.list, invocation).pipe(Effect.flatMap(skills => Effect.forEach(skills, skill => "uri" in skill ? checkSkill(skill) : Effect.succeed(skill))), Effect.map(skills => skills.filter(Predicate.isNotUndefined).map(catalogSkillOf))),
++    get: (uri, invocation) => run(catalog.get(uri), invocation).pipe(Effect.flatMap(skill => skill === undefined ? Effect.undefined : checkSkill(skill)), Effect.map(checked => checked === undefined ? undefined : catalogSkillOf(checked))),
 +    read: (uri, invocation) => run(catalog.read(uri), invocation).pipe(Effect.map(file => file === undefined ? undefined : McpSkills.readResult(uri, toSkillSourceFile(uri, file))))
 +  });
 +}));
@@ -2810,7 +2859,7 @@ index 9db81ab9c1117cc4a0a3ef838b4c302c152bcce0..e461c82d18be616c3abff977deeadedc
 + */
 +export type UnsubscribeEventParams = typeof UnsubscribeEventParams.Type
 diff --git a/src/ai/McpServer.ts b/src/ai/McpServer.ts
-index 288428f15c6c76beecf52ea561d1bd366a4f87a6..6da4cd9f97f51ab04705c0c16bd08a1caf30914f 100644
+index 288428f15c6c76beecf52ea561d1bd366a4f87a6..eb1a00c7fb468b731fb8698905cb09f4f63f937e 100644
 --- a/src/ai/McpServer.ts
 +++ b/src/ai/McpServer.ts
 @@ -365,7 +365,9 @@ export type MiddlewareMethod =
@@ -3837,10 +3886,50 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..6da4cd9f97f51ab04705c0c16bd08a1c
  /**
   * Utility type that validates a completion-handler record against the allowed
   * parameter keys.
-@@ -4590,6 +4984,92 @@ export const skill: {
+@@ -4590,6 +4984,127 @@ export const skill: {
  } = (skillOrOptions: Skill.Skill | SkillOptions, registration?: SkillRegistration) =>
    Layer.effectDiscard(registerSkillFiles(toSkillOptions(skillOrOptions, registration)))
  
++/**
++ * A skill {@link checkSkill} checked, with its manifest and without its files.
++ *
++ * @stability unstable
++ * @category models
++ * @since 4.1.4
++ */
++export interface CheckedSkill {
++  readonly "~effect/ai/McpServer/CheckedSkill": unknown
++}
++
++/**
++ * Checks a skill for {@link skillCatalog} as {@link skill} checks it and
++ * computes its manifest, or gives `undefined` with a warning when the skill
++ * breaks the extension's rules.
++ *
++ * **When to use**
++ *
++ * Use in a catalog's `list` as each group of skills is read. The result holds
++ * no file contents, so a listing need not hold every skill's files at once.
++ *
++ * @stability unstable
++ * @category constructors
++ * @since 4.1.4
++ */
++export const checkSkill = (options: SkillOptions): Effect.Effect<CheckedSkill | undefined> =>
++  McpSkills.makeStaticSkill({
++    uri: options.uri,
++    files: Object.entries(options.files).map(([path, file]) => toSkillSourceFile(path, file))
++  }).pipe(
++    Effect.provide(Digest.layerWebCrypto),
++    Effect.map(({ directories, entry }): CheckedSkill => {
++      const checked: McpCore.CatalogSkill = { entry, directory: (uri) => directories.get(uri) }
++      return { "~effect/ai/McpServer/CheckedSkill": checked }
++    }),
++    Effect.catch((error) => Effect.as(Effect.logWarning(`Left out an MCP skill: ${error.message}`), undefined))
++  )
++
++const catalogSkillOf = (skill: CheckedSkill) => skill["~effect/ai/McpServer/CheckedSkill"] as McpCore.CatalogSkill
++
 +/**
 + * Skills a server reads on each request, as the caller, for
 + * {@link skillCatalog}.
@@ -3852,14 +3941,15 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..6da4cd9f97f51ab04705c0c16bd08a1c
 + * the caller is served none there, without listing the others. `read` returns
 + * the file at `uri` of a skill the caller is served, or `undefined` when there
 + * is none; it should be the bytes `list` and `get` describe. A skill's
-+ * `annotations` are not used.
++ * `annotations` are not used. `list` may return skills {@link checkSkill} has
++ * already checked.
 + *
 + * @stability unstable
 + * @category models
 + * @since 4.1.4
 + */
 +export interface SkillCatalog<R = never> {
-+  readonly list: Effect.Effect<ReadonlyArray<SkillOptions>, never, R>
++  readonly list: Effect.Effect<ReadonlyArray<SkillOptions | CheckedSkill>, never, R>
 +  readonly get: (uri: string) => Effect.Effect<SkillOptions | undefined, never, R>
 +  readonly read: (uri: string) => Effect.Effect<SkillFile | undefined, McpSchema.InternalError, R>
 +}
@@ -3901,24 +3991,18 @@ index 288428f15c6c76beecf52ea561d1bd366a4f87a6..6da4cd9f97f51ab04705c0c16bd08a1c
 +      provideInvocationContext(effect, invocation).pipe(
 +        Effect.provideContext(services as Context.Context<Exclude<R, McpRequestContext>>)
 +      )
-+    const check = (options: SkillOptions): Effect.Effect<McpCore.CatalogSkill | undefined> =>
-+      McpSkills.makeStaticSkill({
-+        uri: options.uri,
-+        files: Object.entries(options.files).map(([path, file]) => toSkillSourceFile(path, file))
-+      }).pipe(
-+        Effect.provide(Digest.layerWebCrypto),
-+        Effect.map((skill) => ({ entry: skill.entry, directory: (uri: string) => skill.directories.get(uri) })),
-+        Effect.catch((error) => Effect.as(Effect.logWarning(`Left out an MCP skill: ${error.message}`), undefined))
-+      )
 +    yield* serverState(server).core.skills.registerCatalog({
 +      list: (invocation) =>
 +        run(catalog.list, invocation).pipe(
-+          Effect.flatMap((skills) => Effect.forEach(skills, check)),
-+          Effect.map(Arr.filter(Predicate.isNotUndefined))
++          Effect.flatMap((skills) =>
++            Effect.forEach(skills, (skill) => "uri" in skill ? checkSkill(skill) : Effect.succeed(skill))
++          ),
++          Effect.map((skills) => skills.filter(Predicate.isNotUndefined).map(catalogSkillOf))
 +        ),
 +      get: (uri, invocation) =>
 +        run(catalog.get(uri), invocation).pipe(
-+          Effect.flatMap((skill) => skill === undefined ? Effect.undefined : check(skill))
++          Effect.flatMap((skill) => skill === undefined ? Effect.undefined : checkSkill(skill)),
++          Effect.map((checked) => checked === undefined ? undefined : catalogSkillOf(checked))
 +        ),
 +      read: (uri, invocation) =>
 +        run(catalog.read(uri), invocation).pipe(

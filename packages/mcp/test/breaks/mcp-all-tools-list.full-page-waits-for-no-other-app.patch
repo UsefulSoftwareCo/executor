@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/tool-surface.ts b/packages/mcp/src/implementation/tool-surface.ts
+index 2ebdcff9a6..42bf29008a 100644
+--- a/packages/mcp/src/implementation/tool-surface.ts
++++ b/packages/mcp/src/implementation/tool-surface.ts
+@@ -549,6 +549,7 @@ const makeReadAhead = <E extends Error>(
+             readSized(backend, target, at.offset, Math.min(surfaceLimits.directChunk, room)),
+           );
+           if (chunk === undefined) return undefined;
++          yield* FiberSet.awaitEmpty(fibers);
+           chunks.delete(key);
+           place = {
+             app: at.app,

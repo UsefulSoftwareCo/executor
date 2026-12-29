@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If only programs keep their accounts, one `call` request can return rows of two accounts as if they were one."
+}

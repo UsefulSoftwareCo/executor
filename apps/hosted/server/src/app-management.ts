@@ -89,6 +89,7 @@ export const hostedAppAccess = Layer.effect(
                 scope: access.organization,
                 namespace: yield* namespace,
                 canWrite: permitsAction(policy, "manage"),
+                canPublishVersions: access.role !== "member",
                 actor: yield* CurrentUserId,
                 protectedApps: [],
                 appIds: permittedAppIds(policy),
@@ -152,6 +153,7 @@ export const hostedAppGitAccess = Layer.effect(
             scope: grant.access.organization,
             namespace: publishingScope(grant.organizationSlug),
             canWrite: permitsAction(grant.policy, "manage"),
+            canPublishVersions: grant.access.role !== "member",
             appIds: permittedAppIds(grant.policy),
             protectedApps: [],
           };

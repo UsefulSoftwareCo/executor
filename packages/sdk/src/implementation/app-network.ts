@@ -45,6 +45,14 @@ export const outboundGroupHeader = "x-executor-outbound-group";
 
 export const plainCredentialsHeader = "x-executor-plain-credentials";
 
+export const remoteSessionsHeader = "x-executor-remote-sessions";
+
+export interface RemoteSessionScope {
+  readonly call: string;
+  readonly caller: string;
+  readonly accounts: ReadonlyArray<{ readonly id: string; readonly marks: ReadonlyArray<string> }>;
+}
+
 export const appNetworkModule = `
 import { AsyncLocalStorage } from "node:async_hooks";
 const { apply, defineProperty, getOwnPropertyDescriptor, getPrototypeOf } = Reflect;
@@ -64,6 +72,9 @@ const setHeader = Headers.prototype.set;
 const Outgoing = Request;
 const outgoingHeaders = accessor(Request, "headers");
 const groupStore = outboundGroup.getStore;
+/** Whose remote MCP sessions the call running may use; see \`remoteSessionsHeader\`. */
+const remoteSessions = new AsyncLocalStorage();
+const scopeStore = remoteSessions.getStore;
 /** The arguments \`fetch(input, init)\` sends with, its request named for the call's group. */
 const grouped = (input, init) => {
   const group = apply(groupStore, outboundGroup, []);
@@ -183,7 +194,147 @@ class SubrequestLimitReached extends PlatformError {
   }
 }
 const platformFetch = globalThis.fetch;
+const sessionHeader = "mcp-session-id";
+const Answer = Response;
+const HeaderList = Headers;
+const Locator = URL;
+const locatorOrigin = accessor(URL, "origin");
+const { parse, stringify } = JSON;
+const { create } = Object;
+const { deleteProperty, ownKeys } = Reflect;
+const timeoutAfter = AbortSignal.timeout.bind(AbortSignal);
+const randomHandle = crypto.randomUUID.bind(crypto);
+const runIn = AsyncLocalStorage.prototype.run;
+const eachHeader = Headers.prototype.forEach;
+const includes = String.prototype.includes, replaced = String.prototype.replace;
+const sealed = /exsec2?_[0-9a-f]+_/g;
+const perRequest = /^(?:accept|b3|baggage|content-length|content-type|last-event-id|mcp-protocol-version|mcp-session-id|traceparent|tracestate|user-agent|x-b3-.*|x-executor-.*)$/;
+/**
+ * Runs a call with the remote sessions it may use, and notes in \`used\` those it sends a request on.
+ * When the app closed one of them meanwhile, the last call on it to end also ends it at the server,
+ * at the address and with the headers it last used there.
+ */
+export const withRemoteSessions = async (scope, send, waitUntil) => {
+  if (scope === undefined) return send();
+  const used = create(null);
+  const call = { ...parse(scope), used };
+  try {
+    return await apply(runIn, remoteSessions, [call, send]);
+  } finally {
+    call.used = undefined;
+    for (let at = 0, handles = ownKeys(used); at < handles.length; at++) {
+      const { session, url, sentHeaders } = used[handles[at]];
+      session.calls -= 1;
+      if (session.closed && session.calls === 0) {
+        forgotten(handles[at]);
+        try { waitUntil(ended(url, sentHeaders)); } catch {}
+      }
+    }
+  }
+};
+const ended = async (url, sentHeaders) => {
+  apply(deleteHeader, sentHeaders, ["content-type"]);
+  apply(deleteHeader, sentHeaders, ["content-length"]);
+  try {
+    const response = await sent(url, { __proto__: null, method: "DELETE", headers: sentHeaders, redirect: "manual", signal: timeoutAfter(5000) });
+    const unread = apply(body, response, []);
+    if (unread !== null) await apply(cancel, unread, []);
+  } catch {}
+};
+/**
+ * The remote sessions this isolate's calls opened, by the random handle the app knows each by, the
+ * most recent of at most \`keptSessions\`, and the handle last given at each \`place\`.
+ */
+const sessions = create(null), latest = create(null);
+const keptSessions = 256;
+const forgotten = (handle) => {
+  const session = sessions[handle];
+  deleteProperty(sessions, handle);
+  if (session !== undefined && latest[session.place] === handle) deleteProperty(latest, session.place);
+};
+/**
+ * Whose session a request may use: the caller's with the one account it sends, and the call's own
+ * when that is not certain. \`place\` adds the address and the headers that do not vary by request.
+ */
+const ownerOf = (scope, url, given) => {
+  let text = url, kept = "";
+  apply(eachHeader, given, [(value, name) => {
+    text += "\\n" + value;
+    if (!apply(test, perRequest, [name])) kept += "\\n" + name + ":" + apply(replaced, value, [sealed, "sealed_"]);
+  }]);
+  let account = scope.accounts.length === 0 ? "none" : scope.accounts.length === 1 ? scope.accounts[0].id : undefined;
+  for (let at = 0, seen = 0; scope.accounts.length > 1 && at < scope.accounts.length; at++) {
+    const held = scope.accounts[at];
+    let sends = false;
+    for (let mark = 0; mark < held.marks.length; mark++) sends ||= apply(includes, text, [held.marks[mark]]);
+    if (sends) account = ++seen === 1 ? held.id : undefined;
+  }
+  const owner = (account === undefined ? "call\\n" + scope.call : "caller\\n" + scope.caller + "\\n" + account) + "\\n" + apply(locatorOrigin, new Locator(url), []);
+  return { owner, place: owner + "\\n" + url + kept };
+};
+/**
+ * \`fetch\` for an app that speaks MCP to a remote server. The app knows a session the server opens
+ * by a random handle; its id stays here with whose it is. A request on a session of another owner
+ * goes on its own owner's at that place, or is answered as a server answers a session it no longer
+ * knows, so the app opens one. A server that ends a session cuts off the answers it still owes on
+ * it, so a session the app closes while another call is on it stays open until that call has ended.
+ */
 async function fetch(input, init) {
+  const scope = apply(scopeStore, remoteSessions, []);
+  if (scope === undefined) return sent(input, init);
+  const given = new HeaderList(init?.headers ?? (input instanceof Outgoing ? apply(outgoingHeaders, input, []) : undefined));
+  let handle = apply(header, given, [sessionHeader]);
+  let request, asked;
+  if (handle !== null) {
+    request = new Outgoing(input, init);
+    asked = ownerOf(scope, apply(outgoingUrl, request, []), given);
+    const closing = apply(outgoingMethod, request, []) === "DELETE";
+    if (sessions[handle]?.owner !== asked.owner) {
+      if (closing) return new Answer(null, { status: 204 });
+      handle = latest[asked.place];
+    }
+    const session = handle === undefined ? undefined : sessions[handle];
+    if (session === undefined) return new Answer(stringify({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "Session not found" } }), { status: 404, headers: { "content-type": "application/json" } });
+    const { used } = scope;
+    if (closing && session.calls > (used?.[handle] === undefined ? 0 : 1)) {
+      session.closed = true;
+      return new Answer(null, { status: 204 });
+    }
+    const sentHeaders = apply(outgoingHeaders, request, []);
+    apply(setHeader, sentHeaders, [sessionHeader, session.id]);
+    if (closing) {
+      session.closed = false;
+      forgotten(handle);
+    } else {
+      deleteProperty(sessions, handle);
+      sessions[handle] = session;
+      if (used !== undefined) {
+        if (used[handle] === undefined) session.calls += 1;
+        used[handle] = { session, url: apply(outgoingUrl, request, []), sentHeaders };
+      }
+    }
+  }
+  const response = await (request === undefined ? sent(input, init) : sent(request));
+  const code = apply(status, response, []);
+  if (code === 404 && handle !== null) forgotten(handle);
+  const id = apply(header, apply(headers, response, []), [sessionHeader]);
+  if (id === null) return response;
+  if (handle === null || sessions[handle]?.id !== id) {
+    asked ??= ownerOf(scope, apply(outgoingUrl, new Outgoing(input instanceof Outgoing ? apply(outgoingUrl, input, []) : input), []), given);
+    handle = randomHandle();
+    sessions[handle] = { id, owner: asked.owner, place: asked.place, calls: 0, closed: false };
+    latest[asked.place] = handle;
+    const all = ownKeys(sessions);
+    for (let at = 0; all.length > keptSessions && at < all.length; at++) if (sessions[all[at]].calls === 0) { forgotten(all[at]); break; }
+  }
+  const copied = new HeaderList(apply(headers, response, []));
+  apply(setHeader, copied, [sessionHeader, handle]);
+  const answer = new Answer(apply(body, response, []), { status: code, statusText: response.statusText, headers: copied });
+  defineProperty(answer, "url", { value: response.url, configurable: true });
+  defineProperty(answer, "redirected", { value: response.redirected, configurable: true });
+  return answer;
+}
+async function sent(input, init) {
   let response;
   try {
     response = plainCredentials.size > 0 ? await guarded(input, init) : await apply(platformFetch, globalThis, grouped(input, init));

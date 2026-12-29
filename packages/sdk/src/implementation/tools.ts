@@ -140,11 +140,11 @@ import type { Listings, SearchableAhead, ToolListing } from "./listings.ts";
 import { pageStart, pageTools } from "./tool-pages.ts";
 import { ownsDatabase } from "../contracts/apps.ts";
 
-const readApp = (db: Query, app: AppId) =>
+const readApp = (db: Query, app: AppId, owner?: OwnerId) =>
   query(() =>
     db.findFirst("apps", {
       join: (b) => b.deployment(),
-      where: (b) => b("id", "=", app),
+      where: (b) => b.and(b("id", "=", app), owner === undefined ? true : b("owner", "=", owner)),
     }),
   );
 
@@ -158,10 +158,19 @@ const readApps = (db: Query, apps: readonly AppId[]) =>
         }),
       );
 
-interface SnapshotReads {
+export interface SnapshotReads {
   readonly app: Result.Result<Effect.Success<ReturnType<typeof readApp>>, StorageError>;
   readonly accounts: SelectionAccountsRead;
 }
+
+const readBeside = (
+  db: Query,
+  app: ReturnType<typeof readApp>,
+  ids: readonly AccountId[],
+): Effect.Effect<SnapshotReads> =>
+  Effect.all([Effect.result(app), Effect.result(readSelectionAccounts(db, ids))], {
+    concurrency: "unbounded",
+  }).pipe(Effect.map(([app, rows]) => ({ app, accounts: { ids, rows } })));
 
 const snapshotReads = (
   db: Query,
@@ -177,15 +186,134 @@ const snapshotReads = (
       : input.accounts === undefined
         ? []
         : namedAccounts(input.accounts);
-  return ids.length === 0
-    ? Effect.succeed(undefined)
-    : Effect.all(
-        [Effect.result(readApp(db, input.app)), Effect.result(readSelectionAccounts(db, ids))],
-        {
-          concurrency: "unbounded",
-        },
-      ).pipe(Effect.map(([app, rows]): SnapshotReads => ({ app, accounts: { ids, rows } })));
+  return ids.length === 0 ? Effect.succeed(undefined) : readBeside(db, readApp(db, input.app), ids);
 };
+
+const versionOf = (
+  db: Query,
+  input: { readonly app: AppId; readonly version?: VersionId | undefined },
+  row: Effect.Success<ReturnType<typeof readApp>>,
+) =>
+  Effect.gen(function* () {
+    if (row === null) return yield* new AppNotFound({ app: input.app });
+    const app = yield* Schema.decodeUnknownEffect(StoredApp)(row).pipe(
+      Effect.mapError(() => new StorageError()),
+    );
+    const versionId = input.version ?? app.activeVersion;
+    if (versionId === null) return yield* new AppNotDeployed({ app: app.id });
+    const version =
+      versionId !== app.activeVersion
+        ? yield* storedVersion(db, app, versionId)
+        : row.deployment === null
+          ? yield* new VersionNotFound({ app: app.id, version: versionId })
+          : yield* Schema.decodeUnknownEffect(StoredVersion)(row.deployment).pipe(
+              Effect.mapError(() => new StorageError()),
+            );
+    return { app, version };
+  });
+
+export interface PrefetchTarget {
+  readonly app: AppId;
+  readonly version: VersionId;
+  readonly accounts: AppAccounts;
+}
+export const readTargets = (db: Query, owner: OwnerId, targets: ReadonlyArray<PrefetchTarget>) =>
+  Effect.map(
+    Effect.all(
+      [
+        readApps(db, [...new Set(targets.map((target) => target.app))]),
+        readSelectionAccounts(db, [
+          ...new Set(targets.flatMap((target) => namedAccounts(target.accounts))),
+        ]),
+      ],
+      { concurrency: "unbounded" },
+    ),
+    ([apps, accounts]) =>
+      (target: PrefetchTarget): SnapshotReads => {
+        const ids = new Set(namedAccounts(target.accounts));
+        return {
+          app: Result.succeed(
+            apps.find((row) => row.id === target.app && row.owner === owner) ?? null,
+          ),
+          accounts: {
+            ids: [...ids],
+            rows: Result.succeed(accounts.filter((row) => ids.has(row.id))),
+          },
+        };
+      },
+  );
+
+export const ownedVersion = (
+  db: Query,
+  input: {
+    readonly app: AppId;
+    readonly owner?: OwnerId | undefined;
+    readonly version?: VersionId | undefined;
+    readonly accounts?: AppAccounts | undefined;
+  },
+  ahead?: SnapshotReads,
+) =>
+  Effect.gen(function* () {
+    const ids = input.accounts === undefined ? [] : namedAccounts(input.accounts);
+    const reads = ahead ?? (yield* readBeside(db, readApp(db, input.app, input.owner), ids));
+    const found = yield* versionOf(db, input, yield* Effect.fromResult(reads.app));
+    return { ...found, read: reads.accounts };
+  });
+
+interface SearchableEntry {
+  readonly target: PrefetchTarget;
+  readonly actor: string | undefined;
+  readonly state: InvocationSnapshot;
+  readonly ahead: SearchableAhead;
+}
+// external: Cloud builds an SDK for each step of a program. Declared per SDK, in makeTools, this
+// class would make every step but one ignore the reads they share.
+class SearchableReads {
+  readonly entries: Map<AppId, SearchableEntry>;
+  constructor(entries: Map<AppId, SearchableEntry>) {
+    this.entries = entries;
+  }
+  take(input: {
+    readonly app: AppId;
+    readonly version?: VersionId | undefined;
+    readonly accounts?: AppAccounts | undefined;
+  }) {
+    const entry = this.entries.get(input.app);
+    if (
+      entry === undefined ||
+      input.version !== entry.target.version ||
+      input.accounts === undefined ||
+      !sameAccounts(entry.target.accounts, input.accounts)
+    )
+      return undefined;
+    this.entries.delete(input.app);
+    return entry;
+  }
+}
+
+export const invocationOf = (
+  db: Query,
+  {
+    app,
+    version,
+    read,
+  }: {
+    readonly app: StoredApp;
+    readonly version: StoredVersion;
+    readonly read: SelectionAccountsRead | undefined;
+  },
+  chosen: AppAccounts | undefined,
+) =>
+  Effect.gen(function* () {
+    const { scope, accounts, selections } = yield* chooseAccounts(
+      db,
+      app.id,
+      version,
+      chosen,
+      read,
+    );
+    return { app, version, scope, selections, accounts, actor: yield* CurrentActor };
+  });
 
 export function snapshot(
   db: Query,
@@ -203,34 +331,18 @@ export function snapshot(
       ahead !== undefined && answered(ahead.app)
         ? yield* Effect.fromResult(ahead.app)
         : yield* readApp(db, input.app);
-    if (row === null) return yield* new AppNotFound({ app: input.app });
-    const app = yield* Schema.decodeUnknownEffect(StoredApp)(row).pipe(
-      Effect.mapError(() => new StorageError()),
-    );
-    const versionId = input.version ?? app.activeVersion;
-    if (versionId === null) return yield* new AppNotDeployed({ app: app.id });
-    const version =
-      versionId !== app.activeVersion
-        ? yield* storedVersion(db, app, versionId)
-        : row.deployment === null
-          ? yield* new VersionNotFound({ app: app.id, version: versionId })
-          : yield* Schema.decodeUnknownEffect(StoredVersion)(row.deployment).pipe(
-              Effect.mapError(() => new StorageError()),
-            );
-    const { scope, accounts, selections } = yield* chooseAccounts(
+    const found = yield* versionOf(db, input, row);
+    return yield* invocationOf(
       db,
-      app.id,
-      version,
+      { ...found, read: ahead?.accounts },
       input.captured === undefined
         ? input.accounts
         : scopedSelection(
-            version.requirements.accounts,
+            found.version.requirements.accounts,
             input.captured.accounts,
             input.captured.scope,
           ),
-      ahead?.accounts,
     );
-    return { app, version, scope, selections, accounts, actor: yield* CurrentActor };
   });
 }
 
@@ -1030,12 +1142,14 @@ export const makeTools = (
   type InvocationReads = NonNullable<ReturnType<ReturnType<typeof invocationReads>["take"]>>;
   const prefetchInvocation: PrefetchHost["invocation"] = (selection) => {
     const known = selection.known;
+    const grants =
+      known === undefined ? [] : grantedAccounts(known.accounts, GrantHint.read(known.hint));
     const reads =
       known === undefined
         ? undefined
         : invocationReads(
             { app: selection.app, owner: selection.owner, accounts: known.accounts },
-            grantedAccounts(known.accounts, GrantHint.read(known.hint)),
+            grants,
           );
     const slots: { app?: SnapshotReads["app"] } = reads?.slots ?? {};
     const leaves: ReadonlyArray<Effect.Effect<void>> = reads?.leaves ?? [
@@ -1082,68 +1196,20 @@ export const makeTools = (
             slots.app.failure._tag === "StorageError"),
       } satisfies PrefetchedInvocation;
     });
-    return { leaves, take };
+    const key = JSON.stringify([selection.app, selection.owner, known?.accounts ?? null, grants]);
+    return { key, leaves, take };
   };
-  interface SearchableEntry {
-    readonly target: {
-      readonly app: AppId;
-      readonly version: VersionId;
-      readonly accounts: AppAccounts;
-    };
-    readonly actor: string | undefined;
-    readonly state: InvocationSnapshot;
-    readonly ahead: SearchableAhead;
-  }
-  class SearchableReads {
-    readonly entries: Map<AppId, SearchableEntry>;
-    constructor(entries: Map<AppId, SearchableEntry>) {
-      this.entries = entries;
-    }
-    take(input: {
-      readonly app: AppId;
-      readonly version?: VersionId | undefined;
-      readonly accounts?: AppAccounts | undefined;
-    }) {
-      const entry = this.entries.get(input.app);
-      if (
-        entry === undefined ||
-        input.version !== entry.target.version ||
-        input.accounts === undefined ||
-        !sameAccounts(entry.target.accounts, input.accounts)
-      )
-        return undefined;
-      this.entries.delete(input.app);
-      return entry;
-    }
-  }
   const prefetchSearchable: PrefetchHost["searchable"] = ({ owner, targets }) =>
     Effect.gen(function* () {
       const actor = yield* CurrentActor;
-      const [apps, accounts] = yield* Effect.all(
-        [
-          readApps(db, [...new Set(targets.map((target) => target.app))]),
-          readSelectionAccounts(db, [
-            ...new Set(targets.flatMap((target) => namedAccounts(target.accounts))),
-          ]),
-        ],
-        { concurrency: "unbounded" },
-      );
-      const states = yield* Effect.forEach(targets, (target) => {
-        const ids = new Set(namedAccounts(target.accounts));
-        const reads: SnapshotReads = {
-          app: Result.succeed(apps.find((row) => row.id === target.app) ?? null),
-          accounts: {
-            ids: [...ids],
-            rows: Result.succeed(accounts.filter((row) => ids.has(row.id))),
-          },
-        };
-        return snapshot(db, target, reads).pipe(
+      const readsOf = yield* readTargets(db, owner, targets);
+      const states = yield* Effect.forEach(targets, (target) =>
+        snapshot(db, target, readsOf(target)).pipe(
           Effect.withSpan("sdk.invocation.snapshot"),
           Effect.option,
-          Effect.map(Option.filter((state) => state.app.owner === owner)),
           Effect.map(Option.map((state) => ({ target, state }))),
-        );
-      }).pipe(Effect.map((found) => found.flatMap(Option.toArray)));
+        ),
+      ).pipe(Effect.map((found) => found.flatMap(Option.toArray)));
       const aheads = yield* listings.searchablePrefetch(
         owner,
         states.map(({ state }) => state),
@@ -1574,6 +1640,9 @@ export const makeTools = (
                   ...(options?.elicitation === undefined
                     ? {}
                     : { elicitation: options.elicitation }),
+                  ...(options?.callerSession === undefined
+                    ? {}
+                    : { callerSession: options.callerSession }),
                 })
                 .pipe(Effect.provideService(CachePrefetchCalls, prefetchCall()));
             }).pipe(
@@ -1758,6 +1827,9 @@ export const makeTools = (
                           ...(options?.elicitation === undefined
                             ? {}
                             : { elicitation: options.elicitation }),
+                          ...(options?.callerSession === undefined
+                            ? {}
+                            : { callerSession: options.callerSession }),
                         });
                       }).pipe(
                         Effect.provideService(ToolResultObservation, {

@@ -42,7 +42,7 @@ import { servedRequest } from "./infrastructure/served-request.ts";
 import { cloudServingProduct } from "./infrastructure/serving-product.ts";
 import { cloudHosts } from "./infrastructure/stage.ts";
 import {
-  cloudObservability,
+  sampledCloudObservability,
   cloudTelemetry,
   telemetryBindings,
 } from "./infrastructure/telemetry.ts";
@@ -125,7 +125,7 @@ export default AppsControl.make(
       build: workerBuild("apps-control", {
         appsPlatform: yield* appsPlatformEnabled.pipe(Effect.orDie),
       }),
-      ...(yield* cloudObservability),
+      ...(yield* sampledCloudObservability),
       workersDev: false,
       env: {
         ...(yield* appsControlBindings),

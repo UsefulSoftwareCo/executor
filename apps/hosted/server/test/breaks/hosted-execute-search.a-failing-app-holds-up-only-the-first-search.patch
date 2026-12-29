@@ -1,0 +1,10 @@
+--- a/packages/mcp/src/implementation/execute.ts
++++ b/packages/mcp/src/implementation/execute.ts
+@@ -1496,7 +1496,6 @@ function catalog(
+         backend.searchableTools(
+           { app: app.id, accounts },
+           {
+-            reportRunningAfterMillis: discoveryWaitMs,
+             refreshStale: false,
+             searchBatch: searchBatches.get(app.id) ?? [app.id],
+           },

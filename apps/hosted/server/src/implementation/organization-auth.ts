@@ -1,7 +1,6 @@
 import type { AuthContext } from "@better-auth/core";
 import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
-import { runAuth, sessionGrantResource } from "@executor-js/mcp-auth/oauth";
 import { Option, Schema } from "effect";
 import {
   OrganizationDetailsUpdate,
@@ -9,6 +8,7 @@ import {
   OrganizationRole,
   OrganizationSlug,
 } from "../contracts/organization.ts";
+import { outsideOrganization, pinnedOrganization } from "./session-organization.ts";
 
 const Target = Schema.Struct({
   organizationId: OrganizationId,
@@ -115,29 +115,15 @@ const strongestMembership = async (context: HookContext) => {
     .at(0)?.id;
 };
 
-const pinnedOrganization = async (context: HookContext) => {
-  const session = await getSessionFromCtx(context);
-  if (session === null) return undefined;
-  return Option.getOrUndefined(
-    await runAuth(sessionGrantResource(context.context.adapter, session.session.id)),
-  );
-};
-
 const PinTarget = Schema.Struct({ organizationId: Schema.String });
 const ListedOrganization = Schema.Struct({ id: Schema.String });
-const outsidePin = () =>
-  new APIError("FORBIDDEN", {
-    message:
-      "This window is signed in to one organization from the Executor desktop app, so it can't open or change another.",
-  });
-
 const refuseOutsidePin = async (context: HookContext, pinned: string) => {
   switch (context.path) {
     case "/organization/list":
       return;
     case "/organization/create":
     case "/organization/accept-invitation":
-      throw outsidePin();
+      throw outsideOrganization();
     case "/organization/cancel-invitation": {
       const invitation = Schema.decodeUnknownOption(Invitation)(context.body);
       const row = Option.isNone(invitation)
@@ -148,14 +134,16 @@ const refuseOutsidePin = async (context: HookContext, pinned: string) => {
             select: ["organizationId"],
           });
       const target = Schema.decodeUnknownOption(JoinedMember)(row);
-      if (Option.isNone(target) || target.value.organizationId !== pinned) throw outsidePin();
+      if (Option.isNone(target) || target.value.organizationId !== pinned)
+        throw outsideOrganization();
       return;
     }
     default: {
-      const target = Option.orElse(Schema.decodeUnknownOption(PinTarget)(context.query), () =>
-        Schema.decodeUnknownOption(PinTarget)(context.body),
+      const targets = [context.query, context.body].flatMap((input) =>
+        Option.toArray(Schema.decodeUnknownOption(PinTarget)(input)),
       );
-      if (Option.isNone(target) || target.value.organizationId !== pinned) throw outsidePin();
+      if (targets.length === 0 || targets.some((target) => target.organizationId !== pinned))
+        throw outsideOrganization();
     }
   }
 };

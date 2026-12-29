@@ -3561,6 +3561,8 @@ apps/contracts  CalendarSchedule  const
 apps/contracts  CalendarSchedule  value: Struct<{1}>
 apps/contracts  CalendarSchedule  value{1}.expression: NonEmptyString
 apps/contracts  CalendarSchedule  value{1}.timezone: NonEmptyString
+apps/contracts  CallerSession  const
+apps/contracts  CallerSession  value: String
 apps/contracts  CredentialHost  const
 apps/contracts  CredentialHost  value: Union<readonly [String, String]>
 apps/contracts  DatabaseFieldReserved  class
@@ -3852,6 +3854,7 @@ apps/contracts  HostContext  interface
 apps/contracts  HostContext.accounts: Redacted<HostAccounts>
 apps/contracts  HostContext.approval?: TrustedToolApproval | undefined
 apps/contracts  HostContext.cache?: HostCache | undefined
+apps/contracts  HostContext.callerSession?: string | undefined
 apps/contracts  HostContext.deadline?: number | undefined
 apps/contracts  HostContext.elicitation?: ElicitationHandler | undefined
 apps/contracts  HostContext.files?: ReadonlyArray<SkillFile> | undefined
@@ -3890,6 +3893,7 @@ apps/contracts  HostInvocation  type: (typeof HostInvocation)["Type"]
 apps/contracts  HostInvocation  value: Struct<{1}>
 apps/contracts  HostInvocation  value{1}.accounts: typeof ResolvedAccounts
 apps/contracts  HostInvocation  value{1}.approval: optionalKey<typeof TrustedToolApproval>
+apps/contracts  HostInvocation  value{1}.callerSession: optionalKey<String>
 apps/contracts  HostInvocation  value{1}.command: typeof HostRequest
 apps/contracts  HostInvocation  value{1}.deadline: optionalKey<Finite>
 apps/contracts  HostInvocation  value{1}.replay: optionalKey<typeof WorkflowReplay>

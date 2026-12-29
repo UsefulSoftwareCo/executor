@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a remembered app is called without checking that the caller may still use it, an unshared app answers with another refusal than the catalog gives."
+}

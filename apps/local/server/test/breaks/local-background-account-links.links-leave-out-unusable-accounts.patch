@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/app-accounts.ts b/apps/local/server/src/implementation/app-accounts.ts
+index a925c44029..3741aa5a8e 100644
+--- a/apps/local/server/src/implementation/app-accounts.ts
++++ b/apps/local/server/src/implementation/app-accounts.ts
+@@ -47,7 +47,7 @@ const readLinks = <A, E, R>(executor: Executor, effect: Effect.Effect<A, E, R>)
+ const writeLinks = <A, E, R>(executor: Executor, effect: Effect.Effect<A, E, R>) =>
+   executor[StorageHost].write(linksTable, effect);
+ const sameSubject = (sql: SqlClient.SqlClient, subject: string | null) =>
+-  subject === null ? sql`l.subject is null` : sql`l.subject = ${subject}`;
++  subject === null ? sql`l.subject is null` : sql`l.subject is not null`;
+ 
+ const ownerAccounts = (executor: Executor, app: App, needed: boolean) =>
+   needed

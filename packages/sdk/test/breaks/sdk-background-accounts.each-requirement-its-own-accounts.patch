@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/background-accounts.ts b/packages/sdk/src/implementation/background-accounts.ts
+index be3826c91a..3c948a4e4d 100644
+--- a/packages/sdk/src/implementation/background-accounts.ts
++++ b/packages/sdk/src/implementation/background-accounts.ts
+@@ -8,7 +8,6 @@ import { ownedVersion } from "./tools.ts";
+ 
+ const linkedTo = (slot: string, links: ReadonlyArray<AccountLinkRecord>) =>
+   links
+-    .filter((link) => link.requirement === slot)
+     .map((link) => ({ id: link.account, provider: link.provider }));
+ 
+ export const backgroundAccounts = (

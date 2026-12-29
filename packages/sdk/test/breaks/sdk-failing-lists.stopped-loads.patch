@@ -1,0 +1,10 @@
+--- a/packages/sdk/src/implementation/listings.ts
++++ b/packages/sdk/src/implementation/listings.ts
+@@ -311,7 +311,6 @@ export const makeListings = (options: {
+               if (Exit.isSuccess(exit)) return yield* load.done.settle(exit.value);
+               const at = yield* Clock.currentTimeMillis;
+               if (
+-                (owner === "host" && Cause.hasInterruptsOnly(exit.cause)) ||
+                 at - load.started >= policy.loadMillis
+               )
+                 yield* keep(new Failed(timedOut(at - load.started, false), at), load);

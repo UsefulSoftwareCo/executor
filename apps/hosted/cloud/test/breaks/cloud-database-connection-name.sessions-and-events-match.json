@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If each session object names its connections after itself, PgBouncer sends Postgres a SET application_name before almost every transaction of a shared connection."
+}

@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/contracts/execute.ts b/packages/mcp/src/contracts/execute.ts
+--- a/packages/mcp/src/contracts/execute.ts
++++ b/packages/mcp/src/contracts/execute.ts
+@@ -53,8 +53,7 @@ export const AppAccountsChanged = UserFacingError.define({
+   description:
+     "This call did not run: the accounts it would use, or may use, changed since this program first called the app.",
+   recovery: {
+-    action:
+-      "Ask the user before writing with the accounts linked now. Do what is left in a new execute or call. Do not run the whole program again, and do not repeat calls marked success.",
++    action: "Run the program again.",
+     instructions:
+       "While this program ran or waited, the accounts linked to this app or the ones this connection may use changed. A program keeps the accounts it first called an app with, so this call did not run. Earlier calls did, and some may have written: do not run the whole program again. Do what is left in a new execute or call, which uses the accounts linked now, and do not repeat calls marked success. What this program read from the app came from the earlier accounts, so ask the user before writing it to the new ones.",
+   },

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the shared configuration drops the metrics target along with Cloud's, a Self-host, local or desktop user's own collector stops receiving metrics."
+}

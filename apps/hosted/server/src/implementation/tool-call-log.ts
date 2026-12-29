@@ -10,6 +10,7 @@ import type {
 import {
   loggedToolCall as sharedLoggedToolCall,
   loggedToolResume as sharedLoggedToolResume,
+  pruneToolCalls,
   toolCallAccountIds,
   toolCallNameLength as nameLength,
   ToolCallId,
@@ -43,8 +44,7 @@ import { toolCallRetentionDays } from "@executor-js/sdk/tool-call-log";
 
 const awaitedWriteTimeout = "500 millis";
 const backgroundWriteTimeout = "20 seconds";
-const pruneBatch = 5000;
-const pruneBatches = 20;
+const maxPrunedRows = 100_000;
 
 export class ToolCallLogTimedOut extends Schema.TaggedError<ToolCallLogTimedOut>()(
   "ToolCallLogTimedOut",
@@ -505,17 +505,9 @@ export const pruneToolCallLog = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`update hosted_tool_calls set status = 'expired', decided_at = approval_expires_at
     where status = 'awaiting-approval' and approval_expires_at <= now()`;
-  for (let batch = 0; batch < pruneBatches; batch++) {
-    const rows = yield* sql`with gone as (
-        delete from hosted_tool_calls where id in (
-          select id from hosted_tool_calls
-          where started_at < now() - make_interval(days => ${toolCallRetentionDays})
-          limit ${pruneBatch})
-        returning 1)
-      select count(*)::int as count from gone`;
-    const { count } = yield* Schema.decodeUnknownEffect(Schema.Struct({ count: Schema.Number }))(
-      rows[0],
-    );
-    if (count < pruneBatch) break;
-  }
+  yield* pruneToolCalls(sql, {
+    table: "hosted_tool_calls",
+    cutoff: sql`now() - make_interval(days => ${toolCallRetentionDays})`,
+    maxRows: maxPrunedRows,
+  });
 }).pipe(Effect.withSpan("product.tool_call_log.prune"));

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the tail Worker logs a line for each invocation it records, every one of its runs stores lines about itself that nothing reads."
+}

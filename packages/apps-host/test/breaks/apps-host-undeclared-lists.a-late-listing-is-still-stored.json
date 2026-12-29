@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a listing were stored only while no other one had begun, an app that takes longer than a minute to list its tools would never have a listing stored while requests keep starting new ones."
+}

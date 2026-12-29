@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If each SDK had its own class for the shared reads, a program's steps would ignore the reads another step's SDK made, and a search would send its statements again for every app."
+}

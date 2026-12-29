@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a listing replaced the stored description, an app would lose its declared accounts, settings, events and public paths five minutes after its deploy."
+}

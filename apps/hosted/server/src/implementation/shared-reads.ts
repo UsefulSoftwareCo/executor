@@ -20,9 +20,15 @@ export const SharedListReads = Context.Reference<SharedReads | undefined>(
   { defaultValue: () => undefined },
 );
 
+export const SharedCallReads = Context.Reference<SharedReads | undefined>(
+  "hosted/SharedCallReads",
+  { defaultValue: () => undefined },
+);
+
 type Ended =
   | { readonly kind: "read"; readonly value: unknown }
   | { readonly kind: "failed" }
+  | { readonly kind: "late" }
   | { readonly kind: "left" };
 
 interface Round {
@@ -32,68 +38,113 @@ interface Round {
 
 interface Line {
   running: number;
-  next: Round | undefined;
+  readonly next: Map<string, Round>;
 }
 
-export const makeSharedReads = (): SharedReads => {
+interface LineRules {
+  readonly sideBySide: number;
+  readonly lineOf: (key: string) => string;
+  readonly noted: string;
+  readonly missed?: string;
+  readonly triesMillis: ReadonlyArray<number | undefined>;
+}
+const perKey: LineRules = {
+  sideBySide,
+  lineOf: (key) => key,
+  noted: "executor.mcp.list.shared",
+  triesMillis: [undefined],
+};
+
+export const callLine = (connections: number): LineRules => ({
+  sideBySide: connections,
+  lineOf: () => "calls",
+  noted: "executor.mcp.call.reads_shared",
+  missed: "executor.mcp.call.shared_read_missed",
+  // external: A connection can go silent, and the pool sets no limit for a read somebody waits for.
+  triesMillis: [1_000, 5_000],
+});
+
+export const makeSharedReads = ({
+  sideBySide,
+  lineOf,
+  noted,
+  missed,
+  triesMillis,
+}: LineRules = perKey): SharedReads => {
   const lines = new Map<string, Line>();
-  const release = (key: string, line: Line) => {
-    const { next } = line;
-    line.next = undefined;
-    if (next !== undefined) return Effect.asVoid(next.begin.settle(undefined));
+  const release = (name: string, line: Line) => {
+    const [longest] = line.next;
+    if (longest !== undefined) {
+      const [key, next] = longest;
+      line.next.delete(key);
+      return Effect.asVoid(next.begin.settle(undefined));
+    }
     line.running -= 1;
-    if (line.running === 0) lines.delete(key);
+    if (line.running === 0) lines.delete(name);
     return Effect.void;
   };
-  const share = <A, E, R>(
+  const endOf = ({ begin, ended }: Round, longest: number | undefined): Effect.Effect<Ended> =>
+    longest === undefined
+      ? ended.await
+      : Effect.raceFirst(
+          ended.await,
+          begin.await.pipe(
+            Effect.andThen(Effect.sleep(longest)),
+            Effect.as({ kind: "late" } as const),
+          ),
+        );
+  const missing = (kind: "failed" | "late") =>
+    missed === undefined ? Effect.void : Effect.annotateCurrentSpan(missed, kind);
+  const enter = <A, E, R>(
     key: string,
     alone: Effect.Effect<A, E, R>,
     together: Effect.Effect<A, E, R>,
+    misses: number,
   ): Effect.Effect<A, E, R> =>
     Effect.uninterruptibleMask((restore) =>
       Effect.suspend(() => {
-        const line = lines.get(key) ?? { running: 0, next: undefined };
-        lines.set(key, line);
-        const joined = line.next;
+        const name = lineOf(key);
+        const line = lines.get(name) ?? { running: 0, next: new Map<string, Round>() };
+        lines.set(name, line);
+        const joined = line.next.get(key);
         if (joined !== undefined)
           return restore(
-            Effect.flatMap(joined.ended.await, (ended) =>
-              ended.kind === "read"
-                ? Effect.as(
-                    Effect.annotateCurrentSpan("executor.mcp.list.shared", true),
-                    ended.value as A,
-                  )
-                : ended.kind === "left"
-                  ? share(key, alone, together)
+            Effect.flatMap(endOf(joined, triesMillis[misses]), (ended) => {
+              if (ended.kind === "read")
+                return Effect.as(Effect.annotateCurrentSpan(noted, true), ended.value as A);
+              if (ended.kind === "left") return enter(key, alone, together, misses);
+              return Effect.andThen(
+                missing(ended.kind),
+                misses + 1 < triesMillis.length
+                  ? enter(key, alone, together, misses + 1)
                   : together,
-            ),
+              );
+            }),
           );
         const round: Round = { begin: makeHandoff(), ended: makeHandoff() };
         const waits = line.running >= sideBySide;
-        if (waits) line.next = round;
+        if (waits) line.next.set(key, round);
         else line.running += 1;
         return restore(waits ? Effect.andThen(round.begin.await, together) : alone).pipe(
-          Effect.onExit((exit) =>
-            Effect.suspend(() => {
-              if (line.next !== round) return release(key, line);
-              line.next = undefined;
+          Effect.onExit((exit) => {
+            const ended: Ended = Exit.isSuccess(exit)
+              ? { kind: "read", value: exit.value }
+              : Cause.hasInterrupts(exit.cause)
+                ? { kind: "left" }
+                : { kind: "failed" };
+            return Effect.suspend(() => {
+              if (line.next.get(key) !== round) return release(name, line);
+              line.next.delete(key);
               return Effect.void;
             }).pipe(
-              Effect.andThen(
-                round.ended.settle(
-                  Exit.isSuccess(exit)
-                    ? { kind: "read", value: exit.value }
-                    : Cause.hasInterrupts(exit.cause)
-                      ? { kind: "left" }
-                      : { kind: "failed" },
-                ),
-              ),
-            ),
-          ),
+              Effect.andThen(round.ended.settle(ended)),
+              Effect.andThen(waits && ended.kind === "failed" ? missing("failed") : Effect.void),
+            );
+          }),
         );
       }),
     );
-  return { share };
+  return { share: (key, alone, together) => enter(key, alone, together, 0) };
 };
 
 export interface CallerReads {

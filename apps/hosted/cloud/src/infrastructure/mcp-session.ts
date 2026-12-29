@@ -2,7 +2,9 @@ import {
   CallStateCache,
   type CallState,
   ConcurrentStatements,
+  SharedCallReads,
   SharedListReads,
+  callLine,
   makeSharedReads,
   SlugHintCache,
   type SlugHint,
@@ -49,6 +51,7 @@ import { makeMcpFirstUse } from "../implementation/mcp-first-use.ts";
 import { labelRestart } from "../implementation/mcp-forward.ts";
 import { keepAliveUnlessGatewayDoes } from "../implementation/mcp-keep-alive.ts";
 import { isListing, makeListingQueue } from "../implementation/mcp-listing-queue.ts";
+import { holdPrograms } from "../implementation/mcp-program-hold.ts";
 import { mcpOpenStreams } from "../implementation/mcp-request-method.ts";
 import {
   observeMcpStream,
@@ -59,7 +62,7 @@ import type { cloudServingProduct } from "./serving-product.ts";
 import { isolateDeclarations } from "./isolate-memory.ts";
 import { cloudDatabaseConnection } from "./database.ts";
 import { coloOf } from "./colo.ts";
-import { cloudObjectDatabase, ObjectDatabase } from "./object-database.ts";
+import { cloudObjectDatabase, ObjectDatabase, objectConnectionLimit } from "./object-database.ts";
 import { ObjectRequests, objectRequest } from "./served-request.ts";
 import { mcpInteractionStore } from "./mcp-interaction-store.ts";
 import { mcpSessionStore } from "./mcp-session-store.ts";
@@ -80,7 +83,6 @@ const sessionResults: ResultLimits = {
     restMillisPerMegabyte: 150,
   },
 };
-const holdMillis = 30_000;
 const accessHintLimit = 256;
 const hintText = new TextEncoder();
 
@@ -131,7 +133,7 @@ export const makeMcpSession = Effect.fn(function* ({
     const state = yield* Cloudflare.DurableObjectState;
     const colo = () =>
       coloOf((lookup) => state.raw.waitUntil(Effect.runPromise(lookup)), environment);
-    const database = yield* objectDatabase(`mcp ${state.id.toString()}`);
+    const database = yield* objectDatabase(() => handler.programs());
     const activation = yield* Effect.sync(() => crypto.randomUUID());
     const answer = makeAnswer(() => {
       const kept = isolateDeclarations.usage();
@@ -150,6 +152,7 @@ export const makeMcpSession = Effect.fn(function* ({
     });
     const listing = makeListingQueue();
     const listReads = makeSharedReads();
+    const callReads = makeSharedReads(callLine(objectConnectionLimit));
     const callState = new Map<string, CallState>();
     const slugHints = new Map<string, SlugHint>();
     const accessHints = new Map<string, McpAccess>();
@@ -163,13 +166,7 @@ export const makeMcpSession = Effect.fn(function* ({
       mcpSessionStore(state.storage),
       mcpInteractionStore(state.storage.kv, () => clock.currentTimeMillisUnsafe()),
     ).pipe(Effect.provide(HttpServer.layerServices));
-    const hold = Effect.gen(function* () {
-      if (handler.programs() === 0) return;
-      const now = yield* Clock.currentTimeMillis;
-      const due = now + holdMillis;
-      const set = yield* state.storage.getAlarm();
-      if (set === null || set > due || set < now - holdMillis) yield* state.storage.setAlarm(due);
-    });
+    const hold = holdPrograms(state.storage, handler.programs);
     const objectId = state.id.toString();
     const requests = new ObjectRequests();
     const binds = (named: Effect.Success<typeof idFromName>, access: McpAccess) =>
@@ -222,6 +219,7 @@ export const makeMcpSession = Effect.fn(function* ({
               }),
             ),
           ),
+          Effect.provideService(SharedCallReads, callReads),
           Effect.provideService(CallStateCache, callState),
           Effect.provideService(SlugHintCache, slugHints),
           Effect.provideService(CacheHintBook, cacheHints),

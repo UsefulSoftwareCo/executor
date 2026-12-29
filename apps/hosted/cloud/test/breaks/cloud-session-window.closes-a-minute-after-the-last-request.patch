@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/object-database.ts b/apps/hosted/cloud/src/infrastructure/object-database.ts
+--- a/apps/hosted/cloud/src/infrastructure/object-database.ts
++++ b/apps/hosted/cloud/src/infrastructure/object-database.ts
+@@ -21,7 +21,7 @@
+   type cloudDirectDatabaseConnection,
+ } from "./database.ts";
+ 
+-const idleWindow = Duration.seconds(60);
++const idleWindow = Duration.seconds(120);
+ const heldCheckSeconds = 30;
+ 
+ export const objectConnectionLimit = 4;

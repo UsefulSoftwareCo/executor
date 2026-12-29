@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an approval under pins skips the check of the caller's access, a person who lost the app still runs the call."
+}

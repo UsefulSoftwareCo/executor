@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If every search started a retry, a service that is down would be asked again for each search of every chat, as often as before."
+}

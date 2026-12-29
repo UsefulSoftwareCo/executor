@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+index 2731a95db9..5d4720ad7e 100644
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -2858,7 +2858,7 @@ export const makeOAuth = (
+               db.updateMany("oauthGrants", {
+                 where: (b) =>
+                   attempted === undefined
+-                    ? b.and(b("id", "=", account.id), b("status", "=", row.status))
++                    ? b("id", "=", account.id)
+                     : b.and(
+                         b("id", "=", account.id),
+                         b("status", "=", row.status),

@@ -1,0 +1,12 @@
+diff --git a/packages/ui/src/contracts/app-accounts.ts b/packages/ui/src/contracts/app-accounts.ts
+index da63968d8..b0546395a 100644
+--- a/packages/ui/src/contracts/app-accounts.ts
++++ b/packages/ui/src/contracts/app-accounts.ts
+@@ -38,6 +38,7 @@ export const requirementChoices = <A extends LinkedAccount>(
+ ): readonly RequirementChoice<A>[] => [
+   ...choices,
+   ...linked.flatMap((account) =>
++    account.provider !== requirement.provider ||
+     account.provider === requirement.provider ||
+     choices.some((choice) => choice.account.id === account.id)
+       ? []

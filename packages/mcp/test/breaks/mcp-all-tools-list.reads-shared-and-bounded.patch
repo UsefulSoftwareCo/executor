@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/tool-surface.ts b/packages/mcp/src/implementation/tool-surface.ts
+index 2ebdcff9a6..d67ac2646e 100644
+--- a/packages/mcp/src/implementation/tool-surface.ts
++++ b/packages/mcp/src/implementation/tool-surface.ts
+@@ -39,7 +39,7 @@ export const surfaceLimits = {
+   directPageTools: 2_500,
+   directPageChars: 8_000_000,
+   directChunk: 100,
+-  directReads: 2,
++  directReads: 8,
+   directAppsAhead: 7,
+   detailConcurrency: 8,
+   instructionDetails: 40,

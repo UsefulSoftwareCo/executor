@@ -123,7 +123,7 @@ tests(declarations, {
       );
       expect(yield* answer).toBe(1);
     }),
-  "document-names-the-sign-ins": () =>
+  "document-names-installed-sign-ins": () =>
     Effect.gen(function* () {
       const host = yield* hostedTestHost;
       const http = yield* host.http({ credential: "none" });
@@ -131,18 +131,19 @@ tests(declarations, {
       const { paths } = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Operations))(
         yield* response.text,
       );
-      const accepting = Object.entries(paths).flatMap(([path, methods]) =>
+      const unknown = Object.entries(paths).flatMap(([path, methods]) =>
         Object.entries(methods).flatMap(([method, { security }]) =>
-          security?.some((option) => "mcp" in option) === true
-            ? [`${method} ${path.replace("/api/organizations/{organization}", "")}`]
+          security?.some((option) =>
+            Object.keys(option).some((name) => name !== "oauth" && name !== "browserSession"),
+          ) === true
+            ? [`${method} ${path}`]
             : [],
         ),
       );
-      expect(accepting).toContain("get /api/context");
-      expect(accepting).toContain("post /apps/{app}/deploy");
-      expect(accepting).not.toContain("get /api/context/identity");
-      expect(accepting).not.toContain("get /inventory");
-      expect(accepting).not.toContain("delete /apps/{app}");
-      expect(accepting).not.toContain("post /apps/{app}/tools/call");
+      expect(unknown).toEqual([]);
+      expect(paths["/api/context"]?.["get"]?.security).toEqual([{ oauth: ["executor"] }]);
+      expect(
+        paths["/api/organizations/{organization}/apps/{app}/deploy"]?.["post"]?.security,
+      ).toEqual([{ oauth: ["executor"] }, { browserSession: [] }]);
     }),
 });

@@ -12,6 +12,7 @@ import {
   type ToolSearchListing,
   type ToolSearchPage,
 } from "../contracts/tools.ts";
+import type { Executor } from "../contracts/executor.ts";
 import type { ToolListing } from "./listings.ts";
 import { restoreTool, shareListing, type StoredTool } from "./listing-json.ts";
 import type { InvocationSnapshot } from "./tools.ts";
@@ -253,7 +254,7 @@ export const makeToolSearch = (options: {
         writeListing({ ...head, target: digested }, listing),
       ),
     indexAt: (head: ListingHead, listing: ToolListing) => writeListing(head, listing),
-    page: (input: ToolSearchInput) =>
+    page: (input: Parameters<Executor["tools"]["search"]>[0]) =>
       Effect.gen(function* () {
         const terms = [...new Set(words(input.query))];
         const targets = yield* Effect.forEach(
@@ -275,6 +276,7 @@ export const makeToolSearch = (options: {
           targets,
           offset: input.offset,
           limit: input.limit,
+          omitOutput: input.omitOutput === true,
         });
         const definitions = new Map(
           ranked.definitions.map(([listing, position, definition]) => [

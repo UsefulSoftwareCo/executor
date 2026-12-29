@@ -13,7 +13,7 @@ GET /api/context  error 400: RequestInvalid
 GET /api/context  error 401: Unauthorized
 GET /api/context  error 403: OrganizationForbidden
 GET /api/context  error 503: AuthenticationUnavailable
-GET /api/context  security [{"oauth":["executor"]},{"mcp":["mcp"]}]
+GET /api/context  security [{"oauth":["executor"]}]
 GET /api/context/identity  200 Success
 GET /api/context/identity  200 application/json.email: string
 GET /api/context/identity  200 application/json.organization: string (minLength 1)

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If one owner's absence counted for every account in the slot, an app that holds several would lose the accounts its other members linked."
+}

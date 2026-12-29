@@ -2862,7 +2862,7 @@ export class AppHost extends DurableObject<Environment> {
         console.log(
           `[apps-host app] ${call.row.name} answered 404 from build ${call.row.version}, ${Date.now() - call.row.startedAt} ms after it began`,
         );
-      this.#invocation({
+      const ended: Invocation = {
         ...call.row,
         ...started,
         durationMs: Date.now() - call.row.startedAt,
@@ -2886,7 +2886,8 @@ export class AppHost extends DurableObject<Environment> {
                   ? AUTHORIZATION_WITHHELD_MESSAGE
                   : null,
         bytesOut,
-      });
+      };
+      this.#keep((records) => records.finish(ended));
     };
     let startFailed: string | undefined;
     let started: StartOf | undefined;

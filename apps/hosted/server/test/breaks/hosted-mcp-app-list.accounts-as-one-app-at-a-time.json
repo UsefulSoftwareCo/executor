@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the shared read asked for fewer versions than it answers for, the caller's first app would work and every other would fail to list its accounts or be searched."
+}

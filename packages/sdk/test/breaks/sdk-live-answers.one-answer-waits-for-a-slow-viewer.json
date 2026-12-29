@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With the default buffer, 16 finished answers wait for a viewer that stopped reading, and large ones fill the Worker's memory."
+}

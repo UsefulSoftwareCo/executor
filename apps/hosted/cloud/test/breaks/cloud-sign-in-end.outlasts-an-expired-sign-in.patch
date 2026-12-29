@@ -1,0 +1,8 @@
+--- a/packages/mcp-auth/src/contracts/sign-in-end.ts
++++ b/packages/mcp-auth/src/contracts/sign-in-end.ts
+@@ -8,4 +8,4 @@
+ 
+ export const approvedAccessWorks = (access: ApprovedAccess) =>
+   access.sessionExpiresAt >= access.now ||
+-  (access.scopes.includes("offline_access") && access.sessionUpdatedAt <= access.issuedAt);
++  (access.sessionUpdatedAt <= access.issuedAt);

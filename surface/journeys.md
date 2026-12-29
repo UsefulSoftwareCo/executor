@@ -8,11 +8,11 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | `cloud-web`     | 232       | 134            | 93      | 5       |
 | `self-host-web` | 204       | 119            | 80      | 5       |
 | `local-api`     | 36        | 19             | 7       | 10      |
-| `cloud-api`     | 46        | 22             | 8       | 16      |
+| `cloud-api`     | 47        | 22             | 8       | 17      |
 | `self-host-api` | 30        | 20             | 6       | 4       |
 | `desktop`       | 39        | 0              | 5       | 34      |
 | `cli`           | 85        | 62             | 13      | 10      |
-| `mcp`           | 31        | 26             | 2       | 3       |
+| `mcp`           | 32        | 26             | 2       | 4       |
 | `docs`          | 4         | 0              | 0       | 4       |
 | `marketing`     | 11        | 0              | 1       | 10      |
 
@@ -675,6 +675,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `publishing.signed-packages/identity-changed` (refuses): blocked: needs one organization's publishing handle to pass to another organization; Cloud gives a slug to only one organization at a time and no surface hands a removed organization's slug to another, so the resolver's refusal is proven by the package registry's identity invariant instead
 - `publishing.signed-packages/invalid-domain` (refuses): none
 - `publishing.signed-packages/new-format-icon` (works): none
+- `publishing.signed-packages/only-admins-publish-versions` (refuses): none
 - `publishing.signed-packages/package-bound-to-app` (refuses): none
 - `publishing.signed-packages/private-package` (works): none
 - `publishing.signed-packages/publish-signed-version` (works): none
@@ -859,6 +860,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.connect-from-link/connect-from-link` (works): journey `connect-from-link.connect-mcp`
 - `approvals.agent-approvals/answer-through-agent` (works): journey `agent-approvals.answer-mcp`
 - `approvals.agent-approvals/approve-in-browser` (works): journey `agent-approvals.browser-approve-mcp`
+- `approvals.agent-approvals/client-approvals-keep-events` (works): none
 - `approvals.agent-approvals/client-confirms` (works): journey `agent-approvals.client-confirms`, `hosted-agent-approvals.native-self-host`
 - `approvals.agent-approvals/decline` (works): journey `agent-approvals.answer-mcp`
 - `approvals.agent-approvals/remember-approval` (works): blocked: map and product disagree: the approval page offers Remember this approval only when the request carries _meta.persist, and no Executor approval sets it, so an agent's call to an app's tool can be approved only once (packages/ui/src/implementation/dashboard/browser-approval.tsx; the page shows Approve, Decline and Cancel only)

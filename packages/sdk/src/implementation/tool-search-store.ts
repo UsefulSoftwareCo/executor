@@ -361,6 +361,7 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
       readonly terms: ReadonlyArray<string>;
       readonly offset: number;
       readonly limit: number;
+      readonly omitOutput: boolean;
     }) =>
       Effect.gen(function* () {
         if (input.targets.length === 0)
@@ -368,23 +369,43 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
         const { values, permitted } = targets(input.targets);
         const terms = input.terms.join(" ");
         const listings = [...new Set(input.targets.map((target) => target.listing))];
+        // external: Postgres fails to take apart json holding an escaped NUL or half a surrogate pair
+        const unreadable = sql`strpos(s.tool::text, '\\u') > 0`;
+        const kept = input.omitOutput
+          ? sql`case when ${unreadable} then s.tool else
+                (select json_object_agg(f.key, case f.key when 'shared' then
+                    (select coalesce(json_agg(k.key), '[]'::json)
+                      from json_array_elements_text(f.value) as k(key) where k.key <> 'outputSchema')
+                    else f.value end order by f.at)
+                  from json_each(s.tool) with ordinality as f(key, value, at)
+                  where f.key <> 'outputSchema') end as tool,
+              case when ${unreadable} then s.definitions else
+                (select coalesce(json_agg(d.value), '[]'::json)
+                  from json_to_record(s.tool) as f("inputSchema" json),
+                    json_to_record(f."inputSchema") as i("$defs" json),
+                    json_each(case json_typeof(i."$defs") when 'object' then i."$defs" end) as d)
+                end as definitions`
+          : sql`s.tool, s.definitions`;
+        // external: Postgres must not search the word index, which holds every owner's tools. Behind offset 0 it
+        // guesses that few tools hold a word and may compare every tool with each; coalesce makes it guess half.
+        const held = sql`select s.id, string_to_array(s.terms, ' ') as words
+          from executor_tool_search s where s.listing in ${sql.in(listings)} offset 0`;
         const scored =
           input.terms.length === 0
-            ? sql`scored as (select ordinal, id, name, signature, 0::float8 as score from scope)`
+            ? sql`scored as (select app, name, signature, 0::float8 as score from scope)`
             : sql`q(term) as (select distinct unnest(string_to_array(${terms}::text, ' '))),
               stats as materialized (
                 select count(*)::float8 as n, coalesce(nullif(avg(length), 0), 1)::float8 as avgdl
                 from scope),
               own as materialized (
-                select s.id, string_to_array(s.terms, ' ') as words
-                from executor_tool_search s
-                where s.listing in ${sql.in(listings)}
-                  and string_to_array(s.terms, ' ') && string_to_array(${terms}::text, ' ')),
+                select held.id, held.words
+                from (${held}) held
+                where coalesce(held.words && string_to_array(${terms}::text, ' '), false)),
               labelled as materialized (
                 select t.ordinal from t
                 where string_to_array(t.labels, ' ') && string_to_array(${terms}::text, ' ')),
               hits as materialized (
-                select scope.ordinal, scope.id, scope.name, scope.signature, scope.length, w.term,
+                select scope.ordinal, scope.id, scope.app, scope.name, scope.signature, scope.length, w.term,
                   count(*)::float8 as tf
                 from scope
                 join t using (ordinal)
@@ -393,15 +414,15 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
                   as w(term)
                 where (own.id is not null or scope.ordinal in (select ordinal from labelled))
                   and w.term in (select term from q)
-                group by scope.ordinal, scope.id, scope.name, scope.signature, scope.length, w.term),
+                group by scope.ordinal, scope.id, scope.app, scope.name, scope.signature, scope.length, w.term),
               df as materialized (select term, count(*)::float8 as df from hits group by term),
               scored as (
-                select hits.ordinal, hits.id, hits.name, hits.signature,
+                select hits.app, hits.name, hits.signature,
                   sum(ln(1 + (stats.n - df.df + 0.5) / (df.df + 0.5)) * hits.tf * ${BM25.k1 + 1}::float8
                     / (hits.tf + ${BM25.k1}::float8 * (${1 - BM25.b}::float8
                       + ${BM25.b}::float8 * hits.length / stats.avgdl)))::float8 as score
                 from hits join df using (term) cross join stats
-                group by hits.ordinal, hits.id, hits.name, hits.signature)`;
+                group by hits.ordinal, hits.id, hits.app, hits.name, hits.signature)`;
         const [page] =
           yield* sql`with t(ordinal, listing, app, target, labels, length) as (values ${values}),
           present as (
@@ -416,9 +437,9 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
             where ${permitted}),
           ${scored},
           best as (
-            select scope.app, scored.name, scored.signature, max(scored.score) as score
-            from scored join scope using (ordinal, id)
-            group by scope.app, scored.name, scored.signature),
+            select app, name, signature, max(score) as score
+            from scored
+            group by app, name, signature),
           merged as (
             select (array_agg(scope.id order by scope.ordinal, scope.id))[1] as id,
               min(scope.ordinal) as target, best.name, best.score,
@@ -435,7 +456,7 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
             order by score desc, target, name collate "C"
             offset ${input.offset} limit ${input.limit}),
           shown as (
-            select page.rank, page.target, page.ordinals, s.listing, s.tool, s.definitions,
+            select page.rank, page.target, page.ordinals, s.listing, ${kept},
               l.routers
             from page
             join executor_tool_search s on s.id = page.id

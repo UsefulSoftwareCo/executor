@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the runner does not record it, a large answer leaves no trace of its size."
+}

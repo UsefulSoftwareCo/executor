@@ -8,7 +8,7 @@ export const StepId = Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9-]{0
 );
 export type StepId = typeof StepId.Type;
 
-export const MachineGroup = Schema.Literals(["checks", "tests", "hosted", "journeys"]);
+export const MachineGroup = Schema.Literals(["checks", "tests", "hosted", "apps-next", "journeys"]);
 export type MachineGroup = typeof MachineGroup.Type;
 
 export type StepDefinition = {
@@ -231,6 +231,9 @@ export const GatePlan = Schema.Struct({
   ),
   proofCode: Schema.Struct({ touched: Schema.Boolean, paths: Schema.Array(Schema.String) }),
   hosted: Schema.Struct({ planned: Schema.Boolean, because: Schema.Array(Schema.String) }),
+  appsNext: Schema.optionalKey(
+    Schema.Struct({ planned: Schema.Boolean, because: Schema.Array(Schema.String) }),
+  ),
   journeys: Schema.Struct({
     considered: Schema.Int,
     sharedReasons: Schema.Array(Schema.String),

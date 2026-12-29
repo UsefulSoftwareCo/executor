@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If slow failures were forgotten too, every search of a chat would wait three seconds for an app whose service denies access or whose data cannot be read."
+}

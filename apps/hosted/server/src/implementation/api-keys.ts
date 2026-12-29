@@ -1,11 +1,12 @@
 import { apiKey } from "@better-auth/api-key";
 import type { GenericEndpointContext } from "@better-auth/core";
 import { fullAuthority } from "@executor-js/authorization";
-import { authCall } from "@executor-js/mcp-auth/oauth";
+import { authCall, runAuth } from "@executor-js/mcp-auth/oauth";
 import { APIError, getSessionFromCtx } from "better-auth/api";
 import { Effect, Option, Redacted, Schema } from "effect";
 import { ApiKeyId, ApiKeyMetadata, CreateApiKey, managedKeyName } from "../contracts/api-keys.ts";
 import { OrganizationId } from "../contracts/organization.ts";
+import { requireSessionOrganization } from "./session-organization.ts";
 
 export const apiKeys = apiKey({
   defaultPrefix: "exp_",
@@ -46,6 +47,7 @@ export const apiKeyManagement = async (ctx: GenericEndpointContext) => {
         throw new APIError("FORBIDDEN", {
           message: "You are not a member of that organization.",
         });
+      await runAuth(requireSessionOrganization(ctx, organization));
     }
   }
   if (!["/api-key/create", "/api-key/list", "/api-key/get", "/api-key/delete"].includes(ctx.path))

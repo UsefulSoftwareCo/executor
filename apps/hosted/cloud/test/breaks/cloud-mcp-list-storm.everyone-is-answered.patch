@@ -1,13 +1,13 @@
 diff --git a/apps/hosted/server/src/implementation/shared-reads.ts b/apps/hosted/server/src/implementation/shared-reads.ts
-index ff7316ae3c..cd1dc9fb41 100644
+index 967272db42..9229519f71 100644
 --- a/apps/hosted/server/src/implementation/shared-reads.ts
 +++ b/apps/hosted/server/src/implementation/shared-reads.ts
-@@ -54,7 +54,7 @@ export const makeSharedReads = (): SharedReads => {
-       Effect.suspend(() => {
-         const line = lines.get(key) ?? { running: 0, next: undefined };
-         lines.set(key, line);
--        const joined = line.next;
+@@ -106,7 +106,7 @@ export const makeSharedReads = ({
+         const name = lineOf(key);
+         const line = lines.get(name) ?? { running: 0, next: new Map<string, Round>() };
+         lines.set(name, line);
+-        const joined = line.next.get(key);
 +        const joined = undefined as Round | undefined;
          if (joined !== undefined)
            return restore(
-             Effect.flatMap(joined.ended.await, (ended) =>
+             Effect.flatMap(endOf(joined, triesMillis[misses]), (ended) => {

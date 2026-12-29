@@ -1,0 +1,13 @@
+diff --git a/packages/apps/src/implementation/mcp-session.ts b/packages/apps/src/implementation/mcp-session.ts
+index b3c41a9228..e2e0689fb5 100644
+--- a/packages/apps/src/implementation/mcp-session.ts
++++ b/packages/apps/src/implementation/mcp-session.ts
+@@ -150,7 +150,7 @@ export const keptSessionDigest = (
+         .map(([name, value]) => `${name}:${value}`)
+         .join("\n");
+       const bytes = new TextEncoder().encode(
+-        `${caller}\0${accountId ?? ""}\0${generation ?? ""}\0${url.href}\0${canonicalHeaders}`,
++        `${accountId ?? ""}\0${generation ?? ""}\0${url.href}\0${canonicalHeaders}`,
+       );
+       const digest = await crypto.subtle.digest("SHA-256", bytes);
+       return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");

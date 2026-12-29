@@ -1,0 +1,11 @@
+--- a/packages/mcp/src/implementation/skill-catalog.ts
++++ b/packages/mcp/src/implementation/skill-catalog.ts
+@@ -98,7 +98,7 @@
+       const key = JSON.stringify([caller, app.id, app.activeVersion]);
+       const now = yield* Clock.currentTimeMillis;
+       const running = loading.get(key);
+-      if (running?.permissions === permissions && now < running.until) return running.listed;
++      if (running?.permissions === permissions && now > running.until) return running.listed;
+       // external: a Workers request resumed by another request's fiber runs in that request's I/O
+       // context, so listings share a running load through a native promise.
+       const mark: ListingLoad = {

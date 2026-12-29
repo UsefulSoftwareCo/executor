@@ -1,12 +1,14 @@
 import { Effect, Exit, Scope } from "effect";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { mkdtempSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { startAppsHost } from "../src/node/host-process.ts";
-import { defaultHostLimits } from "../src/contracts/limits.ts";
+import type { StoredBuild } from "../src/contracts/host-api.ts";
+import { defaultHostLimits, type HostLimits } from "../src/contracts/limits.ts";
 import type { CapabilitiesHandler } from "../src/node/host-client.ts";
 import type { Invocation } from "../src/worker/records.ts";
 
@@ -245,6 +247,10 @@ export default class extends WorkerEntrypoint {
         });
         return json({ held: true });
       }
+      case "/wait": {
+        await pause(Number(url.searchParams.get("ms") ?? 0));
+        return json({ waited: true });
+      }
       case "/due": {
         const result = await db.exec({ sql: "SELECT id, at, done_at FROM due ORDER BY id" });
         return json(result.rows.map(([id, at, doneAt]) => ({ id, at, doneAt })));
@@ -305,11 +311,41 @@ export interface Answer {
   readonly ms: number;
 }
 
+export interface VendoredCode {
+  readonly imports: string;
+  readonly answers: Readonly<Record<string, string>>;
+  readonly modules?: StoredBuild["modules"];
+  readonly vendor: Readonly<Record<string, string>>;
+}
+
+const vendoredModules = (code: VendoredCode, observer: string): StoredBuild["modules"] => ({
+  "app.js": `import App from "./stateless.js";
+${code.imports}
+const answers = {
+${Object.entries(code.answers)
+  .map(([name, body]) => `  ${JSON.stringify(name)}: async () => { ${body} },`)
+  .join("\n")}
+};
+export default class extends App {
+  async route(url) {
+    try {
+      return Response.json(await answers[url.pathname.slice(1)]());
+    } catch (error) {
+      return Response.json(String(error), { status: 500 });
+    }
+  }
+}
+`,
+  "stateless.js": appModule(observer),
+  ...code.modules,
+});
+
 export interface StatelessHost {
   readonly app: string;
   readonly call: (method: string, route: string, body?: unknown) => Promise<Answer>;
   readonly json: <A>(method: string, route: string, body?: unknown) => Promise<A>;
   readonly records: () => Promise<ReadonlyArray<Invocation>>;
+  readonly note: (row: Invocation) => Promise<void>;
   readonly until: <A>(
     found: (records: ReadonlyArray<Invocation>) => A | undefined,
     withinMs: number,
@@ -321,6 +357,10 @@ export interface StatelessHost {
   ) => Promise<A | undefined>;
   readonly neighbour: () => Promise<{
     readonly app: string;
+    readonly call: (method: string, route: string, body?: unknown) => Promise<Answer>;
+  }>;
+  readonly vendored: (code: VendoredCode) => Promise<{
+    readonly ok: boolean;
     readonly call: (method: string, route: string, body?: unknown) => Promise<Answer>;
   }>;
   readonly profile: (name: string) => Promise<unknown>;
@@ -378,7 +418,10 @@ const waitFor = async <A>(read: () => Promise<A | undefined> | A | undefined, wi
   }
 };
 
-const served = (capabilities: CapabilitiesHandler | undefined) =>
+const served = (
+  capabilities: CapabilitiesHandler | undefined,
+  hostLimits: Partial<HostLimits> | undefined,
+) =>
   Effect.gen(function* () {
     const directory = yield* Effect.acquireRelease(
       Effect.sync(() => mkdtempSync(path.join(tmpdir(), "stateless-host-"))),
@@ -388,22 +431,30 @@ const served = (capabilities: CapabilitiesHandler | undefined) =>
     const lines: Array<string> = [];
     const host = yield* startAppsHost({
       directory,
-      hostLimits: { ...defaultHostLimits, wakeSpacingMs: 0, wakesPerHour: 100_000 },
+      hostLimits: { ...defaultHostLimits, wakeSpacingMs: 0, wakesPerHour: 100_000, ...hostLimits },
       egress: { allowPrivateAppFetch: true },
       capabilities,
       onOutput: (line) => lines.push(line),
     }).pipe(Effect.provide(NodeServices.layer), Effect.orDie);
     const named = () => `app_stateless_${crypto.randomUUID().slice(0, 8)}`;
     const app = named();
-    const deployOf = (app: string) =>
+    const deployOf = (app: string, code?: VendoredCode) =>
       Effect.gen(function* () {
+        const vendorSet = code === undefined ? undefined : JSON.stringify(code.vendor);
+        const vendor =
+          vendorSet === undefined ? null : createHash("sha256").update(vendorSet).digest("hex");
+        if (vendorSet !== undefined)
+          writeFileSync(path.join(directory, "vendor", `${vendor}.json`), vendorSet);
         const build = `bld_${crypto.randomUUID().slice(0, 8)}`;
         yield* host
           .storeBuild(build, {
             mainModule: "app.js",
-            modules: { "app.js": appModule(observer.origin) },
+            modules:
+              code === undefined
+                ? { "app.js": appModule(observer.origin) }
+                : vendoredModules(code, observer.origin),
             url: `https://${app}.test.invalid`,
-            vendor: null,
+            vendor,
             contractVersion: 2,
           })
           .pipe(Effect.orDie);
@@ -447,6 +498,12 @@ const served = (capabilities: CapabilitiesHandler | undefined) =>
         (a, b) => a.startedAt - b.startedAt,
       );
     };
+    const note = async (row: Invocation) => {
+      const answer = await Effect.runPromise(
+        host.records(app, { op: "note", row }).pipe(Effect.orDie),
+      );
+      if (!answer.ok) throw new Error(JSON.stringify(answer.error));
+    };
     const observed = (): Observed => ({
       hits: observer.state.hits,
       seen: [...observer.state.seen],
@@ -463,6 +520,7 @@ const served = (capabilities: CapabilitiesHandler | undefined) =>
         return JSON.parse(answer.text) as A;
       },
       records,
+      note,
       until: <A>(found: (records: ReadonlyArray<Invocation>) => A | undefined, withinMs: number) =>
         waitFor(async () => found(await records()), withinMs),
       observed,
@@ -474,6 +532,11 @@ const served = (capabilities: CapabilitiesHandler | undefined) =>
         const deployed = await Effect.runPromise(deployOf(other));
         if (!deployed.ok) throw new Error(JSON.stringify(deployed.error));
         return { app: other, call: callOf(other) };
+      },
+      vendored: async (code: VendoredCode) => {
+        const other = named();
+        const deployed = await Effect.runPromise(deployOf(other, code));
+        return { ok: deployed.ok, call: callOf(other) };
       },
       profile: (name: string) =>
         Effect.runPromise(host.readProfile(app, { name, owner: { kind: "app" } })),
@@ -497,13 +560,14 @@ const served = (capabilities: CapabilitiesHandler | undefined) =>
 
 export const statelessHostWith = (
   capabilities?: CapabilitiesHandler,
+  hostLimits?: Partial<HostLimits>,
 ): Effect.Effect<StatelessHost, never, Scope.Scope> =>
   Effect.map(
     Effect.acquireRelease(
       Effect.promise(async () => {
         const scope = await Effect.runPromise(Scope.make());
         const host = await Effect.runPromise(
-          served(capabilities).pipe(Effect.provideService(Scope.Scope, scope)),
+          served(capabilities, hostLimits).pipe(Effect.provideService(Scope.Scope, scope)),
         ).catch(async (cause: unknown) => {
           await Effect.runPromise(Scope.close(scope, Exit.void));
           throw cause;

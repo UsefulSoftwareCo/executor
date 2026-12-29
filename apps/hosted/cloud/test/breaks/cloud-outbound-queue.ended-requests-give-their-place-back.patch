@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/app-outbound-routes.ts b/apps/hosted/cloud/src/implementation/app-outbound-routes.ts
+index 29afb4cba1..909c47dc98 100644
+--- a/apps/hosted/cloud/src/implementation/app-outbound-routes.ts
++++ b/apps/hosted/cloud/src/implementation/app-outbound-routes.ts
+@@ -211,6 +211,7 @@ export const appOutboundRoutes = (abandonAfter = cancelledFor) => {
+         const started = performance.now();
+         try {
+           request.signal.throwIfAborted();
++          taken.release();
+           const response = await settledOrCancelled(
+             taken.slot === undefined
+               ? // external: workerd ignores a received request's own signal when it is sent on.

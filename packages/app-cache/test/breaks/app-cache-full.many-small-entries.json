@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the entry limit, small entries pile up past the size the store is meant to hold."
+}

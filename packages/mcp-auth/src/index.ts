@@ -48,6 +48,7 @@ export {
   grantPins,
   policyPins,
   targetedLinks,
+  targetsAccount,
   untargetedLinkRefusal,
   grantEventAccess,
   GrantForbidden,

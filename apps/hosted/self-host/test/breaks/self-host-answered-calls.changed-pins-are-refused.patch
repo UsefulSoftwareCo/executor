@@ -1,0 +1,11 @@
+diff --git a/packages/mcp/src/implementation/executions.ts b/packages/mcp/src/implementation/executions.ts
+--- a/packages/mcp/src/implementation/executions.ts
++++ b/packages/mcp/src/implementation/executions.ts
+@@ -1092,7 +1092,6 @@ export const makeExecutions = (
+             ),
+             Match.when({ kind: "input" }, (pending) =>
+               backend.authorizeElicitation(pending.request.tool).pipe(
+-                Effect.provideService(CurrentUsedAccounts, run.usedAccounts),
+                 Effect.matchEffect({
+                   onSuccess: () => Deferred.succeed(pending.response, response),
+                   onFailure: (error) => Deferred.fail(pending.response, error),

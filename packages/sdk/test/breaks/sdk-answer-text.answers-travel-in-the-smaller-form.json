@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If answers are sent as they are, one with a few characters outside Latin-1 takes two bytes for every character."
+}

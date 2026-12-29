@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With two runs of blanks allowed side by side, the search tries every way to split them, so 60,000 blanks after an unfinished import take seconds of CPU and the time grows with the square of the length."
+}

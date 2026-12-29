@@ -214,9 +214,10 @@ export const versionRequirementAccounts = (
   sql: SqlClient.SqlClient,
   executor: Executor,
   version: AppVersion,
+  permitted: (account: AccountId) => boolean = () => true,
 ) =>
   Object.keys(version.requirements.accounts).length === 0
-    ? Effect.succeed({ appLinks: {}, userLinks: {} })
+    ? Effect.succeed({ appLinks: {}, userLinks: {}, permittedUserLinks: {} })
     : Effect.all(
         {
           app: linkedAccountsOf(sql, executor, version.app, null),
@@ -227,6 +228,11 @@ export const versionRequirementAccounts = (
         Effect.map((links) => ({
           appLinks: linkedRequirements(version.requirements.accounts, "app", links.app),
           userLinks: linkedRequirements(version.requirements.accounts, "user", links.user),
+          permittedUserLinks: linkedRequirements(
+            version.requirements.accounts,
+            "user",
+            links.user.filter((link) => permitted(link.account.id)),
+          ),
         })),
       );
 
@@ -526,6 +532,7 @@ export const localResourceLifecycle = (
         return (yield* linkedAccountsOf(sql, sdk, app, localActor)).map((link) => ({
           requirement: link.requirement,
           account: link.account.id,
+          provider: link.account.provider,
         }));
       }),
     appLinks: (input) =>
@@ -535,6 +542,7 @@ export const localResourceLifecycle = (
         return (yield* linkedAccountsOf(sql, sdk, app, null)).map((link) => ({
           requirement: link.requirement,
           account: link.account.id,
+          provider: link.account.provider,
         }));
       }),
     sourceActorLost: (input) =>

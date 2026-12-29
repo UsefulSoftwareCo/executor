@@ -2,6 +2,7 @@ import { providerReason } from "./provider-reason.ts";
 import { withLegacyKeys } from "@executor-js/utils/legacy-keys";
 import {
   ApiErrorResponse,
+  type CallerSession,
   FailureCode,
   FailureFields,
   FailureMessage,
@@ -93,6 +94,12 @@ export type ToolApprovalIssuer = typeof ToolApprovalIssuer.Type;
 export interface ToolInvocationOptions {
   readonly elicitation?: ElicitationHandler;
   readonly issuer?: ToolApprovalIssuer;
+  /**
+   * The client session the call comes from, as an opaque name the host derives: one MCP client
+   * session of one caller, say. The app keeps state it holds for a caller between calls, such as
+   * an upstream MCP session, only under it; a call without it keeps none.
+   */
+  readonly callerSession?: typeof CallerSession.Type;
 }
 /** How an in-process caller with its own wait bound reads a tool listing. Not an HTTP input. */
 export interface ToolListOptions extends CatalogReadOptions {
@@ -100,7 +107,7 @@ export interface ToolListOptions extends CatalogReadOptions {
    * Report a listing that another request started at least this long ago, and that is still
    * running, as `ToolListingTimedOut` at once instead of waiting for it. A caller that gives up
    * after this long, such as MCP discovery, would not get it in time. Such a caller is also told
-   * at once about a remembered slow failure. Without it the read waits for a live evaluation.
+   * at once about a remembered failure. Without it the read waits for a live evaluation.
    */
   readonly reportRunningAfterMillis?: number;
   /**
@@ -190,6 +197,25 @@ export interface SearchablePrefetched {
   readonly owner: OwnerId;
   readonly value: unknown;
 }
+/**
+ * Host-only: the reads `skills.bundle` would make for many targets of one owner, made ahead
+ * ({@link PrefetchHost}'s `skills`). `value` is opaque to the host. `skills.bundle` uses an entry
+ * only for the app, version and accounts it was made for, under the same actor; any other read is
+ * live. Never supplied by authored code.
+ */
+export const SkillsPrefetch = Context.Reference<SkillsPrefetched | undefined>(
+  "executor/SkillsPrefetch",
+  { defaultValue: () => undefined },
+);
+/**
+ * What {@link PrefetchHost}'s `skills` read, for {@link SkillsPrefetch}. `refused` collects the apps
+ * whose bundle failed because a check made with the read no longer passed.
+ */
+export interface SkillsPrefetched {
+  readonly owner: OwnerId;
+  readonly refused: ReadonlySet<AppId>;
+  readonly value: unknown;
+}
 /** Host-only reads made ahead for a tool call, outside the public HTTP/Promise facade. */
 export const PrefetchHost = Symbol("executor.PrefetchHost");
 export interface PrefetchHost {
@@ -208,19 +234,50 @@ export interface PrefetchHost {
     }>;
   }) => Effect.Effect<SearchablePrefetched>;
   /**
+   * The apps, versions and accounts `skills.bundle` reads for each target, after the host's own
+   * checks resolved its version and accounts, in two statements for every target together. A target
+   * whose app was not found fails its bundle with `AppNotFound`.
+   *
+   * A bundle served from them passes the actor's app recheck and the account grants after its
+   * skills load, whether they were kept or the app's code just ran. Beside that recheck, and once
+   * more before an app's code runs, `allowed` says which of the asked apps the host still lets this
+   * caller load with the same accounts. `running` names those whose code is to run. An app whose
+   * account got new credentials since they were read does not run.
+   *
+   * Bundles that wait for a check together share its statements, and each passes or fails on its
+   * own. A shared check is tried once for each of `triesMillis`, the time it may take. When none
+   * succeeds, it and all later ones are made for one bundle at a time.
+   */
+  readonly skills: (input: {
+    readonly owner: OwnerId;
+    readonly targets: ReadonlyArray<{
+      readonly app: AppId;
+      readonly version: VersionId;
+      readonly accounts: AppAccounts;
+    }>;
+    readonly allowed: (
+      apps: ReadonlyArray<AppId>,
+      running: ReadonlyArray<AppId>,
+    ) => Effect.Effect<ReadonlySet<AppId>, StorageError>;
+    readonly triesMillis: ReadonlyArray<number>;
+  }) => Effect.Effect<SkillsPrefetched, StorageError>;
+  /**
    * The reads `apps.get` and then `tools.call` make for one app, as effects of one statement each
    * that never fail, for the host to send in one batch beside its own checks. Without `known`,
    * only the app is read. With it, the accounts `known.accounts` names are read too, with the
    * `CurrentActor`'s app recheck for them and the grants of the accounts `known.hint` says hold
    * one (those whose requirement may sign in with something other than secrets without a hint):
    * `known` is the accounts and hint the host's previous call for this app resolved, and names
-   * rows to read, nothing more. Once the leaves have run, `take` returns what they read.
+   * rows to read, nothing more. Once the leaves have run, `take` returns what they read, as values
+   * for one call; it may run once for each of several calls. Selections with the same `key` read
+   * the same rows for one `CurrentActor`.
    */
   readonly invocation: (selection: {
     readonly app: AppId;
     readonly owner: OwnerId;
     readonly known?: { readonly accounts: AppAccounts; readonly hint: unknown } | undefined;
   }) => {
+    readonly key: string;
     readonly leaves: ReadonlyArray<Effect.Effect<void>>;
     readonly take: Effect.Effect<PrefetchedInvocation>;
   };

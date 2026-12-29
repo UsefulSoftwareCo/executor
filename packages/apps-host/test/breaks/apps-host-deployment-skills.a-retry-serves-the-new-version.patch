@@ -1,0 +1,26 @@
+diff --git a/packages/apps-host/src/node/gateway.ts b/packages/apps-host/src/node/gateway.ts
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -928,6 +928,13 @@ export const appsHostBackend = <E extends Error>(
+       const now = yield* settledAfter(first);
+       return now === undefined || now.id === first.id ? catalog : yield* catalogFrom(now, bodies);
+     });
++  const packagedByApp = new Map<string, ReadonlyArray<StoredSkill> | undefined>();
++  const packagedOf = (deployment: ActiveDeployment) =>
++    packagedByApp.has(deployment.app)
++      ? Effect.succeed(packagedByApp.get(deployment.app))
++      : Effect.tap(plane.skills(deployment), (read) =>
++          Effect.sync(() => packagedByApp.set(deployment.app, read)),
++        );
+   const catalogFrom = (deployment: ActiveDeployment, bodies: boolean) =>
+     Effect.gen(function* () {
+       const instructions = deployment.per_member
+@@ -944,7 +951,7 @@ export const appsHostBackend = <E extends Error>(
+           )).instructions
+         : deployment.instructions;
+       const [packaged, catalog] = yield* Effect.all(
+-        [plane.skills(deployment), catalogSkills(deployment, bodies)],
++        [packagedOf(deployment), catalogSkills(deployment, bodies)],
+         { concurrency: 2 },
+       );
+       const app = yield* skillApp(deployment);

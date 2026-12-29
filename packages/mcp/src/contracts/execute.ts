@@ -45,6 +45,21 @@ export const AppAccountRequired = UserFacingError.define({
   },
 });
 
+export const AppAccountsChanged = UserFacingError.define({
+  tag: "AppAccountsChanged",
+  status: 409,
+  fields: { app: Schema.String },
+  title: "The app's accounts changed",
+  description:
+    "This call did not run: the accounts it would use, or may use, changed since this program first called the app.",
+  recovery: {
+    action:
+      "Ask the user before writing with the accounts linked now. Do what is left in a new execute or call. Do not run the whole program again, and do not repeat calls marked success.",
+    instructions:
+      "While this program ran or waited, the accounts linked to this app or the ones this connection may use changed. A program keeps the accounts it first called an app with, so this call did not run. Earlier calls did, and some may have written: do not run the whole program again. Do what is left in a new execute or call, which uses the accounts linked now, and do not repeat calls marked success. What this program read from the app came from the earlier accounts, so ask the user before writing it to the new ones.",
+  },
+});
+
 export const AppDiscoveryTimedOut = UserFacingError.define({
   tag: "AppDiscoveryTimedOut",
   status: 504,
