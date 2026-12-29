@@ -183,6 +183,34 @@ function querystringValue(
   }
   return encodeURIComponent(kind === "json" ? JSON.stringify(value) : scalar(value));
 }
+/** Whether a `deepObject` value holds a list or object that Swagger would write as JSON or repeat. */
+const nestsDeeper = (style: unknown, value: unknown): value is object =>
+  style === "deepObject" &&
+  typeof value === "object" &&
+  value !== null &&
+  (Array.isArray(value) ||
+    Object.values(value).some((item) => typeof item === "object" && item !== null));
+/**
+ * Every scalar of a nested `deepObject` value under its full name, such as `items[0][price]`.
+ * OpenAPI leaves nesting undefined; this is how Stripe's own SDKs send it.
+ */
+function deepObjectPairs(name: string, value: unknown): (readonly [string, string])[] {
+  if (value === null) return [[name, ""]];
+  if (typeof value !== "object") return [[name, scalar(value)]];
+  return Object.entries(value).flatMap(([key, item]) => deepObjectPairs(`${name}[${key}]`, item));
+}
+const encodedPairs = (pairs: readonly (readonly [string, string])[]) =>
+  pairs.map((pair) => pair.map(encodeURIComponent).join("=")).join("&");
+/** Adds nested fields to the form Swagger built. Other bodies have none. */
+function withFields(
+  body: string | Blob | FormData | undefined,
+  pairs: readonly (readonly [string, string])[],
+) {
+  if (body instanceof FormData) for (const [name, value] of pairs) body.append(name, value);
+  return typeof body === "string"
+    ? [body, encodedPairs(pairs)].filter((part) => part !== "").join("&")
+    : body;
+}
 /** What decides whether an account can call an operation: its transport and security. */
 export interface OpenapiOperationAccess {
   readonly streaming?: true;
@@ -280,6 +308,10 @@ export function createRequest(config: {
                   throw new Error("A required querystring parameter is missing");
                 return false;
               }
+              if (p.in === "query" && nestsDeeper(p.style, value)) {
+                querystrings.push(encodedPairs(deepObjectPairs(p.name, value)));
+                return false;
+              }
               if (group !== undefined) parameters[`${p.in}.${p.name}`] = value;
               return true;
             });
@@ -288,8 +320,19 @@ export function createRequest(config: {
               args.contentType === undefined ? Object.keys(content)[0] : scalar(args.contentType);
             const media = contentType === undefined ? undefined : content[contentType];
             let body: unknown = args.body;
+            const nestedFields: (readonly [string, string])[] = [];
             if (body !== undefined && media !== undefined && contentType !== undefined) {
               const kind = openapiMediaKind(contentType);
+              if ((kind === "form" || kind === "multipart") && media.encoding !== undefined) {
+                const { encoding } = media;
+                body = Object.fromEntries(
+                  Object.entries(object(body)).filter(([name, field]) => {
+                    if (!nestsDeeper(object(encoding[name] ?? {}).style, field)) return true;
+                    nestedFields.push(...deepObjectPairs(name, field));
+                    return false;
+                  }),
+                );
+              }
               if (kind === "json") body = JSON.stringify(body);
               else if (kind === "binary") body = new Blob([bytes(body)]);
               else if (kind === "multipart") {
@@ -351,7 +394,7 @@ export function createRequest(config: {
             const headers = new Headers(prepared.headers);
             if (!headers.has("user-agent")) headers.set("user-agent", "Executor");
             if (prepared.body instanceof FormData) headers.delete("content-type");
-            return { ...prepared, url, headers };
+            return { ...prepared, body: withFields(prepared.body, nestedFields), url, headers };
           },
           catch: () => new OpenapiError({ reason: "invalid_input", operation }),
         });

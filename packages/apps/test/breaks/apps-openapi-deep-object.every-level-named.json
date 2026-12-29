@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If only the first level is named and the rest is sent as JSON, an API such as Stripe cannot read a list or nested object, so a subscription's items or a customer's address never arrive."
+}

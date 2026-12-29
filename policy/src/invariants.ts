@@ -334,6 +334,17 @@ export const invariants = {
       "../src/implementation/openapi.ts",
     ],
   },
+  "openapi-deep-object-names-every-level": {
+    file: "packages/apps/test/openapi-deep-object.test.ts",
+    rule: "An OpenAPI query parameter or form field with style deepObject sends every scalar under its full name, such as items[0][price], including inside lists and nested objects.",
+    whyNoSurface:
+      "A surface shows the tool's result but not the field names the API received. The test runs the compiler and request builder and reads the fields back from the request passed to fetch.",
+    imports: [
+      "../src/contracts/schema.ts",
+      "../src/implementation/openapi-compile.ts",
+      "../src/implementation/openapi.ts",
+    ],
+  },
   "openapi-query-reserved-hash-refused": {
     file: "packages/apps/test/openapi-query.test.ts",
     rule: "An OpenAPI call with a literal # in an allowReserved query value fails with invalid_input before sending a request.",
