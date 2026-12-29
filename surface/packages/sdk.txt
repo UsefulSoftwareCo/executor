@@ -7649,7 +7649,9 @@
 @executor-js/sdk  ToolCallFailed  value{1}.tool: brand<NonEmptyString, "ToolName">
 @executor-js/sdk  ToolCallFailed  value{1}.version: brand<String, "dpl">
 @executor-js/sdk  ToolCallKindObserved  const
-@executor-js/sdk  ToolCallKindObserved  value: Reference<(kind: "mutation" | "query") => void | undefined>
+@executor-js/sdk  ToolCallKindObserved  value: Reference<undefined | {1}>
+@executor-js/sdk  ToolCallKindObserved  value{1}.known: (kind: "mutation" | "query") => void
+@executor-js/sdk  ToolCallKindObserved  value{1}.looking: (lookup: Fiber<"mutation" | "query" | undefined, never>) => void
 @executor-js/sdk  ToolCallResult  const, type
 @executor-js/sdk  ToolCallResult  type: (typeof ToolCallResult)["Type"]
 @executor-js/sdk  ToolCallResult  value: Union<readonly [typeof ToolCompleted, typeof ToolPending]>

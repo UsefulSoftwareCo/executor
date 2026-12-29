@@ -5888,6 +5888,34 @@ export const invariants = {
       "The answer shows it only when the accounts change while one program runs. The test runs the self-host MCP server and compares each call with the accounts the state at that moment names.",
     imports: ["../testing/remembered-apps.ts"],
   },
+  "calls-are-recorded-with-a-late-kind": {
+    file: "apps/hosted/self-host/test/recorded-kinds.test.ts",
+    rule: "A call that names no kind is answered without waiting for its app's tools to be listed, and is recorded with the kind the list gives its tool, however late the list arrives within the record's own limit.",
+    whyNoSurface:
+      "The answer never shows the kind, and Activity shows it only when the list happens to be slower than the call. The test runs the MCP server, holds the list until the call has been answered and reads the record.",
+    imports: ["../testing/recorded-kinds.ts"],
+  },
+  "written-records-get-their-kind-later": {
+    file: "apps/hosted/self-host/test/recorded-kinds.test.ts",
+    rule: "A failed call, and a call whose app takes longer to list than a record waits, is recorded once without its kind, and that record gets the kind when the list arrives.",
+    whyNoSurface:
+      "Activity shows it only when the list is slower than the call and its record. The test runs the MCP server, holds the list until the record is written and reads the record before and after.",
+    imports: ["../testing/recorded-kinds.ts"],
+  },
+  "new-format-calls-are-recorded-with-their-kind": {
+    file: "apps/hosted/self-host/test/recorded-kinds.test.ts",
+    rule: "Each call to a new-format app's listed tool is recorded once, with whether that tool only reads.",
+    whyNoSurface:
+      "The answer never shows the kind. The test runs the MCP server with a new-format app and reads the records.",
+    imports: ["../testing/recorded-kinds.ts"],
+  },
+  "unknown-call-kinds-are-not-guessed": {
+    file: "apps/hosted/self-host/test/recorded-kinds.test.ts",
+    rule: "A call to a tool its app does not have, or to an app whose tools cannot be listed, is recorded once and without a kind.",
+    whyNoSurface:
+      "The answer never shows the kind. The test runs the MCP server, lets the list fail and reads the record.",
+    imports: ["../testing/recorded-kinds.ts"],
+  },
   "approved-new-format-calls-run-under-pins": {
     file: "apps/hosted/self-host/test/answered-calls.test.ts",
     rule: "On a pinned connection whose pins and linked accounts stay the same, an approved call to a new-format app runs, with the account it was asked for. That holds however it was approved, in the client or on the approval page, and also when the connection does not allow a call without an account.",

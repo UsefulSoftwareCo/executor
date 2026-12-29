@@ -50,6 +50,7 @@ import {
   SourceFilePath,
   StorageError,
   ToolCallFailed,
+  ToolCallKindObserved,
   ToolName,
   ToolNotFound,
   VersionId,
@@ -1302,8 +1303,11 @@ export const appsHostBackend = <E extends Error>(
         );
       if (deployment.mcp_path === null)
         return yield* new ToolNotFound({ app: input.app, version, tool: input.tool });
+      const memberListed = deployment.per_member
+        ? yield* plane.memberTool(deployment, yield* options.caller, input.tool)
+        : undefined;
       const memberTool: McpTool | undefined = deployment.per_member
-        ? ((yield* plane.memberTool(deployment, yield* options.caller, input.tool)) ?? {
+        ? (memberListed ?? {
             name: input.tool,
             description: "",
             inputSchema: { type: "object" },
@@ -1351,6 +1355,8 @@ export const appsHostBackend = <E extends Error>(
           name: ToolName.make(tool.name),
           readOnly: tool.readOnly,
         });
+      if (!deployment.per_member || memberListed !== undefined)
+        (yield* ToolCallKindObserved)?.known(tool.readOnly ? "query" : "mutation");
       const identity = yield* options.caller;
       const pins = yield* linkedPins(input.app);
       const asked =

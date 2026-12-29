@@ -144,6 +144,12 @@ export const executeSearchHost = (apps: number) =>
             : Effect.tap(hooks.appsResolving(owner, apps), Effect.orDie(sharedRead.afterwards)),
         ),
     });
+    const askService = (app: string) =>
+      Effect.gen(function* () {
+        if (service.watched !== app) return;
+        service.asked += 1;
+        if (service.answers !== undefined) yield* Deferred.await(service.answers);
+      });
     const buildSdk = Effect.gen(function* () {
       const lifecycle = yield* hostedResourceLifecycle;
       const executor: Executor = yield* createExecutor({
@@ -159,10 +165,7 @@ export const executeSearchHost = (apps: number) =>
         runtime: runtimeAdapter({
           inspect: ({ app }: { readonly app: string }) =>
             Effect.gen(function* () {
-              if (service.watched === app) {
-                service.asked += 1;
-                if (service.answers !== undefined) yield* Deferred.await(service.answers);
-              }
+              yield* askService(app);
               if (service.refusesSignIn.has(app))
                 return yield* new ProviderError({ reason: "unauthorized", status: 401 });
               return service.down.has(app)
@@ -175,7 +178,7 @@ export const executeSearchHost = (apps: number) =>
                 : { tools: [findTool], routers: [] };
             }),
           call: ({ app }: { readonly app: string }) =>
-            Effect.sync(() => {
+            Effect.map(askService(app), () => {
               called.push(app);
               return "found";
             }),
