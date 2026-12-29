@@ -4,6 +4,7 @@ import {
   singleResourceOrigin,
   type GrantObservers,
 } from "@executor-js/hosted-server";
+import { hostOnlyCookiePrefix } from "@executor-js/hosted-server/browser/contracts";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
 import { organization } from "better-auth/plugins/organization";
 import { Config, Effect, Option, Redacted, Schema } from "effect";
@@ -113,6 +114,12 @@ export const selfHostAuthOptions = (
   const base = authOptions({ ...settings, impersonation: "off" }, ipAddressHeaders, observers);
   return {
     ...base,
+    advanced: {
+      ...base.advanced,
+      cookiePrefix: hostOnlyCookiePrefix(settings.url, base.advanced.cookiePrefix),
+      useSecureCookies: false,
+      defaultCookieAttributes: { secure: new URL(settings.url).protocol === "https:" },
+    },
     emailAndPassword: { enabled: true, disableSignUp: true },
     plugins: [
       organization({ disableOrganizationDeletion: true, allowUserToCreateOrganization: false }),

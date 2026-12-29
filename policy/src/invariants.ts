@@ -5131,6 +5131,20 @@ export const invariants = {
       "It takes access that outlasts an expired sign-in, which no surface can bring about. The test moves the stored times and asks the host's own check of the access.",
     imports: ["../../server/testing/sign-in-end.ts", "../testing/database-host.ts"],
   },
+  "self-host-sign-in-cookies-belong-to-one-host": {
+    file: "apps/hosted/self-host/test/sign-in-cookies.test.ts",
+    rule: "On a self-host served over HTTPS, every cookie that signs a person in is host-only: its name starts with __Host-, it is Secure, its path is / and it names no domain. Over HTTP the cookies keep their plain names.",
+    whyNoSurface:
+      "A browser keeps cookie names and attributes to itself, and a page looks the same with either name.",
+    imports: ["../testing/database-host.ts"],
+  },
+  "self-host-sign-in-cookies-read-by-exact-name": {
+    file: "apps/hosted/self-host/test/sign-in-cookies.test.ts",
+    rule: "The self-host dashboard takes a sign-in only from a cookie with exactly the name it set. A cookie whose name differs in any character, including white space, counts as absent.",
+    whyNoSurface:
+      "Browsers send Executor's own cookies as Executor set them, so a signed-in page looks the same either way.",
+    imports: ["../testing/database-host.ts"],
+  },
   "cloud-access-outlasts-an-expired-sign-in": {
     file: "apps/hosted/cloud/test/sign-in-end.test.ts",
     rule: "With Cloud's own sign-in settings: access that a client can renew works until it expires, although the browser sign-in that approved it expired first. Access that cannot be renewed ends with the sign-in. The client then renews without a sign-in.",
