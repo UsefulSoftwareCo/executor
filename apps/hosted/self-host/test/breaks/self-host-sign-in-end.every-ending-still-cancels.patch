@@ -1,0 +1,11 @@
+--- a/apps/hosted/server/src/implementation/device-accounts.ts
++++ b/apps/hosted/server/src/implementation/device-accounts.ts
+@@ -180,7 +180,7 @@
+     after: [
+       {
+         // external: Better Auth's own endpoint skips sessions that have already expired.
+-        matcher: (ctx) => ctx.path === "/revoke-other-sessions",
++        matcher: () => false,
+         handler: createAuthMiddleware(async (ctx) => {
+           if (ctx.context.returned instanceof Error) return;
+           const active = await getSessionFromCtx(ctx, { disableRefresh: true });

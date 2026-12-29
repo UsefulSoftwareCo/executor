@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Any statement on another table would lose what the app stored."
+}

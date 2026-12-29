@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A repeated acquire would take a second lease on a load that the first one already claimed."
+}

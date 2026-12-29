@@ -1,4 +1,5 @@
 import { deviceAccounts } from "./device-accounts.ts";
+import { sessionDeletion } from "./session-deletion.ts";
 import type { ImpersonationPolicy } from "./impersonation-policy.ts";
 import { endImpersonations, guardImpersonation } from "./impersonation.ts";
 import { apiKeys, apiKeyManagement } from "./api-keys.ts";
@@ -102,6 +103,7 @@ export const authOptions = (
     account: { encryptOAuthTokens: true },
     onAPIError: { errorURL: `${settings.url}/login` },
     plugins: [
+      sessionDeletion,
       admin(),
       endImpersonations,
       explicitOrganizationAuth,

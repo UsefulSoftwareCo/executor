@@ -1,0 +1,11 @@
+--- a/packages/app-cache/src/sqlite.ts
++++ b/packages/app-cache/src/sqlite.ts
+@@ -172,7 +172,7 @@ export const sqliteCache = (storage: CacheSqlStorage) => {
+           };
+           const evictOldest = () => {
+             const { bytes, count } = used();
+-            const publishedBeforeItsParts = `touched - (fresh < stale OR ifnull(value GLOB '${catalogManifest}', 0)) * ${longestAheadOfPartsMs}`;
++            const publishedBeforeItsParts = "touched";
+             const { cutoff } = Schema.decodeUnknownSync(Cutoff)(
+               storage.sql
+                 .exec(

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "After signing out everywhere else, access approved by a sign-in that had just expired would keep working for up to an hour."
+}
