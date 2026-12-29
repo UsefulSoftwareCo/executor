@@ -1306,9 +1306,37 @@ export const invariants = {
   },
   "apps-host-skills-content-and-revision": {
     file: "packages/apps-host/test/deployment-skills.test.ts",
-    rule: "Listing, bundling and reading serve the packaged skills, less those the app's own catalog replaces, then the catalog's, and an unchanged version keeps the revision it was served with before.",
+    rule: "Listing, bundling and reading serve the packaged skills, less those the app's own catalog replaces, then the catalog's. All three answer with one revision, taken from packaged files and from the digests the app lists for its own, so an unchanged version keeps the revision it was served with before.",
     whyNoSurface:
       "Journeys show that packaged skills are listed and read. A revision that changed for every app at once would still look valid to each of them; the test compares it with recorded values.",
+    imports: ["../testing/deployment-skills.ts"],
+  },
+  "apps-host-skill-read-reads-its-file-alone": {
+    file: "packages/apps-host/test/skill-reads.test.ts",
+    rule: "Reading one file of a skill an app serves from its own MCP server asks that server for the skill list and that file only, however many skills it lists.",
+    whyNoSurface:
+      "The answer is the same either way until the server lists so many skills, or answers so slowly, that reading them all passes the limit. The number of reads is the rule, and no surface shows it.",
+    imports: ["../testing/deployment-skills.ts", "../testing/slow-remote.ts"],
+  },
+  "apps-host-skill-bundle-reads-several-at-once": {
+    file: "packages/apps-host/test/skill-reads.test.ts",
+    rule: "Reading every skill an app serves from its own MCP server reads several at once, and never more than the limit in contracts/limits.ts, so 24 skills on a slow server arrive inside the time limit.",
+    whyNoSurface:
+      "How many reads are under way at once is visible only to the app's own server, and the lab hosts have no remote server this slow.",
+    imports: ["../testing/deployment-skills.ts", "../testing/slow-remote.ts"],
+  },
+  "apps-host-skill-failure-stays-its-own": {
+    file: "packages/apps-host/test/skill-reads.test.ts",
+    rule: "A skill whose files never arrive or fail to read is left out of a bundle and fails when it is read, with its own reason. The app's other skills are served, and a packaged skill it replaces is not served in its place.",
+    whyNoSurface:
+      "It needs a remote server on which single skills hang and fail while the rest answer, which no lab host has.",
+    imports: ["../testing/deployment-skills.ts", "../testing/slow-remote.ts"],
+  },
+  "apps-host-skill-read-asks-only-for-listed-files": {
+    file: "packages/apps-host/test/skill-reads.test.ts",
+    rule: "A skill the app does not list for the caller, a file its skill does not list, and any skill while the list cannot be read are refused as before, and the app is asked for no file.",
+    whyNoSurface:
+      "The refusals look the same whether or not the app was asked for the file first. Only its server can tell.",
     imports: ["../testing/deployment-skills.ts"],
   },
   "apps-host-skills-of-a-removed-app-fail": {

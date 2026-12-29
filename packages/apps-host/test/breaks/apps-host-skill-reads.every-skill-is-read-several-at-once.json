@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If skills were read one after another, 24 skills on a slow server would pass the limit and a bundle would hold none of them."
+}

@@ -1,7 +1,15 @@
 import type { StoredSkill } from "./storage.ts";
 
+export interface CatalogSkill extends StoredSkill {
+  readonly paths: ReadonlyArray<string>;
+  readonly digests: unknown;
+  readonly failure?: string | undefined;
+}
+
+export type ServedSkill = StoredSkill & Partial<CatalogSkill>;
+
 export interface ServedSkills {
-  readonly skills: ReadonlyArray<StoredSkill>;
+  readonly skills: ReadonlyArray<ServedSkill>;
   readonly replaced: ReadonlyArray<string>;
   readonly shadowed: ReadonlyArray<string>;
 }
@@ -9,10 +17,10 @@ export interface ServedSkills {
 export const servedSkills = (
   generated: ReadonlyArray<StoredSkill>,
   packaged: ReadonlyArray<StoredSkill>,
-  catalog: ReadonlyArray<StoredSkill>,
+  catalog: ReadonlyArray<CatalogSkill>,
 ): ServedSkills => {
   const fixed = new Set(generated.map((skill) => skill.name));
-  const fromCatalog = new Map<string, StoredSkill>();
+  const fromCatalog = new Map<string, CatalogSkill>();
   const shadowed: Array<string> = [];
   for (const skill of catalog) {
     if (fixed.has(skill.name)) {
@@ -27,3 +35,10 @@ export const servedSkills = (
   ];
   return { skills: [...generated, ...kept, ...fromCatalog.values()], replaced, shadowed };
 };
+
+export const skillsRevision = (skills: ReadonlyArray<ServedSkill>): string =>
+  JSON.stringify(
+    skills.map(({ paths: _paths, digests, failure: _failure, ...skill }) =>
+      digests === undefined ? skill : { ...skill, files: digests },
+    ),
+  );
