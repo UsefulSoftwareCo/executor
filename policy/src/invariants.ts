@@ -5184,6 +5184,23 @@ export const invariants = {
     whyNoSurface: "The test prepares stored rows that a surface cannot create.",
     imports: ["../testing/database-host.ts"],
   },
+  "app-page-cookies-read-by-exact-name": {
+    file: "apps/hosted/server/test/app-page-cookies.test.ts",
+    rule: "An app page takes its sign-in cookies only from a cookie with exactly their name, sent once. A cookie whose name differs in any character, including white space, counts as absent.",
+    whyNoSurface:
+      "Browsers send Executor's own cookies as Executor set them, so a signed-in page looks the same either way.",
+    imports: [
+      "@executor-js/sdk/core",
+      "apps/ui/contracts",
+      "../src/contracts/app-ui.ts",
+      "../src/contracts/executor.ts",
+      "../src/contracts/groups.ts",
+      "../src/contracts/organization.ts",
+      "../src/implementation/app-addresses.ts",
+      "../src/implementation/app-ui.ts",
+      "effect/http",
+    ],
+  },
   "hosted-app-browser-origins": {
     file: "apps/hosted/server/test/app-browser-session.test.ts",
     rule: "After account switching, each hosted browser account has a distinct app origin under the same team wildcard. A grant can only be issued on its intended origin. Single-account and native launches keep the canonical origin.",
