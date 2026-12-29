@@ -308,6 +308,13 @@ export const invariants = {
       "An API can ignore Accept and return the same data either way. The test observes the header sent to the API, including a request for a policy file with HuJSON comments.",
     imports: ["../src/contracts/openapi.ts", "../src/implementation/openapi-request.ts"],
   },
+  "openapi-empty-json-answer-is-null": {
+    file: "packages/apps/test/openapi-empty-answer.test.ts",
+    rule: "An OpenAPI tool returns null when the body of a successful JSON response is empty or blank, as it does for a 204. A body that is not valid JSON still fails the call.",
+    whyNoSurface:
+      "A surface shows the tool's result but not what the API sent, so it cannot tell an empty answer from a broken one. The test sets both the status and the body that the request code receives.",
+    imports: ["../src/contracts/openapi.ts", "../src/implementation/openapi-request.ts"],
+  },
   "openapi-account-credential-over-empty-alternative": {
     file: "packages/apps/test/openapi-security.test.ts",
     rule: "When an OpenAPI operation allows anonymous access, a linked account supplies credentials for the first nonempty security alternative it fully satisfies. If none matches, the call is anonymous.",

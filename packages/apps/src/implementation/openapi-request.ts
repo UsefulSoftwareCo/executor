@@ -423,7 +423,8 @@ export function createRequest(config: {
               })
           );
         }
-        if (response.status === 204 || prepared.method === "HEAD") return null;
+        if (response.status === 204 || response.status === 205 || prepared.method === "HEAD")
+          return null;
         const unreadable = new OpenapiError({
           reason: "request",
           operation,
@@ -448,10 +449,13 @@ export function createRequest(config: {
           data.set(chunk, offset);
           offset += chunk.length;
         }
-        if (isOpenapiJsonMedia(contentType))
-          return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json))(
-            new TextDecoder().decode(data),
-          ).pipe(Effect.mapError(() => unreadable));
+        if (isOpenapiJsonMedia(contentType)) {
+          const text = new TextDecoder().decode(data);
+          if (text.trim() === "") return null;
+          return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json))(text).pipe(
+            Effect.mapError(() => unreadable),
+          );
+        }
         if (!isOpenapiTextMedia(contentType)) return { base64: Base64.encode(data), contentType };
         return new TextDecoder().decode(data);
       }),
