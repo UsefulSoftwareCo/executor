@@ -57,13 +57,21 @@ const startService = async () => {
     counts.received += 1;
     if (request.url === "/deaf") return;
     counts.waiting += 1;
-    counts.most = Math.max(counts.most, counts.waiting);
     let waiting = true;
     const ended = () => {
       if (waiting) counts.waiting -= 1;
       waiting = false;
+      request.socket.off("end", ended);
     };
+    request.socket.on("end", ended);
     response.on("close", ended);
+    // external: Node can read this request before the earlier hang-ups of others. By setImmediate it has read every hang-up that came before it.
+    setImmediate(() => {
+      counts.most = Math.max(counts.most, counts.waiting);
+      if (request.url !== "/slow" || counts.waiting < atOnce) return;
+      counts.full = true;
+      for (const answerNow of counts.untilFull.splice(0)) setTimeout(answerNow, slowMillis);
+    });
     if (request.url === "/stuck") return;
     const answer = () => {
       ended();
@@ -75,9 +83,6 @@ const startService = async () => {
     };
     if (request.url !== "/slow" || counts.full) return void setTimeout(answer, slowMillis);
     counts.untilFull.push(answer);
-    if (counts.waiting < atOnce) return;
-    counts.full = true;
-    for (const waiting of counts.untilFull.splice(0)) setTimeout(waiting, slowMillis);
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
