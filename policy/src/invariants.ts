@@ -828,6 +828,30 @@ export const invariants = {
       "Whether two requests shared a read is not visible in their answers. The test records who each read was for, and what had changed when it began.",
     imports: ["../testing/shared-lists.ts"],
   },
+  "openapi-overlapping-alternatives-sent": {
+    file: "packages/apps/test/openapi-overlaps.test.ts",
+    rule: "An imported OpenAPI tool sends a value that at least one oneOf alternative accepts, unchanged. It refuses a value that none accepts and says what is wrong with it.",
+    whyNoSurface:
+      "Whether alternatives overlap depends on the description. The test varies them and where the union sits, and compares what reaches the service.",
+    imports: [
+      "../src/contracts/schema.ts",
+      "../src/implementation/openapi-compile.ts",
+      "../src/implementation/openapi.ts",
+      "../src/implementation/schema.ts",
+    ],
+  },
+  "openapi-exact-alternatives-still-sent": {
+    file: "packages/apps/test/openapi-overlaps.test.ts",
+    rule: "Every value that a description accepts with exact oneOf is sent, including where a not or an if condition holds the alternatives.",
+    whyNoSurface:
+      "Few descriptions hold a union beneath a not or an if condition. The test varies them and compares each answer with an app's own jsonSchema().",
+    imports: [
+      "../src/contracts/schema.ts",
+      "../src/implementation/openapi-compile.ts",
+      "../src/implementation/openapi.ts",
+      "../src/implementation/schema.ts",
+    ],
+  },
   "openapi-import-callable-operations": {
     file: "packages/apps/test/openapi-import.test.ts",
     rule: "OpenAPI import reports unfillable route templates as skipped. A GET or HEAD that declares a body, optional or required, stays callable and is sent without it. A usable sibling still sends its path prefix, route and fixed query without a body or fragment.",

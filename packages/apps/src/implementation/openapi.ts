@@ -142,8 +142,9 @@ export const prepareOpenapiOperation = (
 ) =>
   Effect.gen(function* () {
     const bundle = bundler(definitions);
-    const input = yield* lazyJsonSchemaDecoder(() =>
-      bundle(parameterDefaultsInput(op, defaults, false)),
+    const input = yield* lazyJsonSchemaDecoder(
+      () => bundle(parameterDefaultsInput(op, defaults, false)),
+      "overlapping",
     );
     const errors = yield* Effect.forEach(op.errorResponses ?? [], (response) =>
       lazyJsonSchemaDecoder(() => bundle(response.schema)).pipe(
