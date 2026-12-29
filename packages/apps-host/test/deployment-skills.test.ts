@@ -119,6 +119,15 @@ tests(declarations, {
           });
           const both = skill("both", "Packaged and replaced.");
           const served = [skill("both", "Served instead."), skill("live", "Served live.")];
+          yield* deploy({ id: "dpl_packaged", packaged: [guide], served: [] });
+          for (const { revision } of [
+            yield* host.request().listSkills({ app }),
+            yield* host.request().bundleSkills({ app }),
+            yield* host.request().readSkill(skillFile(app, "guide")),
+          ])
+            expect(revision).toBe(
+              "c2fab4d3a63bdf658955d4524ec529cd52555558cb24be76bdf94076fd8682e7",
+            );
           yield* deploy({ id: "dpl_manual", packaged: [guide, both], served });
 
           const listed = yield* host.request().listSkills({ app });
@@ -135,11 +144,9 @@ tests(declarations, {
             })),
           ).toEqual(all);
           expect(listed.revision).toBe(
-            "2ccc3627021c9f92725cffc30fa4b4b8a9bbfbcdc9776068b41ec71f261e98f3",
+            "fb26d9d26a6183513f4b114892e302b8854c0a7a367690377a8969e377723955",
           );
-          expect(bundled.revision).toBe(
-            "6a344d9ace2b94ce427c5ad3348fb3804dbbe0028f981efe126c9a7c54dd32ce",
-          );
+          expect(bundled.revision).toBe(listed.revision);
           for (const { name, files } of all)
             for (const [file, content] of Object.entries(files)) {
               const read = yield* host.request().readSkill(skillFile(app, name, file));

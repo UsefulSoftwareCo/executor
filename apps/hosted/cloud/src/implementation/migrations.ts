@@ -17,6 +17,7 @@ import { cloudAuthSetup } from "./auth-provisioning.ts";
 import { migrateAppDomainRecords } from "./app-domain-records.ts";
 import { migrateV1CapturedApiKeys } from "./v1-captured-api-keys.ts";
 import { migrateV1LegacyUrls } from "./v1-legacy-urls.ts";
+import { setMissingVacuumPaces } from "./vacuum-pace.ts";
 
 export const migrateOnboarding = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -299,6 +300,7 @@ export const migrateCloudDatabaseFor = (place: { readonly development: boolean }
       });
       yield* refuseAppsPlatformOffWithApps.pipe(
         Effect.andThen(migrateHostedDatabase(setup.options, cloudMigrations)),
+        Effect.andThen(setMissingVacuumPaces),
         Effect.andThen(
           appsPlatform ? migrateAppsHost.pipe(Effect.andThen(guardAppsSettingsKey)) : Effect.void,
         ),

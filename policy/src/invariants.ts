@@ -852,6 +852,30 @@ export const invariants = {
       "../src/implementation/schema.ts",
     ],
   },
+  "openapi-request-omits-read-only": {
+    file: "packages/apps/test/openapi-read-only.test.ts",
+    rule: "An imported OpenAPI tool sends a body that leaves out required properties marked readOnly on the property, on a schema it references or in its allOf. The tool's input schema does not list them as required.",
+    whyNoSurface:
+      "Descriptions mark a property in several places. The test varies the mark and where the object sits, and compares what reaches the service.",
+    imports: [
+      "../src/contracts/schema.ts",
+      "../src/implementation/openapi-compile.ts",
+      "../src/implementation/openapi.ts",
+      "../src/implementation/schema.ts",
+    ],
+  },
+  "openapi-other-requirements-kept": {
+    file: "packages/apps/test/openapi-read-only.test.ts",
+    rule: "A readOnly mark removes only its own property's requirement, and only from a request's body. Other required properties, a property that an object declares again without the mark, the body itself and path parameters stay required, and output schemas and compiled definitions keep every requirement.",
+    whyNoSurface:
+      "The test compares what a request may leave out with the compiled definitions, which only the cache holds.",
+    imports: [
+      "../src/contracts/schema.ts",
+      "../src/implementation/openapi-compile.ts",
+      "../src/implementation/openapi.ts",
+      "../src/implementation/schema.ts",
+    ],
+  },
   "openapi-import-callable-operations": {
     file: "packages/apps/test/openapi-import.test.ts",
     rule: "OpenAPI import reports unfillable route templates as skipped. A GET or HEAD that declares a body, optional or required, stays callable and is sent without it. A usable sibling still sends its path prefix, route and fixed query without a body or fragment.",
@@ -1306,9 +1330,37 @@ export const invariants = {
   },
   "apps-host-skills-content-and-revision": {
     file: "packages/apps-host/test/deployment-skills.test.ts",
-    rule: "Listing, bundling and reading serve the packaged skills, less those the app's own catalog replaces, then the catalog's, and an unchanged version keeps the revision it was served with before.",
+    rule: "Listing, bundling and reading serve the packaged skills, less those the app's own catalog replaces, then the catalog's. All three answer with one revision, taken from packaged files and from the digests the app lists for its own, so an unchanged version keeps the revision it was served with before.",
     whyNoSurface:
       "Journeys show that packaged skills are listed and read. A revision that changed for every app at once would still look valid to each of them; the test compares it with recorded values.",
+    imports: ["../testing/deployment-skills.ts"],
+  },
+  "apps-host-skill-read-reads-its-file-alone": {
+    file: "packages/apps-host/test/skill-reads.test.ts",
+    rule: "Reading one file of a skill an app serves from its own MCP server asks that server for the skill list and that file only, however many skills it lists.",
+    whyNoSurface:
+      "The answer is the same either way until the server lists so many skills, or answers so slowly, that reading them all passes the limit. The number of reads is the rule, and no surface shows it.",
+    imports: ["../testing/deployment-skills.ts", "../testing/slow-remote.ts"],
+  },
+  "apps-host-skill-bundle-reads-several-at-once": {
+    file: "packages/apps-host/test/skill-reads.test.ts",
+    rule: "Reading every skill an app serves from its own MCP server reads several at once, and never more than the limit in contracts/limits.ts, so 24 skills on a slow server arrive inside the time limit.",
+    whyNoSurface:
+      "How many reads are under way at once is visible only to the app's own server, and the lab hosts have no remote server this slow.",
+    imports: ["../testing/deployment-skills.ts", "../testing/slow-remote.ts"],
+  },
+  "apps-host-skill-failure-stays-its-own": {
+    file: "packages/apps-host/test/skill-reads.test.ts",
+    rule: "A skill whose files never arrive or fail to read is left out of a bundle and fails when it is read, with its own reason. The app's other skills are served, and a packaged skill it replaces is not served in its place.",
+    whyNoSurface:
+      "It needs a remote server on which single skills hang and fail while the rest answer, which no lab host has.",
+    imports: ["../testing/deployment-skills.ts", "../testing/slow-remote.ts"],
+  },
+  "apps-host-skill-read-asks-only-for-listed-files": {
+    file: "packages/apps-host/test/skill-reads.test.ts",
+    rule: "A skill the app does not list for the caller, a file its skill does not list, and any skill while the list cannot be read are refused as before, and the app is asked for no file.",
+    whyNoSurface:
+      "The refusals look the same whether or not the app was asked for the file first. Only its server can tell.",
     imports: ["../testing/deployment-skills.ts"],
   },
   "apps-host-skills-of-a-removed-app-fail": {
@@ -3350,6 +3402,20 @@ export const invariants = {
       "../testing/recording-postgres.ts",
     ],
   },
+  "large-tables-vacuum-at-a-set-pace": {
+    file: "apps/hosted/cloud/test/vacuum-pace.test.ts",
+    rule: "Every Cloud deploy gives the tool call log and the tool search index a slower autovacuum, leaves their overflow storage at the server's pace, and changes neither a table with an autovacuum setting of its own nor any other table.",
+    whyNoSurface:
+      "No answer changes. Only the database's disk load during a vacuum does, which a small local database does not show.",
+    imports: ["../src/implementation/vacuum-pace.ts", "../testing/scratch-postgres.ts"],
+  },
+  "setting-a-vacuum-pace-never-stops-a-vacuum": {
+    file: "apps/hosted/cloud/test/vacuum-pace.test.ts",
+    rule: "A deploy that finds one of those tables being vacuumed leaves the vacuum running, holds up no read or write, finishes without the pace, and the next deploy sets it.",
+    whyNoSurface:
+      "It takes an autovacuum running at the moment of a deploy, which no surface can arrange.",
+    imports: ["../src/implementation/vacuum-pace.ts", "../testing/scratch-postgres.ts"],
+  },
   "sessions-and-events-connect-under-one-name": {
     file: "apps/hosted/cloud/test/database-connection-name.test.ts",
     rule: "Every MCP session object and every Worker event opens its Cloud database connections with the same startup parameters, the application name among them.",
@@ -5086,6 +5152,26 @@ export const invariants = {
       "The test counts stored memberships and accepts invitations at the same moment, which no surface shows.",
     imports: ["../testing/database-host.ts"],
   },
+  "self-host-database-reuses-deleted-space": {
+    file: "apps/hosted/self-host/test/database-upkeep.test.ts",
+    rule: "The database self-host opens is vacuumed and its indexes are built anew, so the space of deleted rows is used again instead of the database growing.",
+    whyNoSurface: "No surface shows a table's size on disk; the test reads it from the database.",
+    imports: ["../testing/upkept-database.ts"],
+  },
+  "self-host-stores-a-mark-before-its-vacuum": {
+    file: "apps/hosted/self-host/test/database-upkeep.test.ts",
+    rule: "Self-host waits until storage confirms the mark on a table before it vacuums the table, so a server that is stopped for being silent finds the mark at its next start and leaves the table for a day.",
+    whyNoSurface:
+      "Only a server killed in the middle of a vacuum shows the difference; the test opens a copy of storage taken when it confirms.",
+    imports: ["../testing/upkept-database.ts"],
+  },
+  "self-host-upkeep-survives-a-crash": {
+    file: "apps/hosted/self-host/test/database-upkeep.test.ts",
+    rule: "When self-host ends after a large write to storage in the middle of its database upkeep, it starts again with every row and sound indexes.",
+    whyNoSurface:
+      "The test copies storage in the middle of a statement and checks the indexes with PostgreSQL's own check, which no surface can do.",
+    imports: ["../testing/upkept-database.ts"],
+  },
   "self-host-transactions-reach-storage-whole": {
     file: "apps/hosted/self-host/test/product-storage.test.ts",
     rule: "Self-host's database writes a transaction to storage once, when it ends, and starts from storage after a crash with every commit and nothing uncommitted.",
@@ -5097,6 +5183,23 @@ export const invariants = {
     rule: "Removing a person ends every membership they hold in the organization.",
     whyNoSurface: "The test prepares stored rows that a surface cannot create.",
     imports: ["../testing/database-host.ts"],
+  },
+  "app-page-cookies-read-by-exact-name": {
+    file: "apps/hosted/server/test/app-page-cookies.test.ts",
+    rule: "An app page takes its sign-in cookies only from a cookie with exactly their name, sent once. A cookie whose name differs in any character, including white space, counts as absent.",
+    whyNoSurface:
+      "Browsers send Executor's own cookies as Executor set them, so a signed-in page looks the same either way.",
+    imports: [
+      "@executor-js/sdk/core",
+      "apps/ui/contracts",
+      "../src/contracts/app-ui.ts",
+      "../src/contracts/executor.ts",
+      "../src/contracts/groups.ts",
+      "../src/contracts/organization.ts",
+      "../src/implementation/app-addresses.ts",
+      "../src/implementation/app-ui.ts",
+      "effect/http",
+    ],
   },
   "hosted-app-browser-origins": {
     file: "apps/hosted/server/test/app-browser-session.test.ts",
@@ -5616,6 +5719,65 @@ export const invariants = {
     whyNoSurface:
       "Only released builds send analytics, and they send them to PostHog, so no Local surface shows them; the test records the events itself.",
     imports: ["../src/implementation/product-analytics.ts", "@executor-js/sdk/contracts"],
+  },
+  "local-database-reuses-deleted-space": {
+    file: "apps/local/server/test/database-upkeep.test.ts",
+    rule: "Local vacuums the tables of its databases once a day, so the space of changed and deleted rows is used again instead of the table growing.",
+    whyNoSurface: "No surface shows a table's size on disk; the test reads it from the database.",
+    imports: ["@effect/platform-node", "../src/implementation/storage.ts"],
+  },
+  "local-database-vacuum-rewrites-nothing": {
+    file: "apps/local/server/test/database-upkeep.test.ts",
+    rule: "Local's daily vacuum never writes a table or an index into a new file, which would lock the table and need its size again on disk.",
+    whyNoSurface: "No surface shows the files of a table; the test reads them from the database.",
+    imports: ["@effect/platform-node", "../src/implementation/storage.ts"],
+  },
+  "local-database-vacuum-waits-after-a-start": {
+    file: "apps/local/server/test/database-upkeep.test.ts",
+    rule: "Local vacuums nothing in the first five minutes after it starts.",
+    whyNoSurface:
+      "A vacuum shows on a surface only as a short wait; the test reads from the database which tables were vacuumed.",
+    imports: ["@effect/platform-node", "../src/implementation/storage.ts"],
+  },
+  "local-database-vacuum-pauses-after-each-table": {
+    file: "apps/local/server/test/database-upkeep.test.ts",
+    rule: "Local's daily vacuum does one table at a time and pauses after each, so requests that waited for it run before the next.",
+    whyNoSurface:
+      "A vacuum shows on a surface only as a short wait; the test reads from the database which tables were vacuumed.",
+    imports: ["@effect/platform-node", "../src/implementation/storage.ts"],
+  },
+  "local-database-vacuum-passes-a-damaged-table": {
+    file: "apps/local/server/test/database-upkeep.test.ts",
+    rule: "When a table cannot be vacuumed, Local logs a warning with its name and the error, and vacuums the others.",
+    whyNoSurface: "No surface damages a table or shows the server's log; the test does both.",
+    imports: ["@effect/platform-node", "../src/implementation/storage.ts"],
+  },
+  "local-database-clears-a-backlog-in-steps": {
+    file: "apps/local/server/test/database-upkeep.test.ts",
+    rule: "When a table over 16 MB was never vacuumed, or more than a fifth of its rows are deleted ones, Local first reads the table a few megabytes at a time, which removes them, then builds each index anew in a statement of its own, and only then vacuums it. It never rewrites the table. A single vacuum would hold the whole server for the time all of that takes.",
+    whyNoSurface:
+      "A surface shows only how long a request waited, which depends on the device; the test reads the statements and the files from the database.",
+    imports: ["@effect/platform-node", "../src/implementation/storage.ts"],
+  },
+  "local-database-bounds-its-write-ahead-log": {
+    file: "apps/local/server/test/database-upkeep.test.ts",
+    rule: "Local writes a checkpoint once the write-ahead log holds more than 32 MB since the last one, so the log does not grow for as long as the server runs.",
+    whyNoSurface: "No surface shows the size of the log; the test reads it from the database.",
+    imports: ["@effect/platform-node", "../src/implementation/storage.ts"],
+  },
+  "local-database-vacuum-puts-off-cut-off-tables": {
+    file: "apps/local/server/test/database-upkeep.test.ts",
+    rule: "A table whose vacuum was cut off by the server's end is left out after the next start and tried again a day later, so one that takes too long on a slow device ends the server at most once a day. The other tables are vacuumed as usual.",
+    whyNoSurface:
+      "No surface shows which tables were vacuumed; the test opens a copy of the files taken in the middle of a vacuum, as a killed server leaves them.",
+    imports: ["node:fs", "@effect/platform-node", "../src/implementation/storage.ts"],
+  },
+  "local-database-vacuum-gives-up-after-two": {
+    file: "apps/local/server/test/database-upkeep.test.ts",
+    rule: "When the server ended twice during a table's vacuum, no server of that version vacuums the table again. Each start logs one warning that names the table and says what to change. The next version tries it again.",
+    whyNoSurface:
+      "No surface shows which tables were vacuumed; the test opens copies of the files taken in the middle of two vacuums, as killed servers leave them.",
+    imports: ["node:fs", "@effect/platform-node", "../src/implementation/storage.ts"],
   },
   "installed-executor-apps-keep-every-operation": {
     file: "apps/hosted/cloud/test/installed-executor-app.test.ts",
@@ -6162,6 +6324,20 @@ export const invariants = {
     rule: "A search inside a program sends the statements that the search tool sends, however many apps it covers, when each step of the program has its own SDK as on Cloud. It finds the same tools in the same order.",
     whyNoSurface:
       "Statements show only as a slower search and load on the database every organization shares. The test runs a program over twenty or more apps through the hosted MCP handler and counts them.",
+    imports: ["../testing/execute-search.ts"],
+  },
+  "missing-account-notices-stay-within-reach": {
+    file: "apps/hosted/server/test/missing-account.test.ts",
+    rule: "Search, describe, call and a program say that an app needs an account only for an app the caller may use and the connection allows. For any other app they answer as they do for an app that does not exist. When the connection leaves out the account that is linked, they say one is needed without naming it. An app whose tools the connection leaves out is not said to need an account.",
+    whyNoSurface:
+      "A surface shows one answer, not that it equals the answer for an app that does not exist. The test compares both through the hosted MCP handler.",
+    imports: ["../testing/execute-search.ts"],
+  },
+  "missing-account-notices-stay-few": {
+    file: "apps/hosted/server/test/missing-account.test.ts",
+    rule: "A search over every app names at most three apps that need an account, those whose name shares the largest part of its words with the search. It checks them with one statement, sent only when there is one to name.",
+    whyNoSurface:
+      "Statements show only as a slower search and load on the database every organization shares. The test counts them over a dozen apps without an account.",
     imports: ["../testing/execute-search.ts"],
   },
   "program-search-survives-a-failed-shared-read": {

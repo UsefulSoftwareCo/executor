@@ -100,6 +100,14 @@ export interface Version {
   readonly served: ReadonlyArray<Skill>;
   readonly servesSkills?: boolean | undefined;
   readonly listsTools?: ((caller: string | undefined) => ToolsAnswer) | undefined;
+  readonly onSkillRequest?: ((request: SkillRequest) => Promise<Response>) | undefined;
+}
+
+export interface SkillRequest {
+  readonly method: "skills/list" | "resources/read";
+  readonly uri: string | undefined;
+  readonly caller: string | undefined;
+  readonly answer: () => Promise<Response>;
 }
 
 export type ToolsAnswer =
@@ -273,18 +281,36 @@ export const withSkillsHost = <A, E>(
           }).pipe(Effect.provideService(SqlClient.SqlClient, sql));
         return {
           app,
-          deploy: ({ id, packaged, served, servesSkills = true, listsTools }: Version) =>
+          deploy: ({
+            id,
+            packaged,
+            served,
+            servesSkills = true,
+            listsTools,
+            onSkillRequest,
+          }: Version) =>
             Effect.gen(function* () {
               const build = `bld_${id}`;
               const web = HttpRouter.toWebHandler(appServer(served), { disableLogger: true });
               servers.push(web);
               builds.set(build, async (sent, caller) => {
-                const { id, method } = (await sent.clone().json()) as {
+                const { id, method, params } = (await sent.clone().json()) as {
                   readonly id?: unknown;
                   readonly method?: unknown;
+                  readonly params?: { readonly uri?: string };
                 };
                 if (method === "tools/list" && listsTools !== undefined)
                   return Response.json({ jsonrpc: "2.0", id, ...answerOf(listsTools(caller)) });
+                if (
+                  onSkillRequest !== undefined &&
+                  (method === "skills/list" || method === "resources/read")
+                )
+                  return onSkillRequest({
+                    method,
+                    uri: params?.uri,
+                    caller,
+                    answer: () => web.handler(sent),
+                  });
                 return method === "skills/list" && !servesSkills
                   ? new Response("the app is restarting", { status: 503 })
                   : web.handler(sent);

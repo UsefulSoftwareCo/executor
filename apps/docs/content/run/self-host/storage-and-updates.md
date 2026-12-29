@@ -53,6 +53,14 @@ How the check works:
 - Beta images compare against newer betas and newer stable releases; stable images compare against stable releases only.
 - Disable the check completely with `EXECUTOR_NO_UPDATE_CHECK=1`.
 
+### The first start of a large database
+
+Self-host cleans up its database five minutes after it starts, and then daily, so that the space of deleted activity is used again. The first clean-up after you upgrade from a version without it has more to do. A very large database pauses the server once, for seconds up to about a minute. No request is answered during that pause, `/health` included. A slow or busy disk makes it longer.
+
+Before you upgrade a large database, let your health check or supervisor wait at least two minutes for an answer before it restarts the server. The image's own health check already allows for the pause. In Kubernetes, set `timeoutSeconds` and `failureThreshold` on the liveness probe so that they add up to two minutes or more.
+
+If the server is restarted during the clean-up, no data is lost. It tries again a day later. After two interrupted attempts it leaves that table alone until the next version and logs a warning that names the table. Everything keeps working, but the database keeps growing.
+
 ### Upgrade the Docker container
 
 In the block below, replace `2.0.0-beta.79` on the `TARGET_VERSION=` line with the tag shown in **How to update**. The example uses the loopback quick start's container and volume names. Adapt it to use your existing data volume and preserve your original environment and mounts, including any separate telemetry volume.

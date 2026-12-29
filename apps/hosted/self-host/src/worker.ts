@@ -5,6 +5,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { PgliteClient } from "@effect/sql-pglite";
 import { executorSkillFiles } from "@executor-js/app-templates/executor";
 import { bindingWorkerdApps } from "@executor-js/sdk/workerd";
+import { DatabaseStored } from "@executor-js/sdk/pglite-upkeep";
 import { ScheduleHostReady } from "@executor-js/sdk/scheduling";
 import { telemetryConfig, telemetryLayer } from "@executor-js/telemetry";
 import { CurrentTelemetryClient } from "@executor-js/telemetry/transport";
@@ -158,7 +159,15 @@ const prepare = (state: DurableObjectState, env: Environment) =>
     const telemetry = yield* telemetryConfig("executor-selfhost");
     const common = yield* Layer.build(
       Layer.mergeAll(
-        selfHostDatabaseSchema.pipe(Layer.provideMerge(PgliteClient.layer({ liveClient: pg }))),
+        selfHostDatabaseSchema.pipe(
+          Layer.provide(
+            Layer.succeed(
+              DatabaseStored,
+              Effect.promise(() => state.storage.sync()),
+            ),
+          ),
+          Layer.provideMerge(PgliteClient.layer({ liveClient: pg })),
+        ),
         telemetry.traces === undefined && telemetry.logs === undefined
           ? telemetryLayer({
               ...telemetry,

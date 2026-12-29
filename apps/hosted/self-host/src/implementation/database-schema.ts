@@ -1,5 +1,6 @@
 import { selfHostAuthOptions, selfHostAuthSettings } from "./auth-options.ts";
 import { migrateHostedSchemas } from "@executor-js/hosted-server/migrations";
+import { pgliteUpkeep } from "@executor-js/sdk/pglite-upkeep";
 import { Effect, Layer, Redacted } from "effect";
 import { AuthDatabase } from "../contracts/database.ts";
 import { makeAuthDatabase } from "./auth-database.ts";
@@ -14,6 +15,7 @@ export const selfHostDatabaseSchema = Layer.effect(
       database,
       secret: Redacted.value(settings.secret),
     });
+    yield* pgliteUpkeep;
     return database;
   }),
 );

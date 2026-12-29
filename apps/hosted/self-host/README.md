@@ -220,7 +220,15 @@ one, `docker exec <container> rm -rf /app/motel-data/motel` deletes it.
 Before an upgrade, stop the server and back up the whole volume, including the
 key files. Keep any explicit secret overrides in your secret manager. An existing
 database with a missing or invalid saved key will not start; restore the original
-key instead of generating a replacement. To build and start an updated version:
+key instead of generating a replacement.
+
+Five minutes after the first start on a version that cleans up its database, a very large database
+pauses the server once, for seconds up to about a minute, and longer on a slow or busy disk. No
+request is answered during the pause, `/health` included. Before the upgrade, let a supervisor or
+probe with a short timeout wait at least two minutes for an answer. After two interrupted clean-ups
+of a table the server leaves it alone until the next version and logs a warning.
+
+To build and start an updated version:
 
 ```sh
 git pull --ff-only

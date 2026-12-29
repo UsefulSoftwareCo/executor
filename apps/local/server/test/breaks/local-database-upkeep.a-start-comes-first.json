@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the first vacuum does not wait, it competes with opening the dashboard."
+}

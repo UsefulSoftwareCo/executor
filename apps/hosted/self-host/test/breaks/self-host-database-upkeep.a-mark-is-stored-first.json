@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the vacuum starts before storage confirms the mark, a server killed during it starts again without the mark and runs into the same table minutes later, every time."
+}

@@ -30,16 +30,23 @@ export function references(value: JsonValue, found = new Set<string>()): Set<str
 /**
  * Make a schema self-contained with only the shared definitions it reaches. Cycles stay
  * references to the same definition. A missing definition stays unresolved and fails when
- * the schema compiles. The schema's own `$defs` keep precedence.
+ * the schema compiles. The schema's own `$defs` keep precedence. `read` gives each definition as
+ * these schemas read it, once, so they share one object for it.
  */
-export const bundler = (definitions: Readonly<Record<string, JsonObject>>) => {
+export const bundler = (
+  definitions: Readonly<Record<string, JsonObject>>,
+  read = (definition: JsonObject): JsonObject => definition,
+) => {
+  const views = new Map<string, JsonObject>();
   const direct = new Map<string, ReadonlySet<string>>();
   return (schema: JsonObject): JsonObject => {
     const reached = new Map<string, JsonObject>();
     const pending = [...references(schema)];
     for (let name = pending.pop(); name !== undefined; name = pending.pop()) {
-      const definition = Object.hasOwn(definitions, name) ? definitions[name] : undefined;
-      if (definition === undefined || reached.has(name)) continue;
+      const declared = Object.hasOwn(definitions, name) ? definitions[name] : undefined;
+      if (declared === undefined || reached.has(name)) continue;
+      let definition = views.get(name);
+      if (definition === undefined) views.set(name, (definition = read(declared)));
       reached.set(name, definition);
       let names = direct.get(name);
       if (names === undefined) direct.set(name, (names = references(definition)));
@@ -57,9 +64,106 @@ export const bundler = (definitions: Readonly<Record<string, JsonObject>>) => {
   };
 };
 
-const parameterGroups = { path: "path", query: "query", headers: "header" } as const;
 const isObject = (value: unknown): value is JsonObject =>
   value !== null && typeof value === "object" && !Array.isArray(value);
+
+const schemaKeywords = new Set(["items", "additionalProperties", "then", "else"]);
+const schemaLists = new Set(["allOf", "anyOf", "oneOf", "prefixItems"]);
+const schemaMaps = new Set(["$defs", "properties", "patternProperties", "dependentSchemas"]);
+
+/**
+ * Schemas as a request reads them, at every keyword whose schemas its value must satisfy. A
+ * description shares one schema between requests and responses, and OpenAPI applies the requirement
+ * of a `readOnly` property to responses only, so a request's `required` leaves those names out. The mark may be on the property, or on a schema it references
+ * or lists in `allOf`. An object's own declaration of a property replaces an inherited one, so an
+ * entry that declares an id again without the mark still requires it. In an operation's `input` only
+ * the body is the API's schema; its groups and their required parameters stay as they are.
+ */
+export const requestReading = (definitions: Readonly<Record<string, JsonObject>>) => {
+  const memoizedByName = <A>(first: A, compute: (definition: JsonObject) => A) => {
+    const known = new Map<string, A>();
+    return (reference: JsonValue | undefined): A => {
+      const path =
+        typeof reference === "string" && reference.startsWith("#/$defs/")
+          ? JsonPointer.parseUriFragment(reference)
+          : undefined;
+      const name = path?.length === 2 ? path[1] : undefined;
+      const definition =
+        name !== undefined && Object.hasOwn(definitions, name) ? definitions[name] : undefined;
+      if (name === undefined || definition === undefined) return first;
+      const found = known.get(name);
+      if (found !== undefined) return found;
+      known.set(name, first);
+      const value = compute(definition);
+      known.set(name, value);
+      return value;
+    };
+  };
+  const members = (node: JsonObject) => (Array.isArray(node.allOf) ? node.allOf : []);
+  const isReadOnly = (node: JsonValue | undefined): boolean =>
+    isObject(node) &&
+    (node.readOnly === true || referencedReadOnly(node.$ref) || members(node).some(isReadOnly));
+  const referencedReadOnly = memoizedByName(false, isReadOnly);
+  const readOnlyNames = (node: JsonValue): ReadonlySet<string> => {
+    if (!isObject(node)) return new Set();
+    const names = new Set([
+      ...referencedNames(node.$ref),
+      ...members(node).flatMap((member) => [...readOnlyNames(member)]),
+    ]);
+    if (isObject(node.properties))
+      for (const [name, property] of Object.entries(node.properties))
+        if (isReadOnly(property)) names.add(name);
+        else names.delete(name);
+    return names;
+  };
+  const referencedNames = memoizedByName<ReadonlySet<string>>(new Set(), readOnlyNames);
+  const readObject = (node: JsonObject): JsonObject =>
+    Object.fromEntries(
+      Object.entries(node).map(([key, value]) => {
+        if (key === "required" && Array.isArray(value)) {
+          const omitted = readOnlyNames(node);
+          return [key, value.filter((name) => typeof name !== "string" || !omitted.has(name))];
+        }
+        if (schemaKeywords.has(key)) return [key, read(value)];
+        if (schemaLists.has(key) && Array.isArray(value)) return [key, value.map(read)];
+        if (schemaMaps.has(key) && isObject(value))
+          return [
+            key,
+            Object.fromEntries(Object.entries(value).map(([name, item]) => [name, read(item)])),
+          ];
+        return [key, value];
+      }),
+    );
+  const read = (node: JsonValue): JsonValue => (isObject(node) ? readObject(node) : node);
+  return {
+    definition: readObject,
+    input: (input: JsonObject): JsonObject =>
+      !Array.isArray(input.anyOf)
+        ? input
+        : {
+            ...input,
+            anyOf: input.anyOf.map((variant) =>
+              isObject(variant) &&
+              isObject(variant.properties) &&
+              variant.properties.body !== undefined
+                ? {
+                    ...variant,
+                    properties: { ...variant.properties, body: read(variant.properties.body) },
+                  }
+                : variant,
+            ),
+          },
+  };
+};
+
+/** Make operation inputs self-contained, with each API schema as a request reads it. */
+export const inputBundler = (definitions: Readonly<Record<string, JsonObject>>) => {
+  const reading = requestReading(definitions);
+  const bundle = bundler(definitions, reading.definition);
+  return (input: JsonObject): JsonObject => bundle(reading.input(input));
+};
+
+const parameterGroups = { path: "path", query: "query", headers: "header" } as const;
 
 /** Defaults for parameters this operation declares; other names never enter its input. */
 const boundParameters = (op: OpenapiOperation, defaults: OpenapiParameterDefaults | undefined) =>
@@ -142,8 +246,9 @@ export const prepareOpenapiOperation = (
 ) =>
   Effect.gen(function* () {
     const bundle = bundler(definitions);
+    const bundleInput = inputBundler(definitions);
     const input = yield* lazyJsonSchemaDecoder(
-      () => bundle(parameterDefaultsInput(op, defaults, false)),
+      () => bundleInput(parameterDefaultsInput(op, defaults, false)),
       "overlapping",
     );
     const errors = yield* Effect.forEach(op.errorResponses ?? [], (response) =>

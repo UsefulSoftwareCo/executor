@@ -23,14 +23,14 @@
           "ok": false,
           "error": {
             "kind": "ToolFailure",
-            "message": "AppAccountRequired (HTTP 409): This app needs an account, and none is linked to it for you. Recovery: Open the app's Accounts page and connect or link an account, then run execute again. Retryable (unchanged call): no. Phase: discover. Reference: <id:7>.",
+            "message": "AppAccountRequired (HTTP 409): This app needs an account, and none that this connection can use is linked to it for you. Recovery: Connect or link an account on the app's Accounts page, then try again. Retryable (unchanged call): no. Phase: discover. Reference: <id:7>.",
             "response": {
               "code": "AppAccountRequired",
               "status": 409,
-              "message": "This app needs an account, and none is linked to it for you.",
+              "message": "This app needs an account, and none that this connection can use is linked to it for you.",
               "recovery": {
-                "action": "Open the app's Accounts page and connect or link an account, then run execute again.",
-                "instructions": "Tell the user this app needs an account before its tools can be used. They can connect an account, or link one they already have, on the app's Accounts page. Never substitute another identity automatically. This execution cannot call the app's tools."
+                "action": "Connect or link an account on the app's Accounts page, then try again.",
+                "instructions": "Start a connection for app <id:1> and its account requirement “notebook” with the Executor app's appAccounts.userConnect tool, and give the user the url it returns. They can also link an account they already have on the app's Accounts page. Never substitute another identity. Then use the app in a new request."
               },
               "retryable": false,
               "phase": "discover",
@@ -45,7 +45,7 @@
       {
         "app": "<id:1>",
         "name": "Ledger",
-        "reason": "{\"code\":\"AppAccountRequired\",\"status\":409,\"message\":\"This app needs an account, and none is linked to it for you.\",\"recovery\":{\"action\":\"Open the app's Accounts page and connect or link an account, then run execute again.\",\"instructions\":\"Tell the user this app needs an account before its tools can be used. They can connect an account, or link one they already have, on the app's Accounts page. Never substitute another identity automatically. This execution cannot call the app's tools.\"},\"retryable\":false,\"phase\":\"discover\",\"reference\":\"<id:7>\"}"
+        "reason": "{\"code\":\"AppAccountRequired\",\"status\":409,\"message\":\"This app needs an account, and none that this connection can use is linked to it for you.\",\"recovery\":{\"action\":\"Connect or link an account on the app's Accounts page, then try again.\",\"instructions\":\"Start a connection for app <id:1> and its account requirement “notebook” with the Executor app's appAccounts.userConnect tool, and give the user the url it returns. They can also link an account they already have on the app's Accounts page. Never substitute another identity. Then use the app in a new request.\"},\"retryable\":false,\"phase\":\"discover\",\"reference\":\"<id:7>\"}"
       }
     ]
   }

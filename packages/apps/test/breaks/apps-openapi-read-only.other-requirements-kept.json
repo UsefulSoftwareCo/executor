@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an inherited mark outlives a property's own declaration, a change can be sent without the id of the item it changes."
+}

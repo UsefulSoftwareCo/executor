@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the server never gives up on a table, a supervisor that is too impatient for its vacuum restarts the server every day."
+}

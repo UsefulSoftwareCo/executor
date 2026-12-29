@@ -219,6 +219,16 @@ export const makeToolSearch = (options: {
         unlisted,
       };
     });
+  const present = (named: ToolSearchInput["targets"], targets: ReadonlyArray<RankedTarget>) =>
+    Effect.map(
+      outlined(named, targets, { tools: 1, described: 0 }),
+      ({ items, missing }): ToolSearchPage => ({
+        items: [],
+        remaining: 0,
+        missing,
+        lists: items.map(({ target }) => target),
+      }),
+    );
   return {
     listing: (state: InvocationSnapshot, listing: ToolSearchListing) =>
       Effect.flatMap(stateTarget(state), (target) => store.listing(listing, target)),
@@ -269,6 +279,7 @@ export const makeToolSearch = (options: {
               }),
             ),
         );
+        if (input.presence === true) return yield* present(input.targets, targets);
         if (input.outline !== undefined)
           return yield* outlined(input.targets, targets, input.outline);
         const ranked = yield* store.page({
