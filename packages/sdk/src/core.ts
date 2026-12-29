@@ -23,7 +23,11 @@ export { discoverResourceOAuth } from "./implementation/oauth-protocol.ts";
 export { bearerChallenge, bearerResourceMetadata } from "./implementation/oauth-challenge.ts";
 export { subscribeAppQuery } from "./implementation/live.ts";
 export { toolCallSpan } from "./implementation/tool-call-overhead.ts";
-export { toolSearchIndex, toolSearchIndexAt } from "./implementation/tool-search.ts";
+export {
+  toolSearchIndex,
+  toolSearchIndexAt,
+  words as searchWords,
+} from "./implementation/tool-search.ts";
 export {
   plainAccount,
   invocationAccounts,

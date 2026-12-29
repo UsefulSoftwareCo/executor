@@ -7891,6 +7891,7 @@
 @executor-js/sdk  ToolSearchInput.outline?: undefined | {1}
 @executor-js/sdk  ToolSearchInput.outline?{1}.described: number
 @executor-js/sdk  ToolSearchInput.outline?{1}.tools: number
+@executor-js/sdk  ToolSearchInput.presence?: true | undefined
 @executor-js/sdk  ToolSearchInput.query: string
 @executor-js/sdk  ToolSearchInput.targets: ReadonlyArray<ToolSearchTarget>
 @executor-js/sdk  ToolSearchItem  interface
@@ -7909,6 +7910,7 @@
 @executor-js/sdk  ToolSearchListing  value: brand<String, "ToolSearchListing">
 @executor-js/sdk  ToolSearchPage  interface
 @executor-js/sdk  ToolSearchPage.items: ReadonlyArray<ToolSearchItem>
+@executor-js/sdk  ToolSearchPage.lists?: ReadonlyArray<number> | undefined
 @executor-js/sdk  ToolSearchPage.missing: ReadonlyArray<number>
 @executor-js/sdk  ToolSearchPage.remaining: number
 @executor-js/sdk  ToolSearchPage.unlisted?: ReadonlyArray<number> | undefined

@@ -6192,6 +6192,20 @@ export const invariants = {
       "Statements show only as a slower search and load on the database every organization shares. The test runs a program over twenty or more apps through the hosted MCP handler and counts them.",
     imports: ["../testing/execute-search.ts"],
   },
+  "missing-account-notices-stay-within-reach": {
+    file: "apps/hosted/server/test/missing-account.test.ts",
+    rule: "Search, describe, call and a program say that an app needs an account only for an app the caller may use and the connection allows. For any other app they answer as they do for an app that does not exist. When the connection leaves out the account that is linked, they say one is needed without naming it. An app whose tools the connection leaves out is not said to need an account.",
+    whyNoSurface:
+      "A surface shows one answer, not that it equals the answer for an app that does not exist. The test compares both through the hosted MCP handler.",
+    imports: ["../testing/execute-search.ts"],
+  },
+  "missing-account-notices-stay-few": {
+    file: "apps/hosted/server/test/missing-account.test.ts",
+    rule: "A search over every app names at most three apps that need an account, those whose name shares the largest part of its words with the search. It checks them with one statement, sent only when there is one to name.",
+    whyNoSurface:
+      "Statements show only as a slower search and load on the database every organization shares. The test counts them over a dozen apps without an account.",
+    imports: ["../testing/execute-search.ts"],
+  },
   "program-search-survives-a-failed-shared-read": {
     file: "apps/hosted/server/test/execute-search.test.ts",
     rule: "When the read that a program's search shares between its apps fails, each app is read alone and the search finds every app's tools, whether or not they were indexed before.",

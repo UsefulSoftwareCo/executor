@@ -60,9 +60,11 @@ export const listTools = (
     const executor = yield* Effect.flatten(HostedExecutor);
     const { version, accounts } = yield* selectedActiveVersion(executor, owner, input);
     const page = yield* executor.tools.list({ ...input, version, accounts, limit: 2000 }, options);
+    const items = page.items.filter((tool) => discoversTool(policy, { app: input.app, tool }));
     return {
       ...page,
-      items: page.items.filter((tool) => discoversTool(policy, { app: input.app, tool })),
+      items,
+      ...(items.length < page.items.length ? { withheld: true as const } : {}),
       routers: page.routers.filter((router) =>
         permitsRouter(policy, { app: input.app, path: router.path }, page.items),
       ),
@@ -97,7 +99,9 @@ export const searchTools = (input: Parameters<Executor["tools"]["search"]>[0]) =
       ...input,
       targets: input.targets.map((target) => {
         const scope = permitsApp(policy, target.app)
-          ? discoverableTools(policy, target.app)
+          ? input.presence === true
+            ? undefined
+            : discoverableTools(policy, target.app)
           : { readOnly: false, names: [] };
         return scope === undefined ? target : { ...target, scopes: [...target.scopes, scope] };
       }),

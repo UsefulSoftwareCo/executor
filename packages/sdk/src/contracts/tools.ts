@@ -615,6 +615,11 @@ export interface ToolSearchInput {
    * input schema's property names and required list, with `true` for each property's schema.
    */
   readonly outline?: { readonly tools: number; readonly described: number } | undefined;
+  /**
+   * Answer only which targets list any tool, in `lists`; no tool is read or named. A caller limited
+   * to some of an app's tools is answered for all of them.
+   */
+  readonly presence?: true | undefined;
 }
 
 /**
@@ -640,6 +645,8 @@ export interface ToolSearchPage {
   readonly missing: ReadonlyArray<number>;
   /** For an outline, how many tools each target lists after the ones in `items`, by target index. */
   readonly unlisted?: ReadonlyArray<number> | undefined;
+  /** For a presence search, the indexes of targets that list any tool. */
+  readonly lists?: ReadonlyArray<number> | undefined;
 }
 
 const evaluationInstructions =

@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/mcp.ts b/apps/hosted/server/src/implementation/mcp.ts
+--- a/apps/hosted/server/src/implementation/mcp.ts
++++ b/apps/hosted/server/src/implementation/mcp.ts
+@@ -156,8 +156,7 @@
+   const sharedApps = (name: string, ids: typeof appIds) => {
+     const read = Effect.flatMap(sdk, (executor) =>
+       executor[AppListHost]
+-        .list({ ids, owner: organization.owner })
+-        .pipe(Effect.flatMap(visibleApps)),
++        .list({ ids, owner: organization.owner }),
+     ).pipe(Effect.provideContext(context));
+     return { read, cached: Effect.cached(share(name, read, read)) };
+   };
