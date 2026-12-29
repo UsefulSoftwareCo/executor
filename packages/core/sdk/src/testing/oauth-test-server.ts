@@ -112,6 +112,11 @@ export interface OAuthTestServerOptions {
   readonly enterpriseResourceServer?: EnterpriseResourceServerOptions;
   /** Advertise OAuth Client ID Metadata Document support alongside DCR. */
   readonly clientIdMetadataDocumentSupported?: boolean;
+  /** Answer `/mcp` as a working MCP server with no tools. By default every
+   *  authorized request gets one fixed reply, which is enough for the OAuth
+   *  flow, but a client that connects and lists tools gets no answer to its
+   *  own requests and waits until it times out. */
+  readonly serveMcp?: boolean;
 }
 
 export interface EnterpriseIdpOptions {
@@ -368,6 +373,39 @@ const serveOAuthTestHttpApp = (
 
 const requestBodyText = (request: HttpServerRequest.HttpServerRequest): Effect.Effect<string> =>
   request.text.pipe(Effect.catch(() => Effect.succeed("")));
+
+const decodeMcpRequest = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({
+      id: Schema.optional(Schema.Union([Schema.String, Schema.Number])),
+      method: Schema.String,
+    }),
+  ),
+);
+
+/** A stateless MCP server without tools: no event stream, one JSON reply per
+ *  request. */
+const answerMcp = (method: string, body: string): HttpServerResponse.HttpServerResponse => {
+  if (method !== "POST") return HttpServerResponse.empty({ status: 405 });
+  const message = Option.getOrNull(decodeMcpRequest(body));
+  if (message === null) return jsonResponse(400, { error: "invalid_request" });
+  if (message.id === undefined) return HttpServerResponse.empty({ status: 202 });
+  const reply = { jsonrpc: "2.0", id: message.id };
+  if (message.method === "initialize") {
+    return jsonResponse(200, {
+      ...reply,
+      result: {
+        protocolVersion: "2025-06-18",
+        capabilities: { tools: {} },
+        serverInfo: { name: "oauth-test-server", version: "1.0.0" },
+      },
+    });
+  }
+  if (message.method === "tools/list") {
+    return jsonResponse(200, { ...reply, result: { tools: [] } });
+  }
+  return jsonResponse(200, { ...reply, error: { code: -32601, message: "Method not found" } });
+};
 
 const completeAuthorizationCodeFlow =
   (defaults: { readonly username: string; readonly password: string }) =>
@@ -1076,6 +1114,7 @@ export const serveOAuthTestServer = (
               },
             );
           }
+          if (options.serveMcp) return answerMcp(request.method, body);
           return jsonResponse(200, {
             jsonrpc: "2.0",
             id: 1,
