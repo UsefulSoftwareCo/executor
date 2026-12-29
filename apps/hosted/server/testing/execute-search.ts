@@ -41,6 +41,7 @@ import { migrateGroups } from "../src/implementation/group-schema.ts";
 import { dispatchHostedMcp, makeHostedMcp } from "../src/implementation/mcp-http.ts";
 import { migratePersonalAccounts } from "../src/implementation/personal-account-schema.ts";
 import { hostedResourceLifecycle } from "../src/implementation/resource-lifecycle.ts";
+import { migrateOrganizationRemovals } from "../src/implementation/organization-removal-schema.ts";
 import { migrateResourceAccess } from "../src/implementation/resource-schema.ts";
 import { migrateToolCallLog } from "../src/implementation/tool-call-log-migration.ts";
 
@@ -85,6 +86,7 @@ export const executeSearchHost = (apps: number) =>
     yield* sql`create table apikey (id text primary key, name text)`;
     yield* migrateGroups;
     yield* migrateResourceAccess;
+    yield* migrateOrganizationRemovals;
     yield* migrateAppAccountLinks;
     yield* migrateToolCallLog;
     yield* migratePersonalAccounts;

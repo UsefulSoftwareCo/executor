@@ -18,6 +18,7 @@ import { migrateGroups } from "../../server/src/implementation/group-schema.ts";
 import { hostedMcpBackend } from "../../server/src/implementation/mcp.ts";
 import { migratePersonalAccounts } from "../../server/src/implementation/personal-account-schema.ts";
 import { migrateAppAccountLinks } from "../../server/src/implementation/app-account-schema.ts";
+import { migrateOrganizationRemovals } from "../../server/src/implementation/organization-removal-schema.ts";
 import { migrateResourceAccess } from "../../server/src/implementation/resource-schema.ts";
 import { selfHostMcpExtension } from "../src/implementation/apps-host.ts";
 
@@ -47,6 +48,7 @@ const world = Effect.gen(function* () {
     "userId" text not null, role text not null, "createdAt" timestamptz default now())`;
   yield* migrateGroups;
   yield* migrateResourceAccess;
+  yield* migrateOrganizationRemovals;
   yield* migrateAppAccountLinks;
   yield* migratePersonalAccounts;
   yield* sql`insert into "user" (id) values ('caller'), ('colleague')`;

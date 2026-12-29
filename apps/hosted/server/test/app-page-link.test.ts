@@ -5,6 +5,7 @@ import { Effect, Result, Tracer } from "effect";
 import { SqlClient } from "effect/sql";
 import { pgliteLayer } from "fumadb-effect/pglite";
 import { hostedAppsHostAccountRules } from "../src/apps-host-accounts.ts";
+import { migrateOrganizationRemovals } from "../src/implementation/organization-removal-schema.ts";
 import declarations from "./app-page-link.verifies.ts";
 
 const appsOwnedBy = (owners: Readonly<Record<string, string>>) =>
@@ -13,6 +14,7 @@ const appsOwnedBy = (owners: Readonly<Record<string, string>>) =>
     const storage = yield* makeExecutorStorage({ provider: "postgresql" });
     yield* storage.migrate;
     yield* sql`create table organization (id text primary key, slug text not null)`;
+    yield* migrateOrganizationRemovals;
     yield* sql`insert into organization values ('org_here', 'here'), ('org_elsewhere', 'elsewhere')`;
     for (const [app, owner] of Object.entries(owners))
       yield* sql`insert into executor_apps (id, code, owner, name, created_at, slug)

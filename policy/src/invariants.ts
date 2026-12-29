@@ -5563,21 +5563,36 @@ export const invariants = {
     rule: "The dashboard link for an app opens the app under the organization that owns it, whichever other organizations there are.",
     whyNoSurface:
       "An app sees the link only when one of its accounts or settings needs a person. The test reads the link for apps of two organizations from the real storage.",
-    imports: ["../src/apps-host-accounts.ts", "@executor-js/sdk/core", "fumadb-effect/pglite"],
+    imports: [
+      "../src/apps-host-accounts.ts",
+      "../src/implementation/organization-removal-schema.ts",
+      "@executor-js/sdk/core",
+      "fumadb-effect/pglite",
+    ],
   },
   "app-page-link-needs-an-owning-organization": {
     file: "apps/hosted/server/test/app-page-link.test.ts",
     rule: "The dashboard link for an app fails with a storage error when the app or its organization is gone, or when its owner is not an organization, even if the owner's text ends in an organization's id. It never opens another organization's page.",
     whyNoSurface:
       "Every app a hosted surface creates has an existing organization as its owner, so no surface can reach an app without one.",
-    imports: ["../src/apps-host-accounts.ts", "@executor-js/sdk/core", "fumadb-effect/pglite"],
+    imports: [
+      "../src/apps-host-accounts.ts",
+      "../src/implementation/organization-removal-schema.ts",
+      "@executor-js/sdk/core",
+      "fumadb-effect/pglite",
+    ],
   },
   "app-page-link-reads-one-organization": {
     file: "apps/hosted/server/test/app-page-link.test.ts",
     rule: "Finding an app's dashboard link reads one organization by its id under a generic plan, however many organizations there are.",
     whyNoSurface:
       "The link is the same whichever plan finds it. A read of every organization shows only as load on the database they all share.",
-    imports: ["../src/apps-host-accounts.ts", "@executor-js/sdk/core", "fumadb-effect/pglite"],
+    imports: [
+      "../src/apps-host-accounts.ts",
+      "../src/implementation/organization-removal-schema.ts",
+      "@executor-js/sdk/core",
+      "fumadb-effect/pglite",
+    ],
   },
   "tool-search-reads-only-its-own-listings": {
     file: "packages/sdk/test/ranked-search.test.ts",

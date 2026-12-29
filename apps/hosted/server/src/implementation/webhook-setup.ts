@@ -13,6 +13,8 @@ import {
 } from "../contracts/organization.ts";
 import { HostedExecutor } from "../contracts/executor.ts";
 import { ScheduleWakeup } from "../contracts/schedules.ts";
+import { OrganizationTombstones } from "../contracts/organization-removal.ts";
+import { presentMembership } from "./organization.ts";
 const authorized = (
   auth: typeof SessionAuthentication.Service,
   input: { organization: OrganizationReference; app: AppId; subscription: WebhookId },
@@ -20,7 +22,7 @@ const authorized = (
   Effect.gen(function* () {
     const resolved = yield* auth.organization(input.organization);
     const principal = yield* CurrentPrincipal;
-    const membership = yield* auth.membership(principal, resolved.id);
+    const membership = yield* presentMembership(auth, principal, resolved.id);
     const access = {
       organization: resolved.id,
       role: membership.role,
@@ -46,24 +48,23 @@ export const hostedWebhookSetupHandlers = HttpApiBuilder.group(
   (handlers) =>
     Effect.gen(function* () {
       const auth = yield* SessionAuthentication;
+      const tombstones = yield* OrganizationTombstones;
+      const authorize = (params: Parameters<typeof authorized>[1]) =>
+        authorized(auth, params).pipe(Effect.provideService(OrganizationTombstones, tombstones));
       return handlers
         .handle("read", ({ params }) =>
-          Effect.flatMap(authorized(auth, params), (executor) =>
-            executor.webhookSetup.read(params),
-          ),
+          Effect.flatMap(authorize(params), (executor) => executor.webhookSetup.read(params)),
         )
         .handle("complete", ({ params, payload }) =>
-          Effect.flatMap(authorized(auth, params), (executor) =>
+          Effect.flatMap(authorize(params), (executor) =>
             executor.webhookSetup.complete({ ...params, ...payload }),
           ).pipe(Effect.tap(() => Effect.flatten(ScheduleWakeup))),
         )
         .handle("remove", ({ params }) =>
-          Effect.flatMap(authorized(auth, params), (executor) => executor.webhooks.remove(params)),
+          Effect.flatMap(authorize(params), (executor) => executor.webhooks.remove(params)),
         )
         .handle("confirmRemoval", ({ params }) =>
-          Effect.flatMap(authorized(auth, params), (executor) =>
-            executor.webhooks.confirmRemoval(params),
-          ),
+          Effect.flatMap(authorize(params), (executor) => executor.webhooks.confirmRemoval(params)),
         );
     }),
 );
