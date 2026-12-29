@@ -4964,6 +4964,41 @@ export const invariants = {
     whyNoSurface: "The test reads the stored token rows, which no surface shows.",
     imports: ["../testing/agent-sign-in.ts", "../testing/auth-host.ts"],
   },
+  "hosted-access-outlasts-an-expired-sign-in": {
+    file: "apps/hosted/self-host/test/sign-in-end.test.ts",
+    rule: "Access that a client can renew works until it expires, although the browser sign-in that approved it expired first. Access that cannot be renewed ends with the sign-in. The client then renews without a sign-in.",
+    whyNoSurface:
+      "A browser sign-in lasts seven days after its last use, which no surface can bring about. The test moves the stored times.",
+    imports: ["../../server/testing/sign-in-end.ts", "../testing/database-host.ts"],
+  },
+  "hosted-early-renewal-makes-no-burst": {
+    file: "apps/hosted/self-host/test/sign-in-end.test.ts",
+    rule: "A client that renews its access 60 seconds or five minutes before it expires, and is in use all the time, renews once in the 70 minutes around the end of the browser sign-in that approved it. Its access is never refused in that time.",
+    whyNoSurface:
+      "A browser sign-in lasts seven days after its last use, which no surface can bring about. The test moves the stored times.",
+    imports: ["../../server/testing/sign-in-end.ts", "../testing/database-host.ts"],
+  },
+  "hosted-endings-cancel-outlasting-access": {
+    file: "apps/hosted/self-host/test/sign-in-end.test.ts",
+    rule: "Access that outlasts an expired browser sign-in ends at once when the person signs out, signs out everywhere or everywhere else, or changes their password with that choice, when the member or the account is removed, when the connection is revoked, and when the sign-in is cut short instead of running out. Access counts only on a sign-in of the person it was issued to. A visit by the browser that held the sign-in also ends it, and the client renews.",
+    whyNoSurface:
+      "It takes access that outlasts an expired sign-in, which no surface can bring about. The test moves the stored times and asks the host's own check of the access.",
+    imports: ["../../server/testing/sign-in-end.ts", "../testing/database-host.ts"],
+  },
+  "cloud-access-outlasts-an-expired-sign-in": {
+    file: "apps/hosted/cloud/test/sign-in-end.test.ts",
+    rule: "With Cloud's own sign-in settings: access that a client can renew works until it expires, although the browser sign-in that approved it expired first. Access that cannot be renewed ends with the sign-in. The client then renews without a sign-in.",
+    whyNoSurface:
+      "A browser sign-in lasts seven days after its last use, which no surface can bring about. The test moves the stored times.",
+    imports: ["../../server/testing/sign-in-end.ts", "../testing/auth-database-host.ts"],
+  },
+  "cloud-endings-cancel-outlasting-access": {
+    file: "apps/hosted/cloud/test/sign-in-end.test.ts",
+    rule: "With Cloud's own sign-in settings: access that outlasts an expired browser sign-in ends at once when the person signs out, signs out everywhere or everywhere else, when the member or the account is removed, when the connection is revoked, and when the sign-in is cut short instead of running out. Access counts only on a sign-in of the person it was issued to. A visit by the browser that held the sign-in also ends it, and the client renews.",
+    whyNoSurface:
+      "It takes access that outlasts an expired sign-in, which no surface can bring about. The test moves the stored times and asks the host's own check of the access.",
+    imports: ["../../server/testing/sign-in-end.ts", "../testing/auth-database-host.ts"],
+  },
   "one-membership-per-person": {
     file: "apps/hosted/self-host/test/single-membership.test.ts",
     rule: "A person has one membership in an organization, however many invitations they accept.",

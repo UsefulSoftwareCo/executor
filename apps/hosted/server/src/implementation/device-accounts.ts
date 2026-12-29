@@ -11,6 +11,7 @@ import { runAuth, sessionGrantResource } from "@executor-js/mcp-auth/oauth";
 import { Option, Schema } from "effect";
 
 const limit = 5;
+const accessLifetimeMs = 60 * 60_000;
 const Saved = Schema.fromJsonString(
   Schema.Struct({
     accounts: Schema.Array(Schema.NonEmptyString).check(Schema.isMaxLength(limit)),
@@ -24,12 +25,18 @@ const cookie = (ctx: GenericEndpointContext) =>
     sameSite: "lax",
   });
 
-const read = async (ctx: GenericEndpointContext) => {
+const savedTokens = async (ctx: GenericEndpointContext) => {
   const value = await ctx.getSignedCookie(cookie(ctx).name, ctx.context.secret);
   if (typeof value !== "string") return [];
-  const saved = Schema.decodeUnknownOption(Saved)(value);
-  if (Option.isNone(saved) || !saved.value.accounts.length) return [];
-  const sessions = await ctx.context.internalAdapter.findSessions([...saved.value.accounts], {
+  return Option.match(Schema.decodeUnknownOption(Saved)(value), {
+    onNone: () => [],
+    onSome: ({ accounts }) => [...accounts],
+  });
+};
+const read = async (ctx: GenericEndpointContext) => {
+  const tokens = await savedTokens(ctx);
+  if (!tokens.length) return [];
+  const sessions = await ctx.context.internalAdapter.findSessions(tokens, {
     onlyActiveSessions: true,
   });
   return sessions.filter(
@@ -148,16 +155,43 @@ export const deviceAccounts = {
       {
         matcher: (ctx) => ctx.path === "/sign-out",
         handler: createAuthMiddleware(async (ctx) => {
+          const all = ctx.request?.headers.get("x-executor-sign-out-all") === "1";
+          if (all) {
+            const tokens = await savedTokens(ctx);
+            if (!tokens.length) return;
+            await ctx.context.internalAdapter.deleteSessions(tokens);
+            return write(ctx, []);
+          }
           const saved = await read(ctx);
           if (!saved.length) return;
           const active = await getSessionFromCtx(ctx, { disableRefresh: true });
-          const all = ctx.request?.headers.get("x-executor-sign-out-all") === "1";
-          const revoke = saved.filter(({ user }) => all || user.id === active?.user.id);
+          const revoke = saved.filter(({ user }) => user.id === active?.user.id);
           if (!revoke.length) return;
           await ctx.context.internalAdapter.deleteSessions(
             revoke.map(({ session }) => session.token),
           );
-          await write(ctx, all ? [] : saved.filter(({ user }) => user.id !== active?.user.id));
+          await write(
+            ctx,
+            saved.filter(({ user }) => user.id !== active?.user.id),
+          );
+        }),
+      },
+    ],
+    after: [
+      {
+        // external: Better Auth's own endpoint skips sessions that have already expired.
+        matcher: (ctx) => ctx.path === "/revoke-other-sessions",
+        handler: createAuthMiddleware(async (ctx) => {
+          if (ctx.context.returned instanceof Error) return;
+          const active = await getSessionFromCtx(ctx, { disableRefresh: true });
+          if (active === null) return;
+          const now = Date.now();
+          const expired = (await ctx.context.internalAdapter.listSessions(active.user.id)).filter(
+            ({ expiresAt }) =>
+              expiresAt.getTime() <= now && expiresAt.getTime() > now - accessLifetimeMs,
+          );
+          if (expired.length)
+            await ctx.context.internalAdapter.deleteSessions(expired.map(({ token }) => token));
         }),
       },
     ],

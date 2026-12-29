@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Access would survive a browser sign-in that was cut short instead of running out."
+}
