@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A webhook that a person has to remove never reads as stopped, so a removal that waits for it stops before the organization's apps are deleted."
+}

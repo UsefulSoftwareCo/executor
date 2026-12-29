@@ -32,6 +32,7 @@ import {
   grantExpiry,
   authEndpointTemplates,
   McpOAuthServer,
+  makeOrganizationRemovals,
   mcpBrowserGrantError,
   mcpConnectionStore,
 } from "@executor-js/hosted-server";
@@ -43,6 +44,7 @@ import { RuntimeContext } from "alchemy";
 import * as Cloudflare from "alchemy/Cloudflare";
 import { Context, Effect, Layer, Option, Redacted, Schema, type Scope } from "effect";
 import { HttpBody, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { SqlClient } from "effect/sql";
 import type { SendAuthEmail } from "../contracts/email.ts";
 import { cloudSecrets } from "./secrets.ts";
 import { recordAuthRefusal } from "../implementation/auth-refusals.ts";
@@ -93,6 +95,20 @@ export const cloudAuth = (send: SendAuthEmail) =>
       settings,
       ["cf-connecting-ip"],
       send,
+      {
+        removed: (id) =>
+          runCallback(
+            Schema.decodeUnknownEffect(OrganizationId)(id).pipe(
+              Effect.flatMap((organization) =>
+                withSql(
+                  Effect.flatMap(SqlClient.SqlClient, (sql) =>
+                    makeOrganizationRemovals(Effect.succeed(sql)).tombstones(organization),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      },
       {
         memberLimit: (id) =>
           runCallback(

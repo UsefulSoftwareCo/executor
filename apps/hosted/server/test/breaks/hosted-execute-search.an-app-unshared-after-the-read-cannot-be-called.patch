@@ -1,8 +1,8 @@
 diff --git a/apps/hosted/server/src/implementation/access.ts b/apps/hosted/server/src/implementation/access.ts
-index 04489c0030..427afc380a 100644
+index 45a9591f7a..6b32eceb22 100644
 --- a/apps/hosted/server/src/implementation/access.ts
 +++ b/apps/hosted/server/src/implementation/access.ts
-@@ -167,7 +167,6 @@ const usableAppWithLinks = (
+@@ -167,7 +167,6 @@ export const usableAppWithLinks = (
        { concurrency: "unbounded" },
      );
      const { access, accounts } = yield* authority;
@@ -11,13 +11,13 @@ index 04489c0030..427afc380a 100644
    });
  export const selectedApp = (
 diff --git a/apps/hosted/server/src/implementation/resource-lifecycle.ts b/apps/hosted/server/src/implementation/resource-lifecycle.ts
-index a08754748b..bdbd37d6d8 100644
+index c08f0b2036..bbb2b7b6d4 100644
 --- a/apps/hosted/server/src/implementation/resource-lifecycle.ts
 +++ b/apps/hosted/server/src/implementation/resource-lifecycle.ts
-@@ -73,7 +73,7 @@ const appsUse = (
- ) => sql`select p.id from hosted_app_access p join member m
+@@ -75,7 +75,7 @@ const appsUse = (
        on m."organizationId" = p.organization_id and m."userId" = ${input.actor}
        where ${sql.in("p.id", input.ids)} and p.organization_id = ${input.organization}
+       and ${organizationPresent(sql, input.organization)}
 -      and ((p.audience = 'private' and p.creator_id = m."userId") or p.audience = 'everyone'
 +      and (p.audience = 'private' or p.audience = 'everyone'
          or (p.audience = 'groups' and exists(select 1 from hosted_app_groups g

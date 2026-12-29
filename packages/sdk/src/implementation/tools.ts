@@ -6,6 +6,7 @@ import type { FirstPartyOAuthClient } from "../contracts/oauth.ts";
 import {
   Cause,
   Clock,
+  Context,
   Effect,
   ErrorReporter,
   Exit,
@@ -16,6 +17,7 @@ import {
   Result,
   Schema,
 } from "effect";
+import { HttpServerRequest } from "effect/http";
 import type { HostCrypto } from "./host-crypto.ts";
 import { appCacheNamespace } from "../contracts/host-api.ts";
 import {
@@ -886,6 +888,9 @@ const summarizeTool = ({
   ...summary
 }: Tool): ToolSummary => summary;
 
+const kindForFailureAdvice = (lookup: Fiber.Fiber<ToolKind | undefined>) =>
+  Fiber.await(lookup).pipe(Effect.timeoutOption("50 millis"));
+
 export const makeTools = (
   storage: ExecutorDatabase,
   oauth: Pick<ReturnType<typeof makeOAuth>, "resolveSelected" | "renewRejected" | "usableAll">,
@@ -1575,24 +1580,25 @@ export const makeTools = (
           const kind = database ? yield* kindOf(state, context, parsed.tool, named) : named;
           if (named === undefined) listedKind = kind;
           if (kind !== undefined) {
-            observeKind?.(kind);
+            observeKind?.known(kind);
           }
           const kindFiber =
             !database && named === undefined && observeKind !== undefined
-              ? yield* Effect.forkChild(
+              ? yield* Effect.forkDetach(
                   kindOf(state, context, parsed.tool, undefined).pipe(
                     Effect.tap((foundKind) =>
-                      foundKind === undefined
-                        ? Effect.void
-                        : Effect.sync(() => {
-                            listedKind = foundKind;
-                            observeKind(foundKind);
-                          }),
+                      Effect.sync(() => {
+                        listedKind = foundKind;
+                      }),
                     ),
-                    Effect.ignore,
+                    Effect.orElseSucceed(() => undefined),
+                    Effect.updateContext((context: Context.Context<never>) =>
+                      Context.omit(HttpServerRequest.HttpServerRequest)(context),
+                    ),
                   ),
                 )
               : undefined;
+          if (kindFiber !== undefined) observeKind?.looking(kindFiber);
           let toolError = false;
           const hostApi = listings.hostApi(state.version);
           const namespace = appCacheNamespace(state.version.build, hostApi);
@@ -1653,13 +1659,9 @@ export const makeTools = (
               }),
               Effect.result,
             );
-          const { result, renewal } = yield* executeRenewing(state, context, read, execute).pipe(
-            Effect.ensuring(
-              kindFiber === undefined
-                ? Effect.void
-                : Fiber.await(kindFiber).pipe(Effect.timeoutOption("50 millis"), Effect.asVoid),
-            ),
-          );
+          const { result, renewal } = yield* executeRenewing(state, context, read, execute);
+          if (Result.isFailure(result) && kindFiber !== undefined)
+            yield* kindForFailureAdvice(kindFiber);
           if (
             Result.isSuccess(result) ||
             (result.failure._tag !== "HostToolNotFound" &&

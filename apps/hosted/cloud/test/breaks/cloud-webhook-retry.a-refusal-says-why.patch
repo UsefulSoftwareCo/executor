@@ -1,0 +1,10 @@
+--- a/packages/sdk/src/implementation/webhook-http.ts
++++ b/packages/sdk/src/implementation/webhook-http.ts
+@@ -98,7 +98,6 @@ export const webhookCallback = (executor: {
+       },
+     });
+   }).pipe(
+-    explainNotReceived,
+     Effect.catchTags({
+       WebhookNotFound: () => Effect.succeed(HttpServerResponse.empty({ status: 404 })),
+       WebhookFailed: ({ reason }) =>

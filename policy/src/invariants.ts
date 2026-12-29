@@ -165,6 +165,41 @@ export const invariants = {
       "../../../../packages/app-cache/testing/node-sqlite.ts",
     ],
   },
+  "cloud-turned-away-deliveries-wait-once": {
+    file: "apps/hosted/cloud/test/webhook-retry.test.ts",
+    rule: "When Cloudflare turns a GitHub delivery away because the queue of the app's object is too old, the delivery waits 5 to 8 seconds at random and is sent once more. If it is turned away again it fails, within the 10 seconds GitHub waits. The trace records what became of the second attempt.",
+    whyNoSurface:
+      "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
+    imports: ["../testing/turned-away-deliveries.ts"],
+  },
+  "cloud-unclear-delivery-failures-run-once": {
+    file: "apps/hosted/cloud/test/webhook-retry.test.ts",
+    rule: "A delivery that failed in any way that leaves it open whether the app ran is never sent again. That includes the storage timeout that Cloudflare also marks as overloaded, a reset, a lost connection and an error thrown inside the object.",
+    whyNoSurface:
+      "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
+    imports: ["../testing/turned-away-deliveries.ts"],
+  },
+  "cloud-waiting-deliveries-stay-bounded": {
+    file: "apps/hosted/cloud/test/webhook-retry.test.ts",
+    rule: "No more than a set number of refused deliveries, and a set amount of their bodies, wait at once in one isolate. The others fail at once. A delivery whose sender left frees its place when its wait would have ended.",
+    whyNoSurface:
+      "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
+    imports: ["../testing/turned-away-deliveries.ts"],
+  },
+  "cloud-only-github-deliveries-wait": {
+    file: "apps/hosted/cloud/test/webhook-retry.test.ts",
+    rule: "Only a delivery from GitHub, which never sends one again, waits after a refusal. Other Git hosts send the same delivery header, so GitHub's own sender name is needed too. A sender that gives up sooner and sends again could otherwise have one delivery handled twice.",
+    whyNoSurface:
+      "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
+    imports: ["../testing/turned-away-deliveries.ts"],
+  },
+  "cloud-unreceived-deliveries-say-so": {
+    file: "apps/hosted/cloud/test/webhook-retry.test.ts",
+    rule: "A webhook delivery the app never received is answered 503 with a sentence that says so.",
+    whyNoSurface:
+      "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
+    imports: ["../testing/turned-away-deliveries.ts"],
+  },
   "cloud-repeated-acquire-claims-once": {
     file: "apps/hosted/cloud/test/cache-calls.test.ts",
     rule: "When the answer to an acquire is lost after the cache claimed the load, the repeated acquire gets no second lease and stores no value. So the caller waits or loads without publishing, as it does when another caller holds the load.",
@@ -188,6 +223,20 @@ export const invariants = {
     whyNoSurface:
       "The app stopped waiting for the cancelled request, so no surface receives its status. It shows only in Cloud's own traces.",
     imports: ["../src/implementation/app-egress.ts"],
+  },
+  "cloud-mcp-half-sent-requests-stop-at-the-gateway": {
+    file: "apps/hosted/cloud/test/client-left.test.ts",
+    rule: "When an MCP client leaves before it has sent its whole request, Cloud stops there: the session never receives it, and it is traced as 499 with when the client left.",
+    whyNoSurface:
+      "The client has gone, so no surface receives the answer. It shows only in Cloud's own traces and error reports.",
+    imports: ["../testing/client-left/workerd.ts", "../testing/production-workers.ts"],
+  },
+  "cloud-mcp-session-failures-stay-errors": {
+    file: "apps/hosted/cloud/test/client-left.test.ts",
+    rule: "An MCP request whose client leaves while the session works is traced as 499 with when the client left. A session that fails is still an error, whether or not the client is still there.",
+    whyNoSurface:
+      "A client that has gone receives no answer, so the difference shows only in Cloud's own traces and error reports.",
+    imports: ["../src/implementation/mcp-forward.ts"],
   },
   "mcp-skill-listings-overlap-per-caller": {
     file: "packages/mcp/test/skill-listings.test.ts",
@@ -779,6 +828,30 @@ export const invariants = {
       "Whether two requests shared a read is not visible in their answers. The test records who each read was for, and what had changed when it began.",
     imports: ["../testing/shared-lists.ts"],
   },
+  "openapi-overlapping-alternatives-sent": {
+    file: "packages/apps/test/openapi-overlaps.test.ts",
+    rule: "An imported OpenAPI tool sends a value that at least one oneOf alternative accepts, unchanged. It refuses a value that none accepts and says what is wrong with it.",
+    whyNoSurface:
+      "Whether alternatives overlap depends on the description. The test varies them and where the union sits, and compares what reaches the service.",
+    imports: [
+      "../src/contracts/schema.ts",
+      "../src/implementation/openapi-compile.ts",
+      "../src/implementation/openapi.ts",
+      "../src/implementation/schema.ts",
+    ],
+  },
+  "openapi-exact-alternatives-still-sent": {
+    file: "packages/apps/test/openapi-overlaps.test.ts",
+    rule: "Every value that a description accepts with exact oneOf is sent, including where a not or an if condition holds the alternatives.",
+    whyNoSurface:
+      "Few descriptions hold a union beneath a not or an if condition. The test varies them and compares each answer with an app's own jsonSchema().",
+    imports: [
+      "../src/contracts/schema.ts",
+      "../src/implementation/openapi-compile.ts",
+      "../src/implementation/openapi.ts",
+      "../src/implementation/schema.ts",
+    ],
+  },
   "openapi-import-callable-operations": {
     file: "packages/apps/test/openapi-import.test.ts",
     rule: "OpenAPI import reports unfillable route templates as skipped. A GET or HEAD that declares a body, optional or required, stays callable and is sent without it. A usable sibling still sends its path prefix, route and fixed query without a body or fragment.",
@@ -1074,6 +1147,13 @@ export const invariants = {
       "../src/implementation/schedules.ts",
       "../testing/background-apps.ts",
     ],
+  },
+  "organization-removal-finishes-with-webhooks-removed-by-hand": {
+    file: "apps/hosted/server/test/organization-removal.test.ts",
+    rule: "Removing an organization counts a webhook that a person has to remove at the outside service as finished, and the count shown before the removal includes every webhook that is not stopped.",
+    whyNoSurface:
+      "The removal finishes in the background after the organization can no longer be read. The test runs its steps on the real storage.",
+    imports: ["../testing/organization-removal.ts"],
   },
   "hosted-background-links-carry-the-stored-provider": {
     file: "apps/hosted/server/test/background-account-links.test.ts",
@@ -5549,21 +5629,36 @@ export const invariants = {
     rule: "The dashboard link for an app opens the app under the organization that owns it, whichever other organizations there are.",
     whyNoSurface:
       "An app sees the link only when one of its accounts or settings needs a person. The test reads the link for apps of two organizations from the real storage.",
-    imports: ["../src/apps-host-accounts.ts", "@executor-js/sdk/core", "fumadb-effect/pglite"],
+    imports: [
+      "../src/apps-host-accounts.ts",
+      "../src/implementation/organization-removal-schema.ts",
+      "@executor-js/sdk/core",
+      "fumadb-effect/pglite",
+    ],
   },
   "app-page-link-needs-an-owning-organization": {
     file: "apps/hosted/server/test/app-page-link.test.ts",
     rule: "The dashboard link for an app fails with a storage error when the app or its organization is gone, or when its owner is not an organization, even if the owner's text ends in an organization's id. It never opens another organization's page.",
     whyNoSurface:
       "Every app a hosted surface creates has an existing organization as its owner, so no surface can reach an app without one.",
-    imports: ["../src/apps-host-accounts.ts", "@executor-js/sdk/core", "fumadb-effect/pglite"],
+    imports: [
+      "../src/apps-host-accounts.ts",
+      "../src/implementation/organization-removal-schema.ts",
+      "@executor-js/sdk/core",
+      "fumadb-effect/pglite",
+    ],
   },
   "app-page-link-reads-one-organization": {
     file: "apps/hosted/server/test/app-page-link.test.ts",
     rule: "Finding an app's dashboard link reads one organization by its id under a generic plan, however many organizations there are.",
     whyNoSurface:
       "The link is the same whichever plan finds it. A read of every organization shows only as load on the database they all share.",
-    imports: ["../src/apps-host-accounts.ts", "@executor-js/sdk/core", "fumadb-effect/pglite"],
+    imports: [
+      "../src/apps-host-accounts.ts",
+      "../src/implementation/organization-removal-schema.ts",
+      "@executor-js/sdk/core",
+      "fumadb-effect/pglite",
+    ],
   },
   "tool-search-reads-only-its-own-listings": {
     file: "packages/sdk/test/ranked-search.test.ts",
@@ -5858,6 +5953,34 @@ export const invariants = {
     whyNoSurface:
       "The answer shows it only when the accounts change while one program runs. The test runs the self-host MCP server and compares each call with the accounts the state at that moment names.",
     imports: ["../testing/remembered-apps.ts"],
+  },
+  "calls-are-recorded-with-a-late-kind": {
+    file: "apps/hosted/self-host/test/recorded-kinds.test.ts",
+    rule: "A call that names no kind is answered without waiting for its app's tools to be listed, and is recorded with the kind the list gives its tool, however late the list arrives within the record's own limit.",
+    whyNoSurface:
+      "The answer never shows the kind, and Activity shows it only when the list happens to be slower than the call. The test runs the MCP server, holds the list until the call has been answered and reads the record.",
+    imports: ["../testing/recorded-kinds.ts"],
+  },
+  "written-records-get-their-kind-later": {
+    file: "apps/hosted/self-host/test/recorded-kinds.test.ts",
+    rule: "A failed call, and a call whose app takes longer to list than a record waits, is recorded once without its kind, and that record gets the kind when the list arrives.",
+    whyNoSurface:
+      "Activity shows it only when the list is slower than the call and its record. The test runs the MCP server, holds the list until the record is written and reads the record before and after.",
+    imports: ["../testing/recorded-kinds.ts"],
+  },
+  "new-format-calls-are-recorded-with-their-kind": {
+    file: "apps/hosted/self-host/test/recorded-kinds.test.ts",
+    rule: "Each call to a new-format app's listed tool is recorded once, with whether that tool only reads.",
+    whyNoSurface:
+      "The answer never shows the kind. The test runs the MCP server with a new-format app and reads the records.",
+    imports: ["../testing/recorded-kinds.ts"],
+  },
+  "unknown-call-kinds-are-not-guessed": {
+    file: "apps/hosted/self-host/test/recorded-kinds.test.ts",
+    rule: "A call to a tool its app does not have, or to an app whose tools cannot be listed, is recorded once and without a kind.",
+    whyNoSurface:
+      "The answer never shows the kind. The test runs the MCP server, lets the list fail and reads the record.",
+    imports: ["../testing/recorded-kinds.ts"],
   },
   "approved-new-format-calls-run-under-pins": {
     file: "apps/hosted/self-host/test/answered-calls.test.ts",

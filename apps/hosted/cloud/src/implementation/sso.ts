@@ -11,6 +11,7 @@ import {
 import { runAuth } from "@executor-js/mcp-auth/oauth";
 import { Option, Schema } from "effect";
 import type { CloudBillingHooks } from "./auth-options.ts";
+import type { OrganizationStanding } from "./organization-routes-auth.ts";
 
 const Provider = Schema.Struct({
   providerId: Schema.NonEmptyString,
@@ -69,7 +70,7 @@ export const ssoVerifiedEmail = async (
   return true;
 };
 
-export const cloudSso = (billing?: CloudBillingHooks) => {
+export const cloudSso = (standing: OrganizationStanding, billing?: CloudBillingHooks) => {
   let secret: AuthContext["secretConfig"] | undefined;
   let auth: AuthContext | undefined;
   const configurationTransform = {
@@ -131,6 +132,7 @@ export const cloudSso = (billing?: CloudBillingHooks) => {
     provisionUser: async ({ user, provider: row }) => {
       if (auth === undefined) throw invalid();
       const provider = parse(Provider, row);
+      if (await standing.removed(provider.organizationId)) return;
       const limit =
         billing === undefined ? undefined : await billing.memberLimit(provider.organizationId);
       const { adapter } = auth;

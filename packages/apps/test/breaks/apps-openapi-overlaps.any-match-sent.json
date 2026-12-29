@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a request oneOf is read exactly, a valid call whose value fits two overlapping alternatives is refused before it is sent."
+}

@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/organization-removal.ts b/apps/hosted/server/src/implementation/organization-removal.ts
+index 4ab6680365..a00bbd9809 100644
+--- a/apps/hosted/server/src/implementation/organization-removal.ts
++++ b/apps/hosted/server/src/implementation/organization-removal.ts
+@@ -102,7 +102,7 @@ export const removeOrganizationDurably = <R = never>(
+                 Effect.flatMap((removed) =>
+                   Effect.gen(function* () {
+                     if (removed.status === "stopped") return;
+-                    if (removed.status !== "disabled")
++                    if (removed.status !== "stopping")
+                       return yield* new OrganizationRemovalFailed({
+                         organization,
+                         step: "unregister-webhooks",

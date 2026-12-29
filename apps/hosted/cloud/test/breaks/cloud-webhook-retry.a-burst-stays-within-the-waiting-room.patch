@@ -1,0 +1,10 @@
+--- a/apps/hosted/cloud/src/implementation/webhook-retry.ts
++++ b/apps/hosted/cloud/src/implementation/webhook-retry.ts
+@@ -39,7 +39,6 @@ export const webhookRetries = (limits: WebhookRetryLimits = defaultWebhookRetryL
+     waiting = waiting.filter((other) => other.until > now);
+     const held = waiting.reduce((sum, other) => sum + other.chars, 0);
+     if (waiting.length >= limits.maxWaiting || held + chars > limits.maxWaitingChars) return false;
+-    waiting = [...waiting, { until, chars }];
+     return true;
+   };
+   return <A, E, R>(chars: number, attempt: Effect.Effect<A, E, R>) =>

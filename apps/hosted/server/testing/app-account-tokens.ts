@@ -27,6 +27,7 @@ import { memoryBlobStore } from "../../../../packages/sdk/src/implementation/mem
 import { runtimeAdapter } from "../../../../packages/sdk/src/implementation/runtime.ts";
 import { memoryRepositories } from "../../../../packages/sdk/src/testing.ts";
 import { hostedAppsHostAccountRules } from "../src/apps-host-accounts.ts";
+import { migrateOrganizationRemovals } from "../src/implementation/organization-removal-schema.ts";
 
 export const departed = "user_departed";
 const secret = Redacted.make("7".repeat(64));
@@ -89,6 +90,7 @@ const openStorage = Effect.gen(function* () {
   yield* migrateAppsHost;
   yield* sql`create table organization (id text primary key, slug text not null)`;
   yield* sql`create table member ("organizationId" text not null, "userId" text not null)`;
+  yield* migrateOrganizationRemovals;
   yield* sql`insert into organization values ('org_here', 'here'), ('org_elsewhere', 'elsewhere')`;
   yield* sql`insert into member values ('org_here', 'user_ada'), ('org_elsewhere', ${departed})`;
   return { sql, storage };

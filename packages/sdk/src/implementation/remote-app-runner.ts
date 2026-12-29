@@ -13,6 +13,7 @@ import {
   RuntimeFailure,
   RuntimeProtocolFailed,
   RuntimeProtocolUnsupported,
+  runtimeFailures,
   type RuntimeBuildUnavailable,
 } from "../contracts/runtime.ts";
 import { BuildId } from "../contracts/shared.ts";
@@ -445,13 +446,23 @@ const replyResult =
       ),
     );
 
+const annotateFailure = ({ reason = "unrecognized" }: RuntimeProtocolFailed) =>
+  Effect.annotateCurrentSpan({
+    "executor.runtime.failure": reason,
+    "executor.runtime.cause": runtimeFailures[reason],
+  });
+
 export const runnerResult = <E>(
   effect: Effect.Effect<string, E>,
   hostApi?: string,
   onCacheHint?: (hint: CachePrefetchHint) => void,
 ) =>
   effect.pipe(
-    Effect.catch(failedFrom(false, "runner")),
+    Effect.catch((cause) =>
+      Schema.is(RuntimeProtocolFailed)(cause) && cause.notSent === true
+        ? annotateFailure(cause).pipe(Effect.andThen(Effect.fail(cause)))
+        : failedFrom(false, "runner")(cause),
+    ),
     Effect.flatMap(replyResult(hostApi, onCacheHint)),
   );
 

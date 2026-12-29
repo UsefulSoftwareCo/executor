@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If only the overlapping reading decides, a value is refused when a not or an if condition holds alternatives that both match it."
+}

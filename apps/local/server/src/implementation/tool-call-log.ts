@@ -12,6 +12,7 @@ import {
   Cursor,
 } from "@executor-js/sdk/core";
 import {
+  awaitKind,
   loggedToolCall,
   loggedToolResume,
   recordedToolName,
@@ -34,8 +35,9 @@ import {
   type ToolCallQuery,
   type ToolCallRange,
   type ToolCallRow,
+  type ToolKindLookup,
 } from "@executor-js/sdk/tool-call-log";
-import { Cause, Clock, Effect, Option, Schema } from "effect";
+import { Cause, Clock, Effect, Option, Schema, type Scope } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import { SqlClient, type Statement } from "effect/sql";
 import { DashboardApi } from "../contracts/dashboard.ts";
@@ -138,6 +140,13 @@ const insertCall = (sql: SqlClient.SqlClient, agents: AgentLookup, row: ToolCall
     return rows.length > 0 ? row.id : undefined;
   }).pipe(reportFailure("write"), Effect.withSpan("product.tool_call_log.write"));
 
+const recordKindLater = (sql: SqlClient.SqlClient, id: ToolCallId, lookup: ToolKindLookup) =>
+  Effect.gen(function* () {
+    const kind = yield* awaitKind(lookup);
+    if (kind !== undefined)
+      yield* sql`update local_tool_calls set kind = ${kind} where id = ${id} and kind is null`;
+  }).pipe(reportFailure("write"));
+
 const updateResumed = (
   sql: SqlClient.SqlClient,
   requestId: ApprovalRequestId,
@@ -162,9 +171,21 @@ const updateResumed = (
     )?.id;
   }).pipe(reportFailure("write"), Effect.withSpan("product.tool_call_log.write"));
 
-export const localToolCallLog = (sql: SqlClient.SqlClient, agents: AgentLookup) => {
+export const localToolCallLog = (
+  sql: SqlClient.SqlClient,
+  agents: AgentLookup,
+  server: Scope.Scope,
+) => {
   const store: ToolCallLogStore<never> = {
-    insert: (row) => insertCall(sql, agents, row),
+    insert: (row, _wait, lookup) =>
+      insertCall(sql, agents, row).pipe(
+        Effect.tap((stored) => {
+          if (lookup === undefined) return Effect.void;
+          return stored === undefined
+            ? Effect.sync(() => lookup.interruptUnsafe())
+            : Effect.forkIn(recordKindLater(sql, stored, lookup), server);
+        }),
+      ),
     resume: (requestId, ending, startedAt) => updateResumed(sql, requestId, ending, startedAt),
   };
   return {

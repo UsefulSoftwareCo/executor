@@ -386,11 +386,11 @@ export const localApi = (
       );
       yield* Deferred.succeed(grants, oauth);
       yield* Effect.forkScoped(deliverEvents(executor));
-      const toolCallLog = localToolCallLog(sql, () => Effect.succeed(undefined));
+      const toolCallLog = localToolCallLog(sql, () => Effect.succeed(undefined), server);
       const agentLookup = oauthAgentLookup(oauth);
       const agentToolCallLog = (grant: string) =>
         Effect.map(Effect.cached(agentLookup(grant)), (agent) =>
-          localToolCallLog(sql, () => agent),
+          localToolCallLog(sql, () => agent, server),
         );
       yield* Effect.forkScoped(
         toolCallLog.prune.pipe(repeatEvery("1 day", "Tool call log pruning failed")),

@@ -20,6 +20,7 @@ import {
   remoteAppRunner,
   RunnerUnanswered,
   runsInFacet,
+  type AppInvocation,
 } from "@executor-js/sdk/workerd";
 import { HostRequirementsError, DeclaredRequirements, HostResponse } from "apps/contracts";
 import { RuntimeContext } from "alchemy";
@@ -27,6 +28,7 @@ import * as Cloudflare from "alchemy/Cloudflare";
 import { Effect, FiberSet, Option, Schema } from "effect";
 import { leanAfterMemory, stoppedForMemory } from "../implementation/lean-retry.ts";
 import { dataChanges } from "../implementation/data-changes.ts";
+import { notStarted, sentOnce, webhookRetries } from "../implementation/webhook-retry.ts";
 import { runtimeActor } from "../implementation/runtime-actor.ts";
 import { cacheRuntimeBuild, cachedRuntimeBuilds } from "../implementation/runtime-build-cache.ts";
 import type { DurableObjectNamespace } from "@cloudflare/workers-types";
@@ -140,12 +142,13 @@ export const cloudRuntime = Effect.fn(function* (
   const compiler = yield* Cloudflare.Workers.bindWorker(AppCompiler);
   const appData = yield* Cloudflare.Workers.bindWorker(AppData);
   const environment = yield* Cloudflare.WorkerEnvironment;
+  const retryDelivery = webhookRetries();
   return Effect.gen(function* () {
     const runner = remoteAppRunner({
       invoke: (invocation, capabilities) => appData.invoke(invocation, capabilities),
       declare: (bundle, headers) => appData.declare(bundle, headers),
     });
-    const supervised = (app: string) =>
+    const supervised = ({ app, command }: Pick<AppInvocation, "app" | "command">) =>
       remoteAppRunner({
         invoke: (invocation, capabilities) =>
           databases
@@ -153,6 +156,7 @@ export const cloudRuntime = Effect.fn(function* (
             .run(invocation, capabilities)
             .pipe(
               Effect.provide(RuntimeContext.phantom),
+              (call) => (command.operation === "webhook-handle" ? notStarted(call) : call),
               Effect.flatMap(Schema.decodeUnknownEffect(SupervisorRun)),
               Effect.flatMap((reply) =>
                 reply === undefined
@@ -165,6 +169,10 @@ export const cloudRuntime = Effect.fn(function* (
             ),
         declare: (bundle, headers) => appData.declare(bundle, headers),
       });
+    const deliver = <A, E, R>({ command }: AppInvocation, call: Effect.Effect<A, E, R>) =>
+      command.operation === "webhook-handle" && sentOnce(command.request.headers)
+        ? retryDelivery(command.request.body.length, call)
+        : call;
     const unserved = {};
     const warming = yield* FiberSet.make();
     yield* Effect.addFinalizer(() =>
@@ -186,7 +194,7 @@ export const cloudRuntime = Effect.fn(function* (
       invoke: (invocation, capabilities) =>
         withActor(
           runsInFacet(invocation)
-            ? supervised(invocation.app).invoke(invocation, capabilities)
+            ? deliver(invocation, supervised(invocation).invoke(invocation, capabilities))
             : Effect.flatMap(outboundGroup(unserved), (group) =>
                 runner.invoke({ ...invocation, outboundGroup: group }, capabilities),
               ),

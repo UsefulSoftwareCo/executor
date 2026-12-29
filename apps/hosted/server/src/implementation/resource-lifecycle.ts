@@ -26,6 +26,7 @@ import {
   linkedAccounts,
   sourceActorLost,
 } from "./app-accounts.ts";
+import { organizationPresent } from "./organization-removals.ts";
 import { usableAppLinks } from "./resource-policy.ts";
 
 type AppCreation = { readonly kind: "member" } | { readonly kind: "system" };
@@ -73,6 +74,7 @@ const appsUse = (
 ) => sql`select p.id from hosted_app_access p join member m
       on m."organizationId" = p.organization_id and m."userId" = ${input.actor}
       where ${sql.in("p.id", input.ids)} and p.organization_id = ${input.organization}
+      and ${organizationPresent(sql, input.organization)}
       and ((p.audience = 'private' and p.creator_id = m."userId") or p.audience = 'everyone'
         or (p.audience = 'groups' and exists(select 1 from hosted_app_groups g
           join hosted_group_members gm on gm.group_id = g.group_id
@@ -212,7 +214,8 @@ export const hostedResourceLifecycle = Effect.gen(function* () {
           const access =
             user === undefined
               ? sql`select p.id from hosted_app_access p
-                  where p.id = ${app.id} and p.organization_id = ${organization}`
+                  where p.id = ${app.id} and p.organization_id = ${organization}
+                  and ${organizationPresent(sql, organization)}`
               : appUse(sql, { id: app.id, organization, actor: user });
           const users =
             user === undefined || owned.length === 0
@@ -264,7 +267,8 @@ export const hostedResourceLifecycle = Effect.gen(function* () {
           const access =
             user === undefined
               ? sql`select p.id from hosted_app_access p
-                  where ${sql.in("p.id", ids)} and p.organization_id = ${organization}`
+                  where ${sql.in("p.id", ids)} and p.organization_id = ${organization}
+                  and ${organizationPresent(sql, organization)}`
               : appsUse(sql, { ids, organization, actor: user });
           const users =
             user === undefined || owned.length === 0
@@ -375,7 +379,8 @@ export const hostedResourceLifecycle = Effect.gen(function* () {
           if (user === undefined) return yield* new StorageError();
           const owned = organizationAccounts(accounts);
           if (owned.length === 0) return new Set<AccountId>();
-          const rows = yield* accountAccess(sql, owned, user);
+          const rows = yield* sql`${accountAccess(sql, owned, user)}
+            and ${organizationPresent(sql, sql`p.organization_id`)}`;
           return allowedOf(
             owned,
             yield* Schema.decodeUnknownEffect(Schema.Array(AllowedAccount))(rows),
@@ -397,6 +402,7 @@ export const hostedResourceLifecycle = Effect.gen(function* () {
         join hosted_app_access a on a.id = (c.target ->> 'app') and a.organization_id = c.organization_id
         where c.connection_id = ${connection.id}
         and c.creator_id = ${user}
+        and ${organizationPresent(sql, sql`c.organization_id`)}
         and (c.target ->> 'app') = ${connection.target.app}
         and (c.target ->> 'requirement') = ${connection.target.requirement}
         and (${reconnect}::text is null or exists (
@@ -465,6 +471,7 @@ export const hostedResourceLifecycle = Effect.gen(function* () {
           const rows = yield* sql`select p.client_id from hosted_oauth_client_access p
           join member m on m."organizationId" = p.organization_id and m."userId" = ${user}
           where p.client_id = ${client.id} and p.organization_id = ${organization}
+          and ${organizationPresent(sql, sql`p.organization_id`)}
           and ((p.audience = 'private' and p.creator_id = ${user}) or p.audience = 'everyone'
             or (p.audience = 'groups' and exists(select 1 from hosted_oauth_client_groups g
               join hosted_group_members gm on gm.group_id = g.group_id

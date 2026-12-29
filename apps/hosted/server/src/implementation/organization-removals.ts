@@ -1,5 +1,5 @@
 import { Effect, Schema } from "effect";
-import type { SqlClient } from "effect/sql";
+import type { SqlClient, Statement } from "effect/sql";
 import type { OrganizationId } from "../contracts/organization.ts";
 import {
   OrganizationRemovalRecord,
@@ -8,6 +8,13 @@ import {
 } from "../contracts/organization-removal.ts";
 
 const unavailable = () => new OrganizationRemovalUnavailable();
+
+export const organizationPresent = (
+  sql: SqlClient.SqlClient,
+  organization: OrganizationId | Statement.Fragment,
+) =>
+  sql`not exists (select 1 from hosted_organization_removal removal
+    where removal.organization_id = ${organization})`;
 const Row = Schema.Struct({
   organization_id: OrganizationRemovalRecord.fields.organization,
   instance_id: OrganizationRemovalRecord.fields.instance,
