@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/service-client.ts b/apps/local/server/src/implementation/service-client.ts
+--- a/apps/local/server/src/implementation/service-client.ts
++++ b/apps/local/server/src/implementation/service-client.ts
+@@ -497,7 +497,7 @@ export const ensure = (
+         const reason = answer.state === "starting" ? answer.waiting : undefined;
+         if (reason !== undefined && reason !== waiting) {
+           waiting = reason;
+-          yield* onWaiting(reason);
++          yield* Effect.logDebug(reason);
+         }
+         if (answer.state === "incompatible")
+           return yield* startFailed(

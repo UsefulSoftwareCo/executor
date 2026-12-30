@@ -62,6 +62,7 @@ export const listenLocal = (options: {
     const product = yield* Ref.make(Option.none<LocalHandler>());
     const stopping = yield* Deferred.make<string>();
     const closing = yield* Ref.make(false);
+    const waiting = yield* Ref.make<string | undefined>(undefined);
     const socket = yield* Effect.sync(() => createServer());
     const server = yield* NodeHttpServer.make(() => socket, {
       host: "127.0.0.1",
@@ -86,6 +87,7 @@ export const listenLocal = (options: {
             ? "ready"
             : "starting";
       const ready = status === "ready";
+      const reason = status === "starting" ? yield* Ref.get(waiting) : undefined;
       const challenge = Schema.decodeUnknownOption(ServiceChallenge)(
         new URL(request.url, "http://127.0.0.1").searchParams.get("challenge"),
       );
@@ -99,6 +101,7 @@ export const listenLocal = (options: {
           version,
           pid: process.pid,
           status,
+          ...(reason === undefined ? {} : { waiting: reason }),
           ...proof,
         }),
         {
@@ -132,6 +135,7 @@ export const listenLocal = (options: {
       version,
       port,
       url: `http://127.0.0.1:${port}`,
+      waiting: (message: string | undefined) => Ref.set(waiting, message),
       ready: (handler: LocalHandler) =>
         Effect.gen(function* () {
           yield* Ref.set(product, Option.some(handler));

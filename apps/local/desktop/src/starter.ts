@@ -37,6 +37,7 @@ const start = ({ directory, version, program }: typeof StarterCommand.cases.Star
     version,
     program,
     onStart: (started) => report(StarterReport.cases.Starting.make(started)),
+    onWaiting: (message) => report(StarterReport.cases.Waiting.make({ message })),
     onAttempt: reportAttempt,
   }).pipe(
     Effect.map((service) => StarterReport.cases.Ready.make(service)),

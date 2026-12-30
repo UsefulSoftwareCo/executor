@@ -40,6 +40,7 @@ import {
   ServiceFailed,
   ServiceInfo,
   ServiceRefusal,
+  ServiceWaiting,
   ServiceRegistration,
   serviceInfoPath,
   servicePasswordVariable,
@@ -276,6 +277,20 @@ const reportRefusal =
       }),
     );
 
+const reportWaiting = (mode: ServeMode, listener: LocalListener) => (message: string) => {
+  switch (mode) {
+    case "foreground":
+      return Effect.andThen(Console.error(message), listener.waiting(message));
+    case "service":
+      return listener.waiting(message);
+    case "stdio":
+      return Schema.encodeEffect(ServiceWaiting)({ executorService: "waiting", message }).pipe(
+        Effect.flatMap(Console.error),
+        Effect.ignore,
+      );
+  }
+};
+
 const inputClosedReason = "standard input closed";
 const inputClosed = Effect.gen(function* () {
   const stdio = yield* Stdio.Stdio;
@@ -406,9 +421,17 @@ const serve = (
           options.mode === "service",
         );
       const registeredMs = uptimeMs();
-      const settings = yield* localConfiguration(options.platform).pipe(
-        reportRefusal(options.mode),
+      const configured = yield* Effect.raceFirst(
+        localConfiguration(options.platform, {
+          service: options.mode === "service",
+          report: reportWaiting(options.mode, listener),
+        }).pipe(reportRefusal(options.mode), Effect.map(Option.some)),
+        Effect.as(listener.stopped, Option.none()),
       );
+      if (Option.isNone(configured))
+        return yield* Effect.logInfo("Local server stopped before it was configured");
+      const settings = configured.value;
+      yield* listener.waiting(undefined);
       const configuredMs = uptimeMs();
       yield* Effect.logInfo("Local server configuration ready").pipe(
         Effect.annotateLogs({

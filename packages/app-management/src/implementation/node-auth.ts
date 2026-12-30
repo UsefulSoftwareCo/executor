@@ -27,6 +27,7 @@ import {
 } from "../client-error.ts";
 import { parseUrl } from "@executor-js/utils/url";
 import { HeaderEnv, headerEnvSetting } from "../contracts/header-env.ts";
+import { displayReachable, osStoreLocked } from "./os-store.ts";
 
 /**
  * Credential-bearing traffic is permitted only over TLS or to loopback development hosts,
@@ -84,40 +85,6 @@ const digest = (input: string) =>
 const retiredAppSignInService = "Executor Registry";
 const toolsService = "Executor Tools";
 const gitService = "Executor Registry Git";
-const displayReachable = (platform: string) =>
-  Effect.gen(function* () {
-    const variable = (name: string) =>
-      Config.String(name).pipe(Config.option, Config.map(Option.isSome));
-    const remote = (yield* variable("SSH_CONNECTION")) || (yield* variable("SSH_TTY"));
-    const display = (yield* variable("DISPLAY")) || (yield* variable("WAYLAND_DISPLAY"));
-    return !remote && (platform !== "linux" || display);
-  }).pipe(Effect.orElseSucceed(() => false));
-
-// external: a Secret Service call on a locked collection waits for an unlock prompt, and its native
-// thread blocks process.exit until answered, so a timeout cannot recover where no prompt can show.
-const osStoreLocked = Effect.gen(function* () {
-  if (process.platform !== "linux" || (yield* displayReachable(process.platform))) return false;
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const answer = yield* spawner.string(
-    ChildProcess.make(
-      "busctl",
-      [
-        "--user",
-        "--timeout=2",
-        "get-property",
-        "org.freedesktop.secrets",
-        "/org/freedesktop/secrets/aliases/default",
-        "org.freedesktop.Secret.Collection",
-        "Locked",
-      ],
-      { stdin: "ignore", stderr: "ignore" },
-    ),
-  );
-  return answer.trim() === "b true";
-}).pipe(
-  Effect.timeout("3 seconds"),
-  Effect.orElseSucceed(() => false),
-);
 // external: without a pinned store, @napi-rs/keyring falls back on Linux to the kernel keyring,
 // which is lost on restart and refuses writes once the user's key quota is spent.
 const openEntry = (service: string, account: string) =>

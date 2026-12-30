@@ -94,10 +94,22 @@ directory with no record, or a `pending` record and no databases. A first start
 interrupted after writing `keys.json` finishes with that file instead of
 replacing it.
 
-When a store exists but no prompt can appear, such as over SSH, the denied
-message includes the platform error text and says how to unlock the store first
-(`gnome-keyring-daemon --unlock` on Linux, `security unlock-keychain` on macOS).
-On a first start it also points to the opt-in below.
+On Linux, when the default keyring is locked and no unlock window can appear,
+such as over SSH, startup stops before it asks the store, because that call
+would wait for the window for ever. When a store exists but no prompt can
+appear, the denied message includes the reason and says how to unlock the store
+first. For GNOME Keyring that is
+`systemd-ask-password | tr -d '\n' | gnome-keyring-daemon --replace --unlock`:
+without `--replace` a running keyring stays locked, and a line break after the
+password makes it wrong. On macOS it is `security unlock-keychain`. On a first
+start the message also points to the opt-in below.
+
+When the store has not answered after three seconds, for example because its
+unlock window is open, startup keeps waiting and says so: `executor serve` on
+stderr, and the background server in its status answer, which every command
+that starts or joins it prints and the desktop shows on its start page. An
+unlock from a terminal does not release a call that already waits, so the
+message says to restart Executor afterwards. Nothing switches to a file by itself.
 
 `EXECUTOR_KEY_STORAGE=file` chooses `keys.json` on a first start even when a
 store works. It writes the file exactly as the fallback does, records `file`,

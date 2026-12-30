@@ -34,7 +34,7 @@ import {
   desktopUpdateScript,
 } from "../../web/src/contracts/desktop-update.ts";
 import { makeOpenBrowserAction } from "./implementation/browser.ts";
-import { startupUrl } from "./implementation/startup.ts";
+import { startupUrl, waitingUrl } from "./implementation/startup.ts";
 import { makeConnection, type Connection } from "./implementation/connection.ts";
 import { holdsData } from "./implementation/data-directory.ts";
 import { developmentRuntime, packagedRuntime } from "./implementation/runtime.ts";
@@ -150,7 +150,7 @@ interface EarlyPage {
 }
 
 type View =
-  | { readonly kind: "starting" }
+  | { readonly kind: "starting"; readonly waiting?: string }
   | {
       readonly kind: "ready";
       readonly origin: string;
@@ -345,7 +345,7 @@ const desktop = Effect.gen(function* () {
         const viewUrl = () => {
           switch (view.kind) {
             case "starting":
-              return startupUrl;
+              return view.waiting === undefined ? startupUrl : waitingUrl(view.waiting);
             case "recovery":
               return recoveryUrl(view.recovery);
             case "ready": {
@@ -461,6 +461,11 @@ const desktop = Effect.gen(function* () {
             rebuildMenu();
             showView();
           }),
+          onWaiting: (waiting) =>
+            Effect.sync(() => {
+              view = { kind: "starting", waiting };
+              showView();
+            }),
           onStopped: Effect.sync(() => {
             installedApps.serverGone();
             view = { kind: "recovery", recovery: { stage: "stopped" } };

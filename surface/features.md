@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 75
-- behaviors: 432
+- behaviors: 434
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -1901,6 +1901,12 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `startup-timings` works: executor serve logs how long startup takes before the local telemetry collector starts.
 - behavior `startup-timings` proof: The diagnostics show elapsed time since process start and separate times for loading the CLI and server, reading settings, starting services, checking for a previous server, listening and locking the data directory.
 - behavior `startup-timings` only on: `cli`
+- behavior `locked-key-store` refuses: On Linux, when the keyring is locked and its unlock window cannot be shown, starting Executor stops and says how to unlock the keyring or, on a new directory, how to keep the keys in a file.
+- behavior `locked-key-store` proof: executor serve exits 1 with that message, and Executor does not save keys to a file by itself.
+- behavior `locked-key-store` only on: `cli`
+- behavior `waiting-for-key-store` works: When the OS credential store does not answer within a few seconds, every command that starts Executor says that it waits for the store, how to unlock it and, on a new directory, how to keep the keys in a file.
+- behavior `waiting-for-key-store` proof: executor service start prints the message while it waits, and choosing file storage as it says stops the waiting server.
+- behavior `waiting-for-key-store` only on: `cli`
 - behavior `desktop-changes-port` works: File › Server port… in the desktop app changes the port the local server listens on.
 - behavior `desktop-changes-port` proof: After the change, File › Open in browser opens the dashboard on the new port.
 - behavior `desktop-changes-port` only on: `desktop`

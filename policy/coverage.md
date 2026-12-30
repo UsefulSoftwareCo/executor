@@ -8,7 +8,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 
 | Area            | Behaviors | both | journey only | test only | neither |
 | --------------- | --------- | ---- | ------------ | --------- | ------- |
-| `local`         | 18        | 1    | 12           | 1         | 4       |
+| `local`         | 20        | 1    | 12           | 3         | 4       |
 | `install`       | 17        | 0    | 2            | 2         | 13      |
 | `sign-in`       | 30        | 0    | 19           | 9         | 2       |
 | `organizations` | 30        | 0    | 21           | 0         | 9       |
@@ -24,13 +24,13 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `connections`   | 22        | 0    | 17           | 0         | 5       |
 | `activity`      | 9         | 0    | 7            | 0         | 2       |
 | `desktop`       | 37        | 0    | 0            | 0         | 37      |
-| all             | 432       | 15   | 249          | 41        | 127     |
+| all             | 434       | 15   | 249          | 43        | 127     |
 
 ## Entrypoints
 
 | Scope            | Entrypoints | both | journey only | test only | neither |
 | ---------------- | ----------- | ---- | ------------ | --------- | ------- |
-| `cli`            | 45          | 8    | 36           | 0         | 1       |
+| `cli`            | 45          | 11   | 33           | 0         | 1       |
 | `http cloud`     | 267         | 147  | 33           | 7         | 80      |
 | `http local`     | 284         | 115  | 106          | 2         | 61      |
 | `http self-host` | 180         | 136  | 17           | 3         | 24      |
@@ -41,7 +41,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `web local`      | 19          | 0    | 18           | 0         | 1       |
 | `web marketing`  | 18          | 0    | 0            | 0         | 18      |
 | `web self-host`  | 32          | 0    | 29           | 0         | 3       |
-| all              | 1003        | 410  | 274          | 12        | 307     |
+| all              | 1003        | 413  | 271          | 12        | 307     |
 
 ## Invariants
 
@@ -987,6 +987,8 @@ The green result stands on 6 known defects. A test answers each one's smallest c
 - `local.background-server/invalid-setting-is-refused` (refuses; cli): journey `background-server.invalid-setting (cli)`
 - `local.background-server/serve-in-foreground` (works; cli): journey `background-server.foreground (cli)`
 - `local.background-server/startup-timings` (works; cli): test `local-startup-timings.before-collector`
+- `local.background-server/locked-key-store` (refuses; cli): test `local-key-store-wait.locked-keyring-stops-the-start`
+- `local.background-server/waiting-for-key-store` (works; cli): test `local-key-store-wait.an-unanswered-store-is-named`
 - `local.background-server/desktop-changes-port` (works; desktop): neither
 - `local.open-dashboard/cli-opens-dashboard` (works; local-web, cli): journey `open-dashboard.cli-opens (cli)`, `open-dashboard.cli-opens-browser (local-web)`
 - `local.open-dashboard/pair-link-connects-browser` (works; local-web, cli): journey `open-dashboard.connect (local-web)`, `open-dashboard.service-pair (cli)`, `open-dashboard.service-pair-browser (local-web)`
@@ -1493,15 +1495,15 @@ The green result stands on 6 known defects. A test answers each one's smallest c
 - `cli executor profiles`: feature journey `api-runtime.context-cloud`, `api-runtime.context-self-host`, `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`, `cli-sign-in.apps-no-sign-in-host`, `cli-sign-in.denied-cloud`, `cli-sign-in.denied-self-host`, `cli-sign-in.logout-cloud`, `cli-sign-in.logout-self-host`, `cli-sign-in.no-sign-in-cloud`, `cli-sign-in.no-sign-in-self-host`, `cli-sign-in.whoami`, `cli-sign-in.wrong-code-cloud`, `cli-sign-in.wrong-code-self-host`; test `cli-sign-in-renewal.profiles-stay-separate`
 - `cli executor resume`: feature journey `agent-approvals.answer-cli`, `agent-approvals.answer-mcp`, `agent-approvals.browser-approve`, `agent-approvals.browser-approve-mcp`, `agent-approvals.browser-decline`, `agent-approvals.cannot-open`, `agent-approvals.client-confirms`, `agent-approvals.resume-refused-cli`, `agent-approvals.resume-refused-mcp`, `api-runtime.resume-local`, `cli-sign-in.browser-approve-cloud`, `hosted-agent-approvals.approve-cloud`, `hosted-agent-approvals.approve-self-host`, `hosted-agent-approvals.decline-cloud`, `hosted-agent-approvals.decline-self-host`, `hosted-agent-approvals.native-self-host`, `hosted-agent-approvals.unknown-cloud`, `hosted-agent-approvals.unknown-self-host`
 - `cli executor search`: feature journey `api-runtime.call-cloud`, `api-runtime.call-self-host`, `find-and-call.approval-cli`, `find-and-call.approval-mcp`, `find-and-call.call-cli`, `find-and-call.call-mcp`, `find-and-call.describe-cli`, `find-and-call.describe-mcp`, `find-and-call.search-cli`, `find-and-call.search-mcp`, `find-and-call.unavailable-mcp`; test `cli-header-env.headers-stop-at-redirects`
-- `cli executor serve`: feature journey `background-server.foreground`, `background-server.invalid-setting`, `background-server.settings`, `background-server.start`, `background-server.stop`; test `local-startup-timings.before-collector`
+- `cli executor serve`: feature journey `background-server.foreground`, `background-server.invalid-setting`, `background-server.settings`, `background-server.start`, `background-server.stop`; test `local-key-store-wait.locked-keyring-stops-the-start`, `local-startup-timings.before-collector`
 - `cli executor service`: feature journey `background-server.foreground`, `background-server.invalid-setting`, `background-server.settings`, `background-server.start`, `background-server.stop`
 - `cli executor service get`: feature journey `background-server.foreground`, `background-server.invalid-setting`, `background-server.settings`, `background-server.start`, `background-server.stop`
 - `cli executor service pair`: feature journey `api-runtime.pair-local`, `open-dashboard.cli-opens`, `open-dashboard.cli-opens-browser`, `open-dashboard.connect`, `open-dashboard.pair-without-server`, `open-dashboard.server-down`, `open-dashboard.service-pair`, `open-dashboard.service-pair-browser`, `open-dashboard.unconnected`
 - `cli executor service restart`: feature journey `background-server.foreground`, `background-server.invalid-setting`, `background-server.settings`, `background-server.start`, `background-server.stop`
 - `cli executor service rotate-key`: feature journey `rotate-api-key.cli`
-- `cli executor service set`: feature journey `background-server.foreground`, `background-server.invalid-setting`, `background-server.settings`, `background-server.start`, `background-server.stop`
-- `cli executor service start`: feature journey `background-server.foreground`, `background-server.invalid-setting`, `background-server.settings`, `background-server.start`, `background-server.stop`
-- `cli executor service status`: feature journey `background-server.foreground`, `background-server.invalid-setting`, `background-server.settings`, `background-server.start`, `background-server.stop`
+- `cli executor service set`: feature journey `background-server.foreground`, `background-server.invalid-setting`, `background-server.settings`, `background-server.start`, `background-server.stop`; test `local-key-store-wait.an-unanswered-store-is-named`
+- `cli executor service start`: feature journey `background-server.foreground`, `background-server.invalid-setting`, `background-server.settings`, `background-server.start`, `background-server.stop`; test `local-key-store-wait.an-unanswered-store-is-named`
+- `cli executor service status`: feature journey `background-server.foreground`, `background-server.invalid-setting`, `background-server.settings`, `background-server.start`, `background-server.stop`; test `local-key-store-wait.an-unanswered-store-is-named`
 - `cli executor service stop`: feature journey `background-server.foreground`, `background-server.invalid-setting`, `background-server.settings`, `background-server.start`, `background-server.stop`
 - `cli executor service unset`: feature journey `background-server.foreground`, `background-server.invalid-setting`, `background-server.settings`, `background-server.start`, `background-server.stop`
 - `cli executor skills`: feature journey `api-runtime.skills-cloud`, `api-runtime.skills-local`, `api-runtime.skills-self-host`, `hosted-skills.no-version-cloud`, `hosted-skills.no-version-self-host`, `hosted-skills.read-cloud`, `hosted-skills.read-self-host`, `read-skills.cli`, `read-skills.mcp`, `read-skills.web`
