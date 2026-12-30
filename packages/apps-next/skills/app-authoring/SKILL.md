@@ -17,26 +17,29 @@ idle. Everything you write is Effect's own API under its own name; only
 [effect4.md](effect4.md) first: most first deploys fail to compile on the
 differences listed there.
 
-## On a local or self-hosted Executor, turn them on first
+## If new-format apps are switched off
 
-New-format apps are off by default on a local or self-hosted Executor. While
-they're off, a new-format deploy is refused with "New-format apps are switched off on this
-Executor. An administrator turns them on with EXECUTOR_APPS_PLATFORM=true."
-A today's-format app still deploys and runs as before. Turning them on is the
-person's (or their operator's), not the app's:
+New-format apps are on by default. On a local or self-hosted Executor, an
+operator can switch them off. A new-format deploy is then refused with
+"New-format apps are switched off on this Executor. An administrator turns them
+on with EXECUTOR_APPS_PLATFORM=true." A today's-format app still deploys and
+runs as before. Turning them on again is the person's (or their operator's),
+not the app's:
 
 - **Local:** `executor service set env EXECUTOR_APPS_PLATFORM true` (the
   desktop app uses the same setting). For a foreground `executor serve`, set
-  the variable in its environment. Local apps can run commands as the user running
-  Executor. Install only trusted apps. For stdio MCP servers see [mcp.md](mcp.md).
+  the variable in its environment.
 - **Self-host:** start the container with `-e EXECUTOR_APPS_PLATFORM=true`, or
   set it in the Bun entry's environment.
 
-Only `true` turns them on, and it takes effect at the Executor's next start.
-Apps made while they were on stay listed if they're turned off again, with no
-deployed version: they stop running and refuse a redeploy with the same
+Only `false` turns them off, and a change takes effect at the Executor's next
+start. Apps made while they were on stay listed if they're turned off again, with
+no deployed version: they stop running and refuse a redeploy with the same
 sentence. Once new-format apps are on again, those apps come back with their
 data.
+
+Local apps can run commands as the user running Executor. Install only trusted
+apps. For stdio MCP servers see [mcp.md](mcp.md).
 
 ## Layout
 

@@ -341,10 +341,11 @@ list `0.0.0.0/0` or `::/0`, which trusts every client.
   `cloudflared` passes it on, so no other setting is needed.
 
 Localhost derives app UI addresses automatically. For a public installation,
-set `EXECUTOR_APP_UI_BASE_URL` to a separate HTTPS base such as
-`https://apps.example.com`. Route that base and its wildcard subdomains to the
-same server, with a matching TLS certificate. App addresses take the form
-`<app-slug>--<organization-slug>.apps.example.com`.
+set `EXECUTOR_APP_UI_BASE_URL` to an HTTPS base on a separately registered
+domain. For a dashboard at `https://executor.example.com`, use a base such as
+`https://apps.example.net`, not `https://apps.example.com`. Route that base and
+its wildcard subdomains to the same server, with a matching TLS certificate. App
+addresses take the form `<app-slug>.<organization-slug>.apps.example.net`.
 
 App code can reach only public addresses. Requests to the dashboard origin go
 straight to the server, so the built-in Executor app works when that origin
