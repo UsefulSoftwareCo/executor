@@ -36,7 +36,7 @@ import { AppIcons } from "../icons.ts";
 import { Placements } from "../placement.ts";
 import { OperationSchedule } from "../schedules.ts";
 import { AccountId, JsonObject, JsonValue } from "../schema.ts";
-import { AppSkillName, AppSkills } from "../skills.ts";
+import { AppSkillMetadata, AppSkillName, AppSkills } from "../skills.ts";
 import { ToolAnnotations } from "../tools.ts";
 import { WebhookCommand } from "../webhook-protocol.ts";
 import {
@@ -209,6 +209,8 @@ export const DeclaredRequirements = Schema.Struct({
       toolIndex: Schema.optionalKey(Schema.Literal(true)),
       /** Accepts skills sources and reports whether the catalog includes a live loader. */
       skillSources: Schema.optionalKey(Schema.Literal(true)),
+      /** Accepts skills select. Earlier builds reject it as an excess field. */
+      skillSelection: Schema.optionalKey(Schema.Literal(true)),
       /** Accepts scheduled inspection. Earlier builds reject it as an excess field. */
       scheduledTools: Schema.optionalKey(Schema.Literal(true)),
       /**
@@ -422,8 +424,22 @@ export const SkillSources = Schema.Struct({
   cached: Schema.optionalKey(Schema.Boolean),
 });
 export type SkillSources = typeof SkillSources.Type;
-/** Either response shape; `dynamic` is unknown for builds that predate skillSources. */
-export const SkillCatalogResponse = Schema.Union([SkillSources, AppSkills]);
+/** One skill without its files. The digest changes whenever a file does. */
+export const SkillIndexEntry = Schema.Struct({
+  ...AppSkillMetadata.fields,
+  digest: Schema.String,
+});
+export type SkillIndexEntry = typeof SkillIndexEntry.Type;
+/** The answer to skills select: every skill without files, and the selected one with them. */
+export const SkillSelection = Schema.Struct({
+  index: Schema.Array(SkillIndexEntry),
+  skills: AppSkills,
+  dynamic: Schema.Boolean,
+  cached: Schema.optionalKey(Schema.Boolean),
+});
+export type SkillSelection = typeof SkillSelection.Type;
+/** Each response shape; `dynamic` is unknown for builds that predate skillSources. */
+export const SkillCatalogResponse = Schema.Union([SkillSelection, SkillSources, AppSkills]);
 
 /** Whether a tool reads or writes. */
 export const ToolKind = Schema.Literals(["query", "mutation"]);
@@ -474,6 +490,11 @@ export const HostRequest = Schema.Union([
     operation: Schema.Literal("skills"),
     /** Answer with SkillSources. Only builds that declare the skillSources capability accept this. */
     sources: Schema.optionalKey(Schema.Literal(true)),
+    /**
+     * Answer with SkillSelection: the named skill's files, or no files without a name. Only builds
+     * that declare the skillSelection capability accept this.
+     */
+    select: Schema.optionalKey(Schema.Struct({ name: Schema.optionalKey(Schema.String) })),
   }),
   Schema.Struct({
     operation: Schema.Literal("query"),

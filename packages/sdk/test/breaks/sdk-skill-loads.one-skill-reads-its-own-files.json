@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Reads the whole catalog for one skill and for the names."
+}

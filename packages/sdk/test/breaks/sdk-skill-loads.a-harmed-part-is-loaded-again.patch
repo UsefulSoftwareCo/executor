@@ -1,0 +1,13 @@
+diff --git a/packages/apps/src/implementation/catalog-cache.ts b/packages/apps/src/implementation/catalog-cache.ts
+index a3baf837d..b3705787f 100644
+--- a/packages/apps/src/implementation/catalog-cache.ts
++++ b/packages/apps/src/implementation/catalog-cache.ts
+@@ -744,7 +744,7 @@ export const catalogCache = <A extends { readonly name: string }, S>(
+     ) =>
+       Effect.gen(function* () {
+         const found = yield* readParts(cache, yield* current(), lookup);
+-        if (found !== undefined || !items) return yield* requireParts(found);
++        if (found !== undefined || items) return yield* requireParts(found);
+         const broken = yield* published(cache);
+         if (broken !== undefined) {
+           yield* evict(cache, broken);

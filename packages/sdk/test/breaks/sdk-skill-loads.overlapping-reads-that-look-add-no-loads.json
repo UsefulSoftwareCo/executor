@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Loads the whole catalog again for every other read that handed out its unread files."
+}

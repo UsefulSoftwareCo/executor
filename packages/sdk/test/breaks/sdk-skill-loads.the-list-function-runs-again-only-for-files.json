@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Runs the list function again after any failure."
+}

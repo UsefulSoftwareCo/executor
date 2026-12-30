@@ -245,6 +245,7 @@ GET /api/organizations/:organization/tool-calls  200 application/json.apps[].req
 GET /api/organizations/:organization/tool-calls  200 application/json.apps[].requirements.accounts: Record<string (minLength 1), closed object>
 GET /api/organizations/:organization/tool-calls  200 application/json.apps[].requirements.capabilities?.scheduledTools?: true
 GET /api/organizations/:organization/tool-calls  200 application/json.apps[].requirements.capabilities?.sharedDefinitions?: true
+GET /api/organizations/:organization/tool-calls  200 application/json.apps[].requirements.capabilities?.skillSelection?: true
 GET /api/organizations/:organization/tool-calls  200 application/json.apps[].requirements.capabilities?.skillSources?: true
 GET /api/organizations/:organization/tool-calls  200 application/json.apps[].requirements.capabilities?.skills: true
 GET /api/organizations/:organization/tool-calls  200 application/json.apps[].requirements.capabilities?.toolIndex?: true
@@ -608,6 +609,7 @@ GET /api/organizations/:organization/tool-calls/filters  200 application/json.ap
 GET /api/organizations/:organization/tool-calls/filters  200 application/json.appRecords[].requirements.accounts: Record<string (minLength 1), closed object>
 GET /api/organizations/:organization/tool-calls/filters  200 application/json.appRecords[].requirements.capabilities?.scheduledTools?: true
 GET /api/organizations/:organization/tool-calls/filters  200 application/json.appRecords[].requirements.capabilities?.sharedDefinitions?: true
+GET /api/organizations/:organization/tool-calls/filters  200 application/json.appRecords[].requirements.capabilities?.skillSelection?: true
 GET /api/organizations/:organization/tool-calls/filters  200 application/json.appRecords[].requirements.capabilities?.skillSources?: true
 GET /api/organizations/:organization/tool-calls/filters  200 application/json.appRecords[].requirements.capabilities?.skills: true
 GET /api/organizations/:organization/tool-calls/filters  200 application/json.appRecords[].requirements.capabilities?.toolIndex?: true

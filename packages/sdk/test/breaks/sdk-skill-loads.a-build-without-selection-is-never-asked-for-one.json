@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Asks every build to select, also one that does not know the field."
+}

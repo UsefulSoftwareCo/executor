@@ -4,7 +4,8 @@ import type { AppSkillSource } from "./skills.ts";
 
 /**
  * `list` returns complete skills, including their files, added to the static catalog. Every
- * skill read loads the full catalog. Names must not repeat across both catalogs.
+ * skill read calls it. Built-in loaders with a cache then read only the files that read needs, as
+ * long as the callback leaves `files` alone. Names must not repeat across both catalogs.
  */
 export interface DynamicSkills {
   readonly list: () => Effect.Effect<readonly AppSkillSource[], unknown>;

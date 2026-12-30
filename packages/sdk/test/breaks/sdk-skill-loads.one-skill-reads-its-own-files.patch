@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/skills.ts b/packages/sdk/src/implementation/skills.ts
+index 6e77176fd..3bbd4724d 100644
+--- a/packages/sdk/src/implementation/skills.ts
++++ b/packages/sdk/src/implementation/skills.ts
+@@ -156,7 +156,7 @@ export const makeSkills = (
+               const state = yield* invocationOf(db, found, input.accounts);
+               const sources = capabilities.skillSources === true;
+               const known = input.revision;
+-              const selection = selectable ? select : undefined;
++              const selection = selectable ? (undefined as typeof select) : undefined;
+               const catalog = yield* declarations.read(
+                 selection === undefined
+                   ? "skills"

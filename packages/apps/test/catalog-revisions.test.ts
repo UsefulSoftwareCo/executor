@@ -69,7 +69,8 @@ tests(declarations, {
           const entriesPerRevision = tools(version).length + 2 + 1;
           if (version === start) firstBytes = chunks.usage().bytes;
           expect(chunks.usage().bytes).toBeLessThan(firstBytes * 2.5);
-          expect(chunks.usage().count).toBe(1 + copies);
+          const entriesPerSkillCatalog = ["index", "demo"].length;
+          expect(chunks.usage().count).toBe(1 + copies * entriesPerSkillCatalog);
           expect(pages.usage().count).toBe(1 + copies * entriesPerRevision);
           expect(yield* skills(chunks(), version)).toEqual({
             description: `Revision ${version}`,

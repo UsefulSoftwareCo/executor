@@ -1,5 +1,5 @@
 import { folderSkillsEffect } from "./skill-files.ts";
-import { AppSkills, SkillFile } from "../contracts/skills.ts";
+import { AppSkillMetadata, AppSkills, AppSkillSource, SkillFile } from "../contracts/skills.ts";
 import { accountProviderError, httpProviderError, parseProviderError } from "./provider-error.ts";
 import { ResponseStatusError } from "../contracts/http.ts";
 import { OpenapiResponseError } from "../contracts/api-response-error.ts";
@@ -54,6 +54,7 @@ import {
   TrustedToolApproval,
   type AppHandler,
   type HostContext,
+  type SkillIndexEntry,
 } from "../contracts/host.ts";
 import {
   AccountCheckResult,
@@ -85,6 +86,13 @@ import type { AppEvent, EmittedEvent } from "../contracts/events.ts";
 import { authorSql, hasMigrations, migrate, noDatabase, type StepReplay } from "./sql.ts";
 import { isApp, toEffectApp } from "./app.ts";
 import { authorCache, unavailableCache } from "./cache.ts";
+import {
+  deferredFiles,
+  readDeferring,
+  skillFilesDigest,
+  skillsRead,
+  type SkillDeferral,
+} from "./deferred-skill-files.ts";
 import { AccountGenerations, CallerSession } from "./mcp-session.ts";
 import type { HostCache } from "../contracts/cache.ts";
 import {
@@ -240,6 +248,7 @@ function requirements(
         skills: true,
         toolIndex: true,
         skillSources: true,
+        skillSelection: true,
         scheduledTools: true,
         sharedDefinitions: true,
       },
@@ -322,6 +331,40 @@ const memoizedRequirements = (
     ),
   );
 };
+
+/**
+ * Every skill without its files, and the named one whole. Undefined when that one's stored files
+ * are gone or no longer what the index says.
+ */
+const selectSkill = Effect.fnUntraced(
+  function* (skills: readonly AppSkillSource[], name: string | undefined, deferral: SkillDeferral) {
+    const index: SkillIndexEntry[] = [];
+    const selected: AppSkillSource[] = [];
+    for (const skill of skills) {
+      const { files, ...rest } = skill;
+      const later = deferredFiles(files);
+      if (later !== undefined) {
+        if (!later.unchanged(deferral)) return undefined;
+        const metadata = yield* Schema.decodeUnknownEffect(AppSkillMetadata)(rest);
+        index.push({ ...metadata, digest: later.digest });
+        if (metadata.name !== name) continue;
+        const loaded = yield* later.load(deferral);
+        if (loaded === undefined || (yield* skillFilesDigest(loaded)) !== later.digest)
+          return undefined;
+        selected.push({ ...metadata, files: loaded });
+        continue;
+      }
+      const whole = yield* Schema.decodeUnknownEffect(AppSkillSource)(skill);
+      const { files: known, ...metadata } = whole;
+      index.push({ ...metadata, digest: yield* skillFilesDigest(known) });
+      if (whole.name === name) selected.push(whole);
+    }
+    if (new Set(index.map((entry) => entry.name)).size !== index.length)
+      return yield* new HostDeclarationInvalid();
+    return { index, skills: selected };
+  },
+  Effect.mapError(() => new HostDeclarationInvalid()),
+);
 
 const decodedFiles = new WeakMap<readonly unknown[], readonly SkillFile[]>();
 const skillFiles = (files: HostContext["files"]) => {
@@ -658,6 +701,7 @@ function dispatch(
       };
       const files = yield* skillFiles(context.files);
       let cacheCommands = 0;
+      const deferral = skillsRead();
       const hostCache = context.cache ?? unavailableCache;
       const fetching = yield* fetchLifetime(signal, hostCache.background);
       const bound = {
@@ -674,6 +718,7 @@ function dispatch(
           fetching.signal,
           telemetry.context,
           deadline,
+          deferral,
         ),
         files,
         ...(yield* bindAccounts(native.accounts, declared, context).pipe(
@@ -712,25 +757,46 @@ function dispatch(
           ));
         const source = definition.dynamicSkills;
         const before = cacheCommands;
-        const dynamic =
+        const load =
           source === undefined
-            ? []
-            : yield* evaluationSafe(Effect.suspend(source.list), secrets).pipe(
+            ? Effect.succeed([])
+            : evaluationSafe(Effect.suspend(source.list), secrets).pipe(
                 Effect.withSpan("app.skills.load"),
               );
-        const cached = source !== undefined && cacheCommands > before;
-        const authored = new Set([...declared, ...dynamic].map((skill) => skill.name));
-        const routed = (yield* routerSkills(definition.tools).pipe(
-          Effect.withSpan("app.skills.routers"),
-        )).filter((skill) => !authored.has(skill.name));
-        const skills = yield* Schema.decodeUnknownEffect(AppSkills)([
-          ...declared,
-          ...dynamic,
-          ...routed,
-        ]).pipe(Effect.mapError(() => new HostDeclarationInvalid()));
-        return request.sources === true
-          ? { skills, dynamic: source !== undefined, cached }
-          : skills;
+        const complete = Effect.fnUntraced(function* (dynamic: readonly AppSkillSource[]) {
+          const authored = new Set([...declared, ...dynamic].map((skill) => skill.name));
+          const routed = (yield* routerSkills(definition.tools).pipe(
+            Effect.withSpan("app.skills.routers"),
+          )).filter((skill) => !authored.has(skill.name));
+          return [...declared, ...dynamic, ...routed];
+        });
+        const answered = () => ({
+          dynamic: source !== undefined,
+          cached: source !== undefined && cacheCommands > before,
+        });
+        const { select } = request;
+        if (select !== undefined) {
+          const selection = load.pipe(
+            Effect.flatMap(complete),
+            Effect.flatMap((skills) => selectSkill(skills, select.name, deferral)),
+          );
+          const answer = yield* readDeferring(deferral, true, selection);
+          if (answer === undefined) return yield* new HostDeclarationInvalid();
+          return { ...answer, ...answered() };
+        }
+        const skills = yield* readDeferring(
+          deferral,
+          false,
+          load.pipe(
+            Effect.flatMap(complete),
+            Effect.flatMap((all) =>
+              Schema.decodeUnknownEffect(AppSkills)(all).pipe(
+                Effect.mapError(() => new HostDeclarationInvalid()),
+              ),
+            ),
+          ),
+        );
+        return request.sources === true ? { skills, ...answered() } : skills;
       }
       if (request.operation === "workflows") {
         return yield* Effect.forEach(Object.entries(definition.workflows ?? {}), ([name, entry]) =>

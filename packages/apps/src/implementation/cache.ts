@@ -5,6 +5,7 @@ import { captureTelemetry, owned, ownedBy } from "@executor-js/telemetry";
 import type { AppCache, CacheGetOptions, HostCache } from "../contracts/cache.ts";
 import { scopedSlots, type ResolvedAccounts } from "../contracts/host.ts";
 import type { JsonValue } from "../contracts/schema.ts";
+import { skillDeferral, type DeferralAt, type SkillDeferral } from "./deferred-skill-files.ts";
 import { decoderOf, type Schema as AppSchema } from "./schema.ts";
 import { fromPromise, method, toPromise } from "./authoring.ts";
 import { appInvocationFetch } from "./network.ts";
@@ -28,6 +29,7 @@ export interface GetWithReads<A> {
 }
 /** The framework-only `get` an app's cache provides beside the author API. */
 export type CacheWithReads = AppCache & {
+  readonly [skillDeferral]?: DeferralAt;
   /** `keys` gets the entry's store key and names the other keys to read with it. */
   readonly [getWithReads]?: <A>(
     options: CacheGetOptions<A>,
@@ -50,7 +52,17 @@ export const authorCache = (
   telemetry: Context.Context<never>,
   /** The invocation's trusted deadline. Waiting on another caller's load never runs past it. */
   deadline?: number,
+  /** Given for a skills read that can take files later. */
+  deferral?: SkillDeferral,
 ): AppCache => {
+  const selected = scopedSlots(accounts).flatMap(([, value]) =>
+    Array.isArray(value) ? value : [value],
+  );
+  const accountScope = ({ id, method, generation }: (typeof selected)[number]) => ({
+    account: id,
+    method,
+    generation,
+  });
   const scoped = (
     scope: JsonValue,
     callerSignal = signal,
@@ -137,18 +149,12 @@ export const authorCache = (
       write: service("write", cache.write),
       invalidate: service("invalidate", cache.invalidate),
       forAccount: (account) => {
-        const bound = scopedSlots(accounts)
-          .flatMap(([, value]) => (Array.isArray(value) ? value : [value]))
-          .find((value) => value.id === account.id);
+        const bound = selected.find((value) => value.id === account.id);
         if (bound === undefined) throw new CacheError({ reason: "invalid" });
-        return scoped(
-          { account: bound.id, method: bound.method, generation: bound.generation },
-          callerSignal,
-          services,
-        );
+        return scoped(accountScope(bound), callerSignal, services);
       },
     };
-    return Object.defineProperty(authored, getWithReads, {
+    const shared = Object.defineProperty(authored, getWithReads, {
       value: service(
         "get",
         <A>(given: CacheGetOptions<A>, keys: (key: string) => readonly JsonValue[]) =>
@@ -161,6 +167,15 @@ export const authorCache = (
           ),
       ),
     });
+    return deferral === undefined || callerSignal !== signal
+      ? shared
+      : Object.defineProperty(shared, skillDeferral, { value: { deferral, scope } });
   };
+  if (deferral !== undefined) {
+    const scopes = new Set(
+      ["shared", ...selected.map(accountScope)].map((at) => JSON.stringify(at)),
+    );
+    deferral.cacheAt = (scope) => (scopes.has(JSON.stringify(scope)) ? scoped(scope) : undefined);
+  }
   return scoped("shared");
 };

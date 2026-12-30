@@ -119,6 +119,7 @@ import {
   ResolvedAccount,
   ResolvedAccounts,
   type SkillCatalogResponse,
+  type SkillIndexEntry,
   type TrustedToolApproval,
 } from "./protocols/current.ts";
 export { DeclaredRequirements, HostRequest } from "./protocols/current.ts";
@@ -149,6 +150,8 @@ export {
   SharedSchemaKey,
   SkillSources,
   SkillCatalogResponse,
+  SkillIndexEntry,
+  SkillSelection,
   HostRequestInvalid,
   HostAccountsInvalid,
   HostDeclarationInvalid,
@@ -237,16 +240,24 @@ export interface HostContext {
   readonly accounts: Redacted.Redacted<HostAccounts>;
 }
 
-/** Skill commands. Send sources only to builds that declare skillSources. */
-export const skillsCommand = (sources: boolean) =>
-  sources ? ({ operation: "skills", sources: true } as const) : ({ operation: "skills" } as const);
+/**
+ * Skill commands. Send sources only to builds that declare skillSources, and select only to builds
+ * that declare skillSelection.
+ */
+export const skillsCommand = (sources: boolean, select?: { readonly name?: string }) => ({
+  operation: "skills" as const,
+  ...(sources ? { sources: true as const } : {}),
+  ...(select === undefined ? {} : { select }),
+});
 export interface SkillCatalog {
+  /** Every skill without its files, when the read selected some; `skills` then holds only those. */
+  readonly index?: readonly SkillIndexEntry[];
   readonly skills: SkillSources["skills"];
   readonly dynamic?: boolean;
   readonly cached?: boolean;
 }
 export const skillCatalog = (response: typeof SkillCatalogResponse.Type): SkillCatalog =>
-  Schema.is(SkillSources)(response) ? response : { skills: response };
+  "skills" in response ? response : { skills: response };
 
 /**
  * Inspection commands. Send detail or tools only to builds that declare toolIndex, scheduled

@@ -99,6 +99,12 @@ export const SkillDefinitionInvalid = ApiError.define({
 });
 export type SkillDefinitionInvalid = typeof SkillDefinitionInvalid.Type;
 
+/** What a skill's files digest covers: every path and its content, in one order on every host. */
+export const skillFilesContent = (files: readonly SkillFile[]) =>
+  files
+    .map(({ path, content }) => ({ path, content }))
+    .sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
+
 /** One evaluated catalog cannot contain ambiguous names. */
 export const AppSkills = Schema.Array(AppSkillSource).check(
   Schema.makeFilter((skills) => new Set(skills.map((skill) => skill.name)).size === skills.length),

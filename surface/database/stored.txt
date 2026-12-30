@@ -218,6 +218,7 @@ record  AppRequirements  value{1}.accounts: $Record<NonEmptyString, typeof Accou
 record  AppRequirements  value{1}.capabilities: optionalKey<Struct<{1}>>
 record  AppRequirements  value{1}.capabilities{1}.scheduledTools: optionalKey<Literal<true>>
 record  AppRequirements  value{1}.capabilities{1}.sharedDefinitions: optionalKey<Literal<true>>
+record  AppRequirements  value{1}.capabilities{1}.skillSelection: optionalKey<Literal<true>>
 record  AppRequirements  value{1}.capabilities{1}.skillSources: optionalKey<Literal<true>>
 record  AppRequirements  value{1}.capabilities{1}.skills: Literal<true>
 record  AppRequirements  value{1}.capabilities{1}.toolIndex: optionalKey<Literal<true>>

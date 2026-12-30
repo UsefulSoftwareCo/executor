@@ -258,6 +258,7 @@ GET /v1/apps  200 application/json[].requirements.accounts.*: closed object
 GET /v1/apps  200 application/json[].requirements.accounts: Record<string (minLength 1), closed object>
 GET /v1/apps  200 application/json[].requirements.capabilities?.scheduledTools?: true
 GET /v1/apps  200 application/json[].requirements.capabilities?.sharedDefinitions?: true
+GET /v1/apps  200 application/json[].requirements.capabilities?.skillSelection?: true
 GET /v1/apps  200 application/json[].requirements.capabilities?.skillSources?: true
 GET /v1/apps  200 application/json[].requirements.capabilities?.skills: true
 GET /v1/apps  200 application/json[].requirements.capabilities?.toolIndex?: true
@@ -541,6 +542,7 @@ GET /v1/apps/:app  200 application/json.requirements.accounts.*: closed object
 GET /v1/apps/:app  200 application/json.requirements.accounts: Record<string (minLength 1), closed object>
 GET /v1/apps/:app  200 application/json.requirements.capabilities?.scheduledTools?: true
 GET /v1/apps/:app  200 application/json.requirements.capabilities?.sharedDefinitions?: true
+GET /v1/apps/:app  200 application/json.requirements.capabilities?.skillSelection?: true
 GET /v1/apps/:app  200 application/json.requirements.capabilities?.skillSources?: true
 GET /v1/apps/:app  200 application/json.requirements.capabilities?.skills: true
 GET /v1/apps/:app  200 application/json.requirements.capabilities?.toolIndex?: true
@@ -813,6 +815,7 @@ GET /v1/apps/:app/deployment  200 application/json.requirements.accounts.*: clos
 GET /v1/apps/:app/deployment  200 application/json.requirements.accounts: Record<string (minLength 1), closed object>
 GET /v1/apps/:app/deployment  200 application/json.requirements.capabilities?.scheduledTools?: true
 GET /v1/apps/:app/deployment  200 application/json.requirements.capabilities?.sharedDefinitions?: true
+GET /v1/apps/:app/deployment  200 application/json.requirements.capabilities?.skillSelection?: true
 GET /v1/apps/:app/deployment  200 application/json.requirements.capabilities?.skillSources?: true
 GET /v1/apps/:app/deployment  200 application/json.requirements.capabilities?.skills: true
 GET /v1/apps/:app/deployment  200 application/json.requirements.capabilities?.toolIndex?: true
@@ -1230,6 +1233,7 @@ GET /v1/apps/:app/version  200 application/json.requirements.accounts.*: closed 
 GET /v1/apps/:app/version  200 application/json.requirements.accounts: Record<string (minLength 1), closed object>
 GET /v1/apps/:app/version  200 application/json.requirements.capabilities?.scheduledTools?: true
 GET /v1/apps/:app/version  200 application/json.requirements.capabilities?.sharedDefinitions?: true
+GET /v1/apps/:app/version  200 application/json.requirements.capabilities?.skillSelection?: true
 GET /v1/apps/:app/version  200 application/json.requirements.capabilities?.skillSources?: true
 GET /v1/apps/:app/version  200 application/json.requirements.capabilities?.skills: true
 GET /v1/apps/:app/version  200 application/json.requirements.capabilities?.toolIndex?: true
@@ -1585,6 +1589,7 @@ PATCH /v1/apps/:app/name  200 application/json.requirements.accounts.*: closed o
 PATCH /v1/apps/:app/name  200 application/json.requirements.accounts: Record<string (minLength 1), closed object>
 PATCH /v1/apps/:app/name  200 application/json.requirements.capabilities?.scheduledTools?: true
 PATCH /v1/apps/:app/name  200 application/json.requirements.capabilities?.sharedDefinitions?: true
+PATCH /v1/apps/:app/name  200 application/json.requirements.capabilities?.skillSelection?: true
 PATCH /v1/apps/:app/name  200 application/json.requirements.capabilities?.skillSources?: true
 PATCH /v1/apps/:app/name  200 application/json.requirements.capabilities?.skills: true
 PATCH /v1/apps/:app/name  200 application/json.requirements.capabilities?.toolIndex?: true
@@ -1871,6 +1876,7 @@ POST /v1/apps  200 application/json.requirements.accounts.*: closed object
 POST /v1/apps  200 application/json.requirements.accounts: Record<string (minLength 1), closed object>
 POST /v1/apps  200 application/json.requirements.capabilities?.scheduledTools?: true
 POST /v1/apps  200 application/json.requirements.capabilities?.sharedDefinitions?: true
+POST /v1/apps  200 application/json.requirements.capabilities?.skillSelection?: true
 POST /v1/apps  200 application/json.requirements.capabilities?.skillSources?: true
 POST /v1/apps  200 application/json.requirements.capabilities?.skills: true
 POST /v1/apps  200 application/json.requirements.capabilities?.toolIndex?: true
@@ -2188,6 +2194,7 @@ POST /v1/apps/:app/activate  200 application/json.requirements.accounts.*: close
 POST /v1/apps/:app/activate  200 application/json.requirements.accounts: Record<string (minLength 1), closed object>
 POST /v1/apps/:app/activate  200 application/json.requirements.capabilities?.scheduledTools?: true
 POST /v1/apps/:app/activate  200 application/json.requirements.capabilities?.sharedDefinitions?: true
+POST /v1/apps/:app/activate  200 application/json.requirements.capabilities?.skillSelection?: true
 POST /v1/apps/:app/activate  200 application/json.requirements.capabilities?.skillSources?: true
 POST /v1/apps/:app/activate  200 application/json.requirements.capabilities?.skills: true
 POST /v1/apps/:app/activate  200 application/json.requirements.capabilities?.toolIndex?: true
@@ -2570,6 +2577,7 @@ POST /v1/apps/copies  200 application/json.requirements.accounts.*: closed objec
 POST /v1/apps/copies  200 application/json.requirements.accounts: Record<string (minLength 1), closed object>
 POST /v1/apps/copies  200 application/json.requirements.capabilities?.scheduledTools?: true
 POST /v1/apps/copies  200 application/json.requirements.capabilities?.sharedDefinitions?: true
+POST /v1/apps/copies  200 application/json.requirements.capabilities?.skillSelection?: true
 POST /v1/apps/copies  200 application/json.requirements.capabilities?.skillSources?: true
 POST /v1/apps/copies  200 application/json.requirements.capabilities?.skills: true
 POST /v1/apps/copies  200 application/json.requirements.capabilities?.toolIndex?: true
@@ -2912,6 +2920,7 @@ POST /v1/apps/deploy  200 application/json.app.requirements.accounts.*: closed o
 POST /v1/apps/deploy  200 application/json.app.requirements.accounts: Record<string (minLength 1), closed object>
 POST /v1/apps/deploy  200 application/json.app.requirements.capabilities?.scheduledTools?: true
 POST /v1/apps/deploy  200 application/json.app.requirements.capabilities?.sharedDefinitions?: true
+POST /v1/apps/deploy  200 application/json.app.requirements.capabilities?.skillSelection?: true
 POST /v1/apps/deploy  200 application/json.app.requirements.capabilities?.skillSources?: true
 POST /v1/apps/deploy  200 application/json.app.requirements.capabilities?.skills: true
 POST /v1/apps/deploy  200 application/json.app.requirements.capabilities?.toolIndex?: true

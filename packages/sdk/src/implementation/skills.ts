@@ -1,6 +1,6 @@
 import { invocationOf, ownedVersion } from "./tools.ts";
 import { appProviderFailure } from "./provider-error.ts";
-import { AppSkills, ProviderError } from "apps/contracts";
+import { AppSkills, ProviderError, SkillIndexEntry, skillFilesContent } from "apps/contracts";
 import { AppEvaluationFailed, evaluationFailure } from "../contracts/tools.ts";
 import { Effect, Schema } from "effect";
 import type { HostCrypto } from "./host-crypto.ts";
@@ -22,6 +22,7 @@ import { prepareAppSkills } from "./skill-source.ts";
 
 const Catalog = Schema.Struct({
   skills: Schema.Unknown,
+  index: Schema.optionalKey(Schema.Array(SkillIndexEntry)),
   dynamic: Schema.optionalKey(Schema.Boolean),
   cached: Schema.optionalKey(Schema.Boolean),
 });
@@ -31,9 +32,9 @@ const Reusable = Schema.Union([
   Published,
 ]);
 
-const catalogRevision = (crypto: HostCrypto, skills: typeof AppSkills.Type) =>
+const jsonDigest = (crypto: HostCrypto, value: unknown) =>
   crypto.digest
-    .digest(Digest.sha256, new TextEncoder().encode(JSON.stringify(skills)))
+    .digest(Digest.sha256, new TextEncoder().encode(JSON.stringify(value)))
     .pipe(Effect.map(Hex.encode));
 const sorted = (skills: typeof AppSkills.Type) =>
   [...skills]
@@ -43,7 +44,27 @@ const sorted = (skills: typeof AppSkills.Type) =>
       files: [...skill.files].sort((a, b) => a.path.localeCompare(b.path)),
     }));
 
+const metadataOf = ({ files: _files, ...metadata }: (typeof AppSkills.Type)[number]) => metadata;
+
+const indexed = (crypto: HostCrypto, skills: typeof AppSkills.Type) =>
+  Effect.forEach(skills, (skill) =>
+    Effect.map(jsonDigest(crypto, skillFilesContent(skill.files)), (digest) => ({
+      ...metadataOf(skill),
+      digest,
+    })),
+  );
+const indexRevision = (crypto: HostCrypto, index: readonly SkillIndexEntry[]) =>
+  jsonDigest(
+    crypto,
+    [...index]
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((entry) =>
+        Object.fromEntries(Object.entries(entry).sort(([a], [b]) => (a < b ? -1 : 1))),
+      ),
+  );
+
 interface PreparedSkills {
+  readonly listed: readonly ReturnType<typeof metadataOf>[];
   readonly skills: ReturnType<typeof sorted>;
   readonly revision: string;
 }
@@ -70,7 +91,11 @@ export const makeSkills = (
   declarations: Declarations,
   blobs: BlobStorage,
 ) => {
-  const snapshot = (input: typeof AppSkillInputs.list.Type, read: CatalogReadOptions = {}) =>
+  const snapshot = (
+    input: typeof AppSkillInputs.list.Type,
+    read: CatalogReadOptions = {},
+    select?: { readonly name?: string },
+  ) =>
     Effect.gen(function* () {
       const ahead = yield* skillsReadAhead(input);
       const found = yield* ownedVersion(db, input, ahead?.reads);
@@ -88,6 +113,14 @@ export const makeSkills = (
               }),
           ),
         );
+      const capabilities = retained.requirements.capabilities;
+      const selectable = capabilities?.skillSelection === true;
+      const complete = (skills: ReturnType<typeof sorted>) =>
+        Effect.map(jsonDigest(crypto, skills), (revision) => ({
+          listed: skills.map(metadataOf),
+          skills,
+          revision,
+        }));
       const prepare = (value: unknown) =>
         prepareOnce(
           value,
@@ -100,21 +133,35 @@ export const makeSkills = (
                   reason: "Invalid skill catalog",
                 }),
             ),
-            Effect.flatMap((catalog) => decode(catalog.skills)),
-            Effect.flatMap((skills) =>
-              Effect.map(catalogRevision(crypto, skills), (revision) => ({ skills, revision })),
+            Effect.flatMap((catalog) =>
+              Effect.gen(function* () {
+                const skills = yield* decode(catalog.skills);
+                if (!selectable) return yield* complete(skills);
+                const index = catalog.index ?? (yield* indexed(crypto, skills));
+                return {
+                  listed: index
+                    .map(({ digest: _digest, ...metadata }) => metadata)
+                    .sort((a, b) => a.name.localeCompare(b.name)),
+                  skills,
+                  revision: yield* indexRevision(crypto, index),
+                };
+              }),
             ),
           ),
         );
-      const capabilities = retained.requirements.capabilities;
       const live =
         capabilities?.skills === true
           ? yield* Effect.gen(function* () {
               const state = yield* invocationOf(db, found, input.accounts);
               const sources = capabilities.skillSources === true;
               const known = input.revision;
+              const selection = selectable ? select : undefined;
               const catalog = yield* declarations.read(
-                "skills",
+                selection === undefined
+                  ? "skills"
+                  : selection.name === undefined
+                    ? "skills:index"
+                    : `skills:one:${selection.name}`,
                 state,
                 (context) =>
                   runtime
@@ -123,6 +170,7 @@ export const makeSkills = (
                       build: state.version.build,
                       hostApi: declarations.hostApi(state.version),
                       sources,
+                      ...(selection === undefined ? {} : { select: selection }),
                       ...context,
                     })
                     .pipe(
@@ -158,12 +206,10 @@ export const makeSkills = (
           : yield* readVersionSource(blobs, retained.id).pipe(
               Effect.flatMap(prepareAppSkills),
               Effect.flatMap(decode),
-              Effect.flatMap((skills) =>
-                Effect.map(catalogRevision(crypto, skills), (revision) => ({ skills, revision })),
-              ),
+              Effect.flatMap(complete),
               Effect.tap(() => ahead?.check({ app, selections: [] }) ?? Effect.void),
             );
-      const { skills, revision } = live;
+      const { listed, skills, revision } = live;
       if (input.revision !== undefined && input.revision !== revision)
         return yield* new SkillRevisionChanged({
           app: app.id,
@@ -174,6 +220,7 @@ export const makeSkills = (
         app: { id: app.id, name: app.name, slug: app.slug },
         version: retained.id,
         revision,
+        listed,
         skills,
       };
     });
@@ -182,16 +229,19 @@ export const makeSkills = (
       Schema.decodeUnknownEffect(AppSkillInputs.list)(input).pipe(
         Effect.mapError(() => new RequestInvalid()),
         Effect.flatMap((input) => snapshot(input, options)),
-        Effect.map((snapshot) => ({ ...snapshot, skills: ownCopy(snapshot.skills) })),
+        Effect.map(({ listed: _listed, skills, ...identity }) => ({
+          ...identity,
+          skills: ownCopy(skills),
+        })),
         Effect.withSpan("sdk.skills.bundle"),
       ),
     list: (input: typeof AppSkillInputs.list.Type, options?: CatalogReadOptions) =>
       Schema.decodeUnknownEffect(AppSkillInputs.list)(input).pipe(
         Effect.mapError(() => new RequestInvalid()),
-        Effect.flatMap((input) => snapshot(input, options)),
-        Effect.map((snapshot) => ({
-          ...snapshot,
-          skills: snapshot.skills.map(({ files: _files, ...metadata }) => ownCopy(metadata)),
+        Effect.flatMap((input) => snapshot(input, options, {})),
+        Effect.map(({ listed, skills: _skills, ...identity }) => ({
+          ...identity,
+          skills: listed.map(ownCopy),
         })),
         Effect.withSpan("sdk.skills.list"),
       ),
@@ -200,7 +250,11 @@ export const makeSkills = (
         Effect.mapError(() => new RequestInvalid()),
         Effect.flatMap((input) =>
           Effect.gen(function* () {
-            const { skills, ...identity } = yield* snapshot(input);
+            const {
+              listed: _listed,
+              skills,
+              ...identity
+            } = yield* snapshot(input, {}, { name: input.name });
             const { app } = identity;
             const skill = skills.find((skill) => skill.name === input.name);
             const file = input.file ?? "SKILL.md";

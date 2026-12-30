@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Fails on a missing or damaged part instead of loading the catalog again."
+}

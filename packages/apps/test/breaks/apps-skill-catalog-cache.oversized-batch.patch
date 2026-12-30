@@ -1,10 +1,12 @@
 diff --git a/packages/apps/src/implementation/catalog-cache.ts b/packages/apps/src/implementation/catalog-cache.ts
 --- a/packages/apps/src/implementation/catalog-cache.ts
 +++ b/packages/apps/src/implementation/catalog-cache.ts
-@@ -196,5 +196,5 @@
-         ? Effect.gen(function* () {
-             const batches = yield* Effect.forEach(
--              chunkBatches(manifest.pages),
-+              [Array.from({ length: manifest.pages }, (_, index) => index)],
-               (indices) =>
-                 fromPromise(method(cache, "readMany"), "cache")(
+@@ -300,7 +300,7 @@ export const catalogCache = <A extends { readonly name: string }, S>(
+       Effect.gen(function* () {
+         const chunks = new Map<number, string | undefined>();
+         yield* Effect.forEach(
+-          itemBatches(index),
++          [itemBatches(index).flat()],
+           (indices) =>
+             readChunks(
+               cache,

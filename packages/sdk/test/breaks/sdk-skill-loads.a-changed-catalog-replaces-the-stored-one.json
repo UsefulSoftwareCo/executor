@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A refresh takes every newly loaded catalog for the stored one, so removed, renamed and changed skills keep their old answers."
+}

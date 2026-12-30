@@ -1,12 +1,14 @@
+diff --git a/packages/sdk/src/implementation/skills.ts b/packages/sdk/src/implementation/skills.ts
+index 6e77176fd..a2a1f206d 100644
 --- a/packages/sdk/src/implementation/skills.ts
 +++ b/packages/sdk/src/implementation/skills.ts
 @@ -1,4 +1,4 @@
 -import { invocationOf, ownedVersion } from "./tools.ts";
 +import { ownedVersion, snapshot as invocation } from "./tools.ts";
  import { appProviderFailure } from "./provider-error.ts";
- import { AppSkills, ProviderError } from "apps/contracts";
+ import { AppSkills, ProviderError, SkillIndexEntry, skillFilesContent } from "apps/contracts";
  import { AppEvaluationFailed, evaluationFailure } from "../contracts/tools.ts";
-@@ -108,7 +108,7 @@
+@@ -153,7 +153,7 @@ export const makeSkills = (
        const live =
          capabilities?.skills === true
            ? yield* Effect.gen(function* () {
@@ -14,4 +16,4 @@
 +              const state = yield* invocation(db, { ...input, version });
                const sources = capabilities.skillSources === true;
                const known = input.revision;
-               const catalog = yield* declarations.read(
+               const selection = selectable ? select : undefined;

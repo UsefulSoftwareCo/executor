@@ -245,6 +245,7 @@ GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts
 GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.accounts: Record<string (minLength 1), closed object>
 GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.capabilities?.scheduledTools?: true
 GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.capabilities?.sharedDefinitions?: true
+GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.capabilities?.skillSelection?: true
 GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.capabilities?.skillSources?: true
 GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.capabilities?.skills: true
 GET /dashboard/api/tool-calls  200 application/json.apps[].requirements.capabilities?.toolIndex?: true
@@ -606,6 +607,7 @@ GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].require
 GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.accounts: Record<string (minLength 1), closed object>
 GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.capabilities?.scheduledTools?: true
 GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.capabilities?.sharedDefinitions?: true
+GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.capabilities?.skillSelection?: true
 GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.capabilities?.skillSources?: true
 GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.capabilities?.skills: true
 GET /dashboard/api/tool-calls/filters  200 application/json.appRecords[].requirements.capabilities?.toolIndex?: true
