@@ -1,0 +1,11 @@
+diff --git a/packages/sdk/src/implementation/listings.ts b/packages/sdk/src/implementation/listings.ts
+--- a/packages/sdk/src/implementation/listings.ts
++++ b/packages/sdk/src/implementation/listings.ts
+@@ -859,7 +859,6 @@
+               { app: state.app.id, version: state.version.id },
+               { background: false, waitMillis: large.waitMillis, turnMillis: large.buildMillis },
+             );
+-            yield* turn.take(large.waitMillis);
+             return yield* evaluation;
+           }),
+         );

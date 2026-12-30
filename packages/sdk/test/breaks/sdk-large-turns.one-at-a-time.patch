@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/large-turns.ts b/packages/sdk/src/implementation/large-turns.ts
+--- a/packages/sdk/src/implementation/large-turns.ts
++++ b/packages/sdk/src/implementation/large-turns.ts
+@@ -43,7 +43,7 @@
+           const running = current !== undefined && now < current.until ? current : undefined;
+           const steps = yields();
+           if (steps) readers.delete(reader);
+-          if (running === undefined && !(steps && readersWait(now))) {
++          if (now > 0 || !(steps && readersWait(now))) {
+             taken(start(now, turnMillis));
+             return true;
+           }

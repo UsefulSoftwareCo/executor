@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The read must end when the caller goes away."
+}

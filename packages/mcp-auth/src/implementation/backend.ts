@@ -1,4 +1,4 @@
-import type { McpBackend, NativeApp } from "@executor-js/mcp";
+import type { McpBackend, NativeApp, ToolsWithheld } from "@executor-js/mcp";
 import {
   ElicitationFailed,
   invocationAccounts,
@@ -78,13 +78,21 @@ export const restrictMcpBackend = <E extends Error, G extends Error>(
   };
   const checkApp = (app: AppId, accounts: AppAccounts | undefined) =>
     authority.pipe(Effect.flatMap((policy) => appCheck(policy, app, accounts)));
-  const permittedPage = (policy: AuthorizationPolicy, app: AppId, page: ToolPage): ToolPage => ({
-    ...page,
-    items: page.items.filter((tool) => discoversTool(policy, { app, tool })),
-    routers: page.routers.filter((router) =>
-      permitsRouter(policy, { app, path: router.path }, page.items),
-    ),
-  });
+  const permittedPage = (
+    policy: AuthorizationPolicy,
+    app: AppId,
+    page: ToolPage,
+  ): ToolPage & ToolsWithheld => {
+    const items = page.items.filter((tool) => discoversTool(policy, { app, tool }));
+    return {
+      ...page,
+      items,
+      routers: page.routers.filter((router) =>
+        permitsRouter(policy, { app, path: router.path }, page.items),
+      ),
+      ...(items.length < page.items.length ? { withheld: true as const } : {}),
+    };
+  };
   const fullListing = (input: ToolListInput, options: ToolListOptions | undefined) =>
     Effect.gen(function* () {
       let page = yield* backend.listTools(input, options);
@@ -462,7 +470,9 @@ export const restrictMcpBackend = <E extends Error, G extends Error>(
           targets: input.targets.map((target) => {
             const scope =
               appRefusal(policy, target.app) === undefined
-                ? discoverableTools(policy, target.app)
+                ? input.presence === true
+                  ? undefined
+                  : discoverableTools(policy, target.app)
                 : { readOnly: false, names: [] };
             return scope === undefined ? target : { ...target, scopes: [...target.scopes, scope] };
           }),

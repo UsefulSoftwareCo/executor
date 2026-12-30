@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a wait has no end, a reader hangs behind other listings instead of learning that it can try again."
+}

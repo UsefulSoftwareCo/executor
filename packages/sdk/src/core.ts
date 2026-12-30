@@ -9,6 +9,7 @@ export {
   eventRelayUrl,
 } from "./implementation/event-relay-http.ts";
 export { makeDeclarationCache } from "./implementation/declarations.ts";
+export { toolPageBody } from "./implementation/tool-page-body.ts";
 export { declarationConfig } from "./implementation/declaration-config.ts";
 export { evaluatedDeclarations } from "./implementation/evaluated-declarations.ts";
 export { executorHandlers } from "./implementation/handlers.ts";
@@ -23,7 +24,11 @@ export { discoverResourceOAuth } from "./implementation/oauth-protocol.ts";
 export { bearerChallenge, bearerResourceMetadata } from "./implementation/oauth-challenge.ts";
 export { subscribeAppQuery } from "./implementation/live.ts";
 export { toolCallSpan } from "./implementation/tool-call-overhead.ts";
-export { toolSearchIndex, toolSearchIndexAt } from "./implementation/tool-search.ts";
+export {
+  toolSearchIndex,
+  toolSearchIndexAt,
+  words as searchWords,
+} from "./implementation/tool-search.ts";
 export {
   plainAccount,
   invocationAccounts,

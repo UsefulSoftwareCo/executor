@@ -35,14 +35,16 @@ export class ExecutionRejected extends Schema.TaggedError<ExecutionRejected>()(
 export const AppAccountRequired = UserFacingError.define({
   tag: "AppAccountRequired",
   status: 409,
-  fields: { app: Schema.String },
-  title: "Link an account to continue",
-  description: "This app needs an account, and none is linked to it for you.",
-  recovery: {
-    action: "Open the app's Accounts page and connect or link an account, then run execute again.",
-    instructions:
-      "Tell the user this app needs an account before its tools can be used. They can connect an account, or link one they already have, on the app's Accounts page. Never substitute another identity automatically. This execution cannot call the app's tools.",
-  },
+  fields: { app: Schema.String, requirements: Schema.Array(Schema.String) },
+  presentation: ({ app, requirements }) => ({
+    title: "Link an account to continue",
+    description:
+      "This app needs an account, and none that this connection can use is linked to it for you.",
+    recovery: {
+      action: "Connect or link an account on the app's Accounts page, then try again.",
+      instructions: `Start a connection for app ${app} and its account requirement ${requirements.map((name) => `“${name}”`).join(" or ")} with the Executor app's appAccounts.userConnect tool, and give the user the url it returns. They can also link an account they already have on the app's Accounts page. Never substitute another identity. Then use the app in a new request.`,
+    },
+  }),
 });
 
 export const AppAccountsChanged = UserFacingError.define({
@@ -340,6 +342,7 @@ export const ResumeTool = McpTool.make("resume", {
 
 export const SearchLimits = Schema.Struct({
   defaultItems: Schema.Int.check(Schema.isGreaterThan(0)),
+  accountNotices: Schema.Int.check(Schema.isGreaterThan(0)),
   descriptionChars: Schema.Int.check(Schema.isGreaterThan(0)),
   inputChars: Schema.Int.check(Schema.isGreaterThan(0)),
   describePaths: Schema.Int.check(Schema.isGreaterThan(0)),
@@ -347,6 +350,7 @@ export const SearchLimits = Schema.Struct({
 export type SearchLimits = typeof SearchLimits.Type;
 export const defaultSearchLimits = SearchLimits.make({
   defaultItems: 10,
+  accountNotices: 3,
   descriptionChars: 200,
   inputChars: 1_000,
   describePaths: 20,
@@ -495,6 +499,10 @@ export const NativeExecuteTool = McpTool.make("execute", {
   .annotate(McpTool.Meta, ExecutionResultMeta)
   .annotate(McpServer.ResultContent, executionResultContent);
 
+export const DescribeToolResult = Schema.Struct({
+  ...DescribeResult.fields,
+  unavailableApps: Schema.optionalKey(Schema.Array(UnavailableApp)),
+});
 export const SearchToolResult = Schema.Struct({
   ...SearchResult.fields,
   unavailableApps: Schema.Array(UnavailableApp),
@@ -513,7 +521,7 @@ export const DescribeTool = McpTool.make("describe", {
   description:
     "Read the whole description and TypeScript signature, with input and output types, of tools at exact paths from search. Unknown paths are listed in missing with the closest paths.",
   parameters: DescribeInput,
-  success: DescribeResult,
+  success: DescribeToolResult,
   failure: CatalogUnavailable,
 })
   .annotate(McpTool.Readonly, true)

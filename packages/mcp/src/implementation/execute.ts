@@ -43,7 +43,7 @@ import {
 } from "./diagnostics.ts";
 import { type HeldResults, makeHeldResults } from "./held-results.ts";
 import { measuredSize, type ResultSize } from "./result-room.ts";
-import { nearest } from "./suggestions.ts";
+import { bestNamed, nearest } from "./suggestions.ts";
 import { truncateWholeCharacters as cut } from "./truncate.ts";
 import { withOperationSpan } from "./telemetry.ts";
 import type { McpAppAccounts } from "../contracts/targets.ts";
@@ -55,7 +55,7 @@ import {
   type McpBackend,
   type PerTool,
 } from "../contracts/backend.ts";
-import { accountSummary, accountsKey, discoveryAccounts } from "./accounts.ts";
+import { accountSummary, accountsKey, discoveryAccounts, requirementsToLink } from "./accounts.ts";
 import {
   AppAccountRequired,
   CallInput,
@@ -126,7 +126,7 @@ function documentedNullable(schema: Tool.JsonSchema): Tool.JsonSchema {
 
 function documentedAllOf(schema: Tool.JsonSchema): Tool.JsonSchema {
   const { allOf, ...rest } = schema;
-  if (allOf === undefined) return schema;
+  if (!allOf) return schema;
   let merged: Tool.JsonSchema = rest;
   const kept: Array<Tool.JsonSchema> = [];
   for (const member of allOf) {
@@ -142,6 +142,9 @@ const documented = (schema: Tool.JsonSchema) => documentedNullable(documentedAll
 const jsonMediaType = /^[\w.!#$&^-]+\/(?:[\w.!#$&^-]+\+)?json\s*(?:;|$)/i;
 
 type RenderTypeScript = (schema: Tool.JsonSchema) => string | undefined;
+
+const objectOrEmpty = <A extends object>(value: A): A | Record<string, never> =>
+  typeof value === "object" && value !== null ? value : {};
 
 function jsonTextDocumented(
   schema: Tool.JsonSchema,
@@ -176,7 +179,7 @@ function renderableSchema(input: Tool.JsonSchema, renderType: RenderTypeScript):
       ? {
           additionalProperties:
             typeof input.additionalProperties === "object"
-              ? renderable(input.additionalProperties)
+              ? renderable(objectOrEmpty(input.additionalProperties))
               : {},
         }
       : {}),
@@ -184,20 +187,29 @@ function renderableSchema(input: Tool.JsonSchema, renderType: RenderTypeScript):
       ? {}
       : {
           properties: Object.fromEntries(
-            Object.entries(input.properties).map(([name, schema]) => [name, renderable(schema)]),
+            Object.entries(objectOrEmpty(input.properties)).map(([name, schema]) => [
+              name,
+              renderable(objectOrEmpty(schema)),
+            ]),
           ),
         }),
-    ...(input.items === undefined ? {} : { items: renderable(input.items) }),
-    ...(input.anyOf === undefined ? {} : { anyOf: input.anyOf.map(renderable) }),
-    ...(input.oneOf === undefined ? {} : { oneOf: input.oneOf.map(renderable) }),
-    ...(input.allOf === undefined ? {} : { allOf: input.allOf.map(renderable) }),
+    ...(input.items === undefined ? {} : { items: renderable(objectOrEmpty(input.items)) }),
+    ...(!input.anyOf
+      ? {}
+      : { anyOf: input.anyOf.map((schema) => renderable(objectOrEmpty(schema))) }),
+    ...(!input.oneOf
+      ? {}
+      : { oneOf: input.oneOf.map((schema) => renderable(objectOrEmpty(schema))) }),
+    ...(!input.allOf
+      ? {}
+      : { allOf: input.allOf.map((schema) => renderable(objectOrEmpty(schema))) }),
     ...(input.$defs === undefined
       ? {}
       : {
           $defs: Object.fromEntries(
-            Object.entries(input.$defs).map(([name, schema]) => [
+            Object.entries(objectOrEmpty(input.$defs)).map(([name, schema]) => [
               name,
-              renderedDefinition(schema, renderType),
+              renderedDefinition(objectOrEmpty(schema), renderType),
             ]),
           ),
         }),
@@ -261,13 +273,20 @@ function listTools<E extends Error>(
     let page = yield* list(exactly);
     const version = page.version;
     const tools: AppTool[] = forModel(page.items);
+    const listsNothing = page.items.length === 0 && page.withheld !== true;
     const progress = pageProgress("the app's tools");
     while (page.next !== undefined) {
       yield* progress(page.next);
       page = yield* list(version, page.next);
       tools.push(...forModel(page.items));
     }
-    return { tools, routers: page.routers, version, namedOnly: page.namedOnly === true };
+    return {
+      tools,
+      listsNothing,
+      routers: page.routers,
+      version,
+      namedOnly: page.namedOnly === true,
+    };
   });
 }
 
@@ -602,13 +621,28 @@ const within = (path: string, namespace: string) =>
 type Searchable<E> = (
   names: ReadonlyArray<string> | "all",
 ) => Effect.Effect<ReadonlyArray<SearchTarget>, E>;
-type Lost = (targets: ReadonlyArray<SearchTarget>) => Effect.Effect<void>;
+type Report = {
+  readonly lost: (targets: ReadonlyArray<SearchTarget>) => Effect.Effect<void>;
+  readonly unlinked: (query: string, namespace: string) => Effect.Effect<void>;
+};
 
 type Found = { readonly target: SearchTarget; readonly path: string };
 
+const searchTarget = (
+  target: SearchTarget,
+  scopes: ReadonlyArray<ToolSearchScope>,
+): ToolSearchTarget => ({
+  listing: target.listing,
+  app: target.id,
+  accounts: target.listed,
+  ...(target.indexedAt === undefined ? {} : { target: target.indexedAt }),
+  labels: [target.app, target.slug, target.accounts ?? ""],
+  scopes,
+});
+
 const rank = <E extends Error>(
   searchable: Searchable<E>,
-  lost: Lost,
+  report: Report,
   search: McpBackend<E>["searchTools"],
   input: {
     readonly query?: string;
@@ -632,12 +666,7 @@ const rank = <E extends Error>(
       scope: (target: SearchTarget) => ReadonlyArray<ToolSearchScope>,
     ): ReadonlyArray<ToolSearchTarget> =>
       targets.map(({ target, below }) => ({
-        listing: target.listing,
-        app: target.id,
-        accounts: target.listed,
-        ...(target.indexedAt === undefined ? {} : { target: target.indexedAt }),
-        labels: [target.app, target.slug, target.accounts ?? ""],
-        scopes: scope(target),
+        ...searchTarget(target, scope(target)),
         ...(below === undefined ? {} : { below }),
       }));
     const query = (input.query ?? "").trim();
@@ -664,12 +693,14 @@ const rank = <E extends Error>(
       exact !== undefined && exact.items.length > 0
         ? { items: offset === 0 ? exact.items : [], remaining: 0, missing: exact.missing }
         : yield* search({ targets: searched(() => []), query, offset, limit });
-    yield* lost(
+    yield* report.lost(
       ranked.missing.flatMap((index) => {
         const target = targets[index]?.target;
         return target === undefined ? [] : [target];
       }),
     );
+    if (offset === 0 && (exact === undefined || exact.items.length === 0))
+      yield* report.unlinked(query, namespace);
     const items = ranked.items.flatMap(
       (found): ReadonlyArray<{ found: ToolSearchItem; first: Found }> => {
         const target = targets[found.target]?.target;
@@ -702,13 +733,13 @@ const fill = <A, B, E>(
 
 const searchPage = <E extends Error>(
   searchable: Searchable<E>,
-  lost: Lost,
+  report: Report,
   search: McpBackend<E>["searchTools"],
   input: typeof SearchInput.Type,
 ) =>
   Effect.gen(function* () {
     const offset = input.offset ?? 0;
-    const ranked = yield* rank(searchable, lost, search, {
+    const ranked = yield* rank(searchable, report, search, {
       ...input,
       offset,
       limit: input.limit ?? defaultSearchLimits.defaultItems,
@@ -774,14 +805,14 @@ const searchPage = <E extends Error>(
 
 const globalSearchPage = <E extends Error>(
   searchable: Searchable<E>,
-  lost: Lost,
+  report: Report,
   search: McpBackend<E>["searchTools"],
   input: CodeMode.SearchRequest,
   rendered: () => void,
 ) =>
   Effect.gen(function* () {
     const offset = input.offset ?? 0;
-    const ranked = yield* rank(searchable, lost, search, {
+    const ranked = yield* rank(searchable, report, search, {
       ...input,
       offset,
       limit: input.limit ?? defaultSearchLimits.defaultItems,
@@ -1176,6 +1207,9 @@ function catalog(
     const wantedTools = new Map<string, AppTool>();
     const loadedTargets = new Map<string, Target>();
     const indexed = new Map<string, ReadonlyArray<SearchTarget>>();
+    const toLink = new Map<AppId, ReadonlyArray<string>>();
+    const missing = (app: ListedApp) => toLink.get(app.id) ?? [];
+    const unlinked = new Map<AppId, { readonly app: ListedApp; readonly target?: SearchTarget }>();
     const call =
       (entry: Entry) =>
       (input: unknown): Effect.Effect<Json, ToolError> =>
@@ -1270,6 +1304,7 @@ function catalog(
         return yield* accountsOf(app.id).pipe(
           Effect.flatMap((linked): Effect.Effect<Discovered<A>> => {
             const accounts = discoveryAccounts(linked);
+            toLink.set(app.id, requirementsToLink(linked));
             if (accounts === undefined) return Effect.succeed({ kind: "unlinked" });
             return discover(name, app.id, read(accounts)).pipe(
               Effect.map((value): Discovered<A> => ({ kind: "loaded", linked, value })),
@@ -1324,7 +1359,10 @@ function catalog(
     const accountRequired = (app: ListedApp) => ({
       app: app.id,
       name: app.name,
-      reason: diagnostic(new AppAccountRequired({ app: app.id }), site("discover")),
+      reason: diagnostic(
+        new AppAccountRequired({ app: app.id, requirements: missing(app) }),
+        site("discover"),
+      ),
     });
 
     const project = (
@@ -1340,7 +1378,12 @@ function catalog(
           if (unique(app)) namespaces.set(app.slug, entry);
           return;
         }
-        if (discovered.kind === "unlinked") {
+        if (
+          discovered.kind === "unlinked" ||
+          (discovered.value.listsNothing &&
+            discovered.value.routers.every((router) => router.error === undefined) &&
+            missing(app).length > 0)
+        ) {
           namespaces.set(app.slug, accountRequired(app));
           tools[app.slug] = {};
           return;
@@ -1387,6 +1430,7 @@ function catalog(
         if (discovered.kind === "failed")
           failed.push({ app: app.id, name: app.name, reason: discovered.error });
         else if (discovered.kind === "unlinked") {
+          unlinked.set(app.id, { app });
           if (!namespaces.has(app.slug)) namespaces.set(app.slug, accountRequired(app));
         } else {
           const { linked, value: searchable } = discovered;
@@ -1445,13 +1489,15 @@ function catalog(
                 site("discover"),
               ),
             });
-          found.push({
+          const target: SearchTarget = {
             ...placeOf(app, linked),
             root: searchable.routers.find((router) => router.path === ""),
             listing: searchable.listing,
             listed: searchable.accounts,
             ...(searchable.target === undefined ? {} : { indexedAt: searchable.target }),
-          });
+          };
+          found.push(target);
+          if (failed.length === 0 && missing(app).length > 0) unlinked.set(app.id, { app, target });
         }
         const whole = failed[0];
         if (found.length === 0 && whole !== undefined && !namespaces.has(app.slug))
@@ -1574,7 +1620,40 @@ function catalog(
       }).pipe(withOperationSpan("mcp.describe.discovery"));
     const describedAlone = (names: ReadonlyArray<string>) =>
       described(names, withNamedTools(names));
-    const lost: Lost = (targets) =>
+    const listsTools = (targets: ReadonlyArray<SearchTarget>) =>
+      targets.length === 0
+        ? Effect.succeed([])
+        : backend
+            .searchTools({
+              targets: targets.map((target) => searchTarget(target, [])),
+              query: "",
+              offset: 0,
+              limit: 1,
+              presence: true,
+            })
+            .pipe(
+              Effect.map(({ lists = [...targets.keys()], missing }) =>
+                [...lists, ...missing].map((index) => targets[index]?.id),
+              ),
+            );
+    const reportUnlinked: Report["unlinked"] = (query, namespace) =>
+      Effect.gen(function* () {
+        const asked = apps.flatMap((app) => {
+          const entry = unlinked.get(app.id);
+          return entry === undefined || (namespace !== "" && !within(namespace, app.slug))
+            ? []
+            : [entry];
+        });
+        const noted = (
+          namespace === "" ? bestNamed(query, asked, ({ app }) => [app.name, app.slug]) : asked
+        ).slice(0, defaultSearchLimits.accountNotices);
+        const usable = yield* listsTools(
+          noted.flatMap(({ target }) => (target === undefined ? [] : [target])),
+        );
+        for (const { app } of noted)
+          if (!usable.includes(app.id)) yield* reveal(accountRequired(app));
+      }).pipe(Effect.catch((error) => recordFailure(progress, error)));
+    const lost: Report["lost"] = (targets) =>
       Effect.sync(() => {
         if (targets.length === 0) return;
         for (const target of targets) {
@@ -1812,7 +1891,7 @@ function catalog(
       describedAlone,
       full,
       searchable,
-      lost,
+      report: { lost, unlinked: reportUnlinked } satisfies Report,
       unavailableApps,
       unknownTool: (error: CodeMode.Diagnostic) => unknownTool(error, loadedFrom, slugs),
       exact: exactEntry,
@@ -2223,11 +2302,18 @@ function runProgram(
                     Effect.flatMap((fb) => fb.full(entry)),
                     Effect.orElseSucceed(() => entry),
                   ),
-                lost: (targets: Parameters<Lost>[0]) =>
-                  getFallback.pipe(
-                    Effect.flatMap((fb) => fb.lost(targets)),
-                    Effect.ignore,
-                  ),
+                report: {
+                  lost: (targets) =>
+                    getFallback.pipe(
+                      Effect.flatMap((fb) => fb.report.lost(targets)),
+                      Effect.ignore,
+                    ),
+                  unlinked: (query, namespace) =>
+                    getFallback.pipe(
+                      Effect.flatMap((fb) => fb.report.unlinked(query, namespace)),
+                      Effect.ignore,
+                    ),
+                } satisfies Report,
                 unavailableApps: () => progress.unavailableApps,
                 unknownTool: () => undefined as string | undefined,
                 recheck: (_error: CodeMode.Diagnostic) => Effect.void,
@@ -2282,7 +2368,7 @@ function runProgram(
         input: SearchInput,
         output: SearchResult,
         execute: (input) =>
-          real(searchPage(prepared.searchable, prepared.lost, tools.searchTools, input)),
+          real(searchPage(prepared.searchable, prepared.report, tools.searchTools, input)),
       });
       const describe = Tool.make({
         description:
@@ -2300,7 +2386,7 @@ function runProgram(
         },
         search: (input) =>
           real(
-            globalSearchPage(prepared.searchable, prepared.lost, tools.searchTools, input, () => {
+            globalSearchPage(prepared.searchable, prepared.report, tools.searchTools, input, () => {
               searchSignatures += 1;
             }),
           ),
@@ -2916,7 +3002,7 @@ const readCatalog = <A>(
 
 export const searchCatalog = (backend: McpBackend<Error>, input: typeof SearchInput.Type) =>
   readCatalog(backend, (discovered) =>
-    searchPage(discovered.searchable, discovered.lost, backend.searchTools, input),
+    searchPage(discovered.searchable, discovered.report, backend.searchTools, input),
   ).pipe(
     Effect.map(({ value, discovered }) => ({
       ...value,
@@ -2927,4 +3013,9 @@ export const searchCatalog = (backend: McpBackend<Error>, input: typeof SearchIn
 export const describeCatalog = (backend: McpBackend<Error>, input: typeof DescribeInput.Type) =>
   readCatalog(backend, (discovered) =>
     describeTools(discovered.describedAlone, discovered.full, input.paths),
-  ).pipe(Effect.map(({ value }) => value));
+  ).pipe(
+    Effect.map(({ value, discovered }) => {
+      const unavailableApps = discovered.unavailableApps();
+      return unavailableApps.length === 0 ? value : { ...value, unavailableApps };
+    }),
+  );

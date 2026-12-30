@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If no checkpoint is ever written, the write-ahead log keeps every change since the server started."
+}

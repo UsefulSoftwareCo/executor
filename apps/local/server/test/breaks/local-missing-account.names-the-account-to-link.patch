@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/accounts.ts b/packages/mcp/src/implementation/accounts.ts
+--- a/packages/mcp/src/implementation/accounts.ts
++++ b/packages/mcp/src/implementation/accounts.ts
+@@ -23,7 +23,7 @@
+   const slots = Object.entries(linked);
+   const empty = slots.filter(([, requirement]) => used(requirement).length === 0);
+   const plain = empty.filter(([, requirement]) => requirement.cardinality === "one");
+-  return (plain.length > 0 ? plain : empty.length === slots.length ? empty : []).map(
++  return (plain.length > 0 ? plain : []).map(
+     ([slot]) => slot,
+   );
+ };

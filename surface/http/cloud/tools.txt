@@ -110,7 +110,7 @@ GET /api/organizations/:organization/apps/:app/tools  error 409: AccountRequired
 GET /api/organizations/:organization/apps/:app/tools  error 422: AccountSelectionInvalid
 GET /api/organizations/:organization/apps/:app/tools  error 500: CredentialsError | StorageError
 GET /api/organizations/:organization/apps/:app/tools  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
-GET /api/organizations/:organization/apps/:app/tools  error 503: AuthenticationUnavailable
+GET /api/organizations/:organization/apps/:app/tools  error 503: AuthenticationUnavailable | ToolListingBusy
 GET /api/organizations/:organization/apps/:app/tools  error 504: ToolListingTimedOut
 GET /api/organizations/:organization/apps/:app/tools  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /api/organizations/:organization/apps/:app/tools  path app: string (pattern "^app_[\\s\\S]+$")
@@ -165,7 +165,7 @@ GET /api/organizations/:organization/apps/:app/tools/:tool  error 409: AccountRe
 GET /api/organizations/:organization/apps/:app/tools/:tool  error 422: AccountSelectionInvalid
 GET /api/organizations/:organization/apps/:app/tools/:tool  error 500: CredentialsError | StorageError
 GET /api/organizations/:organization/apps/:app/tools/:tool  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
-GET /api/organizations/:organization/apps/:app/tools/:tool  error 503: AuthenticationUnavailable
+GET /api/organizations/:organization/apps/:app/tools/:tool  error 503: AuthenticationUnavailable | ToolListingBusy
 GET /api/organizations/:organization/apps/:app/tools/:tool  error 504: ToolListingTimedOut
 GET /api/organizations/:organization/apps/:app/tools/:tool  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /api/organizations/:organization/apps/:app/tools/:tool  path app: string (pattern "^app_[\\s\\S]+$")
@@ -327,7 +327,7 @@ GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error
 GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 422: AccountSelectionInvalid
 GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 500: CredentialsError | StorageError
 GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
-GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 503: AuthenticationUnavailable
+GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 503: AuthenticationUnavailable | ToolListingBusy
 GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 504: ToolListingTimedOut
 GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  path app: string (pattern "^app_[\\s\\S]+$")
@@ -438,7 +438,7 @@ GET /api/organizations/:organization/apps/:app/tools/index  error 409: AccountRe
 GET /api/organizations/:organization/apps/:app/tools/index  error 422: AccountSelectionInvalid
 GET /api/organizations/:organization/apps/:app/tools/index  error 500: CredentialsError | StorageError
 GET /api/organizations/:organization/apps/:app/tools/index  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
-GET /api/organizations/:organization/apps/:app/tools/index  error 503: AuthenticationUnavailable
+GET /api/organizations/:organization/apps/:app/tools/index  error 503: AuthenticationUnavailable | ToolListingBusy
 GET /api/organizations/:organization/apps/:app/tools/index  error 504: ToolListingTimedOut
 GET /api/organizations/:organization/apps/:app/tools/index  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /api/organizations/:organization/apps/:app/tools/index  path app: string (pattern "^app_[\\s\\S]+$")
@@ -498,7 +498,7 @@ POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  erro
 POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 422: AccountSelectionInvalid
 POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 500: CredentialsError | StorageError
 POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
-POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 503: AuthenticationUnavailable
+POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 503: AuthenticationUnavailable | ToolListingBusy
 POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  error 504: ToolListingTimedOut
 POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  path app: string (pattern "^app_[\\s\\S]+$")
@@ -524,7 +524,7 @@ POST /api/organizations/:organization/apps/:app/tools/call  error 409: AccountRe
 POST /api/organizations/:organization/apps/:app/tools/call  error 422: AccountSelectionInvalidWithReference | InputInvalidWithReference | ToolElicitationFailedWithReference
 POST /api/organizations/:organization/apps/:app/tools/call  error 500: CredentialsErrorWithReference | StorageErrorWithReference | ToolPolicyFailedWithReference
 POST /api/organizations/:organization/apps/:app/tools/call  error 502: AppEvaluationFailedWithReference | AppProviderFailedWithReference | OAuthRenewalFailedWithReference | ToolCallFailedWithReference
-POST /api/organizations/:organization/apps/:app/tools/call  error 503: AuthenticationUnavailable
+POST /api/organizations/:organization/apps/:app/tools/call  error 503: AuthenticationUnavailable | ToolListingBusyWithReference
 POST /api/organizations/:organization/apps/:app/tools/call  error 504: ToolListingTimedOutWithReference
 POST /api/organizations/:organization/apps/:app/tools/call  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /api/organizations/:organization/apps/:app/tools/call  path app: string (pattern "^app_[\\s\\S]+$")
@@ -556,7 +556,7 @@ POST /api/organizations/:organization/apps/:app/tools/run  error 409: AccountReq
 POST /api/organizations/:organization/apps/:app/tools/run  error 422: AccountSelectionInvalidWithReference | InputInvalidWithReference | ToolElicitationFailedWithReference
 POST /api/organizations/:organization/apps/:app/tools/run  error 500: CredentialsErrorWithReference | StorageErrorWithReference | ToolPolicyFailedWithReference
 POST /api/organizations/:organization/apps/:app/tools/run  error 502: AppEvaluationFailedWithReference | AppProviderFailedWithReference | OAuthRenewalFailedWithReference | ToolCallFailedWithReference
-POST /api/organizations/:organization/apps/:app/tools/run  error 503: AuthenticationUnavailable
+POST /api/organizations/:organization/apps/:app/tools/run  error 503: AuthenticationUnavailable | ToolListingBusyWithReference
 POST /api/organizations/:organization/apps/:app/tools/run  error 504: ToolListingTimedOutWithReference
 POST /api/organizations/:organization/apps/:app/tools/run  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /api/organizations/:organization/apps/:app/tools/run  path app: string (pattern "^app_[\\s\\S]+$")

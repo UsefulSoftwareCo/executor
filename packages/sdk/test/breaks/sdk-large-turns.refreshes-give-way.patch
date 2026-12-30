@@ -1,0 +1,11 @@
+diff --git a/packages/sdk/src/implementation/large-turns.ts b/packages/sdk/src/implementation/large-turns.ts
+--- a/packages/sdk/src/implementation/large-turns.ts
++++ b/packages/sdk/src/implementation/large-turns.ts
+@@ -51,7 +51,6 @@
+           if (!steps) readers.set(reader, from + waitMillis);
+           if (running === undefined) yield* Effect.sleep(Math.min(left, yieldMillis));
+           else {
+-            if (!steps) yield* running.wanted.settle(undefined);
+             yield* running.ended.await.pipe(
+               Effect.catchDefect(() => Effect.sleep(yieldMillis)),
+               Effect.timeoutOption(Math.min(left, running.until - now)),

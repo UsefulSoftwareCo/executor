@@ -37,7 +37,7 @@ const signInScopes = (
               "WWW-Authenticate":
                 options.challenge === undefined
                   ? challenge
-                  : `${challenge}, scope="${options.challenge}"`,
+                  : `Basic, Bearer \t realm="${"Files and contacts. ".repeat(50)}", resource_metadata="${metadata}", scope = "${options.challenge}"`,
             },
           });
         if (url.href === metadata)

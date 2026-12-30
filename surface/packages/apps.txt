@@ -2103,6 +2103,8 @@ apps  ObjectSchema.fields: F
 apps  ObjectValue  type
 apps  ObjectValue  type: {} & {}
 apps  ObjectValue type parameters: <F extends Fields>
+apps  OneOfReading  declared in packages/apps/src/implementation/schema.ts, not exported
+apps  OneOfReading  type: "exact" | "overlapping"
 apps  OpenapiAccount  declared in packages/apps/src/contracts/openapi.ts, not exported
 apps  OpenapiAccount  type: (typeof OpenapiAccount)["Type"]
 apps  OpenapiAccount  value: Struct<{1}>
@@ -4850,7 +4852,7 @@ apps/effect  ToolAnnotations  value{1}.readOnlyHint: optionalKey<Boolean>
 apps/effect  ToolAnnotations  value{1}.title: optionalKey<String>
 apps/effect  ValidationError  class: same as apps  ValidationError
 apps/effect  compileJsonSchemaDecoder  const
-apps/effect  compileJsonSchemaDecoder  signature: (document: typeof openapiBinaryResultSchema) => Effect<Codec<Json, Json, never, never> & {1}, ValidationError, never>
+apps/effect  compileJsonSchemaDecoder  signature: (document: typeof openapiBinaryResultSchema, reading?: OneOfReading) => Effect<Codec<Json, Json, never, never> & {1}, ValidationError, never>
 apps/effect  compileJsonSchemaDecoder{1}.[ImportedJsonSchema]: typeof openapiBinaryResultSchema
 apps/effect  createAppHandler  const
 apps/effect  createAppHandler  signature: (app: unknown) => AppHandler

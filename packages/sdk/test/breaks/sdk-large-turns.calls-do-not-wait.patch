@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/listings.ts b/packages/sdk/src/implementation/listings.ts
+--- a/packages/sdk/src/implementation/listings.ts
++++ b/packages/sdk/src/implementation/listings.ts
+@@ -346,7 +346,7 @@
+         read.authorized === true ? Effect.void : options.declarations.authorize(state);
+       const turn = yield* readerTurn(scope, identity, {
+         background: read.hosted === true,
+-        waitMillis: read.turnWaitMillis ?? large?.waitMillis ?? 0,
++        waitMillis: large?.waitMillis ?? 0,
+       });
+       const timedOut = (elapsedMs: number, running: boolean) =>
+         new ToolListingTimedOut({ ...identity, elapsedMs, running });

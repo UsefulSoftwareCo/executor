@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/contracts/browser.ts b/apps/hosted/server/src/contracts/browser.ts
+--- a/apps/hosted/server/src/contracts/browser.ts
++++ b/apps/hosted/server/src/contracts/browser.ts
+@@ -30,7 +30,7 @@
+ export const exactCookies = (header: string): string =>
+   header
+     .split(";")
+-    .map(withoutBlanksAround)
++    .map((pair) => pair.trim())
+     .filter((pair) => cookieName.test(pair.slice(0, Math.max(0, pair.indexOf("=")))))
+     .join("; ");
+ 

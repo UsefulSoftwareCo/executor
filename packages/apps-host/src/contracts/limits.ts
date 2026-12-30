@@ -10,6 +10,8 @@ export const defaultFileLimits: FileLimits = {
   appBytes: 5 * 1024 * MiB,
 };
 
+export const refusedEventsBodyBytes = 64 * 1024;
+
 export interface HostLimits {
   readonly wakesPerHour: number;
   readonly wakeSpacingMs: number;
@@ -124,4 +126,12 @@ export const accountHookLimits = {
   shortestHookMs: 1_000,
   reason:
     "An account hook runs for at most hookMs. An unlink's claim lasts hookMs from its first start, after which the event store unlinks the account anyway, so the app host gives the hook only what is left of the claim less resultReserveMs to record its result, and runs no hook with less than shortestHookMs.",
+} as const;
+
+export const skillCatalogLimits = {
+  ms: 10_000,
+  filesUntilMs: 9_500,
+  skillsAtOnce: 8,
+  reason:
+    "How long the skills an app serves from its own MCP server may take to read. Files still unread after filesUntilMs are given up, so the skills read by then are served instead of none. Up to skillsAtOnce skills are read at once, each file by file, so a request sends an app at most that many reads at a time and a slow skill holds one place.",
 } as const;

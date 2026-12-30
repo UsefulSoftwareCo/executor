@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a write in the middle of a statement leaves out the write-ahead log, a crash right after it leaves table pages that PostgreSQL can neither finish nor undo."
+}

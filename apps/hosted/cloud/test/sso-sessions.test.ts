@@ -73,7 +73,7 @@ tests(declarations, {
     () =>
       Effect.gen(function* () {
         const host = yield* startAuthHost("off", {
-          plugins: [cloudSso()],
+          plugins: [cloudSso({ removed: () => Promise.resolve(false) })],
           tables: ["ssoProvider"],
         });
         yield* Effect.promise(() => managesItsOrganization(host));

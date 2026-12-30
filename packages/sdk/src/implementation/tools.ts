@@ -20,6 +20,7 @@ import {
 import { HttpServerRequest } from "effect/http";
 import type { HostCrypto } from "./host-crypto.ts";
 import { appCacheNamespace } from "../contracts/host-api.ts";
+import { largeListingCallWaitMillis } from "../contracts/declarations.ts";
 import {
   CacheHintBook,
   CachePrefetchCalls,
@@ -978,7 +979,7 @@ export const makeTools = (
         ),
       ),
     );
-  const readCatalog = <A, R>(
+  const readCatalog = <A extends { readonly tools: ReadonlyArray<unknown> }, R>(
     state: InvocationSnapshot,
     context: InvocationContext,
     read: (
@@ -987,19 +988,19 @@ export const makeTools = (
       scheduledTools: boolean,
     ) => Effect.Effect<A, Effect.Error<ReturnType<typeof runtime.index>>, R>,
   ) =>
-    inspectRenewing(state, context, (context) =>
-      read(
+    inspectRenewing(state, context, (context) => {
+      const { toolIndex, scheduledTools } = state.version.requirements.capabilities ?? {};
+      const evaluation = read(
         inspection(state, context),
-        state.version.requirements.capabilities?.toolIndex === true,
-        state.version.requirements.capabilities?.scheduledTools === true,
-      ),
-    );
+        toolIndex === true,
+        scheduledTools === true,
+      );
+      return scheduledTools === true ? evaluation : listings.whole(state, evaluation);
+    });
   const inspectTool = (state: InvocationSnapshot, name: ToolName, context: InvocationContext) =>
-    runtime.inspect(
-      state.version.requirements.capabilities?.toolIndex === true
-        ? { ...inspection(state, context), tools: [name] }
-        : inspection(state, context),
-    );
+    state.version.requirements.capabilities?.toolIndex === true
+      ? runtime.inspect({ ...inspection(state, context), tools: [name] })
+      : listings.whole(state, runtime.inspect(inspection(state, context)));
   const found =
     (state: InvocationSnapshot, name: ToolName) =>
     ({ tools, routers }: Effect.Success<ReturnType<typeof runtime.inspect>>) =>
@@ -1045,10 +1046,16 @@ export const makeTools = (
             followChanges: false,
             resolved: context,
             authorized: true,
+            ...(state.version.requirements.capabilities?.toolIndex === true
+              ? { turnWaitMillis: largeListingCallWaitMillis }
+              : {}),
           })
           .pipe(
             Effect.map((listing) => listing.items.find((tool) => tool.name === name)),
-            Effect.catchTag("ToolListingTimedOut", () => Effect.succeed(undefined)),
+            Effect.catchTags({
+              ToolListingTimedOut: () => Effect.succeed(undefined),
+              ToolListingBusy: () => Effect.succeed(undefined),
+            }),
             Effect.flatMap((listed) =>
               listed === undefined ? catalogKind(state, context, name) : Effect.succeed(listed),
             ),
@@ -1276,7 +1283,7 @@ export const makeTools = (
       yield* Effect.all(reads.leaves, { concurrency: "unbounded", discard: true });
       return reads.take();
     });
-  const evaluate = <A, R>(
+  const evaluate = <A extends { readonly tools: ReadonlyArray<unknown> }, R>(
     input: Parameters<Executor["tools"]["index"]>[0],
     read: (
       options: Parameters<typeof runtime.index>[0],
@@ -1323,6 +1330,13 @@ export const makeTools = (
           name: ToolName.make(tool.name),
         })),
     });
+  const inTurn = <A, E, R>(
+    options: ToolListOptions | undefined,
+    use: (options: ToolListOptions) => Effect.Effect<A, E, R>,
+  ) =>
+    options?.turn === undefined
+      ? Effect.scopedWith((turn) => use({ ...options, turn }))
+      : use(options);
   const listingOf = (state: InvocationSnapshot) => (context: InvocationContext) =>
     inspectRenewing(state, context, (context) => runtime.inspect(inspection(state, context))).pipe(
       Effect.map(toListing(state)),
@@ -1411,27 +1425,29 @@ export const makeTools = (
           Schema.is(AccountRequired)(found) ? Effect.fail(found) : Effect.succeed(found),
         ),
       ),
-    list: (input: Parameters<Executor["tools"]["list"]>[0], options?: ToolListOptions) =>
-      Effect.gen(function* () {
-        const state = yield* listed(input);
-        const listing = yield* listings.read(state, listingOf(state), options);
-        const start = pageStart(listing, input.cursor);
-        const selected = yield* pageTools(
-          listing,
-          start,
-          input.limit ?? 2_000,
-          options?.unboundedPages === true ? undefined : toolPageChars,
-        );
-        const last = selected.at(-1);
-        return {
-          ...listing.catalog,
-          routers: listing.routers,
-          items: selected,
-          ...(last !== undefined && listing.items.length > start + selected.length
-            ? { next: Cursor.make(last.name) }
-            : {}),
-        };
-      }).pipe(Effect.withSpan("sdk.tools.list")),
+    list: (input: Parameters<Executor["tools"]["list"]>[0], given?: ToolListOptions) =>
+      inTurn(given, (options) =>
+        Effect.gen(function* () {
+          const state = yield* listed(input);
+          const listing = yield* listings.read(state, listingOf(state), options);
+          const start = pageStart(listing, input.cursor);
+          const selected = yield* pageTools(
+            listing,
+            start,
+            input.limit ?? 2_000,
+            options.unboundedPages === true ? undefined : toolPageChars,
+          );
+          const last = selected.at(-1);
+          return {
+            ...listing.catalog,
+            routers: listing.routers,
+            items: selected,
+            ...(last !== undefined && listing.items.length > start + selected.length
+              ? { next: Cursor.make(last.name) }
+              : {}),
+          };
+        }),
+      ).pipe(Effect.withSpan("sdk.tools.list")),
     searchable: (
       input: Omit<Parameters<Executor["tools"]["list"]>[0], "cursor" | "limit">,
       options?: ToolListOptions,
@@ -1481,15 +1497,17 @@ export const makeTools = (
         };
       }).pipe(Effect.withSpan("sdk.tools.scheduled")),
     index: (input: Parameters<Executor["tools"]["index"]>[0]) =>
-      Effect.gen(function* () {
-        const state = yield* listed(input);
-        const listing = yield* listings.read(state, listingOf(state));
-        return {
-          ...listing.catalog,
-          routers: listing.routers,
-          items: listing.items.map(summarizeTool),
-        };
-      }).pipe(Effect.withSpan("sdk.tools.index")),
+      inTurn(undefined, (options) =>
+        Effect.gen(function* () {
+          const state = yield* listed(input);
+          const listing = yield* listings.read(state, listingOf(state), options);
+          return {
+            ...listing.catalog,
+            routers: listing.routers,
+            items: listing.items.map(summarizeTool),
+          };
+        }),
+      ).pipe(Effect.withSpan("sdk.tools.index")),
     get: (input: Parameters<Executor["tools"]["get"]>[0]) =>
       Effect.gen(function* () {
         const state = yield* listed(input);

@@ -1,6 +1,6 @@
 import { OrganizationId, OrganizationSlug } from "@executor-js/hosted-server/organization";
 import { UiFailed } from "apps/ui/contracts";
-import { Context, DateTime, Effect, Predicate, Schema } from "effect";
+import { Array, Context, DateTime, Effect, Predicate, Schema } from "effect";
 import { SqlClient, SqlError } from "effect/sql";
 
 export const AppDomainStatus = Schema.Literals(["pending", "ready", "failed"]);
@@ -38,16 +38,17 @@ export const readAppDomainRecord = (organization: typeof OrganizationId.Type) =>
     return rows[0];
   });
 
-export const writeAppDomainRecords = (
-  records: ReadonlyArray<{
-    readonly organization: typeof OrganizationId.Type;
-    readonly slug: typeof OrganizationSlug.Type;
-    readonly status: typeof AppDomainStatus.Type;
-  }>,
-  checkedAt: DateTime.Utc,
-) =>
+interface AppDomainObservation {
+  readonly organization: typeof OrganizationId.Type;
+  readonly slug: typeof OrganizationSlug.Type;
+  readonly status: typeof AppDomainStatus.Type;
+}
+
+// external: Postgres limits the size of a statement, so the number of organizations must not set it.
+const recordsPerStatement = 1_000;
+
+const saveGroup = (records: ReadonlyArray<AppDomainObservation>, checkedAt: DateTime.Utc) =>
   Effect.gen(function* () {
-    if (records.length === 0) return;
     const sql = yield* SqlClient.SqlClient;
     const observed = sql.csv(
       records.map((record) => sql`(${record.organization}, ${record.slug}, ${record.status})`),
@@ -60,6 +61,19 @@ export const writeAppDomainRecords = (
       for key share of organization
       on conflict (organization_id) do update set
         slug = excluded.slug, status = excluded.status, checked_at = excluded.checked_at`;
+  });
+
+export const writeAppDomainRecords = (
+  records: ReadonlyArray<AppDomainObservation>,
+  checkedAt: DateTime.Utc,
+) =>
+  Effect.gen(function* () {
+    const [, failures] = yield* Effect.partition(
+      Array.chunksOf(records, recordsPerStatement),
+      (group) => saveGroup(group, checkedAt),
+    );
+    const [failure] = failures;
+    if (failure !== undefined) return yield* failure;
   }).pipe(
     Effect.tapError((error) => Effect.annotateCurrentSpan(writeFailure(error.reason))),
     Effect.withSpan("app_domains.write", { attributes: { "app_domains.teams": records.length } }),

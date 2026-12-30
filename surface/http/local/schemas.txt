@@ -1189,6 +1189,16 @@ ToolKindMismatchEncoded.requested: "query" | "mutation"
 ToolKindMismatchEncoded.tool: string (minLength 1)
 ToolKindMismatchEncoded.version: string (pattern "^dpl_[\\s\\S]+$")
 ToolKindMismatchEncoded: closed object
+ToolListingBusyEncoded._tag: "ToolListingBusy"
+ToolListingBusyEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+ToolListingBusyEncoded.app: string (pattern "^app_[\\s\\S]+$")
+ToolListingBusyEncoded.message: string
+ToolListingBusyEncoded.recovery.action: string
+ToolListingBusyEncoded.recovery.instructions: string
+ToolListingBusyEncoded.recovery: closed object
+ToolListingBusyEncoded.version: string (pattern "^dpl_[\\s\\S]+$")
+ToolListingBusyEncoded.waitedMs: number | "Infinity" | "-Infinity" | "NaN"
+ToolListingBusyEncoded: closed object
 ToolListingTimedOutEncoded._tag: "ToolListingTimedOut"
 ToolListingTimedOutEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 ToolListingTimedOutEncoded.app: string (pattern "^app_[\\s\\S]+$")

@@ -13,7 +13,8 @@
         "PublicationIssueEncoded": "the existing publication readiness issue, now including the skill file, path or metadata budget to repair",
         "FullListingNameRequiredEncoded": "the 400 FullListingNameRequired is gone with wire revision 0: every supported client states full package names, so unpublish no longer refuses a short name",
         "BuildMemoryExceededEncoded": "its description says a build is retried with less memory and what to change; the answer's shape is the same",
-        "AppAccessDeniedEncoded": "the existing 403 AppAccessDenied answer, now including the reason that only owners and admins publish a package version"
+        "AppAccessDeniedEncoded": "the existing 403 AppAccessDenied answer, now including the reason that only owners and admins publish a package version",
+        "ToolListingBusyEncoded": "the 503 error of a read of a very large tool list whose turn did not come within the wait limit. Only a Cloud API server answers it. It is the same with new-format apps on or off, and a client that predates it treats it as any other 503"
       },
       "operations": [
         "delete /dashboard/api/apps/{app}/accounts/app/{requirement}/{account}",
@@ -64,7 +65,8 @@
         "patch /dashboard/api/apps/{app}/schedules/{name}",
         "post /dashboard/api/apps/{app}/schedules/{name}/run",
         "get /dashboard/api/scheduled-runs",
-        "get /v1/apps/{app}/webhook-sources"
+        "get /v1/apps/{app}/webhook-sources",
+        "get /v1/tools"
       ],
       "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base Schedule names, copy IDs and run IDs now exclude NUL. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so.",
       "fields": [
@@ -95,6 +97,11 @@
           "name": "providerName on WebhookSourceSummary",
           "in": ["get /v1/apps/{app}/webhook-sources"],
           "why": "Each webhook configuration shows the provider alongside the account label so people can distinguish accounts. The same provider name is available with new-format apps enabled or disabled."
+        },
+        {
+          "name": "ToolListingBusy among the errors",
+          "in": ["get /v1/tools"],
+          "why": "the 503 error of a read of a very large tool list whose turn did not come within the wait limit. Only a Cloud API server answers it. It is the same with new-format apps on or off, and a client that predates it treats it as any other 503"
         }
       ],
       "deleteWhileOff": "the 409 NewFormatAppsOff answer to deleting an app deployed while new-format apps were on: only an installation that had the setting on can reach it, so today's product never sees it; with them off, local and self-host keep such an app (refusingNewFormat's held check, packages/sdk/src/contracts/apps-platform.ts) and refuse its removal until they are on again. Cloud's off executor has no such check, so its document lists no such answer",
@@ -117,7 +124,9 @@
         "FullListingNameRequiredEncoded": "the 400 FullListingNameRequired is gone with wire revision 0: every supported client states full package names, so unpublish no longer refuses a short name",
         "AppSignInRefusedEncoded": "the 403 AppSignInRefused a native client's app sign-in answers when its request has ended, its token cannot sign in to the app page, or the sign-in cannot finish",
         "BuildMemoryExceededEncoded": "its description says a build is retried with less memory and what to change; the answer's shape is the same",
-        "AppAccessDeniedEncoded": "the existing 403 AppAccessDenied answer, now including the reason that only owners and admins publish a package version"
+        "AppAccessDeniedEncoded": "the existing 403 AppAccessDenied answer, now including the reason that only owners and admins publish a package version",
+        "ToolListingBusyEncoded": "the 503 error of a read of a very large tool list whose turn did not come within the wait limit. Only a Cloud API server answers it. It is the same with new-format apps on or off, and a client that predates it treats it as any other 503",
+        "ToolListingBusyWithReference": "ToolListingBusy with the call's reference in the tool call log, as the other call errors have"
       },
       "operations": [
         "get /api/context/identity",
@@ -191,7 +200,14 @@
         "post /api/organizations/{organization}/apps/{app}/data/query",
         "post /api/organizations/{organization}/apps/{app}/data/mutate",
         "post /api/organizations/{organization}/apps/{app}/data/subscribe",
-        "get /api/organizations/{organization}/apps/{app}/webhook-sources"
+        "get /api/organizations/{organization}/apps/{app}/webhook-sources",
+        "get /api/organizations/{organization}/apps/{app}/tools",
+        "get /api/organizations/{organization}/apps/{app}/tools/index",
+        "get /api/organizations/{organization}/apps/{app}/tools/{tool}",
+        "post /api/organizations/{organization}/apps/{app}/tools/call",
+        "post /api/organizations/{organization}/apps/{app}/tools/run",
+        "get /api/organizations/{organization}/apps/{app}/tools/approvals/{requestId}",
+        "post /api/organizations/{organization}/apps/{app}/tools/approvals/{requestId}"
       ],
       "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so.",
       "fields": [
@@ -236,6 +252,19 @@
           "name": "kind on ToolCallQuery",
           "in": ["get /api/organizations/{organization}/tool-calls"],
           "why": "an optional filter that lists only the tool calls that read, only those that can make changes, or only those logged without a kind. It is present whether the new format is on or off, and a client that predates it leaves it out and sees every call as before"
+        },
+        {
+          "name": "ToolListingBusy among the errors",
+          "in": [
+            "get /api/organizations/{organization}/apps/{app}/tools",
+            "get /api/organizations/{organization}/apps/{app}/tools/index",
+            "get /api/organizations/{organization}/apps/{app}/tools/{tool}",
+            "post /api/organizations/{organization}/apps/{app}/tools/call",
+            "post /api/organizations/{organization}/apps/{app}/tools/run",
+            "get /api/organizations/{organization}/apps/{app}/tools/approvals/{requestId}",
+            "post /api/organizations/{organization}/apps/{app}/tools/approvals/{requestId}"
+          ],
+          "why": "the 503 error of a read of a very large tool list whose turn did not come within the wait limit. Only a Cloud API server answers it. It is the same with new-format apps on or off, and a client that predates it treats it as any other 503"
         }
       ],
       "deleteWhileOff": "the 409 NewFormatAppsOff answer to deleting an app deployed while new-format apps were on: only an installation that had the setting on can reach it, so today's product never sees it; with them off, local and self-host keep such an app (refusingNewFormat's held check, packages/sdk/src/contracts/apps-platform.ts) and refuse its removal until they are on again. Cloud's off executor has no such check, so its document lists no such answer",
@@ -258,7 +287,9 @@
         "FullListingNameRequiredEncoded": "the 400 FullListingNameRequired is gone with wire revision 0: every supported client states full package names, so unpublish no longer refuses a short name",
         "AppSignInRefusedEncoded": "the 403 AppSignInRefused a native client's app sign-in answers when its request has ended, its token cannot sign in to the app page, or the sign-in cannot finish",
         "BuildMemoryExceededEncoded": "its description says a build is retried with less memory and what to change; the answer's shape is the same",
-        "AppAccessDeniedEncoded": "the existing 403 AppAccessDenied answer, now including the reason that only owners and admins publish a package version"
+        "AppAccessDeniedEncoded": "the existing 403 AppAccessDenied answer, now including the reason that only owners and admins publish a package version",
+        "ToolListingBusyEncoded": "the 503 error of a read of a very large tool list whose turn did not come within the wait limit. Only a Cloud API server answers it. It is the same with new-format apps on or off, and a client that predates it treats it as any other 503",
+        "ToolListingBusyWithReference": "ToolListingBusy with the call's reference in the tool call log, as the other call errors have"
       },
       "operations": [
         "get /api/context/identity",
@@ -335,7 +366,16 @@
         "post /api/organizations/{organization}/apps/{app}/data/query",
         "post /api/organizations/{organization}/apps/{app}/data/mutate",
         "post /api/organizations/{organization}/apps/{app}/data/subscribe",
-        "get /api/organizations/{organization}/apps/{app}/webhook-sources"
+        "get /api/organizations/{organization}/apps/{app}/webhook-sources",
+        "get /api/organizations/{organization}/removal",
+        "delete /api/organizations/{organization}",
+        "get /api/organizations/{organization}/apps/{app}/tools",
+        "get /api/organizations/{organization}/apps/{app}/tools/index",
+        "get /api/organizations/{organization}/apps/{app}/tools/{tool}",
+        "post /api/organizations/{organization}/apps/{app}/tools/call",
+        "post /api/organizations/{organization}/apps/{app}/tools/run",
+        "get /api/organizations/{organization}/apps/{app}/tools/approvals/{requestId}",
+        "post /api/organizations/{organization}/apps/{app}/tools/approvals/{requestId}"
       ],
       "operationsWhy": "Each operation names one of the schemas above in its responses or the optional hostDeployment field (part 1). Descriptions are unchanged. Deleting a missing or removed app now declares 404 AppNotFound, as reading that app already does. Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so.",
       "fields": [
@@ -380,6 +420,27 @@
           "name": "kind on ToolCallQuery",
           "in": ["get /api/organizations/{organization}/tool-calls"],
           "why": "an optional filter that lists only the tool calls that read, only those that can make changes, or only those logged without a kind. It is present whether the new format is on or off, and a client that predates it leaves it out and sees every call as before"
+        },
+        {
+          "name": "webhooks on OrganizationRemoved",
+          "in": [
+            "get /api/organizations/{organization}/removal",
+            "delete /api/organizations/{organization}"
+          ],
+          "why": "an optional count of the webhook subscriptions an organization still has when it is deleted, and the sentence that says one removed by hand may still exist at the outside service. It is present whether the new format is on or off, and a client that predates it ignores it"
+        },
+        {
+          "name": "ToolListingBusy among the errors",
+          "in": [
+            "get /api/organizations/{organization}/apps/{app}/tools",
+            "get /api/organizations/{organization}/apps/{app}/tools/index",
+            "get /api/organizations/{organization}/apps/{app}/tools/{tool}",
+            "post /api/organizations/{organization}/apps/{app}/tools/call",
+            "post /api/organizations/{organization}/apps/{app}/tools/run",
+            "get /api/organizations/{organization}/apps/{app}/tools/approvals/{requestId}",
+            "post /api/organizations/{organization}/apps/{app}/tools/approvals/{requestId}"
+          ],
+          "why": "the 503 error of a read of a very large tool list whose turn did not come within the wait limit. Only a Cloud API server answers it. It is the same with new-format apps on or off, and a client that predates it treats it as any other 503"
         }
       ],
       "accountRoutes": "the account routes listed above no longer name NewFormatAppAccounts among their errors: a new-format app is served through the app host instead of refused, which narrows these operations toward the base; the schema stays for the MCP connection refusal",
@@ -1137,7 +1198,7 @@
         "patch /dashboard/api/apps/{app}/schedules/{name}": "db61dbe6d8de1115a4170e033a86d00c914b24568f35dbdcc61584b458555d1c",
         "post /dashboard/api/apps/{app}/schedules/{name}/run": "0adffd70ff50f0e64880eea9b3300bd3e2610a4dd4691fb61b183b3bc9038730",
         "get /dashboard/api/scheduled-runs": "b25321bf1d9f74c7945499c52d0fc624e571567cd43945a5938f12a5d0267c50",
-        "get /v1/tools": "109269acf2045bc7709ff864ef685fab843b88341f2866abf4004249f7db1fcc",
+        "get /v1/tools": "b56e249edde79b113ad9bf44bb603a4f34c68f4e4485f9b59667b828c13b32f5",
         "get /v1/account-connections/{connection}": "b95a234bd6a13872d063f10032e4d87f86e95798b8a151770accfe09a0ad9b50",
         "post /v1/account-connections/{connection}/cancel": "8bf0916f0660889a1bbeb1a9dbc983967ad64de7c017ac658c9d94e37730c308",
         "get /dashboard/api/apps/{app}/accounts/app": "42df78b964528206fd34c4388e6df53564c4fd5b63000ab4e80395a27177a11a",
@@ -1236,6 +1297,7 @@
         "AccountConnectionRefusedEncoded": "9fbe3fbcef917c91f3a93c96fe4aaa9581686542c1138b8c6237f6543d15c177",
         "OAuthCompletionFailedEncoded": "dc94194b3f159358d2b408c1c871b6b8ecf20bb148d4a74c27219f762ed58c31",
         "OAuthSetupFailedEncoded": "2200646f940603b4b924f2575c5233c9c4a7f8806e2051a6eab5efb4067fd7d4",
+        "ToolListingBusyEncoded": "61d1283458ff5669003736b01056ea0e184f651ae35d2461e6deb5bf05f3e50a",
         "ToolListingTimedOutEncoded": "3748fdda865f514a4eef764c864d06e9b0492f088f68fefac0f37d070801b2c3",
         "AppEvaluationFailedEncoded": "9a1009578a44a6889f31dcd2e4c6bc753ef991e4cfa76768d2c3fa8186f9ebfe",
         "ScheduleConflictEncoded": "2e42a142cdbfc9b8807900a8a7252c620991280426bf57418837a43c0df94045",
@@ -1323,13 +1385,13 @@
         "post /api/organizations/{organization}/connections/{connection}/oauth/start": "599a732f8cc2bf121ab2dbd6a9817767a5b54b9f132a59a9ac49cf54b81e15c7",
         "post /api/organizations/{organization}/connections/{connection}/oauth/complete": "8f81183702669930daad7d9f0225f5a6913fb67813896340e109b31b9bd2c2f2",
         "post /api/oauth/callback/resolve": "265889db2f5516687af4cd94e7f0e078dc7b11d5e540583580a87d3cb907c233",
-        "get /api/organizations/{organization}/apps/{app}/tools": "e01ce5e851e7175a074cf1bd012b5f00396c7a4f77cdcc7bfea145968e0360db",
-        "get /api/organizations/{organization}/apps/{app}/tools/index": "38572708c45b6ea2c49a0437c177bd7cb29c23da16fddf17afb4e3bafdca5e18",
-        "get /api/organizations/{organization}/apps/{app}/tools/{tool}": "b42f8dc7b382554f90168e3efe2e6ef3925f74a77b5363a4083a618d04e649ea",
-        "post /api/organizations/{organization}/apps/{app}/tools/call": "8b3b0910ecd958603815edfabb9ea1c8647ffa91cfa44280b0fb3df10650270b",
-        "post /api/organizations/{organization}/apps/{app}/tools/run": "5e1df636da8821ed667def3232adc5fda5f849357cdd0777743fbe0b1359bc28",
-        "get /api/organizations/{organization}/apps/{app}/tools/approvals/{requestId}": "d848150e3821954eacb4170cde72307e8c84befe3d8dd1fdc5a23d1f6da001c6",
-        "post /api/organizations/{organization}/apps/{app}/tools/approvals/{requestId}": "badda244db2a6ff076284357915d0f9ca784674090eb3f41c02761df2977cd21",
+        "get /api/organizations/{organization}/apps/{app}/tools": "38a13cf6f358b90cc02f7119c69715208b487bb6aa6c849aa4002764e96560ec",
+        "get /api/organizations/{organization}/apps/{app}/tools/index": "5225b000f7b463a5821fa1170ba5fefa990c8189caabd6c70e58d424036f247b",
+        "get /api/organizations/{organization}/apps/{app}/tools/{tool}": "7db188fffa9c0533cf1764d8039115c07c55f5081e649cad68d0967a49893ba5",
+        "post /api/organizations/{organization}/apps/{app}/tools/call": "ff1963af8f520df19921eeea9609ef0c1359851095e55c0d016baef78cd34231",
+        "post /api/organizations/{organization}/apps/{app}/tools/run": "c12cfc682dd2007f859e83e7485e39136ce53bbc0c8be1b089d0905f4e18f90d",
+        "get /api/organizations/{organization}/apps/{app}/tools/approvals/{requestId}": "322831206885b929908dfb7d3eef45160fac35525ef0eb6e3a2afd84ffee4f5e",
+        "post /api/organizations/{organization}/apps/{app}/tools/approvals/{requestId}": "88e0478027c8258d14203d13898d44be4a35f2787a9fae6a791361695949312e",
         "post /api/organizations/{organization}/icon": "575f4362bbdbc8682b574e180e0cb05617917611679b1054091d0c4882225e21",
         "get /api/organizations/{organization}/icons/{key}": "2ab92e1005543424ebc2b9615c3c1f876906dc008c256ddeb8eaad1ef2f8f705",
         "get /api/organizations/{organization}/catalog": "bf5da3760d0c108b07e5885daecdbd83f1b5d73a3a9570e07640968167dd2d8c",
@@ -1462,6 +1524,7 @@
         "OrganizationIconUnavailableEncoded": "423c9cf9426b250da7487066e764f0fd04caf493910e5029648c778063efbd0a",
         "OrganizationIconInvalidEncoded": "f8bee355b6a4362f61309bf1d06894fd303d2c526fe58a92c5896ba5a6dbd2ce",
         "ToolRunApprovalRefusedEncoded": "fdce36457ecbeb8d200a9079f319b514b5ae7837896044d4f6b8e886c53254c7",
+        "ToolListingBusyEncoded": "61d1283458ff5669003736b01056ea0e184f651ae35d2461e6deb5bf05f3e50a",
         "ToolListingTimedOutEncoded": "3748fdda865f514a4eef764c864d06e9b0492f088f68fefac0f37d070801b2c3",
         "AppProviderFailedEncoded": "cb2ab4cb85907ce0be72ae2e94bfb3db183e07702a9ace74e35894d38900c5e4",
         "AppEvaluationFailedEncoded": "9a1009578a44a6889f31dcd2e4c6bc753ef991e4cfa76768d2c3fa8186f9ebfe",
@@ -1478,6 +1541,7 @@
         "AccountSelectionInvalidWithReference": "6266229adfa260b37f23661ac719326f4c6ebb15e79e5ed0a9ec856289b21a3d",
         "RequestInvalidWithReference": "181925eb7f3cf53d6186390abb0fc02abd3026b33f2ad1eda62a09de389ea81f",
         "AccountChoiceUnsupportedWithReference": "34aeb566fc329ea34b3162c9361e7b79809c677d0edcea74bd99066b82c3cdbe",
+        "ToolListingBusyWithReference": "2ff061562a0da0d29b4ddd584d737c9dfa5457716e96b5dbb2c054c013ad9383",
         "ToolListingTimedOutWithReference": "179f94b27ce67f9f916bc487ed45cfe134386404394dc06e42c29e8f45bb2882",
         "ToolCallFailedWithReference": "9d729b7228a2f9b6b64e2976b266cac6cc642e37a56cbfb05149d44db2e9dc40",
         "OAuthRenewalFailedWithReference": "5c51f3181a57a53d0ca25e4412b24c4fd8ee2fda83078efb6eb1f3709ffbb12f",
@@ -1598,13 +1662,13 @@
         "post /api/organizations/{organization}/connections/{connection}/oauth/start": "599a732f8cc2bf121ab2dbd6a9817767a5b54b9f132a59a9ac49cf54b81e15c7",
         "post /api/organizations/{organization}/connections/{connection}/oauth/complete": "8f81183702669930daad7d9f0225f5a6913fb67813896340e109b31b9bd2c2f2",
         "post /api/oauth/callback/resolve": "265889db2f5516687af4cd94e7f0e078dc7b11d5e540583580a87d3cb907c233",
-        "get /api/organizations/{organization}/apps/{app}/tools": "e01ce5e851e7175a074cf1bd012b5f00396c7a4f77cdcc7bfea145968e0360db",
-        "get /api/organizations/{organization}/apps/{app}/tools/index": "38572708c45b6ea2c49a0437c177bd7cb29c23da16fddf17afb4e3bafdca5e18",
-        "get /api/organizations/{organization}/apps/{app}/tools/{tool}": "b42f8dc7b382554f90168e3efe2e6ef3925f74a77b5363a4083a618d04e649ea",
-        "post /api/organizations/{organization}/apps/{app}/tools/call": "8b3b0910ecd958603815edfabb9ea1c8647ffa91cfa44280b0fb3df10650270b",
-        "post /api/organizations/{organization}/apps/{app}/tools/run": "5e1df636da8821ed667def3232adc5fda5f849357cdd0777743fbe0b1359bc28",
-        "get /api/organizations/{organization}/apps/{app}/tools/approvals/{requestId}": "d848150e3821954eacb4170cde72307e8c84befe3d8dd1fdc5a23d1f6da001c6",
-        "post /api/organizations/{organization}/apps/{app}/tools/approvals/{requestId}": "badda244db2a6ff076284357915d0f9ca784674090eb3f41c02761df2977cd21",
+        "get /api/organizations/{organization}/apps/{app}/tools": "38a13cf6f358b90cc02f7119c69715208b487bb6aa6c849aa4002764e96560ec",
+        "get /api/organizations/{organization}/apps/{app}/tools/index": "5225b000f7b463a5821fa1170ba5fefa990c8189caabd6c70e58d424036f247b",
+        "get /api/organizations/{organization}/apps/{app}/tools/{tool}": "7db188fffa9c0533cf1764d8039115c07c55f5081e649cad68d0967a49893ba5",
+        "post /api/organizations/{organization}/apps/{app}/tools/call": "ff1963af8f520df19921eeea9609ef0c1359851095e55c0d016baef78cd34231",
+        "post /api/organizations/{organization}/apps/{app}/tools/run": "c12cfc682dd2007f859e83e7485e39136ce53bbc0c8be1b089d0905f4e18f90d",
+        "get /api/organizations/{organization}/apps/{app}/tools/approvals/{requestId}": "322831206885b929908dfb7d3eef45160fac35525ef0eb6e3a2afd84ffee4f5e",
+        "post /api/organizations/{organization}/apps/{app}/tools/approvals/{requestId}": "88e0478027c8258d14203d13898d44be4a35f2787a9fae6a791361695949312e",
         "post /api/organizations/{organization}/icon": "575f4362bbdbc8682b574e180e0cb05617917611679b1054091d0c4882225e21",
         "get /api/organizations/{organization}/icons/{key}": "2ab92e1005543424ebc2b9615c3c1f876906dc008c256ddeb8eaad1ef2f8f705",
         "get /api/organizations/{organization}/catalog": "bf5da3760d0c108b07e5885daecdbd83f1b5d73a3a9570e07640968167dd2d8c",
@@ -1676,8 +1740,8 @@
         "post /api/onboarding/prepare": "737d39dcb1a4952c208049680d640c8b946f800dfdc345a9f4468129bb886ae1",
         "post /api/onboarding/create": "9e0f08bd98a57c891ddf2950ed53986ea799cc278b18c864889d8db95f3c66cc",
         "get /api/onboarding/icons/{owner}/{key}": "fb2037f3baa9c68d4f79c746d4ca086e9ed4cbd3c1cbccb419056f9a4ea14789",
-        "get /api/organizations/{organization}/removal": "7f1eefa83152ae56640d3d4384bb7bbeb622aa477fa7681f96e7f31d254b569e",
-        "delete /api/organizations/{organization}": "0d64cc2919a9bd0d91e7d711d35eca265815369033340577ff4d50b662c39727",
+        "get /api/organizations/{organization}/removal": "b0f4276ea32ccc343f6328a334dd6f13c4a30ef33a16f17ce57fb7c8c66a6555",
+        "delete /api/organizations/{organization}": "d7c0e3a313d24928ac516e59b4b2d1fd8ea1824ad7c3ac4661a7fc7c75422181",
         "get /api/user/removal": "27c507a1a3baa6fe74f2f2f8897b086d7924e941d8d013b81ce4dd1f2b453322",
         "delete /api/user": "dbee2935b37cf8814960239fd310cd18b2a913122c40f43ef63761984dc2491c"
       },
@@ -1759,6 +1823,7 @@
         "OrganizationIconUnavailableEncoded": "423c9cf9426b250da7487066e764f0fd04caf493910e5029648c778063efbd0a",
         "OrganizationIconInvalidEncoded": "f8bee355b6a4362f61309bf1d06894fd303d2c526fe58a92c5896ba5a6dbd2ce",
         "ToolRunApprovalRefusedEncoded": "fdce36457ecbeb8d200a9079f319b514b5ae7837896044d4f6b8e886c53254c7",
+        "ToolListingBusyEncoded": "61d1283458ff5669003736b01056ea0e184f651ae35d2461e6deb5bf05f3e50a",
         "ToolListingTimedOutEncoded": "3748fdda865f514a4eef764c864d06e9b0492f088f68fefac0f37d070801b2c3",
         "AppProviderFailedEncoded": "cb2ab4cb85907ce0be72ae2e94bfb3db183e07702a9ace74e35894d38900c5e4",
         "AppEvaluationFailedEncoded": "9a1009578a44a6889f31dcd2e4c6bc753ef991e4cfa76768d2c3fa8186f9ebfe",
@@ -1775,6 +1840,7 @@
         "AccountSelectionInvalidWithReference": "6266229adfa260b37f23661ac719326f4c6ebb15e79e5ed0a9ec856289b21a3d",
         "RequestInvalidWithReference": "181925eb7f3cf53d6186390abb0fc02abd3026b33f2ad1eda62a09de389ea81f",
         "AccountChoiceUnsupportedWithReference": "34aeb566fc329ea34b3162c9361e7b79809c677d0edcea74bd99066b82c3cdbe",
+        "ToolListingBusyWithReference": "2ff061562a0da0d29b4ddd584d737c9dfa5457716e96b5dbb2c054c013ad9383",
         "ToolListingTimedOutWithReference": "179f94b27ce67f9f916bc487ed45cfe134386404394dc06e42c29e8f45bb2882",
         "ToolCallFailedWithReference": "9d729b7228a2f9b6b64e2976b266cac6cc642e37a56cbfb05149d44db2e9dc40",
         "OAuthRenewalFailedWithReference": "5c51f3181a57a53d0ca25e4412b24c4fd8ee2fda83078efb6eb1f3709ffbb12f",

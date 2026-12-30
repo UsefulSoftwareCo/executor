@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/tool-search.ts b/packages/sdk/src/implementation/tool-search.ts
+--- a/packages/sdk/src/implementation/tool-search.ts
++++ b/packages/sdk/src/implementation/tool-search.ts
+@@ -211,7 +211,7 @@ export const makeToolSearch = (options: {
+                 description: "",
+                 ...(readOnly ? { readOnly } : {}),
+                 inputSchema:
+-                  accountInput === null
++                  accountInput !== undefined
+                     ? outlinedInput(input)
+                     : {
+                         ...outlinedInput(input),

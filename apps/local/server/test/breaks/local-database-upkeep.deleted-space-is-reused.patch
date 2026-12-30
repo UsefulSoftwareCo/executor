@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/pglite-upkeep.ts b/packages/sdk/src/implementation/pglite-upkeep.ts
+--- a/packages/sdk/src/implementation/pglite-upkeep.ts
++++ b/packages/sdk/src/implementation/pglite-upkeep.ts
+@@ -90,7 +90,7 @@
+   Effect.gen(function* () {
+     const sql = yield* SqlClient.SqlClient;
+     if (table.backlog) yield* clearInSteps(table);
+-    yield* interruptible(table, sql`vacuum ${sql(table.name)}`);
++    yield* interruptible(table, sql`analyze ${sql(table.name)}`);
+     if (table.interruptions > 0) yield* noteInterruptions(table, 0);
+   }).pipe(
+     Effect.catch((error: SqlError.SqlError) =>

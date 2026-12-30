@@ -66,6 +66,14 @@ export const feature: Feature = {
       surfaces: ["mcp", "cli"],
     },
     {
+      id: "app-tool-inputs",
+      outcome: "works",
+      observed:
+        "When a connection gives each app its own tool, that tool names its operations' fields. For an app that takes an account on each call, it says where the account goes and lists the linked accounts.",
+      proof: "A call built only from the listed tool runs without a refused attempt first.",
+      surfaces: ["mcp"],
+    },
+    {
       id: "describe-unknown-path",
       outcome: "refuses",
       observed: "describe lists unknown paths as missing, with the closest paths.",
@@ -129,6 +137,14 @@ export const feature: Feature = {
         "search reports apps that cannot list tools right now, such as one whose account needs reconnecting.",
       proof:
         "The app's tools are absent, and a failed OpenAPI download identifies the source origin and HTTP status when available.",
+      surfaces: ["mcp"],
+    },
+    {
+      id: "request-too-large",
+      outcome: "refuses",
+      observed:
+        "A request larger than one MCP request may carry, such as a call with very large input, is refused with a message giving the limit, saying nothing was done and to send less in one call.",
+      proof: "The refusal comes before any tool runs, and a call within the limit still answers.",
       surfaces: ["mcp"],
     },
     {

@@ -91,6 +91,7 @@ import {
 import { callerAccounts, stillLinked } from "./app-accounts.ts";
 import { hasSwitchedAccounts } from "./device-account-cookie.ts";
 import type { appAddresses } from "./app-addresses.ts";
+import { exactCookie } from "./exact-cookie.ts";
 
 class CurrentAppUi extends Context.Service<
   CurrentAppUi,
@@ -106,7 +107,7 @@ const anonymousNonNavigation = (request: HttpServerRequest.HttpServerRequest, co
   (request.method === "GET" || request.method === "HEAD") &&
   request.headers["sec-fetch-mode"] !== "navigate" &&
   !request.headers.accept?.includes("text/html") &&
-  !Object.hasOwn(request.cookies, cookieName);
+  exactCookie(request.headers.cookie, cookieName) === undefined;
 const accountIds = (accounts: AppAccounts) => [
   ...new Set(invocationEntries(accounts).flatMap(([, ids]) => ids)),
 ];
@@ -237,7 +238,7 @@ export const hostedAppUi = <R = never>(
   const authorizeTarget = (resolved: Effect.Success<typeof target>) =>
     Effect.gen(function* () {
       const token = Schema.decodeUnknownOption(AppSignInCode)(
-        resolved.request.cookies[sessionCookie(resolved.target.origin)],
+        exactCookie(resolved.request.headers.cookie, sessionCookie(resolved.target.origin)),
       );
       if (Option.isNone(token))
         return yield* Effect.andThen(
@@ -782,7 +783,10 @@ export const hostedAppUi = <R = never>(
       code: url.searchParams.get("code"),
     }).pipe(Effect.mapError(() => new UiUnauthorized()));
     const proof = Schema.decodeUnknownOption(AppSignInCode)(
-      resolved.request.cookies[attemptCookie(resolved.target.origin, query.request)],
+      exactCookie(
+        resolved.request.headers.cookie,
+        attemptCookie(resolved.target.origin, query.request),
+      ),
     );
     if (Option.isNone(proof)) return yield* new UiUnauthorized();
     const sessions = yield* HostedAppSessions;

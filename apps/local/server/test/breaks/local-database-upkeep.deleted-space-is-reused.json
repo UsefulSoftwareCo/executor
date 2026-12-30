@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the tables are only analyzed, PostgreSQL never learns which space the deleted rows left, and the table grows by its whole size every day."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Trimming every kind of white space makes a cookie with a different name count as the dashboard's own."
+}

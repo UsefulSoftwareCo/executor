@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 75
-- behaviors: 428
+- behaviors: 430
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 51
@@ -2865,6 +2865,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `describe` works: describe returns the whole description and TypeScript signature of tools at exact paths. It shows the type encoded by JSON string inputs and the same router summaries as search.
 - behavior `describe` proof: The signature matches the Tools tab and preserves nested choices. Optional and defaulted strings can be omitted and accept a string when supplied.
 - behavior `describe` only on: `mcp`, `cli`
+- behavior `app-tool-inputs` works: When a connection gives each app its own tool, that tool names its operations' fields. For an app that takes an account on each call, it says where the account goes and lists the linked accounts.
+- behavior `app-tool-inputs` proof: A call built only from the listed tool runs without a refused attempt first.
+- behavior `app-tool-inputs` only on: `mcp`
 - behavior `describe-unknown-path` refuses: describe lists unknown paths as missing, with the closest paths.
 - behavior `describe-unknown-path` proof: No signature is returned for a missing path.
 - behavior `describe-unknown-path` only on: `mcp`, `cli`
@@ -2889,6 +2892,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `unavailable-app` fails: search reports apps that cannot list tools right now, such as one whose account needs reconnecting.
 - behavior `unavailable-app` proof: The app's tools are absent, and a failed OpenAPI download identifies the source origin and HTTP status when available.
 - behavior `unavailable-app` only on: `mcp`
+- behavior `request-too-large` refuses: A request larger than one MCP request may carry, such as a call with very large input, is refused with a message giving the limit, saying nothing was done and to send less in one call.
+- behavior `request-too-large` proof: The refusal comes before any tool runs, and a call within the limit still answers.
+- behavior `request-too-large` only on: `mcp`
 - behavior `outbound-websocket` works: A tool running on Cloud can exchange WebSocket messages with an upstream service.
 - behavior `outbound-websocket` proof: The tool returns the service’s replies through a WebSocket constructor, a fetch upgrade, and an upgrade authenticated with a linked account.
 - behavior `outbound-websocket` only on: `cloud-api`

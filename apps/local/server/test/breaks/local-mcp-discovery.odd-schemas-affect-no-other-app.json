@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a schema keyword set to null stops one tool from being shown, a search that finds it fails whole, so an agent also loses the tools of every other app it matched."
+}

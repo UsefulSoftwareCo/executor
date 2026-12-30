@@ -6,7 +6,7 @@ import {
 } from "@executor-js/hosted-server";
 import { Effect } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
-import type { McpRequestBody } from "./mcp-forward.ts";
+import type { McpRequestBody, McpRequestTooLarge } from "./mcp-forward.ts";
 import { rootsRefusal } from "./mcp-roots-changed.ts";
 
 const mediaTypes = (header: string | undefined) =>
@@ -34,7 +34,7 @@ export const missingRootsSession = (
   body.rootsNotice !== undefined;
 
 export const authenticatedSessionlessMcp = <E, R>(
-  readBody: Effect.Effect<McpRequestBody, never, HttpServerRequest.HttpServerRequest>,
+  readBody: Effect.Effect<McpRequestBody, McpRequestTooLarge, HttpServerRequest.HttpServerRequest>,
   forward: (access: McpAccess) => Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
 ) =>
   authenticatedMcp((access, address) =>

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If self-host opens its database without the upkeep, nothing vacuums it and every new row takes new space."
+}

@@ -49,6 +49,10 @@ export interface NamedOnly {
   readonly namedOnly?: true | undefined;
 }
 
+export interface ToolsWithheld {
+  readonly withheld?: true | undefined;
+}
+
 export interface SkillsUnavailable {
   readonly unavailable?: { readonly reason: string } | undefined;
 }
@@ -174,7 +178,7 @@ export interface McpBackend<E extends Error> {
   readonly listTools: (
     input: Parameters<Executor["tools"]["list"]>[0],
     options?: ToolListOptions & NamedToolsOptions,
-  ) => Effect.Effect<ToolPage & NamedOnly, E>;
+  ) => Effect.Effect<ToolPage & NamedOnly & ToolsWithheld, E>;
   readonly searchableTools: (
     input: Parameters<Executor["tools"]["searchable"]>[0],
     options?: ToolListOptions,

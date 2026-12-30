@@ -21,7 +21,7 @@ export default {
     },
     "list-bundle-and-read-agree": {
       title:
-        "listing, bundling and reading serve every packaged and catalog skill with the revision an unchanged version already had",
+        "listing, bundling and reading serve every packaged and catalog skill with one revision, which packaged skills alone had before",
       invariant: "apps-host-skills-content-and-revision",
     },
     "a-removed-app-fails": {

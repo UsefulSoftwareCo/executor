@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the vacuum is a full one, PostgreSQL writes every table and index into a new file, which locks the table and needs its size again on disk."
+}

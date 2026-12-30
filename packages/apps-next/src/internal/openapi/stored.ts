@@ -25,7 +25,12 @@ import * as CatalogStore from "../catalog-store.ts";
 import { applyPatches, type Patch } from "./patches.ts";
 import * as Provided from "./provided.ts";
 import { compileOpenApiDocument } from "./copied/implementation/openapi-compile.ts";
-import { bundler, parameterDefaultsInput, references } from "./copied/implementation/openapi.ts";
+import {
+  bundler,
+  parameterDefaultsInput,
+  references,
+  requestReading,
+} from "./copied/implementation/openapi.ts";
 import type { OpenapiOperation } from "./copied/contracts/openapi.ts";
 import { JsonObject, type JsonValue } from "./copied/contracts/schema.ts";
 import { parseUrl } from "../url.ts";
@@ -144,6 +149,8 @@ const tooLargeNote = `Its schema is larger than ${maxListedSchemaBytes / 1024} K
  */
 const schemasOf = (definitions: Readonly<Record<string, JsonObject>>) => {
   const bundle = bundler(definitions);
+  const request = requestReading(definitions);
+  const bundleInput = bundler(definitions, request.definition);
   const sizes = new Map<string, number>();
   const direct = new Map<string, ReadonlySet<string>>();
   const sizeOf = (name: string, definition: JsonObject) => {
@@ -187,8 +194,9 @@ const schemasOf = (definitions: Readonly<Record<string, JsonObject>>) => {
   };
   return {
     /** The input schema, bundled within the cap, or with its definitions named, or an object. */
-    input: (schema: JsonObject): JsonObject => {
-      if (bundledBytes(schema) <= maxListedSchemaBytes) return bundle(schema);
+    input: (declared: JsonObject): JsonObject => {
+      const schema = request.input(declared);
+      if (bundledBytes(schema) <= maxListedSchemaBytes) return bundleInput(schema);
       const shallow = named(schema) as JsonObject;
       return JSON.stringify(shallow).length <= maxListedSchemaBytes
         ? shallow

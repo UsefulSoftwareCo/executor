@@ -1,11 +1,12 @@
 import { PGlite } from "@electric-sql/pglite";
+import { amcheck } from "@electric-sql/pglite/contrib/amcheck";
 import type { DurableObjectStorage } from "@cloudflare/workers-types";
 import { NodeServices } from "@effect/platform-node";
 import { Effect, FileSystem, Path } from "effect";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { PgliteFilesystem } from "../src/implementation/workerd/pglite-filesystem.ts";
 
-const storageOver = (db: DatabaseSync) => {
+const storageOver = (db: DatabaseSync, stored: () => void = () => {}) => {
   const exec = (statement: string, ...values: ReadonlyArray<SQLInputValue>) => {
     if (values.length === 0 && !/^\s*select/i.test(statement)) {
       db.exec(statement);
@@ -31,6 +32,7 @@ const storageOver = (db: DatabaseSync) => {
       try {
         const result = run();
         db.exec("RELEASE held");
+        stored();
         return result;
       } catch (error) {
         db.exec("ROLLBACK TO held; RELEASE held");
@@ -43,9 +45,15 @@ const storageOver = (db: DatabaseSync) => {
   return storage as unknown as DurableObjectStorage;
 };
 
-const open = (db: DatabaseSync) =>
+const open = (db: DatabaseSync, stored?: () => void) =>
   Effect.acquireRelease(
-    Effect.promise(() => PGlite.create({ fs: new PgliteFilesystem(storageOver(db)) })),
+    Effect.promise(() =>
+      PGlite.create({
+        fs: new PgliteFilesystem(storageOver(db, stored)),
+        extensions: { amcheck },
+        startParams: [...PGlite.defaultStartParams, "-c", "shared_buffers=4MB"],
+      }),
+    ),
     (pg) => Effect.promise(() => pg.close()),
   );
 
@@ -59,17 +67,38 @@ export const productStorage = Effect.gen(function* () {
       (db) => Effect.sync(() => db.close()),
     );
   const db = yield* database("live.sqlite");
-  const pg = yield* open(db);
+  let onStored: (() => void) | undefined;
+  const pg = yield* open(db, () => onStored?.());
   let crashes = 0;
+  const changes = () => Number(db.prepare("select total_changes() as n").get()?.["n"]);
+  const copy = () => {
+    const file = `crash-${++crashes}.sqlite`;
+    db.prepare("VACUUM INTO ?").run(path.join(directory, file));
+    return file;
+  };
+  const recovered = (file: string) => Effect.flatMap(database(file), (stored) => open(stored));
   return {
+    live: pg,
+    copy,
+    recovered,
+    copiesAfterWritesOf: <A, E, R>(blocks: number, work: Effect.Effect<A, E, R>) =>
+      Effect.gen(function* () {
+        const copies: Array<string> = [];
+        let before = changes();
+        onStored = () => {
+          if (changes() - before >= blocks) copies.push(copy());
+          before = changes();
+        };
+        yield* work;
+        onStored = undefined;
+        return copies;
+      }),
     run: (statement: string) => Effect.promise(() => pg.exec(statement)),
-    written: Effect.sync(() => Number(db.prepare("select total_changes() as n").get()?.["n"])),
+    written: Effect.sync(changes),
     afterCrash: (query: string) =>
       Effect.gen(function* () {
-        const file = `crash-${++crashes}.sqlite`;
-        db.prepare("VACUUM INTO ?").run(path.join(directory, file));
-        const recovered = yield* Effect.flatMap(database(file), open);
-        return (yield* Effect.promise(() => recovered.query<Record<string, unknown>>(query))).rows;
+        const after = yield* recovered(copy());
+        return (yield* Effect.promise(() => after.query<Record<string, unknown>>(query))).rows;
       }).pipe(Effect.scoped),
   };
 }).pipe(Effect.provide(NodeServices.layer));

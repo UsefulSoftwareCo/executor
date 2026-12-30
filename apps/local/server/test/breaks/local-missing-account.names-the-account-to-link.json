@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an app that accepts several accounts is not counted as needing one, every catalog app without an account looks as if its tools do not exist, and nothing says to link one."
+}

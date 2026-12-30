@@ -325,6 +325,12 @@ tool describe  output.namespaces[].description?: string  [not model at 2025-03-2
 tool describe  output.namespaces[].path: string  [not model at 2025-03-26; browser at 2025-03-26; automatic at 2025-03-26]
 tool describe  output.namespaces[].router?: string  [not model at 2025-03-26; browser at 2025-03-26; automatic at 2025-03-26]
 tool describe  output.namespaces[]: object  [not model at 2025-03-26; browser at 2025-03-26; automatic at 2025-03-26]
+tool describe  output.unavailableApps?: Array<object>  [not model at 2025-03-26; browser at 2025-03-26; automatic at 2025-03-26]
+tool describe  output.unavailableApps?[].app: string  [not model at 2025-03-26; browser at 2025-03-26; automatic at 2025-03-26]
+tool describe  output.unavailableApps?[].name: string  [not model at 2025-03-26; browser at 2025-03-26; automatic at 2025-03-26]
+tool describe  output.unavailableApps?[].reason: string  [not model at 2025-03-26; browser at 2025-03-26; automatic at 2025-03-26]
+tool describe  output.unavailableApps?[].router?: string  [not model at 2025-03-26; browser at 2025-03-26; automatic at 2025-03-26]
+tool describe  output.unavailableApps?[]: object  [not model at 2025-03-26; browser at 2025-03-26; automatic at 2025-03-26]
 tool describe  output: object  [not model at 2025-03-26; browser at 2025-03-26; automatic at 2025-03-26]
 tool execute
 tool execute  annotation destructiveHint: true
