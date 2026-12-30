@@ -22,8 +22,7 @@ function AppPage() {
         appId={appId}
         view={view}
         tool={tool}
-        openApp={(app) => <OpenAppAction app={app} />}
-        appsHost
+        openApp={(app, likely) => <OpenAppAction app={app} likely={likely} />}
       />
       <AccountConnectionDialog
         connectionId={connection}

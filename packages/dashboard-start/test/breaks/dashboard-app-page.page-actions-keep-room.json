@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Showing nothing while the app's page address is looked up lets Open app push the content down when it arrives."
+}

@@ -82,6 +82,20 @@ export const invariants = {
       "Web journeys check the settled Apps page. They cannot hold the catalog response across the initial render or observe a skeleton that vanishes before the checkpoint.",
     imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
   },
+  "app-page-tabs-follow-the-app-record": {
+    file: "packages/dashboard-start/test/app-page-ui.test.ts",
+    rule: "An app's page takes the app's format from its record, or from a tab only one format has. Until either says, it shows today's tabs, complete and without placeholders.",
+    whyNoSurface:
+      "Web journeys check a settled page. They cannot hold one read back or see what the page showed before it answered.",
+    imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
+  },
+  "app-page-actions-keep-room": {
+    file: "packages/dashboard-start/test/app-page-ui.test.ts",
+    rule: "While the address of an app's page is looked up, the header keeps the room Open app and Install as app take, if the app probably has a page. Other apps get no such room.",
+    whyNoSurface:
+      "Web journeys check a settled page. They cannot hold one read back or see what the page showed before it answered.",
+    imports: ["./apps-dom.ts", "@executor-js/sdk", "react", "react-dom/client"],
+  },
   "apps-filtered-empty-keeps-controls": {
     file: "packages/dashboard-start/test/apps-ui.test.ts",
     rule: "When a hosted filter narrows a populated list to zero apps, the search field and Add app stay mounted in the Apps header and toolbar. The unfiltered empty state still supplies its own action.",
