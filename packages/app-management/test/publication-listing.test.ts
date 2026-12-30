@@ -128,6 +128,10 @@ tests(declarations, {
                 content: "# Checklist\n",
               },
               {
+                path: "skills/release/SKILL.md",
+                content: `---\n"name" : release # the folder\nlicense: ${"Apache 2.0 or later. ".repeat(200)}\n'description':\tWrite release notes. # short\n---\n`,
+              },
+              {
                 path: "skills/mismatch/SKILL.md",
                 content: "---\nname: other\ndescription: Ignored.\n---\n",
               },
@@ -137,7 +141,7 @@ tests(declarations, {
             format: "v2",
             page: false,
             preview: false,
-            skills: ["triage"],
+            skills: ["release", "triage"],
           });
           expect(host.builds.count).toBe(0);
         }),
