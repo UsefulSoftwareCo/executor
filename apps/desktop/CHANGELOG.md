@@ -1,5 +1,13 @@
 # @executor-js/desktop
 
+## 1.6.13
+
+### Patch Changes
+
+- Security fixes. Please update.
+
+- Credentials stay with the origin they were configured for when a service redirects. Redirects within an origin and signed downloads work as before.
+
 ## 1.6.11
 
 ## 1.6.10

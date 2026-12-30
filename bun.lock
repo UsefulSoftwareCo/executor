@@ -31,7 +31,7 @@
     },
     "apps/cli": {
       "name": "executor",
-      "version": "1.6.12",
+      "version": "1.6.13",
       "bin": {
         "executor": "./bin/executor.ts",
       },
@@ -133,7 +133,7 @@
     },
     "apps/desktop": {
       "name": "@executor-js/desktop",
-      "version": "1.6.11",
+      "version": "1.6.13",
       "dependencies": {
         "@sentry/bun": "^10.57.0",
         "@sentry/electron": "7.19.0",
@@ -220,7 +220,7 @@
     },
     "apps/host-selfhost": {
       "name": "@executor-js/host-selfhost",
-      "version": "0.0.54",
+      "version": "0.0.55",
       "dependencies": {
         "@better-auth/api-key": "^1.6.11",
         "@cloudflare/worker-bundler": "0.2.1",

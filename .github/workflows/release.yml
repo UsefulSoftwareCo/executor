@@ -149,5 +149,4 @@ jobs:
 
       # Desktop compiles its own sidecar from the tag's source; it needs only
       # the tag and the staged draft release, so publish-executor-package.yml
-      # triggers it as soon as those exist. Manual repair:
-      # gh workflow run publish-desktop.yml -f tag=vX.Y.Z
+      # triggers it as soon as those exist.

@@ -109,6 +109,9 @@ scenario(
       const oauth = yield* serveOAuthTestServer({
         scopes: ["channels:history", "users:read"],
         clients: { [STATIC_CLIENT_ID]: STATIC_CLIENT_SECRET },
+        // The final health checks need a server whose tools can be listed:
+        // otherwise they pass only until the first listing times out.
+        serveMcp: true,
       });
 
       const slug = IntegrationSlug.make(`mcp-origin-drift-${randomBytes(4).toString("hex")}`);

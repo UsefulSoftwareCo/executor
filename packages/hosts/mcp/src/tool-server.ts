@@ -898,6 +898,9 @@ const resumeUnavailableResult = (input: {
   };
 };
 
+/** How many UI action pauses one session remembers. */
+const APP_PAUSE_ID_LIMIT = 1024;
+
 const missingExecutionResult = (executionId: string): McpToolResult =>
   resumeUnavailableResult({ status: "execution_not_found", executionId });
 
@@ -1778,6 +1781,20 @@ export const createExecutorMcpServer = <E extends Cause.YieldableError>(
     // iframe verbatim. That is what makes the short form safe: an iframe that
     // invented a five-segment address would only be naming a role the artifact
     // has no binding for, and would be refused.
+    //
+    // The pauses of this session's UI actions. Answered ids stay, so the retry
+    // of a lost response still reaches the engine, which replays the outcome or
+    // says it settled. The oldest go first once the limit is reached.
+    const appPausedExecutionIds = new Set<string>();
+    const rememberAppPause = (executionId: string): void => {
+      appPausedExecutionIds.add(executionId);
+      if (appPausedExecutionIds.size <= APP_PAUSE_ID_LIMIT) return;
+      for (const oldest of appPausedExecutionIds) {
+        appPausedExecutionIds.delete(oldest);
+        break;
+      }
+    };
+
     const executeCodeFromApp = (
       code: string,
       artifactId: string | undefined,
@@ -1826,6 +1843,7 @@ export const createExecutorMcpServer = <E extends Cause.YieldableError>(
               : undefined,
         });
         if (outcome.status === "paused") {
+          rememberAppPause(outcome.execution.id);
           return yield* formatPausedModelResult(outcome.execution, "execute_action");
         }
         return toMcpResult(outcome.result);
@@ -1878,6 +1896,10 @@ export const createExecutorMcpServer = <E extends Cause.YieldableError>(
               : undefined,
         });
         if (outcome.status === "paused") {
+          // One UI action can pause more than once.
+          if (appPausedExecutionIds.has(executionId)) {
+            rememberAppPause(outcome.execution.id);
+          }
           return yield* formatPausedModelResult(outcome.execution, "resume");
         }
         return toMcpResult(outcome.result);
@@ -1912,6 +1934,18 @@ export const createExecutorMcpServer = <E extends Cause.YieldableError>(
           },
         }),
       );
+
+    /** The answer for a pause that isn't one of this session's UI actions: the
+     *  approval page while it is live, an error once it is gone. */
+    const refuseAppResume = (executionId: string): Effect.Effect<McpToolResult, E> =>
+      Effect.gen(function* () {
+        if (yield* engine.getPausedExecution(executionId)) {
+          return yield* requireUserResumeApproval(executionId);
+        }
+        return (yield* localExecutionAlreadySettled(executionId))
+          ? alreadySettledResult(executionId)
+          : missingExecutionResult(executionId);
+      });
 
     const takeBrowserApprovalResponse = (
       executionId: string,
@@ -2835,11 +2869,13 @@ export const createExecutorMcpServer = <E extends Cause.YieldableError>(
           },
           ({ executionId, action, content: rawContent }, extra) =>
             runToolEffect(
-              resumeExecution(
-                executionId,
-                { action, content: parseJsonContent(rawContent) },
-                extra,
-              ),
+              elicitationMode.mode === "browser" && !appPausedExecutionIds.has(executionId)
+                ? refuseAppResume(executionId)
+                : resumeExecution(
+                    executionId,
+                    { action, content: parseJsonContent(rawContent) },
+                    extra,
+                  ),
               extra,
             ),
         );

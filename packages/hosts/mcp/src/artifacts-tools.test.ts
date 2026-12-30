@@ -43,6 +43,7 @@ class TestArtifactError extends Data.TaggedError("TestArtifactError")<{
 const makeStubEngine = <E extends Cause.YieldableError = never>(overrides: {
   executeWithPause?: ExecutionEngine<E>["executeWithPause"];
   resume?: ExecutionEngine<E>["resume"];
+  getPausedExecution?: ExecutionEngine<E>["getPausedExecution"];
 }): ExecutionEngine<E> => ({
   execute: () => Effect.succeed({ result: "default" }),
   executeWithPause:
@@ -50,7 +51,7 @@ const makeStubEngine = <E extends Cause.YieldableError = never>(overrides: {
     (() => Effect.succeed({ status: "completed", result: { result: "default" } })),
   resume: overrides.resume ?? (() => Effect.succeed(null)),
   isExecutionSettled: undefined,
-  getPausedExecution: () => Effect.succeed(null),
+  getPausedExecution: overrides.getPausedExecution ?? (() => Effect.succeed(null)),
   pausedExecutionCount: () => Effect.succeed(0),
   hasPausedExecutions: () => Effect.succeed(false),
   getDescription: Effect.succeed("test executor"),
@@ -2470,6 +2471,116 @@ describe("MCP host — execute-action", () => {
       {
         artifacts: store.port,
         connections: connectionsPort([conn("github", "user", "personalGithub")]),
+        elicitationMode: {
+          mode: "browser",
+          approvalUrl: (executionId) => `https://executor.test/resume/${executionId}`,
+        },
+      },
+    );
+  });
+
+  it("points other pauses to the approval page in browser mode", async () => {
+    const resumedIds: string[] = [];
+    const pause = makePausedResult("exec_model", "Approve?");
+    const engine = makeStubEngine({
+      executeWithPause: () => Effect.succeed(pause),
+      getPausedExecution: (executionId) =>
+        Effect.succeed(
+          pause.status === "paused" && executionId === "exec_model" ? pause.execution : null,
+        ),
+      resume: (executionId) =>
+        Effect.sync(() => {
+          resumedIds.push(executionId);
+          return { status: "completed", result: { result: "ran" } };
+        }),
+    });
+    const config = {
+      artifacts: makeArtifactStore().port,
+      resumeFallback: (executionId: string) =>
+        Effect.sync(() => {
+          resumedIds.push(executionId);
+          return null;
+        }),
+      elicitationMode: {
+        mode: "browser" as const,
+        approvalUrl: (executionId: string) => `https://executor.test/resume/${executionId}`,
+      },
+    };
+
+    await withClient(
+      engine,
+      APPS_CAPS,
+      async (client) => {
+        await client.callTool({ name: "execute", arguments: { code: "return 1" } });
+        const settle = (from: Client, action: string) =>
+          from.callTool({
+            name: "execute-action-resume",
+            arguments: { executionId: "exec_model", action },
+          });
+
+        for (const action of ["accept", "decline", "cancel"]) {
+          expect((await settle(client, action)).structuredContent, action).toMatchObject({
+            status: "user_approval_required",
+            approvalUrl: "https://executor.test/resume/exec_model",
+          });
+        }
+        await withClient(
+          engine,
+          APPS_CAPS,
+          async (other) => {
+            expect((await settle(other, "accept")).structuredContent).toMatchObject({
+              status: "user_approval_required",
+            });
+          },
+          config,
+        );
+        const lost = await client.callTool({
+          name: "execute-action-resume",
+          arguments: { executionId: "exec_lost", action: "accept" },
+        });
+        expect(lost.isError).toBe(true);
+        expect(lost.structuredContent).toMatchObject({ status: "execution_not_found" });
+        expect(resumedIds).toEqual([]);
+      },
+      config,
+    );
+  });
+
+  it("answers each pause of a UI action in browser mode", async () => {
+    const engine = makeStubEngine({
+      executeWithPause: () => Effect.succeed(makePausedResult("exec_first", "Approve?")),
+      resume: (executionId) =>
+        Effect.succeed(
+          executionId === "exec_first"
+            ? makePausedResult("exec_second", "Which project?")
+            : { status: "completed", result: { result: "done" } },
+        ),
+    });
+
+    await withClient(
+      engine,
+      APPS_CAPS,
+      async (client) => {
+        await client.callTool({
+          name: "execute-action",
+          arguments: { code: "return await tools.inventory.org.main.createItem({})" },
+        });
+        const second = await client.callTool({
+          name: "execute-action-resume",
+          arguments: { executionId: "exec_first", action: "accept" },
+        });
+        expect(second.structuredContent).toMatchObject({
+          status: "waiting_for_interaction",
+          executionId: "exec_second",
+        });
+        const done = await client.callTool({
+          name: "execute-action-resume",
+          arguments: { executionId: "exec_second", action: "accept" },
+        });
+        expect(done.content).toEqual([{ type: "text", text: "done" }]);
+      },
+      {
+        artifacts: makeArtifactStore().port,
         elicitationMode: {
           mode: "browser",
           approvalUrl: (executionId) => `https://executor.test/resume/${executionId}`,
